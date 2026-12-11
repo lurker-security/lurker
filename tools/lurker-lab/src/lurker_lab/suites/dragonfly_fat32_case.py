@@ -111,7 +111,7 @@ def read_fat32_geometry(lifecycle, label, python):
 
 
 class DragonFlyFat32(BSDVeraCryptRefusal):
-    fat32 = True
+    dragonfly_filesystem = 'fat32'
     image_bytes = IMAGE_BYTES
     payload_name = 'exchange.txt'
     payload_bytes = b'Lurker DragonFly FAT32 exchange fixture.\n'

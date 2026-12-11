@@ -1,7 +1,7 @@
 import stat
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lurker_lab.suites import bsd_veracrypt_filesystem as filesystem
 from lurker_lab.suites.bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
@@ -58,14 +58,34 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         bsd_veracrypt_mount(system, before, {'valid': True, 'mounts': invalid}, row['target'])
 
-    def test_fat32_requires_the_dragonfly_exchange_mount(self):
+    def test_dragonfly_alternate_filesystems_require_their_exact_mapper(self):
         before = {'valid': True, 'mounts': []}
         source, target = '/dev/mapper/lurker_vc_12_3_4', '/tmp/owned/mnt'
-        row = {'source': source, 'type': 'msdos', 'target': target, 'flags': ['rw']}
-        after = {'valid': True, 'mounts': [row]}
-        self.assertEqual(bsd_veracrypt_mount('DragonFly', before, after, target, fat32=True),
-                         {'source': source, 'mountpoint': target, 'filesystem': 'msdos'})
-        with self.assertRaises(ValueError):
-            bsd_veracrypt_mount('DragonFly', before, after, target)
-        with self.assertRaises(ValueError):
-            bsd_veracrypt_mount('FreeBSD', before, after, target, fat32=True)
+        for option, native in (('fat32', 'msdos'), ('ufs1', 'ufs')):
+            row = {'source': source, 'type': native, 'target': target, 'flags': ['rw']}
+            after = {'valid': True, 'mounts': [row]}
+            with self.subTest(option=option):
+                self.assertEqual(bsd_veracrypt_mount('DragonFly', before, after, target, dragonfly_filesystem=option),
+                                 {'source': source, 'mountpoint': target, 'filesystem': native})
+                with self.assertRaises(ValueError):
+                    bsd_veracrypt_mount('DragonFly', before, after, target)
+                with self.assertRaises(ValueError):
+                    bsd_veracrypt_mount('FreeBSD', before, after, target, dragonfly_filesystem=option)
+
+    def test_dragonfly_ufs1_reads_the_verified_provider_extent(self):
+        mapper = '/dev/mapper/lurker_vc_12_3_4'
+        for size in (512 * 1024**2, 1071627776):
+            payload = size - 2 * 128 * 1024
+            native = Mock(side_effect=[f'0 {payload // 512} crypt\n'.encode(), b'superblock'])
+            lifecycle = SimpleNamespace(identity=SimpleNamespace(system='DragonFly'), sudo=['sudo'], native=native,
+                                        original={'length_bytes': size} if size > 512 * 1024**2 else {},
+                                        image_bytes=512 * 1024**2)
+            volume = {'source': mapper, 'filesystem': 'ufs'}
+            record = {'filesystem': 'ufs1', 'mount_id': 'fsid:1234567890abcdef'}
+            with self.subTest(size=size), patch.object(filesystem, 'dragonfly_ufs1_identity', return_value=record) as parse:
+                self.assertEqual(filesystem.native_veracrypt_filesystem(lifecycle, 'fs', volume, filesystem='ufs1'), record)
+                parse.assert_called_once_with('superblock', payload)
+                native.assert_called_with('fs', ['sudo', '/sbin/dumpfs', mapper])
+                native.side_effect = [b'0 100 crypt\n']
+                with self.assertRaisesRegex(ValueError, 'mapper extent'):
+                    filesystem.native_veracrypt_filesystem(lifecycle, 'fs', volume, filesystem='ufs1')

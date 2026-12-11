@@ -5,7 +5,7 @@ def dragonfly_ufs1_identity(content, provider_bytes):
     import re
     import sys
 
-    if (type(provider_bytes) is not int or not 0 < provider_bytes <= 536870912 or provider_bytes % 512
+    if (type(provider_bytes) is not int or not 0 < provider_bytes <= 0xffffffff * 512 or provider_bytes % 512
             or not isinstance(content, str) or not 0 < len(content.encode('utf-8')) <= 8 * 1024**2):
         raise ValueError('DragonFly UFS1 requires its bounded native dumpfs observation and provider extent')
     lines = content.splitlines()

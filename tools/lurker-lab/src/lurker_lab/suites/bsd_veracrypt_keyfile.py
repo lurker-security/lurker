@@ -58,7 +58,7 @@ class BSDVeraCryptKeyfile:
     payload_bytes = PAYLOAD
     payload_name = 'r08-proof.bin'
     image_bytes = 512 * 1024**2
-    fat32 = False
+    dragonfly_filesystem = None
 
     def __init__(self, case, inputs, identity, state, owner):
         self.case, self.inputs, self.identity, self.owner = case, inputs, identity, owner
@@ -113,7 +113,8 @@ class BSDVeraCryptKeyfile:
                 or alias is not None and storage_source_record(alias.lstat()) != current_source):
             raise ValueError('The original VeraCrypt source changed')
         current = self.inventory(label + '-inventory', cleanup=cleanup)
-        volume = bsd_veracrypt_mount(self.identity.system, self.before, current, self.mountpoint, fat32=self.fat32)
+        volume = bsd_veracrypt_mount(self.identity.system, self.before, current, self.mountpoint,
+                                     dragonfly_filesystem=self.dragonfly_filesystem)
         listing = self.sessions(label + '-sessions', cleanup=cleanup)
         if not owned_native_session(self.baseline, listing, self.source, self.mountpoint):
             raise ValueError('The installed session does not bind the original image and native mount')

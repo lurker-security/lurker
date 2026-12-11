@@ -3,6 +3,7 @@
 import json
 import re
 
+from .dragonfly_mount import DRAGONFLY_VERACRYPT_MOUNTS, DRAGONFLY_VERACRYPT_PROVIDER
 from .mounted_identity import mount_unescape
 
 
@@ -23,19 +24,20 @@ def owned_native_session(before, after, source, target):
         line for line in after if line != expected] == before
 
 
-def bsd_veracrypt_mount(system, before, after, target, *, fat32=False):
+def bsd_veracrypt_mount(system, before, after, target, *, dragonfly_filesystem=None):
     if before.get('valid') is not True or after.get('valid') is not True:
         raise ValueError('Native storage inventory is unavailable')
+    if (dragonfly_filesystem not in DRAGONFLY_VERACRYPT_MOUNTS
+            or (dragonfly_filesystem is not None and system != 'DragonFly')):
+        raise ValueError('Native VeraCrypt requires the assigned DragonFly filesystem')
+    dragonfly_type = DRAGONFLY_VERACRYPT_MOUNTS[dragonfly_filesystem]
+    dragonfly_provider = DRAGONFLY_VERACRYPT_PROVIDER + (r'(?:@DATA)?' if dragonfly_type == 'hammer2' else '')
     expected = {'FreeBSD': ('ufs', r'/dev/md(?:0|[1-9][0-9]{0,7})'),
                 'OpenBSD': ('ffs', r'/dev/vnd(?:0|[1-9][0-9]{0,4})a'),
-                'DragonFly': ('hammer2', r'/dev/mapper/lurker_vc_[0-9]+_[0-9]+_[0-9]+(?:@DATA)?')}
+                'DragonFly': (dragonfly_type, dragonfly_provider)}
     if system not in expected:
         raise ValueError('Native VeraCrypt mount requires an assigned BSD host')
     filesystem, pattern = expected[system]
-    if fat32:
-        if system != 'DragonFly':
-            raise ValueError('The FAT32 exchange mount requires DragonFly BSD')
-        filesystem, pattern = 'msdos', r'/dev/mapper/lurker_vc_[0-9]+_[0-9]+_[0-9]+'
     def selected(inventory):
         return [row for row in inventory['mounts'] if mount_unescape(row['target']) == target]
     mounted = selected(after)

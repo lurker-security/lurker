@@ -364,6 +364,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host == 'dragonflybsd':
                 additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
                                   dragonfly_veracrypt_lifecycle_recipe('Y02'),
+                                  bsd_veracrypt_lifecycle_recipe(host, filesystem='ufs1'),
                                   bsd_veracrypt_lifecycle_recipe(host, filesystem='fat32'),
                                   dragonfly_fat32_recipe()))
         if suite == 'bsd-directory-storage':
@@ -384,6 +385,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                               dragonfly_go_replacement_recipe(), dragonfly_fat32_recipe()))
         if suite == 'dragonfly-device':
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, identifier, assigned=True) for identifier in ('V01', 'Y02'))
+            additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem='ufs1', assigned=assigned)
+                             for assigned in (False, True))
             additions.extend(dragonfly_directory_lifecycle_recipe(backend, filesystem)
                              for filesystem in ('hammer2', 'ufs1') for backend in DIRECTORY_ENGINES)
             additions.extend(dragonfly_directory_lifecycle_recipe(backend, assigned=True) for backend in DIRECTORY_ENGINES)

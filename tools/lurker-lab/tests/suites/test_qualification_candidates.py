@@ -371,7 +371,7 @@ class QualificationCandidateTests(unittest.TestCase):
         device = file['key'].replace('/inner/file/', '/inner/device/')
         self.assertIn('1 DragonFly Y02 HAMMER2 routes, starting with ' + device, other_qualification_gaps(rows))
         catalog, partitions = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
-        assigned = [row for row in partitions if row['id'] in {'V01', 'Y02'}]
+        assigned = [row for row in partitions if row['id'] in {'V01', 'Y02'} and '/hammer2/inner/device/' in row['key']]
         self.assertEqual([row['key'] for row in assigned], [device.replace('/Y02/', '/V01/'), device])
         for row in assigned:
             recipe = catalog['recipes'][row['recipe_sha256']]
@@ -396,6 +396,24 @@ class QualificationCandidateTests(unittest.TestCase):
             checks = row['assertions']
             self.assertLess(checks.index('plain-hammer2-backing'), checks.index('create-exit'))
             self.assertLess(checks.index('verify-detached'), checks.index('plain-hammer2-retired'))
+
+    def test_dragonfly_veracrypt_ufs1_runs_on_both_sources_in_one_package_cycle(self):
+        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
+        routes = [row for row in rows if row['id'] == 'V01' and '/veracrypt/ufs1/' in row['key']]
+        self.assertEqual({row['key'] for row in routes}, {
+            key for key in storage_scope_keys('dragonflybsd') if '/V01/veracrypt/ufs1/' in key
+        })
+        self.assertEqual(sum(row['id'] == 'B04' for row in rows), 1)
+        for row in routes:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            assigned = '/device/' in row['key']
+            self.assertEqual(recipe['parameters'].get('assigned_partition', False), assigned)
+            self.assertEqual(recipe['parameters']['filesystem_option'], 'ufs1')
+            steps = row['assertions']
+            self.assertEqual('assigned-partition-admitted' in steps, assigned)
+            self.assertIn('verify-original-ufs1-mount', steps)
+            self.assertNotIn('verify-hammer2-data-cluster-stable', steps)
+            self.assertLess(steps.index('verify-original-ufs1-mount'), steps.index('original-headers-preserved'))
 
     def test_dragonfly_y01_veracrypt_requires_its_original_native_profile_and_payload(self):
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
@@ -620,7 +638,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 11)
+        self.assertEqual(len(routes), len(hosts) + 12)
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']

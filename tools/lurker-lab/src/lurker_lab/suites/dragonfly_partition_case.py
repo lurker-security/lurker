@@ -1,4 +1,4 @@
-"""Run the installed VeraCrypt HAMMER2 lifecycle on an assigned partition."""
+"""Run the installed VeraCrypt lifecycle on an assigned DragonFly partition."""
 
 from pathlib import Path
 
@@ -30,9 +30,10 @@ class DragonFlyVeraCryptPartition(BSDVeraCryptLifecycle):
         return self.partition | {'links': 1}
 
     def create_source(self, secret, filesystem_option):
-        if filesystem_option is not None:
-            raise ValueError('DragonFly HAMMER2 requires its default filesystem on the assigned partition')
-        return self.terminal('create', 'create', ['--cipher', 'aes', '--force', self.source], secret)
+        if filesystem_option != self.dragonfly_filesystem:
+            raise ValueError('DragonFly VeraCrypt requires the assigned partition filesystem')
+        options = ['--filesystem', filesystem_option] if filesystem_option is not None else []
+        return self.terminal('create', 'create', ['--cipher', 'aes', *options, '--force', self.source], secret)
 
     def terminal(self, label, action, operands, secret, *, backend='veracrypt'):
         self.observe_partition('idle', label + '-before-command')
@@ -57,7 +58,8 @@ class DragonFlyVeraCryptPartition(BSDVeraCryptLifecycle):
 
 
 def dragonfly_partition_case(case, inputs, identity, state, archive, owner, assignments):
-    recipe = bsd_veracrypt_lifecycle_recipe('dragonflybsd', case.recipe['id'], assigned=True)
+    filesystem = case.recipe['parameters'].get('filesystem_option')
+    recipe = bsd_veracrypt_lifecycle_recipe('dragonflybsd', case.recipe['id'], filesystem=filesystem, assigned=True)
     admit_bsd_veracrypt_case(case, identity, owner, recipe)
     selected = [device for device in assignments if device['kind'] == 'guest-disk'
                 and device['transport'] == 'ata' and 'partition_uuid' in device]
@@ -69,6 +71,7 @@ def dragonfly_partition_case(case, inputs, identity, state, archive, owner, assi
         case.block('setup', {'capability': 'native-administrator-python'})
     lifecycle = DragonFlyVeraCryptPartition(case, inputs, identity, state, owner)
     lifecycle.archive, lifecycle.package, lifecycle.admin = archive, state, admin
+    lifecycle.dragonfly_filesystem = filesystem
     lifecycle.assignment, lifecycle.partition = selected[0], None
     try:
         lifecycle.partition = lifecycle.observe_partition('admit', 'assigned-partition')['partition']

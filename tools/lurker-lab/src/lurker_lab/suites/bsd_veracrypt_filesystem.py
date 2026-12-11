@@ -2,16 +2,20 @@
 
 import inspect
 import os
+from pathlib import Path
 import re
 import stat
 import uuid
 
 from .bundles import load_json
+from .dragonfly_mount import DRAGONFLY_VERACRYPT_PROVIDER
+from .dragonfly_ufs1_identity import dragonfly_ufs1_identity
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, ffs1_identity, ffs2_identity, node_identity,
                                      raw_ffs1_identity, raw_ffs2_identity, raw_node)
 from .openbsd_guard import administrator_python
 from .openbsd_mount import administrator_mount_source, observe_openbsd_mount
+from .storage_source_digest import VERACRYPT_HEADER_REGION
 
 
 def observe_openbsd_veracrypt(request, *, filesystem='ufs2'):
@@ -57,7 +61,7 @@ except (OSError, ValueError, KeyError, TypeError):
 def native_veracrypt_filesystem(lifecycle, label, volume, *, filesystem=None):
     from lurker_lab.common.records import json_bytes
     system = lifecycle.identity.system
-    if filesystem is not None and (filesystem != 'ufs1' or system not in ('FreeBSD', 'OpenBSD')):
+    if filesystem is not None and (filesystem != 'ufs1' or system not in ('FreeBSD', 'OpenBSD', 'DragonFly')):
         raise ValueError('VeraCrypt filesystem observation requires its assigned native route')
     if system == 'FreeBSD':
         result = lifecycle.native(label, [*lifecycle.sudo, '/sbin/dumpfs', '-s', volume['source']])
@@ -74,6 +78,17 @@ def native_veracrypt_filesystem(lifecycle, label, volume, *, filesystem=None):
             raise ValueError('Native FFS observation omitted the original filesystem identity')
         return {'filesystem': version, 'id': facts['id']}
     if system == 'DragonFly':
+        if filesystem == 'ufs1':
+            provider = volume['source']
+            if volume['filesystem'] != 'ufs' or re.fullmatch(DRAGONFLY_VERACRYPT_PROVIDER, provider) is None:
+                raise ValueError('DragonFly UFS1 requires its original VeraCrypt mapper')
+            source_bytes = lifecycle.original.get('length_bytes', lifecycle.image_bytes)
+            payload_bytes = source_bytes - 2 * VERACRYPT_HEADER_REGION
+            status = lifecycle.native(label + '-mapper', [*lifecycle.sudo, '/sbin/dmsetup', 'status', Path(provider).name])
+            if payload_bytes % 512 or status.split() != [b'0', str(payload_bytes // 512).encode('ascii'), b'crypt']:
+                raise ValueError('DragonFly UFS1 mapper extent differs from the original VeraCrypt source')
+            result = lifecycle.native(label, [*lifecycle.sudo, '/sbin/dumpfs', provider])
+            return dragonfly_ufs1_identity(result.decode('utf-8', 'strict'), payload_bytes)
         result = lifecycle.native(label, [*lifecycle.sudo, '/sbin/hammer2', '-s', volume['mountpoint'], 'pfs-fsid', 'DATA'])
         identifier = result.decode('ascii', 'strict').strip()
         parsed = uuid.UUID(identifier)

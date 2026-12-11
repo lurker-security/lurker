@@ -95,7 +95,7 @@ class DragonFlyPartitionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'mounted or used'):
                 dragonfly_partition_use(partition, mounted_at=target)
 
-    def test_create_uses_the_admitted_partition_and_default_hammer2(self):
+    def test_create_uses_the_admitted_partition_and_its_assigned_filesystem(self):
         lifecycle = object.__new__(DragonFlyVeraCryptPartition)
         lifecycle.source = Path(DATA)
         with patch.object(lifecycle, 'terminal') as terminal:
@@ -103,6 +103,10 @@ class DragonFlyPartitionTests(unittest.TestCase):
             terminal.assert_called_once_with('create', 'create', ['--cipher', 'aes', '--force', Path(DATA)], b'private')
             with self.assertRaises(ValueError):
                 lifecycle.create_source(b'private', 'ufs1')
+            lifecycle.dragonfly_filesystem = 'ufs1'
+            lifecycle.create_source(b'private', 'ufs1')
+            terminal.assert_called_with('create', 'create', ['--cipher', 'aes', '--filesystem', 'ufs1', '--force', Path(DATA)],
+                                        b'private')
 
     def test_directory_partition_checks_idle_assignment_before_creating_its_fixture(self):
         module = 'lurker_lab.suites.dragonfly_plain_partition'
