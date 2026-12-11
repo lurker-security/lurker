@@ -140,7 +140,7 @@ def run_namespace_phase(guard, inputs, payload_phase, journal):
         action('rename-child-directory',rename_child)
         files['moved']=action('move-file-between-parents',lambda:parent.rename_file('after.bin',child,'moved.bin',files['renamed']))
         action('remove-child-file',lambda:child.remove_file('child.bin',files['child']))
-        action('remove-moved-file',lambda:child.remove_file('moved.bin',files['moved']))
+        action('remove-moved-file',lambda:child.remove_file('moved.bin',files['moved'],after_cross_parent_move=True))
         action('remove-child-directory',lambda:child.remove_self())
         action('remove-test-directory',remove_parent)
         action('protected-after',protect_after)

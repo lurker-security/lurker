@@ -89,6 +89,30 @@ class NamespaceDirectoryControls(unittest.TestCase):
         self.assertFalse(removed.exists())
         self.assertEqual(parent.read('keep.bin')[1]['sha256'], sibling['sha256'])
 
+    def test_freebsd_ufs_move_allows_only_one_stable_forward_change_time_update(self):
+        parent = self.directory()
+        child = self.directory(parent, 'child')
+        initial = parent.create('before.bin', b'fixed original')
+        moved = parent.rename_file('before.bin', child, 'moved.bin', initial)
+        old = moved | {'ctime_ns': moved['ctime_ns'] - 1}
+        with self.assertRaises(PayloadMismatch):
+            child.remove_file('moved.bin', old, after_cross_parent_move=True)
+        expected = self.expected | {'system': 'FreeBSD', 'filesystem': 'ufs'}
+        with patch.object(self.guard, 'expected', expected):
+            with self.assertRaises(PayloadMismatch):
+                child.remove_file('moved.bin', old)
+            with self.assertRaises(PayloadMismatch):
+                child.remove_file('moved.bin', old | {'mtime_ns': moved['mtime_ns'] - 1}, after_cross_parent_move=True)
+            with self.assertRaises(PayloadMismatch):
+                child.remove_file('moved.bin', moved | {'ctime_ns': moved['ctime_ns'] + 1}, after_cross_parent_move=True)
+            data, current = child.read('moved.bin')
+            with patch.object(child, 'read', side_effect=[(data, current), (data, current | {'ctime_ns': moved['ctime_ns'] + 1})]):
+                with self.assertRaises(PayloadMismatch):
+                    child.remove_file('moved.bin', old, after_cross_parent_move=True)
+            removed = child.remove_file('moved.bin', old, after_cross_parent_move=True)
+        self.assertTrue(removed['absent'])
+        self.assertEqual(removed['original']['ctime_ns'], moved['ctime_ns'])
+
     def test_symlink_and_multiple_links_refuse_before_mutation(self):
         parent=self.directory();original=parent.create('before',b'fixed original')
         path=self.root/'owned/before';os.link(path,path.parent/'alias')

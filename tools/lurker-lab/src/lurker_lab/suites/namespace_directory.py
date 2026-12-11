@@ -43,12 +43,19 @@ class NamespaceDirectory(PayloadDirectory):
         except FileNotFoundError:return True
         raise ValueError('namespace destination or removed entry is still present')
 
-    def verified_file(self, name, expected):
+    def verified_file(self, name, expected, *, after_cross_parent_move=False):
         data,observed=self.read(name)
         original = {key: expected[key] for key in observed}
         if json_bytes(observed) != json_bytes(original):
-            raise PayloadMismatch({'expected_file': original, 'observed_file': observed},
-                                  'namespace file differs from its original verified bytes or metadata')
+            mount = self.guard.expected
+            # UFS soft updates can publish the rename's change time after
+            # both parent directories have returned from fsync.
+            refreshed = (after_cross_parent_move and mount['system'] == 'FreeBSD' and mount.get('filesystem') == 'ufs'
+                         and original['ctime_ns'] < observed['ctime_ns']
+                         and json_bytes(original | {'ctime_ns': observed['ctime_ns']}) == json_bytes(observed))
+            if not refreshed or self.read(name) != (data, observed):
+                raise PayloadMismatch({'expected_file': original, 'observed_file': observed},
+                                      'namespace file differs from its original verified bytes or metadata')
         descriptor,before=self._open_regular(name,os.O_RDONLY)
         try:
             if before != {key: value for key, value in observed.items() if key != 'sha256'}:
@@ -103,9 +110,9 @@ class NamespaceDirectory(PayloadDirectory):
         self.check(True)
         return {'root':self.original,'old_name_absent':True,'parent_synced':True}
 
-    def remove_file(self, name, expected):
+    def remove_file(self, name, expected, *, after_cross_parent_move=False):
         self.check(True)
-        descriptor,data,before=self.verified_file(name,expected)
+        descriptor,data,before=self.verified_file(name,expected,after_cross_parent_move=after_cross_parent_move)
         try:
             self.guard.check_descriptor(descriptor,True)
             if payload_file_record(os.stat(name,dir_fd=self.descriptor,follow_symlinks=False))!={key:value for key,value in before.items() if key!='sha256'}:
