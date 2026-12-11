@@ -57,7 +57,7 @@ Use `--suite freebsd-device-storage` to run the four file cases and the four mat
 
 ## V01 UFS1 and UFS2 partitions
 
-Use \`--suite freebsd-device-storage\` for the two GELI UFS partition cases. Supply a disposable GPT data partition of at least 512 MiB on a disk with 512-byte sectors. The suite checks the assigned serial, partition UUID, byte range, and idle GEOM topology immediately before it starts the installed create or mount command. GELI uses 4096-byte encrypted sectors for these two cases.
+Use `--suite freebsd-device-storage` for the two GELI UFS partition cases. Supply a disposable GPT data partition of at least 512 MiB on a disk with 512-byte sectors. The suite checks the assigned serial, partition UUID, byte range, and idle GEOM topology immediately before it starts the installed create or mount command. GELI uses 4096-byte encrypted sectors for these two cases.
 
 On each open, verify the original GELI provider, the UFS superblock, the filesystem ID, and the writable mount. Run the same payload, namespace, and access checks as the file cases. Close normally. Verify the original GPT partition and storage inventory before the next case starts. The installed-package results for both UFS partition cases are open.
 
