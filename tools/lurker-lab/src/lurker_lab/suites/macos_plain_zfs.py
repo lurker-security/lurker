@@ -239,7 +239,7 @@ class MacPlainZFSImage:
             if row is not None:
                 self.inspect_pool(label + '-mounted', mounted=True, cleanup=cleanup)
                 self.mounted(label + '-owned', cleanup=cleanup)
-                lifecycle.native(label + '-unmount', [lifecycle.sudo, '-n', '--', '/sbin/umount', path], cleanup=cleanup)
+                lifecycle.native(label + '-unmount', [lifecycle.sudo, '-n', '--', DISKUTIL, 'unmount', path], cleanup=cleanup)
             if mount_record(lifecycle.mounts(label + '-table-unmounted', cleanup=cleanup), path) is not None:
                 raise ValueError('plain Mac OpenZFS mount remains active before pool export')
             self.inspect_pool(label + '-unmounted', mounted=False, cleanup=cleanup)
