@@ -42,6 +42,8 @@ Also check package origins during host maintenance: this project's local
 `mail/lurker` package. Do not let an ordinary upgrade replace the test candidate
 with that package; a scoped native package lock can protect the intended artifact.
 
+For FreeBSD and DragonFly BSD CryFS packaging, provide the license directory for each native package that supplies a linked or staged library. Use `pkg which -q` on the library path to identify the full package name and version. Supply that package's license files in `/usr/local/share/licenses/PACKAGE-VERSION/` from the native package or its matching source. If the package build reports a missing license, check the installed revision and its license directory before you repeat the build.
+
 NetBSD CryFS and the CGD NTFS, exFAT and ext4 adapters require the separately
 installed native FUSE permission corrections in `DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md`.
 That guide covers the pinned host-library build, administrator installation,
