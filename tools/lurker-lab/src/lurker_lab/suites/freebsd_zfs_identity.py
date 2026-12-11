@@ -1,0 +1,32 @@
+"""Identify a private FreeBSD ZFS dataset and its decrypted MD provider."""
+
+import re
+
+from .linux_zfs_identity import decode_zfs_pool
+
+
+def validate_freebsd_vault_pool(pool):
+    if not isinstance(pool, str) or re.fullmatch(r'lurker_[0-9]{1,10}_[0-9]{1,24}_[0-9]{1,20}', pool) is None:
+        raise ValueError('FreeBSD storage requires a Lurker-created ZFS pool name')
+
+
+def read_freebsd_zfs_filesystem(pool, size, output, *, geli):
+    validate_freebsd_vault_pool(pool)
+    listing = output(['/sbin/zpool', 'list', '-H', '-p', '-o', 'name,guid,size,health', pool])
+    topology = output(['/sbin/zpool', 'status', '-LP', pool])
+    datasets = output(['/sbin/zfs', 'list', '-H', '-p', '-r', '-t', 'all', '-o', 'name,guid,mountpoint,mounted', pool])
+    cache = output(['/sbin/zpool', 'get', '-H', '-o', 'value', 'cachefile', pool])
+    pattern = r'/dev/md(?:0|[1-9][0-9]{0,7})' + (r'\.eli' if geli else '')
+    leaves = [fields[0] for line in topology.splitlines()
+              if (fields := line.split()) and re.fullmatch(pattern, fields[0])]
+    if len(leaves) != 1 or cache.strip() != 'none':
+        raise ValueError('FreeBSD ZFS requires one decrypted MD leaf and no persistent cache file')
+    facts = decode_zfs_pool(pool, size, listing.rstrip('\n') + '\n', topology, datasets.rstrip('\n') + '\n',
+                            file_vdev=leaves[0])
+    return {'pool': pool, 'filesystem_id': facts.pop('dataset_guid'), **facts}
+
+
+def freebsd_vault_pool_exported(pool, output):
+    validate_freebsd_vault_pool(pool)
+    names = output(['/sbin/zpool', 'list', '-H', '-o', 'name']).splitlines()
+    return pool not in names
