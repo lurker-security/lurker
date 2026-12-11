@@ -80,7 +80,8 @@ Stock DragonFly pilot `pilot-20261211T020113Z-93f19311` passed fourteen of fifte
 ### Build, install, and restore
 
 - [x] Implement the [saved-candidate command](ROUND.md#test-an-existing-candidate). Freeze the producing package separately from the current suite, keep the original recipe bytes, and report each later run separately. Stock FreeBSD accepted its saved PKG in two console runs. Each run contained zero build cases, restored the initially absent package, and reproduced its report offline. Stock Gentoo exercised both installed storage frontends with a saved Portage package and zero build cases.
-- [ ] Pass the [native reuse checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse). Record one fresh build per candidate and target, then zero product builds for additional selections, fault cases and retries. Verify that all executed cases identify the same package, each new attempt has its own report, and the host returns to its initial installation state. Record per-host blockers.
+- [x] Verify the stock Debian build and reuse sequence below. Build one DEB. Use it for a different selection, a single-case repeat, and verification of a matching installation in place.
+- [ ] Complete the [native reuse checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse) across all targets. Use one verified producing package per target. Require zero product builds for later selections, fault cases and retries. Check the package digest, separate reports, and final installation state. Record each target still blocked by missing evidence, a missing candidate, or site policy.
 - [x] Complete B01–B06 on stock Debian. Pilot `pilot-20261209T185605Z-42ee8e5d` passed all nine cases, including the Rust workspace and source-script checks, the full DEB build and install, S01, E01, D02, and package restoration. It used product `782f51a6` and suite `6bdb63d1`.
 - [x] Complete B01–B06, S01, and E01 on stock FreeBSD. Pilot `pilot-20261209T200317Z-a789c455` passed all twelve cases, including the three F01 profiles and the sealed APFS V03 reader. It restored the initial package state. It used product `ff6bfb9f` and suite `247db819`.
 - [x] Complete B01–B06, S01, and E01 on the standing arm64 Mac. Pilot `pilot-20261209T173440Z-bdbb9edc` passed all eight cases. It detached the DMG, checked the installed copy, and restored the initial package state. It used product `ff6bfb9f` and suite `d32aa923`.
@@ -95,7 +96,14 @@ Stock Arch Linux passed L07 and S01 in `pilot-20261211T192057Z-942a7a21` with su
 
 Stock NetBSD passed S03, S04, and the window-only S05 in `pilot-20261211T191734Z-7c5701cd` with suite `ad0c7b11`. The pilot used the original TGZ for product `29af1edf`, ran zero build cases, and restored the initial package state. Offline replay verified its report. Full S05 remains open.
 
-Stock Debian built one DEB for product `782f51a6` in `pilot-20261211T184810Z-17fa163d` with suite `b2354044`. S03 and S04 passed in that pilot. Suite `32dfbbbb` then installed the saved DEB, passed S03 and R01, and restored package absence in `pilot-20261211T191958Z-f0e2ad7b`. It passed a single S03 retry in `pilot-20261211T192331Z-9018ec82`. It also verified a matching installation in place and passed S03 in `pilot-20261211T192746Z-c4951788`. All three later plans used the original DEB digest and included zero build cases. The full eleven-host reuse item stays open.
+Stock Debian verified the same DEB for product `782f51a6` in all four rounds below. Its SHA-256 was `4715ea18741f957955ea67879bbd689c317d8d021e066e95deccb73898692abf`. Each later round recorded the producing round and digest. All four host records show clean completion.
+
+| Round | Suite | Release builds | Result |
+| --- | --- | ---: | --- |
+| `pilot-20261211T184810Z-17fa163d` | `b2354044` | 1 | B04 made the release. B05 made and installed the DEB. S03 and S04 passed. |
+| `pilot-20261211T191958Z-f0e2ad7b` | `32dfbbbb` | 0 | S03 and R01 passed. The worker restored package absence. |
+| `pilot-20261211T192331Z-9018ec82` | `32dfbbbb` | 0 | The single S03 repeat passed. The worker restored package absence. |
+| `pilot-20261211T192746Z-c4951788` | `32dfbbbb` | 0 | S03 passed. The worker verified the existing installation in place and preserved it. |
 
 The following pilots passed B01–B06, S01, and E01. Use each round's package and cleanup records for the full evidence.
 
