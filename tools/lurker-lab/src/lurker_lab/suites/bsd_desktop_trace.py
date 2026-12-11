@@ -94,12 +94,12 @@ def freebsd_storage_interval(decoded, application, markers, helper):
     helpers = [(index, pid, name, path) for index, pid, name, path in executions
                if name == 'lurker-helper' or path == helper_path]
     counts = []
-    ends = [start for start, _ in boundaries[1:]] + [terminals[application]]
+    ends = [start for start, _ in boundaries[1:]] + ([terminals[application]] if boundaries else [])
     for (name, _), (start, _), end in zip(markers, boundaries, ends, strict=True):
         phase = [(index, pid) for index, pid, command, path in helpers if start < index < end
                  and (command, path) == ('lurker-helper', helper_path)]
-        if not 1 <= len(phase) <= 16 or any(not index < terminals.get(pid, -1) < end for index, pid in phase):
-            raise ValueError('installed FreeBSD helper did not execute and exit in its original phase')
+        if len(phase) > 16 or any(not index < terminals.get(pid, -1) < end for index, pid in phase):
+            raise ValueError('installed FreeBSD helper was not bounded or did not exit in its original phase')
         counts.append({'name': name, 'executions': len(phase)})
     if sum(phase['executions'] for phase in counts) != len(helpers):
         raise ValueError('unexpected FreeBSD helper execution or pathname')
@@ -297,6 +297,7 @@ def root_trace():
         return {'state': 'failed', 'resources_closed': True, 'retirement': None, 'unexpected_executions': None,
                 'reason': 'native desktop identity could not be verified'}
     proof = None
+    complete = False
     reason = 'desktop exit was not reported before trace retirement'
     trace_prefix = 'storage-trace.' if phases else 's07-trace.'
     directory = Path(tempfile.mkdtemp(prefix=trace_prefix + owner['token'] + '.', dir=root_path(prefix, directory=True)))
@@ -324,19 +325,22 @@ def root_trace():
                     if not same_binary():
                         raise ValueError('installed package changed during native observation')
                     if phases:
-                        if len(markers) != len(phases):
-                            raise ValueError('native desktop phase sequence is incomplete')
                         expected = [('sh', '"' + str(shell) + '"'), ('lurker-helper', '"' + str(helper) + '"')]
                         controls = [freebsd_exec_paths(decode(path))[1] for path in (before, after)]
                         if any([(name, path) for _, _, name, path in events] != expected for events in controls):
                             raise ValueError('native helper control executed a different pathname')
                         proof = freebsd_storage_interval(decode(trace), data['application'], markers, str(helper))
                         proof.update(control_executions=2, installed_helper_paths_verified=True)
+                        complete = len(markers) == len(phases) and all(phase['executions'] for phase in proof['phases'])
+                        if not complete:
+                            reason = 'native desktop phase sequence or helper activity is incomplete'
                     elif separate:
                         proof = separate_trace_interval(decode(before), decode(trace), decode(after),
                                                         data['application'], TRACE_SYSTEM)
+                        complete = True
                     else:
                         proof = freebsd_mismatch_interval(decode(trace), data['application'], str(shell), str(helper))
+                        complete = True
                     break
                 if len(markers) >= len(phases) or request != (phases[len(markers)] + '\n').encode('ascii'):
                     break
@@ -353,8 +357,8 @@ def root_trace():
                 command(ktrace, '-c', '-t', trace_points, '-f', path)
                 root_path(path, single=True).unlink()
         directory.rmdir()
-    return {'state': 'completed' if proof else 'failed', 'resources_closed': proof is not None, 'retirement': proof,
-            'unexpected_executions': 0 if proof else None, 'trace_retired': True, 'reason': 'ok' if proof else reason}
+    return {'state': 'completed' if complete else 'failed', 'resources_closed': proof is not None, 'retirement': proof,
+            'unexpected_executions': 0 if proof else None, 'trace_retired': True, 'reason': 'ok' if complete else reason}
 
 
 def root_source(system):

@@ -79,6 +79,9 @@ class FreeBSDDesktopTraceTests(unittest.TestCase):
         markers = [('open-append', 80), ('close-append', 81)]
         proof = freebsd_storage_interval(first + opened + second + closed + self.body, 413, markers, helper)
         self.assertEqual(proof['phases'], [{'name': phase, 'executions': 1} for phase, _ in markers])
+        early = freebsd_storage_interval(first + opened + second + self.body, 413, markers, helper)
+        self.assertEqual(early['phases'], [{'name': 'open-append', 'executions': 1}, {'name': 'close-append', 'executions': 0}])
+        self.assertTrue(early['original_processes_exited'])
         for body in (opened + first + second + closed,
                      first + opened + second + closed.replace(helper, '/tmp/lurker-helper'),
                      first + opened + second + closed.replace('83 300001 lurker-helper CALL _exit(0)\n', '')):
