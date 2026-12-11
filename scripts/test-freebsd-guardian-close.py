@@ -164,7 +164,9 @@ def run_partition_cli(action, binary, source, target, backend, filesystem, uid, 
     os.execv(binary, arguments)
 
 
-def close_volume(source, target, backend, filesystem, uid, partition=None):
+@contextlib.contextmanager
+def bound_guardian(source, target, backend, filesystem, uid, partition=None):
+    """Hold the status descriptor for the original, live mounted vault."""
     physical = physical_binding(partition) if partition is not None else None
     journal, session = active_session(protected(REGISTRY, directory=True), source, target, backend, physical)
     lease = session["freebsd_guardian"]
@@ -207,6 +209,12 @@ def close_volume(source, target, backend, filesystem, uid, partition=None):
                                          "filesystem": "fusefs", "readonly": False}):
             raise ValueError("guardian status does not match the held original mount and provider")
         live_query(component, directory, lease, running)
+        yield journal, session, provider, status, frame, running
+
+
+def close_volume(source, target, backend, filesystem, uid, partition=None):
+    with bound_guardian(source, target, backend, filesystem, uid, partition) as binding:
+        journal, session, provider, status, frame, running = binding
         output = native([protected(CLI), "unmount", "--type", backend, "--color=never", target], timeout=None)
         terminal_frame = os.pread(status.fileno(), FRAME + 1, 0)
         terminal = guardian_frame(terminal_frame, 7)
@@ -214,7 +222,7 @@ def close_volume(source, target, backend, filesystem, uid, partition=None):
                 or any(terminal[name] != running[name] for name in ("status", "provider", "uid", "guardian_pid", "worker_pid",
                                                                     "filesystem", "native_fsid", "component_sha256"))
                 or b"Closed native BSD container." not in output or os.path.lexists(journal) or os.path.lexists(provider)
-                or (backend == "geli" and not physical and os.path.lexists(backing))
+                or (backend == "geli" and partition is None and os.path.lexists(provider.with_suffix("")))
                 or os.path.ismount(target)):
             raise ValueError("normal installed close did not retire the same guardian and release its provider")
     return {"guardian_protocol": MARKER.decode(), "session": session["id"], "live_running_query": True, "terminal": terminal,
