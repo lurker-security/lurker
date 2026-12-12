@@ -124,7 +124,7 @@ def mutate_openbsd(data):
         save_record(action_root/'request.json', data)
         save_record(action_root/'intent.json', {'schema': 1, 'worker_pid': os.getpid(), 'stage_before': state['stage']})
         save_record(state_path, {'schema': 1, 'stage': state['stage'], 'pending': {'action': action, 'attempt': attempt}})
-        verify_context(candidate['native'], query)
+        context = verify_context(candidate['native'], query)
         selection = query(['/usr/sbin/pkg_info', '-q', '-m'])
         if selection['exit'] != 0 or selection['stderr']:
             raise ValueError('OpenBSD manual package selection is unavailable')
@@ -150,7 +150,8 @@ def mutate_openbsd(data):
                                    candidate['architecture'], candidate['dependencies'], candidate['wantlibs'])
             if fresh != audited:
                 raise ValueError('OpenBSD protected archive audit changed before installation')
-            verify_context(candidate['native'], query)
+            if verify_context(candidate['native'], query) != context:
+                raise ValueError('OpenBSD native runtime changed before package installation')
             guard_owner(owner)
             installed = query(package_command(transaction, 'install', candidate['version']), timeout=3600)
             code, native_log = installed['exit'], installed['stdout'] + installed['stderr']
@@ -175,13 +176,16 @@ def mutate_openbsd(data):
             elif code == 0:
                 raise ValueError('successful OpenBSD removal did not restore namespace absence')
         guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot)
-        verify_context(candidate['native'], query)
+        if verify_context(candidate['native'], query) != context:
+            raise ValueError('OpenBSD native runtime changed during the package action')
         if query(['/usr/sbin/pkg_info', '-q', '-m']) != selection:
             raise ValueError('OpenBSD package action changed native manual selection')
         verify_stage(next_stage, after)
         result = {'schema': 1, 'transaction': transaction, 'action': action, 'attempt': attempt, 'exit': code, 'stage': next_stage,
                   'sha256': candidate['sha256'], 'path': '/usr/local/bin/lurker', 'files': after['files'],
                   'candidate_processes': processes, 'initial_restored': after['absent'], 'native_log': native_log[:65536]}
+        if 'relinked_runtime' in context:
+            result['relinked_runtime'] = context['relinked_runtime']
         save_record(action_root/'result.json', result)
         save_record(state_path, {'schema': 1, 'stage': next_stage, 'pending': None})
         return result

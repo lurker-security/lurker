@@ -124,12 +124,15 @@ def prepare_openbsd(data):
             os.fsync(descriptor)
         finally:
             os.close(descriptor)
-        verify_context(candidate['native'], query)
+        if verify_context(candidate['native'], query) != context:
+            raise ValueError('OpenBSD native runtime changed during package preparation')
         if namespace_state(query) != initial:
             raise ValueError('OpenBSD installation namespace changed during preparation')
         guard_owner(owner)
         result = {'schema': 1, 'ready': True, 'transaction': transaction, 'initial': initial,
                   'candidate': str(protected), 'sha256': audited['sha256'], 'bytes': audited['bytes'], 'initial_restored': True}
+        if 'relinked_runtime' in context:
+            result['relinked_runtime'] = context['relinked_runtime']
         save_record(terminal, result)
         return result
 
