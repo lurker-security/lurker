@@ -20,16 +20,19 @@ def execution_order(rows, recipes):
                 raise ValueError("case prerequisite is missing on its native host or belongs to a later phase: " + key)
             dependents[required].append(key)
 
-    ready = [(phases[key], key) for key, count in remaining.items() if count == 0]
+    def priority(key):
+        return (phases[key], recipes[cases[key]["recipe_sha256"]].get("operation") == "freebsd-geli-reboot", key)
+
+    ready = [priority(key) for key, count in remaining.items() if count == 0]
     heapify(ready)
     ordered = []
     while ready:
-        _, key = heappop(ready)
+        _, _, key = heappop(ready)
         ordered.append(cases[key])
         for dependent in dependents[key]:
             remaining[dependent] -= 1
             if remaining[dependent] == 0:
-                heappush(ready, (phases[dependent], dependent))
+                heappush(ready, priority(dependent))
     if len(ordered) != len(cases):
         raise ValueError("native execution dependencies contain a cycle")
     return ordered

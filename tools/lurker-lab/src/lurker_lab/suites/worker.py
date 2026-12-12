@@ -1,6 +1,7 @@
 """Execute one frozen native host plan and publish predefined host reports."""
 
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -11,14 +12,15 @@ from lurker_lab.common.inventory import HOST_IDS, Host
 from lurker_lab.common.jobs import start_worker
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
-from lurker_lab.common.source import checkout_source, private_directory
-from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
+from lurker_lab.common.source import checkout_source, observe_checkout, private_directory
+from lurker_lab.common.ssh import IDENTITY_PROBE, Identity, parse_identity
 from lurker_lab.common.version import tools_identity
 from lurker_lab.environment.profiles import load_profile
+from lurker_lab.environment.guest_reboot import confirm_locked_handoff, owner_record
 from lurker_lab.environment.worker import LocalTransport
 from .bundles import load_json, publish_manifest
 from .candidate_catalog import candidate_catalog
-from .candidate_installation import admit_candidate
+from .candidate_installation import admit_candidate, installation_check
 from .candidates import record_installed_package
 from .cases import Case
 from .build_cleanup import retire_build_target
@@ -34,6 +36,8 @@ from .dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT
 from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
+from .freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, RebootCasePending
+from .frozen import verify_archive
 from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
 from .freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
@@ -52,6 +56,7 @@ from .openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C
 from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
+from .pkg_install import restore_pkg
 from .qualification_scope import filesystem_scope
 from .receipts import host_record
 from .schema import digest, fields, schema
@@ -203,6 +208,8 @@ def native_identity(host):
 
 def required_tools(recipe):
     operation = recipe["operation"]
+    if operation == FREEBSD_REBOOT:
+        return {"python", "cc"}
     if operation == DRAGONFLY_GO_ABI:
         return {"git", "python", "cc", "go", "patch"}
     if operation == 'file-dependencies':
@@ -274,19 +281,73 @@ def required_tools(recipe):
     return {"python"}
 
 
-def execute(request, job):
+def prepare_workspace(handoff, host, profile, identity, roots, facts, job, checkout, source, lockfile_sha256, candidate):
+    if facts.exists() or facts.is_symlink():
+        raise ValueError("native host facts already exist; observe the original worker instead of restarting")
+    private_directory(facts)
+    private_directory(facts / "evidence")
+    observed = (observe_setup(handoff, host, profile, identity, roots) if candidate is None
+                else observe_setup(handoff, host, profile, identity, roots, runtime_only=True))
+    capacity = checkout_capacity(roots)
+    atomic_json(facts / "evidence/checkout-capacity.json", capacity)
+    if not capacity["ready"]:
+        observed["ready"] = False
+        observed["issues"].append({"id": "source.capacity", "problem": "insufficient or unverified checkout space",
+                                   "evidence": "evidence/checkout-capacity.json"})
+    if not all(observed["tool_ready"].get(name) for name in ("git", "python")):
+        observed["ready"] = False
+        observed["issues"].append({"id": "source.tools", "problem": "source checkout tools are unavailable"})
+    temporary = None
+    if observed["ready"]:
+        try:
+            temporary = prepare_temporary()
+            atomic_json(job / "temporary.json", temporary)
+        except (OSError, ValueError):
+            observed["ready"] = False
+            observed["issues"].append({"id": "source.temporary", "problem": "short private native temporary storage is unavailable"})
+    atomic_json(facts / "evidence/build-temporary.json", {"schema": 1, "temporary": temporary})
+    atomic_json(facts / "evidence/setup-recheck.json", observed)
+    if observed["ready"]:
+        private_directory(checkout.parent)
+        checkout_source(job / "inputs/source.bundle", checkout, source, git_path=observed["selected"]["git"])
+        if sha256_file(checkout / "Cargo.lock") != lockfile_sha256:
+            raise ValueError("native source lockfile differs from the predefined build input")
+    return observed, temporary
+
+
+def execute(request, job, *, resume=None):
     fields(request, "schema round host identity token plan_sha256 archive archive_sha256 tools_path tools_sha256 python report_runtime")
     schema(request["schema"])
     digest(request["plan_sha256"])
     host = Host(**request["host"])
     identity = native_identity(host)
-    if identity.record() != request["identity"]:
-        raise ValueError("native host identity changed after qualification dispatch")
-    lock = HostLock(LocalTransport(), identity, request["token"], request["round"])
-    owner = lock.acquire()
-    started = utc_text(utc_now())
     job = Path(job)
-    frozen = unpack_inputs(request["archive"], request["archive_sha256"], job / "inputs")
+    before = Identity(**request["identity"])
+    transport = LocalTransport()
+    lock = HostLock(transport, before, request["token"], request["round"])
+    checkpoint = None
+    if resume is None:
+        if identity != before:
+            raise ValueError("native host identity changed after qualification dispatch")
+        owner = lock.acquire()
+        started = utc_text(utc_now())
+        frozen = unpack_inputs(request["archive"], request["archive_sha256"], job / "inputs")
+    else:
+        record = job / "reboot-checkpoint.json"
+        if sha256_file(record) != resume["checkpoint_sha256"]:
+            raise ValueError("native reboot checkpoint changed")
+        checkpoint = read_json(record)
+        if checkpoint["plan_sha256"] != request["plan_sha256"] or checkpoint["token"] != request["token"]:
+            raise ValueError("native reboot checkpoint belongs to a different round")
+        owner = owner_record(before, request["token"], request["round"])
+        started = checkpoint["started"]
+        if "boot" in resume["result"]:
+            if resume["result"]["boot"]["after"] != identity.record():
+                raise ValueError("native reboot result differs from the resumed boot")
+            confirm_locked_handoff(transport, host, before, lock, owner, identity)
+        elif identity != before or lock.inspect() != owner:
+            raise ValueError("the failed reboot case has uncertain native ownership")
+        frozen = verify_archive(job / "inputs")
     plan, plan_sha = frozen["plan"], frozen["plan_sha256"]
     if plan["round"] != request["round"] or plan_sha != request["plan_sha256"] or host.id not in plan["hosts"]:
         raise ValueError("native worker received a different frozen round")
@@ -341,42 +402,20 @@ def execute(request, job):
     if expected_catalog != frozen["catalog"] or expected_rows != plan["plan"]:
         raise ValueError("native executable recipes differ from the suite's predefined catalog")
     rows = execution_order([row for row in plan["plan"] if row["host"] == host.id], frozen["catalog"]["recipes"])
+    planned_count = len(rows)
     roots = host.resolved_roots(identity.home)
     facts = Path(roots["result_root"]) / plan["round"] / host.id / "facts"
-    if facts.exists() or facts.is_symlink():
-        raise ValueError("native host facts already exist; observe the original worker instead of restarting")
-    private_directory(facts)
-    private_directory(facts / "evidence")
-    if candidate is None:
-        observed = observe_setup(handoff, host, profile, identity, roots)
-    else:
-        observed = observe_setup(handoff, host, profile, identity, roots, runtime_only=True)
-    capacity = checkout_capacity(roots)
-    atomic_json(facts / "evidence/checkout-capacity.json", capacity)
-    if not capacity["ready"]:
-        observed["ready"] = False
-        observed["issues"].append({"id": "source.capacity", "problem": "insufficient or unverified checkout space",
-                                   "evidence": "evidence/checkout-capacity.json"})
-    if not all(observed["tool_ready"].get(name) for name in ("git", "python")):
-        observed["ready"] = False
-        observed["issues"].append({"id": "source.tools", "problem": "source checkout tools are unavailable"})
     source = load_json(frozen["files"]["source.json"])
     checkout = Path(roots["source_root"]) / plan["round"]
-    temporary = None
-    if observed["ready"]:
-        try:
-            temporary = prepare_temporary()
-            atomic_json(job / "temporary.json", temporary)
-        except (OSError, ValueError):
-            observed["ready"] = False
-            observed["issues"].append({"id": "source.temporary", "problem": "short private native temporary storage is unavailable"})
-    atomic_json(facts / "evidence/build-temporary.json", {"schema": 1, "temporary": temporary})
-    atomic_json(facts / "evidence/setup-recheck.json", observed)
-    if observed["ready"]:
-        private_directory(checkout.parent)
-        checkout_source(job / "inputs/source.bundle", checkout, source, git_path=observed["selected"]["git"])
-        if sha256_file(checkout / "Cargo.lock") != lockfile_sha256:
-            raise ValueError("native source lockfile differs from the predefined build input")
+    if checkpoint is None:
+        observed, temporary = prepare_workspace(handoff, host, profile, identity, roots, facts, job,
+                                                checkout, source, lockfile_sha256, candidate)
+    else:
+        observed = read_json(facts / "evidence/setup-recheck.json")
+        temporary = read_json(job / "temporary.json")
+        check = observe_checkout(checkout, requested_commit=source["commit"], git_path=observed["selected"]["git"])
+        if check["commit"] != source["commit"] or check["tree"] != source["tree"] or check["dirty"]:
+            raise ValueError("native reboot checkout changed")
     environment = observed["environment"] | {"CARGO_TARGET_DIR": str(job / "cargo-target"),
                                               "TMPDIR": temporary["path"] if temporary else str(job / "temporary-unavailable")}
     inputs = BuildInputs(checkout, source, observed["selected"], environment, host.build_jobs,
@@ -394,18 +433,34 @@ def execute(request, job):
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     admission, restoration = None, None
-    if candidate is not None:
+    outcomes = {}
+    if checkpoint is not None:
+        state.update(checkpoint["state"])
+        outcomes.update(checkpoint["outcomes"])
+        if [row["key"] for row in rows[:len(outcomes)]] != checkpoint["completed_keys"]:
+            raise ValueError("the native reboot checkpoint skipped or reordered cases")
+        rows = rows[len(outcomes):]
+        if not rows or rows[0]["key"] != checkpoint["case_key"]:
+            raise ValueError("the next case differs from the original reboot checkpoint")
+        if checkpoint["restoration"] is not None:
+            restoration = (installation_check(plan, plan_sha, facts, job, host.id, state["candidate"]["version"],
+                                              checkpoint=checkpoint["restoration"]), restore_pkg)
+    elif candidate is not None:
         admission, restoration = admit_candidate(
             candidate["hosts"][host.id], plan, plan_sha, facts, job, context, observed,
             lambda recipe: case_capacity(roots, job, environment, host.id, recipe))
         atomic_json(facts / "evidence/candidate-admission.json", admission)
-    outcomes = {}
     for row in rows:
         recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
         artifact = source["sha256"] if recipe["artifact_kind"] == "source" else None
-        case = Case(plan, row, recipe, plan_sha, facts, job / "cases", artifact)
+        continuing = checkpoint is not None and row["key"] == checkpoint["case_key"]
+        case = Case(plan, row, recipe, plan_sha, facts, job / "cases", artifact,
+                    checkpoint=checkpoint["case"] if continuing else None)
 
         def run(current):
+            if continuing:
+                execute_case(current, context | {"reboot_result": resume["result"]})
+                return
             if admission is not None:
                 if admission["status"] != "ready":
                     current.block("setup", {"capability": "verified-native-candidate", **admission})
@@ -415,6 +470,8 @@ def execute(request, job):
                 current.block("setup", {"issues": observed["issues"]})
             if state["retained"] and recipe["phase"] != "finalize":
                 current.block("setup", {"capability": "exclusive-native-resources", "retained": len(state["retained"])})
+            if recipe["operation"] == FREEBSD_REBOOT and state["pending_cleanup"]:
+                current.block("setup", {"capability": "reboot-without-pending-cleanup"})
             missing = sorted(name for name in required_tools(recipe) if not observed["tool_ready"].get(name))
             if missing:
                 current.block("setup", {"capability": "native-case-tools", "missing": missing})
@@ -447,13 +504,24 @@ def execute(request, job):
             if recipe["operation"] == "package-install":
                 record_installed_package(current, identity, profile["sha256"], state)
 
-        outcome = case.run(run, report_script_errors=True)
+        try:
+            outcome = case.run(run, report_script_errors=True)
+        except RebootCasePending as pending:
+            record = job / "reboot-checkpoint.json"
+            packet = {"schema": 1, "started": started, "plan_sha256": plan_sha, "token": request["token"],
+                      "case_key": row["key"], "case": case.checkpoint(), "request": pending.request,
+                      "outcomes": outcomes, "completed_keys": list(outcomes),
+                      "restoration": restoration[0].checkpoint() if restoration is not None else None,
+                      "state": json.loads(json.dumps(state, default=os.fspath))}
+            atomic_json(record, packet)
+            return {"schema": 1, "status": "reboot-pending", "round": plan["round"], "host": host.id,
+                    "case_key": row["key"], "checkpoint_sha256": sha256_file(record), "lock_retained": True}
         outcomes[row["key"]] = outcome
         state["retained"].extend(case.retained)
         if case.cleanup in {"unknown", "retained"}:
             state["pending_cleanup"].append(case.prefix)
         atomic_json(job / "progress.json", {"schema": 1, "round": plan["round"], "host": host.id,
-                                           "completed": len(outcomes), "planned": len(rows), "last_key": row["key"]})
+                                           "completed": len(outcomes), "planned": planned_count, "last_key": row["key"]})
     if restoration is not None:
         case, restore = restoration
         try:
@@ -481,7 +549,8 @@ def execute(request, job):
     tools = observed["tools"] + [{"name": "lurker-lab", "path": request["tools_path"], "version": plan["suite_commit"], "sha256": request["tools_sha256"]}]
     value = {"schema": 1, "round": plan["round"], "host": host.id, "plan_sha256": plan_sha,
              "os": identity.system, "release": identity.release, "arch": identity.arch,
-             "kernel": " ".join((identity.system, identity.release, os.uname().version)), "boot_ids": [identity.boot], "login_uid": identity.uid,
+             "kernel": " ".join((identity.system, identity.release, os.uname().version)),
+             "boot_ids": list(dict.fromkeys((before.boot, identity.boot))), "login_uid": identity.uid,
              "started": started, "ended": utc_text(utc_now()), "profile_sha256": profile["sha256"], "setup_sha256": handoff["sha256"],
              "product_commit": plan["product_commit"], "suite_commit": plan["suite_commit"], "tools": tools,
              "packages": state["artifacts"], "cleanup": "retained" if retained else "clean", "retained": retained}
@@ -501,8 +570,12 @@ def main():
     request_path, job = Path(sys.argv[1]), Path(sys.argv[2])
     start_worker(job)
     try:
-        result = execute(read_json(request_path), job)
-        code = exit_code(result["status"])
+        request = read_json(request_path)
+        resume = request.pop("resume", None)
+        if resume is not None and (job.name != "after-reboot" or read_json(job.parent / "request.json") != request):
+            raise ValueError("native continuation differs from the original dispatch")
+        result = execute(request, job.parent if resume is not None else job, resume=resume)
+        code = 0 if result["status"] == "reboot-pending" else exit_code(result["status"])
     except Exception as error:
         traceback.print_exc()
         result = {"schema": 1, "status": "failed", "reason": str(error), "lock_retained": True}

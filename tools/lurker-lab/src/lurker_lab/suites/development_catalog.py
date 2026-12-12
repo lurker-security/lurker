@@ -20,6 +20,7 @@ from .linux_directory_wrong_credential import linux_directory_wrong_credential_r
 from .linux_plain_btrfs import DIRECTORY_FILESYSTEMS as DIRECTORY_BACKINGS
 from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
+from .freebsd_reboot_case import freebsd_reboot_recipe
 from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe, freebsd_worker_loss_recipe)
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
@@ -126,7 +127,7 @@ from .wayland_recipe import wayland_recipe
 
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-hammer2", "linux-zfs", "linux-apfs", "linux-create-refusal",
                       "policy", "regression", "implemented",
-                      "freebsd-profile", "freebsd-device-storage", "linux-keyslots", "linux-cross-mode", "linux-force",
+                      "freebsd-profile", "freebsd-device-storage", "freebsd-reboot", "linux-keyslots", "linux-cross-mode", "linux-force",
                       "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "openbsd-device-storage", "netbsd", "netbsd-wedge", "dragonfly-abi", "dragonfly-platform", "dragonfly-device",
                       "macos-images", "macos-reopen", "macos-platform", "macos-storage",
@@ -141,7 +142,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "linux-hammer2-pilot": "linux-hammer2", "linux-zfs-pilot": "linux-zfs", "linux-apfs-pilot": "linux-apfs",
                   "create-refusal-pilot": "linux-create-refusal",
                   "policy-pilot": "policy", "regression-pilot": "regression",
-                  "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
+                  "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile", "freebsd-reboot-pilot": "freebsd-reboot",
                   "freebsd-device-storage-pilot": "freebsd-device-storage",
                   "openbsd-device-storage-pilot": "openbsd-device-storage",
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution", "openbsd-pilot": "openbsd",
@@ -200,7 +201,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('policy development selection currently requires Linux hosts')
     if suite == 'regression' and 'macos' in hosts:
         raise ValueError('regression development selection currently requires Linux or BSD hosts')
-    if suite in {'freebsd-profile', 'freebsd-device-storage'} and set(hosts) != {'freebsd'}:
+    if suite in {'freebsd-profile', 'freebsd-device-storage', 'freebsd-reboot'} and set(hosts) != {'freebsd'}:
         raise ValueError('FreeBSD platform development requires the FreeBSD host')
     if suite == "linux-keyslots" and not set(hosts) <= LINUX:
         raise ValueError("keyslot development selection requires Linux hosts")
@@ -254,6 +255,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     for host in selected:
         available = registered.get(host, set()) if isinstance(registered, dict) else registered
         additions = []
+        if suite == 'freebsd-reboot':
+            additions.append(freebsd_reboot_recipe())
         if suite == "dragonfly-abi":
             additions.append(dragonfly_abi_recipe(lockfile_sha256))
         if suite == "regression":

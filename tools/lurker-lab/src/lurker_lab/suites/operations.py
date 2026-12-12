@@ -71,6 +71,7 @@ from .linux_directory_profile import OPERATION as LINUX_DIRECTORY_PROFILE, linux
 from .linux_userspace_file import OPERATION as USERSPACE_VERACRYPT_FILE, linux_userspace_file_case
 from .linux_userspace_veracrypt import OPERATION as USERSPACE_VERACRYPT_REFUSAL, linux_userspace_veracrypt_case
 from .freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
+from .freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, freebsd_reboot_case
 from .dragonfly_preferences import OPERATION as DRAGONFLY_PREFERENCES, dragonfly_preferences_case
 from .dragonfly_folder_lifecycle import OPERATION as DRAGONFLY_FOLDER_LIFECYCLE, dragonfly_folder_lifecycle_case
 from .macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
@@ -164,7 +165,7 @@ def supported_operations(host_id):
         result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
                        FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
                        FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
-                       FREEBSD_PREFERENCES})
+                       FREEBSD_PREFERENCES, FREEBSD_REBOOT})
     if host_id == 'netbsd':
         result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA,
                        NETBSD_PREFERENCES, NETBSD_CGD_PARTITION})
@@ -198,6 +199,8 @@ def execute_case(case, context):
         return SOURCE[operation](case, inputs)
     if operation == GUEST_REBOOT_POLICY:
         return guest_reboot_policy(case, identity, context['reboot_guest'])
+    if operation == FREEBSD_REBOOT:
+        return freebsd_reboot_case(case, context)
     if operation == DRAGONFLY_GO_ABI:
         return run_dragonfly_abi(case, inputs, identity, context["roots"])
     if operation == DRAGONFLY_FAT32:

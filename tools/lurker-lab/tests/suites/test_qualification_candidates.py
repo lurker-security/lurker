@@ -1284,6 +1284,7 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_unassigned_hosts_freeze_v10_policy_and_assigned_guests_still_require_native_cases(self):
         from lurker_lab.suites.cases import CaseBlocked
+        from lurker_lab.suites.freebsd_reboot_case import freebsd_reboot_recipe
         from lurker_lab.suites.operations import execute_case
         from lurker_lab.suites.qualification_scope import reboot_scope_keys
         from lurker_lab.suites.reboot_policy import apply_reboot_assignments
@@ -1292,7 +1293,9 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, rows = apply_reboot_assignments(original_catalog, original_rows, {'freebsd'})
         selected = {row['key']: row for row in rows if row['id'] == 'V10'}
         expected = {key for host in HOST_IDS if host != 'freebsd' for key in reboot_scope_keys(host)}
-        self.assertEqual(set(selected), expected)
+        native_reboot = freebsd_reboot_recipe()
+        self.assertEqual(set(selected), expected | {native_reboot['key']})
+        self.assertEqual(catalog['recipes'][selected[native_reboot['key']]['recipe_sha256']], native_reboot)
         key = reboot_scope_keys('debian')[0]
         row = selected[key]
         recipe = catalog['recipes'][row['recipe_sha256']]

@@ -29,6 +29,7 @@ from .frozen import verify_archive
 from .inputs_transfer import pack_inputs
 from .planner import prepare_pilot, prepare_qualification
 from .publication import publish_snapshot
+from .round_reboot import continue_reboot_case
 from .schema import digest, integer, timestamp
 
 
@@ -184,7 +185,7 @@ def observe_host(root, site, host, identity, *, wait):
                         "request_sha256": sha256_file(request_path), "job_root": str(Path(roots["work_root"]) / "qualification" / plan["round"])}
             atomic_json(envelope_path, envelope)
         state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "observe", envelope["job_root"])
-        if observation_only:
+        if observation_only and state.get("result", {}).get("status") != "reboot-pending":
             if state["status"] != "terminal":
                 state = {"status": "stopped", "reason": "new boot with no original terminal receipt",
                          "lock_retained": True}
@@ -204,6 +205,8 @@ def observe_host(root, site, host, identity, *, wait):
                                    "observe", envelope["job_root"])
             except RemoteTimeout as error:
                 state = state | {"status": "ssh-observation-pending", "reason": str(error), "lock_retained": True}
+        if state.get("result", {}).get("status") == "reboot-pending":
+            state = continue_reboot_case(root, transport, host, envelope, request, state, plan, wait=wait)
         atomic_json(local / "state.json", state)
         return state
     except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:

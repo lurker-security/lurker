@@ -28,6 +28,7 @@ SELECTION_HOSTS = {
     "policy": LINUX,
     "regression": set(HOST_IDS) - {"macos"},
     "freebsd-profile": {"freebsd"},
+    "freebsd-reboot": {"freebsd"},
     "freebsd-device-storage": {"freebsd"},
     "linux-keyslots": LINUX,
     "linux-cross-mode": LINUX,
