@@ -30,7 +30,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertIn("linux-luks-device", linux_common)
         self.assertIn("credential-smoke", linux_common)
         self.assertEqual(supported_operations("ubuntu"), linux_common)
-        freebsd_storage = {"freebsd-geli-partition-storage", "freebsd-guardian-storage", "freebsd-veracrypt-partition-storage"}
+        freebsd_storage = {"freebsd-geli-partition-storage", "freebsd-guardian-storage",
+                           "freebsd-veracrypt-partition-storage", "freebsd-geli-reboot"}
         self.assertEqual(supported_operations("freebsd"),
                          (linux_common - {"linux-create-policy", "linux-device-policy",
                                           "linux-keyslots", "linux-keyslot-payload", "linux-cross-mode",
