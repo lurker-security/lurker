@@ -18,8 +18,9 @@ from lurker_lab.common.jobs import remote_job
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory, transfer_file
-from lurker_lab.common.ssh import RemoteTimeout, SSH, inspect_hosts, ssh_options
+from lurker_lab.common.ssh import Identity, RemoteTimeout, SSH, inspect_hosts, ssh_options
 from lurker_lab.environment.bootstrap import resolve
+from lurker_lab.environment.guest_reboot import same_machine
 from .bundles import load_json
 from .collection import collection_lock, ingest
 from .commands import utc_now, utc_text
@@ -125,10 +126,17 @@ def observe_host(root, site, host, identity, *, wait):
     transport = SSH(host)
     roots = host.resolved_roots(identity.home)
     try:
+        observation_only = False
         if envelope_path.exists():
             envelope, request = read_json(envelope_path), read_json(request_path)
-            if request["identity"] != identity.record() or sha256_file(request_path) != envelope["request_sha256"]:
+            if sha256_file(request_path) != envelope["request_sha256"]:
                 raise ValueError("qualification dispatch identity or request changed")
+            original = Identity(**request["identity"])
+            if original != identity:
+                if (not same_machine(original, identity) or original.boot == identity.boot
+                        or original.release != identity.release):
+                    raise ValueError("qualification dispatch identity or request changed")
+                observation_only = True
         else:
             handoff = load_json(frozen["files"]["setup/" + host.id + ".json"])
             if handoff["status"] != "available" or not handoff["receipt"].get("prerequisites", {}).get("report-runtime"):
@@ -176,6 +184,12 @@ def observe_host(root, site, host, identity, *, wait):
                         "request_sha256": sha256_file(request_path), "job_root": str(Path(roots["work_root"]) / "qualification" / plan["round"])}
             atomic_json(envelope_path, envelope)
         state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "observe", envelope["job_root"])
+        if observation_only:
+            if state["status"] != "terminal":
+                state = {"status": "stopped", "reason": "new boot with no original terminal receipt",
+                         "lock_retained": True}
+            atomic_json(local / "state.json", state)
+            return state
         if state["status"] == "absent":
             state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "launch", envelope["job_root"],
                                envelope["remote_request"], envelope["request_sha256"], "lurker_lab.suites.worker")

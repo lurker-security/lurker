@@ -1,4 +1,5 @@
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from datetime import datetime, timezone
 from io import StringIO
 from pathlib import Path
@@ -128,6 +129,24 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.assertEqual(sum(call.args[4] == "launch" for call in job.call_args_list), 1)
         self.assertEqual(transfer.call_count, 3)
         lock.return_value.acquire.assert_called_once()
+
+    def test_new_boot_can_collect_terminal_evidence_and_cannot_launch_a_worker(self):
+        self.assertEqual(self.start()["status"], "running")
+        request_path = self.root / "launch/debian/request.json"
+        original = request_path.read_bytes()
+        new_boot = replace(self.identity, boot="new boot of the same host")
+        terminal = {"status": "terminal", "result": {"worker": "original"}}
+        with patch("lurker_lab.suites.coordinator.remote_job", side_effect=[terminal, {"status": "absent"}]) as job, \
+             patch("lurker_lab.suites.coordinator.HostLock") as lock:
+            self.assertEqual(observe_host(self.root, self.site, self.host, new_boot, wait=True), terminal)
+            self.assertEqual(observe_host(self.root, self.site, self.host, new_boot, wait=True),
+                             {"status": "stopped", "reason": "new boot with no original terminal receipt",
+                              "lock_retained": True})
+            foreign = replace(new_boot, machine="different machine")
+            self.assertEqual(observe_host(self.root, self.site, self.host, foreign, wait=True)["status"], "unavailable")
+        self.assertEqual(request_path.read_bytes(), original)
+        self.assertEqual([call.args[4] for call in job.call_args_list], ["observe", "observe"])
+        lock.assert_not_called()
 
     def test_wait_retries_timed_out_observations_without_another_launch(self):
         from lurker_lab.common.ssh import RemoteTimeout
