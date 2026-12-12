@@ -267,6 +267,19 @@ If the coordinator stops after the reboot request, use `lurker-test collect --co
 
 Before you start a new pilot after a reboot, use `lurker-env apply --config site.toml --host debian --repo ./lurker --commit PRODUCT_COMMIT` to publish the setup receipt for the current boot. `lurker-env verify` reads the setup state. The test command uses the receipt from Apply. Collection of the original pilot uses its saved reboot request.
 
+### NetBSD CGD reboot in a round
+
+In the site file, set `hosts.netbsd.reboot_guest = true` for the assigned disposable NetBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
+
+```sh
+lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
+  --host netbsd --candidate-manifest CANDIDATES_JSON --suite netbsd-reboot --case V10
+```
+
+The script installs the saved package and runs V10 on one CGD file with FFSv2. It writes and closes the vault, opens it again, and appends data. It requests a normal reboot with the vault open. On the new boot, it checks the installed package, the original image and its CGD sidecar, and the release of the old mount and devices. It opens the same vault and compares all five file hashes. It closes the vault, removes the fixture, and restores the initial package state. The round runs zero Lurker builds.
+
+If the coordinator stops after the reboot request, use the original site file and round ID with `lurker-test collect`. Keep the original lock and fixture if the readback result is uncertain. Before starting a new pilot after reboot, run `lurker-env apply` on the same host to publish a setup receipt for the current boot.
+
 ### FreeBSD GELI reboot in a round
 
 Use the saved package to run F06 on GELI and XFS and V10 on GELI and UFS2.
