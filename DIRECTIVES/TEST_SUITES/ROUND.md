@@ -295,6 +295,19 @@ This selection uses a saved TGZ and one CRYPTO file with FFSv2. The test writes 
 
 If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the original site file. Before a new pilot, run `lurker-env apply` to publish the receipt for the current boot.
 
+### DragonFly BSD LUKS1 reboot in a round
+
+Set `hosts.dragonflybsd.reboot_guest = true` for the assigned disposable DragonFly guest. Make sure that the guest accepts SSH connections after a normal reboot.
+
+```sh
+lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
+  --host dragonflybsd --candidate-manifest CANDIDATES_JSON --suite dragonfly-reboot --case V10
+```
+
+This selection uses a saved PKG and one LUKS1 file with UFS1. The test writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the new boot it loads the stock device mapper with the same procedure as setup. It checks the installed package and the release of the original mappings and vnodes. It opens the original vault, verifies five file hashes, and closes and retires the fixture. At the end, the script restores the initial package state. The round runs zero Lurker builds.
+
+If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the original site file. Before a new pilot, run `lurker-env apply` to publish the receipt for the current boot.
+
 ### FreeBSD GELI reboot in a round
 
 Use the saved package to run F06 on GELI and XFS and V10 on GELI and UFS2.
