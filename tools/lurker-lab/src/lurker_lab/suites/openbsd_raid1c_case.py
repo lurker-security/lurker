@@ -306,49 +306,64 @@ class OpenBSDRaid1c:
         return load_json(self.native(f'raid1c-mount-statfs-{self.mount_observations}', argv,
                                      control_input=json_bytes(request)))
 
-    def exercise_storage(self, password):
-        case = self.case
-        payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, self.archive)))
-        _, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
+    def prepare_storage_mount_observation(self):
+        _, self.probe = case_mount_probe(self.case, self.inputs.tools['cc'], self.environment)
         self.mountpoint, self.point = str(self.target), self.target
         self.admin = self.python
         self.mount_observations = 0
         self.probe.openbsd_authority = self.read_mount_as_administrator
+
+    def open_storage_phase(self, phase, password, original_fs):
+        self.close_dispatched = False
+        command = (self.mount_command() if phase == 'write'
+                   else ['mount', '--type', 'auto', str(self.image), self.mountpoint])
+        self.terminal(phase, command, ['Passphrase: '], password)
+        snapshot = self.observe_open(phase + '-native-raid1c')
+        mount = self.probe.read_mount(self.mountpoint)
+        facts = snapshot['filesystem']
+        root = mount['root']
+        self.case.add_evidence(phase + '-raid1c-native-volume', snapshot | {'descriptor_mount': mount})
+        self.case.check(phase + '-original-filesystem-and-members', facts['filesystem'] == self.filesystem
+                        and original_fs in (None, facts) and set(snapshot['array']['vnodes']) == {'0', '1'}
+                        and mount['mount_id'] == 'fsid:' + snapshot['mount']['fsid']
+                        and all(mount[field] == snapshot['mount'][field]
+                                for field in ('root', 'source', 'filesystem', 'mountpoint', 'readonly'))
+                        and not mount['readonly'] and (root['uid'], root['gid'], root['mode'])
+                        == (self.identity.uid, os.getgid(), 0o40700))
+        return snapshot, mount
+
+    def storage_mount_unchanged(self, phase, snapshot, mount):
+        return (self.observe_open(phase) == snapshot and self.probe.read_mount(self.mountpoint) == mount)
+
+    def close_storage_phase(self, phase, snapshot, mount):
+        self.case.check(phase + '-volume-before-close',
+                        self.storage_mount_unchanged(phase + '-before-close', snapshot, mount))
+        self.close(phase + '-closed', phase + '-close-exit', phase + '-resources-released')
+
+    def verify_storage_source(self, profiles):
+        observed = self.profiles()
+        self.case.add_evidence('raid1c-final-profiles', observed)
+        self.case.check('native-profiles-stable', observed == profiles)
+        installed = installed_package_unchanged(self.package)
+        self.case.add_evidence('installed-source-final', installed)
+        self.case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
+
+    def exercise_storage(self, password):
+        payloads = load_payload_inputs(str(prepare_storage_case_inputs(self.case, self.archive)))
+        self.prepare_storage_mount_observation()
         profiles = self.create(password, filesystem=self.filesystem)
         original_fs = None
         for phase in STORAGE_PHASES:
-            self.close_dispatched = False
-            command = (self.mount_command() if phase == 'write'
-                       else ['mount', '--type', 'auto', str(self.image), self.mountpoint])
-            self.terminal(phase, command, ['Passphrase: '], password)
-            snapshot = self.observe_open(phase + '-native-raid1c')
-            mount = self.probe.read_mount(self.mountpoint)
-            facts = snapshot['filesystem']
-            root = mount['root']
-            case.add_evidence(phase + '-raid1c-native-volume', snapshot | {'descriptor_mount': mount})
-            case.check(phase + '-original-filesystem-and-members', facts['filesystem'] == self.filesystem
-                       and original_fs in (None, facts) and set(snapshot['array']['vnodes']) == {'0', '1'}
-                       and mount['mount_id'] == 'fsid:' + snapshot['mount']['fsid']
-                       and all(mount[field] == snapshot['mount'][field]
-                               for field in ('root', 'source', 'filesystem', 'mountpoint', 'readonly'))
-                       and not mount['readonly'] and (root['uid'], root['gid'], root['mode'])
-                       == (self.identity.uid, os.getgid(), 0o40700))
-            original_fs = facts
+            snapshot, mount = self.open_storage_phase(phase, password, original_fs)
+            original_fs = snapshot['filesystem']
             verify_bsd_vault_payload(self, phase, mount, payloads)
             if phase == 'write':
                 verify_bsd_vault_namespace(self, mount, payloads, 'raid1c-namespace', inner_filesystem=self.filesystem)
             if phase == 'verify':
                 modes = (0o100600, 0o100700) if self.filesystem in OPENBSD_EXCHANGE_TOOLS else (0o100600,)
                 verify_bsd_vault_access(self, mount, payloads, file_modes=modes)
-            case.check(phase + '-volume-before-close', self.observe_open(phase + '-before-close') == snapshot
-                       and self.probe.read_mount(self.mountpoint) == mount)
-            self.close(phase + '-closed', phase + '-close-exit', phase + '-resources-released')
-        observed = self.profiles()
-        case.add_evidence('raid1c-final-profiles', observed)
-        case.check('native-profiles-stable', observed == profiles)
-        installed = installed_package_unchanged(self.package)
-        case.add_evidence('installed-source-final', installed)
-        case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
+            self.close_storage_phase(phase, snapshot, mount)
+        self.verify_storage_source(profiles)
 
     def restore_held_member(self):
         held = self.held
@@ -475,6 +490,18 @@ class OpenBSDRaid1c:
         self.target.parent.rmdir()
         return cleanup_private_trees(self.case)['clean']
 
+    def record_cleanup(self):
+        case = self.case
+        try:
+            clean = self.cleanup()
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            clean = False
+            case.add_evidence('raid1c-cleanup-error', {'error_type': type(error).__name__})
+        case.cleanup = 'clean' if clean else 'retained'
+        if not clean and not case.retained:
+            case.retained.append({'kind': 'openbsd-raid1c-fixture', 'operation': str(self.sources), 'reason': 'protocol'})
+        return clean
+
     def run(self):
         case = self.case
         _, self.baseline = capture_storage(case, self.inputs, self.identity, self.environment, 'storage-before')
@@ -495,14 +522,7 @@ class OpenBSDRaid1c:
             case.add_evidence('raid1c-observation-error', {'error_type': type(error).__name__, 'problem': str(error)})
             case.check(case.recipe['assertions'][len(case.steps)]['id'], None)
         finally:
-            try:
-                clean = self.cleanup()
-            except (OSError, ValueError, KeyError, TypeError) as error:
-                clean = False
-                case.add_evidence('raid1c-cleanup-error', {'error_type': type(error).__name__})
-            case.cleanup = 'clean' if clean else 'retained'
-            if not clean and not case.retained:
-                case.retained.append({'kind': 'openbsd-raid1c-fixture', 'operation': str(self.sources), 'reason': 'protocol'})
+            clean = self.record_cleanup()
         case.check('cleanup-complete', clean)
 
 
