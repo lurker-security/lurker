@@ -323,6 +323,22 @@ This selection uses a saved TGZ and one CRYPTO file with FFSv2. The test writes 
 
 If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the original site file. Before a new pilot, run `lurker-env apply` to publish the receipt for the current boot.
 
+### OpenBSD RAID1C reboot in a round
+
+Set `hosts.openbsd.reboot_guest = true` for the assigned disposable OpenBSD guest. Use a verified TGZ with the guest's matching runtime inventory. Reserve space for two 512 MiB files in the case work directory.
+
+```sh
+lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
+  --host openbsd --candidate-manifest CANDIDATES_JSON --suite openbsd-reboot \
+  --case openbsd/V10/raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default
+```
+
+The worker verifies the two file identities, mirror slots, array UUID and descriptor. It writes the payload, closes the array, then opens it with Auto and appends data. It leaves the mirror open for a normal reboot.
+
+On the confirmed new boot, the worker checks the installed CLI and verifies that the old mount, session, softraid disk and both vnodes are gone. It checks both original files and the descriptor before using Auto again. Both members must be online. The worker verifies the original FFSv2 identity and five payload hashes, closes the mirror and checks resource release before retiring the fixture.
+
+If the coordinator stops after requesting the reboot, use `lurker-test collect` with the original round ID and site file.
+
 ### OpenBSD CryFS reboot in a round
 
 Set `hosts.openbsd.reboot_guest = true` for the assigned disposable OpenBSD guest. Use a saved TGZ with a runtime inventory that matches this guest.
