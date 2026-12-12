@@ -7,11 +7,32 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_guard import administrator_python, root_directory, root_path
+from lurker_lab.suites.linux_guard import administrator_python, confirmed_linux_handoff, root_directory, root_path
 
 
 @unittest.skipUnless(sys.platform == 'linux', 'native Linux OS Python paths are required')
 class LinuxAdministratorPaths(unittest.TestCase):
+    def test_handoff_requires_original_owner_new_boot_and_current_kernel(self):
+        owner = {'boot': 'a1111111-b111-c111-d111-e11111111111', 'token': '1' * 32}
+        boot = 'a2222222-b222-c222-d222-e22222222222'
+        with tempfile.TemporaryDirectory() as directory:
+            active = Path(directory)
+            marker = active / 'reboot-handoff'
+            marker.mkdir()
+            records = {'from': owner['boot'], 'owner.json': json.dumps(owner), 'boot': boot, 'release': os.uname().release}
+            for name, value in records.items():
+                (marker / name).write_text(value)
+            with patch('lurker_lab.suites.linux_guard.root_path', side_effect=lambda path: path):
+                self.assertTrue(confirmed_linux_handoff(active, owner, boot))
+                for name, invalid in (('from', boot), ('release', 'old-kernel'), ('boot', owner['boot']), ('owner.json', '{}')):
+                    with self.subTest(record=name):
+                        path = marker / name
+                        path.write_text(invalid)
+                        self.assertFalse(confirmed_linux_handoff(active, owner, boot))
+                        path.write_text(records[name])
+                (marker / 'boot').unlink()
+                self.assertFalse(confirmed_linux_handoff(active, owner, boot))
+
     def test_only_the_resolved_root_protected_os_python_is_selected(self):
         selected = Path(administrator_python())
         self.assertEqual(selected, selected.resolve(strict=True))

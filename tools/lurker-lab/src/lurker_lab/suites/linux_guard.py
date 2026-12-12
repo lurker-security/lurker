@@ -70,7 +70,7 @@ def confirmed_linux_handoff(active, owner, boot):
             and root_path(marker / 'boot').read_text().strip() == boot)
 
 
-def guard_owner(owner):
+def guard_owner(owner, *, allow_confirmed_reboot=False):
     import hashlib
     import os
     from pathlib import Path
@@ -93,8 +93,9 @@ def guard_owner(owner):
     if load_json(root_path(active/'owner.json').read_bytes()) != owner or root_path(active/'token').read_text().strip() != owner['token']:
         raise ValueError('Linux administrator operation does not own the active machine lock')
     machine = 'machine-id:' + root_path('/etc/machine-id').read_text().strip()
+    boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     if (hashlib.sha256(machine.encode()).hexdigest() != owner['machine']
-            or Path('/proc/sys/kernel/random/boot_id').read_text().strip() != owner['boot']):
+            or (boot != owner['boot'] and not (allow_confirmed_reboot and confirmed_linux_handoff(active, owner, boot)))):
         raise ValueError('Linux machine or boot identity changed')
     pwd.getpwuid(owner['uid'])
     return owner
