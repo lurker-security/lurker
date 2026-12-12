@@ -1,10 +1,11 @@
 import dataclasses
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from lurker_lab.common.ssh import Identity
-from lurker_lab.suites.candidate_installation import compatible_target, verify_arch_dependencies
+from lurker_lab.suites.candidate_installation import admit_candidate, compatible_target, verify_arch_dependencies
+from lurker_lab.suites.cases import CaseBlocked
 
 
 class CandidateTargetTests(unittest.TestCase):
@@ -43,3 +44,32 @@ class CandidateTargetTests(unittest.TestCase):
         case.block.assert_not_called()
         verify_arch_dependencies(case, inputs, self.package)
         case.block.assert_called_once_with('setup', {'capability': 'saved-arch-runtime-dependencies'})
+
+    def test_same_kernel_still_requires_the_audited_arch_metadata(self):
+        package = self.package | {'release': self.identity.release}
+        self.assertTrue(compatible_target(self.identity, package))
+        for change in ({'architecture': 'aarch64'}, {'distribution': 'fedora'}, {'glibc_floor': None}):
+            with self.subTest(change=change):
+                self.assertFalse(compatible_target(self.identity, package | {'native': package['native'] | change}))
+
+    def test_same_kernel_blocks_in_place_reuse_without_runtime_dependencies(self):
+        package = self.package | {'release': self.identity.release, 'round': 'origin', 'sha256': 'a' * 64,
+                                  'path': 'evidence/candidate.pkg.tar.zst', 'bytes': 100, 'version': '1', 'files': {}}
+        state = {'retained': [], 'artifacts': []}
+        context = {'identity': self.identity, 'state': state, 'archive': '/archive', 'lock': {},
+                   'inputs': SimpleNamespace(source='/source', environment={})}
+        case = Mock(retained=[], evidence=[], steps=[], cleanup='clean')
+        case.operation.return_value = {'exit': 127, 'retained': False}
+        case.block.side_effect = CaseBlocked('setup')
+        namespace = 'lurker_lab.suites.candidate_installation.'
+        with (patch(namespace + 'installation_check', return_value=case),
+              patch(namespace + 'observe_files', return_value={'bytes_match': True, 'admin_owned': True}),
+              patch(namespace + 'native_install') as install):
+            evidence, restore = admit_candidate({'package': package}, {}, 'b' * 64, {}, None, context,
+                                                {'ready': True}, Mock())
+        self.assertEqual(evidence['status'], 'blocked')
+        case.block.assert_called_once_with('setup', {'capability': 'saved-arch-runtime-dependencies'})
+        install.assert_not_called()
+        self.assertIsNone(restore)
+        self.assertNotIn('installed', state)
+        self.assertEqual(state['artifacts'], [])

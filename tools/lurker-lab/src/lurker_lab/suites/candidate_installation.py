@@ -114,13 +114,13 @@ def installation_check(plan, plan_sha, facts, job, host, version, *, checkpoint=
 def compatible_target(identity, package):
     if (identity.host_id, identity.system, identity.arch) != (package['host'], package['os'], package['arch']):
         return False
-    if identity.release == package['release']:
-        return True
+    if identity.host_id != 'archlinux':
+        return identity.release == package['release']
     # The native Arch package ships userspace files and declares its ABI floor.
     # The current boot and case-specific kernel facilities have separate checks.
     native = package['native']
     floor = native.get('glibc_floor')
-    return (identity.host_id == 'archlinux' and identity.system == 'Linux'
+    return (identity.system == 'Linux'
             and identity.distribution == native.get('distribution') == 'arch'
             and identity.arch == native.get('architecture')
             and isinstance(floor, str) and re.fullmatch(r'[0-9]+(?:\.[0-9]+)+', floor) is not None)
@@ -158,7 +158,7 @@ def admit_candidate(entry, plan, plan_sha, facts, job, context, observed, measur
         installed, files = existing_installation(case, context, layout, package)
         case.add_evidence("existing-installation", files)
         if files["bytes_match"] and files["admin_owned"]:
-            if identity.release != package['release']:
+            if host == 'archlinux':
                 verify_arch_dependencies(case, context['inputs'], package)
             state["installed"] = installed
             state["verified_installation_lock"] = context["lock"]
