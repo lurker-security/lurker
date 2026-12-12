@@ -31,6 +31,23 @@ The lab installed the signed macFUSE 5.5.0 and FUSE-T 1.2.9 packages on the clea
 
 After a guest reboot, tool revision `03a2618a` ran Apply `20261212T000438Z-d74a7267` and Verify `20261212T000525Z-f47223ab`. Both reported ready, made zero changes, and retained the modified development checkout. Both found the graphical login. Neither Accessibility nor Screen Recording was approved for the selected suite Python. The desktop cases still require the applicable approval.
 
+## Preserve an edited development checkout
+
+The following stock guest controls used a separate editable checkout or compared the existing checkout before and after the operation. Repeat Apply and Verify made zero changes. The receipts retained the dirty flag, the checkout commit, and the tree. The separate Git observations verified that the local branch and tracked edit stayed in place. Use the first Apply records above for bootstrap evidence.
+
+| Host | Repeat Apply | Verify |
+| --- | --- | --- |
+| Debian | `20261210T052655Z-43579630` | `20261210T052712Z-c5bf5beb` |
+| Arch Linux | `20261211T182622Z-07228d2d` | `20261211T182710Z-2f26227b` |
+| Ubuntu | `20261211T183502Z-0b29d1fa` | `20261211T183519Z-00ffe266` |
+| Fedora | `20261211T182635Z-266dff20` | `20261211T182650Z-1781694e` |
+| openSUSE Leap | `20261211T182638Z-21c58143` | `20261211T182655Z-ebd0579f` |
+| Gentoo | `20261211T182945Z-957989f5` | `20261211T183022Z-26a3d709` |
+| FreeBSD | `20261211T184804Z-6a62f683` | `20261211T184832Z-58e9b08c` |
+| arm64 macOS | `20261212T000438Z-d74a7267` | `20261212T000525Z-f47223ab` |
+
+The NetBSD, OpenBSD, and DragonFly BSD setup receipts record the preserved commit, tree, and dirty flag. Their acceptance still needs matching before and after observations of the branch and the tracked file bytes.
+
 ## Repeat after qualification
 
 The tool at revision `043c2199` used the existing stock guests. Repeat Apply and Verify made zero changes on all five hosts. The receipts kept the same checkout commit, tree, dirty flag, and dependency lock for all three operations.
