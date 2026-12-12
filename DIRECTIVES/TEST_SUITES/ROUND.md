@@ -248,6 +248,19 @@ In a fresh build qualification, execute the required native build commands even 
 Keep results on a filesystem outside the mounted test fixture.
 Monitor free space during the job. Stop new allocations at the recipe limit.
 
+### Linux LUKS2 reboot in a round
+
+The `linux-reboot` selection runs V10 on a LUKS2 file with a Btrfs filesystem. In the site file, set `reboot_guest = true` for the disposable Linux guest. The guest must have a normal shutdown command and must accept SSH connections again after it starts.
+
+```sh
+lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
+  --host debian --candidate-manifest CANDIDATES_JSON --suite linux-reboot --case V10
+```
+
+The worker installs the saved native package once. It writes and closes the vault. Then it opens the same vault, appends data, and requests a normal reboot with the vault open. It verifies the new boot of the same kernel and checks that the old mount, mapper, and loop are gone. It opens the original vault and compares all five hashes. The worker closes the vault, cleans up the fixture, and restores the initial package state. The round runs zero Lurker builds.
+
+If the coordinator stops after the reboot request, use `lurker-test collect --config site.toml --round ROUND_ID` with the original site file. Collection uses the original request. If readback started and its result is uncertain, preserve the lock and fixture for reconciliation.
+
 ### FreeBSD GELI reboot in a round
 
 Use the saved package to run F06 on GELI and XFS and V10 on GELI and UFS2.
