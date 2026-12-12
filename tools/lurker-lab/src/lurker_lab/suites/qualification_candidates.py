@@ -43,6 +43,7 @@ SELECTION_HOSTS = {
     "openbsd-softraid-metadata": {"openbsd"},
     "netbsd": {"netbsd"},
     "netbsd-wedge": {"netbsd"},
+    "netbsd-reboot": {"netbsd"},
     "dragonfly-abi": {"dragonflybsd"},
     "dragonfly-platform": {"dragonflybsd"},
     "dragonfly-device": {"dragonflybsd"},

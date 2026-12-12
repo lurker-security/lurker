@@ -26,11 +26,11 @@ def reboot_stage_name(key):
     return 'reboot-' + hashlib.sha256(key.encode()).hexdigest()
 
 
-def execute_linux_reboot(transport, host, request, job, checkpoint, local):
+def execute_worker_reboot(transport, host, request, job, checkpoint, local):
     original = Identity(**request['identity'])
     before = Identity(**checkpoint['before'])
-    if before.system != 'Linux' or not same_machine(original, before) or before.release != original.release:
-        raise ValueError('Linux reboot checkpoint differs from its assigned host and kernel')
+    if before.system not in {'Linux', 'NetBSD'} or not same_machine(original, before) or before.release != original.release:
+        raise ValueError('Reboot checkpoint differs from its assigned host and kernel')
     lock = HostLock(transport, original, request['token'], request['round'])
     owner = owner_record(original, request['token'], request['round'])
     work = str(PurePosixPath(job) / (reboot_stage_name(checkpoint['case_key']) + '-native'))
@@ -51,9 +51,9 @@ def execute_linux_reboot(transport, host, request, job, checkpoint, local):
         observed = {'status': 'unobserved', 'reason': str(error)}
     atomic_json(local / ('reboot-request.json' if launch else 'reboot-observed.json'), observed)
     if observed['status'] == 'terminal' and observed['exit'] != 0:
-        raise ValueError('the assigned Linux guest rejected its normal reboot')
+        raise ValueError('the assigned guest rejected its normal reboot')
     if not launch and observed['status'] not in {'running', 'stopped', 'terminal'}:
-        raise ValueError('the original Linux reboot request is uncertain; retain the fixture and lock')
+        raise ValueError('the original reboot request is uncertain; retain the fixture and lock')
     boot = observe_new_boot(transport, before, before.release, lock, owner, timeout=300)
     atomic_json(local / 'boot.json', boot)
     if boot['status'] != 'verified':
@@ -125,8 +125,8 @@ def run_reboot_case(root, transport, host, request, job, checkpoint):
     result_path = local / 'result.json'
     if result_path.exists():
         return read_json(result_path)
-    if host.id in LINUX:
-        result = execute_linux_reboot(transport, host, request, job, checkpoint, local)
+    if host.id in LINUX or host.id == 'netbsd':
+        result = execute_worker_reboot(transport, host, request, job, checkpoint, local)
         atomic_json(result_path, result)
         return result
     try:
@@ -154,7 +154,7 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
     key = terminal['case_key']
     per_case = terminal.get('checkpoint_schema') == 2
     supported = ()
-    if host.id in LINUX and per_case:
+    if per_case and (host.id in LINUX or host.id == 'netbsd'):
         supported = reboot_scope_keys(host.id)
     elif host.id == 'freebsd':
         supported = REBOOT_KEYS.values()

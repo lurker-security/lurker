@@ -54,6 +54,7 @@ from .native_inputs import observe_setup
 from .native_report import publish_host_report
 from .netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
 from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
+from .netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
 from .openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE
 from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
@@ -211,7 +212,7 @@ def native_identity(host):
 
 def required_tools(recipe):
     operation = recipe["operation"]
-    if operation == FREEBSD_REBOOT:
+    if operation in {FREEBSD_REBOOT, NETBSD_REBOOT}:
         return {"python", "cc"}
     if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:
         return {"python"}
@@ -485,7 +486,7 @@ def execute(request, job, *, resume=None):
                 current.block("setup", {"issues": observed["issues"]})
             if state["retained"] and recipe["phase"] != "finalize":
                 current.block("setup", {"capability": "exclusive-native-resources", "retained": len(state["retained"])})
-            if recipe["operation"] in {FREEBSD_REBOOT, LINUX_REBOOT, LINUX_DIRECTORY_REBOOT} and state["pending_cleanup"]:
+            if recipe["operation"] in {FREEBSD_REBOOT, LINUX_REBOOT, LINUX_DIRECTORY_REBOOT, NETBSD_REBOOT} and state["pending_cleanup"]:
                 current.block("setup", {"capability": "reboot-without-pending-cleanup"})
             missing = sorted(name for name in required_tools(recipe) if not observed["tool_ready"].get(name))
             if missing:
