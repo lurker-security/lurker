@@ -190,6 +190,34 @@ pathlib.Path(sys.argv[1]).write_text('input' if select.select([tty],[],[],0)[0] 
         self.assertEqual((result["status"], result["exit"], result["protocol_valid"], result["retained"]), ("completed", 7, True, False))
         self.assert_private()
 
+    def test_guardian_exit_can_use_the_remaining_operation_budget(self):
+        def publish_result():
+            intent = read_json(self.root / "intent.json")
+            log = self.root / "terminal.log"
+            log.write_bytes(b"native authentication failed\n")
+            atomic_json(self.root / "result.json", {
+                "schema": 1, "status": "completed", "exit": 1, "protocol_valid": True,
+                "retained": False, "guardian": read_json(self.root / "launcher.json"),
+                "deadline": intent["deadline"], "log": str(log),
+            })
+
+        def wait_for_exit(timeout):
+            if timeout < 4:
+                raise subprocess.TimeoutExpired("terminal guardian", timeout)
+            return 0
+
+        with patch("lurker_lab.suites.terminal.subprocess.Popen") as launch, \
+             patch("lurker_lab.suites.terminal.birth_signature", return_value="guardian-start"), \
+             patch("lurker_lab.suites.terminal._guardians", {}) as guardians:
+            guardian = launch.return_value
+            guardian.pid = 1234
+            guardian.stdin.close.side_effect = publish_result
+            guardian.wait.side_effect = wait_for_exit
+            result = self.execute("raise SystemExit(1)", timeout=12)
+            self.assertEqual((result["status"], result["exit"], result["protocol_valid"], result["retained"]),
+                             ("completed", 1, True, False))
+            self.assertEqual(guardians, {})
+
     def test_private_passphrase_entry_supplies_utf8_and_empty_lines(self):
         secret = '  Example 密碼 with spaces  '.encode()
         code = HIDDEN + """tty.write(b'Passphrase: ');value=tty.readline()

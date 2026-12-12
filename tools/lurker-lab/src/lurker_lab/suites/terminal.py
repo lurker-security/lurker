@@ -146,7 +146,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
             result.setdefault('tcrypt_header', None)
     if not result["retained"]:
         try:
-            process.wait(timeout=3)
+            process.wait(timeout=max(0, observation_deadline - time.monotonic()))
             del _guardians[process.pid]
         except subprocess.TimeoutExpired:
             result = result | {"status": "observer-timeout", "protocol_valid": False, "protocol_error": "guardian-exit-unconfirmed", "retained": True}
