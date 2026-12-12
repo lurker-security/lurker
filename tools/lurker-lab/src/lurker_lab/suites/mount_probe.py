@@ -71,13 +71,15 @@ def compile_mount_probe(directory, compiler, query):
             'source_sha256':hashlib.sha256(source).hexdigest(),'argv':argv}
 
 
-def case_mount_probe(case, compiler, environment):
+def case_mount_probe(case, compiler, environment, *, after_reboot=False):
+    prefix = 'reboot-' if after_reboot else ''
+
     def query(argv):
-        result = case.operation('compile-native-mount-probe', argv, case.work, environment, timeout_seconds=60)
+        result = case.operation(prefix + 'compile-native-mount-probe', argv, case.work, environment, timeout_seconds=60)
         return result | {'stderr': Path(result['log']).read_text().strip()}
 
-    compiled = compile_mount_probe(case.work / 'mount-probe', compiler, query)
-    case.add_evidence('mount-observer', compiled)
+    compiled = compile_mount_probe(case.work / (prefix + 'mount-probe'), compiler, query)
+    case.add_evidence(prefix + 'mount-observer', compiled)
     return compiled, NativeMountProbe(compiled)
 
 

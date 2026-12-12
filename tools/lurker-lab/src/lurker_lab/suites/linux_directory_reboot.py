@@ -26,7 +26,11 @@ OPERATION = 'linux-directory-reboot'
 
 def linux_directory_reboot_recipe(host, backend):
     recipe = linux_directory_lifecycle_recipe(host, backend)
-    recipe.update(id='V10', key=recipe['key'].replace('/V02/', '/V10/'), operation=OPERATION, timeout_seconds=2400)
+    return directory_reboot_recipe(recipe, OPERATION, 'btrfs')
+
+
+def directory_reboot_recipe(recipe, operation, filesystem):
+    recipe.update(id='V10', key=recipe['key'].replace('/V02/', '/V10/'), operation=operation, timeout_seconds=2400)
     checks = []
     for step in recipe['assertions']:
         name = step['id']
@@ -37,7 +41,7 @@ def linux_directory_reboot_recipe(host, backend):
                 'append-volume-before-reboot', 'open-fixture-ready-for-reboot', 'normal-reboot-confirmed',
                 'reboot-installed-artifact-match', 'original-reboot-resources-released', 'original-ciphertext-directory'))
         else:
-            if name == 'plain-btrfs-retired':
+            if name == f'plain-{filesystem}-retired':
                 checks.append(assertion('installed-source-unchanged'))
             checks.append(step)
     recipe['assertions'] = checks
@@ -82,14 +86,19 @@ class LinuxDirectoryReboot(LinuxDirectoryLifecycle):
 
 
 def linux_directory_reboot_case(case, context):
-    inputs, identity, state, owner = (context[name] for name in ('inputs', 'identity', 'state', 'lock'))
+    identity = context['identity']
     expected = linux_directory_reboot_recipe(identity.host_id, case.recipe['parameters']['backend'])
     if (identity.system != platform.system() or identity.system != 'Linux'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):
         raise ValueError('Directory reboot requires its original Linux login and recipe')
+    return run_directory_reboot_case(case, context, LinuxDirectoryReboot, observe_access)
+
+
+def run_directory_reboot_case(case, context, lifecycle_type, access_observations):
+    inputs, identity, state, owner = (context[name] for name in ('inputs', 'identity', 'state', 'lock'))
     after_reboot = begin_storage_reboot_case(case, context)
-    lifecycle = LinuxDirectoryReboot(case, inputs, identity, state, owner, after_reboot=after_reboot)
+    lifecycle = lifecycle_type(case, inputs, identity, state, owner, after_reboot=after_reboot)
     if not after_reboot:
         prepare_storage_case_inputs(case, context['archive'])
     label = 'reboot-directory-storage-before' if after_reboot else 'directory-storage-before'
@@ -104,7 +113,7 @@ def linux_directory_reboot_case(case, context):
         if not after_reboot:
             lifecycle.prepare_backing()
             secret = secrets.token_urlsafe(24).encode('ascii')
-            exercise_directory_lifecycle(lifecycle, secret, observe_access, reboot=True)
+            exercise_directory_lifecycle(lifecycle, secret, access_observations, reboot=True)
             case.check('open-fixture-ready-for-reboot', lifecycle.backing['boot'] == identity.boot)
             atomic_bytes(secret_path, secret)
             checkpoint = {'backing': lifecycle.backing, 'underlay': lifecycle.underlay, 'cipher': lifecycle.cipher,
@@ -119,7 +128,7 @@ def linux_directory_reboot_case(case, context):
         if before.get('valid') is not True:
             case.check('original-reboot-resources-released', False)
         lifecycle.reopen_backing(checkpoint)
-        exercise_directory_lifecycle(lifecycle, secret, observe_access, resumed=True)
+        exercise_directory_lifecycle(lifecycle, secret, access_observations, resumed=True)
         installed = installed_package_unchanged(state)
         case.add_evidence('reboot-directory-installed-final', installed)
         case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
@@ -128,6 +137,6 @@ def linux_directory_reboot_case(case, context):
             retired, stable = lifecycle.finish_cleanup(before)
             if case.cleanup == 'clean':
                 secret_path.unlink(missing_ok=True)
-    case.check('plain-btrfs-retired', retired)
+    case.check(f'plain-{lifecycle.filesystem}-retired', retired)
     case.check('native-inventory-restored', stable)
     case.check('cleanup-complete', case.cleanup == 'clean')
