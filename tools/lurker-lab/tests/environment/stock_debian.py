@@ -89,7 +89,9 @@ def create(args):
     identifier = uuid.uuid4()
     name = "lurker-lab-stock-" + args.profile + "-" + identifier.hex[:8]
     firmware = args.boot_firmware or ("uefi" if args.profile == "gentoo" else "bios")
-    root.mkdir(parents=True, mode=0o755, exist_ok=False)
+    root.mkdir(parents=True, mode=0o711, exist_ok=False)
+    # The hypervisor needs to traverse this directory even with a private umask.
+    root.chmod(0o711)
     group = grp.getgrnam(args.group).gr_gid
     keys = root / "keys"
     keys.mkdir(mode=0o700)

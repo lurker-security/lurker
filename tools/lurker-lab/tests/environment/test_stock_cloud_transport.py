@@ -1,12 +1,37 @@
+from argparse import Namespace
 import json
+import os
 from pathlib import Path
+import stat
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from stock_debian import cloud_transport, seed_disk
+from stock_debian import cloud_transport, create, seed_disk
 
 
 class StockCloudTransportControls(unittest.TestCase):
+    def test_guest_directory_allows_hypervisor_traversal_under_private_umask(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory)
+            image = parent / 'base.qcow2'
+            image.touch()
+            root = parent / 'guest'
+            args = Namespace(root=root, image=image, address='192.0.2.10', mac='52:54:00:11:01:20',
+                             dns=[], profile='freebsd', uri='qemu:///system', network='test',
+                             boot_firmware=None, group='kvm')
+            network = '<network><ip><dhcp><host mac="52:54:00:11:01:20" ip="192.0.2.10"/></dhcp></ip></network>'
+            previous = os.umask(0o077)
+            try:
+                with (patch('stock_debian.shutil.which', return_value='/bin/tool'),
+                      patch('stock_debian.virsh', side_effect=[network, '']),
+                      patch('stock_debian.grp.getgrnam', side_effect=LookupError('no fixture group')),
+                      self.assertRaisesRegex(LookupError, 'no fixture group')):
+                    create(args)
+            finally:
+                os.umask(previous)
+            self.assertEqual(stat.S_IMODE(root.stat().st_mode), 0o711)
+
     def test_gentoo_dhcp_matches_the_assigned_mac_without_an_interface_rename(self):
         with tempfile.TemporaryDirectory() as directory:
             files = cloud_transport('gentoo', '52:54:00:11:01:20', directory)
