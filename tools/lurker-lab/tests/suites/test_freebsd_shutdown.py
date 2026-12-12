@@ -102,7 +102,7 @@ class FreeBSDShutdownConsoleTests(unittest.TestCase):
                     resume_shutdown(site, operation)
             native.assert_called_once()
             native.return_value.use_archive.assert_called_once_with(archive)
-            reboot.assert_called_once_with(native.return_value, host, 'original probe', launch=False)
+            reboot.assert_called_once_with(native.return_value, host, 'original probe', launch=False, handoff=False)
             verify.assert_called_once_with(native.return_value, b'original credential', {'status': 'ready'},
                                            {'files': {}}, verified_boot)
             machine_lock.release.assert_called_once()

@@ -9,13 +9,14 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.ssh import Identity
 from lurker_lab.environment.guest_reboot import (
-    PREFLIGHT, REBOOT, ROOT_REBOOT, launch_locked_reboot, observe_new_boot, owner_record, run,
+    CONFIRM_HANDOFF, HANDOFF_REBOOT, PREFLIGHT, REBOOT, ROOT_HANDOFF_REBOOT, ROOT_REBOOT,
+    confirm_locked_handoff, launch_locked_reboot, observe_new_boot, owner_record, run,
 )
 
 
 class GuestRebootTests(unittest.TestCase):
     def test_generated_reboot_programs_have_valid_native_posix_shell_syntax(self):
-        for script in (PREFLIGHT, REBOOT, ROOT_REBOOT):
+        for script in (PREFLIGHT, REBOOT, ROOT_REBOOT, ROOT_HANDOFF_REBOOT, HANDOFF_REBOOT, CONFIRM_HANDOFF):
             result = subprocess.run(["/bin/sh", "-n"], input=script, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -155,6 +156,26 @@ class GuestRebootTests(unittest.TestCase):
                 self.assertEqual(blocked['status'], 'blocked')
             lock.acquire.assert_not_called()
             lock.release.assert_not_called()
+
+    def test_freebsd_handoff_requires_the_original_guest_lock_and_same_kernel(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            _, host, before = self.fixture(temporary)
+            host = replace(host, id='freebsd')
+            before = replace(before, host_id='freebsd', system='FreeBSD', release='15.1-RELEASE')
+            after = replace(before, boot='boot-2')
+            owner = owner_record(before, '1' * 32, 'qualification-round')
+            transport, lock = Mock(), Mock()
+            lock.inspect.return_value = owner
+            with patch('lurker_lab.environment.guest_reboot.observe') as observe:
+                launch_locked_reboot(transport, host, before, lock, owner, 'probe', '/work/reboot', handoff=True)
+                self.assertEqual(observe.call_args.args[3], HANDOFF_REBOOT)
+                self.assertEqual(observe.call_args.args[4][-1], before.release)
+            for invalid in (before, replace(after, release='wrong'), replace(after, machine='wrong')):
+                with self.assertRaisesRegex(ValueError, 'this boot'):
+                    confirm_locked_handoff(transport, host, before, lock, owner, invalid)
+            transport.run.assert_not_called()
+            confirm_locked_handoff(transport, host, before, lock, owner, after)
+            self.assertEqual(transport.run.call_args.args[0][-2:], [after.boot, before.boot])
 
     def test_reboot_launch_reuses_only_the_assigned_round_lock(self):
         with tempfile.TemporaryDirectory() as temporary:

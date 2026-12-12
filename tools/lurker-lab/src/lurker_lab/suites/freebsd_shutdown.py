@@ -15,7 +15,8 @@ from lurker_lab.common.ssh import Identity, RemoteError, SSH, identify
 from lurker_lab.common.version import tools_identity
 from lurker_lab.environment.bootstrap import resolve
 from lurker_lab.environment.guest_reboot import (
-    capture, launch_locked_reboot, observe_new_boot, owner_record, require_reboot_assignment, same_machine,
+    capture, confirm_locked_handoff, launch_locked_reboot, observe_new_boot, owner_record,
+    require_reboot_assignment, same_machine,
 )
 from .bundles import load_json, regular_bytes
 from .collection import collection_lock
@@ -168,12 +169,12 @@ def verify_shutdown(case, secret, ready, appended, boot):
     return {'boot': boot, 'reopened': reopened, 'files': verified['files'], 'cleanup': 'clean'}
 
 
-def reboot_and_observe(native, host, original_probe, *, launch):
+def reboot_and_observe(native, host, original_probe, *, launch, handoff):
     expected_owner = native.owner
     before, guard, ssh = native.identity, native.lock, native.ssh
     try:
         state = launch_locked_reboot(ssh, host, before, guard, expected_owner, original_probe,
-                                     str(native.work / 'reboot'), launch=launch)
+                                     str(native.work / 'reboot'), launch=launch, handoff=handoff)
     except RemoteError as error:
         # SSH can close before the coordinator receives the result of a native launch.
         if not launch:
@@ -188,6 +189,11 @@ def reboot_and_observe(native, host, original_probe, *, launch):
     atomic_json(native.local / 'boot.json', verified)
     if verified['status'] != 'verified':
         raise ValueError(verified['reason'])
+    if handoff:
+        after = Identity(**verified['after'])
+        confirm_locked_handoff(ssh, host, before, guard, expected_owner, after)
+        atomic_json(native.local / 'reboot-handoff.json',
+                    {'schema': 1, 'previous_boot': before.boot, 'boot': after.boot, 'release': after.release})
     return verified
 
 
@@ -252,7 +258,8 @@ def _resume_shutdown(host, local, manifest, manifest_sha):
     secret = regular_bytes(local, 'credential')
     if not 0 < len(secret) <= 64:
         raise ValueError('The original private FreeBSD shutdown credential is unavailable')
-    boot = reboot_and_observe(native, host, checkpoint['native_probe'], launch=False)
+    boot = reboot_and_observe(native, host, checkpoint['native_probe'], launch=False,
+                              handoff=manifest.get('reboot_handoff', False))
     atomic_json(local / 'readback-started.json', boot)
     result = {'schema': 1, 'case': case_id, 'operation': operation, 'status': 'PASS', 'lock_retained': True}
     if case_id == 'V10':
@@ -307,7 +314,7 @@ def _run_shutdown(site, host, target, candidate, product_commit, shutdown_reserv
         manifest = {'schema': 1, 'operation': operation, 'site_sha256': site.sha256, 'before': before.record(),
                     'tools_commit': identity['commit'], 'tools_sha256': sha256_file(archive), 'cli_sha256': candidate,
                     'product_commit': product_commit, 'mountpoint': str(target), 'fixture_lock': lock,
-                    'watchdog_reserve_seconds': shutdown_reserve}
+                    'watchdog_reserve_seconds': shutdown_reserve, 'reboot_handoff': True}
         if case_id == 'V10':
             manifest.update(case=case_id, key=V10_KEY, inner_filesystem=SHUTDOWN_CASES[case_id][0])
         atomic_json(local / 'manifest.json', manifest)
@@ -325,7 +332,7 @@ def _run_shutdown(site, host, target, candidate, product_commit, shutdown_reserv
         def reboot(ready, appended):
             atomic_json(local / 'reboot-checkpoint.json', {'manifest_sha256': sha256_file(local / 'manifest.json'),
                         'native_probe': original_probe, 'ready': ready, 'append': appended})
-            verified = reboot_and_observe(native, host, original_probe, launch=True)
+            verified = reboot_and_observe(native, host, original_probe, launch=True, handoff=True)
             atomic_json(local / 'readback-started.json', verified)
             return verified
 

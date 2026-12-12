@@ -48,6 +48,13 @@ acquire)
 release)
     test -d "$active"
     test "$(cat "$active/token")" = "$token"
+    marker=$active/reboot-handoff
+    if [ -e "$marker" ] || [ -L "$marker" ]; then
+        test ! -L "$marker"
+        test -n "$(find "$marker" -prune -type d -user root ! -perm -0022)"
+        rm -f "$marker/owner.json" "$marker/release" "$marker/boot"
+        rmdir "$marker"
+    fi
     rm "$active/owner.json" "$active/token"
     rmdir "$active"
     ;;
