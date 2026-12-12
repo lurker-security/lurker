@@ -186,22 +186,22 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
             raise ValueError('HAMMER2 DATA requires a canonical cluster identity')
         return value
 
-    def exercise(self):
-        case = self.case
-        identifier = case.recipe['id']
-        system, default_filesystem = ROUTES[self.identity.host_id]
-        filesystem_option = case.recipe['parameters'].get('filesystem_option')
-        assigned = case.recipe['parameters'].get('assigned_partition', False)
-        inner = filesystem_option or default_filesystem
-        payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, self.archive)))
-        _, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
+    def prepare_mount_observation(self, *, after_reboot=False):
+        system = self.identity.system
+        _, self.probe = case_mount_probe(self.case, self.inputs.tools['cc'], self.environment, after_reboot=after_reboot)
         if system == 'DragonFly':
             self.probe.dragonfly_authority = self.read_mount_as_administrator
         elif system == 'OpenBSD':
             self.probe.openbsd_authority = self.read_mount_as_administrator
         self.point = Path(self.mountpoint)
         self.mount_observations = 0
-        secret = secrets.token_urlsafe(24).encode('ascii')
+
+    def create_vault(self, secret):
+        case = self.case
+        parameters = case.recipe['parameters']
+        filesystem_option = parameters.get('filesystem_option')
+        system = self.identity.system
+        assigned = parameters.get('assigned_partition', False)
         created = self.create_source(secret, filesystem_option)
         case.check('create-exit', created['exit'])
         self.original = self.source_record()
@@ -214,61 +214,92 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
             profiles = native_header_profiles(regions, 'aes', secret, self.header_library)
             case.add_evidence('native-encryption-profile', profiles)
             case.check('native-encryption-profile-match', profiles['profiles'] == {'primary': expected, 'backup': expected})
+        return header_digests
+
+    def open_phase(self, phase, secret, original_fs):
+        case = self.case
+        parameters = case.recipe['parameters']
+        filesystem_option = parameters.get('filesystem_option')
+        system, default_filesystem = ROUTES[self.identity.host_id]
+        inner = filesystem_option or default_filesystem
+        expected = parameters['native_profile']
+        backend = 'veracrypt' if phase == 'write' else 'auto'
+        opened = self.terminal(phase, 'mount', [self.source, self.mountpoint], secret, backend=backend)
+        case.check(phase + '-exit', opened['exit'])
+        self.volume = self.observe(phase + '-mounted')
+        mount = self.probe.read_mount(self.mountpoint)
+        filesystem = self.observe_filesystem(phase + '-filesystem', filesystem_option, mount)
+        provider = filesystem['vdev'] if self.freebsd_filesystem == 'zfs' else None
+        profile = self.volume.get('profile') if self.openbsd_filesystem is not None else None
+        if self.freebsd_filesystem:
+            profile = self.native_profile(phase + '-engine-profile', provider=provider)
+        stable_filesystem = {key: value for key, value in filesystem.items() if key != 'vdev'} if provider else filesystem
+        facts = {'filesystem': filesystem, 'mount': mount, 'selection': backend}
+        if self.openbsd_filesystem is not None:
+            facts.update(provider=self.volume['provider'], auxiliary=self.volume['auxiliary'], mapping=self.volume['openbsd_mapping'])
+        case.add_evidence(phase + '-native-filesystem', facts)
+        case.check(phase + '-original-' + inner + '-mount', filesystem['filesystem'] == inner
+                   and ('mount_id' not in filesystem or filesystem['mount_id'] == mount['mount_id'])
+                   and (self.openbsd_filesystem is None or self.volume['openbsd_mapping']['mount_id'] == mount['mount_id'])
+                   and mount['filesystem'] == self.volume['filesystem']
+                   and mount['source'].removesuffix('@DATA') == self.volume['source'].removesuffix('@DATA')
+                   and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
+                   and mount['root']['mode'] == 0o40700 and mount['readonly'] is False
+                   and original_fs in (None, stable_filesystem)
+                   and (not (self.freebsd_filesystem or self.openbsd_filesystem) or profile == expected))
+        if system != 'DragonFly' and phase == 'write':
+            if not (self.freebsd_filesystem or self.openbsd_filesystem):
+                profile = self.native_profile()
+            case.add_evidence('native-encryption-profile', profile)
+            case.check('native-encryption-profile-match', profile == expected)
+        return mount, stable_filesystem
+
+    def close_phase(self, phase, mount):
+        case = self.case
+        case.check(phase + '-volume-before-close', self.observe(phase + '-before-close') == self.volume
+                   and self.probe.read_mount(self.mountpoint) == mount)
+        case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
+        case.check(phase + '-released', self.released(phase + '-closed'))
+        self.volume = None
+
+    def verify_source(self, header_digests):
+        case = self.case
+        case.check('original-headers-preserved', self.lifecycle_header_digests('after-payload') == header_digests)
+        installed = installed_package_unchanged(self.package)
+        case.add_evidence('installed-source-final', installed)
+        case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
+
+    def exercise(self):
+        case = self.case
+        parameters = case.recipe['parameters']
+        filesystem_option = parameters.get('filesystem_option')
+        _, default_filesystem = ROUTES[self.identity.host_id]
+        identifier = case.recipe['id']
+        assigned = parameters.get('assigned_partition', False)
+        inner = filesystem_option or default_filesystem
+        payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, self.archive)))
+        self.prepare_mount_observation()
+        secret = secrets.token_urlsafe(24).encode('ascii')
+        header_digests = self.create_vault(secret)
         original_fs = original_cluster = None
         for phase in ('write', 'append', 'verify'):
-            backend = 'veracrypt' if phase == 'write' else 'auto'
-            opened = self.terminal(phase, 'mount', [self.source, self.mountpoint], secret, backend=backend)
-            case.check(phase + '-exit', opened['exit'])
-            self.volume = self.observe(phase + '-mounted')
-            mount = self.probe.read_mount(self.mountpoint)
-            filesystem = self.observe_filesystem(phase + '-filesystem', filesystem_option, mount)
-            provider = filesystem['vdev'] if self.freebsd_filesystem == 'zfs' else None
-            profile = self.volume.get('profile') if self.openbsd_filesystem is not None else None
-            if self.freebsd_filesystem:
-                profile = self.native_profile(phase + '-engine-profile', provider=provider)
-            stable_filesystem = {key: value for key, value in filesystem.items() if key != 'vdev'} if provider else filesystem
-            facts = {'filesystem': filesystem, 'mount': mount, 'selection': backend}
-            if self.openbsd_filesystem is not None:
-                facts.update(provider=self.volume['provider'], auxiliary=self.volume['auxiliary'], mapping=self.volume['openbsd_mapping'])
-            case.add_evidence(phase + '-native-filesystem', facts)
-            case.check(phase + '-original-' + inner + '-mount', filesystem['filesystem'] == inner
-                       and ('mount_id' not in filesystem or filesystem['mount_id'] == mount['mount_id'])
-                       and (self.openbsd_filesystem is None or self.volume['openbsd_mapping']['mount_id'] == mount['mount_id'])
-                       and mount['filesystem'] == self.volume['filesystem']
-                       and mount['source'].removesuffix('@DATA') == self.volume['source'].removesuffix('@DATA')
-                       and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
-                       and mount['root']['mode'] == 0o40700 and mount['readonly'] is False
-                       and original_fs in (None, stable_filesystem)
-                       and (not (self.freebsd_filesystem or self.openbsd_filesystem) or profile == expected))
-            original_fs = stable_filesystem
-            if system != 'DragonFly' and phase == 'write':
-                if not (self.freebsd_filesystem or self.openbsd_filesystem):
-                    profile = self.native_profile()
-                case.add_evidence('native-encryption-profile', profile)
-                case.check('native-encryption-profile-match', profile == expected)
+            mount, original_fs = self.open_phase(phase, secret, original_fs)
             if identifier == 'Y02' or (assigned and inner == 'hammer2'):
                 cluster = self.hammer2_cluster(phase)
-                case.add_evidence(phase + '-hammer2-data', {'cluster_uuid': cluster, 'filesystem_uuid': filesystem['id']})
+                case.add_evidence(phase + '-hammer2-data', {'cluster_uuid': cluster, 'filesystem_uuid': original_fs['id']})
                 case.check(phase + '-hammer2-data-cluster-stable', mount['source'].endswith('@DATA')
                            and original_cluster in (None, cluster) and self.probe.read_mount(self.mountpoint) == mount)
                 original_cluster = cluster
             verify_bsd_vault_payload(self, phase, mount, payloads)
             if identifier != 'Y01' and phase == 'write':
-                verify_bsd_vault_namespace(self, mount, payloads, 'veracrypt-namespace', inner_filesystem=filesystem['filesystem'])
+                verify_bsd_vault_namespace(self, mount, payloads, 'veracrypt-namespace', inner_filesystem=inner)
             if identifier == 'V01' and phase == 'verify':
                 synthetic = (self.freebsd_filesystem in FREEBSD_FUSE_FILESYSTEMS
                              or self.dragonfly_filesystem in {'ntfs', 'exfat'} or self.openbsd_filesystem in OPENBSD_EXCHANGE_TOOLS)
                 file_modes = (0o100600, 0o100700) if synthetic else (0o100600,)
                 verify_bsd_vault_access(self, mount, payloads, file_modes=file_modes)
-            case.check(phase + '-volume-before-close', self.observe(phase + '-before-close') == self.volume
-                       and self.probe.read_mount(self.mountpoint) == mount)
-            case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
-            case.check(phase + '-released', self.released(phase + '-closed'))
-            self.volume = None
-        case.check('original-headers-preserved', self.lifecycle_header_digests('after-payload') == header_digests)
-        installed = installed_package_unchanged(self.package)
-        case.add_evidence('installed-source-final', installed)
-        case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
+            self.close_phase(phase, mount)
+        self.verify_source(header_digests)
 
 
 def bsd_veracrypt_lifecycle_case(case, inputs, identity, state, archive, owner):
