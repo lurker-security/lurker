@@ -247,7 +247,7 @@ If the coordinator exits after it requests the reboot, keep the original operati
 lurker-test freebsd-shutdown --config site.toml --resume OPERATION_ID
 ```
 
-Resume verifies the saved reboot request, guest, kernel, and host lock. It uses the saved package identity and payload to finish the readback. It sends no second reboot request and creates no new vault. If readback already started and has no verified completion record, retain the original fixture and logs for reconciliation. If readback completed, resume can finish releasing the lock and return the saved result.
+Resume verifies the saved reboot request, guest, kernel, and host lock. It uses the original installed CLI digest and committed payload to finish the readback. It sends no second reboot request and creates no new vault. If readback already started and has no verified completion record, retain the original fixture and logs for reconciliation. If readback completed, resume can finish releasing the lock and return the saved result.
 
 During full qualification, the plan and the worker use the saved `reboot_guest` assignment for each host. If the value is absent or false, the V10 cases for that guest report a site policy block before the worker opens a vault. F06, N06, and Y07 use the same rule. An assigned guest requires the native case for that platform.
 
