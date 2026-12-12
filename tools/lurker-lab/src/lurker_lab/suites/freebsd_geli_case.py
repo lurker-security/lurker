@@ -19,23 +19,23 @@ from .storage_smoke_cleanup import cleanup_storage_smoke
 
 class FreeBSDGeliProfileFixture(FreeBSDStorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
-        self.filesystem = case.recipe['parameters']['filesystem']
+        self.profile_filesystem = case.recipe['parameters']['filesystem']
         self.keyfile = case.recipe['parameters'].get('credential') == 'keyfile'
         expected = (freebsd_geli_metadata_recipe(case.recipe['parameters']['credential']) if case.recipe['id'] == 'V09'
-                    else freebsd_geli_recipe(self.filesystem))
+                    else freebsd_geli_recipe(self.profile_filesystem))
         self._initialize(case, inputs, identity, environment, owner, expected)
 
     def request_extra(self, action):
         if action not in {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire'}:
             raise ValueError('GELI profile inspection only permits a closed fixture')
-        extra = {'profile_filesystem': self.filesystem}
+        extra = {'profile_filesystem': self.profile_filesystem}
         if self.keyfile:
             extra['profile_credential'] = 'keyfile'
         return extra
 
     def validate_response(self, action, value):
         super().validate_response(action, value)
-        if (value['claim'].get('profile_filesystem') != self.filesystem or value['state']['next_phase'] != 0
+        if (value['claim'].get('profile_filesystem') != self.profile_filesystem or value['state']['next_phase'] != 0
                 or value['claim'].get('profile_credential') != ('keyfile' if self.keyfile else None)):
             raise ValueError('FreeBSD fixture lost its fixed closed profile case')
 
@@ -86,7 +86,7 @@ def freebsd_geli_profile_case(case, inputs, identity, state, owner):
         case.add_evidence('create-installed-source', observation)
         case.check('create-installed-source-match',
                    observation.get('bytes_match') is True and observation.get('admin_owned') is True)
-        argv = [sudo, '-n', '--', binary, 'create', '--type', 'geli', '--filesystem', fixture.filesystem]
+        argv = [sudo, '-n', '--', binary, 'create', '--type', 'geli', '--filesystem', fixture.profile_filesystem]
         target = [claim['image'], case.recipe['parameters']['size_gb']]
         if keyfile:
             payload = case.work / 'payload'
@@ -121,7 +121,7 @@ def freebsd_geli_profile_case(case, inputs, identity, state, owner):
         source, profile = bound['claim']['source'], bound['claim']['profile']
         case.check('created-source-owned', source['uid'] == identity.uid and source['gid'] == os.getgid()
                    and source['mode'] == 0o100600 and source['links'] == 1
-                   and source['bytes'] == freebsd_geli_image_bytes(fixture.filesystem))
+                   and source['bytes'] == freebsd_geli_image_bytes(fixture.profile_filesystem))
         if keyfile:
             case.check('create-keyfile-unchanged', keyfile_snapshot(key_path) == key)
             del key

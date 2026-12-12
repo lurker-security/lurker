@@ -66,8 +66,10 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
                        'assertions': [item['id'] for item in recipe['assertions']]}
             case = Case({'deadline': utc_text(utc_now() + timedelta(seconds=600))}, planned, recipe, 'a'*64,
                         root/'results', root/'work')
-            identity = SimpleNamespace(system='FreeBSD', host_id='freebsd', uid=os.getuid(), sudo='/usr/local/bin/sudo')
-            inputs, state, owner = object(), object(), object()
+            identity = SimpleNamespace(system='FreeBSD', host_id='freebsd', uid=os.getuid(), sudo='/usr/local/bin/sudo',
+                                       machine='b'*64, boot='boot')
+            inputs, state = object(), object()
+            owner = {name: getattr(identity, name) for name in ('uid', 'host_id', 'machine', 'boot')}
             claim = {'source_parent': '/private/source', 'source_parent_identity': {},
                      'image': '/private/source/image', 'source': None}
             size_gb, size_bytes = ('4', 4294967296) if filesystem == 'btrfs' else ('0.5', 536870912)
@@ -78,7 +80,6 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
             installed = {'bytes_match': True, 'admin_owned': True}
             bound = {'claim': claim | {'source': source, 'profile': profile},
                      'state': {'status': 'closed', 'release': {'kernel_mds': 0, 'process_references': 0}}}
-            fixture = SimpleNamespace(filesystem=filesystem, call=Mock(side_effect=[{'claim': claim}, bound]))
             before = {'valid': True}
 
             def admit(current, package):
@@ -108,7 +109,10 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
 
             case.private_terminal_operation = Mock(side_effect=private_terminal)
             with (
-                patch('lurker_lab.suites.freebsd_geli_case.FreeBSDGeliProfileFixture', return_value=fixture),
+                patch('lurker_lab.suites.freebsd_fixture_case.platform.system', return_value='FreeBSD'),
+                patch('lurker_lab.suites.freebsd_fixture_case.administrator_python', return_value='/usr/local/bin/python3.15'),
+                patch('lurker_lab.suites.freebsd_geli_case.FreeBSDGeliProfileFixture.call', autospec=True,
+                      side_effect=[{'claim': claim}, bound]) as call,
                 patch('lurker_lab.suites.freebsd_geli_case.private_environment', return_value={}),
                 patch('lurker_lab.suites.freebsd_geli_case.administrator_file', return_value=(identity.sudo, 'a'*64)),
                 patch('lurker_lab.suites.freebsd_geli_case.installed_candidate', side_effect=admit),
@@ -126,8 +130,11 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
                 else:
                     freebsd_geli_profile_case(*args)
                     self.assertEqual([step['id'] for step in case.steps], planned['assertions'])
+                fixture = call.call_args_list[0].args[0]
                 cleanup.assert_called_once_with(case, inputs, identity, {}, None, fixture, before)
-                self.assertEqual([call.args for call in fixture.call.call_args_list], [('prepare',), ('bind-source',)])
+                self.assertEqual([item.args for item in call.call_args_list], [(fixture, 'prepare'), (fixture, 'bind-source')])
+                for action in ('prepare', 'bind-source'):
+                    self.assertEqual(fixture.request_extra(action)['profile_filesystem'], filesystem)
                 self.assertFalse((case.work / 'payload').exists())
 
     def test_installed_profile_runs_the_frozen_create_and_cleanup_for_each_filesystem(self):
