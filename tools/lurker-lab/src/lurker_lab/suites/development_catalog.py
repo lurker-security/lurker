@@ -13,6 +13,7 @@ from .linux_preferences import linux_preferences_recipe
 from .directory_profile import DIRECTORY_PROFILE_READERS
 from .linux_directory_profile import linux_directory_profile_recipe
 from .linux_directory_lifecycle import linux_directory_lifecycle_recipe
+from .linux_directory_reboot import linux_directory_reboot_recipe
 from .linux_directory_busy import linux_directory_busy_recipe
 from .linux_directory_duplicate import linux_directory_duplicate_recipe
 from .linux_directory_refusal import linux_directory_refusal_recipe
@@ -260,6 +261,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(freebsd_reboot_recipe(identifier) for identifier in ('F06', 'V10'))
         if suite == 'linux-reboot':
             additions.extend(linux_reboot_recipe(host, backend=backend) for backend in LINUX_REBOOT_BACKENDS)
+            additions.extend(linux_directory_reboot_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite == "dragonfly-abi":
             additions.append(dragonfly_abi_recipe(lockfile_sha256))
         if suite == "regression":

@@ -38,6 +38,7 @@ from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
 from .freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, RebootCasePending
 from .linux_reboot_recipe import OPERATION as LINUX_REBOOT
+from .linux_directory_reboot import OPERATION as LINUX_DIRECTORY_REBOOT
 from .frozen import verify_archive
 from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
@@ -138,7 +139,8 @@ def required_capabilities(recipe):
     if recipe['operation'] == DRAGONFLY_GO_REPLACEMENT:
         return {'fuse.device-access', 'setting.dragonfly.stock-fuse'}
     if recipe['operation'] in {'linux-preferences', 'linux-directory-refusal', 'linux-directory-wrong-credential',
-                               'linux-directory-duplicate', 'linux-directory-busy-close', 'linux-directory-create-profile'}:
+                               'linux-directory-duplicate', 'linux-directory-busy-close', 'linux-directory-create-profile',
+                               LINUX_DIRECTORY_REBOOT}:
         return {'fuse.device-access', 'kernel.module.btrfs'}
     if recipe['operation'] == 'linux-directory-lifecycle':
         filesystem = recipe['parameters'].get('filesystem', 'btrfs')
@@ -211,7 +213,7 @@ def required_tools(recipe):
     operation = recipe["operation"]
     if operation == FREEBSD_REBOOT:
         return {"python", "cc"}
-    if operation == LINUX_REBOOT:
+    if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:
         return {"python"}
     if operation == DRAGONFLY_GO_ABI:
         return {"git", "python", "cc", "go", "patch"}
@@ -483,7 +485,7 @@ def execute(request, job, *, resume=None):
                 current.block("setup", {"issues": observed["issues"]})
             if state["retained"] and recipe["phase"] != "finalize":
                 current.block("setup", {"capability": "exclusive-native-resources", "retained": len(state["retained"])})
-            if recipe["operation"] in {FREEBSD_REBOOT, LINUX_REBOOT} and state["pending_cleanup"]:
+            if recipe["operation"] in {FREEBSD_REBOOT, LINUX_REBOOT, LINUX_DIRECTORY_REBOOT} and state["pending_cleanup"]:
                 current.block("setup", {"capability": "reboot-without-pending-cleanup"})
             missing = sorted(name for name in required_tools(recipe) if not observed["tool_ready"].get(name))
             if missing:

@@ -25,7 +25,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
         debian = supported_operations("debian")
         linux_common = debian - {"debian-ufs2-helper"}
-        self.assertEqual(len(debian), 53)
+        self.assertEqual(len(debian), 54)
         self.assertIn("debian-ufs2-helper", debian)
         self.assertIn("linux-luks-device", linux_common)
         self.assertIn("credential-smoke", linux_common)
@@ -37,6 +37,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                           "linux-keyslots", "linux-keyslot-payload", "linux-cross-mode",
                                           "linux-ufs1-file", "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", "linux-create-refusal",
                                           "linux-luks-device", "linux-luks-metadata", "linux-veracrypt-metadata", "linux-storage-reboot",
+                                          "linux-directory-reboot",
                                           "linux-folder-recovery", "linux-preferences",
                                           "linux-directory-lifecycle", "linux-directory-refusal", "linux-directory-wrong-credential",
                                           "linux-directory-duplicate", "linux-directory-busy-close", "linux-directory-create-profile",

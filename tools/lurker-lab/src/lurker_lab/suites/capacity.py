@@ -159,6 +159,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["encrypted-fixture"] = (OPENBSD_FIXTURE_BASE, GIB)
     elif operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
         work = GIB
+    elif operation == "linux-directory-reboot":
+        allocations["directory-backing"] = ("/var/db/lurker-lab/plain-btrfs", 512 * MIB)
     elif operation in {"cli-storage", "helper-storage", "sqlite-profile", "freebsd-geli-profile", "netbsd-cgd-metadata",
                       "linux-ufs1-file", "fedora-ufs2-namespace", "debian-ufs2-helper", "linux-ufs2-namespace",
                       "linux-luks-metadata", "linux-veracrypt-metadata", "linux-storage-reboot"} or (operation == 'storage-option-refusal' and host_id != 'macos'):

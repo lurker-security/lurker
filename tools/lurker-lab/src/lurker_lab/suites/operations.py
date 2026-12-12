@@ -60,6 +60,7 @@ from .macos_directory_case import OPERATION as MACOS_DIRECTORY_BACKING, macos_di
 from .macos_directory_storage import OPERATION as MACOS_DIRECTORY_STORAGE, macos_directory_storage_case
 from .macos_preferences import OPERATION as MACOS_PREFERENCES, macos_preferences_case
 from .linux_directory_lifecycle import OPERATION as LINUX_DIRECTORY_LIFECYCLE, linux_directory_lifecycle_case
+from .linux_directory_reboot import OPERATION as LINUX_DIRECTORY_REBOOT, linux_directory_reboot_case
 from .linux_directory_busy import OPERATION as LINUX_DIRECTORY_BUSY, linux_directory_busy_case
 from .linux_directory_duplicate import OPERATION as LINUX_DIRECTORY_DUPLICATE, linux_directory_duplicate_case
 from .linux_directory_refusal import OPERATION as LINUX_DIRECTORY_REFUSAL, linux_directory_refusal_case
@@ -182,7 +183,7 @@ def supported_operations(host_id):
                        LINUX_LUKS_METADATA, VERACRYPT_OPERATION, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE,
                        LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL, LINUX_DIRECTORY_DUPLICATE,
                        LINUX_DIRECTORY_BUSY, LINUX_DIRECTORY_PROFILE, USERSPACE_VERACRYPT_REFUSAL, USERSPACE_VERACRYPT_FILE,
-                       LINUX_LUKS_DEVICE, LINUX_REBOOT, "linux-ufs1-file"})
+                       LINUX_LUKS_DEVICE, LINUX_REBOOT, LINUX_DIRECTORY_REBOOT, "linux-ufs1-file"})
     if host_id == "fedora":
         result.add("fedora-ufs2-namespace")
     if host_id == "gentoo":
@@ -205,6 +206,8 @@ def execute_case(case, context):
         return freebsd_reboot_case(case, context)
     if operation == LINUX_REBOOT:
         return linux_reboot_case(case, context)
+    if operation == LINUX_DIRECTORY_REBOOT:
+        return linux_directory_reboot_case(case, context)
     if operation == DRAGONFLY_GO_ABI:
         return run_dragonfly_abi(case, inputs, identity, context["roots"])
     if operation == DRAGONFLY_FAT32:
