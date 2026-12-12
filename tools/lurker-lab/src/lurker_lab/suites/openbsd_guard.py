@@ -1,5 +1,6 @@
 """Check OpenBSD administrator paths, native boot identity and machine owner."""
 
+from .bsd_reboot_handoff import confirmed_bsd_handoff
 from .bundles import load_json
 
 
@@ -56,7 +57,7 @@ def boot_identity():
     return str(value.tv_sec)
 
 
-def guard_owner(owner):
+def guard_owner(owner, *, allow_confirmed_reboot=False):
     import hashlib
     import os
     from pathlib import Path
@@ -84,7 +85,9 @@ def guard_owner(owner):
         if len(key) < 2 or key[0] != 'ssh-ed25519':
             raise ValueError('OpenBSD native machine key is malformed')
         machine = 'ssh-key:'+' '.join(key[:2])
-    if hashlib.sha256(machine.encode()).hexdigest() != owner['machine'] or boot_identity() != owner['boot']:
+    boot = boot_identity()
+    if (hashlib.sha256(machine.encode()).hexdigest() != owner['machine']
+            or boot != owner['boot'] and not (allow_confirmed_reboot and confirmed_bsd_handoff(active, owner, boot, root_path))):
         raise ValueError('OpenBSD machine or boot identity changed')
     pwd.getpwuid(owner['uid'])
     return owner

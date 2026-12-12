@@ -4,6 +4,7 @@ from pathlib import Path
 import platform
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -43,6 +44,39 @@ class OpenbsdOwnerControls(unittest.TestCase):
                 (root/'token').write_text('e'*32)
                 with self.assertRaises(ValueError):
                     guard_owner(owner)
+
+    def test_original_owner_requires_explicit_confirmation_on_the_new_boot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            marker = root / 'reboot-handoff'
+            marker.mkdir()
+            machine = 'native-inert-machine'
+            owner = self.owner() | {'machine': hashlib.sha256(('machine-id:' + machine).encode()).hexdigest()}
+            boot = '1234567891'
+            (root / 'machine-id').write_text(machine)
+            (root / 'owner.json').write_text(json.dumps(owner))
+            (root / 'token').write_text(owner['token'])
+            (marker / 'owner.json').write_text(json.dumps(owner))
+            (marker / 'from').write_text(owner['boot'])
+            (marker / 'release').write_text('same-kernel')
+
+            def native_path(value, directory=False, single=False):
+                path = Path(value)
+                if directory:
+                    return root
+                return (marker if path.parent.name == 'reboot-handoff' else root) / path.name
+
+            with (patch('platform.system', return_value='OpenBSD'), patch('os.geteuid', return_value=0),
+                  patch('os.uname', return_value=SimpleNamespace(release='same-kernel')),
+                  patch('lurker_lab.suites.openbsd_guard.root_path', side_effect=native_path),
+                  patch.object(Path, 'is_file', return_value=True), patch('pwd.getpwuid'),
+                  patch('lurker_lab.suites.openbsd_guard.boot_identity', return_value=boot)):
+                with self.assertRaisesRegex(ValueError, 'boot identity changed'):
+                    guard_owner(owner, allow_confirmed_reboot=True)
+                (marker / 'boot').write_text(boot)
+                with self.assertRaisesRegex(ValueError, 'boot identity changed'):
+                    guard_owner(owner)
+                self.assertEqual(guard_owner(owner, allow_confirmed_reboot=True), owner)
 
     def test_user_controlled_native_python_is_refused(self):
         with patch.object(Path, 'exists', return_value=True), patch.object(Path, 'resolve', return_value=Path('/usr/local/bin/python3.15')), \
