@@ -15,7 +15,9 @@ from .schema import timestamp
 
 
 def identity(pid):
-    return {'pid': pid, 'signature': process_identity(pid, 'UTC'), 'signature_tz': 'UTC'}
+    signature = process_identity(pid, 'UTC')
+    # NetBSD ps can print "-" before a new process has a visible start time.
+    return {'pid': pid, 'signature': '' if signature == '-' else signature, 'signature_tz': 'UTC'}
 
 
 def sockets_absent(namespace):

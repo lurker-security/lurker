@@ -6,7 +6,9 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
+from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.commands import utc_now, utc_text
@@ -92,6 +94,22 @@ class GnuPGAgentScopeTests(unittest.TestCase):
         for path in scope.root.rglob('*'):
             if path.is_file():
                 self.assertNotIn(b'PRIVATE-AGENT-OUTPUT-CONTROL-439172', path.read_bytes())
+
+    def test_launcher_waits_for_a_birth_time_when_netbsd_ps_reports_a_placeholder(self):
+        observations = []
+
+        def observe(pid, timezone):
+            signature = process_identity(pid, timezone) if observations else '-'
+            observations.append(signature)
+            return signature
+
+        with patch('lurker_lab.suites.gpg_agent_scope.process_identity', side_effect=observe):
+            scope = self.start('alice')
+
+        self.assertEqual(observations[0], '-')
+        self.assertGreaterEqual(len(observations), 2)
+        self.assertEqual(read_json(scope.root / 'launcher.json'), scope.ready['supervisor'])
+        self.assertTrue(scope.close()['clean'])
 
     def test_closing_one_fixture_does_not_close_another_agent(self):
         first, second = self.start('alice'), self.start('bob')

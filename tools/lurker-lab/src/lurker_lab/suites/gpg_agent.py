@@ -47,10 +47,13 @@ class GnuPGAgentScope:
         self.process = subprocess.Popen(argv, cwd=self.root, env=environment | {'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC'},
                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                         start_new_session=True, close_fds=True)
+        deadline = time.monotonic() + max(0, (startup_deadline - utc_now()).total_seconds())
         self.supervisor = identity(self.process.pid)
+        while not self.supervisor['signature'] and self.process.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+            self.supervisor = identity(self.process.pid)
         atomic_json(self.root / 'launcher.json', self.supervisor)
         _scopes[self.process.pid] = self.process
-        deadline = time.monotonic() + max(0, (startup_deadline - utc_now()).total_seconds())
         while not (self.root / 'ready.json').exists() and time.monotonic() < deadline and self.process.poll() is None:
             time.sleep(0.02)
         self.ready = read_json(self.root / 'ready.json') if (self.root / 'ready.json').exists() else {
