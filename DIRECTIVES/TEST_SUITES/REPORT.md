@@ -4,6 +4,35 @@ Produce one report per round snapshot. Use two offline HTML views, `index.html` 
 Produce the same two views on each host for its own cases. Set the scope to the host ID or `round`.
 Use the immutable snapshot cutoff as the report time. Repeated rendering from identical inputs must produce identical bytes.
 
+## All-host report
+
+Use [full-report.html.j2](full-report.html.j2) for the complete catalog. The installed tool includes the template and [report labels](report-labels.json). Use the same template before the first test, during collection, and after the last result. See the [console commands](ROUND.md#read-the-all-host-report).
+
+1. Start with all eleven host profiles. Expand the registered cases from the suite catalog. Show each exact case key once. Keep the same host order and sort the keys within each host.
+2. Show totals for all registered cases, each host and each suite. Count PASS and FAIL as executed. Keep BLOCKED, MISSING and INVALID separate. Use the definitions below.
+3. For a case with no published result, show UNPUBLISHED if a supplied plan selected it. Otherwise show NOT RUN. An empty report has no test verdict.
+4. Show planned, optional and pilot-only keys separately. Keep keys from older catalogs in the history section for cases outside the catalog. Exclude these four groups from registered totals.
+5. For each key, use the latest numeric revision of the most recently started run that published a result. Compare the frozen creation times in UTC. For equal times, use the greater round ID in text order. A later plan without a snapshot cannot replace a published result.
+6. Retain every revision and earlier failure. Show the product and suite commits, the run type, the cutoff and the verdict for each published run. Review the recipe and package digests before comparing attempts. Results from different products or pilots cannot establish a release verdict.
+
+Read the plan and the presentation from the frozen input lock. Check the round and host results against the snapshot. Check the cited manifests and the receipts for PASS, FAIL and BLOCKED. Use `lurker-test report` to replay a single snapshot with the complete evidence checks and its original template.
+
+Use one copy of each identical input. Reject conflicting copies, unknown round IDs and missing source directories. If rendering fails, keep the previous page. For a fixed suite version and the same input records, the output bytes must be identical. Do not use the current time, directory names of the site, file times, host discovery, network services or generated prose to make the page.
+
+### Separate campaigns and controls
+
+Keep each observation under `OUTPUT_ROOT/supplemental/CHECK/HOST/RUN.json`. Use a check ID from [report-labels.json](report-labels.json), a host ID or `coordinator`, and a different file name for each attempt. Supply the script result when it has a supported status. For a separate observation, use a record like this example for `supplemental/full-storage/debian/attempt-01.json`.
+
+```json
+{
+  "status": "BLOCKED",
+  "report_scope": "Installed package, gocryptfs, full backing store",
+  "report_note": "The test fixture had less than the required free space."
+}
+```
+
+Use PASS, FAIL, BLOCKED, MISSING, INVALID, PARTIAL, SKIPPED, ERROR or NOT RUN. The reader also accepts passed and failed. The optional `cases` or `steps` list can contain observations with `name` and `status`. Keep secrets and raw logs out of display fields. The report shows the source name and SHA-256 digest. Each status applies only to that observation. No record gives NO RESULT. These records cannot supply or replace a native case result.
+
 ## Classify each planned key
 
 Use only one terminal status per planned key. Apply these rules in order.

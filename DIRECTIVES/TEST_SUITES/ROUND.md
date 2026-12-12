@@ -10,6 +10,24 @@ Use the same site `output_root` for Setup Apply and the test round. The coordina
 | Produce a new package | `pilot` with one named build-and-product selection, without `--candidate-manifest` | 1 scheduled |
 | Qualify the full build and product scope | `run` | 1 scheduled once the scope check permits dispatch |
 | Continue an interrupted round or read its report | `collect --round ROUND_ID` or `report --round ROUND_ID` | 0 new builds |
+| Show every case on every host | `full-report --output-root OUTPUT_ROOT` | 0 |
+
+## Read the all-host report
+
+After collection, open `OUTPUT_ROOT/full-report/index.html`. The coordinator prints the path as `full_report`. The page includes each registered case, even if the run selected only one host. See the [count and selection rules](REPORT.md#all-host-report).
+
+Use the following commands to make an empty page, refresh the site report, combine sites, or show a selection. Use the site output root that contains `pilots` and `rounds`. Give each export its own private destination directory. The tool creates the directory if needed and replaces only its report page.
+
+```sh
+lurker-test full-report --destination ./empty-report
+lurker-test full-report --output-root OUTPUT_ROOT
+lurker-test full-report --output-root SITE_A --output-root SITE_B --destination ./combined
+lurker-test full-report --output-root OUTPUT_ROOT --round ROUND_ID --destination ./selected
+```
+
+Repeat `--round` to select more runs. This selection excludes standalone records because they have no round ID. Without a selection, the tool reads [campaign and control results](REPORT.md#separate-campaigns-and-controls) from each site.
+
+The command runs offline. It needs no SSH configuration, source checkout or Lurker build. Exit 0 means the page was written. Use the original round report for the test verdict. Keep the input archives private. Review the report before you share it.
 
 ## Test an existing candidate
 
