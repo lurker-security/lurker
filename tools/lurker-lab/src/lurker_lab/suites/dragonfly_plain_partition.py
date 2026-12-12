@@ -20,21 +20,54 @@ from .linux_guard import save_record
 from .mount_paths import mount_root_metadata
 from .mounted_identity import mount_unescape
 from .native_probe import NativeProbeTimeout, native_query
-from .pkg_guard import guard_owner, root_directory, root_path
+from .pkg_guard import confirmed_pkg_handoff, guard_owner, pkg_boot_identity, root_directory, root_path
+from .qualification_scope import DIRECTORY_ENGINES
 
 
-def dragonfly_plain_partition_operation(request):
+def same_reopened_partition(previous, current):
+    # devfs nodes are recreated at boot. Keep the device numbers, disk serial,
+    # GPT identity and geometry fixed, and recheck both nodes on the new boot.
+    expected = dict(previous)
+    for name in ('disk_node', 'node'):
+        expected[name] = previous[name] | {key: current[name][key] for key in ('device', 'inode')}
+    return expected == current
+
+
+def same_reopened_assignment(previous, current):
+    old, new = previous['backing'], current['backing']
+    if previous['boot'] == current['boot'] or not same_reopened_partition(old['partition'], new['partition']):
+        return False
+    device = new['root']['device']
+    expected = previous | {
+        'boot': current['boot'],
+        'backing': old | {'root': old['root'] | {'device': device}, 'partition': new['partition']},
+        'engines': {name: item | {'directory': item['directory'] | {'device': device}}
+                    for name, item in previous['engines'].items()},
+    }
+    return current == expected
+
+
+def dragonfly_plain_partition_operation(request, *, allow_reboot=False):
+    actions = {'prepare', 'observe', 'retire'}
+    if allow_reboot:
+        actions.add('reopen')
     if (not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action', 'assignment'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
-            or request['action'] not in ('prepare', 'observe', 'retire')):
+            or request['action'] not in actions):
         raise ValueError('DragonFly plain partition requires the original assigned case request')
-    owner = guard_owner(request['lock'])
+    boot_options = {'allow_confirmed_reboot': True} if allow_reboot else {}
+    owner = guard_owner(request['lock'], **boot_options)
+    boot = pkg_boot_identity() if allow_reboot else None
     if owner['host_id'] != 'dragonflybsd':
         raise ValueError('DragonFly plain partition requires its own host lock')
     transaction, action, assignment = (request[name] for name in ('transaction', 'action', 'assignment'))
     base = Path(DRAGONFLY_PLAIN_HAMMER2_BASE) / transaction
-    backing, payload = base / 'backing', base / 'payload'
+    backing = base / 'backing'
+    pairs = {'single': (backing / 'data', base / 'payload')}
+    if allow_reboot:
+        pairs = {name: (backing / ('data-' + name), base / ('payload-' + name)) for name in DIRECTORY_ENGINES}
+    payloads = [pair[1] for pair in pairs.values()]
     if action == 'prepare':
         try:
             partition = dragonfly_assigned_partition(assignment)
@@ -61,7 +94,7 @@ def dragonfly_plain_partition_operation(request):
             if dragonfly_assigned_partition(assignment) != partition:
                 raise ValueError('DragonFly plain partition no longer has its original device identity')
             dragonfly_partition_use(partition, mounted_at=str(backing) if mounted else None)
-            guard_owner(owner)
+            guard_owner(owner, **boot_options)
 
         def mount_present():
             found = False
@@ -69,8 +102,8 @@ def dragonfly_plain_partition_operation(request):
                 path = mount_unescape(row['target'])
                 if path == str(backing):
                     found = True
-                elif (path == str(payload) or path.startswith((str(backing) + '/', str(payload) + '/'))):
-                    if action != 'observe' or path != str(payload / 'mount'):
+                elif path.startswith(str(base) + '/'):
+                    if action != 'observe' or path not in {str(payload / 'mount') for payload in payloads}:
                         raise ValueError('DragonFly plain partition has a remaining nested mount')
             return found
 
@@ -91,6 +124,8 @@ def dragonfly_plain_partition_operation(request):
             backing.mkdir(mode=0o700)
             claim = {'lock': owner, 'transaction': transaction, 'assignment': assignment, 'partition': partition,
                      'underlay': mount_root_metadata(backing.lstat()), 'fsid': None}
+            if allow_reboot:
+                claim['boot'] = boot
             save_record(claim_path, claim)
             require_partition()
             device = partition['source']
@@ -101,16 +136,34 @@ def dragonfly_plain_partition_operation(request):
         else:
             claim = load_json(root_path(claim_path, single=True).read_bytes())
             if (claim['lock'] != owner or claim['transaction'] != transaction
-                    or claim['assignment'] != assignment or retired_path.exists()):
+                    or claim['assignment'] != assignment or ('boot' in claim) != allow_reboot or retired_path.exists()):
                 raise ValueError('DragonFly plain partition differs from its original transaction')
             partition = claim['partition']
 
         started = load_json(root_path(ready_path, single=True).read_bytes()) if ready_path.exists() else None
+        if allow_reboot and action != 'prepare':
+            if action == 'reopen':
+                marker = root_path('/var/db/lurker-lab/active/reboot-handoff/from', single=True)
+                intent = journal / 'reopen.intent.json'
+                current = dragonfly_assigned_partition(assignment)
+                if (started is None or claim['boot'] != started['boot'] or boot in {started['boot'], owner['boot']}
+                        or started['boot'] != marker.read_text().strip() or os.path.lexists(intent)
+                        or not same_reopened_partition(partition, current) or mount_present()
+                        or mount_root_metadata(backing.lstat()) != claim['underlay'] or any(backing.iterdir())):
+                    raise ValueError('DragonFly reboot requires the released original partition and confirmed handoff')
+                partition = current
+                require_partition()
+                save_record(intent, {'from': started['boot'], 'boot': boot})
+                native(['/sbin/mount', '-t', 'hammer2', partition['source'] + '@DATA', str(backing)])
+            elif claim['boot'] != boot or (started is not None and started['boot'] != boot):
+                raise ValueError('DragonFly partition must be reopened on the confirmed boot')
         if action == 'retire':
-            if os.path.lexists(payload):
-                if (started is None or started['payload'] != {'path': str(payload), **mount_root_metadata(payload.lstat())}
-                        or set(child.name for child in payload.iterdir()) - {'mount'}):
-                    raise ValueError('DragonFly plaintext mount parent changed before retirement')
+            for name, (_, payload) in pairs.items():
+                if os.path.lexists(payload):
+                    original = started['engines'][name] if allow_reboot and started else started
+                    if (original is None or original['payload'] != {'path': str(payload), **mount_root_metadata(payload.lstat())}
+                            or set(child.name for child in payload.iterdir()) - {'mount'}):
+                        raise ValueError('DragonFly plaintext mount parent changed before retirement')
             if mount_present():
                 mounted = observe()
                 if started is not None and mounted != started['backing']:
@@ -119,52 +172,62 @@ def dragonfly_plain_partition_operation(request):
             require_partition()
             if mount_present() or mount_root_metadata(backing.lstat()) != claim['underlay'] or any(backing.iterdir()):
                 raise ValueError('DragonFly plain partition did not return to its original empty underlay')
-            if os.path.lexists(payload):
-                point = payload / 'mount'
-                if os.path.lexists(point):
-                    point.rmdir()
-                payload.rmdir()
+            for payload in payloads:
+                if os.path.lexists(payload):
+                    point = payload / 'mount'
+                    if os.path.lexists(point):
+                        point.rmdir()
+                    payload.rmdir()
             backing.rmdir()
             result = {'schema': 1, 'transaction': transaction, 'status': 'retired', 'idle_partition': partition}
             save_record(retired_path, result)
         else:
             mount_present()
             mounted = observe()
-            directory = backing / 'data'
             gid = pwd.getpwuid(owner['uid']).pw_gid
-            if action == 'prepare':
-                for path in (directory, payload):
-                    path.mkdir(mode=0o700)
-                    os.chown(path, owner['uid'], gid)
-                    path.chmod(0o700)
-            data, plain = (mount_root_metadata(path.lstat()) for path in (directory, payload))
-            if (any((info['uid'], info['gid'], info['mode']) != (owner['uid'], gid, 0o40700) for info in (data, plain))
-                    or data['device'] != mounted['root']['device']):
-                raise ValueError('DragonFly plain partition differs from the original writable login directory')
-            result = {'schema': 1, 'transaction': transaction, 'status': 'ready', 'backing': mounted,
-                      'directory': {'path': str(directory), **data}, 'payload': {'path': str(payload), **plain}}
-            if action == 'prepare':
+            engines = {}
+            for name, (directory, payload) in pairs.items():
+                if action == 'prepare':
+                    for path in (directory, payload):
+                        path.mkdir(mode=0o700)
+                        os.chown(path, owner['uid'], gid)
+                        path.chmod(0o700)
+                data, plain = (mount_root_metadata(path.lstat()) for path in (directory, payload))
+                if (any((info['uid'], info['gid'], info['mode']) != (owner['uid'], gid, 0o40700) for info in (data, plain))
+                        or data['device'] != mounted['root']['device']):
+                    raise ValueError('DragonFly plain partition differs from the original writable login directory')
+                engines[name] = {'directory': {'path': str(directory), **data}, 'payload': {'path': str(payload), **plain}}
+            result = {'schema': 1, 'transaction': transaction, 'status': 'ready', 'backing': mounted}
+            result.update({'boot': boot, 'engines': engines} if allow_reboot else engines['single'])
+            if action == 'reopen':
+                if not same_reopened_assignment(started, result):
+                    raise ValueError('DragonFly assigned filesystem or directory identities changed on reboot')
+                save_record(claim_path, claim | {'partition': partition, 'boot': boot})
+                save_record(ready_path, result)
+            elif action == 'prepare':
                 save_record(ready_path, result)
             elif result != started:
                 raise ValueError('DragonFly plain partition differs from the original mounted identity')
-        guard_owner(owner)
+        guard_owner(owner, **boot_options)
         return result
     finally:
         os.close(descriptor)
 
 
-def administrator_dragonfly_plain_partition_source():
+def administrator_dragonfly_plain_partition_source(*, allow_reboot=False):
     source = administrator_dragonfly_partition_source().rsplit('\ntry:\n', 1)[0] + '\n'
     source += 'import fcntl,pwd,tempfile,time\n_probe_children=[]\n'
     source += f'DRAGONFLY_PLAIN_HAMMER2_BASE={DRAGONFLY_PLAIN_HAMMER2_BASE!r}\nHAMMER2_UUID={HAMMER2_UUID!r}\n'
-    functions = (root_directory, save_record, mount_root_metadata, NativeProbeTimeout, native_query, dragonfly_fixture_queries,
+    source += f'DIRECTORY_ENGINES={DIRECTORY_ENGINES!r}\nALLOW_REBOOT={allow_reboot!r}\n'
+    functions = (confirmed_pkg_handoff, pkg_boot_identity, same_reopened_partition, same_reopened_assignment,
+                 root_directory, save_record, mount_root_metadata, NativeProbeTimeout, native_query, dragonfly_fixture_queries,
                  dragonfly_storage_read, dragonfly_data_fsid, dragonfly_plain_partition_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     return source + '''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('DragonFly plain partition request exceeds its bound')
- print(json.dumps(dragonfly_plain_partition_operation(load_json(raw)),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(dragonfly_plain_partition_operation(load_json(raw),allow_reboot=ALLOW_REBOOT),sort_keys=True,allow_nan=False),flush=True)
 except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError,NativeProbeTimeout) as error:
  print(json.dumps({'schema':1,'status':'refused','problem':str(error)},sort_keys=True),flush=True)
  raise SystemExit(1)

@@ -10,9 +10,16 @@ from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_HAMMER2_BASE
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .pkg_guard import boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner, root_path
 from .pkg_program import administrator_python
+from .qualification_scope import DIRECTORY_ENGINES
 
 
 def dragonfly_preferences_paths(transaction):
+    if isinstance(transaction, str) and '-' in transaction:
+        token, _, backend = transaction.partition('-')
+        if backend not in DIRECTORY_ENGINES:
+            raise ValueError('DragonFly combined reboot requires a fixed directory engine')
+        vault, mount = bsd_preferences_paths(DRAGONFLY_PLAIN_HAMMER2_BASE, token)
+        return vault.parent.with_name('data-' + backend) / 'vault', mount.parent.with_name('payload-' + backend) / 'mount'
     return bsd_preferences_paths(DRAGONFLY_PLAIN_HAMMER2_BASE, transaction)
 
 
@@ -44,6 +51,7 @@ def administrator_preferences_observer_source(*, allow_confirmed_reboot=False):
                  dragonfly_preferences_paths, read_dragonfly_mount, observe_dragonfly_preferences)
     source = ('import json,re,sys\nfrom pathlib import Path\n'
               f'DRAGONFLY_PLAIN_HAMMER2_BASE={DRAGONFLY_PLAIN_HAMMER2_BASE!r}\n'
+              f'DIRECTORY_ENGINES={DIRECTORY_ENGINES!r}\n'
               f'ALLOW_CONFIRMED_REBOOT={allow_confirmed_reboot!r}\n')
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '''
