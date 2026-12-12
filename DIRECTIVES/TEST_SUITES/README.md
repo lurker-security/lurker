@@ -26,14 +26,14 @@ The physical Mac permits happy paths only; E10 and E11 remain planned and blocke
 See [development runs](ROUND.md#development-runs) for the complete console command and exit codes.
 
 Select `lurker-test pilot --suite frontend` for the original eight cases plus S02, S05, S08, and Linux and BSD S06 and S07.
-This selection has thirteen cases on Linux and BSD, and twelve on macOS. The Mac count includes the S07 policy block.
+This selection has thirteen cases per host. The Mac count includes the S07 policy block.
 S05 checks window identity, the software renderer, and normal close. Full S05 also checks the two readable startup lines.
 The Mac case requires an active graphical login and Accessibility approval.
 Select `--suite macos-startup --case S05` for the full Mac case. It requires a reviewed text reference and native graphical approvals. See [the desktop window contract](DESKTOP_WINDOW.md).
 Linux and BSD S07 check unequal password confirmation, disabled submission, normal cancellation, and absence of another helper execution.
 The shared Mac policy blocks S07 before the desktop starts. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
 Linux and BSD S06 check create, three desktop unlock/use/lock cycles, mounted payloads, helper executions, and native release.
-See [the desktop storage contract](DESKTOP_STORAGE.md). macOS still needs S06.
+See the [X11 desktop storage contract](DESKTOP_STORAGE.md) and the [macOS desktop procedure](platforms/MACOS.md#desktop-lifecycle-and-cli-handoff).
 S08 checks a private 32-byte keyfile, passphrase format, and preservation of an existing keyfile on VMs.
 The capture keeps generated secret values out of logs and reports. The Mac recipe uses happy paths only.
 

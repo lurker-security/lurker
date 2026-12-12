@@ -2,7 +2,7 @@
 
 Use this contract for S06 in the `frontend` and `implemented` selections.
 The adapter has a native case for each Linux and BSD host. Qualify each host on that host.
-macOS still needs a native case.
+Use the [macOS procedure](platforms/MACOS.md#desktop-lifecycle-and-cli-handoff) for the native macOS console and Apple image.
 
 Run the installed Lurker desktop as the login user. Use its shipping UI for every storage action.
 Do not replace an action with a CLI command, helper request, callback, or inert application.
