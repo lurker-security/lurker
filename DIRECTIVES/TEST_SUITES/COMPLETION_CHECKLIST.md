@@ -111,6 +111,8 @@ Stock Debian verified the same DEB for product `782f51a6` in all four rounds bel
 | `pilot-20261211T192331Z-9018ec82` | `32dfbbbb` | 0 | The single S03 repeat passed. The worker restored package absence. |
 | `pilot-20261211T192746Z-c4951788` | `32dfbbbb` | 0 | S03 passed. The worker verified the existing installation in place and preserved it. |
 
+Stock Debian control `deb-reboot-control-45228619a716` used suite `c4a402dc` and the same saved DEB. The coordinator requested one normal reboot and verified the new boot of the same kernel. The existing DEB transaction refused a package probe before confirmation. After confirmation, the probe verified the original installation. Preparation of a new transaction under the old lock was refused. The existing transaction restored package absence and released the host lock. The control ran zero Lurker builds. The Linux V10 vault recovery case remains open.
+
 Stock Debian pilot `pilot-20261211T193022Z-886ec302` used the same DEB with suite `32dfbbbb` and zero builds. It passed 52 cases. Nine cases blocked because the assigned host lacked writable UFS1. Three cases failed. Cryptomator R03 could not open SQLite after the worker crash. Two VeraCrypt device cases stopped during create with an invalid private creator library manifest. The worker restored package absence and released the host lock.
 
 The following pilots passed B01–B06, S01, and E01. Use each round's package and cleanup records for the full evidence.
