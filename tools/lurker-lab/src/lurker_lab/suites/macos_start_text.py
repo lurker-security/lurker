@@ -18,6 +18,10 @@ REFERENCE = '_assets/macos-startup-text.json'
 GEOMETRY = ('points_width', 'points_height', 'width', 'height', 'scale')
 
 
+class ScreenCaptureApprovalError(PermissionError):
+    pass
+
+
 def geometry(record):
     scale = record['scale']
     if (type(scale) not in {int, float} or not 1 <= scale <= 4
@@ -80,7 +84,7 @@ def observe_start_text(binary, root, window, references):
     result = subprocess.run([str(binary), str(window['pid']), str(window['window']), str(destination)],
                             capture_output=True, check=False, timeout=20)
     if result.returncode == 2 and not result.stdout and not result.stderr:
-        raise PermissionError('screen-recording-approval-unavailable')
+        raise ScreenCaptureApprovalError('screen-recording-approval-unavailable')
     if result.returncode or result.stderr or not 0 < len(result.stdout) <= 4096:
         raise ValueError('Mac startup frame capture did not complete')
     receipt = fields(load_json(result.stdout), 'schema pid window points_width points_height width height scale sha256')

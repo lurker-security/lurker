@@ -31,7 +31,7 @@ class MacWindowLifecycleTests(unittest.TestCase):
 
         self.child.wait.side_effect = wait
         self.launch = self.enterContext(patch.object(desktop, 'subprocess', SimpleNamespace(
-            Popen=Mock(return_value=self.child), DEVNULL=-3, STDOUT=-2))).Popen
+            Popen=Mock(return_value=self.child), DEVNULL=-3, STDOUT=-2, TimeoutExpired=desktop.subprocess.TimeoutExpired))).Popen
         self.enterContext(patch.object(desktop, 'os', SimpleNamespace(getuid=lambda: 501, geteuid=lambda: 501,
                                                                      environ={'HOME': str(self.root)})))
         self.enterContext(patch.object(desktop, 'process_identity', return_value='observed-start'))
@@ -77,3 +77,37 @@ class MacWindowLifecycleTests(unittest.TestCase):
             desktop.run_desktop(self.request, self.root, self.server)
         self.server.readiness.assert_not_called()
         self.launch.assert_not_called()
+
+    def text_request(self, *, approved=True, references=None):
+        self.enterContext(patch.object(desktop, 'approved_capture_probe', return_value=self.root / 'window-capture'))
+        self.enterContext(patch.object(desktop, 'capture_approved', return_value=approved))
+        self.enterContext(patch.object(desktop, 'startup_references', return_value=references))
+        return self.request | {'capture': {'source_sha256': '1' * 64, 'binary_sha256': '2' * 64}}
+
+    def test_text_prerequisites_stop_before_app_launch(self):
+        for approved, expected in ((False, 'screen-recording-approval-unavailable'), (True, 'startup-reference-unavailable')):
+            with self.subTest(approved=approved):
+                result = desktop.run_desktop(self.text_request(approved=approved, references={}), self.root, self.server)
+                self.assertEqual((result['status'], result['reason']), ('blocked', expected))
+                self.launch.assert_not_called()
+
+    def test_text_failure_still_normally_closes_the_original_app(self):
+        request = self.text_request(references={(500, 600, 500, 600, 1): {}})
+        text = {'status': 'unreadable'}
+        with patch.object(desktop, 'observe_start_text', return_value=text) as observe:
+            result = desktop.run_desktop(request, self.root, self.server)
+        self.assertEqual((result['status'], result['cleanup'], result['reason']), ('failed', 'clean', 'startup-text-unreadable'))
+        self.assertEqual(result['observations']['startup_text'], text)
+        observe.assert_called_once_with(self.root / 'window-capture', self.root, self.server.visible.return_value,
+                                        {(500, 600, 500, 600, 1): {}})
+        self.server.normal_close.assert_called_once_with(self.server.visible.return_value, str(self.binary))
+
+    def test_startup_frame_cannot_pass_after_the_original_window_changes(self):
+        request = self.text_request(references={(500, 600, 500, 600, 1): {}})
+        window = self.server.visible.return_value
+        replacement = window | {'window': window['window'] + 1}
+        self.server.visible.side_effect = [window, window, replacement, replacement]
+        with patch.object(desktop, 'observe_start_text', return_value={'status': 'readable'}):
+            result = desktop.run_desktop(request, self.root, self.server)
+        self.assertEqual((result['status'], result['cleanup'], result['reason']), ('failed', 'retained', 'startup-capture-failed'))
+        self.server.normal_close.assert_not_called()

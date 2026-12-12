@@ -11,6 +11,9 @@ from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .macos_guard import trusted_path
+from .macos_start_text import (
+    ScreenCaptureApprovalError, approved_capture_probe, capture_approved, observe_start_text, startup_references,
+)
 from .macos_window_server import MacWindowServer
 from .schema import digest, fields, integer
 
@@ -22,7 +25,8 @@ def window_for(server, child, binary):
 
 
 def run_desktop(request, root, server):
-    fields(request, 'uid binary sha256')
+    check_text = isinstance(request, dict) and 'capture' in request
+    fields(request, 'uid binary sha256 capture' if check_text else 'uid binary sha256')
     integer(request['uid'], 1)
     digest(request['sha256'])
     if request['uid'] != os.getuid() or os.getuid() != os.geteuid():
@@ -33,6 +37,17 @@ def run_desktop(request, root, server):
         raise ValueError('Mac desktop differs from the admitted package binary')
     observed = {'font_readability': 'unverified', 'window': None, 'desktop_exit': None, 'normal_close_sent': False}
     blocked = server.readiness(request['uid'])
+    if check_text and not blocked:
+        try:
+            capture = approved_capture_probe(request['capture'], root.parent / 'window-capture')
+            references = startup_references()
+            if not server.screen_capture_approved() or not capture_approved(capture):
+                blocked = 'screen-recording-approval-unavailable'
+            elif not references:
+                blocked = 'startup-reference-unavailable'
+        except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+            return {'schema': 1, 'status': 'failed', 'reason': 'startup-capture-preflight-failed',
+                    'observations': observed, 'cleanup': 'clean', 'retained': []}
     if blocked:
         return {'schema': 1, 'status': 'blocked', 'reason': blocked, 'observations': observed,
                 'cleanup': 'clean', 'retained': []}
@@ -59,6 +74,24 @@ def run_desktop(request, root, server):
                 if window_for(server, child, binary) == window:
                     observed.update(window=window, software_backend_requested=True)
                     status, reason = 'passed', 'ok'
+                    if check_text:
+                        try:
+                            text = observe_start_text(capture, root, window, references)
+                            if window_for(server, child, binary) != window:
+                                raise ValueError('The owned Mac window changed during capture')
+                            observed['startup_text'] = text
+                            if text['status'] == 'reference-unavailable':
+                                status, reason = 'blocked', 'startup-reference-geometry-unavailable'
+                            elif text['status'] == 'unreadable':
+                                observed['font_readability'] = 'unreadable'
+                                status, reason = 'failed', 'startup-text-unreadable'
+                            else:
+                                observed['font_readability'] = 'readable'
+                        except ScreenCaptureApprovalError:
+                            status, reason = 'blocked', 'screen-recording-approval-unavailable'
+                        except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+                            observed['startup_text'] = {'status': 'capture-failed', 'problem': str(error)}
+                            status, reason = 'failed', 'startup-capture-failed'
                 else:
                     reason = 'desktop-window-changed'
         else:
@@ -75,7 +108,7 @@ def run_desktop(request, root, server):
             observed['desktop_exit'] = child.poll()
 
     retained = [process] if child is not None and observed['desktop_exit'] is None else []
-    if status == 'passed' and (not observed['normal_close_sent'] or observed['desktop_exit'] != 0):
+    if status in {'passed', 'blocked'} and (not observed['normal_close_sent'] or observed['desktop_exit'] != 0):
         status, reason = 'failed', 'desktop-normal-close-or-cleanup'
     return {'schema': 1, 'status': status, 'reason': reason, 'observations': observed,
             'cleanup': 'retained' if retained else 'clean', 'retained': retained}

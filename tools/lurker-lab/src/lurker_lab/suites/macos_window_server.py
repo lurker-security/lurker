@@ -37,6 +37,7 @@ class MacWindowServer:
         self.keys = {name: ref.in_dll(cg, 'kCGWindow' + name).value
                      for name in ('OwnerPID', 'Layer', 'Number', 'Bounds', 'Alpha')}
         self.trusted = bind(ax, 'AXIsProcessTrusted', ct.c_bool)
+        self.screen_capture_approved = bind(cg, 'CGPreflightScreenCaptureAccess', ct.c_bool)
         self.application = bind(ax, 'AXUIElementCreateApplication', ref, integer)
         self.attribute = bind(ax, 'AXUIElementCopyAttributeValue', integer, ref, ref, ct.POINTER(ref))
         self.set_timeout = bind(ax, 'AXUIElementSetMessagingTimeout', integer, ref, ct.c_float)
