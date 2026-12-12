@@ -28,7 +28,7 @@ def decode_loop_status(packet):
             'readonly':bool(flags&1),'autoclear':bool(flags&4),'direct_io':bool(flags&16)}
 
 
-def observe_linux_loop(request, *, live_payload=False):
+def observe_linux_loop(request, *, live_payload=False, allow_confirmed_reboot=False):
     import fcntl
     import os
     from pathlib import Path
@@ -41,7 +41,9 @@ def observe_linux_loop(request, *, live_payload=False):
             or set(request)!={'schema','lock','image','expected_image','loop'}
             or type(request['schema']) is not int or request['schema']!=1):
         raise ValueError('native loop observation requires its fixed administrator request')
-    owner=guard_owner(request['lock'])
+    owner=guard_owner(request['lock'], allow_confirmed_reboot=allow_confirmed_reboot)
+    boot=(Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+          if allow_confirmed_reboot else owner['boot'])
     expected=request['expected_image']
     if (not isinstance(expected,dict) or set(expected)!={'device','inode','mode','uid','gid','links','bytes'}
             or any(type(value) is not int or value<0 for value in expected.values())
@@ -87,7 +89,7 @@ def observe_linux_loop(request, *, live_payload=False):
             return status|{'bytes':size,'block_device':block.st_rdev}
 
         observed=inspect_loop()
-        guard_owner(request['lock'])
+        guard_owner(request['lock'], allow_confirmed_reboot=allow_confirmed_reboot)
         current=os.stat(Path(image).name,dir_fd=parent,follow_symlinks=False)
         node=os.lstat(loop)
         # A mounted filesystem can update its backing file timestamps. Only
@@ -104,7 +106,7 @@ def observe_linux_loop(request, *, live_payload=False):
             if stable(os.stat(Path(image).name,dir_fd=current_parent,follow_symlinks=False))!=stable(before):
                 raise ValueError('native loop source path changed during observation')
         finally:os.close(current_parent)
-        return {'schema':1,'system':'Linux','boot':owner['boot'],'image':image,'source':expected,
+        return {'schema':1,'system':'Linux','boot':boot,'image':image,'source':expected,
                 'loop':loop,**observed}
     finally:
         if descriptor is not None:os.close(descriptor)

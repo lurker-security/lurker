@@ -65,8 +65,14 @@ class NativeStorageChainControls(unittest.TestCase):
         self.assertEqual((result['header'],result['mapper'],result['loop'],result['btrfs']),
                          (self.header,self.mapper,self.loop,self.btrfs))
         self.assertEqual(self.guard.call_count,2);self.assertEqual(self.mount.call_count,2)
-        self.assertEqual(self.lo.call_args.kwargs,{'live_payload':True})
+        self.assertEqual(self.lo.call_args.kwargs,{'live_payload':True,'allow_confirmed_reboot':False})
         self.assertEqual(result['profile'],self.profile);self.assertEqual(self.profile_probe.call_count,2)
+
+    def test_reboot_observation_records_the_confirmed_loop_boot(self):
+        self.lo.return_value = self.loop | {'boot': 'confirmed-new-boot'}
+        result = observe_linux_storage(self.request, allow_confirmed_reboot=True)
+        self.assertEqual(result['boot'], 'confirmed-new-boot')
+        self.assertEqual(self.lo.call_args.kwargs, {'live_payload': True, 'allow_confirmed_reboot': True})
 
     def test_foreign_mount_mapper_loop_extent_and_luks_uuid_refuse(self):
         for mock,original,changes in ((self.mount,self.mounted,{'readonly':True}),

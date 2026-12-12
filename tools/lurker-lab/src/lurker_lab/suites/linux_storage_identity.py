@@ -10,7 +10,7 @@ from .linux_crypt_target import decode_crypt_status,linux_crypt_target
 from .linux_exfat_identity import decode_exfat_boot_sector, linux_exfat_identity
 from .linux_hammer2_identity import decode_hammer2_superblock, hammer2_header_crc, linux_hammer2_identity
 from .linux_ext4_identity import decode_ext4_superblock, linux_ext4_identity
-from .linux_guard import guard_owner,root_path
+from .linux_guard import confirmed_linux_handoff, guard_owner, root_path
 from .linux_loop_identity import decode_loop_status,observe_linux_loop,storage_source_record
 from .linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .linux_luks2_profile import decode_luks2_copy,project_luks2_profile,read_luks2_profile
@@ -232,7 +232,8 @@ def read_storage_luks_profile(source, luks_format):
     return luks2_header_identity(source), read_luks2_profile(source)
 
 
-def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, luks_format='luks2'):
+def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, luks_format='luks2',
+                          allow_confirmed_reboot=False):
     import os
     from pathlib import Path
     import platform
@@ -241,7 +242,7 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
             or set(request) not in (fields, fields | {'filesystem'})
             or type(request['schema']) is not int or request['schema']!=1):
         raise ValueError('native storage admission requires its fixed administrator request')
-    owner=guard_owner(request['lock'])
+    owner=guard_owner(request['lock'], allow_confirmed_reboot=allow_confirmed_reboot)
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
     require_storage_format(luks_format, native_filesystem, allow_ufs)
@@ -262,7 +263,7 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
         if mapper['readonly'] or mapper['loop']!=request['loop']:
             raise ValueError('native filesystem backing does not match the complete writable mapper extent')
         loop_request={name:request[name] for name in ('schema','lock','image','expected_image','loop')}
-        loop=observe_linux_loop(loop_request,live_payload=True)
+        loop=observe_linux_loop(loop_request, live_payload=True, allow_confirmed_reboot=allow_confirmed_reboot)
         if mapper['bytes']>=loop['bytes'] or loop['readonly']:
             raise ValueError('native encrypted source has no complete writable payload extent')
         if storage_source_record(os.fstat(source))!=request['expected_image']:
@@ -274,17 +275,17 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
             raise ValueError('native mapper does not match the encrypted image UUID and format')
         if profile.get('uuid') != header.get('uuid') or profile['payload_bytes'] != mapper['bytes']:
             raise ValueError('native mapper extent differs from the independently checked encrypted payload')
-        guard_owner(request['lock'])
+        guard_owner(request['lock'], allow_confirmed_reboot=allow_confirmed_reboot)
         current_filesystem,current_mapper=linux_storage_mount_chain(descriptor,mounted,profile,route,luks_format=luks_format)
         if (json_bytes(linux_mount_identity(request['mountpoint'],descriptor))!=json_bytes(mounted)
                 or stable_linux_filesystem(kind,current_filesystem)!=stable_linux_filesystem(kind,filesystem)
                 or current_mapper!=mapper
-                or observe_linux_loop(loop_request,live_payload=True)!=loop
+                or observe_linux_loop(loop_request,live_payload=True,allow_confirmed_reboot=allow_confirmed_reboot)!=loop
                 or read_storage_luks_profile(source,luks_format)!=(header,profile)
                 or storage_source_record(os.fstat(source))!=request['expected_image']
                 or storage_source_record(os.stat(image.name,dir_fd=parent,follow_symlinks=False))!=request['expected_image']):
             raise ValueError('native encrypted storage chain changed during admission')
-        return {'schema':1,'system':'Linux','boot':owner['boot'],'image':request['image'],
+        return {'schema':1,'system':'Linux','boot':loop['boot'] if allow_confirmed_reboot else owner['boot'],'image':request['image'],
                 'source':request['expected_image'],'mount':mounted,kind:filesystem,'mapper':mapper,'loop':loop,
                 'header':header,'profile':profile}
     finally:
@@ -305,7 +306,7 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
     if native_filesystem not in (None, *TCRYPT_BLOCK_FILESYSTEMS, 'ufs1', 'ufs2'):
         raise ValueError("unknown native Linux storage filesystem")
     require_storage_format(luks_format, native_filesystem, allow_ufs)
-    functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
+    functions=[unique_object,reject_constant,json_bytes,load_json,root_path,confirmed_linux_handoff,guard_owner,open_mount_directory,
                mount_root_metadata,mount_inventory,mount_unescape,linux_mount_identity,storage_source_record,
                decode_loop_status,observe_linux_loop,decode_btrfs_identity,linux_btrfs_identity,
                luks2_header_identity,decode_luks2_copy,project_luks2_profile,read_luks2_profile,
