@@ -50,16 +50,16 @@ Use the [published capability scores](CAPABILITIES.md) when reporting capability
 
 ## Dependencies and limits
 
-For a fresh build, add one B04 and one B05 per target. B04 requires a verified checkout and native setup. B05 requires B04. Make all installed cases on the host share the verified installation from this one B05. Adding a product case or another fixture adds no build or package step.
+For a fresh build, add one B04 and one B05 per target in the round. B04 requires a verified checkout and native setup. B05 requires B04. Make all installed cases on the host share the verified installation from this one B05. Adding a product case, case variant, or fixture adds zero build or package creation steps.
 
 For an [existing-candidate run](ROUND.md#test-an-existing-candidate), freeze the selected product cases and their product-case dependencies. Verify the installation against the operator's candidate manifest before the first dependent case. Use this verification to satisfy the installed-package prerequisite wherever a recipe names B05. Resolve this dependency in the execution plan. Preserve the canonical recipe bytes, case key, assertions, fixtures and required observations. A test that specifically exercises the build, packaging or installation procedure belongs in build qualification.
 
 Allow one case, several groups or the complete applicable product-case list against the same candidate on each selected host. Merge shared prerequisites by case key. Reject an explicit request for a build or source-only case in this mode. Run source controls such as R05 in a source or build selection. Keep separately selected fault campaigns in their own reports.
 
-Exclude B01–B06 from the existing-candidate case count. An install needed to prepare the host and a restore needed for cleanup do not earn build-case credit. A product-only selection cannot satisfy the full build qualification gate.
+Exclude B01–B06 from the existing-candidate plan. Run zero source-test, Lurker build, or package creation commands. An install from saved bytes and restoration of the initial host state earn zero build-case credit. A product-only selection cannot satisfy the full build qualification gate.
 Run file containers before the corresponding devices. Require a successful file lifecycle before its device case.
 For RAID1C, require both assigned members before create. For V02, require proof of a live backing mount.
-Use a fresh fixture for each independent failure test. In build qualification, run B06 after all live test resources have closed. In a product-only run, verify fixture cleanup and restore any installation changes made by that run.
+Use a fresh fixture for each independent case. In a fault and recovery case, keep the original fixture through readback so the case can check its committed data. In build qualification, run B06 after all live test resources have closed. In a product-only run, verify fixture cleanup and restore any installation changes made by that run.
 An earlier failure blocks only a case that needs its result or the same retained resource.
 A workspace test failure still permits an independent release build and installed checks.
 
