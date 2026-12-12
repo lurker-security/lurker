@@ -13,7 +13,11 @@ from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.macos_image_case import HDIUTIL, MacImageLifecycle, payload_digest
 from lurker_lab.suites.macos_image_recipe import macos_image_recipe
 from lurker_lab.suites.macos_image_storage import MacImageStorage, macos_image_storage_recipe
+from lurker_lab.suites.macos_keyfile_case import ENGINE
 from lurker_lab.suites.macos_partition_storage import MacPartitionStorage, macos_partition_storage_recipe
+from lurker_lab.suites.macos_veracrypt_storage import (
+    MacNTFSVeraCryptStorage, MacZFSVeraCryptStorage, macos_veracrypt_storage_recipe,
+)
 from lurker_lab.suites.mount_paths import mount_root_metadata
 from test_schema import plan
 
@@ -150,6 +154,44 @@ class MacImageCaseControls(unittest.TestCase):
                 self.assertEqual(case.retained, [])
                 self.assertFalse(lifecycle.source.parent.exists())
                 create.assert_not_called()
+
+    def test_v01_veracrypt_missing_tools_block_before_creating_a_fixture(self):
+        module = 'lurker_lab.suites.macos_veracrypt_storage'
+        for filesystem, storage in (('ntfs', MacNTFSVeraCryptStorage), ('zfs', MacZFSVeraCryptStorage)):
+            with self.subTest(filesystem=filesystem):
+                case = self.case('veracrypt', recipe=macos_veracrypt_storage_recipe(filesystem))
+                inputs = SimpleNamespace(environment={}, tools={'cc': '/usr/bin/cc'})
+                state = {'installed': {'files': {ENGINE: {'sha256': '3' * 64}}}}
+                with patch('lurker_lab.suites.macos_image_case.installed_candidate',
+                           side_effect=lambda current, _: current.check('installed-artifact-match', True)
+                           and '/candidate/Contents/MacOS/lurker'):
+                    lifecycle = storage(case, inputs, state)
+                case.check('pinned-inputs-match', True)
+                lifecycle.mount_parent = lifecycle.source.parent / 'plain'
+                lifecycle.mountpoint = str(lifecycle.mount_parent / 'mount')
+                lifecycle.sudo = '/usr/bin/sudo'
+
+                def inventory(label, *, cleanup=False):
+                    if cleanup:
+                        case.cleanup_operation(label, [], case.work, {})
+                    return {}
+
+                with (patch.object(lifecycle, 'inventory', side_effect=inventory),
+                      patch.object(lifecycle, 'listing', return_value=[]),
+                      patch.object(lifecycle, 'native', return_value=b''),
+                      patch.object(lifecycle, 'terminal') as terminal,
+                      patch(module + '.registry_sessions', return_value=[]),
+                      patch(module + '.case_mount_probe', return_value=(None, None)) as probe,
+                      patch('lurker_lab.suites.macos_zfs_vault.trusted_path', side_effect=ValueError('unavailable'))):
+                    result = case.run(lambda _: lifecycle.run())
+                self.assertEqual((result['status'], result['reason'], result['cleanup']), ('BLOCKED', 'setup', 'not-needed'))
+                self.assertEqual([step['id'] for step in result['steps']],
+                                 ['installed-artifact-match', 'pinned-inputs-match',
+                                  'native-inventory-readable', 'engine-baseline-readable'])
+                self.assertEqual(case.retained, [])
+                self.assertFalse(lifecycle.source.parent.exists())
+                probe.assert_not_called()
+                terminal.assert_not_called()
 
     def test_payload_failure_closes_only_its_original_verified_volume(self):
         _, result, actions = self.run_image('apple', bad_read=True)

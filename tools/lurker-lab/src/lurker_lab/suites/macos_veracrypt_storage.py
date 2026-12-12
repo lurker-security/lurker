@@ -149,8 +149,7 @@ class MacNativeVeraCryptStorage(MacVeraCryptProfile):
         super().__init__(case, inputs, state)
         self.filesystem = self.dos_filesystem = case.recipe['parameters']['filesystem']
 
-    def create_vault(self, passphrase):
-        parameters = self.case.recipe['parameters']
+    def prepare_image_prerequisites(self):
         self.baseline = self.listing('engine-before')
         self.case.check('engine-baseline-readable', not any(row['source'] == str(self.source)
                                                           or row.get('mount') == self.mountpoint for row in self.baseline))
@@ -160,6 +159,9 @@ class MacNativeVeraCryptStorage(MacVeraCryptProfile):
             self.case.check('native-ntfs-tools-ready', True)
         elif self.filesystem == 'zfs':
             self.zfs.prepare()
+
+    def create_vault(self, passphrase):
+        parameters = self.case.recipe['parameters']
         self.terminal('create', 'create', ['--cipher', 'aes', '--filesystem', self.filesystem, str(self.source),
                                          parameters['size_gb']], passphrase)
         self.source_identity = image_identity(self.source, self.identity.uid)
@@ -176,10 +178,10 @@ class MacAttachedVeraCryptStorage(MacNativeVeraCryptStorage):
     def mounts(self, label, *, cleanup=False):
         return self.native(label, ['/sbin/mount'], cleanup=cleanup).decode('utf-8')
 
-    def create_vault(self, passphrase):
+    def prepare_image_prerequisites(self):
         self.registry_before = registry_sessions()
         self.mounts_before = sorted(self.mounts(self.filesystem + '-before').splitlines())
-        super().create_vault(passphrase)
+        super().prepare_image_prerequisites()
 
     def detached(self, label, *, cleanup=False):
         return (super().detached(label, cleanup=cleanup)
