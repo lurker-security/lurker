@@ -20,7 +20,7 @@ from lurker_lab.environment.guest_reboot import confirm_locked_handoff, owner_re
 from lurker_lab.environment.worker import LocalTransport
 from .bundles import load_json, publish_manifest
 from .candidate_catalog import candidate_catalog
-from .candidate_installation import admit_candidate, installation_check
+from .candidate_installation import RESTORERS, admit_candidate, installation_check
 from .candidates import record_installed_package
 from .cases import Case
 from .build_cleanup import retire_build_target
@@ -56,7 +56,6 @@ from .openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C
 from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
-from .pkg_install import restore_pkg
 from .qualification_scope import filesystem_scope
 from .receipts import host_record
 from .round_reboot import reboot_stage_name
@@ -454,7 +453,7 @@ def execute(request, job, *, resume=None):
             raise ValueError("the next case differs from the original reboot checkpoint")
         if checkpoint["restoration"] is not None:
             restoration = (installation_check(plan, plan_sha, facts, job, host.id, state["candidate"]["version"],
-                                              checkpoint=checkpoint["restoration"]), restore_pkg)
+                                              checkpoint=checkpoint["restoration"]), RESTORERS[host.id])
     elif candidate is not None:
         admission, restoration = admit_candidate(
             candidate["hosts"][host.id], plan, plan_sha, facts, job, context, observed,

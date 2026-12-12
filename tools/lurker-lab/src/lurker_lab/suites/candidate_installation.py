@@ -28,6 +28,12 @@ LAYOUTS = {
     "netbsd": "/usr/pkg/bin/lurker",
     "openbsd": "/usr/local/bin/lurker",
 }
+RESTORERS = {
+    "debian": restore_deb, "ubuntu": restore_deb,
+    "archlinux": restore_linux, "fedora": restore_linux, "opensuse": restore_linux, "gentoo": restore_linux,
+    "freebsd": restore_pkg, "dragonflybsd": restore_pkg, "netbsd": restore_netbsd,
+    "openbsd": restore_openbsd, "macos": restore_macos,
+}
 
 
 def native_install(case, context, transaction):
@@ -36,20 +42,16 @@ def native_install(case, context, transaction):
     if host == "macos":
         audit_saved_dmg(case, inputs, state, assets)
         install_macos(case, inputs, identity, state, transaction, lock, saved=True)
-        return restore_macos
-    if host in {"debian", "ubuntu"}:
+    elif host in {"debian", "ubuntu"}:
         install_deb(case, inputs, identity, state, assets, transaction, lock, saved=True)
-        return restore_deb
-    if host in {"archlinux", "fedora", "opensuse", "gentoo"}:
+    elif host in {"archlinux", "fedora", "opensuse", "gentoo"}:
         kind = {"archlinux": "arch", "fedora": "rpm", "opensuse": "rpm", "gentoo": "gentoo"}[host]
         install_linux(case, inputs, identity, state, assets, transaction, lock, kind, saved=True)
-        return restore_linux
-    installer, restore = {
-        "freebsd": (install_pkg, restore_pkg), "dragonflybsd": (install_pkg, restore_pkg),
-        "netbsd": (install_netbsd, restore_netbsd), "openbsd": (install_openbsd, restore_openbsd),
-    }[host]
-    installer(case, inputs, identity, state, transaction, lock, saved=True)
-    return restore
+    else:
+        installer = {"freebsd": install_pkg, "dragonflybsd": install_pkg,
+                     "netbsd": install_netbsd, "openbsd": install_openbsd}[host]
+        installer(case, inputs, identity, state, transaction, lock, saved=True)
+    return RESTORERS[host]
 
 
 def audit_saved_dmg(case, inputs, state, assets):
