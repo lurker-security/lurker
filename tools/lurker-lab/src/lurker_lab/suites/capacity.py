@@ -10,6 +10,7 @@ from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from .freebsd_geli_profile import freebsd_geli_image_bytes
 from .freebsd_guardian_file_admin import FIXTURE_ROOT as FREEBSD_GUARDIAN_FIXTURE_ROOT
 from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
+from .macos_partition_evidence import PARTITION_IMAGE_BYTES
 from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE
 from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
@@ -139,6 +140,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work = 2 * recipe['parameters']['image_mib'] * MIB
     elif operation == 'macos-native-reopen' and recipe['parameters']['backend'] == 'veracrypt':
         work = 2 * recipe['parameters']['image_mib'] * MIB
+    elif operation == 'macos-partition-storage':
+        work = PARTITION_IMAGE_BYTES
     elif operation == 'macos-directory-storage':
         work, temporary = 512 * MIB, 256 * MIB
     elif (operation in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal'}

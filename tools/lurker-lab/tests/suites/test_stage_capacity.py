@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.capacity import GIB, RESERVE, allocated_target, allocation_capacity, case_capacity, checkout_capacity
+from lurker_lab.suites.capacity import GIB, MIB, RESERVE, allocated_target, allocation_capacity, case_capacity, checkout_capacity
 from lurker_lab.suites.macos_veracrypt_storage import FILESYSTEMS, macos_veracrypt_storage_recipe
 
 
@@ -171,6 +171,12 @@ class CaseCapacityTests(unittest.TestCase):
                     self.assertEqual(report['paths']['work']['additional_bytes'], recipe['parameters']['image_mib'] * 2 * 1024**2)
                     if filesystem == 'exfat':
                         self.assertEqual(report['paths']['work']['additional_bytes'], GIB)
+
+    def test_mac_partition_refuses_insufficient_space_for_the_full_image(self):
+        result = self.measure('macos-partition-storage', phase='exercise', free=GIB, host='macos')
+        self.assertFalse(result['ready'])
+        self.assertEqual(result['paths']['work']['additional_bytes'], 768 * MIB)
+        self.assertEqual(result['filesystems']['1']['required_bytes'], 896 * MIB + RESERVE)
 
     def test_x11_accounts_for_native_keyboard_temporary_files_without_blocking_other_cases(self):
         def native(path):
