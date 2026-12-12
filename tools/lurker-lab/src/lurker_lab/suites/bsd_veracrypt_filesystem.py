@@ -31,14 +31,18 @@ from .pkg_guard import guard_owner
 from .storage_source_digest import VERACRYPT_HEADER_REGION
 
 
-def observe_openbsd_veracrypt(request, *, filesystem='ufs2'):
+def observe_openbsd_veracrypt(request, *, filesystem='ufs2', allow_confirmed_reboot=False):
     if (filesystem not in ('ufs1', 'ufs2') or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'path', 'source'}
             or not isinstance(request['source'], str)
             or re.fullmatch(r'/dev/vnd(?:0|[1-9][0-9]{0,4})a', request['source']) is None):
         raise ValueError('The FFS observation requires its assigned native provider')
     mount_request = {key: request[key] for key in ('schema', 'lock', 'path')}
-    mount = observe_openbsd_mount(mount_request)
+    if allow_confirmed_reboot and (filesystem != 'ufs2'
+            or re.fullmatch(r'/var/tmp/lurker-v10-[a-z0-9_]{8}/mnt', request['path']) is None):
+        raise ValueError('Reboot observation requires the original VeraCrypt FFSv2 fixture')
+    options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot else {}
+    mount = observe_openbsd_mount(mount_request, **options)
     node = os.lstat(request['source'])
     if (mount['source'] != request['source'] or mount['filesystem'] != 'ffs' or mount['readonly'] is not False
             or not stat.S_ISBLK(node.st_mode) or node.st_uid != 0 or mount['root']['device'] != node.st_rdev):
@@ -46,15 +50,15 @@ def observe_openbsd_veracrypt(request, *, filesystem='ufs2'):
     unit = request['source'].removeprefix('/dev/').removesuffix('a')
     read_superblock = raw_ffs1_identity if filesystem == 'ufs1' else raw_ffs2_identity
     superblock = read_superblock(unit, node.st_rdev, provider='vnd')
-    if observe_openbsd_mount(mount_request) != mount:
+    if observe_openbsd_mount(mount_request, **options) != mount:
         raise ValueError('The original OpenBSD mount changed during its FFS observation')
     return superblock
 
 
-def administrator_openbsd_veracrypt_source(filesystem='ufs2'):
+def administrator_openbsd_veracrypt_source(filesystem='ufs2', *, allow_confirmed_reboot=False):
     if filesystem not in ('ufs1', 'ufs2'):
         raise ValueError('OpenBSD VeraCrypt requires its assigned native filesystem')
-    source = administrator_mount_source().rsplit('\ntry:\n', 1)[0]
+    source = administrator_mount_source(allow_confirmed_reboot=allow_confirmed_reboot).rsplit('\ntry:\n', 1)[0]
     source += f'\nfrom contextlib import contextmanager\nimport os,platform,re,stat,struct\nFFS2_OFFSET={FFS2_OFFSET}\n'
     source += f'FFS1_OFFSET={FFS1_OFFSET}\nSUPERBLOCK_SIZE={SUPERBLOCK_SIZE}\nOPENBSD_FILESYSTEM={filesystem!r}\n'
     functions = (node_identity, raw_node, ffs1_identity, ffs2_identity, raw_ffs1_identity, raw_ffs2_identity,
@@ -64,7 +68,8 @@ def administrator_openbsd_veracrypt_source(filesystem='ufs2'):
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('FFS observation request exceeds its bound')
- print(json.dumps(observe_openbsd_veracrypt(load_json(raw),filesystem=OPENBSD_FILESYSTEM),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(observe_openbsd_veracrypt(load_json(raw),filesystem=OPENBSD_FILESYSTEM,
+                  allow_confirmed_reboot=ALLOW_CONFIRMED_REBOOT),sort_keys=True,allow_nan=False),flush=True)
 except (OSError, ValueError, KeyError, TypeError):
  raise SystemExit(1)
 '''
@@ -228,7 +233,9 @@ def native_veracrypt_filesystem(lifecycle, label, volume, *, filesystem=None):
     if system == 'OpenBSD':
         version = filesystem or 'ufs2'
         request = {'schema': 1, 'lock': lifecycle.owner, 'path': volume['mountpoint'], 'source': volume['source']}
-        argv = [*lifecycle.sudo, administrator_python(), '-I', '-S', '-B', '-c', administrator_openbsd_veracrypt_source(version)]
+        reboot_options = {'allow_confirmed_reboot': True} if lifecycle.after_reboot else {}
+        argv = [*lifecycle.sudo, administrator_python(), '-I', '-S', '-B', '-c',
+                administrator_openbsd_veracrypt_source(version, **reboot_options)]
         facts = load_json(lifecycle.native(label, argv, control_input=json_bytes(request)))
         if (facts.get('filesystem') != version or facts.get('superblock_offset') != (FFS1_OFFSET if version == 'ufs1' else FFS2_OFFSET)
                 or re.fullmatch(r'[a-f0-9]{8}:[a-f0-9]{8}', facts.get('id', '')) is None):
