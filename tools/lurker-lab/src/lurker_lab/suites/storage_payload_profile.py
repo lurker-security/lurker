@@ -18,6 +18,7 @@ NETBSD_FAT32 = 'installed-netbsd-fat32-v1'
 NETBSD_DISKLABEL_PROFILES = {f'installed-netbsd-{kind}-v1': kind for kind in CGD_DISKLABEL_MOUNTS}
 OPENBSD_CONFIGURED_CLOSE = 'installed-openbsd-configured-close-v1'
 OPENBSD_FFS1 = 'installed-openbsd-ufs1-v1'
+OPENBSD_REBOOT = 'installed-openbsd-reboot-v1'
 OPENBSD_EXCHANGE_PROFILES = {f'installed-openbsd-{kind}-v1': kind for kind in OPENBSD_EXCHANGE_TOOLS}
 DRAGONFLY_CONFIGURED_CLOSE = 'installed-dragonfly-configured-close-v1'
 DRAGONFLY_HAMMER2 = 'installed-dragonfly-hammer2-v1'
@@ -69,6 +70,7 @@ def storage_payload_profile(name):
         NETBSD_CONFIGURED_CLOSE: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         'installed-openbsd-storage-v1': ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
         OPENBSD_FFS1: ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
+        OPENBSD_REBOOT: ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
         **{name: ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'fuse', False) for name in OPENBSD_EXCHANGE_PROFILES},
         OPENBSD_CONFIGURED_CLOSE: ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
         'installed-dragonfly-storage-v1': ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),

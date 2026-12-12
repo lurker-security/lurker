@@ -31,11 +31,12 @@ from .netbsd_storage_fixture import administrator_netbsd_fixture_source
 from .netbsd_storage_smoke import netbsd_chain_matches
 from .openbsd_crypto_chain import openbsd_chain_matches
 from .openbsd_guard import administrator_python as openbsd_administrator_python
+from .openbsd_guard import boot_identity as openbsd_boot_identity
 from .openbsd_mount import administrator_mount_source
 from .openbsd_storage_fixture import administrator_openbsd_fixture_source
 from .payload_inputs import load_payload_inputs
 from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, NETBSD_CONFIGURED_CLOSE, NETBSD_FFS1, NETBSD_REBOOT,
-                                      OPENBSD_CONFIGURED_CLOSE, SQLITE_PROFILES,
+                                      OPENBSD_CONFIGURED_CLOSE, OPENBSD_REBOOT, SQLITE_PROFILES,
                                       stable_storage_chain, storage_payload_profile)
 from . import native_probe
 
@@ -141,7 +142,8 @@ def storage_payload_manifest(path):
         matches, native = {'NetBSD': (netbsd_chain_matches, netbsd_route),
                            'OpenBSD': (openbsd_chain_matches, 'OpenBSD CRYPTO/FFS'),
                            'DragonFly': (dragonfly_chain_matches, dragonfly_route)}[policy['system']]
-        boot = netbsd_boot_identity() if value['profile'] == NETBSD_REBOOT else request['lock'].get('boot')
+        reboot_boot = {NETBSD_REBOOT: netbsd_boot_identity, OPENBSD_REBOOT: openbsd_boot_identity}.get(value['profile'])
+        boot = reboot_boot() if reboot_boot else request['lock'].get('boot')
         if request['transaction'] != value['transaction'] or not matches(expected, claim, boot):
             raise ValueError(f'encrypted mounted payload lacks its original {native} source chain')
     if policy['system'] != 'Linux' and (not isinstance(value['compiler'], str) or not Path(value['compiler']).is_absolute()):
@@ -184,8 +186,9 @@ def run_storage_payload(manifest,result):
                                                          filesystem=policy.get('inner_filesystem', 'ufs1'))
     else:
         python = openbsd_administrator_python()
+        reboot_options = {'allow_reboot': True} if manifest['profile'] == OPENBSD_REBOOT else {}
         program = administrator_openbsd_fixture_source(configured_close=manifest['profile'] == OPENBSD_CONFIGURED_CLOSE,
-                                                       filesystem=policy.get('inner_filesystem', 'ufs2'))
+                                                       filesystem=policy.get('inner_filesystem', 'ufs2'), **reboot_options)
     request = manifest['chain_request']
     if system in {'NetBSD', 'OpenBSD', 'DragonFly'}:
         request = {name: request[name] for name in ('schema', 'lock', 'transaction', 'expected_mount')}
@@ -207,7 +210,8 @@ def run_storage_payload(manifest,result):
     def openbsd_mount(path):
         if path != manifest['chain_request']['mountpoint']:
             raise ValueError('OpenBSD payload mount authority requires the original fixture mountpoint')
-        return observe(f'openbsd-mount-{sequence + 1}', administrator_mount_source(),
+        reboot_options = {'allow_confirmed_reboot': True} if manifest['profile'] == OPENBSD_REBOOT else {}
+        return observe(f'openbsd-mount-{sequence + 1}', administrator_mount_source(**reboot_options),
                        {'schema': 1, 'lock': request['lock'], 'path': path})
 
     def dragonfly_mount(path):

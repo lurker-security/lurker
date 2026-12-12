@@ -18,7 +18,7 @@ from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_HAMMER2, FREEBSD_KEYFILE, FREEBSD_UFS1, LINUX_REBOOT_PROFILES, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
-                                      NETBSD_FFS1, NETBSD_REBOOT, OPENBSD_CONFIGURED_CLOSE, OPENBSD_FFS1,
+                                      NETBSD_FFS1, NETBSD_REBOOT, OPENBSD_CONFIGURED_CLOSE, OPENBSD_FFS1, OPENBSD_REBOOT,
                                       stable_storage_chain)
 
 
@@ -73,7 +73,9 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
         native = {'transaction': fixture.transaction}
     elif isinstance(fixture, OpenBSDStorageFixture):
         profile = 'installed-openbsd-sqlite-v1' if sqlite else 'installed-openbsd-storage-v1'
-        if fixture.configured_close:
+        if fixture.allow_reboot:
+            profile = OPENBSD_REBOOT
+        elif fixture.configured_close:
             profile = OPENBSD_CONFIGURED_CLOSE
         elif fixture.claim.get('filesystem') == 'ufs1':
             profile = OPENBSD_FFS1

@@ -29,6 +29,11 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
             if filesystem is not None or backend not in (None, 'cgd') or credential not in (None, 'passphrase'):
                 raise ValueError('NetBSD V10 requires a CGD passphrase vault with default FFSv2')
             return netbsd_reboot_recipe()
+        if host == 'openbsd':
+            from .openbsd_reboot_recipe import openbsd_reboot_recipe
+            if filesystem is not None or backend not in (None, 'softraid') or credential not in (None, 'passphrase'):
+                raise ValueError('OpenBSD V10 requires a CRYPTO passphrase vault with default FFSv2')
+            return openbsd_reboot_recipe()
         from .linux_reboot_recipe import BACKENDS, linux_reboot_recipe
         if filesystem is not None or linux_backend not in BACKENDS or credential not in (None, 'passphrase'):
             raise ValueError('Linux V10 requires an assigned passphrase vault with Btrfs')
