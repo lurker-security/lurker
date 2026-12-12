@@ -123,6 +123,10 @@ The `linux-reboot` selection now registers LUKS2, LUKS1, and VeraCrypt on Btrfs 
 
 Stock Ubuntu pilot `pilot-20261212T020847Z-cdcaf89b` passed LUKS2 with its saved DEB for product `1eed894b`. Stock Fedora pilot `pilot-20261212T021305Z-c7f5348b` passed the same case with its saved RPM for product `63b6c378`. Both used suite `7e8a8734`. Each verified all five hashes after one reboot, restored the initial package state, released the host lock, and reproduced its report offline. Neither round ran a Lurker build. The earlier Fedora pilot `pilot-20261212T021012Z-46b3547d` stopped before it created a vault because the coordinator did not have the pinned Bitcoin PDF. The later pilot used the verified fixture cache.
 
+Stock Debian pilot `pilot-20261212T021414Z-fb90a5c1` passed the LUKS2, LUKS1, and VeraCrypt cases in one round. Suite `05da097b` installed the existing DEB once and ran zero Lurker builds. The host receipt records four boots with the same kernel. Each case used its own fixture, verified all five hashes after a normal reboot, and removed its fixture before the next case. The worker restored package absence and released the lock after the last case. Offline replay reproduced the report.
+
+Stock openSUSE pilot `pilot-20261212T021559Z-88eb4498` and stock Gentoo pilot `pilot-20261212T021622Z-e8ef29aa` used suite `05da097b` and their saved native packages. Both passed the LUKS2 case and verified all five hashes after one reboot. Each ran zero Lurker builds. Each worker restored the initial package state and released its lock. Offline replay reproduced both reports.
+
 Stock Debian pilot `pilot-20261211T193022Z-886ec302` used the same DEB with suite `32dfbbbb` and zero builds. It passed 52 cases. Nine cases blocked because the assigned host lacked writable UFS1. Three cases failed. Cryptomator R03 could not open SQLite after the worker crash. Two VeraCrypt device cases stopped during create with an invalid private creator library manifest. The worker restored package absence and released the host lock.
 
 The following pilots passed B01–B06, S01, and E01. Use each round's package and cleanup records for the full evidence.
