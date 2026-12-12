@@ -351,6 +351,20 @@ The worker runs both cases in order with the same installation. It uses a fresh 
 
 If collection stops after a reboot request, use `lurker-test collect --config site.toml --round ROUND_ID`. The coordinator observes that request and uses the checkpoint for its case. Completed cases keep their original results. The round runs zero Lurker builds. If readback started and its completion is uncertain, preserve the original lock and fixture for reconciliation.
 
+### BSD VeraCrypt file reboot
+
+Use the saved package and an assigned disposable guest with `reboot_guest = true`. Use a guest that keeps `/var/tmp` across a normal reboot and starts SSH again. Select one of these keys.
+
+| Host | Selection | Full case key |
+| --- | --- | --- |
+| FreeBSD | `--suite freebsd-reboot` | `freebsd/V10/veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default` |
+| OpenBSD | `--suite openbsd-reboot` | `openbsd/V10/veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default` |
+| DragonFly BSD | `--suite dragonfly-reboot` | `dragonflybsd/V10/veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default` |
+
+Pass the full key with `--case`. The test creates a private VeraCrypt file, writes and closes it, then opens it again and appends data. It keeps the append mount open when it requests the reboot. On the new boot, the test verifies the installed package, the original image, and release of the old mount, native providers, and session. It opens the same vault, verifies the native filesystem identity and all five file hashes, and closes and retires the fixture. The worker restores the initial package state. The pilot runs zero Lurker builds.
+
+After an interruption, use `lurker-test collect` with the original site file and round ID. Keep the original report and any fixture with uncertain ownership.
+
 ### FreeBSD and DragonFly directory vault reboot
 
 Set `reboot_guest = true` for the assigned FreeBSD or DragonFly BSD guest. Select each directory route by its full V10 key. On FreeBSD, use `--suite freebsd-reboot` and replace `ENGINE` in `freebsd/V10/ENGINE/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default` with `cryfs`, `cryptomator`, `gocryptfs`, or `pefs`. On DragonFly BSD, use `--suite dragonfly-reboot` and replace `ENGINE` in `dragonflybsd/V10/ENGINE/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default` with `cryfs`, `cryptomator`, or `gocryptfs`.
