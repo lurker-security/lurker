@@ -132,6 +132,19 @@ On OpenBSD, use numeric syscall arguments in `kdump` and request only syscall an
 
 The stock DragonFly BSD kernel can end tracing when the helper's child executes setuid `sudo`. The native trace then lacks the exec return and later helper records. Before S06 or R06 prepares a vault, read `kern.ktrace_suid`. If the value is `0` or unavailable, record a setup block for the missing exec observation. If the value is `1`, still verify the exact helper execution and exit in every phase. Preserve the kernel tracing settings. S07 uses its independent mismatch trace and does not require this setting.
 
+### macOS helper execution control
+
+Run this command from the repository root on the assigned Mac. Activate the development environment first.
+
+```sh
+LURKER_LAB_NATIVE_MAC_HELPER=1 PYTHONPATH=tools/lurker-lab/src \
+  python3 -m unittest discover -s tools/lurker-lab/tests/suites -p test_macos_helper_observer_native.py
+```
+
+The control uses two private test programs. It starts the native `eslogger` process with `sudo -n`. It selects the two executable paths and reads the exec and exit events through a pipe. It uses the same kernel clock for the commands and events. It verifies the original parent process, one helper execution in each phase, both helper exits, and the original parent exit.
+
+Read the executable paths, audit token process IDs and versions, event times, and exit status. Discard the raw events. Publish the phase counts and exit count. Stop if the observer stops early, the record layout changes, or a required event is missing. Use the installed macOS case for product acceptance once the scripted desktop actions and native storage checks are available.
+
 Upstream input implementation:
 https://github.com/jordansissel/xdotool/blob/master/cmd_type.c
 
