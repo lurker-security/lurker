@@ -87,7 +87,8 @@ class DragonFlyPreferences(DirectoryPreferences):
                         raise ValueError('DragonFly FUSE backing requires executable native tools')
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': f'dragonfly.{self.filesystem}-preferences-tools', 'problem': str(error)})
-        self.program = (administrator_dragonfly_plain_partition_source() if assignment is not None
+        self.program = (administrator_dragonfly_plain_partition_source(allow_reboot=self.reboot_backing)
+                        if assignment is not None
                         else administrator_dragonfly_plain_backing_source(self.filesystem, allow_reboot=self.reboot_backing))
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment, after_reboot=after_reboot)
         _, self.point = dragonfly_preferences_paths(self.transaction)

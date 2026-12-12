@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import platform
+import re
 import sys
 
 from lurker_lab.common.records import json_bytes
@@ -13,6 +14,7 @@ from .mounted_identity import MountGuard
 from .mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
 from .payload_inputs import load_payload_inputs
+from .qualification_scope import DIRECTORY_ENGINES
 
 
 def directory_payload_actions(phase):
@@ -34,15 +36,23 @@ def directory_payload(request):
         raise ValueError('directory payload requires the canonical case directory')
     private_directory(work)
     phase, mount = request['phase'], request['mount']
+    suffix = ''
     if system == 'Linux':
         target = str(work / 'payload/mount')
         if not isinstance(mount, dict) or mount.get('mountpoint') != target or not writable_fuse(mount):
             raise ValueError('directory payload requires the assigned writable FUSE mount')
         workload = MountGuard(target, mount, os.getuid())
     else:
-        boot_options = {'allow_confirmed_reboot': True} if confirmed_reboot else {}
+        # Y07 can start on a boot confirmed by a preceding V10 case. Its
+        # three engines share one work directory and need separate journals.
+        if system == 'DragonFly' and isinstance(request['transaction'], str) and '-' in request['transaction']:
+            token, _, engine = request['transaction'].partition('-')
+            if re.fullmatch('[a-f0-9]{32}', token) is None or engine not in DIRECTORY_ENGINES or phase == 'namespace':
+                raise ValueError('invalid DragonFly combined reboot payload')
+            suffix = '-' + engine
+        boot_options = {'allow_confirmed_reboot': True} if confirmed_reboot or suffix else {}
         workload = directory_workload_guard(request, system, **boot_options)
-    journal = work / ('directory-payload-' + phase)
+    journal = work / ('directory-payload-' + phase + suffix)
     with workload as guard:
         inputs = load_payload_inputs(str(work / 'storage-inputs'))
         try:

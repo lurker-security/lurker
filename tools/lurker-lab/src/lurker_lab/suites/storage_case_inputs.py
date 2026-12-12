@@ -59,6 +59,7 @@ def prepare_storage_case_inputs(case,archive):
     operation = case.recipe.get('operation')
     host, identifier = case.recipe.get('host'), case.recipe.get('id')
     bsd_lifecycle = (host == 'dragonflybsd' and (identifier, operation) in {
+                         ('Y07', 'dragonfly-combined-reboot'),
                          ('Y04', 'dragonfly-preferences'), ('Y06', 'dragonfly-folder-lifecycle'), ('R03', 'dragonfly-folder-lifecycle'),
                      }
                      or identifier == 'R03' and (host, operation) in {
