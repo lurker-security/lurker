@@ -4,6 +4,7 @@ from pathlib import Path
 
 
 ASSETS = {"_assets/report.html.j2": "DIRECTIVES/TEST_SUITES/report.html.j2",
+          "_assets/full-report.html.j2": "DIRECTIVES/TEST_SUITES/full-report.html.j2",
           "_assets/report-labels.json": "DIRECTIVES/TEST_SUITES/report-labels.json",
           "_assets/reader-seeds.json": "DIRECTIVES/TEST_SUITES/recipes/reader-seeds.json",
           "_assets/macos-startup-text.json": "DIRECTIVES/TEST_SUITES/recipes/macos-startup-text.json",

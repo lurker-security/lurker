@@ -1,0 +1,254 @@
+{% autoescape true -%}
+{% macro status(value) -%}
+<strong class="state {{ value|replace(' ', '-') }}">{{ value }}</strong>
+{%- endmacro %}
+{% macro count_table(rows, heading, by_host=false) %}
+<div class="scroll" tabindex="0" role="region" aria-label="{{ heading }} totals">
+<table class="counts">
+<thead><tr><th scope="col">{{ heading }}</th><th scope="col">Cases</th><th scope="col">Executed</th>
+{% for label in columns %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in rows %}
+<tr><th scope="row"><a href="#{{ 'host-' ~ row.id if by_host else 'family-' ~ row.prefix }}">{{ row.name }}</a></th>
+<td>{{ row.total }}</td><td class="execution">
+{% if row.total %}<progress aria-label="Cases executed for {{ row.name }}" max="{{ row.total }}" value="{{ row.executed }}"></progress>
+{{ row.executed }} / {{ row.total }}{% else %}No cases{% endif %}</td>
+{% for label in columns %}<td class="{{ label|replace(' ', '-') if row.counts[label] else 'zero' }}">{{ row.counts[label] }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table></div>
+{% endmacro %}
+{% macro case_table(rows) %}
+<table class="cases">
+<thead><tr><th scope="col">Procedure</th><th scope="col">Configuration and case key</th><th scope="col">Status</th><th scope="col">Observation and evidence</th></tr></thead>
+<tbody>
+{% for c in rows %}
+<tr id="{{ c.anchor }}" data-outcome="{{ c.status }}" data-scope="{{ c.category }}">
+<th scope="row"><a class="procedure" href="#{{ c.anchor }}">{{ c.procedure }}</a> {{ c.title }}
+{% if c.category != "Registered" %}<small>{{ c.category }}</small>{% endif %}</th>
+<td>{% if c.dimensions %}<b>{{ [c.dimensions[0], c.dimensions[1], c.dimensions[3], c.dimensions[5]]|reject("equalto", "none")|join(" · ") }}</b>{% endif %}
+<code class="key">{{ c.key }}</code></td>
+<td>{{ status(c.status) }}</td>
+<td>{{ c.observation }}
+{% if c.latest %}<small>{{ c.latest.cutoff }} · {{ c.latest.reason }}</small>{% endif %}
+{% if c.history %}
+<details><summary>History and evidence ({{ c.history|length }})</summary>
+{% for a in c.history %}
+<div class="attempt">{{ status(a.status) }} <a href="#run-{{ a.round }}">{{ a.round }}</a>
+{% if a.revision is defined %}
+<small>Revision {{ a.revision }} · {{ a.cutoff }}</small>
+{{ a.reason }}{% if a.first_step %} · <code>{{ a.first_step }}</code>{% endif %}
+{% if a.cleanup is defined %}<small>Cleanup {{ a.cleanup }} · {{ a.duration_ms }} ms</small>{% endif %}
+{% if a.artifact_sha256 is defined and a.artifact_sha256 %}<small>Artifact SHA-256</small><code>{{ a.artifact_sha256 }}</code>{% endif %}
+<small>Recipe SHA-256</small><code>{{ a.recipe_sha256 }}</code>
+{% if a.receipt_sha256 %}<small>Receipt SHA-256</small><code>{{ a.receipt_sha256 }}</code>{% endif %}
+{% endif %}</div>
+{% endfor %}
+</details>{% endif %}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endmacro -%}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Lurker · Full test report</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  --ink: #152e39; --muted: #506673; --rule: #d3dfe2; --paper: #fff; --tint: #eff4f5;
+  --accent: #08666c; --pass: #0e704b; --fail: #ae3027; --blocked: #955000;
+  --missing: #5b53a0; --invalid: #932854; --pending: #26578b; --idle: #556879;
+}
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums }
+.wrap { width: min(94%, 88rem); margin-inline: auto }
+header { background: #122e39; color: white }
+header .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem; padding: 1.35rem 0 }
+h1, h2, h3, p { margin: 0 }
+h1 { font-size: clamp(1.55rem, 3vw, 2.15rem); font-weight: 620; letter-spacing: -.04em }
+h1 span { color: #8ee4d6 }
+header p { color: #cfe1e7; font-size: .9rem }
+nav { position: sticky; top: 0; z-index: 3; background: white; border-bottom: 1px solid var(--rule) }
+nav .wrap, .jump { display: flex; gap: .35rem 1.4rem; align-items: baseline }
+nav .wrap { overflow-x: auto; white-space: nowrap }
+nav a { padding: .8rem 0; text-decoration: none; font-weight: 620; font-size: .9rem }
+.jump { flex-wrap: wrap; margin-block: .65rem; font-size: .9rem }
+a, summary { color: var(--accent); text-underline-offset: .18em }
+a:hover, summary:hover { color: #003d46; text-decoration: underline }
+:focus-visible { outline: 3px solid #287cbb; outline-offset: 2px }
+[id] { scroll-margin-top: 4rem }
+.cases tr { scroll-margin-top: 7rem }
+:target:not(header) { background: #fff5cc }
+section { margin: 2rem 0 2.6rem }
+h2 { font-size: 1.45rem; font-weight: 660; letter-spacing: -.025em }
+h3 { font-size: 1.08rem; padding: .9rem 0 .35rem }
+.topline { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem }
+main p { color: var(--muted); max-width: 85ch; margin: .5rem 0 1rem }
+.summary { margin-top: 1.5rem }
+.summary h2 { font-size: 1.18rem }
+.summary p, .topline a { font-size: .88rem }
+.metrics { display: grid; grid-template-columns: repeat(8, 1fr); margin: 1.1rem 0 .9rem; gap: 1rem }
+.metrics dt, thead th { font-size: .74rem; text-transform: uppercase; letter-spacing: .035em; font-weight: 680 }
+.metrics dd { font-size: 1.9rem; font-weight: 630; margin: 0; letter-spacing: -.035em }
+.bar { display: flex; background: var(--rule); height: .55rem; gap: 2px; overflow: hidden }
+.bar span { background: currentColor }
+.PASS { color: var(--pass) } .FAIL, .ERROR { color: var(--fail) } .BLOCKED { color: var(--blocked) }
+.INVALID { color: var(--invalid) } .MISSING { color: var(--missing) } .UNPUBLISHED { color: var(--pending) }
+.NOT-RUN, .SKIPPED, .PARTIAL { color: var(--idle) }
+.bar .NOT-RUN { color: #b7c7d0 }
+.state { display: inline-block; font-size: .8rem; font-weight: 720; white-space: nowrap; letter-spacing: .02em }
+.state::before { content: ""; display: inline-block; background: currentColor; border-radius: 50%; width: .48rem; height: .48rem; vertical-align: .08rem; margin-right: .35rem }
+.scroll { overflow-x: auto }
+table { border-collapse: separate; border-spacing: 0; width: 100%; text-align: left; margin: .7rem 0; font-size: .9rem }
+th, td { border-bottom: 1px solid var(--rule); padding: .62rem .72rem; vertical-align: top; overflow-wrap: anywhere }
+th { font-weight: 600 }
+thead th { background: var(--tint); color: #39525c; white-space: nowrap }
+tbody tr:hover { background-color: #f6fafa }
+.counts { text-align: right; white-space: nowrap }
+.counts th:first-child { text-align: left; position: sticky; left: 0; background: var(--paper); border-right: 1px solid var(--rule) }
+.counts thead th:first-child { background: var(--tint) }
+.counts td { font-weight: 620 }
+.counts td, .counts tbody th { padding-block: .46rem }
+.counts .zero { color: #70818d; font-weight: 400 }
+progress { margin-right: .7rem; width: 6rem; height: .65rem; accent-color: var(--accent) }
+.cases, .records { table-layout: fixed }
+.cases thead th:first-child { width: 21% }
+.cases thead th:nth-child(2) { width: 36% }
+.cases thead th:nth-child(3) { width: 13% }
+.cases thead th { position: sticky; top: 2.95rem; z-index: 1 }
+.procedure { display: inline-block; min-width: 2.5rem; font-weight: 700 }
+code, .procedure { font-family: "IBM Plex Mono", ui-monospace, monospace; overflow-wrap: anywhere; font-size: .86em }
+.key, small { display: block; margin-top: .18rem; color: var(--muted); font-weight: 400 }
+small { font-size: .8rem }
+summary { cursor: pointer; font-size: .85rem; font-weight: 590; margin-top: .3rem }
+.attempt, .supplement { border-top: 1px solid var(--rule); margin-top: .6rem; padding-top: .6rem; overflow-wrap: anywhere }
+.supplement:first-child { margin: 0; padding: 0; border: 0 }
+.records th:first-child { width: 32% }
+.runs { font-size: .85rem }
+.runs th:first-child { min-width: 17rem }
+.runs td { min-width: 11rem }
+footer { padding: 1.5rem 0 3rem; border-top: 1px solid var(--rule) }
+@media (max-width: 65rem) {
+  .metrics { grid-template-columns: repeat(4, 1fr) }
+  .cases thead th { white-space: normal }
+  .cases thead th:nth-child(3) { width: 18% }
+}
+@media (max-width: 48rem) {
+  .wrap { width: 92% }
+  nav .wrap { flex-wrap: wrap; gap: 0 1rem; padding-block: .3rem }
+  nav a { font-size: .78rem; padding: .23rem 0 }
+  [id], .cases tr { scroll-margin-top: 7rem }
+  .metrics { gap: .6rem .2rem }
+  .metrics dt { font-size: .64rem; letter-spacing: 0 }
+  .metrics dd { font-size: 1.4rem }
+  .counts th:first-child { white-space: normal; min-width: 7rem; max-width: 9rem }
+  .counts progress { display: none }
+  .counts td, .counts th { padding-inline: .42rem }
+  .cases, .cases tbody, .records, .records tbody { display: block }
+  .cases thead, .records thead { position: absolute; clip-path: inset(100%); width: 1px; overflow: hidden }
+  .cases tr, .records tr { display: block; position: relative; border-top: 1px solid var(--rule); padding: .75rem 0 }
+  .cases th, .cases td, .records th, .records td { width: 100% !important; display: block; border: 0; padding: .16rem 0 }
+  .cases td:nth-child(3) { position: absolute; right: 0; top: .7rem; width: auto !important }
+  .cases th { padding-right: 8rem }
+}
+@media print {
+  header { background: white; color: var(--ink) }
+  header p, h1 span { color: inherit }
+  nav, .topline a, footer { display: none }
+  .wrap { width: 100% }
+  .scroll { overflow: visible }
+  table, .state, thead th { white-space: normal; font-size: 8pt }
+  tr { break-inside: avoid }
+  th, td { padding: .25rem }
+  .counts th:first-child, .cases thead th { position: static }
+  progress { display: none }
+}
+</style>
+</head>
+<body>
+<header id="top"><div class="wrap">
+<h1><span>Lurker</span> / Full test report</h1>
+<div><p>{{ hosts|length }} hosts · {{ catalog_count }} catalog entries · {{ published }} published snapshots</p>
+<p>Latest evidence cutoff &nbsp; {{ cutoff or "No published snapshot" }}</p></div>
+</div></header>
+<nav aria-label="Report sections"><div class="wrap">
+<a href="#top">Overview</a><a href="#hosts">Hosts</a><a href="#suites">Suites</a>
+<a href="#exceptions">Failures and invalid results</a><a href="#cases">All cases</a>
+<a href="#additional">Other scope</a><a href="#supplements">Campaigns and controls</a><a href="#runs">Run history</a>
+</div></nav>
+<main class="wrap">
+<section class="summary">
+<div class="topline"><h2>Registered cases</h2><b>{{ totals.executed }} of {{ totals.total }} executed</b></div>
+<dl class="metrics">
+<div><dt>Registered</dt><dd>{{ totals.total }}</dd></div>
+{% for label in columns %}<div class="{{ label|replace(' ', '-') }}"><dt>{{ label }}</dt><dd>{{ totals.counts[label] }}</dd></div>{% endfor %}
+</dl>
+<div class="bar" aria-hidden="true">{% for label in columns if totals.counts[label] %}
+<span class="{{ label|replace(' ', '-') }}" style="flex:{{ totals.counts[label] }}"></span>{% endfor %}</div>
+<p>Latest published result for each exact case key across {{ products }} product revisions. Executed includes passes and failures. Each run has its own verdict.</p>
+<details><summary>How coverage and retries are counted</summary>
+<p>BLOCKED means a prerequisite prevented completion. MISSING means the collector lacked a required result at cutoff. INVALID means the evidence failed validation.</p>
+<p>UNPUBLISHED means a plan selected the case and no snapshot has reported it. NOT RUN means no supplied plan selected this key. Planned, optional, pilot-only and historical entries appear outside the registered totals.</p>
+<p>For a repeated key, use the last publication of the most recently started run with a published result. An unpublished retry stays in the history. Results can refer to different products, recipes and installations. Check the recorded digests before comparing runs.</p>
+</details></section>
+<section id="hosts"><h2>Results by host</h2>{{ count_table(hosts, "Host", true) }}</section>
+<section id="suites"><h2>Results by suite</h2>{{ count_table(families, "Suite") }}
+<details open><summary>Jump to the first case for a suite and host</summary>
+{% for family in families %}
+<div class="jump" id="family-{{ family.prefix }}"><b>{{ family.name }}</b>
+{% for host in hosts if host.id in family.targets %}<a href="#{{ family.targets[host.id] }}">{{ host.name }}</a>{% endfor %}</div>
+{% endfor %}</details></section>
+<section id="exceptions"><h2>Failures and invalid results</h2>
+{% if exceptions %}<table class="records"><thead><tr><th>Host and procedure</th><th>Result and first observation</th><th>Case key</th></tr></thead><tbody>
+{% for c in exceptions %}<tr><th scope="row">{{ c.host }} · {{ c.procedure }} {{ c.title }}</th>
+<td>{{ status(c.status) }} &nbsp; {{ c.observation }}</td><td><a href="#{{ c.anchor }}"><code>{{ c.key }}</code></a></td></tr>
+{% endfor %}</tbody></table>{% else %}<p>No registered case has a latest FAIL or INVALID result.</p>{% endif %}
+</section>
+<section id="cases"><h2>All registered cases</h2>
+<div class="jump">{% for h in hosts %}<a href="#host-{{ h.id }}">{{ h.name }}</a>{% endfor %}</div>
+{% for h in hosts %}
+<div class="topline" id="host-{{ h.id }}"><h3>{{ h.name }} · {{ h.total }} registered cases</h3><a href="#hosts">Host summary</a></div>
+{{ case_table(h.rows) }}
+{% endfor %}</section>
+<section id="additional"><h2>Other catalog entries</h2>
+{{ case_table(additional) }}
+<h3>Historical keys outside the catalog</h3>
+{% if historical %}{{ case_table(historical) }}{% else %}<p>No additional keys in the supplied archives.</p>{% endif %}
+</section>
+<section id="supplements"><h2>Campaigns and controls</h2>
+<p>Standalone checks have their own fixtures and evidence. Each status applies to the named observation. NO RESULT means no standalone record was supplied.</p>
+{% for group in groups %}<h3>{{ group.name }}</h3>
+<table class="records"><thead><tr><th>Check</th><th>Scope, status and evidence</th></tr></thead><tbody>
+{% for check in group.checks %}
+<tr id="check-{{ check.id }}"><th scope="row">{{ check.title }}<small>{{ check.id }}</small></th>
+<td>{% for r in check.records %}<div class="supplement">{{ status(r.status) }} &nbsp; {{ r.host }} · {{ r.scope }}
+{% if r.note %}<small>{{ r.note }}</small>{% endif %}
+<details><summary>Source{% if r.details %} and {{ r.details|length }} observations{% endif %}</summary>
+<code>{{ r.file }}</code><small>SHA-256</small><code>{{ r.sha256 }}</code>
+{% for detail in r.details %}<div>{{ status(detail.status) }} &nbsp; {{ detail.name }}</div>{% endfor %}
+</details></div>{% else %}{{ status("NO RESULT") }}{% endfor %}</td></tr>
+{% endfor %}</tbody></table>{% endfor %}
+</section>
+<section id="runs"><h2>Run history</h2>
+<p>{{ rounds|length }} plans · {{ published }} snapshots. Each revision shows the verdict for its selected cases. The original archive contains the complete logs.</p>
+{% if rounds %}
+<div class="scroll" role="region" aria-label="All report revisions" tabindex="0"><table class="runs">
+<thead><tr><th>Run and start time</th><th>Product and suite</th><th>Revisions and verdicts</th><th>Host observations</th></tr></thead><tbody>
+{% for run in rounds %}<tr id="run-{{ run.round }}">
+<th scope="row"><code>{{ run.round }}</code><small>{{ run.created }} · {{ run["keys"]|length }} selected</small>
+<details><summary>Plan SHA-256</summary><code>{{ run.plan_sha256 }}</code></details></th>
+<td>Product <code>{{ run.product_commit }}</code><br>Suite <code>{{ run.suite_commit }}</code></td>
+<td>{% for r in run.revisions|reverse %}<div>r{{ r.revision }} &nbsp; {{ status(r.verdict) }}<small>{{ r.cutoff }}</small>
+{% for label in columns[:5] %}{{ label }} {{ r.counts[label] }} {% endfor %}</div>{% else %}{{ status("UNPUBLISHED") }}{% endfor %}</td>
+<td>{% for r in run.revisions|reverse %}{% for h in r.hosts %}
+<details><summary>r{{ r.revision }} · {{ h.host }} · {{ h.verdict }}</summary>
+{{ h.platform or "No platform observation" }}<br>Cleanup {{ h.cleanup or "unavailable" }}
+{% for sha in h.packages %}<small>Package SHA-256</small><code>{{ sha }}</code>{% endfor %}</details>
+{% endfor %}{% else %}{{ run.hosts|join(", ") }}{% endfor %}</td></tr>
+{% endfor %}</tbody></table></div>
+{% else %}<p>No run plans in this report.</p>{% endif %}
+</section></main>
+<footer class="wrap"><a href="#top">Back to overview</a></footer>
+</body></html>
+{%- endautoescape %}
