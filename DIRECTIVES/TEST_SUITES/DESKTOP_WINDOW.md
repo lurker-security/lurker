@@ -2,7 +2,7 @@
 
 Run the installed desktop as the assigned login user. Use the package inventory from B05.
 Do not use a development binary or import a product test module.
-Linux and BSD use the fixed X11 window and startup text checks. The Mac variant currently verifies the window lifecycle.
+Linux and BSD use the fixed X11 window and startup text checks. Full Mac S05 uses ScreenCaptureKit and two fixed text masks.
 
 ## X11 prerequisites
 
@@ -45,8 +45,6 @@ Use the second frame from the original visible window. Require a 1340 × 860 RGB
 Compare the shape and contrast of the two English startup lines. Use the fixed reference in `_assets/x11-start-text.json` from the frozen suite. The reference records the dark pixels in the reviewed startup heading and description. Generate a dark pixel only when all three color channels are at most 110. Require both observed shapes to match their reference exactly. The stock Fedora, NetBSD, OpenBSD, and DragonFly BSD reference frames agreed on each pixel in both shapes.
 
 Record the frame digest, the reference name, and the result for each line. A missing or low-contrast line fails the text assertion. Keep the original native close and cleanup observations. Review and replace the fixed reference if a future release changes the intended startup text or its rendering.
-
-Keep the macOS font observation unverified until its native text procedure has a verified reference and an approved graphical session.
 
 ## Normal close and cleanup
 
@@ -91,9 +89,13 @@ Record font readability as unverified.
 
 ### Native macOS startup text acceptance
 
-Use an approved graphical session on the assigned test Mac. The setup receipt records Accessibility and Screen Recording approval for the selected suite Python. It uses native preflight checks without opening a permission prompt. Check Screen Recording again before requesting an image. Select the initial Lurker window by its verified process and WindowServer number. Use the ScreenCaptureKit filter for that single window. Take the frame before the worker enters any private input. Record the window size, capture size, and display scale.
+Use the `macos-startup-text` variant for full S05. Use the native Xcode or Command Line Tools Swift compiler with the macOS 14 SDK or later. The suite compiles its capture probe once in the private case directory.
 
-Review the two startup lines on that Mac. Freeze a reference for their shapes and contrast at the recorded size and scale. Confirm that the same installed release produces matching results on subsequent runs. Use only the two fixed regions in the test. Keep application and window identity, ordinary close, and storage cleanup as separate required observations. Full S05 requires the native text result.
+Use an approved graphical session on the assigned Mac. Setup records Accessibility and Screen Recording approval for the selected suite Python. The test checks Screen Recording in both Python and the capture probe. If either approval or a reviewed reference is missing, the test reports a block before it starts the app. The preflight checks request no permission prompts.
+
+The probe selects one window by the verified application PID and WindowServer number. It records the point size, pixel size, display scale, and SHA-256 digest of the RGB frame. The test checks that the same window remains visible and compares its two startup lines with the fixed pixel masks. The frame stays in private case work. The report records its digest and the result of each comparison. The app closes normally after capture. A failed text comparison remains a case failure after cleanup.
+
+Review the two startup lines in a frame from the native capture probe on the assigned Mac. In the [reference catalog](recipes/macos-startup-text.json), add the point dimensions, pixel dimensions, and display scale. Add the dark-channel threshold and two rectangular pixel masks with the IDs `heading` and `description`. Use `#` for dark pixels and `.` for other pixels. Record each region's top-left pixel coordinates. Confirm that the same installed release matches both masks on a later run before you keep the reference. The catalog has no approved Mac reference yet.
 
 Use these native interfaces:
 https://developer.apple.com/documentation/coregraphics/cgwindowlistcopywindowinfo%28_%3A_%3A%29?changes=_9&language=objc
@@ -109,4 +111,4 @@ Reject a capture destination for that command. Reject a PID that does not own th
 Run `test_x11_desktop_native.py` to check the window script's cleanup with an inert native window.
 Those controls do not give installed Lurker acceptance credit.
 Run `test_x11_start_text.py` to check missing text, low contrast, and a changed frame digest. Run `test_x11_desktop.py` and `test_desktop_smoke.py` for prerequisites and receipt behavior.
-Run `test_macos_window_lifecycle.py` and `test_macos_desktop_smoke.py` for macOS process ownership, approval, normal close, and receipts.
+Run `test_macos_window_lifecycle.py`, `test_macos_start_text.py`, and `test_macos_desktop_smoke.py` for macOS process ownership, approval, text comparison, normal close, and receipts.
