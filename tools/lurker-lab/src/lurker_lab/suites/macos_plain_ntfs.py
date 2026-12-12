@@ -105,9 +105,12 @@ class MacPlainNTFSImage:
             raise ValueError('plain NTFS backing changed its original device')
         return device
 
+    def check_prerequisites(self):
+        self.formatter = macos_ntfs_formatter(self.lifecycle, 'ntfs-backing-fskit')
+
     def attach(self):
         lifecycle = self.lifecycle
-        formatter, digest = macos_ntfs_formatter(lifecycle, 'ntfs-backing-fskit')
+        formatter, digest = self.formatter
         with self.source.open('xb') as image:
             os.fchmod(image.fileno(), 0o600)
             image.truncate(IMAGE_BYTES)

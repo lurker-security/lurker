@@ -229,7 +229,7 @@ class MacPlainZFSImage:
             verify_macos_zfs_dataset_device(self.pool, path, source, packet)
         return mount
 
-    def attach(self):
+    def check_prerequisites(self):
         lifecycle = self.lifecycle
         try:
             mount = next(path for path in ('/usr/local/zfs/bin/mount_zfs',
@@ -247,6 +247,9 @@ class MacPlainZFSImage:
         if self.pool in self.pools_before:
             raise ValueError('plain Mac OpenZFS case pool already exists')
         lifecycle.case.add_evidence('zfs-backing-tools', self.tools)
+
+    def attach(self):
+        lifecycle = self.lifecycle
         with self.source.open('xb') as image:
             os.fchmod(image.fileno(), 0o600)
             image.truncate(IMAGE_BYTES)

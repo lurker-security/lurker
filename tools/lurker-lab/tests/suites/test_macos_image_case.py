@@ -10,6 +10,7 @@ from unittest.mock import call, patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.suites.macos_directory_storage import MacDirectoryStorage, macos_directory_storage_recipe
 from lurker_lab.suites.macos_image_case import HDIUTIL, MacImageLifecycle, payload_digest
 from lurker_lab.suites.macos_image_recipe import macos_image_recipe
 from lurker_lab.suites.macos_image_storage import MacImageStorage, macos_image_storage_recipe
@@ -190,6 +191,39 @@ class MacImageCaseControls(unittest.TestCase):
                                   'native-inventory-readable', 'engine-baseline-readable'])
                 self.assertEqual(case.retained, [])
                 self.assertFalse(lifecycle.source.parent.exists())
+                probe.assert_not_called()
+                terminal.assert_not_called()
+
+    def test_v02_missing_backing_tools_block_before_creating_a_fixture(self):
+        module = 'lurker_lab.suites.macos_directory_storage'
+        for filesystem in ('ntfs', 'zfs'):
+            with self.subTest(filesystem=filesystem):
+                case = self.case('cryfs', recipe=macos_directory_storage_recipe('cryfs', filesystem))
+                inputs = SimpleNamespace(environment={}, tools={'cc': '/usr/bin/cc'})
+                identity = SimpleNamespace(sudo='/usr/bin/sudo')
+                with (patch('lurker_lab.suites.macos_image_case.installed_candidate',
+                            side_effect=lambda current, _: current.check('installed-artifact-match', True)),
+                      patch(module + '.administrator_python'),
+                      patch(module + '.prepare_storage_case_inputs',
+                            side_effect=lambda current, _: current.check('pinned-inputs-match', True))):
+                    lifecycle = MacDirectoryStorage(case, inputs, identity, {'installed': {}}, None, None)
+
+                def native(label, argv, *, cleanup=False):
+                    if cleanup:
+                        case.cleanup_operation(label, argv, case.work, {})
+                    return b''
+
+                with (patch.object(lifecycle, 'inventory', return_value={}),
+                      patch.object(lifecycle, 'native', side_effect=native),
+                      patch.object(lifecycle, 'terminal') as terminal,
+                      patch(module + '.case_mount_probe', return_value=(None, None)) as probe,
+                      patch('lurker_lab.suites.macos_plain_zfs.administrator_file', side_effect=ValueError('unavailable'))):
+                    result = case.run(lambda _: lifecycle.run())
+                self.assertEqual((result['status'], result['reason'], result['cleanup']), ('BLOCKED', 'setup', 'not-needed'))
+                self.assertEqual([step['id'] for step in result['steps']],
+                                 ['installed-artifact-match', 'pinned-inputs-match', 'native-inventory-readable'])
+                self.assertEqual(case.retained, [])
+                self.assertFalse(lifecycle.image.source.parent.exists())
                 probe.assert_not_called()
                 terminal.assert_not_called()
 

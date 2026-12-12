@@ -123,6 +123,10 @@ class MacDirectoryStorage(MacPreferencesLifecycle):
         except (OSError, ValueError, TypeError, KeyError) as error:
             return {'clean': False, 'problem': str(error)}
 
+    def prepare_image_prerequisites(self):
+        if self.filesystem in ('ntfs', 'zfs'):
+            self.image.check_prerequisites()
+
     def exercise(self, passphrase):
         case = self.case
         label = f'{self.filesystem}-directory'
