@@ -277,6 +277,8 @@ Stock Arch Linux pilot `pilot-20261211T225809Z-a19d4f40` and stock Gentoo pilot 
 
 On stock macOS 27.2.1, suite `048206f6` passed the [native helper observation control](DESKTOP_INPUT.md#macos-helper-execution-control) with the setup Python. The observer found two helper executions from the original parent. Both helpers and the parent exited normally. The control used temporary test programs and ran zero Lurker builds. The Mac S06 and R06 cases still need the shipping desktop input and native mounted-vault checks.
 
+Stock pilot `pilot-20261212T050802Z-d6939fc1` used suite `4ff9a953` and the saved DMG for product `ff6bfb9f`. R01 passed with the shared APFS image, mount, and release checks. S03 and S04 stopped before fixture creation because the pinned `bitcoin.pdf` was unavailable. The pilot ran zero Lurker builds and released its host lock. Offline replay reproduced revision 2. Revision 1 records the earlier missing host connection.
+
 #### X11 startup text
 
 Suite `f324fd65` passed the complete X11 S05 case on the nine hosts below. Each pilot verified both startup lines, used the saved package with zero Lurker builds, restored the initial installation, and reproduced all seven report files offline.
