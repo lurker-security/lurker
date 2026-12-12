@@ -27,7 +27,8 @@ class FreeBSDStorageSmokeControls(unittest.TestCase):
                         'iterations': 600000, 'keyslots': 1, 'metadata_checksum_valid': True, 'checksum_algorithm': 'md5',
                         'invocation_policy_proven': False}
 
-    def admit_cli(self, case, state):
+    def admit_cli(self, case, state, *, after_reboot=False):
+        self.assertFalse(after_reboot)
         case.check('installed-artifact-match', True)
         return '/usr/local/libexec/lurker/lurker'
 
