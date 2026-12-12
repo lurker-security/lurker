@@ -157,30 +157,31 @@ class GuestRebootTests(unittest.TestCase):
             lock.acquire.assert_not_called()
             lock.release.assert_not_called()
 
-    def test_freebsd_handoff_requires_the_original_guest_lock_and_same_kernel(self):
+    def test_handoff_requires_the_original_guest_lock_and_same_kernel(self):
         with tempfile.TemporaryDirectory() as temporary:
-            _, host, before = self.fixture(temporary)
-            host = replace(host, id='freebsd')
-            before = replace(before, host_id='freebsd', system='FreeBSD', release='15.1-RELEASE')
-            after = replace(before, boot='boot-2')
-            owner = owner_record(before, '1' * 32, 'qualification-round')
-            transport, lock = Mock(), Mock()
-            lock.inspect.return_value = owner
-            with patch('lurker_lab.environment.guest_reboot.observe') as observe:
-                launch_locked_reboot(transport, host, before, lock, owner, 'probe', '/work/reboot', handoff=True)
-                self.assertEqual(observe.call_args.args[3], HANDOFF_REBOOT)
-                self.assertEqual(observe.call_args.args[4][-3:], [before.release, before.boot, before.boot])
-                launch_locked_reboot(transport, host, after, lock, owner, 'probe', '/work/next', handoff=True)
-                self.assertEqual(observe.call_args.args[4][-3:], [before.release, after.boot, before.boot])
-            for invalid in (before, replace(after, release='wrong'), replace(after, machine='wrong')):
-                with self.assertRaisesRegex(ValueError, 'this boot'):
-                    confirm_locked_handoff(transport, host, before, lock, owner, invalid)
-            transport.run.assert_not_called()
-            confirm_locked_handoff(transport, host, before, lock, owner, after)
-            self.assertEqual(transport.run.call_args.args[0][-3:], [after.boot, before.boot, before.boot])
-            third = replace(after, boot='boot-3')
-            confirm_locked_handoff(transport, host, after, lock, owner, third)
-            self.assertEqual(transport.run.call_args.args[0][-3:], [third.boot, after.boot, before.boot])
+            _, linux_host, linux = self.fixture(temporary)
+            freebsd = replace(linux, host_id='freebsd', system='FreeBSD', release='15.1-RELEASE')
+            for host, before in ((linux_host, linux), (replace(linux_host, id='freebsd'), freebsd)):
+                with self.subTest(system=before.system):
+                    after = replace(before, boot='boot-2')
+                    owner = owner_record(before, '1' * 32, 'qualification-round')
+                    transport, lock = Mock(), Mock()
+                    lock.inspect.return_value = owner
+                    with patch('lurker_lab.environment.guest_reboot.observe') as observe:
+                        launch_locked_reboot(transport, host, before, lock, owner, 'probe', '/work/reboot', handoff=True)
+                        self.assertEqual(observe.call_args.args[3], HANDOFF_REBOOT)
+                        self.assertEqual(observe.call_args.args[4][-4:], [before.release, before.boot, before.boot, before.system])
+                        launch_locked_reboot(transport, host, after, lock, owner, 'probe', '/work/next', handoff=True)
+                        self.assertEqual(observe.call_args.args[4][-4:], [before.release, after.boot, before.boot, before.system])
+                    for invalid in (before, replace(after, release='wrong'), replace(after, machine='wrong')):
+                        with self.assertRaisesRegex(ValueError, 'this boot'):
+                            confirm_locked_handoff(transport, host, before, lock, owner, invalid)
+                    transport.run.assert_not_called()
+                    confirm_locked_handoff(transport, host, before, lock, owner, after)
+                    self.assertEqual(transport.run.call_args.args[0][-4:], [after.boot, before.boot, before.boot, before.system])
+                    third = replace(after, boot='boot-3')
+                    confirm_locked_handoff(transport, host, after, lock, owner, third)
+                    self.assertEqual(transport.run.call_args.args[0][-4:], [third.boot, after.boot, before.boot, before.system])
 
     def test_reboot_launch_reuses_only_the_assigned_round_lock(self):
         with tempfile.TemporaryDirectory() as temporary:
