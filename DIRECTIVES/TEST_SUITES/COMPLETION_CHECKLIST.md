@@ -159,7 +159,11 @@ Stock NetBSD CryFS pilot `pilot-20261212T032323Z-55ab35da` used suite `6c0e598c`
 
 Stock OpenBSD CRYPTO pilot `pilot-20261212T032931Z-a2abfa11` used product `60a38e99`, suite `7ea0f6af`, and the saved TGZ from `pilot-20261211T224021Z-a99c8e89`. Setup passed. The saved package recorded different hashes for `/usr/lib/libc.so.104.0` and `/usr/libexec/ld.so`. The suite blocked before it installed the package, started the vault case, or requested reboot. The lab verified package absence and released the original lock. Offline replay verified the blocked report. The case needs a verified package with a native runtime inventory that matches the host.
 
+OpenBSD control `pilot-20261212T035032Z-984bf972` used the same TGZ with suite `f294a9e9`. The script recorded the runtime mismatch as a preparation block, kept the package absent, and released the lock automatically. Offline replay verified the blocked report.
+
 Stock DragonFly BSD pilot `pilot-20261212T034216Z-e3142618` passed [LUKS1 V10 on UFS1](ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round). It used product `223bfa40`, suite `760ee760`, and the saved PKG from `pilot-20261211T112013Z-9c631782`. It ran zero Lurker builds. The worker verified the old and new boots of the same kernel, loaded the stock device mapper on the new boot, and matched all five hashes in the original vault. It removed the fixture, restored the package state, and released the lock. Offline replay verified the report.
+
+Stock DragonFly BSD pilot `pilot-20261212T034742Z-3ed2c7b8` used that same package and test revision. The lab stopped the coordinator after it recorded the reboot request. When SSH returned, collection opened the original vault, checked all five hashes, and restored the package state. The host released the lock. The host receipt records one reboot. Reports 1 and 2 share the same case receipt and pass. Offline replay verified both reports.
 
 Stock Debian pilot `pilot-20261211T193022Z-886ec302` used the same DEB with suite `32dfbbbb` and zero builds. It passed 52 cases. Nine cases blocked because the assigned host lacked writable UFS1. Three cases failed. Cryptomator R03 could not open SQLite after the worker crash. Two VeraCrypt device cases stopped during create with an invalid private creator library manifest. The worker restored package absence and released the host lock.
 
