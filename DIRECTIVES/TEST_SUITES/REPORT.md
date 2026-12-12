@@ -17,6 +17,8 @@ Use [full-report.html.j2](full-report.html.j2) for the complete catalog. The ins
 
 Read the plan and the presentation from the frozen input lock. Check the round and host results against the snapshot. Check the cited manifests and the receipts for PASS, FAIL and BLOCKED. Use `lurker-test report` to replay a single snapshot with the complete evidence checks and its original template.
 
+For BLOCKED, show the capability and any missing check IDs from the verified probe. Use the general reason when the archive does not contain a probe.
+
 Use one copy of each identical input. Reject conflicting copies, unknown round IDs and missing source directories. If rendering fails, keep the previous page. For a fixed suite version and the same input records, the output bytes must be identical. Do not use the current time, directory names of the site, file times, host discovery, network services or generated prose to make the page.
 
 ### Separate campaigns and controls

@@ -5,6 +5,7 @@ import unittest
 import test_publication
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.suites.classification import case_path
+from lurker_lab.suites.full_report import full_report
 from lurker_lab.suites.publication import publish_snapshot
 from lurker_lab.suites.report_archive import read_rounds
 
@@ -42,6 +43,25 @@ class ReportArchiveTests(unittest.TestCase):
         atomic_json(path, read_json(path) | {"kind": "qualification"})
         with self.assertRaisesRegex(ValueError, "presentation.json"):
             read_rounds([self.output])
+
+    def test_blocked_case_displays_only_the_verified_capability_and_unavailable_checks(self):
+        entry = self.fixture.native_input(blocked_probe={
+            "capability": "native-case-capabilities",
+            "unavailable": {"kernel.module.ufs": "blocked", "kernel.module.apfs": "blocked"},
+            "observed": "private diagnostic text",
+        })
+        report = publish_snapshot(self.root, [entry], self.fixture.plan["deadline"])
+        page = full_report([self.output])
+        self.assertEqual(report["counts"]["BLOCKED"], 1)
+        self.assertEqual(page.count(b"native-case-capabilities (kernel.module.apfs, kernel.module.ufs)"), 2)
+        self.assertNotIn(b"private diagnostic text", page)
+        bundle = self.root / "hosts/debian" / entry["manifest_sha256"]
+        probe, = (bundle / "evidence").glob("*-blocked-probe.json")
+        probe.write_bytes(b"{}")
+        with self.assertRaisesRegex(ValueError, "bytes differ"):
+            full_report([self.output])
+        probe.unlink()
+        self.assertNotIn(b"native-case-capabilities", full_report([self.output]))
 
     def test_conflicting_publication_or_damaged_receipt_cannot_supply_a_result(self):
         entry = self.fixture.native_input()

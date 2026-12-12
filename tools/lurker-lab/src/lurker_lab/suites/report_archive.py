@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 from pathlib import Path
+import re
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
@@ -12,6 +13,28 @@ from .receipts import host_record
 from .report_data import REASONS, presentation_record
 from .schema import STATUSES, digest, round_plan, timestamp
 from .snapshots import results_record, snapshot_record
+
+
+CAPABILITY_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
+
+
+def blocked_observation(bundle, receipt, stem):
+    name = f"evidence/{stem}-blocked-probe.json"
+    if name not in receipt["evidence"]:
+        return None
+    try:
+        probe = bundle.json(name)
+    except FileNotFoundError:
+        # Older portable exports contain case receipts without their probes.
+        return None
+    capability = probe.get("capability") if isinstance(probe, dict) else None
+    if not isinstance(capability, str) or not CAPABILITY_ID.fullmatch(capability):
+        return None
+    unavailable = probe.get("unavailable") or probe.get("missing")
+    if not isinstance(unavailable, (dict, list)):
+        return capability
+    names = sorted({value for value in unavailable if isinstance(value, str) and CAPABILITY_ID.fullmatch(value)})
+    return f"{capability} ({', '.join(names)})" if names else capability
 
 
 def published_host(root, plan, plan_hash, source, rows):
@@ -50,6 +73,8 @@ def published_host(root, plan, plan_hash, source, rows):
                 receipt["status"], receipt["reason"])):
             raise ValueError("published outcome differs from its receipt")
         details[case.key] = {k: receipt[k] for k in ("artifact_sha256", "cleanup", "duration_ms", "recipe_sha256")}
+        if case.status == "BLOCKED":
+            details[case.key]["blocker"] = blocked_observation(bundle, receipt, Path(name).stem)
     return HostEvidence(host, inventory, cases, stamp), details
 
 

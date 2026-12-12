@@ -43,7 +43,7 @@ class PublicationTests(unittest.TestCase):
     def incoming_path(self, host_id='debian'):
         return self.root.parent / ("incoming-" + self.root.name + "-" + host_id)
 
-    def native_input(self, host_id='debian', *, expected=0, observed=0):
+    def native_input(self, host_id='debian', *, expected=0, observed=0, blocked_probe=None):
         incoming = self.incoming_path(host_id)
         if incoming.exists():
             return ingest(self.root, self.plan, self.frozen["plan_sha256"], host_id, incoming)
@@ -62,6 +62,11 @@ class PublicationTests(unittest.TestCase):
         if expected != observed:
             value.update(status="FAIL", reason="assertion")
             value["steps"][0]["status"] = "FAIL"
+        if blocked_probe is not None:
+            name = f"evidence/{Path(case_path(value['key'])).stem}-blocked-probe.json"
+            atomic_json(incoming / name, blocked_probe)
+            value.update(status="BLOCKED", reason="setup", steps=[], started=None,
+                         evidence=[name], cleanup="not-needed")
         atomic_json(incoming / "host.json", host)
         atomic_json(incoming / case_path(value["key"]), value)
         (incoming / "logs").mkdir()

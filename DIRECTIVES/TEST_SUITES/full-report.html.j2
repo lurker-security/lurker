@@ -36,7 +36,7 @@
 <div class="attempt">{{ status(a.status) }} <a href="#run-{{ a.round }}">{{ a.round }}</a>
 {% if a.revision is defined %}
 <small>Revision {{ a.revision }} · {{ a.cutoff }}</small>
-{{ a.reason }}{% if a.first_step %} · <code>{{ a.first_step }}</code>{% endif %}
+{{ a.reason }}{% if a.first_step %} · <code>{{ a.first_step }}</code>{% endif %}{% if a.get("blocker") %} · {{ a.blocker }}{% endif %}
 {% if a.cleanup is defined %}<small>Cleanup {{ a.cleanup }} · {{ a.duration_ms }} ms</small>{% endif %}
 {% if a.artifact_sha256 is defined and a.artifact_sha256 %}<small>Artifact SHA-256</small><code>{{ a.artifact_sha256 }}</code>{% endif %}
 <small>Recipe SHA-256</small><code>{{ a.recipe_sha256 }}</code>
