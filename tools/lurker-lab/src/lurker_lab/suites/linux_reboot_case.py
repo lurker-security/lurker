@@ -15,6 +15,8 @@ from .linux_reboot_recipe import linux_reboot_recipe
 from .mounted_identity import mounted_mode_matches
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .netbsd_reboot_recipe import netbsd_reboot_recipe
+from .openbsd_fixture_case import OpenBSDStorageFixture
+from .openbsd_reboot_recipe import openbsd_reboot_recipe
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
@@ -73,8 +75,9 @@ def start_vault(case, identity, frontend, fixture, payloads):
     case.check('created-source-owned', source['uid'] == identity.uid and source['gid'] == os.getgid()
                and source['mode'] == 0o100600 and source['links'] == 1
                and source['bytes'] == case.recipe['parameters']['profile']['source_bytes'])
-    case.check('created-backend-match', storage_default_backend_matches(
-        bound['profile'], identity.system, luks_format=getattr(fixture, 'luks_format', 'luks2')))
+    if identity.system != 'OpenBSD':
+        case.check('created-backend-match', storage_default_backend_matches(
+            bound['profile'], identity.system, luks_format=getattr(fixture, 'luks_format', 'luks2')))
     for phase in ('write', 'append'):
         mounted_phase(fixture, frontend, payloads, phase, credential)
     ready = observe(fixture, 'reboot-ready', 'open-fixture-ready-for-reboot')
@@ -115,6 +118,12 @@ def netbsd_reboot_case(case, context):
     if context['identity'].system != 'NetBSD' or case.recipe != netbsd_reboot_recipe():
         raise ValueError('NetBSD reboot requires its frozen native case')
     return run_file_reboot_case(case, context, NetBSDStorageFixture)
+
+
+def openbsd_reboot_case(case, context):
+    if context['identity'].system != 'OpenBSD' or case.recipe != openbsd_reboot_recipe():
+        raise ValueError('OpenBSD reboot requires its frozen native case')
+    return run_file_reboot_case(case, context, OpenBSDStorageFixture)
 
 
 def run_file_reboot_case(case, context, fixture_type):

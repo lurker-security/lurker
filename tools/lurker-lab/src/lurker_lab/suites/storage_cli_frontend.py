@@ -51,7 +51,7 @@ class CliStorageFrontend:
                 or identity.system!=platform.system() or identity.system!=expected['parameters']['profile']['system']
                 or case.planned['key']!=expected['key'] or json_bytes(case.recipe)!=json_bytes(expected)
                 or not isinstance(owner,dict) or set(owner)!={'schema','token','operation','machine','boot','uid','host_id'}
-                or after_reboot and (case.recipe['id']!='V10' or identity.system not in {'Linux', 'NetBSD'}
+                or after_reboot and (case.recipe['id']!='V10' or identity.system not in {'Linux', 'NetBSD', 'OpenBSD'}
                                      or owner['boot']==identity.boot)
                 or type(owner['schema']) is not int or owner['schema']!=1 or type(owner['uid']) is not int
                 or owner['uid']!=identity.uid or owner['host_id']!=identity.host_id
