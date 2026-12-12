@@ -115,6 +115,8 @@ Stock Debian control `deb-reboot-control-45228619a716` used suite `c4a402dc` and
 
 Stock Debian pilot `pilot-20261212T015606Z-f5b6947e` passed [V10 on LUKS2 and Btrfs](ROUND.md#linux-luks2-reboot-in-a-round). It used suite `ff87abea` and the same saved DEB. The worker wrote to the vault, restarted with the vault open, and reopened the original vault on the new boot of the same kernel. All five hashes matched. The worker retired the fixture, restored package absence, and released the host lock. The round ran zero Lurker builds. Offline replay reproduced the report.
 
+Stock Debian pilot `pilot-20261212T015944Z-5a629081` stopped before vault creation. The latest Apply receipt identified the previous boot. The report records one setup block and the released lock.
+
 This V10 case is registered for the six Linux hosts. The first native result covers Debian. Native verification on the other five Linux hosts remains open. With all eligible guests assigned, the full qualification catalog still requires 46 more V10 recipes.
 
 Stock Debian pilot `pilot-20261211T193022Z-886ec302` used the same DEB with suite `32dfbbbb` and zero builds. It passed 52 cases. Nine cases blocked because the assigned host lacked writable UFS1. Three cases failed. Cryptomator R03 could not open SQLite after the worker crash. Two VeraCrypt device cases stopped during create with an invalid private creator library manifest. The worker restored package absence and released the host lock.
