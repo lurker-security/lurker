@@ -2,6 +2,8 @@
 
 ## Purpose
 
+Use the [shared scope and completion rules](../TEST_SUITES/COMPLETION_CHECKLIST.md#scope-and-completion-rules) for host assignments, setup evidence and the handoff to qualification.
+
 Implement `lurker-env` to prepare the eleven hosts in the [site inventory](INVENTORY.md).
 A stock host has a supported OS, a POSIX shell, verified SSH access, and a login account with passwordless sudo.
 The operator supplies the SSH aliases. A host needs access to the specified package sources or a verified local mirror.
