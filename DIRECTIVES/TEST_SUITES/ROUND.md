@@ -263,7 +263,7 @@ lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
 
 The worker runs both cases in order with the same installation. It uses a fresh image for each case and retires it before the next case uses the mountpoint. It saves a separate checkpoint for each reboot under the original host lock. It verifies the new boot of the same kernel and the installed CLI before readback. Each case checks five hashes in its original vault and verifies the installed package. The worker restores the initial package state after the last case. The report records one result per case and the original and new boots.
 
-If collection stops after the reboot request, use `lurker-test collect --config site.toml --round ROUND_ID`. The coordinator observes the original request and uses the saved checkpoint. It sends no second reboot and runs zero Lurker builds. If readback started and its completion is uncertain, preserve the original lock and fixture for reconciliation.
+If collection stops after a reboot request, use `lurker-test collect --config site.toml --round ROUND_ID`. The coordinator observes that request and uses the checkpoint for its case. Completed cases keep their original results. The round runs zero Lurker builds. If readback started and its completion is uncertain, preserve the original lock and fixture for reconciliation.
 
 ### Standalone FreeBSD reboot
 
