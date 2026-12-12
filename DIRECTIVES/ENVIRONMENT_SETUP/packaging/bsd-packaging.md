@@ -81,6 +81,16 @@ OpenBSD records the base-system loader at `/usr/libexec/ld.so` as an external
 dependency. Verify that exact canonical file on the native host. Check root
 ownership, write permissions, and the recorded SHA-256 digest before packaging.
 
+Saved-package tests support the default OpenBSD `library_aslr` setting.
+The test tool records the live hashes of the loader, libc, and libcrypto when
+the package uses them. For the named base-system files that OpenBSD relinks at
+boot, it also records the hashes of their original object archives under
+`/usr/share/relink`. The administrator probe verifies the canonical runtime
+paths, native ELF type and architecture, and the matching archive hashes.
+Archive ownership and file checks also apply. Other runtime files and package
+tools must still match their recorded hashes. An older candidate with no
+relink input record still requires an exact runtime hash match.
+
 During tests, keep the package database and install prefix both isolated.
 OpenBSD `pkg_add -B` relocates payload paths and needs an explicit
 `PKG_DBDIR` for database isolation. Seed the alternate root with the
