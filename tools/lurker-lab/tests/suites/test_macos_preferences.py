@@ -1,15 +1,65 @@
+import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.macos_preferences import OPERATION, PHASES, containing_mount, preferences_expected, run_phase
+from lurker_lab.suites.macos_preferences import (OPERATION, PHASES, MacPreferencesLifecycle,
+                                                containing_mount, preferences_expected, run_phase)
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
 class MacPreferencesTests(unittest.TestCase):
+    def retained_fence(self):
+        work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        vault, point = work / 'vault', work / 'mount'
+        vault.mkdir(mode=0o700)
+        point.mkdir(mode=0o700)
+        point.chmod(0)
+        self.addCleanup(point.chmod, 0o700)
+        source, target = vault.stat(), point.stat()
+        lifecycle = object.__new__(MacPreferencesLifecycle)
+        lifecycle.case = Mock(status='FAIL', retained=[], work=work)
+        lifecycle.source, lifecycle.mountpoint = vault, str(point)
+        lifecycle.source_identity = (source.st_dev, source.st_ino)
+        lifecycle.backend, lifecycle.binary = 'cryptomator', '/installed/lurker'
+        lifecycle.initial_mounts, lifecycle.environment = [], {}
+        lifecycle.closed = Mock(return_value=True)
+        record = {'backend': 'cryptomator', 'source': str(vault), 'mountpoint': str(point), 'mount_identity': None,
+                  'source_identity': {'device': source.st_dev, 'inode': source.st_ino},
+                  'fence': {'armed': True, 'identity': {'device': target.st_dev, 'inode': target.st_ino},
+                            'original_mode': 0o700, 'owner': os.getuid()}}
+        return lifecycle, point, record
+
+    def test_failed_detached_cryptomator_mount_restores_the_owned_fence_without_changing_status(self):
+        lifecycle, point, record = self.retained_fence()
+
+        def unmount(*args, **kwargs):
+            point.chmod(0o700)
+            return {'status': 'completed', 'exit': 1}
+
+        lifecycle.case.cleanup_operation.side_effect = unmount
+        with (patch('lurker_lab.suites.directory_preferences.case_sessions', side_effect=[[record], []]),
+              patch('lurker_lab.suites.macos_preferences.cleanup_private_trees', return_value={'clean': True}) as cleanup):
+            self.assertEqual(lifecycle.cleanup(), {'clean': True})
+        lifecycle.case.cleanup_operation.assert_called_once_with(
+            'preferences-restore-detached-fence',
+            ['/installed/lurker', 'unmount', '--type', 'cryptomator', str(lifecycle.source)],
+            lifecycle.case.work, lifecycle.environment, timeout_seconds=30)
+        cleanup.assert_called_once_with(lifecycle.case)
+        self.assertEqual(lifecycle.case.status, 'FAIL')
+
+    def test_detached_fence_with_a_changed_source_stays_retained(self):
+        lifecycle, _, record = self.retained_fence()
+        record['source_identity']['inode'] = 0
+        with (patch('lurker_lab.suites.directory_preferences.case_sessions', return_value=[record]),
+              patch('lurker_lab.suites.macos_preferences.cleanup_private_trees', return_value={'clean': True}) as cleanup):
+            self.assertFalse(lifecycle.cleanup()['clean'])
+        lifecycle.case.cleanup_operation.assert_not_called()
+        cleanup.assert_not_called()
+
     def test_profile_cases_require_fs_kit_for_cryfs_authentication(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite='directory-metadata')
         cases = [row for row in rows if row['id'] == 'V09']

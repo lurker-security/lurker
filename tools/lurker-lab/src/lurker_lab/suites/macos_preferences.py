@@ -7,6 +7,7 @@ import stat
 import sys
 
 from lurker_lab.common.records import json_bytes, sha256_file
+from . import directory_preferences
 from .bundles import load_json
 from .catalog import assertion, key_for
 from .cryfs_profile import CRYFS_PROFILE_LINES, cryfs_profile_recipe, native_cryfs_profile
@@ -121,6 +122,37 @@ class MacPreferencesLifecycle(MacImageLifecycle):
         return (mount_record(table, self.mountpoint) is None and not os.path.ismount(self.mountpoint)
                 and sorted(table.splitlines()) == self.initial_mounts and self.detached(label + '-disks', cleanup=cleanup))
 
+    def restore_detached_fence(self):
+        sessions = directory_preferences.case_sessions(self.source, self.mountpoint)
+        if not sessions:
+            return True
+        session, = sessions
+        point = Path(self.mountpoint)
+        source, target = self.source.lstat(), point.lstat()
+        uid = os.getuid()
+        expected_fence = {'armed': True, 'owner': uid, 'original_mode': 0o700,
+                          'identity': {'device': target.st_dev, 'inode': target.st_ino}}
+        if (session.get('backend') != 'cryptomator' or session.get('source') != str(self.source)
+                or session.get('mountpoint') != self.mountpoint or session.get('mount_identity') is not None
+                or (source.st_dev, source.st_ino) != self.source_identity
+                or session.get('source_identity') != {'device': source.st_dev, 'inode': source.st_ino}
+                or source.st_uid != uid or not stat.S_ISDIR(source.st_mode)
+                or target.st_uid != uid or not stat.S_ISDIR(target.st_mode) or stat.S_IMODE(target.st_mode) != 0
+                or session.get('fence') != expected_fence):
+            return False
+        # The release command can archive a backend failure and return nonzero
+        # after successfully restoring the exact original mountpoint.
+        result = self.case.cleanup_operation('preferences-restore-detached-fence',
+            [self.binary, 'unmount', '--type', 'cryptomator', str(self.source)],
+            self.case.work, self.environment, timeout_seconds=30)
+        if (result['status'] != 'completed' or self.case.retained
+                or not self.closed('preferences-fence-released', cleanup=True)
+                or directory_preferences.case_sessions(self.source, self.mountpoint)):
+            return False
+        restored = point.lstat()
+        return ((restored.st_dev, restored.st_ino, restored.st_uid) == (target.st_dev, target.st_ino, uid)
+                and stat.S_ISDIR(restored.st_mode) and stat.S_IMODE(restored.st_mode) == 0o700)
+
     def cleanup(self):
         try:
             if self.case.retained:
@@ -133,6 +165,9 @@ class MacPreferencesLifecycle(MacImageLifecycle):
                     self.native('preferences-close-owned', self.close_arguments(), cleanup=True)
                 if not self.closed('preferences-cleanup-after', cleanup=True):
                     return {'clean': False, 'problem': 'preferences mount release is unresolved'}
+            if (self.case.status == 'FAIL' and self.backend == 'cryptomator' and self.source_identity is not None
+                    and not self.restore_detached_fence()):
+                return {'clean': False, 'problem': 'preferences fence restoration is unresolved'}
             return cleanup_private_trees(self.case)
         except (OSError, ValueError, TypeError, KeyError) as error:
             return {'clean': False, 'problem': str(error)}
