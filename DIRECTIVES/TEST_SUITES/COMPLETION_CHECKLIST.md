@@ -141,6 +141,8 @@ Stock Ubuntu `pilot-20261212T023718Z-a3e71a8d`, openSUSE `pilot-20261212T023909Z
 
 Stock Fedora pilot `pilot-20261212T023911Z-5dd8ed13` stopped during CryFS readback because the test runner compared the old and new device numbers of its working filesystem. The inode, owner, and mode of the original directory were the same. The old plaintext mount was gone. The suite retained the backing and blocked the remaining two cases. The lab verified and removed the original backing, restored the package, and released the lock. Offline replay reproduced the original failed report. Suite `97957ed6` matches the filesystem identity and inode across reboot.
 
+Stock Fedora pilot `pilot-20261212T024738Z-ac101fd2` used suite `97957ed6` and the same saved RPM. CryFS, Cryptomator, and gocryptfs passed after separate reboots. Each case matched all five hashes and removed its original backing. The worker installed once, ran zero Lurker builds, restored the package state, and released the lock. Offline replay reproduced the new report.
+
 Stock Debian pilot `pilot-20261211T193022Z-886ec302` used the same DEB with suite `32dfbbbb` and zero builds. It passed 52 cases. Nine cases blocked because the assigned host lacked writable UFS1. Three cases failed. Cryptomator R03 could not open SQLite after the worker crash. Two VeraCrypt device cases stopped during create with an invalid private creator library manifest. The worker restored package absence and released the host lock.
 
 The following pilots passed B01–B06, S01, and E01. Use each round's package and cleanup records for the full evidence.
