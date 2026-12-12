@@ -35,7 +35,7 @@ Pass `--candidate-manifest` to `pilot` for the first test of an existing release
 
 1. Set `PRODUCT_COMMIT` to the recorded product commit and `CANDIDATES_JSON` to the path of the manifest inside its producing archive. Supply a repository that contains that exact commit. The worker still makes a detached checkout for verified case inputs and scripts. The installed test tool can use a later suite revision. If the verified producing archive has no manifest yet, use the [offline export](#export-the-candidate-manifest).
 2. Select one or more named suites, or use `--suite all` for the registered product cases. Repeat `--case` to select case IDs or full case keys. The worker includes the required product cases. Repeat `--candidate-manifest` for disjoint host groups.
-3. Start the selected case list with one console command. The worker verifies the existing installation or installs the saved package before the first case. It uses the same release throughout and restores any package changes after the last case. The plan excludes B01–B06 and source-only tests such as R05.
+3. Start the selected case list with one console command. The worker verifies the existing installation or installs the saved package before the first case. It uses the same release throughout and restores any package changes after the last case. The default plan contains the product cases.
 4. Use a fresh fixture for each independent case. A registered worker-crash case such as R03 can run in a regression selection on a supported host. Use the [campaign procedures](CAMPAIGNS.md) for separate full-storage, I/O error, or power-loss tests of the same release. Verify the installation again after a host restart before checking the recovered data. Preserve the lock when cleanup is uncertain.
 5. For a retry, start a new pilot with the original manifest and keep the earlier report. To resume the original round, use `collect` with its round ID. A missing or mismatched package blocks the affected host's product tests. Other verified hosts can continue. If the package is missing or mismatched, recover the original verified archive before the retry.
 
@@ -48,6 +48,8 @@ lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
 lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
   --host debian --candidate-manifest CANDIDATES_JSON --suite storage --case S03
 ```
+
+Select `--suite regression --case R05` to run the bounded-close source control with the same candidate manifest. The worker builds the CLI test binary and runs the specified source test. The release package comes from the manifest.
 
 ### Export the candidate manifest
 
