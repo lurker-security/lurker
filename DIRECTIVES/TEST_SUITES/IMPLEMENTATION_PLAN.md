@@ -57,7 +57,7 @@ The console implements the saved-candidate procedure below. Complete its native 
 
 ### Why earlier pilots compiled again
 
-The first plan (`d950c039`) coupled native build, package installation, product tests, and restoration in one round. This proved that the selected source and native dependencies could produce the installed release. The first pilot catalog (`ba81be3d`) scheduled one B04 and one B05 per host. Its installed cases shared the B05 installation. B06 tested removal and reinstallation with the same package.
+The first plan (`d950c039`) put native build, package installation, product tests, and restoration in one round. Its purpose was to verify that the selected source and native dependencies could produce the installed release. The first pilot catalog (`ba81be3d`) scheduled one B04 and one B05 per host. Its installed cases shared the B05 installation. B06 tested removal and reinstallation with the same package.
 
 The first console (`1ced9df0`) accepted a source revision and host. It had no input for a saved package. A new invocation for a different selection or a retry started a new round and scheduled B04 again. `collect` could resume observation of the original worker and its original case list. A vault test only needed the verified files that B05 installed. The extra build came from how the console started a new round.
 
@@ -111,9 +111,8 @@ Test the V02 guard with synthetic topology records. The guard test requires no s
 1. Resolve the product and suite commits. Save the inventory, recipe catalog, fixture lock, setup locks, and expected case list.
 2. Write the round manifest before SSH. Use its digest to identify the plan in every host receipt.
 3. Use the common setup code to identify each host. Compare all reachable identities before setup changes.
-4. Acquire the shared host lock for this round. Pass the same lock ownership to the setup steps and the worker.
-5. Verify current host capabilities against the setup receipt. Apply missing setup steps through the environment tool.
-   Record the verified receipt digest in the `setup_sha256` field of `host.json`.
+4. Have the operator complete setup before dispatch and use the site configuration with the current Apply receipt.
+5. Acquire the shared host lock for the round. Under that lock, verify the receipt and current prerequisites. If setup needs changes, report the block. Run the environment tool before a new attempt. Record the verified receipt digest in the `setup_sha256` field of `host.json`.
 6. Transfer the verified suite and product sources. Use a separate detached product checkout under `source_root/ROUND_ID/`.
 7. Compare the commit, tree ID, and clean worktree with the manifest. Reserve the space specified by the recipe.
 8. Persist the launch token and worker identity before executing a case. Start one detached worker per host.
