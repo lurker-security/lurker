@@ -140,7 +140,7 @@ def directory_workload_guard(request, system, *, allow_confirmed_reboot=False):
     if system in {'FreeBSD', 'NetBSD'}:
         options['probe'] = NativeMountProbe(request['compiled'])
     if system in {'OpenBSD', 'DragonFly'}:
-        boot_options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot and system == 'DragonFly' else {}
+        boot_options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot else {}
         read = observer(request['lock'], request['transaction'], **boot_options)
         authority = 'openbsd_authority' if system == 'OpenBSD' else 'dragonfly_authority'
         options['probe'] = NativeMountProbe(request['compiled'], **{authority: lambda path: read('mount')})

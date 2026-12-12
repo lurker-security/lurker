@@ -21,7 +21,7 @@ def directory_payload_actions(phase):
 
 def directory_payload(request):
     system = platform.system()
-    confirmed_reboot = (system == 'DragonFly' and isinstance(request, dict)
+    confirmed_reboot = (system in {'DragonFly', 'OpenBSD'} and isinstance(request, dict)
                         and request.get('phase') == 'verify' and request.get('confirmed_reboot') is True)
     if (system not in {'Linux', 'FreeBSD', 'DragonFly', 'NetBSD', 'OpenBSD'} or not 0 < os.getuid() == os.geteuid()
             or not isinstance(request, dict) or set(request) != directory_request_fields(system) | (
