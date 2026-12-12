@@ -1,0 +1,38 @@
+import unittest
+
+from lurker_lab.suites.catalog import key_for
+from lurker_lab.suites.full_report_data import full_report_data
+from lurker_lab.suites.report_scope import report_labels
+
+
+class FullReportDataTests(unittest.TestCase):
+    def test_unpublished_plan_and_newer_missing_evidence_preserve_the_first_failure(self):
+        key = key_for("debian", "B01")
+        second = key_for("debian", "B02")
+        untouched = key_for("debian", "B03")
+        scope = dict.fromkeys([key, second, untouched], "Registered")
+        failed = {"key": key, "status": "FAIL", "reason": "assertion", "first_step": "compile"}
+        first = {"revision": 1, "cutoff": "2026-01-01T00:00:00Z", "cases": [failed]}
+        run = {"round": "first", "product_commit": "a" * 40, "keys": [key], "revisions": [first]}
+        pending = dict(run, round="new", keys=[key, second], revisions=[])
+        data = full_report_data(scope, report_labels(), [run, pending], {})
+        self.assertEqual(data["totals"]["counts"]["FAIL"], 1)
+        self.assertEqual(data["totals"]["counts"]["UNPUBLISHED"], 1)
+        self.assertEqual(data["totals"]["counts"]["NOT RUN"], 1)
+        self.assertEqual(data["totals"]["executed"], 1)
+        self.assertEqual(data["exceptions"][0]["observation"], "compile")
+        missing = dict(failed, status="MISSING", reason="no-host", first_step=None)
+        pending.update(keys=[key], revisions=[dict(first, cases=[missing])])
+        data = full_report_data(scope, report_labels(), [run, pending], {})
+        row = next(h for h in data["hosts"] if h["id"] == "debian")["rows"][0]
+        self.assertEqual(row["status"], "MISSING")
+        self.assertEqual([r["status"] for r in row["history"]], ["MISSING", "FAIL"])
+        self.assertEqual(data["totals"]["executed"], 0)
+
+    def test_unregistered_and_retired_cases_stay_outside_the_registered_counts(self):
+        planned, old = "macos/R06", key_for("ubuntu", "B01")
+        run = {"keys": [old], "round": "old", "revisions": []}
+        data = full_report_data({planned: "Planned"}, report_labels(), [run], {})
+        self.assertEqual(data["totals"]["total"], 0)
+        self.assertEqual(data["additional"][0]["key"], planned)
+        self.assertEqual(data["historical"][0]["key"], old)

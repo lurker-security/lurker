@@ -1,0 +1,79 @@
+"""Join the complete report scope to exact case identities across published rounds."""
+
+from collections import Counter, defaultdict
+from hashlib import sha256
+
+from lurker_lab.common.inventory import HOST_IDS
+from .planner import PLATFORMS
+from .report_data import REASONS
+from .schema import STATUSES, timestamp
+
+
+COLUMNS = (*STATUSES, "UNPUBLISHED", "NOT RUN")
+
+
+def totals(rows):
+    states = Counter(row["status"] for row in rows)
+    return {"total": len(rows), "executed": states["PASS"] + states["FAIL"],
+            "counts": {status: states[status] for status in COLUMNS}}
+
+
+def history_by_key(rounds):
+    records = defaultdict(list)
+    for run in rounds:
+        for revision in run["revisions"]:
+            for case in revision["cases"]:
+                records[case["key"]].append(case | {
+                    "round": run["round"], "revision": revision["revision"], "cutoff": revision["cutoff"]})
+        if not run["revisions"]:
+            for key in run["keys"]:
+                records[key].append({"key": key, "round": run["round"], "status": "UNPUBLISHED"})
+    return records
+
+
+def case_row(key, category, history, labels):
+    host, procedure, *dimensions = key.split("/")
+    # A plan without a publication must never erase a published result.
+    latest = next((r for r in reversed(history) if "revision" in r), None)
+    if latest:
+        status = latest["status"]
+        observation = latest["first_step"] or REASONS[latest["reason"]]
+    elif history:
+        status, observation = "UNPUBLISHED", "Selected in a plan with no published snapshot."
+    else:
+        status = "NOT RUN"
+        observation = {"Registered": "Outside the supplied plans.", "Planned": "Awaiting an executable case.",
+                       "Optional": "Requires an assigned Mac USB fixture.",
+                       "Pilot only": "Development pilot only."}[category]
+    return {"key": key, "anchor": "case-" + sha256(key.encode()).hexdigest(),
+            "host": host, "procedure": procedure, "title": labels["procedures"].get(procedure, procedure),
+            "category": category, "dimensions": dimensions, "status": status, "observation": observation,
+            "history": list(reversed(history)), "latest": latest}
+
+
+def full_report_data(scope, labels, rounds, supplements):
+    history = history_by_key(rounds)
+    cases = [case_row(key, scope.get(key, "Historical"), history.get(key, []), labels)
+             for key in sorted(scope.keys() | history.keys())]
+    registered = [row for row in cases if row["category"] == "Registered"]
+    hosts = []
+    for host in HOST_IDS:
+        rows = [r for r in registered if r["host"] == host]
+        hosts.append({"name": PLATFORMS[host], "id": host, "rows": rows, **totals(rows)})
+    families = []
+    for prefix, name in labels["families"].items():
+        rows = [r for r in registered if r["procedure"].startswith(prefix)]
+        families.append({"name": name, "prefix": prefix, **totals(rows),
+                         "targets": {r["host"]: r["anchor"] for r in reversed(rows)}})
+    snapshots = [s for r in rounds for s in r["revisions"]]
+    groups = [{"name": group, "checks": [{"id": key, "title": title, "records": supplements.get(key, [])}
+                                         for key, title in checks.items()]}
+              for group, checks in labels.items() if group not in ("families", "procedures")]
+    return {"columns": list(COLUMNS), "hosts": hosts, "families": families, "totals": totals(registered),
+            "additional": [r for r in cases if r["category"] not in ("Registered", "Historical")],
+            "historical": [r for r in cases if r["category"] == "Historical"],
+            "exceptions": [r for r in registered if r["status"] in ("FAIL", "INVALID")],
+            "groups": groups, "rounds": list(reversed(rounds)), "published": len(snapshots),
+            "cutoff": max((s["cutoff"] for s in snapshots), key=timestamp, default=None),
+            "products": len({r["product_commit"] for r in rounds if r["revisions"]}),
+            "catalog_count": len(scope)}
