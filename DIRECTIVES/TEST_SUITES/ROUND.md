@@ -6,7 +6,7 @@ Before a live run, have the site administrator provide the [coordinator requirem
 
 Pass `--candidate-manifest` to `pilot` for the first test of an existing release, for a different case list, and for a retry. Use the same manifest after a change to the test script. The manifest identifies the original package and the installed files. A version string or a path to an installed executable does not supply this evidence.
 
-1. Set `PRODUCT_COMMIT` to the recorded product commit and `CANDIDATES_JSON` to the path of the manifest. The installed test tool can use a later suite revision. If you have only the verified producing report, use the [offline export](#export-the-candidate-manifest).
+1. Set `PRODUCT_COMMIT` to the recorded product commit and `CANDIDATES_JSON` to the path of the manifest inside its producing archive. Supply a repository that contains that exact commit. The worker still makes a detached checkout for verified case inputs and scripts. The installed test tool can use a later suite revision. If the verified producing archive has no manifest yet, use the [offline export](#export-the-candidate-manifest).
 2. Select one or more named suites, or use `--suite all` for the registered product cases. Repeat `--case` to select case IDs or full case keys. The worker includes the required product cases. Repeat `--candidate-manifest` for disjoint host groups.
 3. Start the selected case list with one console command. The worker verifies the existing installation or installs the saved package before the first case. It uses the same release throughout and restores any package changes after the last case. The plan excludes B01–B06 and source-only tests such as R05.
 4. Use a fresh fixture for each independent case. A registered worker-crash case such as R03 can run in a regression selection on a supported host. Use the [campaign procedures](CAMPAIGNS.md) for separate full-storage, I/O error, or power-loss tests of the same release. Verify the installation again after a host restart before checking the recovered data. Preserve the lock when cleanup is uncertain.
@@ -24,7 +24,7 @@ lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
 
 ### Export the candidate manifest
 
-Collection prints the manifest path as `qualification_candidates` when it can publish one. If you have a verified producing archive with sufficient package evidence, export the manifest offline. Keep it with the saved package and the producing archive.
+Collection prints the manifest path as `qualification_candidates` when it can publish one. If you have a verified producing archive with sufficient package evidence, export the manifest offline. Keep the manifest in that archive. The test tool reads the producing receipts and the package bytes relative to the manifest's directory. Keep the complete archive when you move it to another coordinator.
 
 ```sh
 lurker-test candidates --output-root OUTPUT_ROOT/pilots --round PRODUCING_ROUND
@@ -45,7 +45,7 @@ lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
 ## Development runs
 
 The full qualification catalog is not complete. Until it is complete, use an explicit development selection.
-Without `--candidate-manifest`, each accepted `pilot` invocation schedules B04 and B05 once per target. This applies when the product commit or case group matches a previous run. Multiple `--suite` options, `--suite all`, and `--case` require a candidate manifest.
+For suites that test the installed product, omitting `--candidate-manifest` starts a fresh build pilot. Each such invocation schedules B01–B06 once per target, even when the product commit and suite match a previous run. Multiple `--suite` options, `--suite all`, and `--case` require a candidate manifest. The DragonFly `dragonfly-abi` source selection runs only Y03.
 
 Run this example to build one new DEB and test it with the storage selection. Keep its verified package and manifest for later selections and retries.
 
@@ -200,7 +200,7 @@ The original report keeps its original failed verdict. Use a new round to build 
 
 ## Plan and dispatch
 
-The following sequence describes a fresh build. For an existing candidate, freeze its manifest with the case selection before SSH. Deploy the matching suite, case inputs and any required product scripts. Verify the supplied package and the current installation in place of the native build steps.
+Both run modes use the following checkout sequence. For an existing candidate, also freeze its manifest with the case selection before SSH. Verify the supplied package and the current installation before the first product case.
 
 1. Resolve the product and suite revisions to full Git object IDs.
 2. Freeze the merged inventory, recipe digests, fixture manifest, and expected case list.
@@ -210,8 +210,8 @@ The following sequence describes a fresh build. For an existing candidate, freez
 6. Clone the bundle into a new directory under `source_root/ROUND_ID`.
 7. Check out the exact commit with a detached HEAD. Verify the tree ID and clean worktree.
 8. If the suite revision differs, deploy its verified tree separately.
-9. Use the target setup recipe before any command that needs its tools.
-10. Build the candidate on each of the eleven hosts.
+9. Verify the current Apply receipt and the prerequisites needed by the selected work.
+10. For a fresh build, build one candidate on each selected host. For an existing candidate, use the saved package on each selected host.
 
 Probe native identities in a read-only first pass. Check for duplicate identities before installation on the reachable hosts.
 Check each late identity against the saved inventory before setup. Preserve any earlier terminal evidence.
@@ -229,7 +229,7 @@ A live or uncertain owner blocks a new job.
 | Preflight | Record OS, release, architecture, boot ID, UID, tools, mounts, devices, packages, and current sessions. Verify the host profile. |
 | Capacity | Measure the paths used by the selected stages. Record RAM and swap. Reserve the recipe peak plus its minimum free space on each affected filesystem. |
 | Build | For a fresh build, use the verified source and lockfiles. Compile once on the target as the login user. Record compiler paths, versions, flags, native dependency digests, and output hashes. |
-| Test | Run the build, smoke, product, and regression cases in dependency order. Use one storage case at a time on each host. |
+| Test | Run the planned cases in dependency order. In a saved-package run, execute only the selected product cases and their product-case dependencies. Use one storage case at a time on each host. |
 | Cleanup | Close owned sessions normally. Compare the final inventory with preflight. Retain identified failed fixtures and any uncertain lease. |
 | Collect | Publish host evidence on the host. Copy it to the coordinator. Verify every listed file before report publication. |
 
