@@ -287,6 +287,8 @@ lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
 
 The script installs the saved package once. For each case, it writes and closes a new vault, opens it again, and appends data. It requests a normal reboot with the vault open. On the new boot, it checks the installed package and the release of the old mount and devices. For CGD it checks the original image and sidecar. For CryFS it mounts the original FFSv2 image and checks the original ciphertext directory. It opens the same vault, compares all five file hashes, closes the vault, and removes the fixture. After the last case, it restores the initial package state. The round runs zero Lurker builds.
 
+For N06, set up the [NetBSD ZFS shutdown hook](../ENVIRONMENT_SETUP/native/netbsd/README.md#zfs-shutdown-hook-for-n06). Use the same command with `--case N06`. This case uses one CGD file with a ZFS data slice. After the append, the test records the original pool GUID and requests a normal reboot with the vault open. During shutdown the hook exports that pool. After reboot the test checks the export record and the original CGD recovery file. It requires the original pool GUID, a normal import in the ZFS history, and all five file hashes. A forced import fails the case.
+
 If the coordinator stops after the reboot request, wait for SSH on the guest. Use the original site file and round ID with `lurker-test collect`. If collection gives a missing result while the guest restarts, collect the same round after SSH returns. Keep the original lock and fixture if the readback result is uncertain. Before starting a new pilot after reboot, run `lurker-env apply` on the same host to publish a setup receipt for the current boot.
 
 ### OpenBSD CRYPTO reboot in a round
