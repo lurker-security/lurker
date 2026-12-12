@@ -24,6 +24,11 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
         raise ValueError('This CLI storage recipe has no selectable cipher')
     linux_backend = 'luks' if backend is None else backend
     if identifier == 'V10':
+        if host == 'netbsd':
+            from .netbsd_reboot_recipe import netbsd_reboot_recipe
+            if filesystem is not None or backend not in (None, 'cgd') or credential not in (None, 'passphrase'):
+                raise ValueError('NetBSD V10 requires a CGD passphrase vault with default FFSv2')
+            return netbsd_reboot_recipe()
         from .linux_reboot_recipe import BACKENDS, linux_reboot_recipe
         if filesystem is not None or linux_backend not in BACKENDS or credential not in (None, 'passphrase'):
             raise ValueError('Linux V10 requires an assigned passphrase vault with Btrfs')

@@ -26,6 +26,7 @@ from .mounted_payload import PayloadFailure,run_payload_phase
 from .mounted_namespace import run_namespace_phase
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, CGD_REFUSE_FILESYSTEMS, cgd_mount_names
 from .netbsd_guard import administrator_python as netbsd_administrator_python
+from .netbsd_guard import boot_identity as netbsd_boot_identity
 from .netbsd_storage_fixture import administrator_netbsd_fixture_source
 from .netbsd_storage_smoke import netbsd_chain_matches
 from .openbsd_crypto_chain import openbsd_chain_matches
@@ -33,7 +34,8 @@ from .openbsd_guard import administrator_python as openbsd_administrator_python
 from .openbsd_mount import administrator_mount_source
 from .openbsd_storage_fixture import administrator_openbsd_fixture_source
 from .payload_inputs import load_payload_inputs
-from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, NETBSD_CONFIGURED_CLOSE, NETBSD_FFS1, OPENBSD_CONFIGURED_CLOSE, SQLITE_PROFILES,
+from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, NETBSD_CONFIGURED_CLOSE, NETBSD_FFS1, NETBSD_REBOOT,
+                                      OPENBSD_CONFIGURED_CLOSE, SQLITE_PROFILES,
                                       stable_storage_chain, storage_payload_profile)
 from . import native_probe
 
@@ -139,7 +141,8 @@ def storage_payload_manifest(path):
         matches, native = {'NetBSD': (netbsd_chain_matches, netbsd_route),
                            'OpenBSD': (openbsd_chain_matches, 'OpenBSD CRYPTO/FFS'),
                            'DragonFly': (dragonfly_chain_matches, dragonfly_route)}[policy['system']]
-        if request['transaction'] != value['transaction'] or not matches(expected, claim, request['lock'].get('boot')):
+        boot = netbsd_boot_identity() if value['profile'] == NETBSD_REBOOT else request['lock'].get('boot')
+        if request['transaction'] != value['transaction'] or not matches(expected, claim, boot):
             raise ValueError(f'encrypted mounted payload lacks its original {native} source chain')
     if policy['system'] != 'Linux' and (not isinstance(value['compiler'], str) or not Path(value['compiler']).is_absolute()):
         raise ValueError('encrypted mounted payload lacks its native descriptor probe compiler')
@@ -173,7 +176,8 @@ def run_storage_payload(manifest,result):
     elif system == 'NetBSD':
         python = netbsd_administrator_python()
         program = administrator_netbsd_fixture_source(configured_close=manifest['profile'] == NETBSD_CONFIGURED_CLOSE,
-                                                      ffs1=manifest['profile'] == NETBSD_FFS1)
+                                                      ffs1=manifest['profile'] == NETBSD_FFS1,
+                                                      allow_reboot=manifest['profile'] == NETBSD_REBOOT)
     elif system == 'DragonFly':
         python = freebsd_administrator_python()
         program = administrator_dragonfly_fixture_source(configured_close=manifest['profile'] == DRAGONFLY_CONFIGURED_CLOSE,

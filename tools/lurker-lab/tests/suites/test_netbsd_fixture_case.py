@@ -10,6 +10,7 @@ class NetBSDStorageCaseTests(unittest.TestCase):
         fixture = NetBSDStorageFixture.__new__(NetBSDStorageFixture)
         fixture.closed_metadata = False
         fixture.configured_close = False
+        fixture.allow_reboot = False
         fixture.filesystem = "ffs"
         fixture.claim = {"mountpoint": "/private/mnt"}
         fixture.state = {"status": "closed", "sequence": 2}
@@ -31,6 +32,7 @@ class NetBSDStorageCaseTests(unittest.TestCase):
         fixture = NetBSDStorageFixture.__new__(NetBSDStorageFixture)
         fixture.closed_metadata = False
         fixture.configured_close = False
+        fixture.allow_reboot = False
         fixture.filesystem, fixture.state = "ntfs", None
         self.assertEqual(fixture.request_extra("prepare"), {"filesystem": "ntfs"})
         state = {"schema": 1, "status": "prepared", "next_phase": 0, "sequence": 1, "pending_action": None,

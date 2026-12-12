@@ -10,7 +10,11 @@ BACKENDS = ('luks', 'luks1', 'veracrypt')
 
 def linux_reboot_recipe(host, *, backend='luks'):
     recipe = linux_btrfs_lifecycle_recipe(host, 'V10', backend=backend)
-    recipe.update(operation=OPERATION, timeout_seconds=2400)
+    return file_reboot_recipe(recipe, OPERATION)
+
+
+def file_reboot_recipe(recipe, operation):
+    recipe.update(operation=operation, timeout_seconds=2400)
     recipe['parameters'].update(namespace=False, credential_storage='private-case-file-across-reboot')
     steps = []
     for step in recipe['assertions']:
