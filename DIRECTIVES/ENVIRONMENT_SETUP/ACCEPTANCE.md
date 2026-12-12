@@ -103,6 +103,8 @@ On stock NetBSD, the [N06 shutdown hook](native/netbsd/README.md#zfs-shutdown-ho
 
 Stock DragonFly Apply `20261212T034726Z-55ef9089` created an editable checkout under a separate source root and verified development activation. It prepared the stock device mapper for the confirmed boot. The two CMS ML-KEM capabilities stayed blocked. The [LUKS1 reboot procedure](../TEST_SUITES/ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round) uses the same native module load after a normal reboot.
 
+Stock DragonFly Apply `20261212T054535Z-6742a0cc` made a separate development checkout for the [VeraCrypt reboot control](../TEST_SUITES/ROUND.md#bsd-veracrypt-file-reboot). It verified development activation. The original checkout's `.envrc` kept its digest. After the interruption control, Apply `20261212T055111Z-b87cfcf2` and Verify `20261212T055145Z-c5d8ffc3` made zero changes and verified activation on the new boot. The two CMS ML-KEM capabilities stayed blocked.
+
 Stock OpenBSD Apply `20261212T042523Z-fc5424da` recorded the new boot after the native FFSv2 control. Setup reported ready and made zero changes. It kept the modified development checkout at commit `829a66f6`.
 
 Stock OpenBSD Apply `20261212T043734Z-223034c3` recorded the new boot after the library relinking control. The receipt reported ready, zero changes, and the same modified development checkout. See the [OpenBSD runtime check](../TEST_SUITES/COMPLETION_CHECKLIST.md#build-install-and-restore).
