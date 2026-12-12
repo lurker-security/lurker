@@ -81,6 +81,17 @@ class NetBSDPreferences(DirectoryPreferences):
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment, after_reboot=after_reboot)
         self.installed = state['installed']
 
+    def run(self):
+        # Loading a driver can also load dependencies such as solaris for ZFS.
+        # Record that prerequisite before taking the fixture's baseline inventory.
+        if self.filesystem in {'hammer2', 'zfs'}:
+            module = self.backing_action('enable-module', 'preferences-enable-module')
+            if module.get('filesystem') != self.filesystem or module.get('status') not in {'ready', 'blocked'}:
+                raise ValueError('NetBSD module observation differs from the assigned backing')
+            if module['status'] == 'blocked':
+                self.case.block('setup', {'capability': f'netbsd.{self.filesystem}-module'})
+        return super().run()
+
     def exercise_create_profile(self, secret):
         inspect_cryfs_create_profile(self, secret, CRYFS_BINARY, self.installed, root_path)
 

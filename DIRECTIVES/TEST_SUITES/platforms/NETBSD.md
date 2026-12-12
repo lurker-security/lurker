@@ -124,6 +124,8 @@ Stock directory pilot `pilot-20261211T052609Z-a74e6e6d` used product `29af1edf` 
 
 ## V02 plain HAMMER2 backing
 
+For HAMMER2 and ZFS, the script checks the native module under the host lock and loads it if needed before recording the initial storage inventory. It verifies module availability again before attaching the fixture. A missing driver blocks the affected case. Compare the complete module configuration after teardown, including dependencies loaded during setup.
+
 Use `--suite bsd-directory-storage` for the CryFS case on plain HAMMER2. Supply the writable NetBSD HAMMER2 driver and its native tools. The script checks for 1 GiB of free space before it creates an image. It formats only the vnode that holds that image. It checks the `DATA` filesystem and cluster UUIDs from the formatter against the mounted filesystem. The login owns the private ciphertext directory.
 
 Standing control `netbsd-hammer2-backing-fixture.Wb7jGNLR` used suite code from `28741280`. The login moved and read the fixed data. The held mount descriptor and the native mount table reported the same writable HAMMER2 mount. The script unmounted the volume, detached the vnode, and found no live references to the image. It released the host lock. The installed CryFS case still requires a native package run.

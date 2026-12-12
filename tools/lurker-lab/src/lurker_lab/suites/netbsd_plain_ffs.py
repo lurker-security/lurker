@@ -28,7 +28,7 @@ from .netbsd_cgd_chain import NETBSD_EXT4_TOOLS, NETBSD_HAMMER2_TOOLS, vnode_bac
 from .netbsd_ffs_identity import ffs_superblock_identity
 from .bsd_reboot_handoff import confirmed_bsd_handoff
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
-from .netbsd_storage import device_units
+from .netbsd_storage import device_units, parse_modules
 from .netbsd_storage_fixture import netbsd_fixture_query
 from .netbsd_storage_release import netbsd_storage_released
 from .netbsd_zfs_backing import (netbsd_zfs_identity, netbsd_zfs_pool, netbsd_zfs_pool_names,
@@ -174,8 +174,14 @@ def plain_native_observation(claim, mount, output):
         os.close(descriptor)
 
 
+def plain_module_ready(filesystem, listing):
+    return any(row['name'] == filesystem and row['class'] == 'vfs' for row in parse_modules(listing))
+
+
 def netbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=False):
     actions = {'prepare', 'observe', 'retire'}
+    if filesystem in {'hammer2', 'zfs'}:
+        actions.add('enable-module')
     if allow_reboot:
         if filesystem != 'ufs2':
             raise ValueError('NetBSD directory reboot requires its FFSv2 backing')
@@ -197,6 +203,25 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=False
     image_bytes = NETBSD_PLAIN_HAMMER2_BYTES if hammer2 else NETBSD_PLAIN_FFS_BYTES
     base = Path(NETBSD_PLAIN_FFS_BASE)
     prefix = (base if filesystem in {'ufs1', 'ufs2'} else base.with_name('netbsd-plain-' + filesystem)) / transaction
+    if action == 'enable-module':
+        parent = root_directory(prefix.parent, 0o755)
+        journal = parent / ('module-' + transaction)
+        journal.mkdir(mode=0o700)
+
+        def loaded(label):
+            result = netbsd_fixture_query(journal, label, [str(root_path('/sbin/modstat'))])
+            if result['exit'] != 0 or result['stderr']:
+                raise ValueError('NetBSD module inventory is unavailable')
+            return plain_module_ready(filesystem, result['stdout'])
+
+        present = ready = loaded('before')
+        if not present:
+            guard_owner(owner)
+            result = netbsd_fixture_query(journal, 'load', [str(root_path('/sbin/modload')), filesystem])
+            ready = loaded('after') and result['exit'] == 0 and not result['stderr']
+        guard_owner(owner)
+        return {'schema': 1, 'transaction': transaction, 'filesystem': filesystem,
+                'initially_loaded': present, 'status': 'ready' if ready else 'blocked'}
     if action == 'prepare':
         if ntfs:
             tool = str(root_path('/sbin/sysctl'))
@@ -245,8 +270,8 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=False
             unit = next((name for name in device_units('vnd') if idle(name)), None)
             if unit is None:
                 raise ValueError('NetBSD has no available native vnode unit')
-            if (hammer2 or zfs) and not re.search(rf'^{filesystem}\s', output(['/sbin/modstat']), re.M):
-                output(['/sbin/modload', filesystem])
+            if (hammer2 or zfs) and not plain_module_ready(filesystem, output(['/sbin/modstat'])):
+                raise ValueError('NetBSD backing module disappeared after the initial inventory')
             if zfs and pool in netbsd_zfs_pool_names(output):
                 raise ValueError('NetBSD ZFS pool already exists before fixture creation')
             backing.mkdir(mode=0o700)
@@ -416,7 +441,8 @@ def administrator_netbsd_plain_ffs_source(filesystem='ufs2', *, allow_reboot=Fal
                  netbsd_storage_released, plain_ffs_vnode_idle, plain_ffs_mount,
                  plain_ffs_vnode, plain_ffs_observation, decode_ext4_superblock, decode_ntfs_boot_sector,
                  plain_fuse_observation, plain_hammer2_data, decode_zfs_pool, netbsd_zfs_identity, netbsd_zfs_pool,
-                 netbsd_zfs_pool_names, plain_native_observation, netbsd_plain_ffs_operation)
+                 netbsd_zfs_pool_names, plain_native_observation, parse_modules, plain_module_ready,
+                 netbsd_plain_ffs_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += f'''
 try:
