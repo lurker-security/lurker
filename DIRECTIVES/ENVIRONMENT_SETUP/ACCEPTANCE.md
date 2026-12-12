@@ -29,6 +29,8 @@ Tool revision `0ef6d6c6` used the kernel boot session UUID. The native administr
 
 The lab installed the signed macFUSE 5.5.0 and FUSE-T 1.2.9 packages on the clean guest. Apply `20261211T235658Z-599257df` and Verify `20261211T235745Z-8b12c2e9` reported ready and made zero changes. The branch and edit still matched the initial observations. The FUSE checks verified the installed files. Separate native cases must verify that each required filesystem extension can mount and release a fixture.
 
+After a guest reboot, tool revision `03a2618a` ran Apply `20261212T000438Z-d74a7267` and Verify `20261212T000525Z-f47223ab`. Both reported ready, made zero changes, and retained the modified development checkout. Both found the graphical login. Neither Accessibility nor Screen Recording was approved for the selected suite Python. The desktop cases still require the applicable approval.
+
 ## Repeat after qualification
 
 The tool at revision `043c2199` used the existing stock guests. Repeat Apply and Verify made zero changes on all five hosts. The receipts kept the same checkout commit, tree, dirty flag, and dependency lock for all three operations.
