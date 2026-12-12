@@ -41,7 +41,7 @@ def verify_context(native, query):
             raise ValueError('OpenBSD native dependency path is invalid or ambiguous')
         resolved = root_path(Path(original).resolve(strict=True))
         if str(resolved) != record['path'] or sha256_file(resolved) != digest(record['sha256']):
-            raise ValueError('OpenBSD native runtime bytes or resolved path changed')
+            raise ValueError(f'OpenBSD native runtime bytes or resolved path changed: {original}')
         if original.startswith('/usr/local/'):
             pkgpath, owner = record['pkgpath'], record['owner']
             if (pkgpath not in native['dependencies'] or native['dependencies'][pkgpath][1] != owner
