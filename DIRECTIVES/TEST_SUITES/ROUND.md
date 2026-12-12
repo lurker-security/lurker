@@ -49,7 +49,7 @@ lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
 
 `collect` resumes observation and evidence transfer for the original worker. `report` renders verified local evidence without SSH. These commands run without prompts, model services, or AI agents.
 
-If the same host boots the same kernel after a worker publishes its terminal receipt, `collect` can still transfer that worker's evidence. It checks the original launch request and observes the existing job. If an unexpected boot change leaves the original job without a terminal receipt, the collector records that it stopped at the boot change. For a planned V10 reboot, follow the [saved checkpoint procedure](#freebsd-geli-reboot-in-a-round).
+If the same host boots the same kernel after a worker publishes its terminal receipt, `collect` can still transfer that worker's evidence. It checks the original launch request and observes the existing job. If an unexpected boot change leaves the original job without a terminal receipt, the collector records that it stopped at the boot change. For a planned FreeBSD reboot case, follow the [saved checkpoint procedure](#freebsd-geli-reboot-in-a-round).
 
 ## Development runs
 
@@ -250,7 +250,7 @@ Monitor free space during the job. Stop new allocations at the recipe limit.
 
 ### FreeBSD GELI reboot in a round
 
-Use the saved package to run the registered FreeBSD V10 case on GELI and UFS2.
+Use the saved package to run F06 on GELI and XFS and V10 on GELI and UFS2.
 Set `hosts.freebsd.reboot_guest = true` for the assigned disposable guest.
 Have the guest administrator enable the FreeBSD shutdown service for one private test mountpoint under `/var/db/lurker-lab/freebsd-shutdown-fixture/`.
 The service plan must list that mountpoint for the `root` account.
@@ -258,10 +258,10 @@ Give the service a shutdown watchdog greater than 45 seconds. The case reserves 
 
 ```sh
 lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host freebsd --candidate-manifest CANDIDATES_JSON --suite freebsd-reboot --case V10
+  --host freebsd --candidate-manifest CANDIDATES_JSON --suite freebsd-reboot --case F06 --case V10
 ```
 
-The worker saves a checkpoint under the original host lock. It keeps the same package installed during the reboot. It verifies the new boot of the same kernel and the installed CLI before readback. It checks the five hashes in the original vault, verifies the installed package, releases the fixture, and restores the initial package state. The report has one V10 result for this operation and records both boots.
+The worker runs both cases in order with the same installation. It uses a fresh image for each case and retires it before the next case uses the mountpoint. It saves a separate checkpoint for each reboot under the original host lock. It verifies the new boot of the same kernel and the installed CLI before readback. Each case checks five hashes in its original vault and verifies the installed package. The worker restores the initial package state after the last case. The report records one result per case and the original and new boots.
 
 If collection stops after the reboot request, use `lurker-test collect --config site.toml --round ROUND_ID`. The coordinator observes the original request and uses the saved checkpoint. It sends no second reboot and runs zero Lurker builds. If readback started and its completion is uncertain, preserve the original lock and fixture for reconciliation.
 
