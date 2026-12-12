@@ -74,6 +74,12 @@ class EngineCase:
 
 
 class CombinedReboot(DragonFlyDirectoryReboot):
+    append_mount = None
+
+    def record_append_mount(self, phase, mount):
+        if phase == 'append':
+            self.append_mount = mount
+
     def engine(self, name):
         lifecycle = copy(self)
         lifecycle.backend = name
@@ -100,7 +106,9 @@ class CombinedReboot(DragonFlyDirectoryReboot):
                 if case.retained:
                     return False, False
                 if engine.probe.mount_present(str(engine.point)):
-                    engine.observe_mount()
+                    mounted = engine.observe_mount()
+                    if engine.append_mount is not None and mounted != engine.append_mount:
+                        raise ValueError('DragonFly append mount changed before cleanup')
                     closed = case.cleanup_operation(engine.backend + '-close-owned', engine.close_argv(),
                                                     case.work, self.environment)
                     if closed['exit'] != 0 or case.retained or engine.probe.mount_present(str(engine.point)):
@@ -119,14 +127,20 @@ class CombinedReboot(DragonFlyDirectoryReboot):
             name = engine.backend
             engine.backing = self.backing | self.backing['engines'][name]
             secret = secrets.token_urlsafe(24).encode('ascii')
-            exercise_directory_lifecycle(engine, secret, bsd_directory_access_and_features, reboot=True)
+            exercise_directory_lifecycle(engine, secret, bsd_directory_access_and_features, reboot=True,
+                                         mount_observations=engine.record_append_mount)
             records[name] = {'underlay': engine.underlay, 'underlay_fsid': engine.underlay_fsid,
-                             'cipher': engine.cipher, 'mount': engine.observe_mount(),
+                             'cipher': engine.cipher, 'mount': engine.append_mount,
                              'credential_sha256': hashlib.sha256(secret).hexdigest()}
             atomic_bytes(self.case.work / ('reboot-credential-' + name), secret)
-        ready = (self.backing['boot'] == self.identity.boot
-                 and self.backing_action('observe', 'shared-backing-before-reboot') == self.backing
-                 and all(engine.observe_mount() == records[engine.backend]['mount'] for engine in self.engines))
+        try:
+            ready = (self.backing['boot'] == self.identity.boot
+                     and self.backing_action('observe', 'shared-backing-before-reboot') == self.backing
+                     and all(engine.append_mount is not None and engine.observe_mount() == engine.append_mount
+                             for engine in self.engines))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            self.case.add_evidence('shared-backing-before-reboot-error', {'problem': str(error)})
+            ready = False
         self.case.check('open-fixture-ready-for-reboot', ready)
         return {'backing': self.backing, 'engines': records, 'files': payload_expectations('append')}
 

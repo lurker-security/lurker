@@ -153,6 +153,33 @@ class CombinedRebootTests(unittest.TestCase):
         actions = [call.args[0] for call in action.call_args_list]
         self.assertEqual((actions.count('prepare'), actions.count('reopen')), (1, 1))
 
+    def test_replaced_append_mount_stops_before_the_shared_reboot(self):
+        fixture = object.__new__(CombinedReboot)
+        fixture.case, fixture.identity, fixture.prepare_backing = self.case, self.context['identity'], Mock()
+        fixture.backing = {'boot': 'old', 'engines': {name: {} for name in DIRECTORY_ENGINES}}
+        fixture.backing_action = Mock(return_value=fixture.backing)
+        fixture.engines = []
+        for name in DIRECTORY_ENGINES:
+            engine = object.__new__(CombinedReboot)
+            engine.backend, engine.underlay, engine.underlay_fsid, engine.cipher = name, {}, 1, {}
+            engine.observe_mount = Mock(return_value={'mount_id': 'other'})
+            fixture.engines.append(engine)
+
+        def exercise(engine, *args, mount_observations=None, **kwargs):
+            if mount_observations:
+                mount_observations('append', {'mount_id': 'original'})
+
+        self.case.check.side_effect = ValueError('failed')
+        with patch(MODULE + 'exercise_directory_lifecycle', exercise), self.assertRaisesRegex(ValueError, 'failed'):
+            fixture.start()
+        self.case.check.assert_called_once_with('open-fixture-ready-for-reboot', False)
+        for engine in fixture.engines:
+            engine.point = self.root / engine.backend
+            engine.probe = Mock()
+            engine.probe.mount_present.return_value = True
+        self.assertEqual(fixture.cleanup({}), (False, False))
+        self.case.cleanup_operation.assert_not_called()
+
     def test_old_session_refuses_reopen_and_retains_the_shared_partition(self):
         fixture = object.__new__(CombinedReboot)
         fixture.case, fixture.backing_action = self.case, Mock()
