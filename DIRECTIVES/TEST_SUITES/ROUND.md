@@ -282,6 +282,19 @@ The script installs the saved package once. For each case, it writes and closes 
 
 If the coordinator stops after the reboot request, wait for SSH on the guest. Use the original site file and round ID with `lurker-test collect`. If collection gives a missing result while the guest restarts, collect the same round after SSH returns. Keep the original lock and fixture if the readback result is uncertain. Before starting a new pilot after reboot, run `lurker-env apply` on the same host to publish a setup receipt for the current boot.
 
+### OpenBSD CRYPTO reboot in a round
+
+Set `hosts.openbsd.reboot_guest = true` for the assigned disposable OpenBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
+
+```sh
+lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
+  --host openbsd --candidate-manifest CANDIDATES_JSON --suite openbsd-reboot --case V10
+```
+
+This selection uses a saved TGZ and one CRYPTO file with FFSv2. The test writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the new boot it checks the installed package and the release of the original CRYPTO disk, vnode, and mount. It opens the same vault, checks the original FFSv2 identity and all five hashes, then closes and retires the fixture. At the end, the script restores the initial package state. The round runs zero Lurker builds.
+
+If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the original site file. Before a new pilot, run `lurker-env apply` to publish the receipt for the current boot.
+
 ### FreeBSD GELI reboot in a round
 
 Use the saved package to run F06 on GELI and XFS and V10 on GELI and UFS2.
