@@ -77,7 +77,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                      "storage-option-refusal"} | veracrypt_reboot)
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
-                         (bsd_base - {"desktop-smoke", "desktop-mismatch", "desktop-storage", "bsd-file-destination-refusal", "guest-reboot-policy"}) | {"macos-desktop-smoke", "macos-native-image", "macos-image-storage", "macos-native-reopen",
+                         (bsd_base - {"desktop-smoke", "desktop-mismatch", "bsd-file-destination-refusal", "guest-reboot-policy"}) | {"macos-desktop-smoke", "macos-native-image", "macos-image-storage", "macos-native-reopen",
                                                             "storage-option-refusal", "macos-native-guardian",
                                                             "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
                                                         "macos-preferences", "macos-directory-storage", "macos-veracrypt-storage", "macos-ext4-storage",
@@ -265,7 +265,21 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             if host == 'openbsd':
                 capabilities = {'setting.openbsd.memory-maps'}
             self.assertEqual(required_capabilities(case.recipe), capabilities)
-        self.assertNotIn('desktop-storage', supported_operations('macos'))
+
+    def test_mac_desktop_storage_uses_only_its_native_adapter(self):
+        from lurker_lab.suites.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
+        from lurker_lab.suites.worker import required_capabilities, required_tools
+        self.assertIn('desktop-storage', supported_operations('macos'))
+        context = {'inputs': object(), 'identity': SimpleNamespace(host_id='macos'), 'state': {},
+                   'archive': '/frozen/inputs', 'lock': object()}
+        for factory in (desktop_storage_recipe, desktop_handoff_recipe):
+            case = SimpleNamespace(recipe=factory('macos'))
+            with patch('lurker_lab.suites.operations.macos_desktop_storage') as native:
+                execute_case(case, context)
+                native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'],
+                                               context['archive'], context['lock'])
+            self.assertEqual(required_tools(case.recipe), {'python'})
+            self.assertEqual(required_capabilities(case.recipe), {'macos.xcode-tools'})
 
     def test_helper_storage_requires_the_same_native_crypto_capability_as_cli_storage(self):
         from lurker_lab.suites.worker import required_capabilities

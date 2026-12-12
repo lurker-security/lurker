@@ -54,6 +54,7 @@ from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fus
 from .macos_keyfile_case import OPERATION as MACOS_KEYFILE, macos_keyfile_case
 from .macos_veracrypt_profile import OPERATION as MACOS_VERACRYPT_PROFILE, macos_veracrypt_profile_case
 from .macos_image_case import macos_image_case
+from .macos_desktop_storage import macos_desktop_storage
 from .macos_storage_smoke import macos_storage_smoke
 from .macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
 from .macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_device_policy, macos_guardian_case
@@ -173,7 +174,7 @@ def supported_operations(host_id):
                        MACOS_PARTITION_STORAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
                        MACOS_DIRECTORY_BACKING, MACOS_DIRECTORY_STORAGE, MACOS_PREFERENCES, MACOS_KEYFILE,
                        MACOS_VERACRYPT_PROFILE, 'macos-device-policy',
-                       'cli-storage', 'helper-storage', 'sqlite-profile', 'macos-desktop-mismatch-policy'})
+                       'cli-storage', 'helper-storage', 'desktop-storage', 'sqlite-profile', 'macos-desktop-mismatch-policy'})
     else:
         result.update({GUEST_REBOOT_POLICY, "desktop-storage"})
     if host_id == 'freebsd':
@@ -407,7 +408,8 @@ def execute_case(case, context):
     if operation == 'macos-desktop-mismatch-policy':
         return macos_desktop_mismatch_policy(case, identity)
     if operation == 'desktop-storage':
-        return desktop_storage(case, inputs, identity, state, context['archive'], context['lock'])
+        adapter = macos_desktop_storage if identity.host_id == 'macos' else desktop_storage
+        return adapter(case, inputs, identity, state, context['archive'], context['lock'])
     if operation == 'wayland-desktop':
         return run_wayland_desktop(case, inputs, identity, state, context['lock'])
     if operation == "release-build":

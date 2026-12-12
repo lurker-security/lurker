@@ -201,6 +201,12 @@ class CaseCapacityTests(unittest.TestCase):
         self.assertEqual(result['paths']['encrypted-fixture']['additional_bytes'], GIB)
         self.assertEqual(result['paths']['x11-temporary']['additional_bytes'], 64 * 1024**2)
 
+    def test_mac_desktop_storage_budgets_its_private_work_image(self):
+        result = self.measure('desktop-storage', phase='exercise', host='macos')
+        self.assertEqual(result['paths']['work']['additional_bytes'], GIB)
+        self.assertNotIn('x11-temporary', result['paths'])
+        self.assertNotIn('encrypted-fixture', result['paths'])
+
     def test_storage_measures_the_protected_fixture_filesystem_before_product_create(self):
         def native(path):
             return observed(path, RESERVE, 2) if str(path).startswith("/var/db/") else observed(path)
