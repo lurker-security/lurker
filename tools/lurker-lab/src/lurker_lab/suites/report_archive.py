@@ -123,7 +123,11 @@ def read_rounds(output_roots, selected=()):
                     continue
                 if root.is_symlink():
                     raise ValueError(f"linked round directory: {root}")
-                if not root.is_dir() or not (root / "round.json").exists():
+                if not root.is_dir():
+                    continue
+                if not (root / "round.json").exists():
+                    if (root / "reports").exists() or (root / "inputs.json").exists():
+                        raise ValueError(f"missing round plan for {root.name}")
                     continue
                 try:
                     record = read_round(root)

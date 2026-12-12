@@ -27,6 +27,17 @@ class ReportLinks(HTMLParser):
 
 
 class PortableReportTests(unittest.TestCase):
+    def test_missing_input_cannot_publish_a_false_empty_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory) / "unknown"
+            with self.assertRaisesRegex(ValueError, "missing site"):
+                publish_full_report([site])
+            self.assertFalse(site.exists())
+            (site / "rounds/previous/reports").mkdir(parents=True)
+            with self.assertRaisesRegex(ValueError, "missing round plan"):
+                publish_full_report([site])
+            self.assertFalse((site / "full-report/index.html").exists())
+
     def test_fresh_site_has_every_case_every_control_and_only_internal_links(self):
         with tempfile.TemporaryDirectory() as directory, patch("subprocess.Popen", side_effect=AssertionError):
             page = publish_full_report([], Path(directory) / "empty")
