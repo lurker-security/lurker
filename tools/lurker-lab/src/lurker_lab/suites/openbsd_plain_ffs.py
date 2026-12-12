@@ -4,6 +4,7 @@ import inspect
 
 from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_mounts import parse_native_mounts
+from .bsd_reboot_handoff import confirmed_bsd_handoff
 from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
 from .linux_guard import save_record
@@ -45,7 +46,7 @@ def openbsd_plain_ntfs_daemon(block, mountpoint, options, native):
     return openbsd_exchange_writer(OPENBSD_NTFS_MOUNT, block, mountpoint, options, native)
 
 
-def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
+def openbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=False):
     import fcntl
     import os
     from pathlib import Path
@@ -55,13 +56,19 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
     import stat
     import tempfile
 
-    if (filesystem not in OPENBSD_PLAIN_BACKINGS or platform.system() != 'OpenBSD' or platform.machine() != 'amd64'
+    actions = {'prepare', 'observe', 'retire'}
+    if allow_reboot:
+        actions.add('reopen')
+    if (filesystem not in OPENBSD_PLAIN_BACKINGS or (allow_reboot and filesystem != 'ufs2')
+            or platform.system() != 'OpenBSD' or platform.machine() != 'amd64'
             or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
-            or request['action'] not in ('prepare', 'observe', 'retire')):
+            or request['action'] not in actions):
         raise ValueError('OpenBSD plain FFS requires its fixed native fixture action')
-    owner = guard_owner(request['lock'])
+    guard_options = {'allow_confirmed_reboot': True} if allow_reboot else {}
+    owner = guard_owner(request['lock'], **guard_options)
+    boot = boot_identity() if allow_reboot else None
     action, transaction = request['action'], request['transaction']
     prefix = Path(OPENBSD_PLAIN_FFS_BASE) / transaction
     ntfs = filesystem == 'ntfs'
@@ -132,7 +139,7 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
             if mounted is None:
                 raise ValueError('OpenBSD plain FFS fixture has no mounted backing')
             vnode = binding()
-            current = observe_openbsd_mount({'schema': 1, 'lock': owner, 'path': str(backing)})
+            current = observe_openbsd_mount({'schema': 1, 'lock': owner, 'path': str(backing)}, **guard_options)
             info = Path(block).lstat()
             if (not stat.S_ISBLK(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022
                     or current['source'] != mounted['source'] or current['filesystem'] != expected_type
@@ -179,6 +186,8 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
                      'source_parent': str(journal), 'mountpoint': str(backing), 'underlay': mount_root_metadata(backing.lstat())}
             if filesystem != 'ufs2':
                 claim['filesystem'] = filesystem
+            if allow_reboot:
+                claim['boot'] = boot
             save_record(claim_path, claim)
             if ntfs:
                 # The raw character device rejects the formatter's unaligned writes.
@@ -213,11 +222,32 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
             if (claim['lock'] != owner or claim['transaction'] != transaction or claim['image'] != str(image)
                     or claim['source_parent'] != str(journal) or claim['mountpoint'] != str(backing)
                     or claim.get('filesystem', 'ufs2') != filesystem
+                    or ('boot' in claim) != allow_reboot
                     or re.fullmatch(r'vnd(?:0|[1-9][0-9]{0,4})', unit) is None or retired_path.exists()):
                 raise ValueError('OpenBSD fixture differs from its original vnode transaction')
             block = '/dev/' + unit + ('c' if ntfs else 'a')
         mounted = mounts()
         previous = load_json(root_path(ready_path, single=True).read_bytes()) if ready_path.exists() else None
+        if action == 'reopen':
+            marker = root_path('/var/db/lurker-lab/active/reboot-handoff/from', single=True)
+            intent = journal / 'reopen.intent.json'
+            if (previous is None or previous['boot'] != claim['boot'] or previous['boot'] == boot
+                    or previous['boot'] != marker.read_text().strip() or os.path.lexists(intent)
+                    or mounted is not None or mount_root_metadata(backing.lstat()) != claim['underlay']
+                    or any(backing.iterdir()) or storage_source_record(image.lstat()) != claim['source']
+                    or not idle(unit)):
+                raise ValueError('OpenBSD reboot does not identify the original released FFSv2 backing')
+            previous_release = openbsd_crypto_released(claim, None, query, additional_paths=(str(payload),))
+            save_record(intent, {'from': previous['boot'], 'boot': boot})
+            native(['/sbin/vnconfig', unit, str(image)])
+            binding()
+            openbsd_plain_ffs_label(unit, native(['/sbin/disklabel', unit]), partitioned=True)
+            if raw_ffs2_identity(unit, Path(block).lstat().st_rdev, provider='vnd') != previous['backing']['superblock']:
+                raise ValueError('OpenBSD vnode does not contain the original FFSv2 filesystem')
+            native(['/sbin/mount', '-t', 'ffs', block, str(backing)])
+            mounted = mounts()
+        elif allow_reboot and (previous or claim)['boot'] != boot:
+            raise ValueError('OpenBSD plain FFS requires its original backing after reboot')
         if action == 'retire':
             payload_exists = os.path.lexists(payload)
             if payload_exists:
@@ -262,18 +292,25 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
                 raise ValueError('OpenBSD preferences paths have a different login owner or backing')
             result = {'schema': 1, 'transaction': transaction, 'status': 'ready', 'backing': current,
                       'directory': {'path': str(directory), **data}, 'payload': {'path': str(payload), **plain}}
+            if allow_reboot:
+                result['boot'] = boot
             if action == 'prepare':
                 save_record(ready_path, result)
+            elif action == 'reopen':
+                if previous | {'boot': boot} != result:
+                    raise ValueError('OpenBSD remounted a different FFSv2 backing')
+                save_record(ready_path, result)
+                result |= {'previous_release': previous_release}
             elif previous != result:
                 raise ValueError('OpenBSD plain FFS differs from its original mounted identity')
-        guard_owner(owner)
+        guard_owner(owner, **guard_options)
         return result
     finally:
         os.close(descriptor)
 
 
-def administrator_openbsd_plain_ffs_source(filesystem='ufs2'):
-    if filesystem not in OPENBSD_PLAIN_BACKINGS:
+def administrator_openbsd_plain_ffs_source(filesystem='ufs2', *, allow_reboot=False):
+    if filesystem not in OPENBSD_PLAIN_BACKINGS or (allow_reboot and filesystem != 'ufs2'):
         raise ValueError('OpenBSD plain FFS requires its assigned native filesystem')
     source = ('import fcntl,json,os,platform,re,stat,struct,sys,time\nfrom pathlib import Path\n'
               'from contextlib import contextmanager\n_probe_children=[]\nVND_QUERY=struct.Struct("@1024siIQ")\n')
@@ -281,7 +318,8 @@ def administrator_openbsd_plain_ffs_source(filesystem='ufs2'):
                  'PLAIN_FFS_BYTES', 'PLAIN_FFS_SECTORS', 'PLAIN_FFS_OFFSET',
                  'VNDIOCGET', 'FFS1_OFFSET', 'FFS2_OFFSET', 'SUPERBLOCK_SIZE'):
         source += f'{name}={globals()[name]!r}\n'
-    functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner,
+    functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity,
+                 confirmed_bsd_handoff, guard_owner,
                  save_record, NativeProbeTimeout, native_query, openbsd_fixture_queries, bsd_active_references,
                  parse_native_mounts, parse_disks, vnode_nodes, storage_source_record, mount_root_metadata,
                  open_mount_directory, node_identity, raw_node, vnode_backing_identity, ffs1_identity, ffs2_identity,
@@ -289,12 +327,12 @@ def administrator_openbsd_plain_ffs_source(filesystem='ufs2'):
                  decode_ntfs_boot_sector, openbsd_plain_ffs_label, openbsd_exchange_writer,
                  openbsd_plain_ntfs_daemon, openbsd_plain_ffs_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
-    source += '\nOPENBSD_INNER_FILESYSTEM=' + repr(filesystem) + '\n'
+    source += f'\nOPENBSD_INNER_FILESYSTEM={filesystem!r}\nALLOW_REBOOT={allow_reboot!r}\n'
     source += '''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('OpenBSD plain FFS request exceeds its bound')
- print(json.dumps(openbsd_plain_ffs_operation(load_json(raw),filesystem=OPENBSD_INNER_FILESYSTEM),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(openbsd_plain_ffs_operation(load_json(raw),filesystem=OPENBSD_INNER_FILESYSTEM,allow_reboot=ALLOW_REBOOT),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({'schema':1,'status':'refused','problem':str(error)},sort_keys=True),flush=True)
  raise SystemExit(1)

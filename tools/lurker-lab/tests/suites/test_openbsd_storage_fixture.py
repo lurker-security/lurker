@@ -8,11 +8,34 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json
+from lurker_lab.suites import openbsd_plain_ffs as backing
 from lurker_lab.suites import openbsd_storage_fixture as fixture
 from lurker_lab.suites.openbsd_plain_ffs import openbsd_plain_ffs_label, openbsd_plain_ntfs_daemon
 
 
 class OpenBSDStorageAuthorityTests(unittest.TestCase):
+    def test_plain_ffs_reopen_requires_its_confirmed_reboot_authority(self):
+        request = {'schema': 1, 'action': 'reopen', 'transaction': 'a' * 32, 'lock': {}}
+        with (patch('platform.system', return_value='OpenBSD'),
+              patch('platform.machine', return_value='amd64'),
+              patch.object(backing, 'guard_owner', side_effect=ValueError('boot not confirmed')) as guard,
+              patch.object(backing, 'root_directory') as native_work):
+            for filesystem, allowed in (('ufs2', False), ('ufs1', True), ('ntfs', True)):
+                with self.subTest(filesystem=filesystem), self.assertRaisesRegex(ValueError, 'fixed native fixture action'):
+                    backing.openbsd_plain_ffs_operation(request, filesystem=filesystem, allow_reboot=allowed)
+            guard.assert_not_called()
+            with self.assertRaisesRegex(ValueError, 'boot not confirmed'):
+                backing.openbsd_plain_ffs_operation(request, allow_reboot=True)
+            guard.assert_called_once_with({}, allow_confirmed_reboot=True)
+            native_work.assert_not_called()
+
+    def test_plain_ffs_reboot_authority_runs_as_an_isolated_program(self):
+        program = backing.administrator_openbsd_plain_ffs_source(allow_reboot=True)
+        result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', program], input=b'{}',
+                                capture_output=True, check=False, timeout=10)
+        self.assertEqual((result.returncode, result.stderr), (1, b''))
+        self.assertEqual(json.loads(result.stdout)['status'], 'refused')
+
     def test_authority_rejects_malformed_request_with_no_package_imports(self):
         program = fixture.administrator_openbsd_fixture_source(configured_close=True)
         result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', program], input=b'{"schema":1,"schema":2}',
