@@ -55,6 +55,10 @@ def bsd_active_references(paths, query, system, *, product_wide=True):
                     and row[3].startswith('(') and row[-1].endswith(')')):
                 # NetBSD can omit the start time while a process exits or is a zombie.
                 observed[number] = {'signature': None, 'state': state, 'command': ' '.join(row[3:])}
+            elif system == 'NetBSD' and row[2:] == ['-', '/bin/ps']:
+                # The snapshot can catch its own ps before its start time is
+                # published. The PID still needs the native terminal recheck.
+                observed[number] = {'signature': None, 'state': state, 'command': row[3]}
             elif len(row) == 8:
                 observed[number] = {'signature': ' '.join(row[2:7]), 'state': state, 'command': row[7]}
             else:

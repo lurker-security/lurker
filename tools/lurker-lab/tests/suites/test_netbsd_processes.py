@@ -78,6 +78,21 @@ class NetbsdProcessControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'identity changed'):
             self.observe(reused)
 
+    def test_snapshot_ps_placeholder_requires_a_terminal_recheck(self):
+        self.lines += '12893 R                           - /bin/ps \n'
+
+        def departed(argv):
+            if argv[:3] == ['/bin/ps', '-p', '12893']:
+                return {'exit': 1, 'stdout': '', 'stderr': ''}
+            return self.query(argv)
+
+        result = self.observe(departed)
+        self.assertEqual(result['retired_processes'], 1)
+        self.assertEqual(result['processes'], [123])
+        self.assertNotIn(['/usr/bin/pmap', '-l', '-v', '12893'], self.commands)
+        with self.assertRaisesRegex(ValueError, 'identity changed'):
+            self.observe()
+
     def test_unknown_fstat_header_and_payload_replacement_fail_closed(self):
         self.header = 'unknown native header\n'
         with self.assertRaises(ValueError):
