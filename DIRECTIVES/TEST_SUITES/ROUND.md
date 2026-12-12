@@ -301,7 +301,8 @@ Set `hosts.dragonflybsd.reboot_guest = true` for the assigned disposable DragonF
 
 ```sh
 lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host dragonflybsd --candidate-manifest CANDIDATES_JSON --suite dragonfly-reboot --case V10
+  --host dragonflybsd --candidate-manifest CANDIDATES_JSON --suite dragonfly-reboot \
+  --case dragonflybsd/V10/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default
 ```
 
 This selection uses a saved PKG and one LUKS1 file with UFS1. The test writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the new boot it loads the stock device mapper with the same procedure as setup. It checks the installed package and the release of the original mappings and vnodes. It opens the original vault, verifies five file hashes, and closes and retires the fixture. At the end, the script restores the initial package state. The round runs zero Lurker builds.
@@ -318,12 +319,19 @@ Give the service a shutdown watchdog greater than 45 seconds. The case reserves 
 
 ```sh
 lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host freebsd --candidate-manifest CANDIDATES_JSON --suite freebsd-reboot --case F06 --case V10
+  --host freebsd --candidate-manifest CANDIDATES_JSON --suite freebsd-reboot --case F06 \
+  --case freebsd/V10/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default
 ```
 
 The worker runs both cases in order with the same installation. It uses a fresh image for each case and retires it before the next case uses the mountpoint. It saves a separate checkpoint for each reboot under the original host lock. It verifies the new boot of the same kernel and the installed CLI before readback. Each case checks five hashes in its original vault and verifies the installed package. The worker restores the initial package state after the last case. The report records one result per case and the original and new boots.
 
 If collection stops after a reboot request, use `lurker-test collect --config site.toml --round ROUND_ID`. The coordinator observes that request and uses the checkpoint for its case. Completed cases keep their original results. The round runs zero Lurker builds. If readback started and its completion is uncertain, preserve the original lock and fixture for reconciliation.
+
+### FreeBSD and DragonFly directory vault reboot
+
+Set `reboot_guest = true` for the assigned FreeBSD or DragonFly BSD guest. Select each directory route by its full V10 key. On FreeBSD, use `--suite freebsd-reboot` and replace `ENGINE` in `freebsd/V10/ENGINE/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default` with `cryfs`, `cryptomator`, `gocryptfs`, or `pefs`. On DragonFly BSD, use `--suite dragonfly-reboot` and replace `ENGINE` in `dragonflybsd/V10/ENGINE/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default` with `cryfs`, `cryptomator`, or `gocryptfs`.
+
+The test writes the payload to a directory vault on a plain filesystem image. After a normal reboot, the test verifies release of the old mounts and devices. It remounts the original image, checks the original UFS2 or HAMMER2 identity, opens the original vault, and compares the five hashes. The tests share one saved package installation. Use the original site file and round ID to collect after an interruption.
 
 ### Standalone FreeBSD reboot
 
