@@ -1373,18 +1373,28 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(steps.index('open-fixture-ready-for-reboot'), steps.index('normal-reboot-confirmed'))
             self.assertLess(steps.index('reboot-installed-artifact-match'), steps.index(verify))
 
-    def test_openbsd_candidate_reboot_selects_the_default_crypto_file_without_build_steps(self):
+    def test_openbsd_candidate_reboot_selects_crypto_and_cryfs_without_build_steps(self):
         from lurker_lab.suites.candidate_catalog import candidate_catalog
+        from lurker_lab.suites.openbsd_directory_reboot import openbsd_directory_reboot_recipe
+        from lurker_lab.suites.openbsd_reboot_recipe import openbsd_reboot_recipe
+        from lurker_lab.suites.worker import required_capabilities, required_tools
 
         catalog, rows = candidate_catalog(
             ['openbsd'], '1' * 64, self.registered, suites=['openbsd-reboot'], cases=['V10'], reboot_hosts={'openbsd'})
-        [row] = rows
-        self.assertEqual(row['key'], 'openbsd/V10/softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default')
-        self.assertEqual(row['requires'], [])
-        self.assertEqual(catalog['recipes'][row['recipe_sha256']]['operation'], 'openbsd-storage-reboot')
-        steps = row['assertions']
+        selected = {row['key']: row for row in rows}
+        crypto, cryfs = openbsd_reboot_recipe(), openbsd_directory_reboot_recipe()
+        self.assertEqual(set(selected), {crypto['key'], cryfs['key']})
+        for recipe in (crypto, cryfs):
+            row = selected[recipe['key']]
+            self.assertEqual(row['requires'], [])
+            self.assertEqual(catalog['recipes'][row['recipe_sha256']], recipe)
+        steps = selected[crypto['key']]['assertions']
         self.assertLess(steps.index('reboot-installed-artifact-match'), steps.index('open-verify-exit'))
         self.assertLess(steps.index('open-verify-source-chain-match'), steps.index('payload-verify-verify-second-txt'))
+        steps = selected[cryfs['key']]['assertions']
+        self.assertLess(steps.index('original-ciphertext-directory'), steps.index('verify-payload-verify-second-txt'))
+        self.assertEqual(required_tools(cryfs), {'cc', 'python'})
+        self.assertEqual(required_capabilities(cryfs), {'setting.openbsd.memory-maps'})
 
     def test_dragonfly_candidate_reboot_selects_luks1_and_all_three_directory_engines_without_build_steps(self):
         from lurker_lab.suites.candidate_catalog import candidate_catalog

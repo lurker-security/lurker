@@ -28,6 +28,7 @@ from .dragonfly_directory_reboot import dragonfly_directory_reboot_recipe
 from .linux_reboot_recipe import BACKENDS as LINUX_REBOOT_BACKENDS, linux_reboot_recipe
 from .netbsd_directory_reboot import netbsd_directory_reboot_recipe
 from .netbsd_reboot_recipe import netbsd_reboot_recipe
+from .openbsd_directory_reboot import openbsd_directory_reboot_recipe
 from .openbsd_reboot_recipe import openbsd_reboot_recipe
 from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe, freebsd_worker_loss_recipe)
@@ -276,7 +277,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'netbsd-reboot':
             additions.extend((netbsd_reboot_recipe(), netbsd_directory_reboot_recipe()))
         if suite == 'openbsd-reboot':
-            additions.append(openbsd_reboot_recipe())
+            additions.extend((openbsd_reboot_recipe(), openbsd_directory_reboot_recipe()))
         if suite == 'dragonfly-reboot':
             additions.append(dragonfly_reboot_recipe())
             additions.extend(dragonfly_directory_reboot_recipe(backend) for backend in DIRECTORY_ENGINES)

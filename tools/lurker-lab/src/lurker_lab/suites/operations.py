@@ -91,6 +91,7 @@ from .netbsd_cgd_metadata_case import netbsd_cgd_metadata_case
 from .netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
 from .netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT, netbsd_directory_reboot_case
 from .netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
+from .openbsd_directory_reboot import OPERATION as OPENBSD_DIRECTORY_REBOOT, openbsd_directory_reboot_case
 from .openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
 from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION, netbsd_partition_case
 from .netbsd_smoke import cli_smoke as netbsd_cli_smoke
@@ -182,7 +183,7 @@ def supported_operations(host_id):
     if host_id == "openbsd":
         result.update({"cli-storage", "helper-storage", "desktop-mismatch", "sqlite-profile", OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT,
                        OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA, OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL,
-                       OPENBSD_CRYPTO_DEVICE, OPENBSD_RAID1C_DEVICE, OPENBSD_REBOOT})
+                       OPENBSD_CRYPTO_DEVICE, OPENBSD_RAID1C_DEVICE, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT})
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
                        "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
@@ -219,6 +220,8 @@ def execute_case(case, context):
         return netbsd_directory_reboot_case(case, context)
     if operation == OPENBSD_REBOOT:
         return openbsd_reboot_case(case, context)
+    if operation == OPENBSD_DIRECTORY_REBOOT:
+        return openbsd_directory_reboot_case(case, context)
     if operation == DRAGONFLY_REBOOT:
         return dragonfly_reboot_case(case, context)
     if operation == DRAGONFLY_DIRECTORY_REBOOT:
