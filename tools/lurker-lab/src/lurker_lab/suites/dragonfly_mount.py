@@ -5,7 +5,7 @@ import inspect
 from lurker_lab.common.records import reject_constant, unique_object
 from .bundles import load_json
 from .mount_paths import mount_root_metadata, open_mount_directory
-from .pkg_guard import boot_fields, boot_matches, guard_owner, root_path
+from .pkg_guard import boot_fields, boot_matches, confirmed_dragonfly_handoff, guard_owner, root_path
 
 
 DRAGONFLY_FIXTURE_BASE = '/var/db/lurker-lab/dfly-storage'
@@ -62,7 +62,7 @@ def read_dragonfly_mount(path):
         os.close(descriptor)
 
 
-def observe_dragonfly_mount(request, *, filesystem='ufs1'):
+def observe_dragonfly_mount(request, *, filesystem='ufs1', allow_confirmed_reboot=False):
     import re
 
     if (filesystem not in DRAGONFLY_LUKS1_MOUNTS
@@ -71,7 +71,8 @@ def observe_dragonfly_mount(request, *, filesystem='ufs1'):
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
             or request['path'] != f'{DRAGONFLY_FIXTURE_BASE}/{request["transaction"]}/mnt'):
         raise ValueError('DragonFly mount observation requires its assigned native fixture')
-    owner = guard_owner(request['lock'])
+    guard_options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot else {}
+    owner = guard_owner(request['lock'], **guard_options)
     current = read_dragonfly_mount(request['path'])
     native_type, suffix = DRAGONFLY_LUKS1_MOUNTS[filesystem]
     prefix = DRAGONFLY_FUSE_LABEL_PREFIX if filesystem in DRAGONFLY_ENCRYPTED_FUSE else '/dev/mapper/'
@@ -79,7 +80,7 @@ def observe_dragonfly_mount(request, *, filesystem='ufs1'):
     if (current['filesystem'] != native_type or current['readonly'] or current['root']['uid'] != owner['uid']
             or re.fullmatch(provider, current['source']) is None):
         raise ValueError('DragonFly administrator statfs does not identify the original writable LUKS1 mount')
-    guard_owner(owner)
+    guard_owner(owner, **guard_options)
     return current
 
 
@@ -123,7 +124,8 @@ def dragonfly_veracrypt_mapper(source, filesystem):
     return source.removesuffix('@DATA')
 
 
-def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='Y01', filesystem=None):
+def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='Y01', filesystem=None,
+                                        allow_confirmed_reboot=False):
     if case_id not in {'V01', 'Y01', 'Y02'}:
         raise ValueError('DragonFly mount observation requires an assigned native case')
     observer = observe_dragonfly_veracrypt_mount if veracrypt else observe_dragonfly_mount
@@ -136,7 +138,12 @@ def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='Y01', file
         if filesystem not in DRAGONFLY_LUKS1_MOUNTS:
             raise ValueError('DragonFly LUKS1 requires an assigned native filesystem')
         options = f', filesystem={filesystem!r}'
-    functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches, guard_owner,
+    if allow_confirmed_reboot:
+        if veracrypt or filesystem != 'ufs1':
+            raise ValueError('DragonFly reboot observation requires the default native LUKS1 filesystem')
+        options += ', allow_confirmed_reboot=True'
+    functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches,
+                 confirmed_dragonfly_handoff, guard_owner,
                  open_mount_directory, mount_root_metadata, read_dragonfly_mount, dragonfly_veracrypt_mount_pattern, observer)
     source = '\n'.join(inspect.getsource(function) for function in functions)
     constants = (f'DRAGONFLY_FIXTURE_BASE={DRAGONFLY_FIXTURE_BASE!r}\n'

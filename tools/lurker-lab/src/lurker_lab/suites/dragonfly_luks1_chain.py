@@ -133,7 +133,7 @@ def dragonfly_encrypted_fuse_identity(mapped, filesystem, size):
     return volume | {'system': 'DragonFly', 'filesystem': filesystem, 'bytes': size}
 
 
-def observe_dragonfly_luks1(claim, mount, query):
+def observe_dragonfly_luks1(claim, mount, query, *, boot=None):
     [(name, session)] = dragonfly_owned_sessions(claim)
     crypt, linear = dragonfly_luks1_session(claim, mount, name, session)
     live = dragonfly_live_mount(claim, mount, query)
@@ -168,7 +168,7 @@ def observe_dragonfly_luks1(claim, mount, query):
             or dragonfly_live_mount(claim, mount, query) != live or dragonfly_owned_sessions(claim) != [(name, session)]
             or dragonfly_mapper_node(linear) != linear_node or dragonfly_mapper_node(crypt) != crypt_node):
         raise ValueError('DragonFly source chain or filesystem changed during observation')
-    return {'system': 'DragonFly', 'boot': claim['lock']['boot'], 'image': claim['image'], 'source': claim['source'],
+    return {'system': 'DragonFly', 'boot': boot or claim['lock']['boot'], 'image': claim['image'], 'source': claim['source'],
             'profile': profile, 'mount': mount, 'filesystem': filesystem, 'session': name, 'mappings': mappings,
             'linear': linear_node, 'crypt': crypt_node, 'vnode': original_vnode, 'metadata_vnode': metadata_vnode}
 

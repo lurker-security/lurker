@@ -34,7 +34,7 @@ from .linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from .native_probe import NativeProbeTimeout, native_query
-from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
+from .pkg_guard import boot_fields, boot_matches, confirmed_dragonfly_handoff, dragonfly_boot_identity, guard_owner, root_directory, root_path
 
 
 DRAGONFLY_FIXTURE_SCOPE = 'installed-dragonfly-storage-fixture'
@@ -93,11 +93,15 @@ def dragonfly_fixture_queries(directory):
     return query
 
 
-def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes', *, filesystem='ufs1'):
+def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes', *, filesystem='ufs1', allow_reboot=False):
     fields = {'schema', 'lock', 'transaction', 'action'}
     opens = {'observe-open-' + phase for phase in DRAGONFLY_PHASES}
     closes = {'observe-close-' + phase for phase in DRAGONFLY_PHASES}
     actions = {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire', 'observe-payload'} | opens | closes
+    if allow_reboot:
+        if configured_close or profile_cipher != 'aes' or filesystem != 'ufs1':
+            raise ValueError('DragonFly reboot requires the default AES LUKS1 and UFS1 fixture')
+        actions.update({'reboot-ready', 'observe-reboot'})
     if (platform.system() != 'DragonFly' or platform.machine() != 'x86_64'
             or profile_cipher not in DRAGONFLY_LUKS1_CIPHERS or (configured_close and profile_cipher != 'aes')
             or filesystem not in DRAGONFLY_LUKS1_MOUNTS or (filesystem != 'ufs1' and (configured_close or profile_cipher != 'aes'))
@@ -110,7 +114,10 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes',
         fields.add('expected_mount')
     if set(request) != fields:
         raise ValueError('DragonFly fixture request has unexpected fields')
-    owner = guard_owner(request['lock'])
+    guard_options = {'allow_confirmed_reboot': True} if allow_reboot else {}
+    owner = guard_owner(request['lock'], **guard_options)
+    boot = dragonfly_boot_identity() if allow_reboot else None
+    chain_options = {'boot': boot} if allow_reboot else {}
     prefix = Path(DRAGONFLY_FIXTURE_BASE) / transaction
     source, mountpoint = prefix / 'source', prefix / 'mnt'
     if len(os.fsencode(mountpoint)) >= 80:
@@ -138,6 +145,9 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes',
             claim['filesystem'] = filesystem
         state = {'schema': 1, 'status': 'prepared', 'next_phase': 0, 'sequence': 0, 'pending_action': None,
                  'original_filesystem': None, 'current_chain': None}
+        if allow_reboot:
+            claim['reboot'] = True
+            state['boot'] = boot
         save_record(journal / 'claim.json', claim)
         save_record(journal / 'state.json', state)
     else:
@@ -152,6 +162,7 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes',
                 or claim['configured_close'] is not configured_close or claim['luks_format'] != 'luks1'
                 or claim.get('profile_cipher', 'aes') != profile_cipher
                 or claim.get('filesystem', 'ufs1') != filesystem
+                or claim.get('reboot', False) is not allow_reboot
                 or claim['image'] != str(source / 'image') or claim['source_parent'] != str(source)
                 or claim['mountpoint'] != str(mountpoint) or state['status'] not in {'prepared', 'closed', 'open', 'retired'}
                 or type(state['sequence']) is not int or not 0 <= state['sequence'] < 1000000
@@ -159,6 +170,9 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes',
             raise ValueError('DragonFly fixture differs from its original assigned state')
         if action == 'inspect':
             return {'schema': 1, 'claim': claim, 'state': state}
+        if allow_reboot and action != 'observe-reboot':
+            if state['boot'] != boot or ('reboot_from' in state and 'reboot_after' not in state):
+                raise ValueError('DragonFly LUKS1 fixture is waiting for its original reboot')
         if state['pending_action'] is not None:
             raise ValueError('DragonFly fixture cannot repeat an uncertain operation')
         if action == 'observe-payload':
@@ -167,10 +181,11 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes',
             directory = Path(tempfile.mkdtemp(prefix='payload-observe-', dir=journal))
             dragonfly_fixture_directories(claim, mounted=True)
             dragonfly_fixture_source(claim)
-            chain = observe_dragonfly_luks1(claim, request['expected_mount'], dragonfly_fixture_queries(directory))
+            chain = observe_dragonfly_luks1(claim, request['expected_mount'], dragonfly_fixture_queries(directory),
+                                            **chain_options)
             if chain != state['current_chain']:
                 raise ValueError('DragonFly source changed during the mounted payload')
-            guard_owner(owner)
+            guard_owner(owner, **guard_options)
             return chain
         index = state['next_phase']
         phase = DRAGONFLY_PHASES[index] if index < len(DRAGONFLY_PHASES) else None
@@ -180,12 +195,14 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes',
             allowed.add('observe-open-' + phase)
         if state['status'] == 'open' and phase:
             allowed.add('observe-close-' + phase)
+            if allow_reboot and phase == 'append':
+                allowed.update({'reboot-ready', 'observe-reboot'})
         if action not in allowed or action == 'prepare' and state['sequence'] != 0:
             raise ValueError('DragonFly fixture action changed the original phase order')
         state.update(sequence=state['sequence'] + 1, pending_action=action)
         save_record(journal / 'state.json', state)
         query = dragonfly_fixture_queries(root_directory(journal / f'action-{state["sequence"]}'))
-        dragonfly_fixture_directories(claim, mounted=action in opens)
+        dragonfly_fixture_directories(claim, mounted=action in opens or action == 'reboot-ready')
         if action == 'prepare':
             if os.listdir(source):
                 raise ValueError('DragonFly new fixture source directory is not empty')
@@ -195,11 +212,26 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes',
             save_record(journal / 'claim.json', claim)
         elif action in opens:
             dragonfly_fixture_source(claim)
-            chain = observe_dragonfly_luks1(claim, request['expected_mount'], query)
+            chain = observe_dragonfly_luks1(claim, request['expected_mount'], query, **chain_options)
             volume = chain['filesystem']
             if state['original_filesystem'] is not None and state['original_filesystem'] != volume:
                 raise ValueError(f'DragonFly reopened a different {filesystem.upper()} filesystem')
             state.update(status='open', original_filesystem=volume, current_chain=chain)
+        elif action == 'reboot-ready':
+            dragonfly_fixture_source(claim)
+            if state['current_chain']['boot'] != boot or 'reboot_from' in state:
+                raise ValueError('DragonFly reboot requires the original open append fixture')
+            state['reboot_from'] = boot
+        elif action == 'observe-reboot':
+            marker = root_path('/var/db/lurker-lab/active/reboot-handoff/from', single=True)
+            previous = marker.read_text().strip()
+            if (state.get('reboot_from') != previous or state['current_chain']['boot'] != previous
+                    or state['boot'] != previous or previous == boot or 'reboot_after' in state):
+                raise ValueError('DragonFly confirmed reboot does not match the original open fixture')
+            dragonfly_fixture_source(claim)
+            release = dragonfly_storage_released(claim, state['current_chain'], query)
+            state.update(status='closed', current_chain=None, next_phase=index + 1, release=release,
+                         boot=boot, reboot_after=boot)
         elif action in closes:
             dragonfly_fixture_source(claim)
             release = dragonfly_storage_released(claim, state['current_chain'], query)
@@ -217,7 +249,7 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes',
                 os.rmdir(source)
                 os.rmdir(mountpoint)
                 state['status'] = 'retired'
-        guard_owner(owner)
+        guard_owner(owner, **guard_options)
         state['pending_action'] = None
         save_record(journal / 'state.json', state)
         return {'schema': 1, 'claim': claim, 'state': state}
@@ -225,17 +257,19 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes',
         os.close(descriptor)
 
 
-def administrator_dragonfly_fixture_source(*, configured_close=False, profile_cipher='aes', filesystem='ufs1'):
+def administrator_dragonfly_fixture_source(*, configured_close=False, profile_cipher='aes', filesystem='ufs1',
+                                            allow_reboot=False):
     source = ('import fcntl,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n'
               'from pathlib import Path\n_probe_children=[]\n')
     constants = {'DRAGONFLY_FIXTURE_BASE': DRAGONFLY_FIXTURE_BASE, 'DRAGONFLY_FIXTURE_SCOPE': DRAGONFLY_FIXTURE_SCOPE,
-                 'DRAGONFLY_PHASES': DRAGONFLY_PHASES, 'CONFIGURED_CLOSE': configured_close,
+                 'DRAGONFLY_PHASES': DRAGONFLY_PHASES, 'CONFIGURED_CLOSE': configured_close, 'ALLOW_REBOOT': allow_reboot,
                  'DRAGONFLY_LUKS1_CIPHERS': DRAGONFLY_LUKS1_CIPHERS, 'PROFILE_CIPHER': profile_cipher,
                  'DRAGONFLY_LUKS1_MOUNTS': DRAGONFLY_LUKS1_MOUNTS, 'DRAGONFLY_ENCRYPTED_FUSE': DRAGONFLY_ENCRYPTED_FUSE,
                  'DRAGONFLY_FUSE_LABEL_PREFIX': DRAGONFLY_FUSE_LABEL_PREFIX, 'FILESYSTEM': filesystem}
     source += ''.join(f'{name}={value!r}\n' for name, value in constants.items())
     functions = (unique_object, reject_constant, load_json, bounded_regular_file, root_path, root_directory,
-                 boot_fields, boot_matches, guard_owner, save_record, NativeProbeTimeout, native_query,
+                 boot_fields, boot_matches, confirmed_dragonfly_handoff, dragonfly_boot_identity, guard_owner,
+                 save_record, NativeProbeTimeout, native_query,
                  parse_mounts, mount_unescape, mount_root_metadata, open_mount_directory, storage_source_record,
                  decode_luks1_profile, read_luks1_profile, read_dragonfly_vnode, decode_dragonfly_vnode,
                  dragonfly_vnode_identity, parse_dragonfly_mapper_dependencies, dragonfly_mapper_dependencies,
@@ -251,7 +285,8 @@ def administrator_dragonfly_fixture_source(*, configured_close=False, profile_ci
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('DragonFly fixture request exceeds its bound')
- print(json.dumps(dragonfly_fixture_operation(load_json(raw),CONFIGURED_CLOSE,PROFILE_CIPHER,filesystem=FILESYSTEM),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(dragonfly_fixture_operation(load_json(raw),CONFIGURED_CLOSE,PROFILE_CIPHER,
+                                             filesystem=FILESYSTEM,allow_reboot=ALLOW_REBOOT),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__}),flush=True)
  raise SystemExit(1)
