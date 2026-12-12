@@ -85,9 +85,11 @@ Each native pilot below records the SHA-256 digest of its Apply receipt. The arc
 | Gentoo | `20261209T194837Z-f1ca43a1` | `595c56e4be84` | `pilot-20261209T194948Z-fec820e6` | Pass |
 | FreeBSD | `20261209T200302Z-f9b882c4` | `29094181077d` | `pilot-20261209T200317Z-a789c455` | Pass |
 | NetBSD | `20261210T094246Z-6eb82d0d` | `57123c1c224c` | `pilot-20261210T094303Z-9b12be25` | Pass |
-| OpenBSD | `20261210T021845Z-7cc04dc5` | `29adf6bc7f1b` | `pilot-20261210T021923Z-025fcf3a` | B04 stopped at the VeraCrypt dependency. B05 and B06 were blocked. |
+| OpenBSD | `20261211T224002Z-7cdb5f48` | `9ad089fc20055` | `pilot-20261211T224021Z-a99c8e89` | Pass |
 | DragonFly BSD | `20261209T183821Z-c09a5680` | `64657371ee4b` | `pilot-20261209T183914Z-2d681928` | Pass |
 | arm64 macOS | `20261209T173344Z-87825401` | `abfbe6ba0814` | `pilot-20261209T173440Z-bdbb9edc` | Pass on the standing Mac |
+
+The OpenBSD package handoff passed B04, B05, and B06. The [suite results](../TEST_SUITES/COMPLETION_CHECKLIST.md#build-install-and-restore) record the earlier packaging failure and the separate source-test failures in the later round.
 
 ## Retain the host lock during a BSD reboot
 
