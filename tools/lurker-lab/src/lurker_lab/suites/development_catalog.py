@@ -256,7 +256,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         available = registered.get(host, set()) if isinstance(registered, dict) else registered
         additions = []
         if suite == 'freebsd-reboot':
-            additions.append(freebsd_reboot_recipe())
+            additions.extend(freebsd_reboot_recipe(identifier) for identifier in ('F06', 'V10'))
         if suite == "dragonfly-abi":
             additions.append(dragonfly_abi_recipe(lockfile_sha256))
         if suite == "regression":

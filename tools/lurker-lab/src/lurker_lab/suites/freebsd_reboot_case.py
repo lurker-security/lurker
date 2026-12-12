@@ -8,10 +8,12 @@ from .freebsd_shutdown_payload import FIXTURE_ROOT
 from .installed import installed_candidate
 from .installed_helper import installed_package_unchanged
 from .payload_spec import payload_expectations, storage_sources
+from .reboot_policy import PLATFORM_REBOOT_KEYS
 from .storage_case_inputs import prepare_storage_case_inputs
 
 
 OPERATION = 'freebsd-geli-reboot'
+REBOOT_KEYS = {'F06': PLATFORM_REBOOT_KEYS['freebsd'], 'V10': V10_KEY}
 
 
 class RebootCasePending(Exception):
@@ -20,8 +22,9 @@ class RebootCasePending(Exception):
         super().__init__('waiting for coordinator FreeBSD reboot')
 
 
-def freebsd_reboot_recipe():
-    return {'schema': 1, 'key': V10_KEY, 'id': 'V10', 'host': 'freebsd', 'suite': 'storage',
+def freebsd_reboot_recipe(identifier='V10'):
+    return {'schema': 1, 'key': REBOOT_KEYS[identifier], 'id': identifier, 'host': 'freebsd',
+            'suite': 'platform' if identifier == 'F06' else 'storage',
             'operation': OPERATION, 'artifact_kind': 'installed', 'timeout_seconds': 2400,
             'requires': [key_for('freebsd', 'B05')], 'fixture': 'private-freebsd-shutdown-image',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
@@ -33,7 +36,7 @@ def freebsd_reboot_recipe():
 
 def freebsd_reboot_case(case, context):
     inputs, identity, state = (context[name] for name in ('inputs', 'identity', 'state'))
-    if case.recipe != freebsd_reboot_recipe() or identity.host_id != 'freebsd':
+    if case.recipe != freebsd_reboot_recipe(case.recipe['id']) or identity.host_id != 'freebsd':
         raise ValueError('FreeBSD reboot requires its frozen native recipe')
     if not context['reboot_guest']:
         case.block('setup', {'capability': 'disposable-reboot-guest', 'policy': 'site-reboot-guest-unassigned'})

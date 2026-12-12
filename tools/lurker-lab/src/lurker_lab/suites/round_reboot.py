@@ -13,8 +13,8 @@ from lurker_lab.common.ssh import Identity, RemoteTimeout, identify
 from lurker_lab.environment.guest_reboot import capture, owner_record, require_reboot_assignment
 from .bundles import load_json, regular_bytes
 from .commands import utc_now
-from .freebsd_shutdown import FIXTURE_ROOT, NativeShutdown, V10_KEY, exercise, reboot_and_observe, verify_shutdown
-from .reboot_policy import PLATFORM_REBOOT_KEYS
+from .freebsd_reboot_case import REBOOT_KEYS
+from .freebsd_shutdown import FIXTURE_ROOT, NativeShutdown, exercise, reboot_and_observe, verify_shutdown
 from .schema import timestamp
 
 
@@ -77,7 +77,7 @@ def execute_reboot_case(root, transport, host, request, job, checkpoint, local):
             return boot(original_probe, launch=True)
 
         result = exercise(native, request_reboot, secret, reserve)
-    return result | {'status': 'PASS'}
+    return result | {'status': 'PASS', 'shutdown_ready': read_json(saved)['ready']}
 
 
 def run_reboot_case(root, transport, host, request, job, checkpoint):
@@ -111,7 +111,7 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
     key = terminal['case_key']
     per_case = terminal.get('checkpoint_schema') == 2
     if (host.id != 'freebsd' or terminal['host'] != host.id or terminal['round'] != plan['round']
-            or key not in {V10_KEY, PLATFORM_REBOOT_KEYS['freebsd']}
+            or key not in REBOOT_KEYS.values()
             or not any(row['key'] == key for row in plan['plan'])):
         raise ValueError('native worker offered an unplanned reboot')
     job, interpreter = envelope['job_root'], envelope['bootstrap']

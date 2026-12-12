@@ -1315,10 +1315,11 @@ class QualificationCandidateTests(unittest.TestCase):
             qualification_catalog('1' * 64, reboot_hosts={'freebsd'})
 
     def test_platform_reboot_policy_applies_only_to_hosts_without_an_assignment(self):
+        from lurker_lab.suites.freebsd_reboot_case import freebsd_reboot_recipe
         from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS, apply_reboot_assignments
 
-        catalog, rows = qualification_candidates('1' * 64, self.registered)
-        catalog, rows = apply_reboot_assignments(catalog, rows, {'dragonflybsd'})
+        candidates = qualification_candidates('1' * 64, self.registered)
+        catalog, rows = apply_reboot_assignments(*candidates, {'dragonflybsd'})
         platform = {row['key']: row for row in rows if row['id'] in {'F06', 'N06', 'Y07'}}
         self.assertEqual(set(platform), {PLATFORM_REBOOT_KEYS['freebsd'], PLATFORM_REBOOT_KEYS['netbsd']})
         for row in platform.values():
@@ -1326,6 +1327,10 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertEqual(row['suite'], 'platform')
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertIs(recipe['parameters']['site_reboot_assignment'], False)
+        catalog, rows = apply_reboot_assignments(*candidates, {'freebsd'})
+        [row] = [row for row in rows if row['key'] == PLATFORM_REBOOT_KEYS['freebsd']]
+        self.assertEqual(catalog['recipes'][row['recipe_sha256']], freebsd_reboot_recipe('F06'))
+        self.assertEqual([dependency.split('/')[1] for dependency in row['requires']], ['B05'])
 
     def test_luks1_development_selection_contains_distinct_lifecycle_and_refusal_cases(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-luks1')
