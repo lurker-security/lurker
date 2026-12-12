@@ -15,7 +15,7 @@ def pkg_boot_matches(active, trusted, owner, observed, action, native):
     if native.sysname != "FreeBSD" or action == "install":
         return False
     handoff = active / "reboot-handoff"
-    if not handoff.exists():
+    if not (handoff / "boot").exists():
         return False
     return (load_json(trusted(handoff / "owner.json").read_bytes()) == owner
             and trusted(handoff / "release").read_text().strip() == native.release

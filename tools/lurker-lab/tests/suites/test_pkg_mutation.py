@@ -22,6 +22,7 @@ class NativePkgMutationProgramTests(unittest.TestCase):
             handoff.mkdir()
             (handoff / "owner.json").write_text(json.dumps(owner))
             (handoff / "release").write_text(native.release)
+            self.assertFalse(pkg_boot_matches(active, Path, owner, "boot-2", "restore", native))
             (handoff / "boot").write_text("boot-2")
             self.assertTrue(pkg_boot_matches(active, Path, owner, "boot-2", "restore", native))
             self.assertFalse(pkg_boot_matches(active, Path, owner, "boot-2", "install", native))
