@@ -6,12 +6,16 @@ from pathlib import Path
 from lurker_lab.common.assets import source_path
 
 
-def report_template():
-    name = "_assets/report.html.j2"
+def report_asset(filename):
+    name = "_assets/" + filename
     resource = files("lurker_lab").joinpath(name)
     if resource.is_file():
         return resource.read_bytes()
     return source_path(Path(__file__).resolve().parents[1], name).read_bytes()
+
+
+def report_template():
+    return report_asset("report.html.j2")
 
 
 def plain_values(value):

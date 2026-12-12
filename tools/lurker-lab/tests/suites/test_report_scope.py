@@ -1,0 +1,26 @@
+from collections import Counter
+from pathlib import Path
+import re
+import unittest
+
+from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.suites.report_scope import report_labels, report_scope
+
+
+class FullReportScopeTests(unittest.TestCase):
+    def test_every_published_catalog_variant_has_one_row_before_any_host_runs(self):
+        inventory = Path(__file__).resolve().parents[4] / "DIRECTIVES/TEST_SUITES/TEST_CASES.html"
+        variants = re.findall(r'data-status="(\w+)".*?<code class="key">([^<]+)</code>',
+                              inventory.read_text(encoding="utf-8"))
+        scope = report_scope()
+        self.assertEqual(len(variants), len(scope))
+        self.assertEqual({key: state for state, key in variants},
+                         {key: label.lower().split()[0] for key, label in scope.items()})
+        self.assertEqual({key.split("/")[0] for key in scope}, set(HOST_IDS))
+        labels = report_labels()
+        self.assertEqual({key.split("/")[1] for key in scope}, set(labels["procedures"]))
+        self.assertEqual({key[0] for key in labels["procedures"]}, set(labels["families"]))
+        self.assertEqual(Counter(scope.values()), {"Registered": 1956, "Optional": 2, "Planned": 4, "Pilot only": 1})
+        self.assertEqual(set(labels["Coordinator controls"]), {f"T{i:02d}" for i in range(1, 20)})
+        self.assertEqual(len(labels["Campaigns"]), 7)
+        self.assertEqual(len(labels["Saved package controls"]), 7)
