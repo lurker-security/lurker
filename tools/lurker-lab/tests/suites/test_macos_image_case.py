@@ -121,6 +121,36 @@ class MacImageCaseControls(unittest.TestCase):
             ])
         self.assertIsNone(lifecycle.inspection)
 
+    def test_v01_missing_filesystem_tools_leave_no_native_image_to_retain(self):
+        for filesystem in ('ntfs', 'zfs'):
+            with self.subTest(filesystem=filesystem):
+                case = self.case('apple', recipe=macos_image_storage_recipe('apple', filesystem))
+                inputs = SimpleNamespace(environment={})
+                identity = SimpleNamespace(sudo='/usr/bin/sudo')
+                with (patch('lurker_lab.suites.macos_image_case.installed_candidate',
+                            side_effect=lambda current, _: current.check('installed-artifact-match', True)),
+                      patch('lurker_lab.suites.macos_image_storage.administrator_python'),
+                      patch('lurker_lab.suites.macos_image_storage.prepare_storage_case_inputs',
+                            side_effect=lambda current, _: current.check('pinned-inputs-match', True))):
+                    lifecycle = MacImageStorage(case, inputs, {}, identity, None, None)
+
+                def inventory(label, *, cleanup=False):
+                    if cleanup:
+                        case.cleanup_operation(label, [], case.work, {})
+                    return {}
+
+                with (patch.object(lifecycle, 'inventory', side_effect=inventory),
+                      patch.object(lifecycle, 'native', return_value=b''),
+                      patch.object(lifecycle, 'create_image') as create,
+                      patch('lurker_lab.suites.macos_zfs_vault.trusted_path', side_effect=ValueError('unavailable'))):
+                    result = case.run(lambda _: lifecycle.run())
+                self.assertEqual((result['status'], result['reason'], result['cleanup']), ('BLOCKED', 'setup', 'not-needed'))
+                self.assertEqual([step['id'] for step in result['steps']],
+                                 ['installed-artifact-match', 'pinned-inputs-match', 'native-inventory-readable'])
+                self.assertEqual(case.retained, [])
+                self.assertFalse(lifecycle.source.parent.exists())
+                create.assert_not_called()
+
     def test_payload_failure_closes_only_its_original_verified_volume(self):
         _, result, actions = self.run_image('apple', bad_read=True)
         self.assertEqual(result['status'], 'FAIL')

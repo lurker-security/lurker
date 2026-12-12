@@ -189,6 +189,9 @@ class MacImageLifecycle:
         except (OSError, ValueError, TypeError, KeyError) as error:
             return {'clean': False, 'problem': str(error)}
 
+    def prepare_image_prerequisites(self):
+        """Check read-only host prerequisites before creating a fixture."""
+
     def run(self):
         case = self.case
         try:
@@ -198,21 +201,25 @@ class MacImageLifecycle:
                 case.check('native-inventory-readable', False)
             case.block('setup', {'capability': 'native-storage-inventory'})
         case.check('native-inventory-readable', True)
-        self.source.parent.mkdir(mode=0o700)
-        passphrase = secrets.token_urlsafe(24).encode('ascii')
-        case.cleanup = 'unknown'
+        fixture_started = False
         try:
+            self.prepare_image_prerequisites()
+            self.source.parent.mkdir(mode=0o700)
+            fixture_started = True
+            case.cleanup = 'unknown'
+            passphrase = secrets.token_urlsafe(24).encode('ascii')
             self.exercise(passphrase)
         except (OSError, ValueError, TypeError, KeyError) as error:
             case.add_evidence('native-image-error', {'problem': str(error)})
             assertion = case.recipe['assertions'][len(case.steps)]['id']
             case.check(assertion, None)
         finally:
-            cleaned = self.cleanup()
-            case.cleanup = 'clean' if cleaned['clean'] else 'retained'
-            if not cleaned['clean'] and not case.retained:
-                case.retained.append({'kind': 'macos-test-image', 'operation': str(self.source), 'reason': 'protocol'})
-            case.add_evidence('image-cleanup', cleaned)
+            if fixture_started or case.retained:
+                cleaned = self.cleanup()
+                case.cleanup = 'clean' if cleaned['clean'] else 'retained'
+                if not cleaned['clean'] and not case.retained:
+                    case.retained.append({'kind': 'macos-test-image', 'operation': str(self.source), 'reason': 'protocol'})
+                case.add_evidence('image-cleanup', cleaned)
         case.check('cleanup-complete', cleaned['clean'])
 
     def create_image(self, passphrase):

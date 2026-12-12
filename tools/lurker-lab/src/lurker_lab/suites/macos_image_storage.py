@@ -94,7 +94,7 @@ class MacImageStorage(MacImageLifecycle):
         self.case.add_evidence(label + '-identity', volume)
         return volume
 
-    def exercise(self, passphrase):
+    def prepare_image_prerequisites(self):
         case = self.case
         filesystem = case.recipe['parameters']['filesystem']
         if filesystem == 'ntfs':
@@ -104,6 +104,10 @@ class MacImageStorage(MacImageLifecycle):
             self.ntfs_baseline = self.observe_ntfs_baseline('ntfs-baseline')
         elif filesystem == 'zfs':
             self.zfs.prepare()
+
+    def exercise(self, passphrase):
+        case = self.case
+        filesystem = case.recipe['parameters']['filesystem']
         self.mount_parent.mkdir(mode=0o700)
         locked_uuid = self.create_image(passphrase)
         compiled = probe = None
