@@ -267,7 +267,9 @@ If the coordinator stops after the reboot request, use `lurker-test collect --co
 
 Before you start a new pilot after a reboot, use `lurker-env apply --config site.toml --host debian --repo ./lurker --commit PRODUCT_COMMIT` to publish the setup receipt for the current boot. `lurker-env verify` reads the setup state. The test command uses the receipt from Apply. Collection of the original pilot uses its saved reboot request.
 
-### NetBSD CGD reboot in a round
+### NetBSD vault reboot in a round
+
+The `netbsd-reboot` selection runs V10 on a CGD file with FFSv2 and a CryFS directory on a plain FFSv2 image. To run one case, give its full case key with `--case`.
 
 In the site file, set `hosts.netbsd.reboot_guest = true` for the assigned disposable NetBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
 
@@ -276,9 +278,9 @@ lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
   --host netbsd --candidate-manifest CANDIDATES_JSON --suite netbsd-reboot --case V10
 ```
 
-The script installs the saved package and runs V10 on one CGD file with FFSv2. It writes and closes the vault, opens it again, and appends data. It requests a normal reboot with the vault open. On the new boot, it checks the installed package, the original image and its CGD sidecar, and the release of the old mount and devices. It opens the same vault and compares all five file hashes. It closes the vault, removes the fixture, and restores the initial package state. The round runs zero Lurker builds.
+The script installs the saved package once. For each case, it writes and closes a new vault, opens it again, and appends data. It requests a normal reboot with the vault open. On the new boot, it checks the installed package and the release of the old mount and devices. For CGD it checks the original image and sidecar. For CryFS it mounts the original FFSv2 image and checks the original ciphertext directory. It opens the same vault, compares all five file hashes, closes the vault, and removes the fixture. After the last case, it restores the initial package state. The round runs zero Lurker builds.
 
-If the coordinator stops after the reboot request, use the original site file and round ID with `lurker-test collect`. Keep the original lock and fixture if the readback result is uncertain. Before starting a new pilot after reboot, run `lurker-env apply` on the same host to publish a setup receipt for the current boot.
+If the coordinator stops after the reboot request, wait for SSH on the guest. Use the original site file and round ID with `lurker-test collect`. If collection gives a missing result while the guest restarts, collect the same round after SSH returns. Keep the original lock and fixture if the readback result is uncertain. Before starting a new pilot after reboot, run `lurker-env apply` on the same host to publish a setup receipt for the current boot.
 
 ### FreeBSD GELI reboot in a round
 
