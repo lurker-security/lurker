@@ -32,6 +32,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("ubuntu"), linux_common)
         freebsd_storage = {"freebsd-geli-partition-storage", "freebsd-guardian-storage",
                            "freebsd-veracrypt-partition-storage", "freebsd-geli-reboot"}
+        veracrypt_reboot = {"bsd-veracrypt-reboot"}
         self.assertEqual(supported_operations("freebsd"),
                          (linux_common - {"linux-create-policy", "linux-device-policy",
                                           "linux-keyslots", "linux-keyslot-payload", "linux-cross-mode",
@@ -46,19 +47,19 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                             "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device", "freebsd-preferences",
                             "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "bsd-file-destination-refusal",
                             "freebsd-directory-reboot"}
-                         | freebsd_storage)
+                         | freebsd_storage | veracrypt_reboot)
         bsd_base = supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile",
                                                        "freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2", "freebsd-cryfs-backing",
                                                        "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device",
                                                        "storage-option-refusal", "freebsd-preferences", "bsd-veracrypt-keyfile",
                                                        "bsd-veracrypt-refusal", "bsd-veracrypt-profile",
-                                                       "freebsd-directory-reboot"} - freebsd_storage
+                                                       "freebsd-directory-reboot"} - freebsd_storage - veracrypt_reboot
         self.assertEqual(supported_operations("dragonflybsd"),
                          bsd_base | {"dragonfly-go-abi", "cli-storage", "helper-storage", "sqlite-profile", "dragonfly-preferences",
                                      "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "storage-option-refusal",
                                      "dragonfly-luks1-profile", "dragonfly-luks1-partition", "dragonfly-fat32-exchange",
                                      "dragonfly-go-replacement", "dragonfly-folder-lifecycle", "dragonfly-storage-reboot",
-                                     "dragonfly-directory-reboot"})
+                                     "dragonfly-directory-reboot"} | veracrypt_reboot)
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), linux_common)
         self.assertEqual(supported_operations("archlinux"), linux_common)
@@ -72,7 +73,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                      "helper-storage", "sqlite-profile", "openbsd-preferences", "bsd-veracrypt-keyfile",
                                      "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "openbsd-softraid-metadata",
                                      "openbsd-raid1c-metadata", "openbsd-raid1c-refusal", "openbsd-crypto-device", "openbsd-raid1c-device",
-                                     "openbsd-storage-reboot", "openbsd-directory-reboot", "storage-option-refusal"})
+                                     "openbsd-storage-reboot", "openbsd-directory-reboot", "storage-option-refusal"} | veracrypt_reboot)
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
                          (bsd_base - {"desktop-smoke", "desktop-mismatch", "desktop-storage", "bsd-file-destination-refusal", "guest-reboot-policy"}) | {"macos-desktop-smoke", "macos-native-image", "macos-image-storage", "macos-native-reopen",
