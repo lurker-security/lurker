@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.jobs import birth_signature
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .commands import BUILD_ENVIRONMENT, utc_now, utc_text
@@ -80,6 +80,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
     if sha256_file(tools_archive) != digest(tools_sha256):
         raise ValueError("terminal guardian differs from the frozen tool archive")
     started = utc_now()
+    beginning = time.monotonic()
     deadline = min(started + timedelta(seconds=timeout_seconds), timestamp(round_deadline))
     if deadline <= started:
         raise ValueError("round deadline has passed; no terminal command was launched")
@@ -98,7 +99,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
     with (root / "guardian.log").open("xb") as output:
         process = subprocess.Popen([python, "-c", code, str(tools_archive), str(root)], stdin=subprocess.PIPE,
                                    stdout=output, stderr=subprocess.STDOUT, cwd=cwd, env=actual_env, start_new_session=True, close_fds=True)
-    identity = {"pid": process.pid, "signature": process_identity(process.pid,'UTC'), "signature_tz":'UTC'}
+    identity = {"pid": process.pid, "signature": birth_signature(process.pid, 'UTC'), "signature_tz": 'UTC'}
     atomic_json(root / "launcher.json", identity)
     _guardians[process.pid] = process
     # Only credentials cross this pipe. They never enter a request file or argv.
@@ -111,7 +112,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
             break
         time.sleep(0.01)
     result = read_json(result_path) if result_path.is_file() else None
-    valid = (isinstance(result, dict) and result.get("schema") == 1 and result.get("guardian") == identity
+    valid = (bool(identity["signature"]) and isinstance(result, dict) and result.get("schema") == 1 and result.get("guardian") == identity
              and result.get("deadline") == intent["deadline"] and result.get("log") == str(root / "terminal.log"))
     if withhold_output and valid:
         matches = result.get('diagnostics')
@@ -128,7 +129,8 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
     if not valid:
         result = {"schema": 1, "status": "observer-timeout", "exit": None, "protocol_valid": False,
                   "protocol_error": "guardian-observation-unavailable", "prompts": 0, "started": intent["started"],
-                  "ended": utc_text(utc_now()), "deadline": intent["deadline"], "duration_ms": timeout_seconds * 1000,
+                  "ended": utc_text(utc_now()), "deadline": intent["deadline"],
+                  "duration_ms": max(0, int((time.monotonic() - beginning) * 1000)),
                   "guardian": identity, "process": read_json(root / "child.json") if (root / "child.json").is_file() else identity,
                   "retained": True, "captured_native_bytes": 0}
         data = b"terminal guardian observation unavailable; retain original ownership\n"

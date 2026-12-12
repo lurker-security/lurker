@@ -8,7 +8,7 @@ from unittest.mock import patch
 import tempfile
 import unittest
 
-from lurker_lab.common.jobs import launch_job, live_identity, observe_job, process_identity
+from lurker_lab.common.jobs import birth_signature, launch_job, live_identity, observe_job, process_identity
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.environment.report_runtime import inventory
 
@@ -46,6 +46,20 @@ class JobTests(unittest.TestCase):
         expected=process_identity(os.getpid(),'UTC')
         with patch.dict(os.environ,{'PATH':'/unavailable/private-tools'}):
             self.assertEqual(process_identity(os.getpid(),'UTC'),expected)
+
+    def test_linux_birth_uses_kernel_ticks_and_distinguishes_boots(self):
+        with (patch('lurker_lab.common.jobs.platform.system', return_value='Linux'),
+              patch('lurker_lab.common.jobs.linux_process_boot', return_value='original-boot') as boot,
+              patch('lurker_lab.common.jobs.linux_process_stat', return_value={'start_ticks': 321}) as stat,
+              patch('lurker_lab.common.jobs.process_identity', side_effect=['old wall time', 'new wall time']) as ps):
+            record = {'pid': 42, 'signature': birth_signature(42, 'UTC'), 'signature_tz': 'UTC'}
+            self.assertTrue(live_identity(record))
+            ps.assert_not_called()
+            boot.return_value = 'different-boot'
+            self.assertFalse(live_identity(record))
+            boot.return_value = 'original-boot'
+            stat.return_value = {'start_ticks': 322}
+            self.assertFalse(live_identity(record))
 
     def test_terminal_receipt_is_observed_without_relaunch(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -4,8 +4,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import subprocess
 
+from .linux_process_birth import linux_process_boot, linux_process_stat
 from .records import atomic_bytes, atomic_json, read_json, reject_constant, sha256_file, unique_object
 from .source import private_directory
 
@@ -21,8 +23,21 @@ def process_identity(pid, signature_tz=None):
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
+def birth_signature(pid, signature_tz=None):
+    if platform.system() != "Linux":
+        return process_identity(pid, signature_tz)
+    try:
+        return f"linux:{linux_process_boot()}:{linux_process_stat(pid)['start_ticks']}"
+    except (OSError, ValueError):
+        return ""
+
+
 def live_identity(record):
-    return bool(record.get("signature")) and process_identity(record["pid"], record.get("signature_tz")) == record["signature"]
+    signature = record.get("signature")
+    if not signature:
+        return False
+    observe = birth_signature if signature.startswith("linux:") else process_identity
+    return observe(record["pid"], record.get("signature_tz")) == signature
 
 
 def launch_job(root, request_path, request_digest, tools_path, tools_digest, module):
@@ -61,14 +76,14 @@ def launch_job(root, request_path, request_digest, tools_path, tools_digest, mod
             [request["python"], "-I", "-B", "-c", code, *prefixes, str(saved_request), str(root)],
             stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, close_fds=True,
         )
-    atomic_json(root / "launcher.json", {"pid": process.pid, "signature": process_identity(process.pid)})
+    atomic_json(root / "launcher.json", {"pid": process.pid, "signature": birth_signature(process.pid)})
     return observe_job(root)
 
 
 def start_worker(root):
     import os
     root = Path(root)
-    record = {"pid": os.getpid(), "signature": process_identity(os.getpid())}
+    record = {"pid": os.getpid(), "signature": birth_signature(os.getpid())}
     atomic_json(root / "worker.json", record)
     return record
 

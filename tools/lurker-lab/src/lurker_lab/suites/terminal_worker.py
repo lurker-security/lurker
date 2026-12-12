@@ -10,7 +10,7 @@ import sys
 import termios
 import time
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.jobs import birth_signature
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from .bundles import load_json
 from .commands import utc_now, utc_text
@@ -74,7 +74,7 @@ def serve(root, credentials):
     if intent.get('output_policy') not in (None, 'withhold'):
         raise ValueError('unknown native terminal output policy')
     options = output_options(intent.get('output_policy') == 'withhold', intent.get('diagnostics'), intent.get('output_profile'))
-    guardian = {"pid": os.getpid(), "signature": process_identity(os.getpid(),'UTC'), "signature_tz":'UTC'}
+    guardian = {"pid": os.getpid(), "signature": birth_signature(os.getpid(), 'UTC'), "signature_tz": 'UTC'}
     atomic_json(root / "guardian.json", guardian)
     started, beginning = utc_now(), time.monotonic()
     remaining = (timestamp(intent["deadline"]) - started).total_seconds()
@@ -120,7 +120,7 @@ def serve(root, credentials):
         except BaseException:
             os.write(2, b"native terminal command could not execute\n")
             os._exit(127)
-    child_identity = {"pid": pid, "signature": process_identity(pid,'UTC'), "signature_tz":'UTC'}
+    child_identity = {"pid": pid, "signature": birth_signature(pid, 'UTC'), "signature_tz": 'UTC'}
     if matcher is not None:matcher.pid=pid
     atomic_json(root / "child.json", child_identity)
     transcript, consumed, supplied = bytearray(), 0, 0
