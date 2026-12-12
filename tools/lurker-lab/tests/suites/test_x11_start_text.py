@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from lurker_lab.suites.startup_text import compare_start_text
 from lurker_lab.suites.x11_start_text import REFERENCE, observe_start_text
 
 
@@ -54,3 +55,10 @@ class X11StartTextTests(unittest.TestCase):
             frame.write(b'\x00')
         with self.assertRaisesRegex(ValueError, 'differs from the native window observation'):
             observe_start_text(self.path, digest)
+
+    def test_missing_line_cannot_report_readability_for_an_empty_reference(self):
+        digest = self.draw()
+        reference = json.loads(files('lurker_lab').joinpath(REFERENCE).read_bytes())
+        for lines in ([], [reference['lines'][0], reference['lines'][0]]):
+            with self.subTest(lines=len(lines)), self.assertRaisesRegex(ValueError, 'requires both known lines'):
+                compare_start_text(self.path, digest, REFERENCE, reference | {'lines': lines})
