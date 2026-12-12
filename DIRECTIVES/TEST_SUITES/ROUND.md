@@ -241,6 +241,14 @@ Monitor free space during the job. Stop new allocations at the recipe limit.
 
 Use `lurker-test freebsd-shutdown --case V10` for the standalone GELI and UFS2 reboot pilot. Set `hosts.freebsd.reboot_guest = true` for the assigned disposable guest. Supply the private mountpoint, the exact product commit and installed CLI digest, and the seconds necessary for other shutdown services. The guest administrator must enable the installed FreeBSD shutdown service for that mountpoint. The pilot checks that the configured service can close the vault. It starts a normal reboot with the vault open, verifies the new boot, and compares all five hashes after reopen. The existing F06 selection uses GELI and XFS.
 
+If the coordinator exits after it requests the reboot, keep the original operation directory and use the original site file. Read the operation ID from the directory printed by the command.
+
+```sh
+lurker-test freebsd-shutdown --config site.toml --resume OPERATION_ID
+```
+
+Resume verifies the saved reboot request, guest, kernel, and host lock. It uses the saved package identity and payload to finish the readback. It sends no second reboot request and creates no new vault. If readback already started and has no verified completion record, retain the original fixture and logs for reconciliation. If readback completed, resume can finish releasing the lock and return the saved result.
+
 During full qualification, the plan and the worker use the saved `reboot_guest` assignment for each host. If the value is absent or false, the V10 cases for that guest report a site policy block before the worker opens a vault. F06, N06, and Y07 use the same rule. An assigned guest requires the native case for that platform.
 
 ## Failure and interruption
