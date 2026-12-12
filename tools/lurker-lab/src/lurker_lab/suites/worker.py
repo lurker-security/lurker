@@ -74,6 +74,9 @@ from .workspace import BuildInputs
 
 
 def required_capabilities(recipe):
+    if (recipe['operation'] == 'macos-desktop-smoke'
+            and recipe['parameters']['coverage'] == 'window-and-startup-text'):
+        return {'macos.xcode-tools'}
     if (recipe['operation'] in {'dragonfly-preferences', 'openbsd-preferences'}
             and recipe['id'] == 'V09' and recipe['parameters']['backend'] == 'cryfs'):
         return {'file.cms-shared'} | ({'setting.openbsd.memory-maps'} if recipe['host'] == 'openbsd'
