@@ -230,7 +230,7 @@ Other controls used the same stock guest and archived CLI. The metadata read ver
 | Cases | Work and acceptance |
 | --- | --- |
 | S01–S04, S08 | Run help, helper protocol, keyfile, and passphrase checks on the applicable installed packages. Verify the registered CLI and helper storage tests on each host. Check creation, mount identity, writes, close, reopen, and final release. |
-| S05 | Check installed window identity, the software renderer, normal close, and the two X11 startup text lines. Keep the native Mac font result unverified. Mac window observation requires an approved graphical session. |
+| S05 | Check installed window identity, the software renderer, normal close, and the two startup text lines. The full Mac case requires graphical approvals and a reviewed reference for its capture size and display scale. |
 | S06–S07 | Verify desktop create, unlock, lock, and reopen on Linux and BSD. The BSD adapters are registered. Complete native S06 acceptance on DragonFly BSD. Add the macOS S06 adapter. Verify the helper identity and mounted bytes. Check unequal password confirmation with S07 on Linux and BSD. Apply the site's restrictions to negative cases. |
 | E01–E08 | Verify installed age, GnuPG, and OpenSSL encryption and decryption with the specified passphrases, recipients, shared keys, and combinations. Compare restored bytes with the fixed input. |
 | E09–E11 | Test existing output files, truncated ciphertext, and missing optional encryption tools. Verify preserved files and expected errors for each backend. Record a policy block for prohibited negative tests on the physical Mac. |
@@ -293,7 +293,11 @@ Suite `f324fd65` passed the complete X11 S05 case on the nine hosts below. Each 
 
 Gentoo pilots `pilot-20261211T205509Z-2a64fec2` and `pilot-20261211T205934Z-b179a00b` used an older coordinator Apply receipt and blocked before S05 started. The passing pilot used the site configuration with the current receipt and the same saved package.
 
-The separate stock OpenBSD control passed S05 with the retained TGZ for product `8b362243` and suite `f324fd65`. The normal console later produced a separate verified TGZ on product `60a38e99`. The Mac window check leaves its font result open.
+The separate stock OpenBSD control passed S05 with the retained TGZ for product `8b362243` and suite `f324fd65`. The normal console later produced a separate verified TGZ on product `60a38e99`.
+
+#### macOS startup text
+
+Stock Mac pilot `pilot-20261212T045049Z-f2fea675` exercised full S05 with suite `198637fe` and the saved DMG for product `ff6bfb9f`. It verified the installed binary and software renderer configuration. The native capture probe compiled. The test blocked before it launched the app because Accessibility approval was missing. A separate native preflight also recorded missing Screen Recording approval. The worker restored package absence and released the lock. The round ran zero Lurker builds, and offline replay verified the blocked report. The [reference catalog](recipes/macos-startup-text.json) still needs an approved native frame reference.
 
 #### Other frontend results
 
