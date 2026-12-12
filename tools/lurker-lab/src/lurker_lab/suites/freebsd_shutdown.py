@@ -1,29 +1,31 @@
 """Run a FreeBSD shutdown case across SSH and an ordinary reboot of the assigned guest."""
 
 from datetime import datetime, timezone
-from importlib.resources import files
+import hashlib
 from pathlib import Path
 import re
 import secrets
 import uuid
+from zipfile import ZipFile
 
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, sha256_file
 from lurker_lab.common.source import package_tools, private_directory, transfer_file
-from lurker_lab.common.ssh import RemoteError, SSH, identify
+from lurker_lab.common.ssh import Identity, RemoteError, SSH, identify
 from lurker_lab.common.version import tools_identity
 from lurker_lab.environment.bootstrap import resolve
 from lurker_lab.environment.guest_reboot import (
-    capture, launch_locked_reboot, observe_new_boot, owner_record, require_reboot_assignment,
+    capture, launch_locked_reboot, observe_new_boot, owner_record, require_reboot_assignment, same_machine,
 )
-from .bundles import load_json
+from .bundles import load_json, regular_bytes
+from .collection import collection_lock
 from .fixtures import qualification_fixtures
 from .freebsd_shutdown_payload import FIXTURE_ROOT, SHUTDOWN_CASES
 from .payload_spec import payload_expectations
 from .schema import digest
 
 
-COHORT = '_assets/freebsd-platform/test-freebsd-shutdown-cohort.py'
+COHORT = 'lurker_lab/_assets/freebsd-platform/test-freebsd-shutdown-cohort.py'
 V10_KEY = 'freebsd/V10/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default'
 SELECT_PYTHON = '''import os,re
 from pathlib import Path
@@ -76,13 +78,19 @@ class NativeShutdown:
         if re.fullmatch(r'[A-Za-z0-9_.][A-Za-z0-9_.-]*', self.account) is None:
             raise ValueError('The FreeBSD SSH account name is unavailable')
 
-    def stage(self, layers, paths):
-        self.archive = transfer_file(self.ssh, self.python, layers, self.work)
+    def use_archive(self, layers):
         self.archive_sha256 = sha256_file(layers)
-        payloads = {path.name: transfer_file(self.ssh, self.python, path, self.work) for path in paths}
+        self.archive = self.work / (self.archive_sha256 + '.zip')
         self.payloads = self.work / 'payload'
+        with ZipFile(layers) as archive:
+            self.cohort_source = archive.read(COHORT)
+
+    def stage(self, layers, paths):
+        self.use_archive(layers)
+        if transfer_file(self.ssh, self.python, layers, self.work) != str(self.archive):
+            raise ValueError('The transferred FreeBSD shutdown archive has an unexpected path')
+        payloads = {path.name: transfer_file(self.ssh, self.python, path, self.work) for path in paths}
         self.ssh.python(self.python, STAGE_PAYLOAD, [self.payloads], data=json_bytes(payloads))
-        self.cohort_source = files('lurker_lab').joinpath(COHORT).read_bytes()
 
     def check_owner(self):
         if self.lock.inspect() != self.owner:
@@ -143,7 +151,10 @@ def exercise(case, reboot, secret, shutdown_reserve):
     ready = case.cohort('ready', '--rehearsal', '-', input_record=measured)
     if ready['guest']['cli_sha256'] != case.candidate or ready['watchdog_remaining_ms'] < shutdown_reserve * 1000:
         raise ValueError('The installed CLI changed or the FreeBSD shutdown watchdog has insufficient remaining time')
-    boot = reboot()
+    return verify_shutdown(case, secret, ready, appended, reboot(ready, appended))
+
+
+def verify_shutdown(case, secret, ready, appended, boot):
     reopened = case.cohort('after-reboot', '--after-reboot', '-', input_record=ready)
     case.cli('open-verify', 'mount', secret)
     verified = case.payload('verify', appended)
@@ -155,6 +166,100 @@ def exercise(case, reboot, secret, shutdown_reserve):
     if retired['status'] != 'retired':
         raise ValueError('The original FreeBSD shutdown fixture was not retired')
     return {'boot': boot, 'reopened': reopened, 'files': verified['files'], 'cleanup': 'clean'}
+
+
+def reboot_and_observe(native, host, original_probe, *, launch):
+    expected_owner = native.owner
+    before, guard, ssh = native.identity, native.lock, native.ssh
+    try:
+        state = launch_locked_reboot(ssh, host, before, guard, expected_owner, original_probe,
+                                     str(native.work / 'reboot'), launch=launch)
+    except RemoteError as error:
+        # SSH can close before the coordinator receives the result of a native launch.
+        if not launch:
+            raise
+        state = {'status': 'unobserved', 'error': str(error)}
+    atomic_json(native.local / ('reboot-request.json' if launch else 'reboot-observed.json'), state)
+    if state['status'] == 'terminal' and state['exit'] != 0:
+        raise ValueError('FreeBSD refused the normal reboot request')
+    if not launch and state['status'] not in {'running', 'stopped', 'terminal'}:
+        raise ValueError('The original FreeBSD reboot launch could not be verified. Retain the operation.')
+    verified = observe_new_boot(ssh, before, before.release, guard, expected_owner, timeout=300)
+    atomic_json(native.local / 'boot.json', verified)
+    if verified['status'] != 'verified':
+        raise ValueError(verified['reason'])
+    return verified
+
+
+def complete_shutdown(local, guard, owner, result):
+    (local / 'credential').unlink(missing_ok=True)
+    observed = guard.inspect()
+    if observed == owner:
+        guard.release()
+    if guard.inspect() is not None:
+        raise ValueError('The FreeBSD shutdown lock did not return to its original absent state')
+    result = result | {'lock_retained': False}
+    atomic_json(local / 'result.json', result)
+    return result
+
+
+def resume_shutdown(site, operation):
+    host, = site.selected('freebsd')
+    require_reboot_assignment(host)
+    if re.fullmatch(r'[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}', operation) is None:
+        raise ValueError('Give the original FreeBSD shutdown operation ID')
+    local = site.output_root / 'freebsd-shutdown' / operation
+    manifest_bytes = regular_bytes(local, 'manifest.json')
+    manifest = load_json(manifest_bytes)
+    if manifest['site_sha256'] != site.sha256 or manifest['operation'] != operation:
+        raise ValueError('The FreeBSD shutdown request differs from the original run')
+    with collection_lock(local):
+        return _resume_shutdown(host, local, manifest, hashlib.sha256(manifest_bytes).hexdigest())
+
+
+def _resume_shutdown(host, local, manifest, manifest_sha):
+    checkpoint = load_json(regular_bytes(local, 'reboot-checkpoint.json'))
+    owner = load_json(regular_bytes(local, 'owner.json'))
+    before = Identity(**manifest['before'])
+    operation = manifest['operation']
+    if (checkpoint['manifest_sha256'] != manifest_sha or
+            owner != owner_record(before, owner['token'], operation)):
+        raise ValueError('The FreeBSD shutdown checkpoint differs from its original owner')
+    ssh = SSH(host)
+    current = identify(ssh)
+    if not same_machine(before, current):
+        raise ValueError('The assigned FreeBSD guest differs from the original reboot target')
+    guard = HostLock(ssh, before, owner['token'], operation)
+    case_id = manifest.get('case', 'F06')
+    verified_path = local / 'verified.json'
+    if verified_path.exists():
+        result = load_json(regular_bytes(local, verified_path.name))
+        if (result['operation'] != operation or result['boot']['after'] != current.record()
+                or result['status'] != 'PASS' or result['cleanup'] != 'clean'):
+            raise ValueError('The completed FreeBSD readback differs from the original verified boot')
+        return complete_shutdown(local, guard, owner, result)
+    if (local / 'readback-started.json').exists():
+        raise ValueError('FreeBSD readback already started. Keep its evidence and reconcile the original fixture.')
+    if guard.inspect() != owner:
+        raise ValueError('The FreeBSD shutdown lock no longer belongs to the original run')
+    archive = local / 'tools.zip'
+    if hashlib.sha256(regular_bytes(local, archive.name)).hexdigest() != manifest['tools_sha256']:
+        raise ValueError('The original FreeBSD shutdown tool archive changed')
+    work = Path(host.resolved_roots(before.home)['work_root']) / 'freebsd-shutdown' / operation
+    native = NativeShutdown(ssh, before, local, work, guard, owner, Path(manifest['mountpoint']),
+                            manifest['cli_sha256'], case_id=case_id)
+    native.use_archive(archive)
+    secret = regular_bytes(local, 'credential')
+    if not 0 < len(secret) <= 64:
+        raise ValueError('The original private FreeBSD shutdown credential is unavailable')
+    boot = reboot_and_observe(native, host, checkpoint['native_probe'], launch=False)
+    atomic_json(local / 'readback-started.json', boot)
+    result = {'schema': 1, 'case': case_id, 'operation': operation, 'status': 'PASS', 'lock_retained': True}
+    if case_id == 'V10':
+        result['key'] = V10_KEY
+    result.update(verify_shutdown(native, secret, checkpoint['ready'], checkpoint['append'], boot))
+    atomic_json(verified_path, result)
+    return complete_shutdown(local, guard, owner, result)
 
 
 def run_shutdown(site, target, candidate, product_commit, shutdown_reserve, *, case_id='F06'):
@@ -173,6 +278,11 @@ def run_shutdown(site, target, candidate, product_commit, shutdown_reserve, *, c
     operation = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8]
     local = private_directory(site.output_root / 'freebsd-shutdown' / operation)
     print('freebsd_shutdown=' + str(local), flush=True)
+    with collection_lock(local):
+        return _run_shutdown(site, host, target, candidate, product_commit, shutdown_reserve, case_id, operation, local)
+
+
+def _run_shutdown(site, host, target, candidate, product_commit, shutdown_reserve, case_id, operation, local):
     result = {'schema': 1, 'case': case_id, 'operation': operation, 'status': 'BLOCKED',
               'cleanup': 'not-started', 'lock_retained': False}
     if case_id == 'V10':
@@ -212,40 +322,31 @@ def run_shutdown(site, target, candidate, product_commit, shutdown_reserve, *, c
             raise ValueError('The documented FreeBSD watchdog cannot cover the required shutdown reserve')
         original_probe = capture(ssh, host, before)
 
-        def reboot():
-            try:
-                state = launch_locked_reboot(ssh, host, before, guard, owner, original_probe, str(work / 'reboot'))
-            except RemoteError as error:
-                # The guest can close SSH before the coordinator receives the launch result.
-                state = {'status': 'unobserved', 'error': str(error)}
-            atomic_json(local / 'reboot-request.json', state)
-            if state['status'] == 'terminal' and state['exit'] != 0:
-                raise ValueError('FreeBSD refused the normal reboot request')
-            verified = observe_new_boot(ssh, before, before.release, guard, owner, timeout=300)
-            atomic_json(local / 'boot.json', verified)
-            if verified['status'] != 'verified':
-                raise ValueError(verified['reason'])
+        def reboot(ready, appended):
+            atomic_json(local / 'reboot-checkpoint.json', {'manifest_sha256': sha256_file(local / 'manifest.json'),
+                        'native_probe': original_probe, 'ready': ready, 'append': appended})
+            verified = reboot_and_observe(native, host, original_probe, launch=True)
+            atomic_json(local / 'readback-started.json', verified)
             return verified
 
         secret = secrets.token_urlsafe(32).encode('ascii')
         atomic_bytes(local / 'credential', secret)
         started = True
         result.update(exercise(native, reboot, secret, shutdown_reserve))
-        (local / 'credential').unlink()
         result['status'] = 'PASS'
+        atomic_json(local / 'verified.json', result)
+        return complete_shutdown(local, guard, owner, result)
     except (OSError, ValueError, TypeError, KeyError, RuntimeError) as error:
         result['reason'] = str(error)
         if started:
             result.update(status='FAIL', cleanup='retained')
-    if guard is not None and (not started or result['cleanup'] == 'clean'):
+    if guard is not None and not started:
         try:
             observed = guard.inspect()
             if observed == owner:
                 guard.release()
                 if guard.inspect() == owner:
                     raise ValueError('The original FreeBSD shutdown lock is still active')
-            elif started:
-                raise ValueError('The original FreeBSD shutdown lock owner changed')
             result['lock_retained'] = False
         except (OSError, ValueError, RuntimeError) as error:
             result.update(status='FAIL', cleanup='retained', lock_release_error=str(error))
