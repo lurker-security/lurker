@@ -18,7 +18,11 @@ def mutate_rpm(data):
         if not isinstance(data[name], str) or re.fullmatch('[a-f0-9]{32}', data[name]) is None:
             raise ValueError('invalid native RPM transaction or attempt identity')
     owner, transaction, action, attempt = data['lock'], data['transaction'], data['action'], data['attempt']
-    guard_owner(owner)
+
+    def check_owner():
+        guard_owner(owner, allow_confirmed_reboot=action != 'install')
+
+    check_owner()
     root = root_path('/var/db/lurker-lab/rpm-transactions/' + transaction, True)
     with os.fdopen(os.open(root_path(root/'guard'), os.O_RDWR | os.O_NOFOLLOW), 'a+b') as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -44,7 +48,7 @@ def mutate_rpm(data):
         expected_registration = 'lurker\t' + candidate['version'] + '\t1\t' + candidate['architecture'] + '\n'
 
         def snapshot(journal, label):
-            guard_owner(owner)
+            check_owner()
             query = native_query(journal, label + '-registration', [*base, '-q', '--qf', '%{NAME}\\t%{VERSION}\\t%{RELEASE}\\t%{ARCH}\\n', 'lurker'], timeout=30, limit=1024**2)
             registered = {'exit': query['exit'], 'stdout': Path(query['stdout']['path']).read_text(),
                           'stderr': Path(query['stderr']['path']).read_text()}
@@ -126,12 +130,12 @@ def mutate_rpm(data):
         elif action in {'install', 'reinstall'}:
             inspect_rpm(package, candidate['sha256'], candidate['files'], candidate['version'], candidate['architecture'],
                         candidate['distribution'], candidate['glibc_floor'], action_root/'package-audit')
-            guard_owner(owner)
+            check_owner()
             test = native_query(action_root, 'install-test', [*base, '--install', '--test', '--nosignature', '--noscripts', '--notriggers', str(package)], timeout=120, limit=1024**2)
             code = test['exit']
             native_log = Path(test['stdout']['path']).read_text() + Path(test['stderr']['path']).read_text()
             if code == 0:
-                guard_owner(owner)
+                check_owner()
                 installed = native_query(action_root, 'install', [*base, '--install', '--nosignature', '--noscripts', '--notriggers', str(package)], timeout=3600, limit=1024**2)
                 code = installed['exit']
                 native_log += Path(installed['stdout']['path']).read_text() + Path(installed['stderr']['path']).read_text()
@@ -142,7 +146,7 @@ def mutate_rpm(data):
                 raise ValueError('successful native RPM installation did not publish its admitted payload')
         else:
             if before['installed']:
-                guard_owner(owner)
+                check_owner()
                 removed = native_query(action_root, 'erase', [*base, '--erase', '--noscripts', '--notriggers', 'lurker'], timeout=3600, limit=1024**2)
                 code = removed['exit']
                 native_log = Path(removed['stdout']['path']).read_text() + Path(removed['stderr']['path']).read_text()
@@ -151,7 +155,7 @@ def mutate_rpm(data):
                 next_stage = 'removed' if action == 'remove' else 'restored'
             elif code == 0:
                 raise ValueError('successful native RPM removal did not restore namespace absence')
-        guard_owner(owner)
+        check_owner()
         verify_stage(next_stage, after)
         result = {'schema': 1, 'transaction': transaction, 'action': action, 'attempt': attempt, 'exit': code, 'stage': next_stage,
                   'sha256': candidate['sha256'], 'path': '/usr/lib/lurker/bin/lurker', 'files': after['files'],
