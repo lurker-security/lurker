@@ -77,7 +77,17 @@ class NetBSDStoragePayloadTests(unittest.TestCase):
         self.chain['ffs'].update(filesystem='ufs1', superblock_offset=8192)
         self.check_worker(False, ffs1=True)
 
-    def check_worker(self, configured_close, *, ffs1=False):
+    def test_reboot_worker_observes_current_boot_with_original_lock(self):
+        self.manifest['profile'] = 'installed-netbsd-reboot-v1'
+        self.chain['boot'] = '124'
+        path = self.directory / 'manifest.json'
+        path.write_text(json.dumps(self.manifest))
+        with (patch("platform.system", return_value="NetBSD"),
+              patch.object(worker, "netbsd_boot_identity", return_value='124')):
+            self.assertEqual(worker.storage_payload_manifest(path), self.manifest)
+        self.check_worker(False, allow_reboot=True)
+
+    def check_worker(self, configured_close, *, ffs1=False, allow_reboot=False):
         packets = []
 
         def query(journal, label, argv, **options):
@@ -103,6 +113,6 @@ class NetBSDStoragePayloadTests(unittest.TestCase):
                     "transaction": self.transaction, "expected_mount": self.mount}
         if ffs1:
             expected['filesystem'] = 'ufs1'
-        source.assert_called_once_with(configured_close=configured_close, ffs1=ffs1)
+        source.assert_called_once_with(configured_close=configured_close, ffs1=ffs1, allow_reboot=allow_reboot)
         self.assertEqual(packets, [expected, expected])
         self.assertEqual(result["status"], "PASS")
