@@ -159,6 +159,8 @@ Stock NetBSD CryFS pilot `pilot-20261212T032323Z-55ab35da` used suite `6c0e598c`
 
 Stock OpenBSD CRYPTO pilot `pilot-20261212T032931Z-a2abfa11` used product `60a38e99`, suite `7ea0f6af`, and the saved TGZ from `pilot-20261211T224021Z-a99c8e89`. Setup passed. The saved package recorded different hashes for `/usr/lib/libc.so.104.0` and `/usr/libexec/ld.so`. The suite blocked before it installed the package, started the vault case, or requested reboot. The lab verified package absence and released the original lock. Offline replay verified the blocked report. The case needs a verified package with a native runtime inventory that matches the host.
 
+Stock DragonFly BSD pilot `pilot-20261212T034216Z-e3142618` passed [LUKS1 V10 on UFS1](ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round). It used product `223bfa40`, suite `760ee760`, and the saved PKG from `pilot-20261211T112013Z-9c631782`. It ran zero Lurker builds. The worker verified the old and new boots of the same kernel, loaded the stock device mapper on the new boot, and matched all five hashes in the original vault. It removed the fixture, restored the package state, and released the lock. Offline replay verified the report.
+
 Stock Debian pilot `pilot-20261211T193022Z-886ec302` used the same DEB with suite `32dfbbbb` and zero builds. It passed 52 cases. Nine cases blocked because the assigned host lacked writable UFS1. Three cases failed. Cryptomator R03 could not open SQLite after the worker crash. Two VeraCrypt device cases stopped during create with an invalid private creator library manifest. The worker restored package absence and released the host lock.
 
 The following pilots passed B01–B06, S01, and E01. Use each round's package and cleanup records for the full evidence.
@@ -692,7 +694,7 @@ Standing Mac storage pilot `pilot-20261211T020356Z-830993fc` verified that an un
 
 The local run used a fixed checkout of `b7705253`. It ran 2,950 suite checks and 272 environment checks. It skipped 182 checks and reported zero failures. The later NetBSD HAMMER2 wedge change passed 159 focused checks. The combined selection check passed at `e718c5cc`.
 
-The fixed checkout of `e527e2a3` ran 3,129 suite checks in eight groups. It skipped 179 checks and reported zero failures. The environment tool ran 280 local checks and skipped four. It reported zero failures.
+The fixed checkout of `760ee760` ran 3,131 suite checks in eight groups. It skipped 179 checks and reported zero failures. The environment tool ran 280 local checks and skipped four. It reported zero failures.
 
 1. Complete the [qualification catalog](PLAN.md) before SSH dispatch. Expand the required case keys and dependencies. Check ten filesystem cells on each host. Show writable, reader-only, and out-of-scope combinations. Distinguish FAT32 exchange and optional hardware results.
 2. Run the mapped [T01–T19 controls](CONTROL_TESTS.md) against the qualification revision. Verify alternate inventory, SSH interruption, duplicate launch, late or missing results, damaged evidence, timeouts, capacity checks, cleanup, and report counts. Verify unattended execution without a model or agent.
