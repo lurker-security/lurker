@@ -40,6 +40,7 @@ SELECTION_HOSTS = {
     "distribution": DISTRIBUTION_CASES.keys(),
     "openbsd": {"openbsd"},
     "openbsd-device-storage": {"openbsd"},
+    "openbsd-reboot": {"openbsd"},
     "openbsd-softraid-metadata": {"openbsd"},
     "netbsd": {"netbsd"},
     "netbsd-wedge": {"netbsd"},

@@ -69,7 +69,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                      "helper-storage", "sqlite-profile", "openbsd-preferences", "bsd-veracrypt-keyfile",
                                      "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "openbsd-softraid-metadata",
                                      "openbsd-raid1c-metadata", "openbsd-raid1c-refusal", "openbsd-crypto-device", "openbsd-raid1c-device",
-                                     "storage-option-refusal"})
+                                     "openbsd-storage-reboot", "storage-option-refusal"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
                          (bsd_base - {"desktop-smoke", "desktop-mismatch", "desktop-storage", "bsd-file-destination-refusal", "guest-reboot-policy"}) | {"macos-desktop-smoke", "macos-native-image", "macos-image-storage", "macos-native-reopen",

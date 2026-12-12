@@ -56,6 +56,7 @@ from .native_report import publish_host_report
 from .netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
 from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
 from .netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
+from .openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
 from .openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE
 from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
@@ -213,7 +214,7 @@ def native_identity(host):
 
 def required_tools(recipe):
     operation = recipe["operation"]
-    if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT}:
+    if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT}:
         return {"python", "cc"}
     if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:
         return {"python"}

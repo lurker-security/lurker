@@ -73,7 +73,7 @@ from .linux_userspace_file import OPERATION as USERSPACE_VERACRYPT_FILE, linux_u
 from .linux_userspace_veracrypt import OPERATION as USERSPACE_VERACRYPT_REFUSAL, linux_userspace_veracrypt_case
 from .freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
 from .freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, freebsd_reboot_case
-from .linux_reboot_case import linux_reboot_case, netbsd_reboot_case
+from .linux_reboot_case import linux_reboot_case, netbsd_reboot_case, openbsd_reboot_case
 from .linux_reboot_recipe import OPERATION as LINUX_REBOOT
 from .dragonfly_preferences import OPERATION as DRAGONFLY_PREFERENCES, dragonfly_preferences_case
 from .dragonfly_folder_lifecycle import OPERATION as DRAGONFLY_FOLDER_LIFECYCLE, dragonfly_folder_lifecycle_case
@@ -88,6 +88,7 @@ from .netbsd_cgd_metadata_case import netbsd_cgd_metadata_case
 from .netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
 from .netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT, netbsd_directory_reboot_case
 from .netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
+from .openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
 from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION, netbsd_partition_case
 from .netbsd_smoke import cli_smoke as netbsd_cli_smoke
 from .openbsd_install import cycle_openbsd, install_openbsd
@@ -177,7 +178,7 @@ def supported_operations(host_id):
     if host_id == "openbsd":
         result.update({"cli-storage", "helper-storage", "desktop-mismatch", "sqlite-profile", OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT,
                        OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA, OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL,
-                       OPENBSD_CRYPTO_DEVICE, OPENBSD_RAID1C_DEVICE})
+                       OPENBSD_CRYPTO_DEVICE, OPENBSD_RAID1C_DEVICE, OPENBSD_REBOOT})
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
                        "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
@@ -212,6 +213,8 @@ def execute_case(case, context):
         return netbsd_reboot_case(case, context)
     if operation == NETBSD_DIRECTORY_REBOOT:
         return netbsd_directory_reboot_case(case, context)
+    if operation == OPENBSD_REBOOT:
+        return openbsd_reboot_case(case, context)
     if operation == LINUX_DIRECTORY_REBOOT:
         return linux_directory_reboot_case(case, context)
     if operation == DRAGONFLY_GO_ABI:

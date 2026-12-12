@@ -1369,6 +1369,19 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(steps.index('open-fixture-ready-for-reboot'), steps.index('normal-reboot-confirmed'))
             self.assertLess(steps.index('reboot-installed-artifact-match'), steps.index(verify))
 
+    def test_openbsd_candidate_reboot_selects_the_default_crypto_file_without_build_steps(self):
+        from lurker_lab.suites.candidate_catalog import candidate_catalog
+
+        catalog, rows = candidate_catalog(
+            ['openbsd'], '1' * 64, self.registered, suites=['openbsd-reboot'], cases=['V10'], reboot_hosts={'openbsd'})
+        [row] = rows
+        self.assertEqual(row['key'], 'openbsd/V10/softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default')
+        self.assertEqual(row['requires'], [])
+        self.assertEqual(catalog['recipes'][row['recipe_sha256']]['operation'], 'openbsd-storage-reboot')
+        steps = row['assertions']
+        self.assertLess(steps.index('reboot-installed-artifact-match'), steps.index('open-verify-exit'))
+        self.assertLess(steps.index('open-verify-source-chain-match'), steps.index('payload-verify-verify-second-txt'))
+
     def test_luks1_development_selection_contains_distinct_lifecycle_and_refusal_cases(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-luks1')
         selected = {row['key']: row for row in rows if row['id'].startswith('V')}

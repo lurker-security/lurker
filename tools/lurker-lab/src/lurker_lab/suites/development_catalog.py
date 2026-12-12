@@ -25,6 +25,7 @@ from .freebsd_reboot_case import freebsd_reboot_recipe
 from .linux_reboot_recipe import BACKENDS as LINUX_REBOOT_BACKENDS, linux_reboot_recipe
 from .netbsd_directory_reboot import netbsd_directory_reboot_recipe
 from .netbsd_reboot_recipe import netbsd_reboot_recipe
+from .openbsd_reboot_recipe import openbsd_reboot_recipe
 from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe, freebsd_worker_loss_recipe)
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
@@ -133,7 +134,8 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "policy", "regression", "implemented", "linux-reboot",
                       "freebsd-profile", "freebsd-device-storage", "freebsd-reboot", "linux-keyslots", "linux-cross-mode", "linux-force",
                       "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
-                      "distribution", "openbsd", "openbsd-device-storage", "netbsd", "netbsd-wedge", "netbsd-reboot", "dragonfly-abi", "dragonfly-platform", "dragonfly-device",
+                      "distribution", "openbsd", "openbsd-device-storage", "openbsd-reboot", "netbsd", "netbsd-wedge",
+                      "netbsd-reboot", "dragonfly-abi", "dragonfly-platform", "dragonfly-device",
                       "macos-images", "macos-reopen", "macos-platform", "macos-storage",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
                       "linux-veracrypt-metadata", "linux-userspace-veracrypt", "directory-metadata", "storage-options", "bsd-file-refusals",
@@ -149,6 +151,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile", "freebsd-reboot-pilot": "freebsd-reboot",
                   "freebsd-device-storage-pilot": "freebsd-device-storage",
                   "openbsd-device-storage-pilot": "openbsd-device-storage",
+                  "openbsd-reboot-pilot": "openbsd-reboot",
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution", "openbsd-pilot": "openbsd",
                   "cross-mode-pilot": "linux-cross-mode", "force-pilot": "linux-force", "ufs2-namespace-pilot": "linux-ufs2-namespace",
                   "tagged-mount-pilot": "linux-tagged-mount", "wayland-pilot": "linux-wayland", "netbsd-pilot": "netbsd",
@@ -238,7 +241,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("Wayland development selection requires Linux hosts")
     if suite == "distribution" and not set(hosts) <= DISTRIBUTION_CASES.keys():
         raise ValueError("distribution development requires an implemented native distribution case for every selected host")
-    if suite in {"openbsd", "openbsd-device-storage"} and set(hosts) != {"openbsd"}:
+    if suite in {"openbsd", "openbsd-device-storage", "openbsd-reboot"} and set(hosts) != {"openbsd"}:
         raise ValueError("OpenBSD development selection requires the OpenBSD host")
     if suite in {"netbsd", "netbsd-wedge", "netbsd-reboot"} and set(hosts) != {"netbsd"}:
         raise ValueError("NetBSD development selection requires the NetBSD host")
@@ -267,6 +270,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_directory_reboot_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite == 'netbsd-reboot':
             additions.extend((netbsd_reboot_recipe(), netbsd_directory_reboot_recipe()))
+        if suite == 'openbsd-reboot':
+            additions.append(openbsd_reboot_recipe())
         if suite == "dragonfly-abi":
             additions.append(dragonfly_abi_recipe(lockfile_sha256))
         if suite == "regression":

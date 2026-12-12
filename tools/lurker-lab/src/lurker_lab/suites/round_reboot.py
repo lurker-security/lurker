@@ -22,6 +22,9 @@ from .qualification_scope import reboot_scope_keys
 from .schema import timestamp
 
 
+WORKER_REBOOT_HOSTS = LINUX | {'netbsd', 'openbsd'}
+
+
 def reboot_stage_name(key):
     return 'reboot-' + hashlib.sha256(key.encode()).hexdigest()
 
@@ -29,7 +32,7 @@ def reboot_stage_name(key):
 def execute_worker_reboot(transport, host, request, job, checkpoint, local):
     original = Identity(**request['identity'])
     before = Identity(**checkpoint['before'])
-    if before.system not in {'Linux', 'NetBSD'} or not same_machine(original, before) or before.release != original.release:
+    if before.system not in {'Linux', 'NetBSD', 'OpenBSD'} or not same_machine(original, before) or before.release != original.release:
         raise ValueError('Reboot checkpoint differs from its assigned host and kernel')
     lock = HostLock(transport, original, request['token'], request['round'])
     owner = owner_record(original, request['token'], request['round'])
@@ -125,7 +128,7 @@ def run_reboot_case(root, transport, host, request, job, checkpoint):
     result_path = local / 'result.json'
     if result_path.exists():
         return read_json(result_path)
-    if host.id in LINUX or host.id == 'netbsd':
+    if host.id in WORKER_REBOOT_HOSTS:
         result = execute_worker_reboot(transport, host, request, job, checkpoint, local)
         atomic_json(result_path, result)
         return result
@@ -154,7 +157,7 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
     key = terminal['case_key']
     per_case = terminal.get('checkpoint_schema') == 2
     supported = ()
-    if per_case and (host.id in LINUX or host.id == 'netbsd'):
+    if per_case and host.id in WORKER_REBOOT_HOSTS:
         supported = reboot_scope_keys(host.id)
     elif host.id == 'freebsd':
         supported = REBOOT_KEYS.values()
