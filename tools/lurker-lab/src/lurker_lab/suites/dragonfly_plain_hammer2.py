@@ -23,7 +23,8 @@ from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from .native_probe import NativeProbeTimeout, native_query
-from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
+from .pkg_guard import (boot_fields, boot_matches, confirmed_dragonfly_handoff, dragonfly_boot_identity, guard_owner,
+                        root_directory, root_path)
 
 
 DRAGONFLY_PLAIN_HAMMER2_BASE = '/var/db/lurker-lab/dfly-h2'
@@ -40,7 +41,20 @@ def dragonfly_data_fsid(format_output):
     return identifiers[0]
 
 
-def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
+def same_reopened_hammer2(previous, current):
+    old, new = previous['backing'], current['backing']
+    # Native device numbers can change during boot. The vnode binding, image
+    # identity, PFS identifiers, directory inodes and permission bits must match.
+    expected = previous | {
+        'boot': current['boot'],
+        'backing': old | {'vnode': old['vnode'] | {'rdev': new['vnode']['rdev']},
+                          'root': old['root'] | {'device': new['root']['device']}},
+        'directory': previous['directory'] | {'device': new['root']['device']},
+    }
+    return current == expected
+
+
+def dragonfly_plain_backing_operation(request, *, filesystem='hammer2', allow_reboot=False):
     import fcntl
     import os
     from pathlib import Path
@@ -49,13 +63,19 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
     import struct
     import tempfile
 
-    if (filesystem not in DRAGONFLY_PLAIN_BACKINGS or platform.system() != 'DragonFly' or platform.machine() != 'x86_64'
+    actions = {'prepare', 'observe', 'retire'}
+    if allow_reboot:
+        actions.add('reopen')
+    if (filesystem not in DRAGONFLY_PLAIN_BACKINGS or (allow_reboot and filesystem != 'hammer2')
+            or platform.system() != 'DragonFly' or platform.machine() != 'x86_64'
             or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
-            or request['action'] not in ('prepare', 'observe', 'retire')):
+            or request['action'] not in actions):
         raise ValueError('DragonFly plain backing requires its fixed fixture action and filesystem')
-    owner = guard_owner(request['lock'])
+    guard_options = {'allow_confirmed_reboot': True} if allow_reboot else {}
+    owner = guard_owner(request['lock'], **guard_options)
+    boot = dragonfly_boot_identity() if allow_reboot else None
     transaction, action = request['transaction'], request['action']
     base = Path(DRAGONFLY_PLAIN_HAMMER2_BASE) / transaction
     hammer2 = filesystem == 'hammer2'
@@ -135,6 +155,11 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
                 if fsid != root_path(journal / 'data-id', single=True).read_text():
                     raise ValueError('DragonFly HAMMER2 DATA differs from its formatted identity')
                 superblock = {'filesystem': filesystem, 'pfs_fsid': fsid.strip()}
+                if allow_reboot:
+                    cluster = native(['/sbin/hammer2', '-s', str(backing), 'pfs-clid', 'DATA']).strip()
+                    if re.fullmatch(HAMMER2_UUID, cluster) is None or not int(cluster.replace('-', ''), 16):
+                        raise ValueError('DragonFly HAMMER2 DATA cluster identity is invalid')
+                    superblock['cluster_uuid'] = cluster
             elif fuse:
                 verify_dragonfly_plain_fuse_label(label)
                 superblock = dragonfly_fuse_volume_identity(Path(device), filesystem, image_bytes)
@@ -189,6 +214,8 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
                 raise ValueError('DragonFly backing image has the wrong native extent or mode')
             claim = {'lock': owner, 'transaction': transaction, 'image': str(image), 'source': source, 'unit': unit,
                      'mountpoint': str(backing), 'underlay': mount_root_metadata(backing.lstat())}
+            if allow_reboot:
+                claim['reboot'] = True
             if fuse:
                 claim['filesystem'] = filesystem
                 claim['superblock'] = dragonfly_fuse_volume_identity(image, filesystem, image_bytes)
@@ -216,12 +243,53 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
             unit = claim['unit']
             if (claim['lock'] != owner or claim['transaction'] != transaction or claim['image'] != str(image)
                     or claim['mountpoint'] != str(backing) or claim.get('filesystem', 'hammer2') != filesystem
+                    or claim.get('reboot', False) is not allow_reboot
                     or re.fullmatch(r'vn(?:0|[1-9][0-9]{0,7})', unit) is None
                     or retired_path.exists()):
                 raise ValueError('DragonFly plain fixture differs from its original transaction')
             device = '/dev/' + unit
         current = mount()
         started = load_json(root_path(ready_path, single=True).read_bytes()) if ready_path.exists() else None
+
+        def released():
+            units = nodes()
+            if not idle(unit) or mount() is not None:
+                raise ValueError('DragonFly original image or mount is still in use')
+            for name in units:
+                _, _, packet = read_dragonfly_vnode('/dev/' + name)
+                _, tag, dev, ino = struct.unpack('@i1024s4xI4xQ', packet)
+                if tag[0] and (dev, ino) == (claim['source']['device'], claim['source']['inode']):
+                    raise ValueError('DragonFly vnode still references the original image')
+            return units
+
+        def observe_release():
+            checked = released()
+            paths = [str(journal), str(backing), str(image), str(payload)]
+            if fuse:
+                paths.append(str(label))
+            references = active_references(paths, query)
+            if references['processes'] or released() != checked or storage_source_record(image.lstat()) != claim['source']:
+                raise ValueError('DragonFly process or storage references remain after the fixture release')
+            return {'kernel_vnodes': 0, 'process_references': 0, 'vnode_units_examined': checked,
+                    'observed_processes': references['observed_processes']}
+
+        if allow_reboot and action != 'prepare':
+            if action != 'reopen' and (started is None or started['boot'] != boot):
+                raise ValueError('DragonFly backing requires its original fixture after reboot')
+            if action == 'reopen':
+                marker = root_path('/var/db/lurker-lab/active/reboot-handoff/from', single=True)
+                intent = journal / 'reopen.intent.json'
+                if (started is None or started['boot'] == boot or started['boot'] != marker.read_text().strip()
+                        or current is not None or os.path.lexists(intent)
+                        or mount_root_metadata(backing.lstat()) != claim['underlay'] or any(backing.iterdir())
+                        or started['payload'] != {'path': str(payload), **mount_root_metadata(payload.lstat())}):
+                    raise ValueError('DragonFly reboot does not identify the original released backing')
+                previous_release = observe_release()
+                save_record(intent, {'from': started['boot'], 'boot': boot})
+                native(['/usr/sbin/vnconfig', '-c', unit, str(image)])
+                binding()
+                native(['/sbin/mount', '-t', mount_type, device + suffix, str(backing)])
+                current = mount()
         if action == 'retire':
             payload_exists = os.path.lexists(payload)
             if payload_exists:
@@ -239,24 +307,7 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
                 binding()
                 native(['/usr/sbin/vnconfig', '-u', unit])
 
-            def released():
-                units = nodes()
-                if not idle(unit) or mount() is not None:
-                    raise ValueError('DragonFly original image or mount is still in use')
-                for name in units:
-                    _, _, packet = read_dragonfly_vnode('/dev/' + name)
-                    _, tag, dev, ino = struct.unpack('@i1024s4xI4xQ', packet)
-                    if tag[0] and (dev, ino) == (claim['source']['device'], claim['source']['inode']):
-                        raise ValueError('DragonFly vnode still references the original image')
-                return units
-
-            checked = released()
-            paths = [str(journal), str(backing), str(image), str(payload)]
-            if fuse:
-                paths.append(str(label))
-            references = active_references(paths, query)
-            if references['processes'] or released() != checked or storage_source_record(image.lstat()) != claim['source']:
-                raise ValueError('DragonFly process or storage references remain after the fixture release')
+            release = observe_release()
             if payload_exists:
                 point = payload / 'mount'
                 if os.path.lexists(point):
@@ -267,8 +318,6 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
                 label.unlink()
             image.unlink()
             backing.rmdir()
-            release = {'kernel_vnodes': 0, 'process_references': 0, 'vnode_units_examined': checked,
-                       'observed_processes': references['observed_processes']}
             result = {'schema': 1, 'transaction': transaction, 'status': 'retired', 'release': release}
             save_record(retired_path, result)
         else:
@@ -286,37 +335,45 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
                 raise ValueError('DragonFly preferences paths have a different login owner or backing')
             result = {'schema': 1, 'transaction': transaction, 'status': 'ready', 'backing': observed,
                       'directory': {'path': str(directory), **data}, 'payload': {'path': str(payload), **plain}}
+            if allow_reboot:
+                result['boot'] = boot
             if action == 'prepare':
                 save_record(ready_path, result)
+            elif action == 'reopen':
+                if not same_reopened_hammer2(started, result):
+                    raise ValueError('DragonFly remounted a different HAMMER2 backing')
+                save_record(ready_path, result)
+                result |= {'previous_release': previous_release}
             elif result != started:
                 raise ValueError('DragonFly plain fixture differs from its original mounted identity')
-        guard_owner(owner)
+        guard_owner(owner, **guard_options)
         return result
     finally:
         os.close(descriptor)
 
 
-def administrator_dragonfly_plain_backing_source(filesystem='hammer2'):
+def administrator_dragonfly_plain_backing_source(filesystem='hammer2', *, allow_reboot=False):
     if filesystem not in DRAGONFLY_PLAIN_BACKINGS:
         raise ValueError('DragonFly plain backing requires an assigned filesystem')
     source = 'import json,re,sys,time\nfrom pathlib import Path\n_probe_children=[]\n'
-    source += f'FILESYSTEM={filesystem!r}\n'
+    source += f'FILESYSTEM={filesystem!r}\nALLOW_REBOOT={allow_reboot!r}\n'
     for name in ('DRAGONFLY_PLAIN_HAMMER2_BASE', 'HAMMER2_IMAGE_BYTES', 'UFS1_IMAGE_BYTES', 'HAMMER2_UUID',
                  'DRAGONFLY_PLAIN_FUSE', 'DRAGONFLY_PLAIN_BACKINGS'):
         source += f'{name}={globals()[name]!r}\n'
-    functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_fields, boot_matches, guard_owner,
+    functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_fields, boot_matches,
+                 confirmed_dragonfly_handoff, dragonfly_boot_identity, guard_owner,
                  save_record, NativeProbeTimeout, native_query, dragonfly_fixture_queries, active_references,
                  parse_mounts, parse_disks, mount_unescape, storage_source_record, mount_root_metadata, open_mount_directory,
                  dragonfly_storage_read, read_dragonfly_vnode, decode_dragonfly_vnode, dragonfly_vnode_identity,
                  dragonfly_data_fsid, dragonfly_ufs1_identity, read_dragonfly_mount, decode_exfat_boot_sector,
                  decode_ext4_superblock, decode_ntfs_boot_sector, dragonfly_fuse_volume_identity, verify_dragonfly_plain_fuse_label,
-                 mount_dragonfly_plain_fuse, dragonfly_plain_backing_operation)
+                 mount_dragonfly_plain_fuse, same_reopened_hammer2, dragonfly_plain_backing_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('DragonFly plain backing request exceeds its bound')
- print(json.dumps(dragonfly_plain_backing_operation(load_json(raw),filesystem=FILESYSTEM),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(dragonfly_plain_backing_operation(load_json(raw),filesystem=FILESYSTEM,allow_reboot=ALLOW_REBOOT),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({'schema':1,'status':'refused','problem':str(error)},sort_keys=True),flush=True)
  raise SystemExit(1)
