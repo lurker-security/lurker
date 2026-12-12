@@ -461,6 +461,7 @@ def execute(request, job, *, resume=None):
         raise ValueError("native integration assets differ from the selected product")
     selected_assets = MACOS_ASSETS if host.id == "macos" else LINUX_ASSETS
     context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
+               "confirmed_boot_history": tuple(boot_ids),
                "assigned_devices": host.devices, "reboot_guest": host.reboot_guest,
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}

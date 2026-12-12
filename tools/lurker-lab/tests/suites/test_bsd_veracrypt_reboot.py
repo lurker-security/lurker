@@ -1,10 +1,38 @@
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 
-from lurker_lab.suites.bsd_veracrypt_reboot import bsd_veracrypt_reboot_recipe, reboot_inventory_matches
+from lurker_lab.suites.bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
+from lurker_lab.suites.bsd_veracrypt_reboot import (
+    bsd_veracrypt_reboot_recipe, confirmed_round_handoff, reboot_inventory_matches,
+)
 from lurker_lab.suites.qualification_scope import reboot_scope_keys
 
 
 class BSDVeraCryptRebootTests(unittest.TestCase):
+    def test_later_file_reboot_accepts_only_the_confirmed_round_boot(self):
+        identity = SimpleNamespace(host_id='openbsd', system='OpenBSD', uid=1401,
+                                   sudo='/usr/local/bin/sudo', machine='machine', boot='second')
+        owner = {'host_id': 'openbsd', 'uid': 1401, 'machine': 'machine', 'boot': 'first'}
+        recipe = bsd_veracrypt_reboot_recipe('openbsd')
+        case = SimpleNamespace(recipe=recipe, planned={'key': recipe['key']},
+                               retained=[], status='PASS', guard=Mock())
+        admission = 'lurker_lab.suites.bsd_veracrypt_keyfile'
+        with (patch(admission + '.platform.system', return_value='OpenBSD'),
+              patch(admission + '.os.getuid', return_value=1401),
+              patch(admission + '.os.geteuid', return_value=1401)):
+            for history in ((), ('second',), ('first', 'third'), ('first', 'first', 'second')):
+                with self.subTest(history=history), self.assertRaises(ValueError):
+                    admit_bsd_veracrypt_case(
+                        case, identity, owner, recipe,
+                        confirmed_handoff=confirmed_round_handoff(owner, identity, history),
+                    )
+            admit_bsd_veracrypt_case(
+                case, identity, owner, recipe,
+                confirmed_handoff=confirmed_round_handoff(owner, identity, ('first', 'second')),
+            )
+        case.guard.assert_called_once_with()
+
     def test_freezes_a_reboot_between_append_and_readback_on_each_bsd(self):
         for host in ('freebsd', 'openbsd', 'dragonflybsd'):
             with self.subTest(host=host):

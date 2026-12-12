@@ -52,10 +52,17 @@ def reboot_inventory_matches(system, before, after):
     return all(before[name] == after[name] for name in ('mounts', 'disks', 'vnodes', 'mapper'))
 
 
+def confirmed_round_handoff(owner, identity, history):
+    """Recognize a host already advanced by a verified reboot in this round."""
+    return (len(history) > 1 and len(history) == len(set(history))
+            and owner.get('boot') == history[0] and identity.boot == history[-1])
+
+
 def bsd_veracrypt_reboot_case(case, context):
     inputs, identity, state, owner = (context[name] for name in ('inputs', 'identity', 'state', 'lock'))
     expected = bsd_veracrypt_reboot_recipe(identity.host_id)
-    admit_bsd_veracrypt_case(case, identity, owner, expected, after_reboot='reboot_result' in context)
+    handoff = confirmed_round_handoff(owner, identity, context.get('confirmed_boot_history', ()))
+    admit_bsd_veracrypt_case(case, identity, owner, expected, confirmed_handoff=handoff)
     after_reboot = begin_storage_reboot_case(case, context)
     try:
         admin = openbsd_python() if identity.system == 'OpenBSD' else administrator_python()
@@ -64,6 +71,7 @@ def bsd_veracrypt_reboot_case(case, context):
             case.check('reboot-installed-artifact-match', False)
         case.block('setup', {'capability': 'native-administrator-python'})
     lifecycle = BSDVeraCryptLifecycle(case, inputs, identity, state, owner, after_reboot=after_reboot)
+    lifecycle.confirmed_handoff = handoff
     lifecycle.admin, lifecycle.package = admin, state
     if after_reboot and identity.system == 'DragonFly':
         result = case.operation('reboot-enable-dragonfly-mapper',

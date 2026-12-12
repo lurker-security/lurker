@@ -233,7 +233,7 @@ def native_veracrypt_filesystem(lifecycle, label, volume, *, filesystem=None):
     if system == 'OpenBSD':
         version = filesystem or 'ufs2'
         request = {'schema': 1, 'lock': lifecycle.owner, 'path': volume['mountpoint'], 'source': volume['source']}
-        reboot_options = {'allow_confirmed_reboot': True} if lifecycle.after_reboot else {}
+        reboot_options = {'allow_confirmed_reboot': True} if lifecycle.confirmed_handoff else {}
         argv = [*lifecycle.sudo, administrator_python(), '-I', '-S', '-B', '-c',
                 administrator_openbsd_veracrypt_source(version, **reboot_options)]
         facts = load_json(lifecycle.native(label, argv, control_input=json_bytes(request)))
