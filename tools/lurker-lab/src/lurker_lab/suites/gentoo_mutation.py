@@ -19,7 +19,11 @@ def mutate_gentoo(data):
         if not isinstance(data[name], str) or re.fullmatch('[a-f0-9]{32}', data[name]) is None:
             raise ValueError('invalid native Gentoo transaction or attempt identity')
     owner, transaction, action, attempt = data['lock'], data['transaction'], data['action'], data['attempt']
-    guard_owner(owner)
+
+    def check_owner():
+        guard_owner(owner, allow_confirmed_reboot=action != 'install')
+
+    check_owner()
     root = root_path('/var/db/lurker-lab/gentoo-transactions/' + transaction, True)
     with os.fdopen(os.open(root_path(root/'guard'), os.O_RDWR | os.O_NOFOLLOW), 'a+b') as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -50,7 +54,7 @@ def mutate_gentoo(data):
         expected_registration = 'app-crypt/lurker-' + candidate['version'] + '\n'
 
         def snapshot(journal, label, admit=False):
-            guard_owner(owner)
+            check_owner()
             if selected_packages() != selected:
                 raise ValueError('Portage selected-package state differs from its initial snapshot')
             query = native_query(journal, label + '-registration', portage_command(root, reference, 'portageq', ['match', '/', 'app-crypt/lurker'], master=master), timeout=30, limit=1024**2)
@@ -145,7 +149,7 @@ def mutate_gentoo(data):
             if reference_inventory(reference) != load_json(root_path(root/'reference.json').read_bytes()):
                 raise ValueError('Gentoo sealed repository changed before native installation')
             for index, atom in enumerate(audit['metadata']['dependencies']):
-                guard_owner(owner)
+                check_owner()
                 dependency = native_query(action_root, 'dependency-' + str(index), portage_command(root, reference, 'portageq', ['has_version', '/', atom], master=master), timeout=30, limit=1024**2)
                 code = dependency['exit']
                 native_log += Path(dependency['stdout']['path']).read_text() + Path(dependency['stderr']['path']).read_text()
@@ -160,7 +164,7 @@ def mutate_gentoo(data):
                 code = test['exit']
                 native_log += Path(test['stdout']['path']).read_text() + Path(test['stderr']['path']).read_text()
                 if code == 0:
-                    guard_owner(owner)
+                    check_owner()
                     installed = native_query(action_root, 'install', portage_command(root, reference, 'emerge', [*flags, atom], master=master), timeout=3600, limit=1024**2)
                     code = installed['exit']
                     native_log += Path(installed['stdout']['path']).read_text() + Path(installed['stderr']['path']).read_text()
@@ -171,7 +175,7 @@ def mutate_gentoo(data):
                 raise ValueError('successful native Gentoo installation did not publish its admitted payload')
         else:
             if before['installed']:
-                guard_owner(owner)
+                check_owner()
                 atom = '=app-crypt/lurker-' + candidate['version'] + '::lurker-local'
                 removed = native_query(action_root, 'erase', portage_command(root, reference, 'emerge', ['--ignore-default-opts', '--ask=n', '--color=n', '--nospinner', '--deselect=n', '--unmerge', atom], master=master), timeout=3600, limit=1024**2)
                 code = removed['exit']
@@ -181,7 +185,7 @@ def mutate_gentoo(data):
                 next_stage = 'removed' if action == 'remove' else 'restored'
             elif code == 0:
                 raise ValueError('successful native Gentoo removal did not restore namespace absence')
-        guard_owner(owner)
+        check_owner()
         verify_stage(next_stage, after)
         result = {'schema': 1, 'transaction': transaction, 'action': action, 'attempt': attempt, 'exit': code, 'stage': next_stage,
                   'sha256': candidate['sha256'], 'path': '/usr/lib/lurker/bin/lurker', 'files': after['files'],
