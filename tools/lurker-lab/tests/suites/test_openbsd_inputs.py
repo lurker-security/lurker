@@ -1,10 +1,12 @@
 from pathlib import Path
+from io import BytesIO
 import platform
+import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
-from lurker_lab.suites.openbsd_inputs import dependency_paths, native_toolchain, observe_inputs
+from lurker_lab.suites.openbsd_inputs import dependency_paths, native_toolchain, observe_inputs, relink_input
 from lurker_lab.suites.openbsd_context import verify_context
 from lurker_lab.suites.native_probe import native_query
 import test_workspace as fixtures
@@ -18,6 +20,28 @@ class OpenbsdInputBoundaryControls(unittest.TestCase):
             observe_inputs(None, None, SimpleNamespace(system='Linux', host_id='openbsd'), {'os': 'OpenBSD'})
         with patch('platform.system', return_value='NetBSD'), self.assertRaises(ValueError):
             native_toolchain()
+
+    def test_relink_input_requires_a_stock_archive_and_native_shared_object(self):
+        original = '/usr/lib/libc.so.104.0'
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / 'libc.a'
+            archive.write_bytes(b'!<arch>\nfixture')
+            image = MagicMock(spec=Path)
+            image.__str__.return_value = original
+            header = b'\x7fELF\x02\x01\x01' + bytes(9) + b'\x03\x00\x3e\x00'
+            image.open.return_value = BytesIO(header)
+            with patch('lurker_lab.suites.openbsd_inputs.root_path', return_value=archive) as protected:
+                self.assertIsNone(relink_input('/usr/local/lib/libc.so.104.0', image, 'amd64'))
+                self.assertIsNone(relink_input('/usr/lib/libm.so.10.1', Path('/usr/lib/libm.so.10.1'), 'amd64'))
+                protected.assert_not_called()
+                self.assertEqual(relink_input(original, image, 'amd64')['path'], str(archive))
+                protected.assert_called_once_with('/usr/share/relink' + original + '.a', single=True)
+                image.open.return_value = BytesIO(header)
+                with self.assertRaisesRegex(ValueError, 'ELF type or architecture'):
+                    relink_input(original, image, 'arm64')
+                archive.write_bytes(b'not an object archive')
+                with self.assertRaisesRegex(ValueError, 'not an object archive'):
+                    relink_input(original, image, 'amd64')
 
 
 @unittest.skipUnless(platform.system() == 'OpenBSD', 'native OpenBSD package ownership and protected OS Perl are required')

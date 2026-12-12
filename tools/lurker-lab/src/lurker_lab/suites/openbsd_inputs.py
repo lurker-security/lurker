@@ -14,6 +14,29 @@ NATIVE_TOOLS = ('/usr/sbin/pkg_create', '/usr/sbin/pkg_info', '/usr/sbin/pkg_add
 PERL_ROOTS = ('/usr/libdata/perl5', '/usr/local/libdata/perl5/site_perl')
 
 
+def relink_input(original, resolved, architecture):
+    """Identify the protected stock input for an OpenBSD boot-relinked shared object."""
+    if (original != str(resolved) or (original != '/usr/libexec/ld.so'
+            and re.fullmatch(r'/usr/lib/lib(?:c|crypto)\.so\.[0-9]+\.[0-9]+', original) is None)):
+        return None
+    try:
+        archive = root_path('/usr/share/relink' + original + '.a', single=True)
+    except FileNotFoundError:
+        return None
+    if not 8 < archive.stat().st_size <= 256 * 1024**2:
+        raise ValueError('OpenBSD relink input exceeds its archive bounds')
+    with archive.open('rb') as stream:
+        if stream.read(8) != b'!<arch>\n':
+            raise ValueError('OpenBSD relink input is not an object archive')
+    with resolved.open('rb') as stream:
+        header = stream.read(20)
+    machine = {'amd64': 62, 'arm64': 183}[architecture]
+    if (len(header) != 20 or header[:7] != b'\x7fELF\x02\x01\x01'
+            or header[16:] != b'\x03\x00' + machine.to_bytes(2, 'little')):
+        raise ValueError('OpenBSD relinked runtime has an unexpected ELF type or architecture: ' + original)
+    return {'path': str(archive), 'sha256': sha256_file(archive)}
+
+
 def native_toolchain():
     if platform.system() != 'OpenBSD':
         raise ValueError('OpenBSD package tool observation requires its native host')
@@ -101,7 +124,7 @@ def observe_inputs(case, inputs, identity, manifest):
     toolchain = native_toolchain()
     database = root_path('/var/db/pkg', True)
     paths, wantlibs = dependency_paths(manifest)
-    dependencies = {}
+    dependencies, relink = {}, {}
     for original, record in sorted(paths.items()):
         record['owner'], record['pkgpath'] = None, None
         if original.startswith('/usr/local/'):
@@ -116,10 +139,15 @@ def observe_inputs(case, inputs, identity, manifest):
                 raise ValueError('OpenBSD native package path has conflicting dependency identities')
             dependencies[pkgpath] = dependency
             record.update(owner=owner, pkgpath=pkgpath)
+        else:
+            archive = relink_input(original, Path(record['path']), identity.arch)
+            if archive is not None:
+                relink[original] = archive
     validate_dependencies(dependencies)
     if native_toolchain() != toolchain:
         raise ValueError('OpenBSD native package toolchain changed during independent input observation')
-    result = {'schema': 1, 'system': 'OpenBSD', 'release': identity.release, 'architecture': identity.arch, 'database': str(database),
-              'dependencies': dict(sorted(dependencies.items())), 'wantlibs': wantlibs, 'paths': paths, 'toolchain': toolchain}
+    result = {'schema': 2, 'system': 'OpenBSD', 'release': identity.release, 'architecture': identity.arch, 'database': str(database),
+              'dependencies': dict(sorted(dependencies.items())), 'wantlibs': wantlibs, 'paths': paths,
+              'toolchain': toolchain, 'relink': relink}
     case.add_evidence('native-openbsd-inputs', result)
     return result

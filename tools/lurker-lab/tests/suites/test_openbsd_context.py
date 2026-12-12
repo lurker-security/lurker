@@ -56,3 +56,32 @@ class OpenbsdContextControls(unittest.TestCase):
                        {'exit': 0, 'stdout': 'other-1.0\n', 'stderr': ''}):
             with self.subTest(result=result), self.assertRaises(ValueError):
                 self.verify(query=lambda argv: result)
+
+    def test_relinked_bytes_require_the_original_protected_input(self):
+        original = '/usr/libexec/ld.so'
+        archive = {'path': '/usr/share/relink/usr/libexec/ld.so.a', 'sha256': '1'*64}
+        native = deepcopy(self.native)
+        native['paths'][original] = {'path': original, 'sha256': '2'*64, 'owner': None, 'pkgpath': None}
+        with self.assertRaisesRegex(ValueError, 'runtime bytes or resolved path changed'):
+            self.verify(native)
+        native.update(schema=2, relink={original: archive})
+        with patch('lurker_lab.suites.openbsd_context.relink_input', return_value=archive) as observe:
+            value = self.verify(native)
+            self.assertTrue(value['valid'])
+            self.assertEqual(value['relinked_runtime'], {original: {'sha256': self.sha, 'input_sha256': archive['sha256']}})
+            observe.assert_called_once_with(original, Path(original), 'amd64')
+        for changed in (None, archive | {'sha256': '3'*64}, archive | {'path': '/other/input.a'}):
+            with (self.subTest(changed=changed), patch('lurker_lab.suites.openbsd_context.relink_input', return_value=changed),
+                  self.assertRaisesRegex(ValueError, 'relink input changed or is unavailable')):
+                self.verify(native)
+        native['paths'][original]['sha256'] = self.sha
+        with (patch('lurker_lab.suites.openbsd_context.relink_input', return_value=None),
+              self.assertRaisesRegex(ValueError, 'relink input changed or is unavailable')):
+            self.verify(native)
+
+    def test_relink_records_cannot_cover_unobserved_paths_or_local_packages(self):
+        archive = {'path': '/usr/share/relink/usr/libexec/ld.so.a', 'sha256': '1'*64}
+        with self.assertRaisesRegex(ValueError, 'relink inputs differ'):
+            self.verify(self.native | {'schema': 2, 'relink': {'/unobserved/libc.so': archive}})
+        with self.assertRaisesRegex(ValueError, 'relink input changed or is unavailable'):
+            self.verify(self.native | {'schema': 2, 'relink': {'/usr/local/bin/sudo': archive}})
