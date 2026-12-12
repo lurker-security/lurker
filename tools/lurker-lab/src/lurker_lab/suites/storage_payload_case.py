@@ -17,7 +17,7 @@ from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
-from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_HAMMER2, FREEBSD_KEYFILE, FREEBSD_UFS1, LINUX_REBOOT, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
+from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_HAMMER2, FREEBSD_KEYFILE, FREEBSD_UFS1, LINUX_REBOOT_PROFILES, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
                                       NETBSD_FFS1, OPENBSD_CONFIGURED_CLOSE, OPENBSD_FFS1, stable_storage_chain)
 
 
@@ -98,14 +98,14 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
     else:
         profile = 'installed-linux-sqlite-v1' if sqlite else 'installed-linux-storage-v1'
         native = {'loop': chain['loop']['loop']}
-        if case.recipe['id'] == 'V10' and phase == 'verify':
-            profile = LINUX_REBOOT
-            owner = fixture.owner | {'boot': fixture.identity.boot}
         format_name = fixture.claim.get('luks_format')
         if format_name == 'luks1':
             profile = 'installed-linux-luks1-v1'
         elif format_name == 'tcrypt':
             profile = LINUX_TCRYPT
+        if fixture.allow_reboot and owner['boot'] != fixture.identity.boot:
+            profile = LINUX_REBOOT_PROFILES[format_name or 'luks2']
+            owner = owner | {'boot': fixture.identity.boot}
         if route is not None:
             if not sqlite:
                 prefix = f'{format_name}-' if format_name in ('luks1', 'tcrypt') else ''

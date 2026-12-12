@@ -25,7 +25,11 @@ FREEBSD_KEYFILE = 'installed-freebsd-keyfile-v1'
 FREEBSD_UFS1 = 'installed-freebsd-ufs1-v1'
 FREEBSD_MD_PROFILES = {f'installed-freebsd-{kind}-v1': kind for kind in FREEBSD_MD_FILESYSTEM_MOUNTS}
 LINUX_TCRYPT = 'installed-linux-tcrypt-v1'
-LINUX_REBOOT = 'installed-linux-reboot-readback-v1'
+LINUX_REBOOT_PROFILES = {
+    'luks2': 'installed-linux-reboot-readback-v1',
+    'luks1': 'installed-linux-luks1-reboot-v1',
+    'tcrypt': 'installed-linux-tcrypt-reboot-v1',
+}
 LINUX_TCRYPT_UFS1 = 'installed-linux-tcrypt-ufs1-v1'
 LINUX_TCRYPT_UFS2 = 'installed-linux-tcrypt-ufs2-v1'
 LINUX_TCRYPT_BLOCK = {f'installed-linux-tcrypt-{kind}-v1': kind for kind in TCRYPT_BLOCK_FILESYSTEMS}
@@ -36,7 +40,8 @@ LINUX_UFS_PROFILES = {LINUX_TCRYPT_UFS1: 'ufs1', LINUX_TCRYPT_UFS2: 'ufs2', 'ins
 def storage_payload_profile(name):
     profiles = {
         'installed-linux-storage-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
-        LINUX_REBOOT: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
+        **{profile: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False)
+           for profile in LINUX_REBOOT_PROFILES.values()},
         'installed-linux-luks1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         LINUX_TCRYPT: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         LINUX_TCRYPT_UFS1: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ufs', False),
@@ -88,6 +93,10 @@ def storage_payload_profile(name):
     if not isinstance(name, str) or name not in profiles:
         raise ValueError('encrypted payload profile is not implemented')
     policy = dict(zip(('system', 'directory', 'sudo', 'filesystem', 'native_control'), profiles[name]))
+    for storage_format, profile in LINUX_REBOOT_PROFILES.items():
+        if name == profile:
+            policy.update(luks_format=storage_format, confirmed_boot=True)
+            return policy
     if name in LINUX_UFS_PROFILES:
         policy['ufs'] = LINUX_UFS_PROFILES[name]
     if name.startswith('installed-linux-luks1-'):

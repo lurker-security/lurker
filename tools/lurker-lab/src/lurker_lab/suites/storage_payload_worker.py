@@ -33,7 +33,7 @@ from .openbsd_guard import administrator_python as openbsd_administrator_python
 from .openbsd_mount import administrator_mount_source
 from .openbsd_storage_fixture import administrator_openbsd_fixture_source
 from .payload_inputs import load_payload_inputs
-from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, LINUX_REBOOT, NETBSD_CONFIGURED_CLOSE, NETBSD_FFS1, OPENBSD_CONFIGURED_CLOSE, SQLITE_PROFILES,
+from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, NETBSD_CONFIGURED_CLOSE, NETBSD_FFS1, OPENBSD_CONFIGURED_CLOSE, SQLITE_PROFILES,
                                       stable_storage_chain, storage_payload_profile)
 from . import native_probe
 
@@ -73,8 +73,8 @@ def storage_payload_manifest(path):
     if sqlite and (value['phase']=='write' and value['expected_profile'] is not None
                    or value['phase']!='write' and not isinstance(value['expected_profile'],dict)):
         raise ValueError('encrypted SQLite phase has a different original database identity')
-    if value['profile'] == LINUX_REBOOT and value['phase'] != 'verify':
-        raise ValueError('the reboot payload profile requires readback of the original vault')
+    if policy.get('confirmed_boot') and value['phase'] == 'namespace':
+        raise ValueError('the reboot payload profile requires a write, append or verification phase')
     request=value['chain_request'];expected=value['expected_chain']
     native_key = {'Linux': 'loop', 'FreeBSD': 'md'}.get(policy['system'], 'transaction')
     fields={'schema','lock','image','expected_image',native_key,'mountpoint','expected_mount'}
@@ -165,7 +165,7 @@ def run_storage_payload(manifest,result):
         python = administrator_python()
         program = administrator_storage_source(allow_ufs='ufs' in policy,native_filesystem=policy.get('native_filesystem'),
                                                luks_format=policy.get('luks_format','luks2'),
-                                               allow_confirmed_reboot=manifest['profile'] == LINUX_REBOOT)
+                                               allow_confirmed_reboot=policy.get('confirmed_boot', False))
     elif system == 'FreeBSD':
         python = freebsd_administrator_python()
         program = administrator_freebsd_storage_source(credential=policy.get('credential', 'passphrase'),
