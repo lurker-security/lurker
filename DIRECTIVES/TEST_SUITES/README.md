@@ -1,5 +1,7 @@
 # Lurker test suites
 
+Open the [HTML test case inventory](TEST_CASES.html) to search procedures by host, inspect each variant’s checks, and find planned cases and separate campaigns.
+
 To test an existing release, pass its verified package manifest to `lurker-test pilot --candidate-manifest`. Use the same package for ordinary vault use, fault and recovery tests, and later retries. Use fresh fixtures for independent cases. Each run gives new case results and does zero Lurker builds. See the [operator procedure](ROUND.md#test-an-existing-candidate) and [native acceptance plan](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse).
 
 For full build qualification, each of the eleven SSH hosts makes one native package from the selected commit and runs its applicable cases against that installation. The coordinator collects verified host results and publishes one HTML report with summary and detail views.
