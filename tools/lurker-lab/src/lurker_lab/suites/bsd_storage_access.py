@@ -107,14 +107,17 @@ def probe_bsd_access(request):
         os.close(descriptor)
 
 
-def probe_bsd_directory_access(request, *, mount_leaf='mount', trusted_parent=False):
+def probe_bsd_directory_access(request, *, mount_leaf='mount', trusted_parent=False, allow_confirmed_reboot=False):
     import os
     import pwd
 
     if (not isinstance(request, dict) or set(request) != {'schema', 'lock', 'parent'}
             or type(request['schema']) is not int or request['schema'] != 1):
         raise ValueError('BSD directory access requires its original traversal request')
-    guard_owner(request['lock'])
+    if allow_confirmed_reboot:
+        guard_owner(request['lock'], allow_confirmed_reboot=True)
+    else:
+        guard_owner(request['lock'])
     owner = request['lock']
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
     descriptor = os.open('.', flags)
@@ -136,23 +139,30 @@ def probe_bsd_directory_access(request, *, mount_leaf='mount', trusted_parent=Fa
         os.close(descriptor)
 
 
-def administrator_bsd_access_source(system, *, directory=False, mount_leaf='mount', trusted_parent=False):
+def administrator_bsd_access_source(system, *, directory=False, mount_leaf='mount', trusted_parent=False,
+                                    allow_confirmed_reboot=False):
     if system not in BASES and (system != 'Darwin' or not directory):
         raise ValueError('BSD access requires an assigned file fixture')
     if mount_leaf not in ('mount', 'mnt') or not directory and mount_leaf != 'mount':
         raise ValueError('BSD access requires its fixed plaintext directory name')
     if trusted_parent and (system != 'FreeBSD' or not directory or mount_leaf != 'mount'):
         raise ValueError('administrator-owned directory access requires the assigned FreeBSD guardian fixture')
+    if allow_confirmed_reboot and (system != 'NetBSD' or not directory or mount_leaf != 'mount'):
+        raise ValueError('Reboot access requires the assigned NetBSD directory fixture')
     if system == 'Darwin':
         authority = (macos_guard.trusted_path, macos_guard.boot_fields, macos_guard.guard_owner)
     else:
         guards = native_guards(system)
         boot = (guards.boot_fields, guards.boot_matches) if system in {'FreeBSD', 'DragonFly'} else (guards.boot_identity,)
+        if allow_confirmed_reboot:
+            boot += (guards.confirmed_netbsd_handoff,)
         authority = (guards.root_path, *boot, guards.guard_owner)
     probe = probe_bsd_directory_access if directory else probe_bsd_access
     arguments = f'load_json(raw), mount_leaf={mount_leaf!r}' if directory else 'load_json(raw)'
     if trusted_parent:
         arguments += ', trusted_parent=True'
+    if allow_confirmed_reboot:
+        arguments += ', allow_confirmed_reboot=True'
     functions = (unique_object, reject_constant, load_json, *authority,
                  mount_root_metadata, drop_control_user, process_groups, bsd_access_record, probe)
     source = ('import json,sys\n' + f'BASE = {BASES.get(system)!r}\nACTIONS = {ACTIONS!r}\nPAYLOAD_DIRECTORY = {PAYLOAD_DIRECTORY!r}\n'

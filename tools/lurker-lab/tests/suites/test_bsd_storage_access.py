@@ -43,6 +43,15 @@ class BSDStorageAccessTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     administrator_bsd_access_source(system, directory=True, mount_leaf='other')
 
+    def test_confirmed_reboot_is_specific_to_the_netbsd_directory_probe(self):
+        source = administrator_bsd_access_source('NetBSD', directory=True, allow_confirmed_reboot=True)
+        compile(source, '<netbsd-reboot-directory-access>', 'exec')
+        self.assertIn('def confirmed_netbsd_handoff', source)
+        self.assertIn("mount_leaf='mount', allow_confirmed_reboot=True", source)
+        for system, directory, leaf in (('NetBSD', False, 'mount'), ('NetBSD', True, 'mnt'), ('FreeBSD', True, 'mount')):
+            with self.subTest(system=system, directory=directory, leaf=leaf), self.assertRaises(ValueError):
+                administrator_bsd_access_source(system, directory=directory, mount_leaf=leaf, allow_confirmed_reboot=True)
+
     def test_directory_access_restores_the_original_parent_when_sharing_the_control_fails(self):
         with tempfile.TemporaryDirectory() as root:
             parent = Path(root).resolve()
