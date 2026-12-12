@@ -101,14 +101,14 @@ def validate_target(host, expected_release, resume):
         raise ValueError("guest reboot requires the exact expected native kernel release")
 
 
-def launch_locked_reboot(transport, host, before, lock, owner, native_probe, job):
-    """Request ordinary shutdown under the original operation's existing lock."""
+def launch_locked_reboot(transport, host, before, lock, owner, native_probe, job, *, launch=True):
+    """Request ordinary shutdown or observe its original native job under the existing lock."""
     require_reboot_assignment(host)
     if (before.host_id != host.id or before.system == "Darwin"
             or owner != owner_record(before, owner["token"], owner["operation"]) or lock.inspect() != owner):
         raise ValueError("the assigned guest no longer holds the original operation lock")
     return observe(transport, job, owner["token"], REBOOT,
-                   [before.sudo, native_probe, owner["token"], json.dumps(owner, sort_keys=True)], launch=True)
+                   [before.sudo, native_probe, owner["token"], json.dumps(owner, sort_keys=True)], launch=launch)
 
 
 def observe_new_boot(transport, before, expected_release, lock, expected_owner, *, timeout):
