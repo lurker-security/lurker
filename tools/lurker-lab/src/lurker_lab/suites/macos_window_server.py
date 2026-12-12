@@ -74,7 +74,7 @@ class MacWindowServer:
         buffer = ct.create_string_buffer(4096)  # PROC_PIDPATHINFO_MAXSIZE
         return os.fsdecode(buffer.value) if self.path(pid, buffer, len(buffer)) > 0 else None
 
-    def visible(self, pid):
+    def visible(self, pid, *, position=False):
         # On-screen windows only. Publish metadata for this child only.
         with self.owned(self.windows(1 | 16, 0)) as windows:
             if not windows:
@@ -95,10 +95,12 @@ class MacWindowServer:
             if not number or not alpha or not bounds:
                 return None
             dimensions = {}
-            for name in ('Width', 'Height'):
+            axes = ('Width', 'Height', 'X', 'Y') if position else ('Width', 'Height')
+            for name in axes:
                 with self.owned(self.string(name)) as key:
                     size = self.numeric(self.value(bounds, key), real=True)
-                if size is None or not math.isfinite(size) or not 100 <= size <= 32768:
+                minimum, maximum = (-65536, 65536) if name in ('X', 'Y') else (100, 32768)
+                if size is None or not math.isfinite(size) or not minimum <= size <= maximum:
                     return None
                 dimensions[name.lower()] = round(size)
             return {'pid': pid, 'window': number, **dimensions}

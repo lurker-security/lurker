@@ -1,0 +1,53 @@
+from contextlib import nullcontext
+import unittest
+from unittest.mock import Mock, call, patch
+
+from lurker_lab.suites.macos_window_input import MacWindowInput
+
+
+class MacWindowInputTests(unittest.TestCase):
+    def setUp(self):
+        self.server = Mock()
+        self.server.owned.side_effect = nullcontext
+        self.child = Mock(pid=123)
+        self.child.poll.return_value = None
+        self.window = {'pid': 123, 'window': 321, 'width': 800, 'height': 600}
+        self.geometry = self.window | {'x': -100, 'y': 300}
+        self.server.visible.return_value = self.geometry
+        self.server.executable.return_value = '/app/lurker-desktop'
+        with patch('lurker_lab.suites.macos_window_input.ct.CDLL'):
+            self.controls = MacWindowInput(self.server, self.child, '/app/lurker-desktop', self.window)
+        self.controls.approved.return_value = True
+
+    def test_click_posts_only_to_the_expected_process_at_the_relative_point(self):
+        self.controls.mouse.side_effect = [10, 11]
+        self.controls.click(300, 400)
+        self.assertEqual(self.controls.post.call_args_list, [call(123, 10), call(123, 11)])
+        self.assertEqual([(args[2].x, args[2].y) for args, _ in self.controls.mouse.call_args_list],
+                         [(200, 700), (200, 700)])
+
+    def test_window_replacement_after_event_creation_prevents_dispatch(self):
+        self.server.visible.side_effect = [self.geometry, self.geometry | {'window': 502}]
+        with self.assertRaisesRegex(ValueError, 'original window'):
+            self.controls.click(0, 0)
+        self.controls.post.assert_not_called()
+
+    def test_missing_approval_or_invalid_bounds_prevents_dispatch(self):
+        self.controls.approved.return_value = False
+        with self.assertRaises(PermissionError):
+            self.controls.click(0, 0)
+        self.controls.approved.return_value = True
+        with self.assertRaisesRegex(ValueError, 'outside'):
+            self.controls.click(self.window['width'], 0)
+        self.server.executable.return_value = '/other/lurker-desktop'
+        with self.assertRaisesRegex(ValueError, 'original window'):
+            self.controls.click(0, 0)
+        self.controls.mouse.assert_not_called()
+        self.controls.post.assert_not_called()
+
+    def test_unicode_input_uses_private_event_data(self):
+        self.controls.key.side_effect = [10, 11]
+        self.controls.text('😀')
+        handle, size, units = self.controls.unicode.call_args.args
+        self.assertEqual((handle, size, list(units)), (10, 2, [0xd83d, 0xde00]))
+        self.assertEqual(self.controls.post.call_args_list, [call(123, 10), call(123, 11)])
