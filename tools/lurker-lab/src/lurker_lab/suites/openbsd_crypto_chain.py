@@ -51,9 +51,11 @@ def openbsd_crypto_exchange_disk(output, source, vnode_identity=vnode_backing_id
     return disks[0]
 
 
-def native_mount_record(expected, lock, query):
+def native_mount_record(expected, lock, query, *, allow_confirmed_reboot=False):
     path = expected["mountpoint"]
-    observation = observe_openbsd_mount({"schema": 1, "lock": lock, "path": path})
+    request = {"schema": 1, "lock": lock, "path": path}
+    guard_options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot else {}
+    observation = observe_openbsd_mount(request, **guard_options)
     names = ("source", "mountpoint", "filesystem", "readonly", "root")
     if (json_bytes({name: observation[name] for name in names}) != json_bytes({name: expected[name] for name in names})
             or expected["mount_id"] != "fsid:" + observation["fsid"]):
@@ -67,7 +69,7 @@ def native_mount_record(expected, lock, query):
     return observation
 
 
-def observe_openbsd_crypto_chain(claim, expected_mount, query):
+def observe_openbsd_crypto_chain(claim, expected_mount, query, *, boot=None):
     """Use the original fixture claim and caller observation. Run only native reads."""
     lock = claim["lock"]
     path = Path(claim["image"])
@@ -122,15 +124,16 @@ def observe_openbsd_crypto_chain(claim, expected_mount, query):
             raise ValueError("OpenBSD filesystem, CRYPTO volume and backing file report inconsistent lengths")
         return {"crypto": crypto, "vnode": vnode, "block_identity": list(node_identity(block)), **native_filesystem}
 
+    reboot = {'allow_confirmed_reboot': True} if boot is not None else {}
     parent = open_mount_directory(str(path.parent))
     try:
         descriptor = os.open(path.name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=parent)
         try:
             if json_bytes(storage_source_record(os.fstat(descriptor))) != json_bytes(source):
                 raise ValueError("OpenBSD file descriptor differs from its original fixture claim")
-            before = native_mount_record(expected_mount, lock, native)
+            before = native_mount_record(expected_mount, lock, native, **reboot)
             chain = storage_chain()
-            if (native_mount_record(expected_mount, lock, native) != before or storage_chain() != chain
+            if (native_mount_record(expected_mount, lock, native, **reboot) != before or storage_chain() != chain
                     or json_bytes(storage_source_record(os.stat(path.name, dir_fd=parent, follow_symlinks=False))) != json_bytes(source)
                     or json_bytes(storage_source_record(path.lstat())) != json_bytes(source)):
                 raise ValueError("OpenBSD source, CRYPTO disk or mount changed during observation")
@@ -138,8 +141,8 @@ def observe_openbsd_crypto_chain(claim, expected_mount, query):
             os.close(descriptor)
     finally:
         os.close(parent)
-    guard_owner(lock)
-    return {"system": "OpenBSD", "boot": lock["boot"], "image": str(path), "source": source,
+    guard_owner(lock, **reboot)
+    return {"system": "OpenBSD", "boot": boot or lock["boot"], "image": str(path), "source": source,
             "mount": expected_mount, **chain}
 
 
