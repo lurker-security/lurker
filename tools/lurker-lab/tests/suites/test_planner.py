@@ -168,6 +168,15 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'requires the DragonFly host'):
                 self.prepare(host='debian', suite='dragonfly-abi')
 
+    def test_dragonfly_reboot_freezes_one_y07_and_all_five_independent_v10_routes(self):
+        frozen = verify_archive(self.prepare(host='dragonflybsd', suite='dragonfly-reboot'))
+        self.assertEqual(frozen['catalog']['kind'], 'dragonfly-reboot-pilot')
+        rows = frozen['plan']['plan']
+        for identifier, count in (('B04', 1), ('B05', 1), ('Y07', 1), ('V10', 5)):
+            self.assertEqual(sum(row['id'] == identifier for row in rows), count)
+        self.assertIn('Y07', frozen['presentation']['limits'][0])
+        self.assertIn('V10', frozen['presentation']['limits'][0])
+
     def test_dragonfly_platform_freezes_both_file_routes_and_the_shared_package_cycle(self):
         frozen = verify_archive(self.prepare(host='dragonflybsd', suite='dragonfly-platform'))
         self.assertEqual(frozen['catalog']['kind'], 'dragonfly-platform-pilot')
