@@ -36,6 +36,19 @@ class FreeBSDPlainUfs2Tests(unittest.TestCase):
                                     'path': str(backing.PLAIN_BASE.parent), 'required_bytes': backing.IMAGE_BYTES,
                                     'available_bytes': 81920})
 
+    def test_reopened_ufs2_preserves_the_original_image_and_filesystem(self):
+        prior = {'boot': 'old', 'backing': {'root': {'inode': 2, 'device': 5},
+                                            'device': {'unit': 'md0', 'source_inode': 14},
+                                            'superblock': {'filesystem_id': '0000000100000002'}},
+                 'directory': {'device': 5, 'inode': 20}}
+        reopened = prior | {'boot': 'new', 'backing': prior['backing'] | {'root': {'inode': 2, 'device': 6}},
+                            'directory': {'device': 6, 'inode': 20}}
+        self.assertTrue(backing.same_reopened_ufs2(prior, reopened))
+        for key in ('device', 'superblock'):
+            replaced = reopened['backing'] | {key: {}}
+            self.assertFalse(backing.same_reopened_ufs2(prior, reopened | {'backing': replaced}))
+        compile(backing.administrator_plain_ufs2_source(allow_reboot=True), '<native-ufs2-reboot>', 'exec')
+
     def test_native_mount_joins_the_assigned_md_character_device_and_plain_superblock(self):
         point = '/var/db/lurker-lab/plain-ufs2/fixture/backing'
         claim = {'mountpoint': point, 'unit': 'md5'}

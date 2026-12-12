@@ -29,7 +29,8 @@ from .linux_zfs_identity import decode_zfs_pool
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from .native_probe import NativeProbeTimeout, native_query
-from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
+from .pkg_guard import (boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner, pkg_boot_identity,
+                        root_directory, root_path)
 
 
 PLAIN_BASE = Path('/var/db/lurker-lab/plain-ufs2')
@@ -193,16 +194,30 @@ def plain_fuse_observation(claim, row, output, filesystem):
         os.close(mounted)
 
 
-def plain_ufs2_operation(request, *, filesystem='ufs2'):
+def same_reopened_ufs2(previous, current):
+    device = current['backing']['root']['device']
+    expected = previous | {'boot': current['boot'],
+                           'backing': previous['backing'] | {'root': previous['backing']['root'] | {'device': device}},
+                           'directory': previous['directory'] | {'device': device}}
+    return current == expected
+
+
+def plain_ufs2_operation(request, *, filesystem='ufs2', allow_reboot=False):
     import fcntl
 
-    if (filesystem not in FREEBSD_PLAIN_BACKINGS or platform.system() != 'FreeBSD' or not isinstance(request, dict)
+    actions = {'prepare', 'observe', 'retire'}
+    if allow_reboot:
+        actions.add('reopen')
+    if (filesystem not in FREEBSD_PLAIN_BACKINGS or (allow_reboot and filesystem != 'ufs2')
+            or platform.system() != 'FreeBSD' or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'transaction', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
-            or request['action'] not in ('prepare', 'observe', 'retire')):
+            or request['action'] not in actions):
         raise ValueError('Plain backing requires its fixed FreeBSD machine lock and transaction')
-    owner = guard_owner(request['lock'])
+    boot_options = {'allow_confirmed_reboot': True} if allow_reboot else {}
+    owner = guard_owner(request['lock'], **boot_options)
+    boot = pkg_boot_identity() if allow_reboot else None
     action, transaction = request['action'], request['transaction']
     base = PLAIN_BASE.with_name('plain-' + filesystem)
     prefix = base / transaction
@@ -272,6 +287,8 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
             claim = {'lock': owner, 'transaction': transaction, 'image': str(image), 'source': identity,
                      'source_parent': str(journal), 'mountpoint': str(target), 'underlay': mount_root_metadata(target.lstat()),
                      'gid': gid, 'unit': None}
+            if allow_reboot:
+                claim['boot'] = boot
             save_record(claim_path, claim)
             original_units = freebsd_md_units(output(['/sbin/mdconfig', '-l']))
             unit = output(['/sbin/mdconfig', '-a', '-t', 'vnode', '-f', str(image), '-S', '512'])
@@ -319,16 +336,37 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
         else:
             claim = load_json(root_path(claim_path, single=True).read_bytes())
             if (claim['lock'] != owner or claim['transaction'] != transaction or claim['image'] != str(image)
-                    or claim['source_parent'] != str(journal) or claim['mountpoint'] != str(target)):
+                    or claim['source_parent'] != str(journal) or claim['mountpoint'] != str(target)
+                    or ('boot' in claim) is not allow_reboot):
                 raise ValueError('Plain UFS2 backing differs from its original transaction')
             if action == 'retire' and retired_path.exists():
                 receipt = load_json(root_path(retired_path, single=True).read_bytes())
                 if (os.path.lexists(image) or os.path.lexists(target)
                         or receipt['transaction'] != transaction or receipt['status'] != 'retired'):
                     raise ValueError('Retired UFS2 backing reappeared')
-                guard_owner(owner)
+                guard_owner(owner, **boot_options)
                 return receipt
         row = plain_mount_row(claim['mountpoint'], output)
+        original = load_json(root_path(opened_path, single=True).read_bytes()) if allow_reboot and opened_path.exists() else None
+        if action == 'reopen':
+            marker = root_path('/var/db/lurker-lab/active/reboot-handoff/from', single=True)
+            intent = journal / 'reopen.intent.json'
+            unit = claim['unit']
+            if (not isinstance(unit, str) or freebsd_md_units(unit) != [unit]
+                    or original is None or original['boot'] != marker.read_text().strip() or original['boot'] == boot
+                    or os.path.lexists(intent) or row is not None
+                    or mount_root_metadata(target.lstat()) != claim['underlay'] or any(target.iterdir())
+                    or unit in freebsd_md_units(output(['/sbin/mdconfig', '-l']))):
+                raise ValueError('FreeBSD reboot does not identify the original released backing')
+            require_released_native_sessions(target)
+            previous_release = freebsd_storage_unreferenced(claim, query, image_bytes=image_bytes, **boot_options)
+            save_record(intent, {'from': original['boot'], 'boot': boot})
+            output(['/sbin/mdconfig', '-a', '-t', 'vnode', '-f', str(image), '-S', '512', '-u', unit])
+            device = plain_md(claim, output)
+            output(['/sbin/mount', '-t', 'ufs', device['path'], str(target)])
+            row = plain_mount_row(claim['mountpoint'], output)
+        elif allow_reboot and (original or claim)['boot'] != boot:
+            raise ValueError('FreeBSD backing requires its original fixture after reboot')
         if action == 'retire':
             require_released_native_sessions(target)
             if row is not None:
@@ -350,7 +388,7 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
             if claim['unit'] is not None and claim['unit'] in freebsd_md_units(output(['/sbin/mdconfig', '-l'])):
                 plain_md(claim, output)
                 output(['/sbin/mdconfig', '-d', '-u', claim['unit']])
-            release = freebsd_storage_unreferenced(claim, query, image_bytes=image_bytes)
+            release = freebsd_storage_unreferenced(claim, query, image_bytes=image_bytes, **boot_options)
             image.unlink()
             target.rmdir()
             receipt = {'schema': 1, 'transaction': transaction, 'status': 'retired', 'release': release}
@@ -370,38 +408,46 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
                 raise ValueError('Plain UFS2 data directory changed its login or filesystem')
             receipt = {'schema': 1, 'transaction': transaction, 'status': 'ready',
                        'backing': backing, 'directory': {'path': str(directory), **data}}
+            if allow_reboot:
+                receipt['boot'] = boot
             if action == 'prepare':
                 save_record(opened_path, receipt)
+            elif action == 'reopen':
+                if not same_reopened_ufs2(original, receipt):
+                    raise ValueError('FreeBSD remounted a different UFS2 backing')
+                save_record(opened_path, receipt)
+                receipt |= {'previous_release': previous_release}
             elif receipt != load_json(root_path(opened_path, single=True).read_bytes()):
                 raise ValueError('Plain UFS2 backing differs from its original mounted identity')
-        guard_owner(owner)
+        guard_owner(owner, **boot_options)
         return receipt
     finally:
         os.close(descriptor)
 
 
-def administrator_plain_ufs2_source(filesystem='ufs2'):
+def administrator_plain_ufs2_source(filesystem='ufs2', *, allow_reboot=False):
     if filesystem not in FREEBSD_PLAIN_BACKINGS:
         raise ValueError('Plain FreeBSD backing requires an admitted filesystem')
     source = 'import os,platform,pwd,re,stat,sys,json,uuid,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += f'PLAIN_BASE=Path({str(PLAIN_BASE)!r})\nIMAGE_BYTES={IMAGE_BYTES}\n'
     source += f'HAMMER2_IMAGE_BYTES={HAMMER2_IMAGE_BYTES}\nHAMMER2_UUID={HAMMER2_UUID!r}\n'
     source += f'FREEBSD_FUSE_BACKINGS={FREEBSD_FUSE_BACKINGS!r}\nFREEBSD_PLAIN_BACKINGS={FREEBSD_PLAIN_BACKINGS!r}\n'
-    source += f'FREEBSD_EXT4_FORMAT={FREEBSD_EXT4_FORMAT!r}\n'
+    source += f'FREEBSD_EXT4_FORMAT={FREEBSD_EXT4_FORMAT!r}\nALLOW_REBOOT={allow_reboot!r}\n'
     source += '\n'.join(inspect.getsource(function) for function in (
-        unique_object, reject_constant, load_json, bounded_regular_file, root_path, root_directory, save_record, boot_fields, boot_matches, guard_owner,
+        unique_object, reject_constant, load_json, bounded_regular_file, root_path, root_directory, save_record, boot_fields,
+        boot_matches, confirmed_pkg_handoff, pkg_boot_identity, guard_owner,
         NativeProbeTimeout, native_query, freebsd_fstat_empty, freebsd_geli_image_bytes, freebsd_md_backing, freebsd_md_identity,
         freebsd_md_units, freebsd_storage_unreferenced, freebsd_ufs2_identity, open_mount_directory, storage_source_record,
         mount_root_metadata, mount_unescape, parse_mounts, plain_md, plain_mount_row, require_released_native_sessions,
         decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector, plain_ufs2_observation,
         read_plain_md_bytes, plain_ext4_observation, plain_hammer2_data, plain_hammer2_observation,
-        decode_zfs_pool, plain_zfs_pool, plain_zfs_observation, plain_fuse_observation, plain_ufs2_operation))
+        decode_zfs_pool, plain_zfs_pool, plain_zfs_observation, plain_fuse_observation, same_reopened_ufs2, plain_ufs2_operation))
     source += f'''
 try:
  os.umask(0o077)
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('Plain UFS2 request exceeds its size bound')
- print(json.dumps(plain_ufs2_operation(load_json(raw),filesystem={filesystem!r}),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(plain_ufs2_operation(load_json(raw),filesystem={filesystem!r},allow_reboot=ALLOW_REBOOT),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({{'schema':1,'status':'refused','problem':str(error)}}),flush=True)
  raise SystemExit(1)
