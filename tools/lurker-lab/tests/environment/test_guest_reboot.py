@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.ssh import Identity
 from lurker_lab.environment.guest_reboot import (
-    CONFIRM_HANDOFF, HANDOFF_REBOOT, LINUX_CONFIRM_HANDOFF, LINUX_HANDOFF_REBOOT, LINUX_ROOT_HANDOFF_REBOOT,
+    CONFIRM_HANDOFF, HANDOFF_REBOOT, HANDOFF_SCRIPTS, LINUX_CONFIRM_HANDOFF, LINUX_HANDOFF_REBOOT, LINUX_ROOT_HANDOFF_REBOOT,
     PREFLIGHT, REBOOT, ROOT_HANDOFF_REBOOT, ROOT_REBOOT,
     confirm_locked_handoff, launch_locked_reboot, observe_new_boot, owner_record, run,
 )
@@ -18,7 +18,8 @@ from lurker_lab.environment.guest_reboot import (
 class GuestRebootTests(unittest.TestCase):
     def test_generated_reboot_programs_have_valid_native_posix_shell_syntax(self):
         for script in (PREFLIGHT, REBOOT, ROOT_REBOOT, ROOT_HANDOFF_REBOOT, HANDOFF_REBOOT, CONFIRM_HANDOFF,
-                       LINUX_ROOT_HANDOFF_REBOOT, LINUX_HANDOFF_REBOOT, LINUX_CONFIRM_HANDOFF):
+                       LINUX_ROOT_HANDOFF_REBOOT, LINUX_HANDOFF_REBOOT, LINUX_CONFIRM_HANDOFF,
+                       *(script for scripts in HANDOFF_SCRIPTS.values() for script in scripts)):
             result = subprocess.run(["/bin/sh", "-n"], input=script, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -163,10 +164,14 @@ class GuestRebootTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             _, linux_host, linux = self.fixture(temporary)
             freebsd = replace(linux, host_id='freebsd', system='FreeBSD', release='15.1-RELEASE')
-            for host, before in ((linux_host, linux), (replace(linux_host, id='freebsd'), freebsd)):
+            native = [(linux_host, linux), (replace(linux_host, id='freebsd'), freebsd)]
+            for host_id, system in (('netbsd', 'NetBSD'), ('openbsd', 'OpenBSD'), ('dragonflybsd', 'DragonFly')):
+                native.append((replace(linux_host, id=host_id), replace(linux, host_id=host_id, system=system)))
+            for host, before in native:
                 with self.subTest(system=before.system):
-                    request_script = LINUX_HANDOFF_REBOOT if before.system == 'Linux' else HANDOFF_REBOOT
-                    confirm_script = LINUX_CONFIRM_HANDOFF if before.system == 'Linux' else CONFIRM_HANDOFF
+                    request_script, confirm_script = HANDOFF_SCRIPTS[before.system]
+                    for script in (request_script, confirm_script):
+                        self.assertIn(f'test "$(uname -s)" = {before.system}', script)
                     after = replace(before, boot='boot-2')
                     owner = owner_record(before, '1' * 32, 'qualification-round')
                     transport, lock = Mock(), Mock()

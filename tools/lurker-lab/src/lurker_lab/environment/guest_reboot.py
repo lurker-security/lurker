@@ -162,6 +162,24 @@ LINUX_CONFIRM_HANDOFF = (CONFIRM_HANDOFF.replace('test "$(uname -s)" = FreeBSD',
                          .replace('    # Older rounds did not record the first handoff\'s starting boot separately.\n'
                                   '    test "$4" = "$5"', '    exit 64'))
 
+
+def bsd_handoff_scripts(system):
+    system_check = f'test "$(uname -s)" = {system}'
+    root = ROOT_HANDOFF_REBOOT.replace('test "$(uname -s)" = FreeBSD', system_check)
+    request = HANDOFF_REBOOT.replace(shlex.quote(ROOT_HANDOFF_REBOOT), shlex.quote(root))
+    confirm = CONFIRM_HANDOFF.replace('test "$(uname -s)" = FreeBSD', system_check)
+    confirm = confirm.replace('    # Older rounds did not record the first handoff\'s starting boot separately.\n'
+                              '    test "$4" = "$5"', '    exit 64')
+    return request, confirm
+
+
+HANDOFF_SCRIPTS = {
+    "FreeBSD": (HANDOFF_REBOOT, CONFIRM_HANDOFF),
+    "Linux": (LINUX_HANDOFF_REBOOT, LINUX_CONFIRM_HANDOFF),
+    **{system: bsd_handoff_scripts(system) for system in ("NetBSD", "OpenBSD", "DragonFly")},
+}
+
+
 def capture(transport, host, identity):
     raw = transport.shell(IDENTITY_PROBE).stdout
     if parse_identity(host, raw) != identity:
@@ -204,22 +222,22 @@ def launch_locked_reboot(transport, host, before, lock, owner, native_probe, job
     arguments = [before.sudo, native_probe, owner["token"], json.dumps(owner, sort_keys=True)]
     script = REBOOT
     if handoff:
-        if before.system not in {"FreeBSD", "Linux"}:
-            raise ValueError("this reboot handoff requires a verified native FreeBSD or Linux guest")
+        if before.system not in HANDOFF_SCRIPTS:
+            raise ValueError("this reboot handoff requires an assigned native Linux or BSD guest")
         arguments.extend((before.release, before.boot, owner["boot"]))
-        script = LINUX_HANDOFF_REBOOT if before.system == "Linux" else HANDOFF_REBOOT
+        script = HANDOFF_SCRIPTS[before.system][0]
     return observe(transport, job, owner["token"], script,
                    arguments, launch=launch)
 
 
 def confirm_locked_handoff(transport, host, before, lock, owner, after):
     require_reboot_assignment(host)
-    if (before.system not in {"FreeBSD", "Linux"} or not same_machine(before, after) or before.host_id != host.id
+    if (before.system not in HANDOFF_SCRIPTS or not same_machine(before, after) or before.host_id != host.id
             or before.boot == after.boot or before.release != after.release
             or owner != owner_record(before, owner["token"], owner["operation"]) | {"boot": owner["boot"]}
             or lock.inspect() != owner):
         raise ValueError("cannot confirm the original guest lock on this boot")
-    script = LINUX_CONFIRM_HANDOFF if before.system == "Linux" else CONFIRM_HANDOFF
+    script = HANDOFF_SCRIPTS[before.system][1]
     transport.run([before.sudo, "-n", "/bin/sh", "-c", script, "guest-reboot-handoff",
                    owner["token"], json.dumps(owner, sort_keys=True), after.boot, before.boot, owner["boot"]])
 
