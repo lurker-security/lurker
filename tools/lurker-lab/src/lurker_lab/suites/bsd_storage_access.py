@@ -8,6 +8,7 @@ import pwd
 
 from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 from .bsd_reader_admin import bounded_regular_file
+from .bsd_reboot_handoff import confirmed_bsd_handoff
 from .bundles import load_json
 from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
@@ -155,7 +156,7 @@ def administrator_bsd_access_source(system, *, directory=False, mount_leaf='moun
         guards = native_guards(system)
         boot = (guards.boot_fields, guards.boot_matches) if system in {'FreeBSD', 'DragonFly'} else (guards.boot_identity,)
         if allow_confirmed_reboot:
-            boot += (guards.confirmed_netbsd_handoff,)
+            boot += (confirmed_bsd_handoff,)
         authority = (guards.root_path, *boot, guards.guard_owner)
     probe = probe_bsd_directory_access if directory else probe_bsd_access
     arguments = f'load_json(raw), mount_leaf={mount_leaf!r}' if directory else 'load_json(raw)'

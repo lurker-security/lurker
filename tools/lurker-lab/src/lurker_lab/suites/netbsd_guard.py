@@ -1,5 +1,6 @@
 """Check the native NetBSD administrator boundary and active machine owner."""
 
+from .bsd_reboot_handoff import confirmed_bsd_handoff
 from .bundles import load_json
 
 
@@ -60,20 +61,6 @@ def boot_identity():
     return str(value.tv_sec)
 
 
-def confirmed_netbsd_handoff(active, owner, boot):
-    import os
-    import re
-
-    marker = active / 'reboot-handoff'
-    if not (marker / 'boot').exists():
-        return False
-    previous = root_path(marker / 'from', single=True).read_text().strip()
-    return (re.fullmatch('[1-9][0-9]{0,18}', previous) is not None and previous != boot
-            and load_json(root_path(marker / 'owner.json', single=True).read_bytes()) == owner
-            and root_path(marker / 'release', single=True).read_text().strip() == os.uname().release
-            and root_path(marker / 'boot', single=True).read_text().strip() == boot)
-
-
 def guard_owner(owner, *, allow_confirmed_reboot=False):
     import hashlib
     import os
@@ -101,7 +88,7 @@ def guard_owner(owner, *, allow_confirmed_reboot=False):
         machine = 'ssh-key:' + ' '.join(key[:2])
     boot = boot_identity()
     if (hashlib.sha256(machine.encode()).hexdigest() != owner['machine']
-            or boot != owner['boot'] and not (allow_confirmed_reboot and confirmed_netbsd_handoff(active, owner, boot))):
+            or boot != owner['boot'] and not (allow_confirmed_reboot and confirmed_bsd_handoff(active, owner, boot, root_path))):
         raise ValueError('NetBSD machine or boot identity changed')
     pwd.getpwuid(owner['uid'])
     return owner

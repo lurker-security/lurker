@@ -28,7 +28,8 @@ from .netbsd_cgd_chain import (CGD_DISKLABEL_MOUNTS, CGD_EXTENT_CHECK_FILESYSTEM
                                cgd_source_chain, disklabel_mount_record, observe_mounted_cgd, vnode_backing_identity)
 from .netbsd_cgd_parameters import CGD_PARAMETERS, cgd_parameters, read_cgd_sidecar
 from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
-from .netbsd_guard import boot_identity, confirmed_netbsd_handoff, guard_owner, root_directory, root_path
+from .bsd_reboot_handoff import confirmed_bsd_handoff
+from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .netbsd_storage import device_units
 from .netbsd_storage_release import netbsd_storage_released
 from .netbsd_zfs_backing import (netbsd_cgd_zfs_device, netbsd_zfs_identity, netbsd_zfs_pool_names,
@@ -305,7 +306,7 @@ def administrator_netbsd_fixture_source(*, configured_close=False, ffs1=False, a
     source += f'CGD_REFUSE_FILESYSTEMS = {CGD_REFUSE_FILESYSTEMS!r}\n'
     source += f'CGD_EXTENT_CHECK_FILESYSTEMS = {CGD_EXTENT_CHECK_FILESYSTEMS!r}\n'
     source += "\n".join(inspect.getsource(function) for function in (
-        unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, confirmed_netbsd_handoff,
+        unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, confirmed_bsd_handoff,
         guard_owner, save_record,
         NativeProbeTimeout, native_query, bsd_active_references,
         parse_native_mounts, storage_source_record, mount_root_metadata, open_mount_directory, cgd_backing_unit,

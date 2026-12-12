@@ -26,7 +26,8 @@ from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
 from .netbsd_cgd_chain import NETBSD_EXT4_TOOLS, NETBSD_HAMMER2_TOOLS, vnode_backing_identity
 from .netbsd_ffs_identity import ffs_superblock_identity
-from .netbsd_guard import boot_identity, confirmed_netbsd_handoff, guard_owner, root_directory, root_path
+from .bsd_reboot_handoff import confirmed_bsd_handoff
+from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .netbsd_storage import device_units
 from .netbsd_storage_fixture import netbsd_fixture_query
 from .netbsd_storage_release import netbsd_storage_released
@@ -408,7 +409,7 @@ def administrator_netbsd_plain_ffs_source(filesystem='ufs2', *, allow_reboot=Fal
     source += f'NETBSD_PLAIN_HAMMER2_BYTES={NETBSD_PLAIN_HAMMER2_BYTES}\nHAMMER2_UUID={HAMMER2_UUID!r}\n'
     source += f'NETBSD_HAMMER2_TOOLS={NETBSD_HAMMER2_TOOLS!r}\n'
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity,
-                 confirmed_netbsd_handoff, guard_owner,
+                 confirmed_bsd_handoff, guard_owner,
                  save_record, NativeProbeTimeout, native_query, netbsd_fixture_query, bsd_active_references,
                  parse_native_mounts, storage_source_record, mount_root_metadata, open_mount_directory, vnode_backing_identity, device_units,
                  ffs_superblock_identity, validate_netbsd_cgd_pool_name, require_netbsd_zfs_export,
