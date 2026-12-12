@@ -85,7 +85,7 @@ class MacPartitionStorage(MacImageLifecycle):
 
     def prepare_partition(self):
         self.native('create-fixture-image', [HDIUTIL, 'create', '-size', str(PARTITION_IMAGE_BYTES // 1024**2) + 'm',
-                                             '-layout', 'GPTSPUD', '-fs', 'HFS+', '-format', 'UDRW', '-volname', 'LurkerQA',
+                                             '-layout', 'GPTSPUD', '-fs', 'HFS+', '-volname', 'LurkerQA',
                                              '-nospotlight', str(self.source)])
         descriptor = os.open(self.source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
         try:
