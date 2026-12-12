@@ -1,13 +1,14 @@
 import hashlib
 import json
 from pathlib import Path
+from types import SimpleNamespace
 import platform
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.pkg_guard import boot_fields, boot_matches, guard_owner
+from lurker_lab.suites.pkg_guard import boot_fields, boot_matches, confirmed_dragonfly_handoff, guard_owner
 
 
 class PkgOwnerControls(unittest.TestCase):
@@ -52,6 +53,26 @@ class PkgOwnerControls(unittest.TestCase):
                         guard_owner(owner | change)
                 with patch('lurker_lab.suites.pkg_guard.boot_matches', return_value=False), self.assertRaisesRegex(ValueError, 'boot identity'):
                     guard_owner(owner)
+
+
+    def test_dragonfly_handoff_requires_the_original_owner_and_current_timespec(self):
+        with tempfile.TemporaryDirectory() as directory:
+            active = Path(directory)
+            marker = active / 'reboot-handoff'
+            marker.mkdir()
+            owner = self.owner() | {'host_id': 'dragonflybsd', 'boot': '{ sec = 1234567890, nsec = 1 } native date'}
+            current = '{ sec = 1234567891, nsec = 2 } native date'
+            (marker / 'from').write_text(owner['boot'])
+            (marker / 'boot').write_text(current)
+            (marker / 'owner.json').write_text(json.dumps(owner))
+            (marker / 'release').write_text('same-kernel')
+            with (patch('lurker_lab.suites.pkg_guard.root_path', side_effect=lambda path, **kwargs: path),
+                  patch('os.uname', return_value=SimpleNamespace(release='same-kernel')),
+                  patch('lurker_lab.suites.pkg_guard.boot_matches', side_effect=lambda boot: boot == current)):
+                self.assertTrue(confirmed_dragonfly_handoff(active, owner))
+                self.assertFalse(confirmed_dragonfly_handoff(active, owner | {'token': 'c' * 32}))
+                (marker / 'boot').write_text(owner['boot'])
+                self.assertFalse(confirmed_dragonfly_handoff(active, owner))
 
 
 @unittest.skipUnless(platform.system() in {'FreeBSD', 'DragonFly'}, 'native FreeBSD or DragonFly boot ABI is required')

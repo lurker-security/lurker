@@ -62,7 +62,35 @@ def boot_matches(expected):
     return fields == (value[0], value[1])
 
 
-def guard_owner(owner):
+def dragonfly_boot_identity():
+    import subprocess
+
+    tool = root_path('/sbin/sysctl')
+    observed = subprocess.run([str(tool), '-n', 'kern.boottime'], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, check=True, timeout=10)
+    boot = observed.stdout.strip()
+    boot_fields(boot, 'DragonFly')
+    if observed.stderr or not boot_matches(boot):
+        raise ValueError('DragonFly native boot observation changed')
+    return boot
+
+
+def confirmed_dragonfly_handoff(active, owner):
+    import os
+
+    marker = active / 'reboot-handoff'
+    if not (marker / 'boot').exists():
+        return False
+    previous = root_path(marker / 'from', single=True).read_text().strip()
+    current = root_path(marker / 'boot', single=True).read_text().strip()
+    boot_fields(previous, 'DragonFly')
+    boot_fields(current, 'DragonFly')
+    return (previous != current and current != owner['boot'] and boot_matches(current)
+            and load_json(root_path(marker / 'owner.json', single=True).read_bytes()) == owner
+            and root_path(marker / 'release', single=True).read_text().strip() == os.uname().release)
+
+
+def guard_owner(owner, *, allow_confirmed_reboot=False):
     import hashlib
     import os
     from pathlib import Path
@@ -90,7 +118,9 @@ def guard_owner(owner):
         if len(key) < 2 or key[0] != 'ssh-ed25519':
             raise ValueError('native BSD machine key is malformed')
         machine = 'ssh-key:' + ' '.join(key[:2])
-    if hashlib.sha256(machine.encode()).hexdigest() != owner['machine'] or not boot_matches(owner['boot']):
+    if (hashlib.sha256(machine.encode()).hexdigest() != owner['machine']
+            or not boot_matches(owner['boot'])
+            and not (system == 'DragonFly' and allow_confirmed_reboot and confirmed_dragonfly_handoff(active, owner))):
         raise ValueError('native BSD machine or boot identity changed')
     pwd.getpwuid(owner['uid'])
     return owner
