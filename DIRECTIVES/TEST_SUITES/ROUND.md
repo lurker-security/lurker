@@ -252,14 +252,14 @@ Monitor free space during the job. Stop new allocations at the recipe limit.
 
 ### Linux vault reboot in a round
 
-The `linux-reboot` selection runs V10 on LUKS2, LUKS1, and VeraCrypt files with a Btrfs filesystem. In the site file, set `reboot_guest = true` for the disposable Linux guest. The guest must have a normal shutdown command and must accept SSH connections again after it starts.
+The `linux-reboot` selection runs V10 on LUKS2, LUKS1, and VeraCrypt files with a Btrfs filesystem. It also runs V10 on CryFS, Cryptomator, and gocryptfs directory vaults on a plain Btrfs image. In the site file, set `reboot_guest = true` for the disposable Linux guest. The guest must have a normal shutdown command and must accept SSH connections again after it starts.
 
 ```sh
 lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
   --host debian --candidate-manifest CANDIDATES_JSON --suite linux-reboot --case V10
 ```
 
-The worker installs the saved native package once. For each case, it writes and closes a new vault. Then it opens that vault, appends data, and requests a normal reboot with the vault open. It verifies the new boot of the same kernel and checks that the old mount, mapper, and loop are gone. It opens the original vault and compares all five hashes. The worker closes the vault and removes the fixture before the next case. It restores the initial package state at the end of the round. The round runs zero Lurker builds.
+The worker installs the saved native package once. For each case, it writes and closes a new vault. Then it opens that vault, appends data, and requests a normal reboot with the vault open. It verifies the new boot of the same kernel and checks that the old storage resources are gone. For a directory vault, it mounts the original backing image and checks its Btrfs UUIDs and ciphertext directory. It opens the original vault and compares all five hashes. The worker closes the vault and removes the fixture before the next case. It restores the initial package state at the end of the round. The round runs zero Lurker builds.
 
 To run one format, give its full case key. For example, use `--case debian/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default` for LUKS1 on Debian.
 
