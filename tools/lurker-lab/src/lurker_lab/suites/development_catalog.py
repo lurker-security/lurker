@@ -474,7 +474,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for backend in DIRECTORY_ENGINES for variant in FOLDER_VARIANTS)
             additions.extend(dragonfly_worker_loss_recipe(backend) for backend in DIRECTORY_ENGINES)
         if suite == 'dragonfly-device':
-            additions.extend(bsd_veracrypt_lifecycle_recipe(host, identifier, assigned=True) for identifier in ('V01', 'Y02'))
+            additions.append(bsd_file_lifecycle_recipe(host))
+            additions.extend(bsd_veracrypt_lifecycle_recipe(host, identifier, assigned=assigned)
+                             for identifier in ('V01', 'Y02') for assigned in (False, True))
             additions.extend(dragonfly_luks1_partition_recipe(filesystem)
                              for filesystem in ('ufs1', 'hammer2', *DRAGONFLY_ENCRYPTED_FUSE))
             additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem)

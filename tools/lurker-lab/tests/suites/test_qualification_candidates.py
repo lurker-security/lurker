@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bsd_veracrypt_reboot import bsd_veracrypt_reboot_recipe
-from lurker_lab.suites.catalog import LINUX, qualification_catalog
+from lurker_lab.suites.catalog import LINUX, key_for, qualification_catalog
 from lurker_lab.suites.development_catalog import DIRECTORY_METADATA_HOSTS, development_catalog
 from lurker_lab.suites.dragonfly_fixture_case import DragonFlyStorageFixture
 from lurker_lab.suites.netbsd_fixture_case import NetBSDStorageFixture
@@ -515,6 +515,24 @@ class QualificationCandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires the DragonFly BSD host'):
             development_catalog(['freebsd'], '1' * 64, self.registered, suite='dragonfly-platform')
 
+    def test_dragonfly_assigned_disk_routes_require_the_matching_file_before_dispatch(self):
+        from lurker_lab.suites.candidate_catalog import candidate_catalog
+        from lurker_lab.suites.execution_order import execution_order
+
+        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
+        ordered = [row['key'] for row in execution_order(rows, catalog['recipes'])]
+        devices = [key for key in ordered if '/inner/device/' in key]
+        self.assertEqual(len(devices), 11)
+        for key in devices:
+            with self.subTest(key=key):
+                original = key.replace('/inner/device/', '/inner/file/')
+                self.assertLess(ordered.index(original), ordered.index(key))
+                selected, plan = candidate_catalog(['dragonflybsd'], '1' * 64, self.registered,
+                                                   suites=['dragonfly-device'], cases=[key], reboot_hosts=set())
+                file, partition = execution_order(plan, selected['recipes'])
+                self.assertEqual((file['key'], file['requires']), (original, []))
+                self.assertEqual((partition['key'], partition['requires']), (key, [original]))
+
     def test_dragonfly_y02_freezes_namespace_and_requires_a_separate_device_route(self):
         _, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
         _, file_rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
@@ -534,7 +552,8 @@ class QualificationCandidateTests(unittest.TestCase):
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['fixture'], 'assigned-gpt-partition')
             self.assertEqual(required_capabilities(recipe), {'setting.dragonfly.device-mapper'})
-            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            self.assertEqual(row['requires'], [key_for('dragonflybsd', 'B05'),
+                                               row['key'].replace('/inner/device/', '/inner/file/')])
             checks = row['assertions']
             self.assertLess(checks.index('assigned-partition-admitted'), checks.index('create-exit'))
             self.assertLess(checks.index('write-hammer2-data-cluster-stable'), checks.index('namespace-create-file'))
@@ -572,7 +591,8 @@ class QualificationCandidateTests(unittest.TestCase):
             if recipe['parameters']['filesystem'] in {'ext4', 'exfat', 'ntfs'}:
                 capabilities.update({'fuse.device-access', 'setting.dragonfly.stock-fuse'})
             self.assertEqual(required_capabilities(recipe), capabilities)
-            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            self.assertEqual(row['requires'], [key_for('dragonflybsd', 'B05'),
+                                               row['key'].replace('/inner/device/', '/inner/file/')])
             expected = ('assigned-partition-admitted', 'create-exit', 'original-luks1-metadata-bound',
                         'write-original-partition-mounted', 'namespace-create-file', 'write-partition-released',
                         'verify-original-partition-mounted', 'bsd-unrelated-access-denied',

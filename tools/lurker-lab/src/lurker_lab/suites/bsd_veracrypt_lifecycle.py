@@ -73,6 +73,8 @@ def bsd_veracrypt_lifecycle_recipe(host, identifier='V01', *, filesystem=None, a
         recipe['parameters']['filesystem_option'] = filesystem
     if filesystem == 'fat32':
         recipe['key'] = recipe['key'].removesuffix('/default') + '/exchange'
+    if host == 'dragonflybsd' and assigned:
+        recipe['requires'].append(recipe['key'].replace('/inner/device/', '/inner/file/'))
     inner = filesystem or default_filesystem
     checks = [assertion(name) for name in ('installed-artifact-match', 'native-inventory-readable', 'session-baseline-readable',
                                          'pinned-inputs-match', 'create-terminal-protocol')]

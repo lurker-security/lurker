@@ -52,9 +52,10 @@ def dragonfly_luks1_partition_recipe(filesystem):
         assertions.extend((assertion(phase + '-original-identity-before-close'), assertion(phase + '-close-exit', 0),
                            assertion(phase + '-partition-released')))
     assertions.extend(assertion(step) for step in ('installed-source-unchanged', 'native-inventory-restored', 'cleanup-complete'))
+    key = f'dragonflybsd/V01/luks1/{filesystem}/inner/device/mixed/cli/passphrase/aes/default'
     return {'schema': 1, 'id': 'V01', 'host': 'dragonflybsd', 'suite': 'storage', 'operation': OPERATION,
-            'key': f'dragonflybsd/V01/luks1/{filesystem}/inner/device/mixed/cli/passphrase/aes/default',
-            'artifact_kind': 'installed', 'timeout_seconds': 3600, 'requires': [key_for('dragonflybsd', 'B05')],
+            'key': key, 'artifact_kind': 'installed', 'timeout_seconds': 3600,
+            'requires': [key_for('dragonflybsd', 'B05'), key.replace('/inner/device/', '/inner/file/')],
             'fixture': 'assigned-gpt-partition', 'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'inputs': storage_sources(), 'filesystem': filesystem}, 'assertions': assertions}
 
