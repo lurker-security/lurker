@@ -65,12 +65,14 @@ def dragonfly_go_backing_recipe(filesystem):
 
 class DragonFlyPreferences(DirectoryPreferences):
     filesystem = 'hammer2'
+    reboot_backing = False
 
-    def __init__(self, case, inputs, identity, state, owner, crypto=None, *, assignment=None):
-        super().__init__(case, inputs, identity, state, owner)
+    def __init__(self, case, inputs, identity, state, owner, crypto=None, *, assignment=None, after_reboot=False):
+        super().__init__(case, inputs, identity, state, owner, after_reboot=after_reboot)
         self.cryfs_crypto = crypto
         self.filesystem = case.recipe['parameters'].get('filesystem', 'hammer2')
         self.assignment = assignment
+        self.after_reboot = after_reboot
         if self.cli != '/usr/local/bin/lurker':
             raise ValueError('DragonFly preferences require the native installed CLI')
         try:
@@ -86,10 +88,10 @@ class DragonFlyPreferences(DirectoryPreferences):
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': f'dragonfly.{self.filesystem}-preferences-tools', 'problem': str(error)})
         self.program = (administrator_dragonfly_plain_partition_source() if assignment is not None
-                        else administrator_dragonfly_plain_backing_source(self.filesystem))
-        self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
+                        else administrator_dragonfly_plain_backing_source(self.filesystem, allow_reboot=self.reboot_backing))
+        self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment, after_reboot=after_reboot)
         _, self.point = dragonfly_preferences_paths(self.transaction)
-        self.read = dragonfly_preferences_observer(owner, self.transaction)
+        self.read = dragonfly_preferences_observer(owner, self.transaction, allow_confirmed_reboot=self.reboot_backing)
         self.probe.dragonfly_authority = self.observe_native_mount
         if case.recipe['id'] == 'Y04':
             self.native_sha256 = state['installed']['files'][NATIVE_PROGRAM.lstrip('/')]['sha256']
