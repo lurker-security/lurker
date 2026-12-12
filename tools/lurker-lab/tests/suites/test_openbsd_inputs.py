@@ -1,12 +1,13 @@
-from pathlib import Path
 from io import BytesIO
+from pathlib import Path
 import platform
+import stat
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
-from lurker_lab.suites.openbsd_inputs import dependency_paths, native_toolchain, observe_inputs, relink_input
+from lurker_lab.suites.openbsd_inputs import dependency_paths, native_toolchain, observe_inputs, relink_input, stock_relink_archive
 from lurker_lab.suites.openbsd_context import verify_context
 from lurker_lab.suites.native_probe import native_query
 import test_workspace as fixtures
@@ -30,18 +31,34 @@ class OpenbsdInputBoundaryControls(unittest.TestCase):
             image.__str__.return_value = original
             header = b'\x7fELF\x02\x01\x01' + bytes(9) + b'\x03\x00\x3e\x00'
             image.open.return_value = BytesIO(header)
-            with patch('lurker_lab.suites.openbsd_inputs.root_path', return_value=archive) as protected:
+            with patch('lurker_lab.suites.openbsd_inputs.stock_relink_archive', side_effect=lambda name: (archive, archive.stat())) as protected:
                 self.assertIsNone(relink_input('/usr/local/lib/libc.so.104.0', image, 'amd64'))
                 self.assertIsNone(relink_input('/usr/lib/libm.so.10.1', Path('/usr/lib/libm.so.10.1'), 'amd64'))
                 protected.assert_not_called()
                 self.assertEqual(relink_input(original, image, 'amd64')['path'], str(archive))
-                protected.assert_called_once_with('/usr/share/relink' + original + '.a', single=True)
+                protected.assert_called_once_with(original)
                 image.open.return_value = BytesIO(header)
                 with self.assertRaisesRegex(ValueError, 'ELF type or architecture'):
                     relink_input(original, image, 'arm64')
                 archive.write_bytes(b'not an object archive')
                 with self.assertRaisesRegex(ValueError, 'not an object archive'):
                     relink_input(original, image, 'amd64')
+
+    def test_only_the_stock_build_directory_may_use_the_build_account(self):
+        original = '/usr/libexec/ld.so'
+        root = Path('/usr/share/relink')
+        build = SimpleNamespace(st_uid=21, st_gid=0, st_mode=stat.S_IFDIR | 0o770)
+        libexec = SimpleNamespace(st_uid=0, st_gid=0, st_mode=stat.S_IFDIR | 0o755)
+        archive = SimpleNamespace(st_uid=0, st_gid=2, st_mode=stat.S_IFREG | 0o444, st_nlink=1)
+        for layout in ((build, libexec, archive), (build, build, archive), (libexec, libexec, build)):
+            with (self.subTest(layout=layout), patch('pwd.getpwnam', return_value=SimpleNamespace(pw_uid=21)),
+                  patch('lurker_lab.suites.openbsd_inputs.root_path', return_value=root),
+                  patch.object(Path, 'lstat', side_effect=layout)):
+                if layout == (build, libexec, archive):
+                    self.assertEqual(stock_relink_archive(original), (root / 'usr/libexec/ld.so.a', archive))
+                else:
+                    with self.assertRaisesRegex(ValueError, 'owner, mode or link'):
+                        stock_relink_archive(original)
 
 
 @unittest.skipUnless(platform.system() == 'OpenBSD', 'native OpenBSD package ownership and protected OS Perl are required')
