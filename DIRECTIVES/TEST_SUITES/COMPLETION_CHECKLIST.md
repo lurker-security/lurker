@@ -127,6 +127,10 @@ Stock Debian pilot `pilot-20261212T021414Z-fb90a5c1` passed the LUKS2, LUKS1, an
 
 Stock openSUSE pilot `pilot-20261212T021559Z-88eb4498` and stock Gentoo pilot `pilot-20261212T021622Z-e8ef29aa` used suite `05da097b` and their saved native packages. Both passed the LUKS2 case and verified all five hashes after one reboot. Each ran zero Lurker builds. Each worker restored the initial package state and released its lock. Offline replay reproduced both reports.
 
+Stock Arch Linux pilot `pilot-20261212T021835Z-d7f444a4` used suite `05da097b` and the saved package for product `37e41152`. LUKS2 passed with five matching hashes after one reboot. The worker ran zero Lurker builds, restored the initial package state, and released the host lock. Offline replay reproduced the report. The preceding pilot `pilot-20261212T021649Z-4b38cc87` retained one missing result. Its separate coordinator results root had no Apply receipt, so it did not start a native worker. The later round used the existing receipt in the original results root.
+
+The native LUKS2 V10 case has a pass on each of the six Linux hosts. The LUKS1 and VeraCrypt cases have native passes on Debian. Native runs of these two formats on the other five hosts remain open.
+
 Stock Debian pilot `pilot-20261211T193022Z-886ec302` used the same DEB with suite `32dfbbbb` and zero builds. It passed 52 cases. Nine cases blocked because the assigned host lacked writable UFS1. Three cases failed. Cryptomator R03 could not open SQLite after the worker crash. Two VeraCrypt device cases stopped during create with an invalid private creator library manifest. The worker restored package absence and released the host lock.
 
 The following pilots passed B01–B06, S01, and E01. Use each round's package and cleanup records for the full evidence.
