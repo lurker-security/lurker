@@ -10,12 +10,11 @@ import xml.etree.ElementTree as ET
 
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.environment.dragonfly_mapper import LOAD as LOAD_DRAGONFLY_MAPPER
-from .bsd_file_lifecycle import BSD_FILE_ASSERTIONS
+from .bsd_file_lifecycle import bsd_file_reboot_recipe
 from .bsd_vault_workload import verify_bsd_vault_payload
 from .bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
 from .bsd_veracrypt_lifecycle import BSDVeraCryptLifecycle, bsd_veracrypt_lifecycle_recipe
 from .bundles import regular_bytes
-from .catalog import assertion
 from .freebsd_reboot_case import RebootCasePending
 from .linux_reboot_case import begin_storage_reboot_case
 from .mount_paths import mount_root_metadata
@@ -29,20 +28,7 @@ OPERATION = 'bsd-veracrypt-reboot'
 
 
 def bsd_veracrypt_reboot_recipe(host):
-    recipe = bsd_veracrypt_lifecycle_recipe(host)
-    recipe.update(id='V10', key=recipe['key'].replace('/V01/', '/V10/'), operation=OPERATION)
-    checks = []
-    for step in recipe['assertions']:
-        name = step['id']
-        if name.startswith('namespace-') or name in (*BSD_FILE_ASSERTIONS, 'append-close-exit', 'append-released'):
-            continue
-        if name == 'append-volume-before-close':
-            checks.extend(assertion(label) for label in ('append-volume-before-reboot', 'normal-reboot-confirmed',
-                          'reboot-installed-artifact-match', 'original-reboot-resources-released'))
-        else:
-            checks.append(step)
-    recipe['assertions'] = checks
-    return recipe
+    return bsd_file_reboot_recipe(bsd_veracrypt_lifecycle_recipe(host), OPERATION)
 
 
 def geom_providers(inventory):

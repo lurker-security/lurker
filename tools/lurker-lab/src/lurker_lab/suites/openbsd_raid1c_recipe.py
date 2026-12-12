@@ -1,6 +1,6 @@
 """Freeze the OpenBSD RAID1C lifecycle, metadata, and refusal cases."""
 
-from .bsd_file_lifecycle import BSD_FILE_ASSERTIONS
+from .bsd_file_lifecycle import BSD_FILE_ASSERTIONS, bsd_file_reboot_recipe
 from .catalog import assertion, key_for
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
@@ -11,6 +11,7 @@ from .payload_spec import storage_sources
 
 OPERATION = 'openbsd-raid1c-metadata'
 REFUSAL_OPERATION = 'openbsd-raid1c-refusal'
+REBOOT_OPERATION = 'openbsd-raid1c-reboot'
 MIRROR_DUPLICATES = ('duplicate-original', 'duplicate-primary-hardlink', 'duplicate-peer-hardlink')
 SURVIVOR_SLOTS = {'primary-survives': '0', 'secondary-survives': '1'}
 STORAGE_PHASES = ('write', 'append', 'verify')
@@ -86,6 +87,10 @@ def openbsd_raid1c_storage_recipe(filesystem):
                        assertion(phase + '-resources-released')))
     checks.extend(assertion(name) for name in ('native-profiles-stable', 'installed-source-unchanged', 'cleanup-complete'))
     return recipe | {'assertions': checks}
+
+
+def openbsd_raid1c_reboot_recipe():
+    return bsd_file_reboot_recipe(openbsd_raid1c_storage_recipe('ufs2'), REBOOT_OPERATION)
 
 
 def openbsd_raid1c_survivor_recipe(route):
