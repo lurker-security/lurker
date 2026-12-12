@@ -15,7 +15,7 @@ from .installed_helper import installed_package_unchanged
 from .linux_directory_access import directory_access_and_features
 from .linux_directory_lifecycle import LinuxDirectoryLifecycle, linux_directory_lifecycle_recipe
 from .linux_plain_btrfs import plain_mount_row, same_plain_btrfs
-from .linux_reboot_case import begin_linux_reboot_case
+from .linux_reboot_case import begin_storage_reboot_case
 from .mount_paths import mount_root_metadata
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_inventory import capture_storage
@@ -88,7 +88,7 @@ def linux_directory_reboot_case(case, context):
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):
         raise ValueError('Directory reboot requires its original Linux login and recipe')
-    after_reboot = begin_linux_reboot_case(case, context)
+    after_reboot = begin_storage_reboot_case(case, context)
     lifecycle = LinuxDirectoryReboot(case, inputs, identity, state, owner, after_reboot=after_reboot)
     if not after_reboot:
         prepare_storage_case_inputs(case, context['archive'])
