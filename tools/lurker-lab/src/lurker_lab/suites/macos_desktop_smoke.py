@@ -14,9 +14,11 @@ from .macos_start_text import build_capture_probe
 from .schema import digest, fields
 
 
-def installed_desktop(case, state):
-    cli = installed_candidate(case, state)
-    binary = Path(cli).with_name('lurker-desktop')
+def installed_desktop(case, state, *, cli=None):
+    if cli is not None and (cli.case is not case or cli.state is not state or cli.binary != state['installed']['path']):
+        raise ValueError('Mac desktop requires the original installed CLI package')
+    cli_path = installed_candidate(case, state) if cli is None else cli.binary
+    binary = Path(cli_path).with_name('lurker-desktop')
     record = state['installed']['files'].get('Contents/MacOS/lurker-desktop', {})
     try:
         expected = digest(record['sha256'])

@@ -32,8 +32,7 @@ class MacStorageLifecycle(MacImageLifecycle):
         self.environment = private_environment(case, inputs)
         self.helper = case.recipe['id'] == 'S04'
         self.sqlite = case.recipe['id'] == 'R01'
-        frontend = HelperStorageFrontend if self.helper else CliStorageFrontend
-        self.frontend = frontend(case, inputs, identity, state, self.environment, owner=owner)
+        self.frontend = self.admit_frontend(owner)
         self.profile_identity = None
         if self.sqlite:
             require_sqlite_runtime(case, inputs, self.environment)
@@ -45,6 +44,10 @@ class MacStorageLifecycle(MacImageLifecycle):
         self.source_identity = self.volume = self.open_phase = None
         self.original_volume_uuid = None
         self.encrypted_volume = False
+
+    def admit_frontend(self, owner):
+        frontend = HelperStorageFrontend if self.helper else CliStorageFrontend
+        return frontend(self.case, self.inputs, self.identity, self.state, self.environment, owner=owner)
 
     def prepare(self):
         case = self.case
