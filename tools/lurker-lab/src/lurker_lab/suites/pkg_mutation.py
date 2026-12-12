@@ -3,9 +3,23 @@
 import inspect
 
 from .bsd_processes import active_references
+from .bundles import load_json
 from .installed_files import observe_files
 from .pkg_program import AUDITOR_SOURCE
 from .pkg_transaction import NativeProbeTimeout, prepare_pkg
+
+
+def pkg_boot_matches(active, trusted, owner, observed, action, native):
+    if observed == owner["boot"]:
+        return True
+    if native.sysname != "FreeBSD" or action == "install":
+        return False
+    handoff = active / "reboot-handoff"
+    if not handoff.exists():
+        return False
+    return (load_json(trusted(handoff / "owner.json").read_bytes()) == owner
+            and trusted(handoff / "release").read_text().strip() == native.release
+            and trusted(handoff / "boot").read_text().strip() == observed)
 
 
 def mutate_pkg(data):
@@ -59,7 +73,8 @@ def mutate_pkg(data):
     environment = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin", "LC_ALL": "C", "LANG": "C", "TZ": "UTC", "ASSUME_ALWAYS_YES": "yes"}
     with (root / "guard").open("a+b") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        require(load_json(trusted(Path("/var/db/lurker-lab/active/owner.json")).read_bytes()) == data["lock"], "native PKG machine lock changed")
+        active = Path("/var/db/lurker-lab/active")
+        require(load_json(trusted(active / "owner.json").read_bytes()) == data["lock"], "native PKG machine lock changed")
         terminal = root / (action + ".result.json")
         if action != "probe" and terminal.exists():
             return load_json(trusted(terminal).read_bytes())
@@ -125,7 +140,9 @@ def mutate_pkg(data):
                 os.path.lexists(path) for path in ("/usr/local/libexec/lurker", "/usr/local/share/lurker"))
 
         boot = query(["/sbin/sysctl", "-n", "kern.boottime"])
-        require(boot["exit"] == 0 and not boot["stderr"] and boot["stdout"].strip() == data["lock"]["boot"], "native PKG machine boot changed")
+        require(boot["exit"] == 0 and not boot["stderr"]
+                and pkg_boot_matches(active, trusted, data["lock"], boot["stdout"].strip(), action, os.uname()),
+                "native PKG machine boot changed")
         live = active_references(["/" + name for name in candidate["files"]], query)
         require(not live["processes"], "native PKG executable or mapped-file references remain active")
         observed, before = observe_files(candidate["files"], layout="pkg"), registration()
@@ -184,7 +201,7 @@ def mutate_pkg(data):
 
 
 ROOT_MUTATE = AUDITOR_SOURCE + "\nimport sys\n_native_children=[]\n" + "\n".join(inspect.getsource(value) for value in (
-    NativeProbeTimeout, active_references, observe_files, prepare_pkg, mutate_pkg))
+    NativeProbeTimeout, active_references, observe_files, prepare_pkg, pkg_boot_matches, mutate_pkg))
 ROOT_MUTATE += '''
 try:
  result=mutate_pkg(load_json(sys.stdin.buffer.read(2*1024**2)));code=0

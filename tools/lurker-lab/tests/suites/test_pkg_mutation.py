@@ -1,12 +1,35 @@
 import ast
 import io
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 
-from lurker_lab.suites.pkg_mutation import ROOT_MUTATE
+from lurker_lab.suites.pkg_mutation import ROOT_MUTATE, pkg_boot_matches
 
 
 class NativePkgMutationProgramTests(unittest.TestCase):
+    def test_new_boot_requires_the_same_kernel_and_confirmed_original_lock(self):
+        with TemporaryDirectory() as tmp:
+            active = Path(tmp)
+            native = SimpleNamespace(sysname="FreeBSD", release="15.1-RELEASE")
+            owner = {"boot": "boot-1", "token": "original"}
+            self.assertTrue(pkg_boot_matches(active, Path, owner, "boot-1", "install", native))
+            self.assertFalse(pkg_boot_matches(active, Path, owner, "boot-2", "restore", native))
+            handoff = active / "reboot-handoff"
+            handoff.mkdir()
+            (handoff / "owner.json").write_text(json.dumps(owner))
+            (handoff / "release").write_text(native.release)
+            (handoff / "boot").write_text("boot-2")
+            self.assertTrue(pkg_boot_matches(active, Path, owner, "boot-2", "restore", native))
+            self.assertFalse(pkg_boot_matches(active, Path, owner, "boot-2", "install", native))
+            self.assertFalse(pkg_boot_matches(active, Path, owner | {"token": "other"}, "boot-2", "restore", native))
+            self.assertFalse(pkg_boot_matches(active, Path, owner, "boot-3", "restore", native))
+            self.assertFalse(pkg_boot_matches(active, Path, owner, "boot-2", "restore",
+                                              SimpleNamespace(sysname="FreeBSD", release="other")))
+
     def test_program_has_no_user_import_or_process_termination_operation(self):
         tree = ast.parse(ROOT_MUTATE)
         imports = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
