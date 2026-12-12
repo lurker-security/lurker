@@ -164,6 +164,24 @@ class MacPartitionStorage(MacImageLifecycle):
                 and self.listing(label + '-engine', cleanup=cleanup) == self.baseline
                 and self.mounts(label + '-mounts', cleanup=cleanup) == self.idle_mounts)
 
+    def reattach_closed_apfs(self, label):
+        if self.backend != 'apfs' or not self.detached(label + '-after-close'):
+            return
+        if (not self.source_unchanged()
+                or mount_root_metadata(Path(self.mountpoint).lstat()) != self.underlay):
+            raise ValueError('closed APFS partition lost its original fixture')
+        self.native(label + '-reattach-image', [HDIUTIL, 'attach', '-nomount', '-plist', str(self.source)])
+        partition = self.observe_partition(label + '-reattached-partition', 'Apple_APFS')
+        geometry = ('content', 'uuid', 'offset', 'bytes', 'sector_bytes')
+        previous_siblings = [{key: value for key, value in row.items() if key != 'DeviceIdentifier'}
+                             for row in self.partition['siblings']]
+        current_siblings = [{key: value for key, value in row.items() if key != 'DeviceIdentifier'}
+                            for row in partition['siblings']]
+        if (any(partition[key] != self.partition[key] for key in geometry)
+                or current_siblings != previous_siblings):
+            raise ValueError('reattached image changed its original APFS data partition')
+        self.partition = partition
+
     def exercise(self, passphrase):
         case = self.case
         self.payload_inputs = prepare_storage_case_inputs(case, self.archive)
@@ -220,6 +238,7 @@ class MacPartitionStorage(MacImageLifecycle):
             self.closing = True
             case.command(phase + '-close-exit', self.close_arguments(), self.case.work, self.environment)
             self.volume = None
+            self.reattach_closed_apfs(phase)
             case.check(phase + '-partition-closed', self.closed(phase))
         if headers is not None:
             after = macos_partition_headers(self.partition)

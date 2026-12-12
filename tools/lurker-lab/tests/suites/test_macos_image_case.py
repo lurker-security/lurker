@@ -136,7 +136,7 @@ class MacImageCaseControls(unittest.TestCase):
         self.assertTrue(lifecycle.source.exists())
         self.assertNotIn('closed-volume', actions)
 
-    def test_apfs_partition_cleanup_accepts_a_verified_close_that_detaches_the_carrier(self):
+    def apfs_partition_lifecycle(self):
         case = self.case('apfs', recipe=macos_partition_storage_recipe('apfs'))
         with patch('lurker_lab.suites.macos_image_case.installed_candidate', return_value='/candidate/lurker'), \
              patch('lurker_lab.suites.macos_partition_storage.administrator_python', return_value='/usr/bin/python3'):
@@ -145,6 +145,10 @@ class MacImageCaseControls(unittest.TestCase):
         mountpoint = Path(lifecycle.mountpoint)
         mountpoint.mkdir(parents=True)
         lifecycle.underlay = mount_root_metadata(mountpoint.lstat())
+        return lifecycle
+
+    def test_apfs_partition_cleanup_accepts_a_verified_close_that_detaches_the_carrier(self):
+        lifecycle = self.apfs_partition_lifecycle()
         lifecycle.before = {'images': []}
         lifecycle.volume = {'uuid': 'live-volume'}
         with patch.object(lifecycle, 'inventory', side_effect=[{'images': ['owned']}, lifecycle.before] * 2), \
@@ -156,7 +160,25 @@ class MacImageCaseControls(unittest.TestCase):
             self.assertEqual(lifecycle.cleanup(), {'clean': True})
             self.assertEqual(lifecycle.cleanup(), {'clean': False, 'problem': 'detached-apfs-fixture-identity-changed'})
         self.assertEqual(native.call_args_list, [call('cleanup-close-volume', lifecycle.close_arguments(), cleanup=True)] * 2)
-        retire.assert_called_once_with(case)
+        retire.assert_called_once_with(lifecycle.case)
+
+    def test_apfs_partition_reopen_uses_the_same_extent_when_the_device_number_changes(self):
+        lifecycle = self.apfs_partition_lifecycle()
+        original = {'content': 'Apple_APFS', 'uuid': 'stable-gpt-uuid', 'offset': 20480, 'bytes': 805265408,
+                    'sector_bytes': 512, 'partition': 'disk4s1', 'siblings': []}
+        moved = original | {'partition': 'disk6s1'}
+        lifecycle.partition = original
+        with patch.object(lifecycle, 'detached', return_value=True), \
+             patch.object(lifecycle, 'source_unchanged', return_value=True), \
+             patch.object(lifecycle, 'native') as native, \
+             patch.object(lifecycle, 'observe_partition', side_effect=[moved, moved | {'uuid': 'wrong-uuid'}]):
+            lifecycle.reattach_closed_apfs('write')
+            self.assertEqual(lifecycle.partition, moved)
+            native.assert_called_once_with('write-reattach-image',
+                                           [HDIUTIL, 'attach', '-nomount', '-plist', str(lifecycle.source)])
+            with self.assertRaisesRegex(ValueError, 'changed its original APFS data partition'):
+                lifecycle.reattach_closed_apfs('append')
+        self.assertEqual(lifecycle.partition, moved)
 
     def test_payload_rejects_a_directory_on_a_different_device_before_writing(self):
         with patch('lurker_lab.suites.macos_image_case.os.stat',
