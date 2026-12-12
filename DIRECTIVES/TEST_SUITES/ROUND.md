@@ -261,7 +261,7 @@ The worker installs the saved native package once. It writes and closes the vaul
 
 If the coordinator stops after the reboot request, use `lurker-test collect --config site.toml --round ROUND_ID` with the original site file. Collection uses the original request. If readback started and its result is uncertain, preserve the lock and fixture for reconciliation.
 
-Before you start a new pilot after a reboot, run `lurker-env verify --config site.toml --host debian` to record setup on the current boot. Collection of the original pilot uses its saved reboot request.
+Before you start a new pilot after a reboot, use `lurker-env apply --config site.toml --host debian --repo ./lurker --commit PRODUCT_COMMIT` to publish the setup receipt for the current boot. `lurker-env verify` reads the setup state. The test command uses the receipt from Apply. Collection of the original pilot uses its saved reboot request.
 
 ### FreeBSD GELI reboot in a round
 
