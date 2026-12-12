@@ -55,10 +55,13 @@ def terminal(args, secrets=(), ok=True, timeout=150):
                 diagnostic = transcript.decode(errors="replace")
                 for secret in secrets:
                     diagnostic = diagnostic.replace(secret, "<redacted>")
-                assert (code == 0) == ok, f"{args[1]} exit={code}: {diagnostic[-2000:]}"
-                assert not pending, "Expected credential prompts did not execute"
+                if (code == 0) != ok:
+                    raise AssertionError(f"{args[1]} exit={code}: {diagnostic[-2000:]}")
+                if pending:
+                    raise AssertionError("Expected credential prompts did not execute")
                 for secret in secrets:
-                    assert secret.encode() not in transcript, "Secret echoed to terminal"
+                    if secret.encode() in transcript:
+                        raise AssertionError("Secret echoed to terminal")
                 return bytes(transcript)
         raise AssertionError(f"{args[1]} timed out")
     finally:
@@ -86,7 +89,8 @@ def check_backend(cli: str, kind: str, root: Path) -> int:
             stream.flush()
             os.fsync(stream.fileno())
         database = sqlite3.connect(mountpoint / "firefox-like.sqlite")
-        assert database.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+        if database.execute("PRAGMA journal_mode=WAL").fetchone()[0] != "wal":
+            raise AssertionError("SQLite did not enable WAL mode")
         database.execute("CREATE TABLE test (id INTEGER PRIMARY KEY, value TEXT)")
         database.execute("INSERT INTO test VALUES (1, 'durable WAL')")
         database.commit()
@@ -98,9 +102,11 @@ def check_backend(cli: str, kind: str, root: Path) -> int:
             terminal([cli, "unmount", str(mountpoint)], ok=False)
         terminal([cli, "unmount", str(mountpoint)])
         terminal([cli, "mount", str(vault), str(mountpoint)], [secret])
-        assert target.read_bytes() == payload
+        if target.read_bytes() != payload:
+            raise AssertionError("Payload differed after reopen")
         database = sqlite3.connect(mountpoint / "firefox-like.sqlite")
-        assert database.execute("SELECT value FROM test").fetchone()[0] == "durable WAL"
+        if database.execute("SELECT value FROM test").fetchone()[0] != "durable WAL":
+            raise AssertionError("SQLite row differed after reopen")
         database.close()
         with target.open("ab") as stream:
             stream.write(b"appended after reopen")
