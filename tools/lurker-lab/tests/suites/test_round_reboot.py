@@ -51,6 +51,37 @@ class RoundRebootTests(unittest.TestCase):
             self.assertEqual(continue_reboot_case(*args, wait=False), state)
             self.assertEqual(observe.call_args.args[-2:], ('observe', str(self.job / reboot_stage_name(key))))
 
+    @patch('lurker_lab.suites.round_reboot.capture')
+    @patch('lurker_lab.suites.round_reboot.HostLock')
+    @patch('lurker_lab.suites.round_reboot.observe_new_boot')
+    @patch('lurker_lab.suites.round_reboot.launch_locked_reboot')
+    def test_y07_resume_after_v10_preserves_the_original_lock_and_never_relaunches(self, launch, boot, lock, capture):
+        from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
+
+        host = SimpleNamespace(id='dragonflybsd', reboot_guest=True)
+        key = PLATFORM_REBOOT_KEYS[host.id]
+        original = self.request['identity'] | {'host_id': host.id, 'system': 'DragonFly', 'release': '6.5-DEVELOPMENT'}
+        request = self.request | {'identity': original}
+        before = original | {'boot': 'after V10'}
+        checkpoint = {'case_key': key, 'before': before}
+        capture.return_value = 'original Y07 probe'
+        launch.side_effect = [{'status': 'running'}, {'status': 'stopped'}]
+        confirmed = {'status': 'verified', 'after': before | {'boot': 'after Y07'}}
+        boot.side_effect = [OSError('interruption'), confirmed]
+        args = self.root, None, host, request, self.job, checkpoint
+        with self.assertRaisesRegex(OSError, 'interruption'):
+            run_reboot_case(*args)
+        for _ in range(2):
+            self.assertEqual(run_reboot_case(*args), {'status': 'PASS', 'boot': confirmed})
+        capture.assert_called_once()
+        self.assertEqual([call.kwargs for call in launch.call_args_list],
+                         [{'launch': True, 'handoff': True}, {'launch': False, 'handoff': True}])
+        for call in launch.call_args_list:
+            self.assertEqual(call.args[2].boot, before['boot'])
+            self.assertEqual(call.args[4]['boot'], original['boot'])
+            self.assertEqual(call.args[4]['token'], self.request['token'])
+            self.assertEqual(call.args[5], capture.return_value)
+
     def run_case(self):
         return run_reboot_case(self.root, None, self.host, self.request, self.job, self.checkpoint)
 

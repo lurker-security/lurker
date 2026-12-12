@@ -1380,6 +1380,10 @@ class QualificationCandidateTests(unittest.TestCase):
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertIs(recipe['parameters']['site_reboot_assignment'], False)
         catalog, rows = apply_reboot_assignments(*candidates, {'freebsd'})
+        [blocked] = [row for row in rows if row['id'] == 'Y07']
+        self.assertEqual(blocked['key'], combined['key'])
+        self.assertEqual(blocked['requires'], [])
+        self.assertEqual(catalog['recipes'][blocked['recipe_sha256']]['operation'], 'guest-reboot-policy')
         [row] = [row for row in rows if row['key'] == PLATFORM_REBOOT_KEYS['freebsd']]
         self.assertEqual(catalog['recipes'][row['recipe_sha256']], freebsd_reboot_recipe('F06'))
         self.assertEqual([dependency.split('/')[1] for dependency in row['requires']], ['B05'])
