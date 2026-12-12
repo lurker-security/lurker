@@ -3,9 +3,10 @@
 import inspect
 
 from .installed_files import observe_files
+from .linux_guard import confirmed_linux_handoff, root_path
 
 
-def prepare_transaction(data):
+def prepare_transaction(data, *, read_prepared_after_reboot=False):
     # This function runs under the OS Python with -I -S; it imports no candidate code.
     import fcntl
     import hashlib
@@ -68,10 +69,18 @@ def prepare_transaction(data):
     require(owner == data["lock"] and token_path.read_text().strip() == owner["token"], "package operation does not own the machine lock")
     require(type(owner["uid"]) is int and owner["uid"] > 0, "invalid package login identity")
     machine = "machine-id:" + Path("/etc/machine-id").read_text().strip()
-    require(owner["machine"] == hashlib.sha256(machine.encode()).hexdigest()
-            and owner["boot"] == Path("/proc/sys/kernel/random/boot_id").read_text().strip(), "machine lock is stale")
-    directory("/var/db/lurker-lab/package-transactions", 0o700)
-    root = directory("/var/db/lurker-lab/package-transactions/" + data["transaction"], 0o700)
+    boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    require(owner["machine"] == hashlib.sha256(machine.encode()).hexdigest(), "machine lock is stale")
+    changed = boot != owner["boot"]
+    journal = Path("/var/db/lurker-lab/package-transactions") / data["transaction"]
+    if changed:
+        require(read_prepared_after_reboot and confirmed_linux_handoff(active, owner, boot), "machine lock is stale")
+        root = trusted(journal, True)
+        trusted(root / "prepared.json")
+        trusted(root / "claim.json")
+        trusted(root / "guard")
+    else:
+        root = directory(journal, 0o700)
     # The process holds this advisory lock until its terminal publication is durable.
     with (root / "guard").open("a+b") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -134,7 +143,9 @@ def prepare_transaction(data):
         return result
 
 
-ROOT_PREPARE = "import json,sys\n" + inspect.getsource(prepare_transaction) + "\nprint(json.dumps(prepare_transaction(json.loads(sys.stdin.buffer.read(2*1024**2)))))\n"
+PREPARE_CODE = "\n".join(inspect.getsource(function) for function in
+                         (root_path, confirmed_linux_handoff, prepare_transaction))
+ROOT_PREPARE = "import json,sys\n" + PREPARE_CODE + "\nprint(json.dumps(prepare_transaction(json.loads(sys.stdin.buffer.read(2*1024**2)))))\n"
 
 
 def mutate_transaction(data):
@@ -166,7 +177,7 @@ def mutate_transaction(data):
         require(info.st_uid == 0 and not info.st_mode & 0o022 and not stat.S_ISLNK(info.st_mode), "unsafe transaction journal")
     claim = json.loads((root / "claim.json").read_bytes())
     require(claim["lock"] == data["lock"], "package mutation has a different machine lock")
-    prepared = prepare_transaction(claim)
+    prepared = prepare_transaction(claim, read_prepared_after_reboot=data["action"] != "install")
     require(prepared["ready"] is True, "initial installation is not restorable")
     candidate = Path(prepared["candidate"])
 
@@ -274,5 +285,5 @@ def mutate_transaction(data):
         return result
 
 
-ROOT_MUTATE = ("import json,sys\n" + inspect.getsource(observe_files) + "\n" + inspect.getsource(prepare_transaction)
+ROOT_MUTATE = ("import json,sys\n" + inspect.getsource(observe_files) + "\n" + PREPARE_CODE
                + "\n" + inspect.getsource(mutate_transaction) + "\nprint(json.dumps(mutate_transaction(json.loads(sys.stdin.buffer.read(2*1024**2)))))\n")

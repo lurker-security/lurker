@@ -55,6 +55,21 @@ def save_record(path, value):
             temporary.unlink(missing_ok=True)
 
 
+def confirmed_linux_handoff(active, owner, boot):
+    import json
+    import os
+    import re
+    marker = active / 'reboot-handoff'
+    if not (marker / 'boot').exists():
+        return False
+    previous = root_path(marker / 'from').read_text().strip()
+    return (re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', previous) is not None
+            and previous != boot
+            and json.loads(root_path(marker / 'owner.json').read_bytes()) == owner
+            and root_path(marker / 'release').read_text().strip() == os.uname().release
+            and root_path(marker / 'boot').read_text().strip() == boot)
+
+
 def guard_owner(owner):
     import hashlib
     import os
