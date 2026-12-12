@@ -95,6 +95,8 @@ Native reboot handoff controls passed on stock NetBSD (`native-handoff-d9601f26d
 
 The first NetBSD and DragonFly BSD checks stopped because the ordinary SSH login could not execute `shutdown`. The root account could execute it through the existing passwordless sudo access. Tool revision `c5e2b683` uses that access for the preflight check. The succeeding controls used the existing group assignments.
 
+Stock DragonFly Apply `20261212T034726Z-55ef9089` created an editable checkout under a separate source root and verified development activation. It prepared the stock device mapper for the confirmed boot. The two CMS ML-KEM capabilities stayed blocked. The [LUKS1 reboot procedure](../TEST_SUITES/ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round) uses the same native module load after a normal reboot.
+
 ## Capacity
 
 Stock Debian Apply `20261210T163639Z-b980a374` used tool revision `dfba5a32`. The lab operator assigned a temporary source filesystem with 134,217,728 available bytes. Setup required 2,147,483,648 bytes on that filesystem. It reported the source path, both byte counts, the host and boot identities, and the requested product revision. It exited 2 before it cloned or changed packages. The package inventory hash stayed the same, and the host lock was released. The lab operator removed the temporary filesystem.
