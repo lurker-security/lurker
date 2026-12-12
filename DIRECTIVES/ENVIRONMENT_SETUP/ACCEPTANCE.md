@@ -89,6 +89,12 @@ Each native pilot below records the SHA-256 digest of its Apply receipt. The arc
 | DragonFly BSD | `20261209T183821Z-c09a5680` | `64657371ee4b` | `pilot-20261209T183914Z-2d681928` | Pass |
 | arm64 macOS | `20261209T173344Z-87825401` | `abfbe6ba0814` | `pilot-20261209T173440Z-bdbb9edc` | Pass on the standing Mac |
 
+## Retain the host lock during a BSD reboot
+
+Native reboot handoff controls passed on stock NetBSD (`native-handoff-d9601f26de22`), OpenBSD (`native-handoff-44c0a4052a1e`), and DragonFly BSD (`native-handoff-7d95995be835`). Each guest booted the same kernel and kept the original host lock. The administrator handoff recorded the old and new boot identities. A second confirmation returned the same handoff. The control then released the lock.
+
+The first NetBSD and DragonFly BSD checks stopped because the ordinary SSH login could not execute `shutdown`. The root account could execute it through the existing passwordless sudo access. Tool revision `c5e2b683` uses that access for the preflight check. The succeeding controls used the existing group assignments.
+
 ## Capacity
 
 Stock Debian Apply `20261210T163639Z-b980a374` used tool revision `dfba5a32`. The lab operator assigned a temporary source filesystem with 134,217,728 available bytes. Setup required 2,147,483,648 bytes on that filesystem. It reported the source path, both byte counts, the host and boot identities, and the requested product revision. It exited 2 before it cloned or changed packages. The package inventory hash stayed the same, and the host lock was released. The lab operator removed the temporary filesystem.
