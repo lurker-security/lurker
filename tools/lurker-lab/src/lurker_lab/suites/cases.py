@@ -5,7 +5,7 @@ from pathlib import Path
 from subprocess import SubprocessError
 import time
 
-from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes
+from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json
 from lurker_lab.common.source import private_directory
 from .assertions import compare
 from .classification import case_path
@@ -25,7 +25,7 @@ class CaseBlocked(Exception):
 
 
 class Case:
-    def __init__(self, plan, planned, recipe, plan_sha256, result_root, work_root, artifact_sha256=None):
+    def __init__(self, plan, planned, recipe, plan_sha256, result_root, work_root, artifact_sha256=None, *, checkpoint=None):
         if hashlib.sha256(json_bytes(recipe)).hexdigest() != planned["recipe_sha256"]:
             raise ValueError("native case recipe differs from its planned digest")
         if [item["id"] for item in recipe["assertions"]] != planned["assertions"]:
@@ -41,13 +41,37 @@ class Case:
             raise ValueError("case already has a terminal receipt; no replacement is permitted")
         self.prefix = hashlib.sha256(planned["key"].encode()).hexdigest()
         self.work = private_directory(work_root) / self.prefix
-        self.work.mkdir(mode=0o700)
         self.started, self.beginning = utc_text(utc_now()), time.monotonic()
+        self.elapsed_ms = 0
         self.steps, self.evidence, self.retained = [], [], []
         self.status, self.reason, self.cleanup = "PASS", "ok", "not-needed"
         self.artifact_sha256 = digest(artifact_sha256) if artifact_sha256 is not None else None
-        atomic_json(self.work / "claim.json", {"key": planned["key"], "plan_sha256": plan_sha256,
-                    "recipe_sha256": planned["recipe_sha256"], "started": self.started})
+        claim = {"key": planned["key"], "plan_sha256": plan_sha256, "recipe_sha256": planned["recipe_sha256"]}
+        if checkpoint is None:
+            self.work.mkdir(mode=0o700)
+            atomic_json(self.work / "claim.json", claim | {"started": self.started})
+        else:
+            private_directory(self.work)
+            self.started = checkpoint["started"]
+            if read_json(self.work / "claim.json") != claim | {"started": self.started}:
+                raise ValueError("native case checkpoint does not belong to its original claim")
+            self.steps, self.evidence = checkpoint["steps"], checkpoint["evidence"]
+            if ([item["id"] for item in self.steps] != planned["assertions"][:len(self.steps)]
+                    or any(item["status"] != "PASS" for item in self.steps)):
+                raise ValueError("case checkpoint assertions differ from its frozen prefix")
+            self.elapsed_ms = checkpoint["elapsed_ms"]
+            self.cleanup = checkpoint["cleanup"]
+            self.artifact_sha256 = checkpoint["artifact_sha256"]
+
+    def elapsed(self):
+        return self.elapsed_ms + max(0, int((time.monotonic() - self.beginning) * 1000))
+
+    def checkpoint(self):
+        self.guard()
+        if self.status != "PASS" or self.retained:
+            raise ValueError("only an owned active case can checkpoint")
+        return {"started": self.started, "steps": self.steps, "evidence": self.evidence,
+                "elapsed_ms": self.elapsed(), "cleanup": self.cleanup, "artifact_sha256": self.artifact_sha256}
 
     def add_evidence(self, label, value):
         name = "evidence/" + self.prefix + "-" + slug(label) + ".json"
@@ -283,7 +307,7 @@ class Case:
                  "plan_sha256": self.plan_sha256, "recipe_sha256": self.planned["recipe_sha256"],
                  "artifact_sha256": self.artifact_sha256, "status": self.status, "reason": self.reason,
                  "started": None if self.status == "BLOCKED" and not self.steps else self.started,
-                 "ended": utc_text(utc_now()), "duration_ms": max(0, int((time.monotonic() - self.beginning) * 1000)),
+                 "ended": utc_text(utc_now()), "duration_ms": self.elapsed(),
                  "steps": self.steps, "cleanup": self.cleanup, "evidence": self.evidence}
         receipt(value, self.planned, self.plan, self.plan_sha256, self.recipe["assertions"])
         if value["status"] == "PASS" and self.recipe["artifact_kind"] != "none" and self.artifact_sha256 is None:
