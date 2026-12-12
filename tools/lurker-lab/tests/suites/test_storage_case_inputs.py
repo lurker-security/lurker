@@ -48,6 +48,38 @@ class StorageCaseInputControls(unittest.TestCase):
     def save_lock(self):
         path=self.archive/'fixtures.json';path.write_bytes(json_bytes(self.lock));path.chmod(0o600)
 
+    def set_reader_bundle(self):
+        data = b'synthetic sealed reader bundle'
+        digest = hashlib.sha256(data).hexdigest()
+        for module in ('storage_case_inputs', 'fixtures'):
+            self.enterContext(patch.multiple('lurker_lab.suites.' + module,
+                                             BUNDLE_BYTES=len(data), BUNDLE_SHA256=digest))
+        path = self.archive / 'fixtures' / digest
+        path.write_bytes(data)
+        self.lock['reader_seeds'] = {'available': True, 'bytes': len(data), 'sha256': digest,
+                                     'path': 'fixtures/' + digest, 'problem': None}
+        self.save_lock()
+        self.case.plan['fixtures_sha256'] = hashlib.sha256(json_bytes(self.lock)).hexdigest()
+        return path
+
+    def test_storage_inputs_allow_verified_reader_bundle_without_materializing_it(self):
+        self.set_reader_bundle()
+        target = prepare_storage_case_inputs(self.case, self.archive)
+        self.assertEqual(set(os.listdir(target)), set(self.content))
+
+    def test_missing_reader_bundle_fails_storage_input_verification(self):
+        self.set_reader_bundle().unlink()
+        with self.assertRaises(CaseFailed):
+            prepare_storage_case_inputs(self.case, self.archive)
+        self.assertFalse((self.case.work / 'storage-inputs').exists())
+
+    def test_changed_reader_bundle_fails_storage_input_verification(self):
+        path = self.set_reader_bundle()
+        path.write_bytes(b'x' * path.stat().st_size)
+        with self.assertRaises(CaseFailed):
+            prepare_storage_case_inputs(self.case, self.archive)
+        self.assertFalse((self.case.work / 'storage-inputs').exists())
+
     def test_complete_inputs_are_verified_then_written_as_private_independent_inodes(self):
         target=prepare_storage_case_inputs(self.case,self.archive)
         self.assertEqual(set(os.listdir(target)),set(self.content))

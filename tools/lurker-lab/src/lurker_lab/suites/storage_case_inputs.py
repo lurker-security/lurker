@@ -11,6 +11,7 @@ from .fixtures import validate_lock
 from .mount_paths import open_mount_directory
 from .payload_inputs import load_payload_inputs
 from .payload_spec import storage_sources
+from .reader_seeds import BUNDLE_BYTES, BUNDLE_SHA256
 
 
 def require_sqlite_runtime(case, inputs, environment):
@@ -25,7 +26,8 @@ def require_sqlite_runtime(case, inputs, environment):
 
 def bounded_storage_input(root,name,limit):
     if (type(limit) is not int or not 1<=limit<=3*1024*1024 or not isinstance(name,str)
-            or name not in {'fixtures.json',*('fixtures/'+pin['sha256'] for pin in storage_sources().values())}):
+            or name not in {'fixtures.json', 'fixtures/'+BUNDLE_SHA256,
+                            *('fixtures/'+pin['sha256'] for pin in storage_sources().values())}):
         raise ValueError('storage input read differs from its fixed bounded names')
     parent=open_mount_directory(str(Path(root)))
     try:
@@ -114,15 +116,20 @@ def prepare_storage_case_inputs(case,archive):
                 if len(data)!=pin['bytes'] or hashlib.sha256(data).hexdigest()!=pin['sha256']:
                     raise ValueError('storage payload differs from its fixed identity')
                 content[name]=data;files['fixtures/'+pin['sha256']]=data
+        reader_lock = lock.get('reader_seeds')
+        if isinstance(reader_lock, dict) and reader_lock.get('available') is True:
+            reader_path = 'fixtures/' + BUNDLE_SHA256
+            files[reader_path] = bounded_storage_input(archive, reader_path, BUNDLE_BYTES)
         validate_lock(lock,files)
+        expected_names = {path.removeprefix('fixtures/') for path in files}
         stage='payload-inventory';directory=open_mount_directory(str(Path(archive)/'fixtures'))
         try:
             names=set()
             with os.scandir(directory) as entries:
                 for entry in entries:
                     names.add(entry.name)
-                    if len(names)>4:raise ValueError('storage fixture inventory has additional entries')
-            if names!={pin['sha256'] for name,pin in pins.items() if name in content}:
+                    if len(names)>len(expected_names):raise ValueError('storage fixture inventory has additional entries')
+            if names!=expected_names:
                 raise ValueError('storage fixture inventory differs from its frozen available inputs')
         finally:os.close(directory)
     except (OSError,ValueError,TypeError,KeyError,RecursionError):
