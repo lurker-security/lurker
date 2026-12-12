@@ -55,7 +55,7 @@ for path in /var/run /var/run/lurker-bsd "${link%/*}"; do
 done
 [ -L "$link" ] && [ "$(readlink "$link")" = "$device" ]
 [ "$(/usr/bin/find "$link" -type l -user root -group wheel -links 1 -print)" = "$link" ]
-status=$(/sbin/zpool status -P "$pool")
+status=$(/sbin/zpool status "$pool")
 online=$(printf '%s\n' "$status" | awk '$2 == "ONLINE" && $3 ~ /^[0-9]+$/ { print $1 }')
 [ "$online" = "$(printf '%s\n%s' "$pool" "$link")" ] || [ "$online" = "$(printf '%s\n%s' "$pool" "$device")" ]
 /usr/bin/timeout 60 /sbin/zpool export "$pool"
