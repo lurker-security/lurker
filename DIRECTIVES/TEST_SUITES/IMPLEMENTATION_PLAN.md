@@ -134,6 +134,18 @@ If ownership is uncertain, preserve the worker and its fixture. Continue work on
 After an SSH interruption, read the saved launch token and worker state. Collect a terminal receipt without repeating the case.
 At the round deadline, publish a snapshot that includes every planned host. Publish late evidence in a new snapshot.
 
+## Execute the normal reboot cases
+
+Use the [standalone FreeBSD procedure](ROUND.md#host-sequence) as the first native reference for the checks across a reboot. The coordinator stays on the original machine while the assigned guest restarts. Reuse the guest lock, native reboot request, and new-boot checks from the environment tool.
+
+1. Before dispatch, freeze the reboot assignment and the exact V10 or platform case. A host with no assignment gives a policy block. An assigned host requires an executable native case.
+2. On the old boot, verify the installed candidate, the shutdown configuration, and the assigned fixture. Write and append the fixed payload. Save the five expected hashes and the original mount and backing identities outside the vault.
+3. Record the original case, operation token, boot identity, and reboot request before the guest restarts. An interrupted coordinator observes that request under the same lock. It does not repeat the writes or send a second reboot.
+4. Verify the same guest, a new boot, and the expected kernel. Verify the installed candidate again. Use the platform adapter to verify release of the original native resources before the ordinary reopen.
+5. Verify the same backing fixture and five hashes. Close and retire the fixture. Publish the case evidence and release the lock after verified cleanup.
+
+Verify a normal reboot and an interruption of the coordinator after the reboot request. Preserve the original operation ID and count one native reboot and one readback. If an interruption leaves a live or uncertain operation, retain the lock and the fixture. A standalone result supplies native evidence for that route. The full console still requires each reboot case and its receipt in the frozen qualification round.
+
 ## Reuse existing code
 
 | Existing component | Implementation task |
