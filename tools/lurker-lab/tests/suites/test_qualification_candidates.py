@@ -1174,7 +1174,10 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertTrue(expected_file <= keys)
         gaps = "; ".join(other_qualification_gaps(rows))
         self.assertNotIn('B01–B06, S01–S04, S08 or E01–E11 recipes', gaps)
-        self.assertIn("1 full S05 procedures, starting with macos/S05", gaps)
+        self.assertNotIn("full S05 procedures", gaps)
+        [mac_window] = [row for row in rows if row['host'] == 'macos' and row['id'] == 'S05']
+        self.assertTrue(mac_window['key'].endswith('/macos-startup-text'))
+        self.assertIn('startup-text-readable', mac_window['assertions'])
         self.assertIn("S06–S07 procedures, starting with macos/S06", gaps)
         self.assertIn("R01–R08 procedures, starting with macos/R06", gaps)
         self.assertNotIn('BSD and macOS R03 worker-loss routes', gaps)

@@ -3,6 +3,7 @@
 from lurker_lab.common.inventory import HOST_IDS
 from .bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_PROFILE_HOSTS
 from .catalog import LINUX
+from .desktop_recipe import macos_desktop_recipe
 from .development_catalog import (BSD_STORAGE_HOSTS, DEVELOPMENT_SUITES, DIRECTORY_METADATA_HOSTS, DISTRIBUTION_CASES,
                                   development_catalog)
 from .schema import plan_row
@@ -82,4 +83,8 @@ def qualification_candidates(lockfile_sha256, registered):
                 raise ValueError("qualification selections disagree on the recipe for " + key)
             rows[key] = row
             recipes[stamp] = recipe
+    if macos_desktop_recipe('macos', startup_text=True)['key'] in rows:
+        fallback = rows.pop(macos_desktop_recipe('macos')['key'], None)
+        if fallback is not None:
+            del recipes[fallback['recipe_sha256']]
     return {"schema": 1, "kind": "qualification", "recipes": recipes}, [rows[key] for key in sorted(rows)]

@@ -42,7 +42,7 @@ from .directory_credential_recipe import directory_credential_recipe, macos_cred
 from .directory_duplicate import directory_duplicate_recipe
 from .directory_preferences import directory_destination_recipe, directory_wrong_credential_recipe
 from .credential_recipe import credential_smoke_recipe
-from .desktop_recipe import desktop_smoke_recipe
+from .desktop_recipe import desktop_smoke_recipe, macos_desktop_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe, macos_desktop_mismatch_recipe
 from .desktop_storage_recipe import X11_STORAGE_HOSTS, desktop_handoff_recipe, desktop_storage_recipe
 from .dragonfly_abi import dragonfly_abi_recipe
@@ -587,7 +587,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host in X11_STORAGE_HOSTS:
                 additions.append(desktop_storage_recipe(host))
             if host == 'macos':
-                additions.append(macos_desktop_mismatch_recipe())
+                additions.extend((macos_desktop_mismatch_recipe(), macos_desktop_recipe(host, startup_text=True)))
             else:
                 additions.append(desktop_mismatch_recipe(host))
         if suite in {"file", "implemented"}:
