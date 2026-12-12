@@ -16,7 +16,7 @@ from lurker_lab.common.source import checkout_source, observe_checkout, private_
 from lurker_lab.common.ssh import IDENTITY_PROBE, Identity, parse_identity
 from lurker_lab.common.version import tools_identity
 from lurker_lab.environment.profiles import load_profile
-from lurker_lab.environment.guest_reboot import confirm_locked_handoff, owner_record
+from lurker_lab.environment.guest_reboot import confirm_locked_handoff, owner_record, same_machine
 from lurker_lab.environment.worker import LocalTransport
 from .bundles import load_json, publish_manifest
 from .candidate_catalog import candidate_catalog
@@ -59,6 +59,7 @@ from .operations import execute_case, supported_operations
 from .pkg_install import restore_pkg
 from .qualification_scope import filesystem_scope
 from .receipts import host_record
+from .round_reboot import reboot_stage_name
 from .schema import digest, fields, schema
 from .snapshots import exit_code
 from .workspace import BuildInputs
@@ -326,6 +327,7 @@ def execute(request, job, *, resume=None):
     transport = LocalTransport()
     lock = HostLock(transport, before, request["token"], request["round"])
     checkpoint = None
+    boot_ids = [before.boot]
     if resume is None:
         if identity != before:
             raise ValueError("native host identity changed after qualification dispatch")
@@ -333,19 +335,27 @@ def execute(request, job, *, resume=None):
         started = utc_text(utc_now())
         frozen = unpack_inputs(request["archive"], request["archive_sha256"], job / "inputs")
     else:
-        record = job / "reboot-checkpoint.json"
+        record = job / (reboot_stage_name(resume["case_key"]) + ".json")
         if sha256_file(record) != resume["checkpoint_sha256"]:
             raise ValueError("native reboot checkpoint changed")
         checkpoint = read_json(record)
-        if checkpoint["plan_sha256"] != request["plan_sha256"] or checkpoint["token"] != request["token"]:
+        if (checkpoint["plan_sha256"] != request["plan_sha256"] or checkpoint["token"] != request["token"]
+                or checkpoint["case_key"] != resume["case_key"]):
             raise ValueError("native reboot checkpoint belongs to a different round")
         owner = owner_record(before, request["token"], request["round"])
+        phase_before = Identity(**checkpoint["before"])
+        boot_ids = checkpoint["boot_ids"]
+        if (not boot_ids or boot_ids[0] != before.boot or boot_ids[-1] != phase_before.boot
+                or len(set(boot_ids)) != len(boot_ids) or not same_machine(before, phase_before)
+                or phase_before.release != before.release):
+            raise ValueError("native reboot checkpoint has a different host or boot history")
         started = checkpoint["started"]
         if "boot" in resume["result"]:
-            if resume["result"]["boot"]["after"] != identity.record():
+            if resume["result"]["boot"]["after"] != identity.record() or identity.boot in boot_ids:
                 raise ValueError("native reboot result differs from the resumed boot")
-            confirm_locked_handoff(transport, host, before, lock, owner, identity)
-        elif identity != before or lock.inspect() != owner:
+            confirm_locked_handoff(transport, host, phase_before, lock, owner, identity)
+            boot_ids.append(identity.boot)
+        elif identity != phase_before or lock.inspect() != owner:
             raise ValueError("the failed reboot case has uncertain native ownership")
         frozen = verify_archive(job / "inputs")
     plan, plan_sha = frozen["plan"], frozen["plan_sha256"]
@@ -507,15 +517,19 @@ def execute(request, job, *, resume=None):
         try:
             outcome = case.run(run, report_script_errors=True)
         except RebootCasePending as pending:
-            record = job / "reboot-checkpoint.json"
+            record = job / (reboot_stage_name(row["key"]) + ".json")
+            if record.exists():
+                raise ValueError("native reboot case already has an original checkpoint")
             packet = {"schema": 1, "started": started, "plan_sha256": plan_sha, "token": request["token"],
                       "case_key": row["key"], "case": case.checkpoint(), "request": pending.request,
                       "outcomes": outcomes, "completed_keys": list(outcomes),
+                      "before": identity.record(), "boot_ids": boot_ids,
                       "restoration": restoration[0].checkpoint() if restoration is not None else None,
                       "state": json.loads(json.dumps(state, default=os.fspath))}
             atomic_json(record, packet)
             return {"schema": 1, "status": "reboot-pending", "round": plan["round"], "host": host.id,
-                    "case_key": row["key"], "checkpoint_sha256": sha256_file(record), "lock_retained": True}
+                    "case_key": row["key"], "checkpoint_schema": 2,
+                    "checkpoint_sha256": sha256_file(record), "lock_retained": True}
         outcomes[row["key"]] = outcome
         state["retained"].extend(case.retained)
         if case.cleanup in {"unknown", "retained"}:
@@ -550,7 +564,7 @@ def execute(request, job, *, resume=None):
     value = {"schema": 1, "round": plan["round"], "host": host.id, "plan_sha256": plan_sha,
              "os": identity.system, "release": identity.release, "arch": identity.arch,
              "kernel": " ".join((identity.system, identity.release, os.uname().version)),
-             "boot_ids": list(dict.fromkeys((before.boot, identity.boot))), "login_uid": identity.uid,
+             "boot_ids": boot_ids, "login_uid": identity.uid,
              "started": started, "ended": utc_text(utc_now()), "profile_sha256": profile["sha256"], "setup_sha256": handoff["sha256"],
              "product_commit": plan["product_commit"], "suite_commit": plan["suite_commit"], "tools": tools,
              "packages": state["artifacts"], "cleanup": "retained" if retained else "clean", "retained": retained}
@@ -572,7 +586,8 @@ def main():
     try:
         request = read_json(request_path)
         resume = request.pop("resume", None)
-        if resume is not None and (job.name != "after-reboot" or read_json(job.parent / "request.json") != request):
+        if resume is not None and (job.name != reboot_stage_name(resume["case_key"])
+                                   or read_json(job.parent / "request.json") != request):
             raise ValueError("native continuation differs from the original dispatch")
         result = execute(request, job.parent if resume is not None else job, resume=resume)
         code = 0 if result["status"] == "reboot-pending" else exit_code(result["status"])
