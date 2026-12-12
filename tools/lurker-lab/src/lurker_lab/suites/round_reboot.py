@@ -1,4 +1,4 @@
-"""Run the frozen FreeBSD reboot case between the two native worker phases."""
+"""Run a frozen FreeBSD reboot case between native worker phases."""
 
 import hashlib
 from pathlib import Path, PurePosixPath
@@ -14,22 +14,30 @@ from lurker_lab.environment.guest_reboot import capture, owner_record, require_r
 from .bundles import load_json, regular_bytes
 from .commands import utc_now
 from .freebsd_shutdown import FIXTURE_ROOT, NativeShutdown, V10_KEY, exercise, reboot_and_observe, verify_shutdown
+from .reboot_policy import PLATFORM_REBOOT_KEYS
 from .schema import timestamp
 
 
+def reboot_stage_name(key):
+    return 'reboot-' + hashlib.sha256(key.encode()).hexdigest()
+
+
 def execute_reboot_case(root, transport, host, request, job, checkpoint, local):
-    before = Identity(**request['identity'])
-    lock = HostLock(transport, before, request['token'], request['round'])
-    owner = owner_record(before, request['token'], request['round'])
-    work = Path(job) / 'coordinator-reboot'
+    original = Identity(**request['identity'])
+    before = Identity(**checkpoint.get('before', request['identity']))
+    lock = HostLock(transport, original, request['token'], request['round'])
+    owner = owner_record(original, request['token'], request['round'])
+    key = checkpoint['case_key']
+    prefix = hashlib.sha256(key.encode()).hexdigest()
+    case_work = Path(job) / 'cases' / prefix
+    work = case_work / 'coordinator-reboot' if 'before' in checkpoint else Path(job) / 'coordinator-reboot'
     selected = checkpoint['request']
     target = Path(selected['target'])
-    prefix = hashlib.sha256(V10_KEY.encode()).hexdigest()
     if (not target.is_relative_to(FIXTURE_ROOT) or target == FIXTURE_ROOT or '..' in target.parts
             or PurePosixPath(selected['payloads']) != PurePosixPath(job) / 'cases' / prefix / 'storage-inputs'):
         raise ValueError('FreeBSD reboot checkpoint names an unexpected fixture')
     native = NativeShutdown(transport, before, local, work, lock, owner, target,
-                            selected['cli_sha256'], case_id='V10')
+                            selected['cli_sha256'], case_id=key.split('/')[1])
     native.use_archive(root / 'tools.zip')
     if native.archive_sha256 != request['tools_sha256']:
         raise ValueError('FreeBSD reboot archive differs from the frozen suite')
@@ -73,7 +81,8 @@ def execute_reboot_case(root, transport, host, request, job, checkpoint, local):
 
 
 def run_reboot_case(root, transport, host, request, job, checkpoint):
-    local = private_directory(root / 'launch' / host.id / 'reboot')
+    stage = reboot_stage_name(checkpoint['case_key']) if 'before' in checkpoint else 'reboot'
+    local = private_directory(root / 'launch' / host.id / stage)
     result_path = local / 'result.json'
     if result_path.exists():
         return read_json(result_path)
@@ -99,43 +108,53 @@ def run_reboot_case(root, transport, host, request, job, checkpoint):
 def continue_reboot_case(root, transport, host, envelope, request, state, plan, *, wait):
     require_reboot_assignment(host)
     terminal = state['result']
+    key = terminal['case_key']
+    per_case = terminal.get('checkpoint_schema') == 2
     if (host.id != 'freebsd' or terminal['host'] != host.id or terminal['round'] != plan['round']
-            or terminal['case_key'] != V10_KEY or not any(row['key'] == V10_KEY for row in plan['plan'])):
+            or key not in {V10_KEY, PLATFORM_REBOOT_KEYS['freebsd']}
+            or not any(row['key'] == key for row in plan['plan'])):
         raise ValueError('native worker offered an unplanned reboot')
     job, interpreter = envelope['job_root'], envelope['bootstrap']
     native_args = (transport, interpreter, request['tools_path'], request['tools_sha256'])
-    second = str(PurePosixPath(job) / 'after-reboot')
-    observed = remote_job(*native_args, 'observe', second)
+    stage = reboot_stage_name(key) if per_case else 'after-reboot'
+    next_job = str(PurePosixPath(job) / stage)
+    observed = remote_job(*native_args, 'observe', next_job)
     if observed['status'] == 'absent':
-        if not wait:
+        if not wait or utc_now() >= timestamp(plan['deadline']):
             return state
-        received = transport.run(['/bin/cat', str(PurePosixPath(job) / 'reboot-checkpoint.json')]).stdout
+        checkpoint_name = stage + '.json' if per_case else 'reboot-checkpoint.json'
+        received = transport.run(['/bin/cat', str(PurePosixPath(job) / checkpoint_name)]).stdout
         stamp = hashlib.sha256(received).hexdigest()
         checkpoint = load_json(received)
         if (stamp != terminal['checkpoint_sha256'] or checkpoint['plan_sha256'] != request['plan_sha256']
-                or checkpoint['case_key'] != V10_KEY or checkpoint['token'] != request['token']):
+                or checkpoint['case_key'] != key or checkpoint['token'] != request['token']
+                or per_case != ('before' in checkpoint)):
             raise ValueError('FreeBSD reboot request differs from its native checkpoint')
         result = run_reboot_case(root, transport, host, request, job, checkpoint)
         changed = identify(transport)
-        expected = result['boot']['after'] if 'boot' in result else request['identity']
+        expected = result['boot']['after'] if 'boot' in result else checkpoint.get('before', request['identity'])
         if changed.record() != expected:
             raise ValueError('FreeBSD reboot continuation has a different native identity')
-        local = root / 'launch' / host.id / 'reboot-resume.json'
-        packet = request | {'resume': {'checkpoint_sha256': stamp, 'result': result}}
+        local = root / 'launch' / host.id
+        local = local / stage / 'resume.json' if per_case else local / 'reboot-resume.json'
+        resume = {'checkpoint_sha256': stamp, 'result': result}
+        if per_case:
+            resume['case_key'] = key
+        packet = request | {'resume': resume}
         if local.exists():
             if read_json(local) != packet:
                 raise ValueError('FreeBSD reboot continuation request changed')
         else:
             atomic_json(local, packet)
         remote = transfer_file(transport, interpreter, local, host.resolved_roots(changed.home)['work_root'])
-        observed = remote_job(*native_args, 'launch', second, remote, hashlib.sha256(local.read_bytes()).hexdigest(),
+        observed = remote_job(*native_args, 'launch', next_job, remote, hashlib.sha256(local.read_bytes()).hexdigest(),
                               'lurker_lab.suites.worker')
     while wait and observed['status'] in {'running', 'process-check-pending', 'ssh-observation-pending'}:
         if utc_now() >= timestamp(plan['deadline']):
             break
         time.sleep(2)
         try:
-            observed = remote_job(*native_args, 'observe', second)
+            observed = remote_job(*native_args, 'observe', next_job)
         except RemoteTimeout:
             observed = {'status': 'ssh-observation-pending', 'lock_retained': True}
     return observed

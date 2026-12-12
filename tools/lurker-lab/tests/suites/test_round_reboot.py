@@ -26,7 +26,7 @@ class RoundRebootTests(unittest.TestCase):
                         'tools_path': '/private/native/tools.zip', 'tools_sha256': '3' * 64}
         self.boot = {'status': 'verified', 'after': before.record() | {'boot': 'new boot'}}
         prefix = hashlib.sha256(V10_KEY.encode()).hexdigest()
-        self.checkpoint = {'request': {'target': str(FIXTURE_ROOT / 'assigned/mount'),
+        self.checkpoint = {'case_key': V10_KEY, 'request': {'target': str(FIXTURE_ROOT / 'assigned/mount'),
                                        'payloads': str(self.job / 'cases' / prefix / 'storage-inputs'),
                                        'cli_sha256': '4' * 64}}
         self.intent = {'probe': 'original native probe', 'ready': {'status': 'ready'},

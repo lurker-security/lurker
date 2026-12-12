@@ -205,8 +205,16 @@ def observe_host(root, site, host, identity, *, wait):
                                    "observe", envelope["job_root"])
             except RemoteTimeout as error:
                 state = state | {"status": "ssh-observation-pending", "reason": str(error), "lock_retained": True}
-        if state.get("result", {}).get("status") == "reboot-pending":
-            state = continue_reboot_case(root, transport, host, envelope, request, state, plan, wait=wait)
+        resumed = set()
+        while state.get("result", {}).get("status") == "reboot-pending":
+            key = state["result"]["case_key"]
+            if key in resumed:
+                raise ValueError("native reboot continuation returned to a completed phase")
+            resumed.add(key)
+            next_phase = continue_reboot_case(root, transport, host, envelope, request, state, plan, wait=wait)
+            if next_phase == state:
+                break
+            state = next_phase
         atomic_json(local / "state.json", state)
         return state
     except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:
