@@ -148,7 +148,7 @@ def administrator_bsd_access_source(system, *, directory=False, mount_leaf='moun
         raise ValueError('BSD access requires its fixed plaintext directory name')
     if trusted_parent and (system != 'FreeBSD' or not directory or mount_leaf != 'mount'):
         raise ValueError('administrator-owned directory access requires the assigned FreeBSD guardian fixture')
-    if allow_confirmed_reboot and (system not in {'NetBSD', 'DragonFly', 'FreeBSD'} or not directory
+    if allow_confirmed_reboot and (system not in BASES or not directory
                                    or mount_leaf != 'mount' or trusted_parent):
         raise ValueError('Reboot access requires an assigned BSD directory fixture')
     if system == 'Darwin':

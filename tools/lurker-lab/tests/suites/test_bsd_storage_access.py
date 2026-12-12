@@ -44,13 +44,13 @@ class BSDStorageAccessTests(unittest.TestCase):
                     administrator_bsd_access_source(system, directory=True, mount_leaf='other')
 
     def test_confirmed_reboot_is_specific_to_the_assigned_directory_probes(self):
-        for system, handoff in (('NetBSD', 'confirmed_bsd_handoff'), ('DragonFly', 'confirmed_pkg_handoff'),
-                                ('FreeBSD', 'confirmed_pkg_handoff')):
+        for system, handoff in (('NetBSD', 'confirmed_bsd_handoff'), ('OpenBSD', 'confirmed_bsd_handoff'),
+                                ('DragonFly', 'confirmed_pkg_handoff'), ('FreeBSD', 'confirmed_pkg_handoff')):
             source = administrator_bsd_access_source(system, directory=True, allow_confirmed_reboot=True)
             compile(source, '<bsd-reboot-directory-access>', 'exec')
             self.assertIn(f'def {handoff}', source)
             self.assertIn("mount_leaf='mount', allow_confirmed_reboot=True", source)
-        for system, directory, leaf in (('NetBSD', False, 'mount'), ('NetBSD', True, 'mnt'), ('OpenBSD', True, 'mount')):
+        for system, directory, leaf in (('NetBSD', False, 'mount'), ('NetBSD', True, 'mnt'), ('Darwin', True, 'mount')):
             with self.subTest(system=system, directory=directory, leaf=leaf), self.assertRaises(ValueError):
                 administrator_bsd_access_source(system, directory=directory, mount_leaf=leaf, allow_confirmed_reboot=True)
 
