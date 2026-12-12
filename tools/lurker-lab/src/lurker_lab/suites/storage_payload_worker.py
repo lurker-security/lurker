@@ -36,7 +36,7 @@ from .openbsd_mount import administrator_mount_source
 from .openbsd_storage_fixture import administrator_openbsd_fixture_source
 from .payload_inputs import load_payload_inputs
 from .pkg_guard import pkg_boot_identity
-from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_REBOOT, NETBSD_CONFIGURED_CLOSE, NETBSD_FFS1, NETBSD_REBOOT,
+from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_REBOOT, NETBSD_CONFIGURED_CLOSE, NETBSD_FFS1, NETBSD_REBOOT, NETBSD_ZFS_REBOOT,
                                       OPENBSD_CONFIGURED_CLOSE, OPENBSD_REBOOT, SQLITE_PROFILES,
                                       stable_storage_chain, storage_payload_profile)
 from . import native_probe
@@ -143,7 +143,7 @@ def storage_payload_manifest(path):
         matches, native = {'NetBSD': (netbsd_chain_matches, netbsd_route),
                            'OpenBSD': (openbsd_chain_matches, 'OpenBSD CRYPTO/FFS'),
                            'DragonFly': (dragonfly_chain_matches, dragonfly_route)}[policy['system']]
-        reboot_boot = {NETBSD_REBOOT: netbsd_boot_identity, OPENBSD_REBOOT: openbsd_boot_identity,
+        reboot_boot = {NETBSD_REBOOT: netbsd_boot_identity, NETBSD_ZFS_REBOOT: netbsd_boot_identity, OPENBSD_REBOOT: openbsd_boot_identity,
                        DRAGONFLY_REBOOT: pkg_boot_identity}.get(value['profile'])
         boot = reboot_boot() if reboot_boot else request['lock'].get('boot')
         if request['transaction'] != value['transaction'] or not matches(expected, claim, boot):
@@ -181,7 +181,7 @@ def run_storage_payload(manifest,result):
         python = netbsd_administrator_python()
         program = administrator_netbsd_fixture_source(configured_close=manifest['profile'] == NETBSD_CONFIGURED_CLOSE,
                                                       ffs1=manifest['profile'] == NETBSD_FFS1,
-                                                      allow_reboot=manifest['profile'] == NETBSD_REBOOT)
+                                                      allow_reboot=manifest['profile'] in {NETBSD_REBOOT, NETBSD_ZFS_REBOOT})
     elif system == 'DragonFly':
         python = freebsd_administrator_python()
         reboot_options = {'allow_reboot': True} if manifest['profile'] == DRAGONFLY_REBOOT else {}

@@ -13,6 +13,7 @@ SQLITE_PROFILES = ('installed-linux-sqlite-v1', 'installed-freebsd-sqlite-v1', '
 NETBSD_CONFIGURED_CLOSE = 'installed-netbsd-configured-close-v1'
 NETBSD_FFS1 = 'installed-netbsd-ufs1-v1'
 NETBSD_REBOOT = 'installed-netbsd-reboot-v1'
+NETBSD_ZFS_REBOOT = 'installed-netbsd-zfs-reboot-v1'
 NETBSD_NTFS = 'installed-netbsd-ntfs-v1'
 NETBSD_FAT32 = 'installed-netbsd-fat32-v1'
 NETBSD_DISKLABEL_PROFILES = {f'installed-netbsd-{kind}-v1': kind for kind in CGD_DISKLABEL_MOUNTS}
@@ -66,6 +67,7 @@ def storage_payload_profile(name):
         'installed-netbsd-storage-v1': ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         NETBSD_FFS1: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         NETBSD_REBOOT: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
+        NETBSD_ZFS_REBOOT: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'zfs', False),
         **{name: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', CGD_DISKLABEL_MOUNTS[kind], False)
            for name, kind in NETBSD_DISKLABEL_PROFILES.items()},
         NETBSD_CONFIGURED_CLOSE: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
@@ -119,6 +121,8 @@ def storage_payload_profile(name):
         policy['inner_filesystem'] = OPENBSD_EXCHANGE_PROFILES[name]
     if name == NETBSD_FFS1 or name in NETBSD_DISKLABEL_PROFILES:
         policy['inner_filesystem'] = 'ufs1' if name == NETBSD_FFS1 else NETBSD_DISKLABEL_PROFILES[name]
+    if name == NETBSD_ZFS_REBOOT:
+        policy['inner_filesystem'] = 'zfs'
     if name == DRAGONFLY_HAMMER2:
         policy['inner_filesystem'] = 'hammer2'
     if name in DRAGONFLY_FUSE_PROFILES:
