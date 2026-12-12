@@ -117,6 +117,8 @@ Stock Debian pilot `pilot-20261212T015606Z-f5b6947e` passed [V10 on LUKS2 and Bt
 
 Stock Debian pilot `pilot-20261212T015944Z-5a629081` stopped before vault creation. The latest Apply receipt identified the previous boot. The report records one setup block and the released lock.
 
+Stock Debian Apply `20261212T020253Z-b5bcb551` recorded the current boot with zero setup changes. In pilot `pilot-20261212T020329Z-2c860e94`, the lab stopped the coordinator after the guest accepted the reboot request and before readback. The first `collect` used the original request, reopened the original vault, and matched all five hashes. The worker ran zero Lurker builds, retired the fixture, restored package absence, and released the lock. The second `collect` kept the original case result and boot record. Offline replay reproduced both report revisions.
+
 This V10 case is registered for the six Linux hosts. The first native result covers Debian. Native verification on the other five Linux hosts remains open. With all eligible guests assigned, the full qualification catalog still requires 46 more V10 recipes.
 
 Stock Debian pilot `pilot-20261211T193022Z-886ec302` used the same DEB with suite `32dfbbbb` and zero builds. It passed 52 cases. Nine cases blocked because the assigned host lacked writable UFS1. Three cases failed. Cryptomator R03 could not open SQLite after the worker crash. Two VeraCrypt device cases stopped during create with an invalid private creator library manifest. The worker restored package absence and released the host lock.
