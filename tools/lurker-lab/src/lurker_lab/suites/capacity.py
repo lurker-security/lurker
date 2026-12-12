@@ -12,7 +12,8 @@ from .freebsd_guardian_file_admin import FIXTURE_ROOT as FREEBSD_GUARDIAN_FIXTUR
 from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
 from .macos_partition_evidence import PARTITION_IMAGE_BYTES
 from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE
-from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
+from .openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL,
+                                    REBOOT_OPERATION as OPENBSD_RAID1C_REBOOT)
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
 
@@ -161,7 +162,7 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["encrypted-fixture"] = (OPENBSD_FIXTURE_BASE, GIB)
     elif operation == "dragonfly-storage-reboot":
         allocations["encrypted-fixture"] = (DRAGONFLY_FIXTURE_BASE, GIB)
-    elif operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
+    elif operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL, OPENBSD_RAID1C_REBOOT}:
         work = GIB
     elif operation == "linux-directory-reboot":
         allocations["directory-backing"] = ("/var/db/lurker-lab/plain-btrfs", 512 * MIB)

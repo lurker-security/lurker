@@ -20,7 +20,7 @@ class FullReportScopeTests(unittest.TestCase):
         labels = report_labels()
         self.assertEqual({key.split("/")[1] for key in scope}, set(labels["procedures"]))
         self.assertEqual({key[0] for key in labels["procedures"]}, set(labels["families"]))
-        self.assertEqual(Counter(scope.values()), {"Registered": 1956, "Optional": 2, "Planned": 4, "Pilot only": 1})
+        self.assertEqual(Counter(scope.values()), {"Registered": 1957, "Optional": 2, "Planned": 3, "Pilot only": 1})
         self.assertEqual(set(labels["Coordinator controls"]), {f"T{i:02d}" for i in range(1, 20)})
         self.assertEqual(len(labels["Campaigns"]), 7)
         self.assertEqual(len(labels["Saved package controls"]), 7)

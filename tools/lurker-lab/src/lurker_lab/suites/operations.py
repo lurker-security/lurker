@@ -103,7 +103,9 @@ from .openbsd_cryfs_recipe import OPERATION as OPENBSD_CRYFS_AUTHORIZATION
 from .openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE, openbsd_crypto_disk_case
 from .openbsd_preferences import OPERATION as OPENBSD_PREFERENCES, openbsd_preferences_case
 from .openbsd_raid1c_case import openbsd_raid1c_case
-from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
+from .openbsd_raid1c_reboot import openbsd_raid1c_reboot_case
+from .openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL,
+                                    REBOOT_OPERATION as OPENBSD_RAID1C_REBOOT)
 from .openbsd_softraid_case import openbsd_softraid_metadata_case
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .openbsd_veracrypt_partition_case import openbsd_veracrypt_partition_case
@@ -185,7 +187,8 @@ def supported_operations(host_id):
     if host_id == "openbsd":
         result.update({"cli-storage", "helper-storage", "desktop-mismatch", "sqlite-profile", OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT,
                        OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA, OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL,
-                       OPENBSD_CRYPTO_DEVICE, OPENBSD_RAID1C_DEVICE, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT})
+                       OPENBSD_CRYPTO_DEVICE, OPENBSD_RAID1C_DEVICE, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT,
+                       OPENBSD_RAID1C_REBOOT})
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
                        "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
@@ -224,6 +227,8 @@ def execute_case(case, context):
         return netbsd_directory_reboot_case(case, context)
     if operation == OPENBSD_REBOOT:
         return openbsd_reboot_case(case, context)
+    if operation == OPENBSD_RAID1C_REBOOT:
+        return openbsd_raid1c_reboot_case(case, context)
     if operation == OPENBSD_DIRECTORY_REBOOT:
         return openbsd_directory_reboot_case(case, context)
     if operation == DRAGONFLY_REBOOT:

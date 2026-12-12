@@ -64,7 +64,8 @@ from .dragonfly_combined_reboot import OPERATION as DRAGONFLY_COMBINED_REBOOT
 from .dragonfly_directory_reboot import OPERATION as DRAGONFLY_DIRECTORY_REBOOT
 from .freebsd_directory_reboot import OPERATION as FREEBSD_DIRECTORY_REBOOT
 from .openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE
-from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
+from .openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL,
+                                    REBOOT_OPERATION as OPENBSD_RAID1C_REBOOT)
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
 from .qualification_scope import filesystem_scope
@@ -105,7 +106,7 @@ def required_capabilities(recipe):
     if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'macos':
         return set()
     if recipe['operation'] in {'openbsd-preferences', OPENBSD_DIRECTORY_REBOOT, OPENBSD_SOFTRAID_METADATA,
-                               OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
+                               OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL, OPENBSD_RAID1C_REBOOT}:
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == DRAGONFLY_COMBINED_REBOOT:
         return {'fuse.device-access', 'setting.dragonfly.stock-fuse', 'setting.dragonfly.device-mapper'}
@@ -227,8 +228,8 @@ def native_identity(host):
 def required_tools(recipe):
     operation = recipe["operation"]
     if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT,
-                     DRAGONFLY_REBOOT, DRAGONFLY_DIRECTORY_REBOOT, DRAGONFLY_COMBINED_REBOOT,
-                     FREEBSD_DIRECTORY_REBOOT, BSD_VERACRYPT_REBOOT}:
+                     OPENBSD_RAID1C_REBOOT, DRAGONFLY_REBOOT, DRAGONFLY_DIRECTORY_REBOOT,
+                     DRAGONFLY_COMBINED_REBOOT, FREEBSD_DIRECTORY_REBOOT, BSD_VERACRYPT_REBOOT}:
         return {"python", "cc"}
     if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:
         return {"python"}

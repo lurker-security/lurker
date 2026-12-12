@@ -112,6 +112,11 @@ class CaseCapacityTests(unittest.TestCase):
                 self.assertFalse(result['ready'])
                 self.assertEqual(result['paths']['work']['additional_bytes'], GIB)
 
+    def test_openbsd_reboot_requires_room_for_both_raid1c_files(self):
+        result = self.measure('openbsd-raid1c-reboot', phase='exercise', free=GIB, host='openbsd')
+        self.assertFalse(result['ready'])
+        self.assertEqual(result['paths']['work']['additional_bytes'], 2 * 512 * MIB)
+
     def test_existing_target_is_credited_against_total_source_phase_budget(self):
         result = self.measure("workspace-tests", free=3 * GIB, target=7 * GIB)
         self.assertTrue(result["ready"])

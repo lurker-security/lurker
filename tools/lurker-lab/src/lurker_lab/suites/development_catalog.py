@@ -115,7 +115,7 @@ from .openbsd_preferences import (openbsd_cryfs_profile_recipe, openbsd_director
 from .openbsd_plain_ffs import OPENBSD_PLAIN_BACKINGS
 from .openbsd_raid1c_recipe import (SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
                                      openbsd_raid1c_input_refusal_recipe, openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
-                                     openbsd_raid1c_passphrase_recipe, openbsd_raid1c_storage_recipe,
+                                     openbsd_raid1c_passphrase_recipe, openbsd_raid1c_reboot_recipe, openbsd_raid1c_storage_recipe,
                                      openbsd_raid1c_survivor_recipe)
 from .openbsd_softraid_recipe import openbsd_softraid_metadata_recipe
 from .bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
@@ -283,7 +283,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'netbsd-reboot':
             additions.extend((netbsd_reboot_recipe(), netbsd_directory_reboot_recipe(), netbsd_reboot_recipe('N06')))
         if suite == 'openbsd-reboot':
-            additions.extend((openbsd_reboot_recipe(), openbsd_directory_reboot_recipe()))
+            additions.extend((openbsd_reboot_recipe(), openbsd_directory_reboot_recipe(), openbsd_raid1c_reboot_recipe()))
         if suite == 'dragonfly-reboot':
             additions.extend((dragonfly_reboot_recipe(), dragonfly_combined_reboot_recipe()))
             additions.extend(dragonfly_directory_reboot_recipe(backend) for backend in DIRECTORY_ENGINES)

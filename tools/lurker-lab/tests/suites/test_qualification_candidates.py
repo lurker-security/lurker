@@ -1292,8 +1292,9 @@ class QualificationCandidateTests(unittest.TestCase):
               patch("lurker_lab.suites.qualification_requirements.other_qualification_gaps", return_value=[]) as other):
             self.assertEqual(qualification_catalog(lockfile), expected)
             other.assert_called_once_with(rows)
-        with self.assertRaisesRegex(ValueError, "V10 .*recipes"):
-            qualification_catalog(lockfile)
+        from lurker_lab.suites.qualification_scope import reboot_scope_keys
+        self.assertEqual({row["key"] for row in rows if row["id"] == "V10"},
+                         {key for host in HOST_IDS for key in reboot_scope_keys(host)})
 
     def test_unassigned_hosts_freeze_v10_policy_and_assigned_guests_still_require_native_cases(self):
         from lurker_lab.suites.cases import CaseBlocked
@@ -1324,11 +1325,15 @@ class QualificationCandidateTests(unittest.TestCase):
                                                     'policy': 'site-reboot-guest-unassigned'})
         with self.assertRaisesRegex(ValueError, 'without a reboot guest'):
             execute_case(case, context | {'reboot_guest': True})
-        with self.assertRaises(ValueError) as unassigned:
-            qualification_catalog('1' * 64, reboot_hosts=set())
-        self.assertNotIn('V10 recipes', str(unassigned.exception))
-        with self.assertRaisesRegex(ValueError, 'V10 recipes, starting with openbsd/V10/raid1c'):
-            qualification_catalog('1' * 64, reboot_hosts={'openbsd'})
+        mirror = next(key for key in reboot_scope_keys('openbsd') if '/raid1c/' in key)
+        incomplete = [row for row in original_rows if row['key'] != mirror]
+        with patch('lurker_lab.suites.qualification_candidates.qualification_candidates',
+                   return_value=(original_catalog, incomplete)):
+            with patch('lurker_lab.suites.qualification_requirements.other_qualification_gaps', return_value=[]):
+                _, unassigned = qualification_catalog('1' * 64, reboot_hosts=set())
+                self.assertIn(mirror, {row['key'] for row in unassigned})
+            with self.assertRaisesRegex(ValueError, '1 V10 recipes, starting with ' + mirror):
+                qualification_catalog('1' * 64, reboot_hosts={'openbsd'})
 
     def test_platform_reboot_policy_applies_only_to_hosts_without_an_assignment(self):
         from lurker_lab.suites.freebsd_reboot_case import freebsd_reboot_recipe
@@ -1388,9 +1393,11 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(steps.index('open-fixture-ready-for-reboot'), steps.index('normal-reboot-confirmed'))
             self.assertLess(steps.index('reboot-installed-artifact-match'), steps.index(verify))
 
-    def test_openbsd_candidate_reboot_selects_crypto_cryfs_and_veracrypt_without_build_steps(self):
+    def test_openbsd_candidate_reboot_selects_all_four_vaults_without_build_steps(self):
         from lurker_lab.suites.candidate_catalog import candidate_catalog
         from lurker_lab.suites.openbsd_directory_reboot import openbsd_directory_reboot_recipe
+        from lurker_lab.suites.execution_order import REBOOT_OPERATIONS
+        from lurker_lab.suites.openbsd_raid1c_recipe import openbsd_raid1c_reboot_recipe
         from lurker_lab.suites.openbsd_reboot_recipe import openbsd_reboot_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
 
@@ -1399,8 +1406,12 @@ class QualificationCandidateTests(unittest.TestCase):
         selected = {row['key']: row for row in rows}
         crypto, cryfs = openbsd_reboot_recipe(), openbsd_directory_reboot_recipe()
         veracrypt = bsd_veracrypt_reboot_recipe('openbsd')
-        self.assertEqual(set(selected), {crypto['key'], cryfs['key'], veracrypt['key']})
-        for recipe in (crypto, cryfs, veracrypt):
+        mirror = openbsd_raid1c_reboot_recipe()
+        self.assertEqual(required_tools(mirror), {'cc', 'python'})
+        self.assertEqual(required_capabilities(mirror), {'setting.openbsd.memory-maps'})
+        self.assertEqual(set(selected), {crypto['key'], cryfs['key'], veracrypt['key'], mirror['key']})
+        for recipe in (crypto, cryfs, veracrypt, mirror):
+            self.assertIn(recipe['operation'], REBOOT_OPERATIONS)
             row = selected[recipe['key']]
             self.assertEqual(row['requires'], [])
             self.assertEqual(catalog['recipes'][row['recipe_sha256']], recipe)
