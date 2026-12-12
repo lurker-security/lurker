@@ -69,6 +69,7 @@ def normal_reboot_import(history, pool):
     arguments = [line.split()[1:] for line in history.splitlines()
                  if re.match(r'^\d{4}-\d{2}-\d{2}\.\d{2}:\d{2}:\d{2} zpool (?:import|export) ', line)]
     directory = '/var/run/lurker-bsd/zfs-' + pool
-    return arguments[-2:] == [['zpool', 'export', pool],
-                              ['zpool', 'import', '-d', directory, '-N', '-o', 'cachefile=none',
-                               '-o', 'readonly=off', pool]]
+    opening = ['zpool', 'import', '-d', directory, '-N', '-o', 'cachefile=none', '-o', 'readonly=off', pool]
+    # N06 creates a fresh pool. A later normal reopen cannot excuse an earlier forced import.
+    return (arguments[-2:] == [['zpool', 'export', pool], opening]
+            and all(command == opening for command in arguments if command[1] == 'import'))

@@ -22,3 +22,15 @@ class NetBSDZFSRebootTests(unittest.TestCase):
         self.assertTrue(normal_reboot_import(f'{export}\n{opening}\n', pool))
         self.assertFalse(normal_reboot_import(opening, pool))
         self.assertFalse(normal_reboot_import(f"{export}\n{opening.replace(' -N ', ' -f -N ')}\n", pool))
+
+    def test_later_normal_import_cannot_hide_an_earlier_forced_import(self):
+        pool = 'lurker_123-456-789'
+        export = f'2026-01-01.12:00:00 zpool export {pool}'
+        opening = (f'2026-01-01.12:01:00 zpool import -d /var/run/lurker-bsd/zfs-{pool} '
+                   f'-N -o cachefile=none -o readonly=off {pool}')
+        create = f'2026-01-01.11:59:59 zpool create -f {pool} /dev/cgd0a'
+        self.assertTrue(normal_reboot_import(f'{create}\n{export}\n{opening}\n{export}\n{opening}\n', pool))
+        for option in ('-f -N', '-Nf'):
+            with self.subTest(option=option):
+                forced = opening.replace(' -N ', f' {option} ')
+                self.assertFalse(normal_reboot_import(f'{create}\n{export}\n{forced}\n{export}\n{opening}\n', pool))
