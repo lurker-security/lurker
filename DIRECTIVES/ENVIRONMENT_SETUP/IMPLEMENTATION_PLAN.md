@@ -124,7 +124,9 @@ Before a round, verify the current state again. If it changed, run the affected 
 Give the suite worker the verified receipt and dependency lock. The suite worker records the receipt digest in `host.json`.
 A missing device or display blocks its dependent cases. Other capabilities can remain ready.
 
-For [tests on a saved candidate](../TEST_SUITES/BUILD.md#candidate-reuse-across-runs), finish setup before the operator starts the test round. Require a current Apply receipt for the host and boot. Check the private report runtime, Git and Python for checkout, and the tools and capabilities the selected cases need. Also check native installation prerequisites if the host must install the saved package. Verify that the package is compatible with the current target.
+The environment tool prepares the host and writes its Apply receipt. Build and package qualification produces the Lurker release. Keep the Apply receipt and the producing package archive as separate inputs to the suite. A new Apply receipt records the host's current state and does not create a new Lurker release.
+
+For [tests on a saved candidate](../TEST_SUITES/BUILD.md#candidate-reuse-across-runs), finish setup before the operator starts the test round. Require a current Apply receipt for the host and boot. Check the private report runtime, Git for the detached source checkout, and Python for the worker. Check the tools and capabilities the selected cases need. Also check native installation prerequisites if the host must install the saved package. Verify that the package is compatible with the current target.
 
 For a fresh build, compare the recorded package versions and tool digests with the live host. On Arch Linux this includes the full recorded package list when the receipt supplies it. Keep those records with the producing run.
 
@@ -144,7 +146,7 @@ Measure the space for checkout, results, the selected fixtures and any necessary
 6. Repeat setup with the same inputs. Require zero configuration changes and preservation of the edit.
 7. Remove one managed prerequisite on the disposable guest. Require `verify` to identify it. Require `apply` to restore it.
 8. Interrupt SSH after a package operation. Require one completed installation after reconnection.
-9. Run one Debian release build from a separate clean checkout. Verify the installed package and retain the producing manifest. Use that package for a later product-only run. Verify the current setup receipt, selected runtime prerequisites, unchanged package digest, and zero product builds in that run. Keep the original build record with the producing run.
+9. Use the test tool to run one Debian release build from a separate clean checkout. Verify the installed package and retain the producing archive and candidate manifest. Use that package for a later product-only run. Verify the current setup receipt, selected runtime prerequisites, unchanged package digest, and zero product builds in that run. When setup needs a new Apply receipt, repeat the product-only selection with the same candidate and verify that the report identifies the new receipt and original package.
 10. Review the [stock setup records](ACCEPTANCE.md). Complete stock setup for arm64 macOS on a clean eligible host. Verify Xcode tools, Homebrew, the applicable native prerequisites, and repeat Apply with zero changes. Record graphical approvals for the cases that need them. Keep the standing Mac's package-cycle result as separate evidence.
 11. Repeat the inventory checks with different account names, SSH aliases, tool paths, and remote roots.
 12. For release acceptance, verify all eleven host receipts. Attach the stock image identity and both setup runs to each result.
