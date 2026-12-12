@@ -28,7 +28,6 @@ SELECTION_HOSTS = {
     "linux-apfs": LINUX,
     "linux-create-refusal": LINUX,
     "policy": LINUX,
-    "regression": set(HOST_IDS) - {"macos"},
     "freebsd-profile": {"freebsd"},
     "freebsd-reboot": {"freebsd"},
     "freebsd-device-storage": {"freebsd"},

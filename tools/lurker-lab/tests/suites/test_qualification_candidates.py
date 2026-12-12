@@ -1188,11 +1188,14 @@ class QualificationCandidateTests(unittest.TestCase):
         [mac_window] = [row for row in rows if row['host'] == 'macos' and row['id'] == 'S05']
         self.assertTrue(mac_window['key'].endswith('/macos-startup-text'))
         self.assertIn('startup-text-readable', mac_window['assertions'])
-        self.assertIn("S06–S07 procedures, starting with macos/S06", gaps)
-        self.assertIn("R01–R08 procedures, starting with macos/R06", gaps)
+        for identifier, label in (('S06', 'S06–S07 procedures'), ('R06', 'R01–R08 procedures')):
+            self.assertNotIn(label, gaps)
+            [mac] = [row for row in rows if row['host'] == 'macos' and row['id'] == identifier]
+            self.assertIn('1 ' + label + ', starting with macos/' + identifier,
+                          other_qualification_gaps([row for row in rows if row != mac]))
         self.assertNotIn('BSD and macOS R03 worker-loss routes', gaps)
         self.assertTrue(set(bsd_macos_worker_loss_keys('openbsd')) <= keys)
-        self.assertEqual({row['host'] for row in rows if row['id'] == 'R06'}, set(HOST_IDS) - {'macos'})
+        self.assertEqual({row['host'] for row in rows if row['id'] == 'R06'}, set(HOST_IDS))
         self.assertEqual({row['key'] for row in rows if row['id'] == 'L04'},
                          {f'{host}/L04/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})
         for host in LINUX:
@@ -1334,6 +1337,11 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertIn(mirror, {row['key'] for row in unassigned})
             with self.assertRaisesRegex(ValueError, '1 V10 recipes, starting with ' + mirror):
                 qualification_catalog('1' * 64, reboot_hosts={'openbsd'})
+        _, unassigned = qualification_catalog('1' * 64, reboot_hosts=set())
+        self.assertEqual({row['key'] for row in unassigned if row['id'] == 'V10'},
+                         {key for host in HOST_IDS for key in reboot_scope_keys(host)})
+        _, assigned = qualification_catalog('1' * 64, reboot_hosts={'openbsd'})
+        self.assertIn(mirror, {row['key'] for row in assigned})
 
     def test_platform_reboot_policy_applies_only_to_hosts_without_an_assignment(self):
         from lurker_lab.suites.freebsd_reboot_case import freebsd_reboot_recipe

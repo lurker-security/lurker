@@ -60,9 +60,16 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(frozen["presentation"]["kind"], "pilot")
         self.assertFalse(read_json(root / "fixtures.json")["payloads"]["bitcoin.pdf"]["available"])
 
-    def test_current_full_scope_refuses_before_creating_an_archive(self):
-        with patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("must reject before source transfer")):
-            with self.assertRaisesRegex(ValueError, "full qualification catalog is not complete"):
+    def test_missing_mac_handoff_refuses_before_creating_an_archive(self):
+        from lurker_lab.suites.qualification_candidates import qualification_candidates
+
+        def missing_handoff(lockfile, registered):
+            catalog, rows = qualification_candidates(lockfile, registered)
+            return catalog, [row for row in rows if not row["key"].startswith("macos/R06/")]
+
+        with (patch("lurker_lab.suites.qualification_candidates.qualification_candidates", side_effect=missing_handoff),
+              patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("must reject before source transfer"))):
+            with self.assertRaisesRegex(ValueError, "1 R01–R08 procedures, starting with macos/R06"):
                 prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
         self.assertFalse(self.site.output_root.exists())
 
@@ -179,9 +186,9 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(frozen["catalog"]["kind"], "frontend-pilot")
         self.assertEqual(len(frozen["plan"]["plan"]), 13)
         self.assertIn("S01, S02, S08", frozen["presentation"]["limits"][0])
-        self.assertIn("Linux and BSD S06", frozen["presentation"]["limits"][0])
-        self.assertTrue(any("Linux and BSD S06 use the installed desktop" in item for item in frozen["presentation"]["limits"]))
-        self.assertTrue(any("macOS still needs S06" in item
+        self.assertIn("S06", frozen["presentation"]["limits"][0])
+        self.assertTrue(any("S06 uses the installed desktop" in item for item in frozen["presentation"]["limits"]))
+        self.assertTrue(any("Mac S06 requires Accessibility" in item
                             for item in frozen["presentation"]["limits"]))
         from lurker_lab.suites.payload_spec import storage_sources
         fixtures = read_json(root / "fixtures.json")
@@ -189,10 +196,13 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(set(fixtures['payloads']), set(storage_sources()))
         self.assertTrue(fixtures['payloads']['page.txt']['available'])
 
-    def test_frontend_without_a_storage_case_does_not_fetch_unused_storage_inputs(self):
-        with patch('lurker_lab.suites.planner.qualification_fixtures', side_effect=AssertionError('unused storage inputs')):
-            root = self.prepare(host='macos', suite='frontend')
-        self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'pilot')
+    def test_mac_desktop_selections_freeze_native_apple_storage_inputs(self):
+        for suite, identifier in (('frontend', 'S06'), ('regression', 'R06')):
+            root = self.prepare(host='macos', suite=suite, identifier='pilot-mac-' + suite)
+            frozen = verify_archive(root)
+            [case] = [row for row in frozen['plan']['plan'] if row['id'] == identifier]
+            self.assertEqual(case['key'].split('/')[:4], ['macos', identifier, 'apple', 'apfs'])
+            self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'qualification')
 
     def test_freebsd_frontend_freezes_the_desktop_storage_fixture(self):
         root = self.prepare(host='freebsd', suite='frontend')
@@ -328,7 +338,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
         frozen = verify_archive(self.prepare(host="all", suite="implemented"))
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
-        self.assertEqual(len(frozen["plan"]["plan"]), 360)
+        self.assertEqual(len(frozen["plan"]["plan"]), 361)
         self.assertEqual(frozen["catalog"]["kind"], "implemented-pilot")
         profiles = read_json(self.site.output_root / "pilots/pilot-native-control/profiles.json")
         self.assertEqual(set(profiles["hosts"]), set(HOST_IDS))
@@ -365,7 +375,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         atomic_json(self.site.output_root / "setup/001/hosts/openbsd/receipt.json", receipt)
         root = self.prepare(host="all", suite="implemented")
         frozen = verify_archive(root)
-        self.assertEqual(len(frozen["plan"]["plan"]), 360)
+        self.assertEqual(len(frozen["plan"]["plan"]), 361)
         handoff = read_json(root / "setup/openbsd.json")
         self.assertEqual((handoff["status"], handoff["problem"]), ("unavailable", "apply-receipt-invalid"))
         self.assertTrue(any("openbsd: setup is unavailable (apply-receipt-invalid)" in item

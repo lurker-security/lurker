@@ -45,7 +45,7 @@ from .directory_preferences import directory_destination_recipe, directory_wrong
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe, macos_desktop_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe, macos_desktop_mismatch_recipe
-from .desktop_storage_recipe import X11_STORAGE_HOSTS, desktop_handoff_recipe, desktop_storage_recipe
+from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from .dragonfly_abi import dragonfly_abi_recipe
 from .dragonfly_fat32_case import dragonfly_fat32_recipe
 from .dragonfly_luks1_partition_case import dragonfly_luks1_partition_recipe
@@ -215,8 +215,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("Destination refusal development selection requires Linux hosts")
     if suite == 'policy' and not set(hosts) <= LINUX:
         raise ValueError('policy development selection currently requires Linux hosts')
-    if suite == 'regression' and 'macos' in hosts:
-        raise ValueError('regression development selection currently requires Linux or BSD hosts')
     if suite in {'freebsd-profile', 'freebsd-device-storage', 'freebsd-reboot'} and set(hosts) != {'freebsd'}:
         raise ValueError('FreeBSD platform development requires the FreeBSD host')
     if suite == "linux-keyslots" and not set(hosts) <= LINUX:
@@ -290,7 +288,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "dragonfly-abi":
             additions.append(dragonfly_abi_recipe(lockfile_sha256))
         if suite == "regression":
-            additions.append(bounded_close_recipe(host))
+            if host != 'macos':
+                additions.append(bounded_close_recipe(host))
             if host in STORAGE_HOSTS:
                 additions.append(sqlite_profile_recipe(host))
             if host in LINUX:
@@ -298,8 +297,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(linux_busy_recipe(host, identifier='R04'))
                 additions.append(directory_credential_recipe(linux_preferences_recipe(host, 'cryfs')))
                 additions.extend(linux_keyfile_regression_recipe(host, backend) for backend in ('luks', 'luks1', 'veracrypt'))
-            if host in X11_STORAGE_HOSTS:
-                additions.append(desktop_handoff_recipe(host))
+            additions.append(desktop_handoff_recipe(host))
             if host in BSD_STORAGE_HOSTS:
                 additions.append(bsd_busy_recipe(host, identifier='R04'))
             if host in BSD_VERACRYPT_ROUTES:
@@ -590,8 +588,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_directory_lifecycle_recipe(host, backend, 'ufs1') for backend in DIRECTORY_ENGINES)
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host), desktop_smoke_recipe(host)])
-            if host in X11_STORAGE_HOSTS:
-                additions.append(desktop_storage_recipe(host))
+            additions.append(desktop_storage_recipe(host))
             if host == 'macos':
                 additions.append(macos_desktop_mismatch_recipe())
             else:

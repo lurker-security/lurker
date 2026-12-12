@@ -222,8 +222,8 @@ class DevelopmentCatalogTests(unittest.TestCase):
         registered['freebsd'].remove('sqlite-profile')
         with self.assertRaisesRegex(ValueError, 'sqlite-profile'):
             development_catalog(hosts, '1' * 64, registered, suite='regression')
-        with self.assertRaisesRegex(ValueError, 'requires Linux or BSD'):
-            development_catalog(['macos'], '1' * 64, registered, suite='regression')
+        _, mac = development_catalog(['macos'], '1' * 64, registered, suite='regression')
+        self.assertEqual([row['id'] for row in mac if row['id'].startswith('R')], ['R06'])
 
     def test_ufs2_selection_freezes_each_assigned_route_per_linux_host(self):
         registry = {host: supported_operations(host) for host in HOST_IDS}
@@ -356,7 +356,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 360)
+        self.assertEqual(len(rows), 361)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
@@ -369,7 +369,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
             self.assertEqual(len([row for row in rows if row["host"] == host]),
-                             {'netbsd': 31, 'macos': 29}.get(host, 35 if host in LINUX else 30))
+                             {'netbsd': 31}.get(host, 35 if host in LINUX else 30))
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
@@ -379,12 +379,11 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "frontend-pilot")
-        self.assertEqual(len(rows), 142)
+        self.assertEqual(len(rows), 143)
         for host in HOST_IDS:
             expected = ["B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01", "S02", "S08"]
             expected.insert(-1, "S05")
-            if host != 'macos':
-                expected.insert(-1, "S06")
+            expected.insert(-1, "S06")
             expected.insert(-1, "S07")
             self.assertEqual([row["id"] for row in rows if row["host"] == host], expected)
 
@@ -404,7 +403,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
 
     def test_s06_requires_its_complete_installed_adapter_and_frozen_storage_inputs(self):
         from lurker_lab.suites.payload_spec import storage_sources
-        for host in set(HOST_IDS) - {'macos'}:
+        for host in HOST_IDS:
             with self.assertRaisesRegex(ValueError, 'desktop-storage'):
                 development_catalog([host], '1'*64, supported_operations(host) - {'desktop-storage'}, suite='frontend')
             catalog, rows = development_catalog([host], '1'*64, supported_operations(host), suite='frontend')
