@@ -5,6 +5,7 @@ from pathlib import Path
 
 ASSETS = {"_assets/report.html.j2": "DIRECTIVES/TEST_SUITES/report.html.j2",
           "_assets/reader-seeds.json": "DIRECTIVES/TEST_SUITES/recipes/reader-seeds.json",
+          "_assets/macos-startup-text.json": "DIRECTIVES/TEST_SUITES/recipes/macos-startup-text.json",
           "_assets/linux-recovery/test-folder-crash.py": "scripts/test-folder-crash.py",
           "_assets/linux-recovery/test-folder-backends.py": "scripts/test-folder-backends.py",
           "_assets/dragonfly-platform/test-backends.py": "scripts/test-backends.py",
