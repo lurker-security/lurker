@@ -288,12 +288,27 @@ Set `hosts.openbsd.reboot_guest = true` for the assigned disposable OpenBSD gues
 
 ```sh
 lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host openbsd --candidate-manifest CANDIDATES_JSON --suite openbsd-reboot --case V10
+  --host openbsd --candidate-manifest CANDIDATES_JSON --suite openbsd-reboot \
+  --case openbsd/V10/softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default
 ```
 
 This selection uses a saved TGZ and one CRYPTO file with FFSv2. The test writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the new boot it checks the installed package and the release of the original CRYPTO disk, vnode, and mount. It opens the same vault, checks the original FFSv2 identity and all five hashes, then closes and retires the fixture. At the end, the script restores the initial package state. The round runs zero Lurker builds.
 
 If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the original site file. Before a new pilot, run `lurker-env apply` to publish the receipt for the current boot.
+
+### OpenBSD CryFS reboot in a round
+
+Set `hosts.openbsd.reboot_guest = true` for the assigned disposable OpenBSD guest. Use a saved TGZ with a runtime inventory that matches this guest.
+
+```sh
+lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
+  --host openbsd --candidate-manifest CANDIDATES_JSON --suite openbsd-reboot \
+  --case openbsd/V10/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default
+```
+
+The script creates a CryFS vault on a plain FFSv2 image. It writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the confirmed new boot, it verifies release of the old plaintext mount, session, and vnode. It attaches the original image and checks the original FFSv2 identity before it mounts the backing. It opens the original CryFS vault, verifies all five hashes, closes the vault, and retires the fixture. The script restores the initial package state. It runs zero Lurker builds.
+
+To run CRYPTO and CryFS in the same package installation, give both case keys. Each case runs one reboot with its own fixture. Use `lurker-test collect` with the original site file and round ID after a coordinator interruption.
 
 ### DragonFly BSD LUKS1 reboot in a round
 
