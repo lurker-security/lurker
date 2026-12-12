@@ -6,8 +6,11 @@ from pathlib import Path
 import secrets
 
 from lurker_lab.common.records import atomic_bytes
+from lurker_lab.environment.dragonfly_mapper import LOAD as LOAD_DRAGONFLY_MAPPER
 from lurker_lab.environment.guest_reboot import PREFLIGHT
 from .bundles import regular_bytes
+from .dragonfly_fixture_case import DragonFlyStorageFixture
+from .dragonfly_reboot_recipe import dragonfly_reboot_recipe
 from .freebsd_reboot_case import RebootCasePending
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
@@ -126,11 +129,22 @@ def openbsd_reboot_case(case, context):
     return run_file_reboot_case(case, context, OpenBSDStorageFixture)
 
 
+def dragonfly_reboot_case(case, context):
+    if context['identity'].system != 'DragonFly' or case.recipe != dragonfly_reboot_recipe():
+        raise ValueError('DragonFly reboot requires its frozen native case')
+    return run_file_reboot_case(case, context, DragonFlyStorageFixture)
+
+
 def run_file_reboot_case(case, context, fixture_type):
     inputs, identity, state, owner = (context[name] for name in ('inputs', 'identity', 'state', 'lock'))
     after_reboot = begin_storage_reboot_case(case, context)
     environment = private_environment(case, inputs, after_reboot=after_reboot)
     frontend = CliStorageFrontend(case, inputs, identity, state, environment, owner=owner, after_reboot=after_reboot)
+    if after_reboot and identity.system == 'DragonFly':
+        argv = [identity.sudo, '-n', '--', '/bin/sh', '-c', LOAD_DRAGONFLY_MAPPER, 'lurker-lab-dragonfly-mapper']
+        result = case.operation('reboot-enable-dragonfly-mapper', argv, case.work, environment, timeout_seconds=60)
+        if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
+            case.check('original-reboot-resources-released', False)
     payloads = case.work / 'storage-inputs' if after_reboot else prepare_storage_case_inputs(case, context['archive'])
     _, before = capture_storage(case, inputs, identity, environment, 'reboot-storage-before' if after_reboot else 'storage-before')
     if not after_reboot:

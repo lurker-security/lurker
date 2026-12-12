@@ -159,6 +159,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["encrypted-fixture"] = (OPENBSD_FIXTURE_BASE, GIB)
     elif operation == "openbsd-storage-reboot":
         allocations["encrypted-fixture"] = (OPENBSD_FIXTURE_BASE, GIB)
+    elif operation == "dragonfly-storage-reboot":
+        allocations["encrypted-fixture"] = (DRAGONFLY_FIXTURE_BASE, GIB)
     elif operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
         work = GIB
     elif operation == "linux-directory-reboot":

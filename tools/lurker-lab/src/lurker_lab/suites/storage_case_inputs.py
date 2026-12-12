@@ -86,7 +86,7 @@ def prepare_storage_case_inputs(case,archive):
                                                         'openbsd-crypto-device','openbsd-raid1c-device','freebsd-geli-reboot',
                                                         'linux-storage-reboot','linux-directory-reboot',
                                                         'netbsd-storage-reboot','netbsd-directory-reboot',
-                                                        'openbsd-storage-reboot'})
+                                                        'openbsd-storage-reboot','dragonfly-storage-reboot'})
             or json_bytes(case.recipe['parameters'].get('inputs'))!=json_bytes(pins)
             or case.recipe['assertions'][len(case.steps)]['id']!='pinned-inputs-match'):
         raise ValueError('storage inputs require the original installed case and its next frozen assertion')
