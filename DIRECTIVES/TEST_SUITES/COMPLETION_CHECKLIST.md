@@ -113,7 +113,7 @@ Stock Debian verified the same DEB for product `782f51a6` in all four rounds bel
 
 Stock Debian control `deb-reboot-control-45228619a716` used suite `c4a402dc` and the same saved DEB. The coordinator requested one normal reboot and verified the new boot of the same kernel. The existing DEB transaction refused a package probe before confirmation. After confirmation, the probe verified the original installation. Preparation of a new transaction under the old lock was refused. The existing transaction restored package absence and released the host lock. The control ran zero Lurker builds.
 
-Stock Debian pilot `pilot-20261212T015606Z-f5b6947e` passed [V10 on LUKS2 and Btrfs](ROUND.md#linux-luks2-reboot-in-a-round). It used suite `ff87abea` and the same saved DEB. The worker wrote to the vault, restarted with the vault open, and reopened the original vault on the new boot of the same kernel. All five hashes matched. The worker retired the fixture, restored package absence, and released the host lock. The round ran zero Lurker builds. Offline replay reproduced the report.
+Stock Debian pilot `pilot-20261212T015606Z-f5b6947e` passed [V10 on LUKS2 and Btrfs](ROUND.md#linux-vault-reboot-in-a-round). It used suite `ff87abea` and the same saved DEB. The worker wrote to the vault, restarted with the vault open, and reopened the original vault on the new boot of the same kernel. All five hashes matched. The worker retired the fixture, restored package absence, and released the host lock. The round ran zero Lurker builds. Offline replay reproduced the report.
 
 Stock Debian pilot `pilot-20261212T015944Z-5a629081` stopped before vault creation. The latest Apply receipt identified the previous boot. The report records one setup block and the released lock.
 
