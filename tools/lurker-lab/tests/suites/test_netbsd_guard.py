@@ -56,6 +56,39 @@ class NetbsdOwnerControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'unsafe interpreter'):
                 administrator_python()
 
+    def test_only_the_confirmed_boot_can_use_the_original_lock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            marker = root / 'reboot-handoff'
+            marker.mkdir()
+            (root / 'machine-id').write_text('native-inert-machine\n')
+            owner = self.owner() | {'machine': hashlib.sha256(b'machine-id:native-inert-machine').hexdigest()}
+            boot = '1234567891'
+            (root / 'owner.json').write_text(json.dumps(owner))
+            (root / 'token').write_text(owner['token'])
+            (marker / 'owner.json').write_text(json.dumps(owner))
+            (marker / 'from').write_text(owner['boot'])
+            (marker / 'boot').write_text(boot)
+            (marker / 'release').write_text('same-kernel')
+
+            def native_path(value, directory=False, single=False):
+                path = Path(value)
+                if directory:
+                    return root
+                return (marker if path.parent.name == 'reboot-handoff' else root) / path.name
+
+            with (patch('platform.system', return_value='NetBSD'), patch('os.geteuid', return_value=0),
+                  patch('os.uname', return_value=SimpleNamespace(release='same-kernel')),
+                  patch('lurker_lab.suites.netbsd_guard.root_path', side_effect=native_path),
+                  patch.object(Path, 'is_file', return_value=True), patch('pwd.getpwuid'),
+                  patch('lurker_lab.suites.netbsd_guard.boot_identity', return_value=boot)):
+                with self.assertRaisesRegex(ValueError, 'boot identity changed'):
+                    guard_owner(owner)
+                self.assertEqual(guard_owner(owner, allow_confirmed_reboot=True), owner)
+                (marker / 'release').write_text('different-kernel')
+                with self.assertRaisesRegex(ValueError, 'boot identity changed'):
+                    guard_owner(owner, allow_confirmed_reboot=True)
+
     def test_explicit_native_tool_group_does_not_apply_to_its_parents_or_other_files(self):
         tool = Path('/usr/bin/fstat')
         regular = SimpleNamespace(st_uid=0, st_gid=2, st_mode=stat.S_IFREG | 0o2555, st_nlink=1)

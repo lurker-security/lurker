@@ -23,7 +23,9 @@ def mutate_netbsd(data):
         if not isinstance(data[name], str) or re.fullmatch('[a-f0-9]{32}', data[name]) is None:
             raise ValueError('invalid native NetBSD transaction or attempt identity')
     owner, transaction, action, attempt = data['lock'], data['transaction'], data['action'], data['attempt']
-    guard_owner(owner)
+    allow_confirmed_reboot = action in {'probe', 'restore'}
+    guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot)
+    after_reboot = allow_confirmed_reboot and boot_identity() != owner['boot']
     os.umask(0o022)
     root = root_path('/var/db/lurker-lab/netbsd-transactions/' + transaction, True)
     with os.fdopen(os.open(root_path(root/'guard', single=True), os.O_RDWR | os.O_NOFOLLOW), 'a+b') as guard:
@@ -65,7 +67,7 @@ def mutate_netbsd(data):
                     'stderr': Path(value['stderr']['path']).read_text()}
 
         def snapshot():
-            guard_owner(owner)
+            guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot)
             return installed_state(candidate, audited, query)
 
         def verify_stage(stage, observation):
@@ -79,11 +81,15 @@ def mutate_netbsd(data):
                     raise ValueError('NetBSD installed registration or private directory identities changed after installation')
 
         if not state_path.exists():
+            if after_reboot:
+                raise ValueError('NetBSD reboot requires an existing native package transaction')
             save_record(state_path, {'schema': 1, 'stage': 'prepared', 'pending': None})
         state = load_json(root_path(state_path, single=True).read_bytes())
         fields(state, 'schema stage pending')
         if type(state['schema']) is not int or state['schema'] != 1 or state['stage'] not in stages:
             raise ValueError('NetBSD lifecycle stage is malformed')
+        if after_reboot and state['stage'] not in {'installed', 'reinstalled', 'restored'}:
+            raise ValueError('NetBSD reboot requires the original installed package stage')
         if state['pending'] is not None:
             pending = state['pending']
             fields(pending, 'action attempt')
@@ -150,7 +156,7 @@ def mutate_netbsd(data):
                 raise ValueError('successful NetBSD installation did not publish its admitted payload')
         else:
             if before['installed']:
-                guard_owner(owner)
+                guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot)
                 removed = query(['/usr/sbin/pkg_delete', '-K', candidate['native']['database'], '-D', 'lurker-'+candidate['version']], timeout=600)
                 code, native_log = removed['exit'], removed['stdout'] + removed['stderr']
                 if code == 0:
@@ -161,7 +167,7 @@ def mutate_netbsd(data):
                 next_stage = 'removed' if action == 'remove' else 'restored'
             elif code == 0:
                 raise ValueError('successful NetBSD removal did not restore namespace absence')
-        guard_owner(owner)
+        guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot)
         verify_stage(next_stage, after)
         result = {'schema': 1, 'transaction': transaction, 'action': action, 'attempt': attempt, 'exit': code, 'stage': next_stage,
                   'sha256': candidate['sha256'], 'path': '/usr/pkg/bin/lurker', 'files': after['files'],
