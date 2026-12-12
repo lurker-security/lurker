@@ -44,13 +44,15 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                           "linux-userspace-veracrypt-file", "linux-userspace-veracrypt-refusal"})
                          | {"freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2", "freebsd-cryfs-backing",
                             "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device", "freebsd-preferences",
-                            "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "bsd-file-destination-refusal"}
+                            "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "bsd-file-destination-refusal",
+                            "freebsd-directory-reboot"}
                          | freebsd_storage)
         bsd_base = supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile",
                                                        "freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2", "freebsd-cryfs-backing",
                                                        "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device",
                                                        "storage-option-refusal", "freebsd-preferences", "bsd-veracrypt-keyfile",
-                                                       "bsd-veracrypt-refusal", "bsd-veracrypt-profile"} - freebsd_storage
+                                                       "bsd-veracrypt-refusal", "bsd-veracrypt-profile",
+                                                       "freebsd-directory-reboot"} - freebsd_storage
         self.assertEqual(supported_operations("dragonflybsd"),
                          bsd_base | {"dragonfly-go-abi", "cli-storage", "helper-storage", "sqlite-profile", "dragonfly-preferences",
                                      "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "storage-option-refusal",

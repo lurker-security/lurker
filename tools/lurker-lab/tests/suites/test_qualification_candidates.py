@@ -1284,6 +1284,7 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_unassigned_hosts_freeze_v10_policy_and_assigned_guests_still_require_native_cases(self):
         from lurker_lab.suites.cases import CaseBlocked
+        from lurker_lab.suites.freebsd_directory_reboot import freebsd_directory_reboot_recipe
         from lurker_lab.suites.freebsd_reboot_case import freebsd_reboot_recipe
         from lurker_lab.suites.operations import execute_case
         from lurker_lab.suites.qualification_scope import reboot_scope_keys
@@ -1294,8 +1295,11 @@ class QualificationCandidateTests(unittest.TestCase):
         selected = {row['key']: row for row in rows if row['id'] == 'V10'}
         expected = {key for host in HOST_IDS if host != 'freebsd' for key in reboot_scope_keys(host)}
         native_reboot = freebsd_reboot_recipe()
-        self.assertEqual(set(selected), expected | {native_reboot['key']})
+        native_directories = [freebsd_directory_reboot_recipe(backend) for backend in ('cryfs', 'cryptomator', 'gocryptfs', 'pefs')]
+        self.assertEqual(set(selected), expected | {native_reboot['key']} | {item['key'] for item in native_directories})
         self.assertEqual(catalog['recipes'][selected[native_reboot['key']]['recipe_sha256']], native_reboot)
+        for recipe in native_directories:
+            self.assertEqual(catalog['recipes'][selected[recipe['key']]['recipe_sha256']], recipe)
         key = reboot_scope_keys('debian')[0]
         row = selected[key]
         recipe = catalog['recipes'][row['recipe_sha256']]
@@ -1399,6 +1403,21 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertEqual(catalog['recipes'][row['recipe_sha256']]['operation'], operation)
             readback = 'payload-verify-verify-second-txt' if file_case else 'verify-payload-verify-second-txt'
             self.assertIn(readback, row['assertions'])
+
+    def test_freebsd_candidate_reboot_selects_geli_and_all_four_directory_engines(self):
+        from lurker_lab.suites.candidate_catalog import candidate_catalog
+        from lurker_lab.suites.freebsd_reboot_case import REBOOT_KEYS
+
+        catalog, rows = candidate_catalog(
+            ['freebsd'], '1' * 64, self.registered, suites=['freebsd-reboot'], cases=['V10'], reboot_hosts={'freebsd'})
+        directories = {f'freebsd/V10/{engine}/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
+                       for engine in ('cryfs', 'cryptomator', 'gocryptfs', 'pefs')}
+        self.assertEqual({row['key'] for row in rows}, directories | {REBOOT_KEYS['V10']})
+        for row in rows:
+            self.assertEqual(row['requires'], [])
+            if row['key'] in directories:
+                self.assertEqual(catalog['recipes'][row['recipe_sha256']]['operation'], 'freebsd-directory-reboot')
+                self.assertIn('verify-payload-verify-second-txt', row['assertions'])
 
     def test_luks1_development_selection_contains_distinct_lifecycle_and_refusal_cases(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-luks1')

@@ -59,6 +59,7 @@ from .netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
 from .openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
 from .dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
 from .dragonfly_directory_reboot import OPERATION as DRAGONFLY_DIRECTORY_REBOOT
+from .freebsd_directory_reboot import OPERATION as FREEBSD_DIRECTORY_REBOOT
 from .openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE
 from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
@@ -155,7 +156,7 @@ def required_capabilities(recipe):
             return {'fuse.device-access', 'kernel.module.ufs'}
         # The native NTFS probe accepts ntfs3 or the newer writable ntfs kernel driver.
         return {'fuse.device-access'} if filesystem == 'ntfs' else {'fuse.device-access', 'kernel.module.' + filesystem}
-    if recipe['operation'] == 'freebsd-preferences':
+    if recipe['operation'] in {'freebsd-preferences', FREEBSD_DIRECTORY_REBOOT}:
         return set() if recipe['parameters']['backend'] == 'pefs' else {'fuse.device-access'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
@@ -217,7 +218,7 @@ def native_identity(host):
 def required_tools(recipe):
     operation = recipe["operation"]
     if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT, DRAGONFLY_REBOOT,
-                     DRAGONFLY_DIRECTORY_REBOOT}:
+                     DRAGONFLY_DIRECTORY_REBOOT, FREEBSD_DIRECTORY_REBOOT}:
         return {"python", "cc"}
     if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:
         return {"python"}

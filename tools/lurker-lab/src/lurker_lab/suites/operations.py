@@ -75,6 +75,7 @@ from .freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_prefe
 from .freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, freebsd_reboot_case
 from .dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
 from .dragonfly_directory_reboot import OPERATION as DRAGONFLY_DIRECTORY_REBOOT, dragonfly_directory_reboot_case
+from .freebsd_directory_reboot import OPERATION as FREEBSD_DIRECTORY_REBOOT, freebsd_directory_reboot_case
 from .linux_reboot_case import dragonfly_reboot_case, linux_reboot_case, netbsd_reboot_case, openbsd_reboot_case
 from .linux_reboot_recipe import OPERATION as LINUX_REBOOT
 from .dragonfly_preferences import OPERATION as DRAGONFLY_PREFERENCES, dragonfly_preferences_case
@@ -174,7 +175,7 @@ def supported_operations(host_id):
         result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
                        FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
                        FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
-                       FREEBSD_PREFERENCES, FREEBSD_REBOOT})
+                       FREEBSD_PREFERENCES, FREEBSD_REBOOT, FREEBSD_DIRECTORY_REBOOT})
     if host_id == 'netbsd':
         result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA,
                        NETBSD_PREFERENCES, NETBSD_CGD_PARTITION, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT})
@@ -222,6 +223,8 @@ def execute_case(case, context):
         return dragonfly_reboot_case(case, context)
     if operation == DRAGONFLY_DIRECTORY_REBOOT:
         return dragonfly_directory_reboot_case(case, context)
+    if operation == FREEBSD_DIRECTORY_REBOOT:
+        return freebsd_directory_reboot_case(case, context)
     if operation == LINUX_DIRECTORY_REBOOT:
         return linux_directory_reboot_case(case, context)
     if operation == DRAGONFLY_GO_ABI:

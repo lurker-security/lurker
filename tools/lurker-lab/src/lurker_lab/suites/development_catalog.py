@@ -22,6 +22,7 @@ from .linux_plain_btrfs import DIRECTORY_FILESYSTEMS as DIRECTORY_BACKINGS
 from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .freebsd_reboot_case import freebsd_reboot_recipe
+from .freebsd_directory_reboot import freebsd_directory_reboot_recipe
 from .dragonfly_reboot_recipe import dragonfly_reboot_recipe
 from .dragonfly_directory_reboot import dragonfly_directory_reboot_recipe
 from .linux_reboot_recipe import BACKENDS as LINUX_REBOOT_BACKENDS, linux_reboot_recipe
@@ -268,6 +269,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         additions = []
         if suite == 'freebsd-reboot':
             additions.extend(freebsd_reboot_recipe(identifier) for identifier in ('F06', 'V10'))
+            additions.extend(freebsd_directory_reboot_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
         if suite == 'linux-reboot':
             additions.extend(linux_reboot_recipe(host, backend=backend) for backend in LINUX_REBOOT_BACKENDS)
             additions.extend(linux_directory_reboot_recipe(host, backend) for backend in DIRECTORY_ENGINES)
