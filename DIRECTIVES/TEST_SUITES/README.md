@@ -2,6 +2,8 @@
 
 Open the [HTML test case inventory](TEST_CASES.html) to search procedures by host, inspect each variant’s checks, and find planned cases and separate campaigns.
 
+Open `OUTPUT_ROOT/full-report/index.html` for the [all-host report](ROUND.md#read-the-all-host-report). The coordinator updates it after collection. Before the first run, use `lurker-test full-report --destination ./preview` and open `preview/index.html`. The same template shows every case in both reports.
+
 To test an existing release, pass its verified package manifest to `lurker-test pilot --candidate-manifest`. Use the same package for ordinary vault use, fault and recovery tests, and later retries. Use fresh fixtures for independent cases. Each run gives new case results and does zero Lurker builds. See the [operator procedure](ROUND.md#test-an-existing-candidate) and [native acceptance plan](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse).
 
 For full build qualification, each of the eleven SSH hosts makes one native package from the selected commit and runs its applicable cases against that installation. The coordinator collects verified host results and publishes one HTML report with summary and detail views.
@@ -111,8 +113,9 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | Specification | Use |
 | --- | --- |
 | [Evidence format](EVIDENCE.md) | Write host records, validate assertions and transfer immutable bundles. |
-| [Report contract](REPORT.md) | Classify outcomes and build the host and round views. |
-| [HTML template](report.html.j2) | Render both offline views from the same verified data. |
+| [Report contract](REPORT.md) | Classify outcomes and count results by host, suite and case. |
+| [All-host template](full-report.html.j2) and [labels](report-labels.json) | Show the full catalog, campaign records, controls and run history. |
+| [Round template](report.html.j2) | Render the summary and detail views for each frozen snapshot. |
 | [Coordinator acceptance](CONTROL_TESTS.md) | Check restart, duplicate dispatch, bad evidence, scale and operation without a model. |
 | [Existing harness map](HARNESS_MAP.md) | Reuse assertions from the existing scripts with the correct evidence class. |
 | [Separate campaigns](CAMPAIGNS.md) | Select application, fault, release and platform recovery checks. |

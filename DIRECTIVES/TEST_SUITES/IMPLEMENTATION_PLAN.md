@@ -32,6 +32,7 @@ Keep product unit tests with the product. Put tests for the qualification tool i
 | OS adapters | A typed operation and an assigned resource | Native observations of process, mount, device, boot, or display identity |
 | Collector | Host manifests and case receipts | Verified host bundles and an immutable round snapshot |
 | Reporter | One verified snapshot and the frozen plan | `results.json`, summary HTML, and detail HTML |
+| All-host report | Installed catalog, archived rounds and pilots, optional standalone records | `full-report/index.html` with one row for each case key |
 
 Use these console commands. The first command tests a saved release on one host. The second starts a fresh build pilot on that host.
 
@@ -41,7 +42,8 @@ lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host debian --suite storage
 lurker-test run --config site.toml --repo ./lurker --commit HEAD
 lurker-test collect --config site.toml --round ROUND_ID
-lurker-test report --round ROUND_ID --output-root ./target/test-rounds
+lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
+lurker-test full-report --output-root OUTPUT_ROOT
 ```
 
 Label every pilot report as a development result. Store it separately from qualification results.
@@ -50,6 +52,13 @@ Use `collect` to continue observation after an interruption. Use `report` to rea
 Preserve the command behavior in the [round procedure](ROUND.md).
 Implement its specified script path as a thin entry point to the installed package. Apply the same rule to the [worker interface](ADAPTERS.md).
 Keep the existing [SSH job runner](REMOTE.md) available for its current callers.
+
+## Verify the all-host report
+
+1. Install the wheel on a clean coordinator. Run `lurker-test full-report --destination ./preview` outside the checkout. Compare all keys with the [case inventory](TEST_CASES.html). Require eleven hosts and NOT RUN for each case.
+2. Collect a partial round. Compare the selected keys and statuses with the published results. Check that all other keys remain visible. Deliver a late result. Check the updated row, the earlier revision and the unchanged original files.
+3. Render the same [input records](REPORT.md#all-host-report) on a second system with the same tool version. Reverse the order of the site directories. Change the time zone and the Python hash seed. Require identical HTML bytes and valid internal links.
+4. Supply conflicting copies of one run or damage a receipt. Require an error and the previous page. Keep the original test verdicts.
 
 ## Reuse an existing candidate
 
