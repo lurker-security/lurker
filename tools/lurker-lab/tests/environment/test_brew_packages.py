@@ -3,9 +3,14 @@ import unittest
 
 from lurker_lab.environment.brew_packages import candidate, installed
 from lurker_lab.environment.packages import package_adapter
+from lurker_lab.environment.profiles import load_profile
 
 
 class BrewTests(unittest.TestCase):
+    def test_macos_setup_includes_the_openmp_runtime_used_by_cryfs(self):
+        profile = load_profile("macos")
+        self.assertIn("libomp", profile["packages"])
+
     def test_formula_revision_and_conflicting_kegs(self):
         info = {"installed": [], "versions": {"stable": "2.5.24"}, "revision": 1}
         with patch("lurker_lab.environment.brew_packages.FORMULAE", {}), \

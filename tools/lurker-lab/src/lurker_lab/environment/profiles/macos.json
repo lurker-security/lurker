@@ -17,7 +17,7 @@
     "age",
     "direnv",
     "git", "uv", "rustup", "go", "cmake", "ninja", "pkgconf", "maven", "openjdk",
-    "autoconf", "automake", "libtool", "gettext", "llvm@19", "gnupg", "openssl@4",
+    "autoconf", "automake", "libtool", "gettext", "llvm@19", "libomp", "gnupg", "openssl@4",
     "pinentry", "e2fsprogs", "fontconfig", "xz", "zstd", "curl", "gpatch"
   ]
 }

@@ -46,6 +46,7 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   The setup receipt records the suite's selected Python and its Accessibility approval when a graphical session is available. The login-session result establishes console and graphical-domain access. The [desktop case checks approval](../TEST_SUITES/DESKTOP_WINDOW.md#macos-window-lifecycle) again before application launch. Give the assigned Python approval from the graphical session to run that case.
   For the [native helper observation control](../TEST_SUITES/DESKTOP_INPUT.md#macos-helper-execution-control), assign a Mac with `/usr/bin/eslogger` and support for `--select`. The site administrator manages Full Disk Access for the responsible SSH session in the macOS Remote Login settings. Setup leaves these settings under administrator control.
   Use the Homebrew `gpatch` formula for GNU patch. Setup selects `/opt/homebrew/bin/gpatch` for native builds and source tests.
+  Set up the Homebrew `libomp` formula for the CryFS build. Its CMake configuration checks `/opt/homebrew/opt/libomp/lib/libomp.dylib` on arm64.
 
 On stock NetBSD 11.1 amd64, setup uses the base `/usr/sbin/pkg_add` if pkgin is absent.
 It selects this repository for the initial pkgin installation:
