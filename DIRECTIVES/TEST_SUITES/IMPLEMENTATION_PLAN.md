@@ -2,6 +2,8 @@
 
 ## Purpose
 
+Use the [shared scope and completion rules](COMPLETION_CHECKLIST.md#scope-and-completion-rules) for host assignments, release reuse and final acceptance.
+
 Implement `lurker-test` to qualify one product revision on eleven native hosts.
 A round is one execution of a fixed test plan. A receipt records the result of one case on one host.
 Use the exact installed release for routine product tests. Build one native release per target when the operator needs a new package or requests build qualification.
