@@ -40,6 +40,7 @@ Do not reserve the full round before an independent case can run.
 | B05 | Work 2 GiB; temporary files 256 MiB; results 256 MiB; installation 1 GiB; package records 64 MiB. Add 64 MiB for Linux desktop integration and 16 MiB for Linux launchers. |
 | E11 | Work 2 GiB; temporary files 64 MiB; results 64 MiB. |
 | X11 S05 | Work 256 MiB; private temporary files 64 MiB; native X11 global temporary files 64 MiB; results 64 MiB. |
+| macOS V01 virtual GPT | Work 768 MiB for the fixture image; temporary files 64 MiB; results 64 MiB. |
 | Other executable cases | Work 256 MiB; temporary files 64 MiB; results 64 MiB. |
 | B06 | Record the free-space observation. Do not block final restoration because of low space. |
 
