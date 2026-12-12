@@ -101,6 +101,8 @@ Stock DragonFly Apply `20261212T034726Z-55ef9089` created an editable checkout u
 
 Stock OpenBSD Apply `20261212T042523Z-fc5424da` recorded the new boot after the native FFSv2 control. Setup reported ready and made zero changes. It kept the modified development checkout at commit `829a66f6`.
 
+Stock OpenBSD Apply `20261212T043734Z-223034c3` recorded the new boot after the library relinking control. The receipt reported ready, zero changes, and the same modified development checkout. See the [OpenBSD runtime check](../TEST_SUITES/COMPLETION_CHECKLIST.md#build-install-and-restore).
+
 ## Capacity
 
 Stock Debian Apply `20261210T163639Z-b980a374` used tool revision `dfba5a32`. The lab operator assigned a temporary source filesystem with 134,217,728 available bytes. Setup required 2,147,483,648 bytes on that filesystem. It reported the source path, both byte counts, the host and boot identities, and the requested product revision. It exited 2 before it cloned or changed packages. The package inventory hash stayed the same, and the host lock was released. The lab operator removed the temporary filesystem.
