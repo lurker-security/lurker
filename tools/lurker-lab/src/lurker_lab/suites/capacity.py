@@ -167,6 +167,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["directory-backing"] = ("/var/db/lurker-lab/plain-btrfs", 512 * MIB)
     elif operation == "netbsd-directory-reboot":
         allocations["directory-backing"] = ("/var/db/lurker-lab/netbsd-plain-ffs", 512 * MIB)
+    elif operation == "dragonfly-directory-reboot":
+        allocations["directory-backing"] = ("/var/db/lurker-lab/dfly-h2", GIB)
     elif operation in {"cli-storage", "helper-storage", "sqlite-profile", "freebsd-geli-profile", "netbsd-cgd-metadata",
                       "linux-ufs1-file", "fedora-ufs2-namespace", "debian-ufs2-helper", "linux-ufs2-namespace",
                       "linux-luks-metadata", "linux-veracrypt-metadata", "linux-storage-reboot",

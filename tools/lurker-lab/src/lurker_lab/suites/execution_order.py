@@ -7,7 +7,7 @@ from heapq import heapify, heappop, heappush
 PHASES = {name: index for index, name in enumerate(("source", "build", "install", "exercise", "finalize"))}
 REBOOT_OPERATIONS = {"freebsd-geli-reboot", "linux-storage-reboot", "linux-directory-reboot",
                      "netbsd-storage-reboot", "netbsd-directory-reboot", "openbsd-storage-reboot",
-                     "dragonfly-storage-reboot"}
+                     "dragonfly-storage-reboot", "dragonfly-directory-reboot"}
 
 
 def execution_order(rows, recipes):

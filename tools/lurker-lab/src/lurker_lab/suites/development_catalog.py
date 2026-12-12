@@ -23,6 +23,7 @@ from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .freebsd_reboot_case import freebsd_reboot_recipe
 from .dragonfly_reboot_recipe import dragonfly_reboot_recipe
+from .dragonfly_directory_reboot import dragonfly_directory_reboot_recipe
 from .linux_reboot_recipe import BACKENDS as LINUX_REBOOT_BACKENDS, linux_reboot_recipe
 from .netbsd_directory_reboot import netbsd_directory_reboot_recipe
 from .netbsd_reboot_recipe import netbsd_reboot_recipe
@@ -276,6 +277,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(openbsd_reboot_recipe())
         if suite == 'dragonfly-reboot':
             additions.append(dragonfly_reboot_recipe())
+            additions.extend(dragonfly_directory_reboot_recipe(backend) for backend in DIRECTORY_ENGINES)
         if suite == "dragonfly-abi":
             additions.append(dragonfly_abi_recipe(lockfile_sha256))
         if suite == "regression":

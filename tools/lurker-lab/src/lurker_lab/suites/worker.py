@@ -58,6 +58,7 @@ from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
 from .netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
 from .openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
 from .dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
+from .dragonfly_directory_reboot import OPERATION as DRAGONFLY_DIRECTORY_REBOOT
 from .openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE
 from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
@@ -98,7 +99,7 @@ def required_capabilities(recipe):
         return set()
     if recipe['operation'] in {'openbsd-preferences', OPENBSD_SOFTRAID_METADATA, OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
         return {'setting.openbsd.memory-maps'}
-    if recipe['operation'] in {'dragonfly-preferences', 'dragonfly-folder-lifecycle'}:
+    if recipe['operation'] in {'dragonfly-preferences', 'dragonfly-folder-lifecycle', DRAGONFLY_DIRECTORY_REBOOT}:
         return {'fuse.device-access', 'setting.dragonfly.stock-fuse'}
     if recipe['operation'] in {'freebsd-pefs-ufs2', 'freebsd-cryfs-backing'}:
         return set()
@@ -215,7 +216,8 @@ def native_identity(host):
 
 def required_tools(recipe):
     operation = recipe["operation"]
-    if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT, DRAGONFLY_REBOOT}:
+    if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT, DRAGONFLY_REBOOT,
+                     DRAGONFLY_DIRECTORY_REBOOT}:
         return {"python", "cc"}
     if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:
         return {"python"}

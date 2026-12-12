@@ -74,6 +74,7 @@ from .linux_userspace_veracrypt import OPERATION as USERSPACE_VERACRYPT_REFUSAL,
 from .freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
 from .freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, freebsd_reboot_case
 from .dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
+from .dragonfly_directory_reboot import OPERATION as DRAGONFLY_DIRECTORY_REBOOT, dragonfly_directory_reboot_case
 from .linux_reboot_case import dragonfly_reboot_case, linux_reboot_case, netbsd_reboot_case, openbsd_reboot_case
 from .linux_reboot_recipe import OPERATION as LINUX_REBOOT
 from .dragonfly_preferences import OPERATION as DRAGONFLY_PREFERENCES, dragonfly_preferences_case
@@ -153,6 +154,7 @@ def supported_operations(host_id):
     if host_id == "dragonflybsd":
         result.update({DRAGONFLY_GO_ABI, DRAGONFLY_FAT32, DRAGONFLY_GO_REPLACEMENT, DRAGONFLY_LUKS1_PROFILE,
                        DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_PREFERENCES, DRAGONFLY_FOLDER_LIFECYCLE, DRAGONFLY_REBOOT,
+                       DRAGONFLY_DIRECTORY_REBOOT,
                        'cli-storage', 'helper-storage', 'sqlite-profile', 'desktop-mismatch'})
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
@@ -218,6 +220,8 @@ def execute_case(case, context):
         return openbsd_reboot_case(case, context)
     if operation == DRAGONFLY_REBOOT:
         return dragonfly_reboot_case(case, context)
+    if operation == DRAGONFLY_DIRECTORY_REBOOT:
+        return dragonfly_directory_reboot_case(case, context)
     if operation == LINUX_DIRECTORY_REBOOT:
         return linux_directory_reboot_case(case, context)
     if operation == DRAGONFLY_GO_ABI:
