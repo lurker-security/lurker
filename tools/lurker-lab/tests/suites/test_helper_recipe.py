@@ -39,7 +39,8 @@ class HelperRecipeControls(unittest.TestCase):
         first['parameters']['capabilities']['protocol_version'] = 1
         self.assertEqual(helper_smoke_recipe('debian')['parameters']['capabilities']['protocol_version'], 3)
         self.assertEqual(len(pilot_recipes('debian', '1'*64)), 8)
-        with self.assertRaisesRegex(ValueError, 'not complete'):
-            qualification_catalog()
+        catalog, rows = qualification_catalog()
+        [row] = [row for row in rows if row['key'] == first['key']]
+        self.assertEqual(catalog['recipes'][row['recipe_sha256']], helper_smoke_recipe('debian'))
         with self.assertRaisesRegex(ValueError, 'unknown native helper host'):
             helper_smoke_recipe('unknown')

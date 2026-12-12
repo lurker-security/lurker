@@ -70,9 +70,11 @@ class StorageRecipeControls(unittest.TestCase):
             self.assertFalse(parameters['force']);self.assertIsNone(parameters['access_mode_option'])
             self.assertIsNone(parameters['filesystem_option'])
 
-    def test_recipe_changes_cannot_mutate_another_case_or_complete_the_catalog(self):
+    def test_recipe_changes_cannot_mutate_another_case_or_the_qualification_catalog(self):
         first=storage_smoke_recipe('debian','S03');first['parameters']['profile']['backend']='foreign'
         self.assertEqual(storage_smoke_recipe('debian','S03')['parameters']['profile']['backend'],'luks')
         self.assertEqual(len(pilot_recipes('debian','1'*64)),8)
-        with self.assertRaisesRegex(ValueError,'not complete'):qualification_catalog()
+        catalog, rows = qualification_catalog()
+        [row] = [row for row in rows if row['key'] == first['key']]
+        self.assertEqual(catalog['recipes'][row['recipe_sha256']], storage_smoke_recipe('debian', 'S03'))
         with self.assertRaises(ValueError):storage_smoke_key('debian','S05')

@@ -43,13 +43,14 @@ class FileDependencyRecipeControls(unittest.TestCase):
             self.assertEqual(case_key(recipe['key'])[-1], 'negative-policy-blocked')
             self.assertEqual(len(recipe['assertions']), 27)
 
-    def test_mutation_cannot_change_other_cases_pilot_or_incomplete_qualification(self):
+    def test_mutation_cannot_change_other_cases_pilot_or_qualification(self):
         recipe = file_dependencies_recipe('debian', 'gnupg')
         recipe['parameters']['input']['sha256'] = '0'*64
         self.assertEqual(file_dependencies_recipe('debian', 'gnupg')['parameters']['input'], BITCOIN)
         self.assertEqual(len(pilot_recipes('debian', '1'*64)), 8)
-        with self.assertRaisesRegex(ValueError, 'not complete'):
-            qualification_catalog()
+        catalog, rows = qualification_catalog()
+        [row] = [row for row in rows if row['key'] == recipe['key']]
+        self.assertEqual(catalog['recipes'][row['recipe_sha256']], file_dependencies_recipe('debian', 'gnupg'))
 
     def test_unknown_host_or_missing_backend_and_implicit_selection_refuse(self):
         for host, backend in (('unknown','gnupg'), ('debian','age'), ('debian',None)):

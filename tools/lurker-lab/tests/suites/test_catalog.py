@@ -1,5 +1,6 @@
 import hashlib
 import unittest
+from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
@@ -44,8 +45,13 @@ class PilotCatalogTests(unittest.TestCase):
     def test_unimplemented_operation_or_incomplete_qualification_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "not implemented"):
             pilot_catalog(["debian"], "1" * 64, OPERATIONS - {"age-passphrase"})
-        with self.assertRaisesRegex(ValueError, "not complete"):
-            qualification_catalog()
+        catalog, rows = qualification_catalog()
+        incomplete = [row for row in rows if (row["host"], row["id"]) != ("macos", "R06")]
+        self.assertEqual(len(incomplete), len(rows) - 1)
+        with patch("lurker_lab.suites.qualification_candidates.qualification_candidates",
+                   return_value=(catalog, incomplete)):
+            with self.assertRaisesRegex(ValueError, "not complete.*macos/R06"):
+                qualification_catalog()
         for hosts in ([], ["debian", "debian"], ["unknown"]):
             with self.subTest(hosts=hosts), self.assertRaises(ValueError):
                 pilot_catalog(hosts, "1" * 64, OPERATIONS)

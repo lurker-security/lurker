@@ -203,12 +203,13 @@ class FileCatalogTests(unittest.TestCase):
         self.assertIn('classical-output-absent', [item['id'] for item in recipe['assertions']])
         self.assertIn('private-staging-absent', [item['id'] for item in recipe['assertions']])
 
-    def test_recipes_are_independent_and_do_not_change_pilot_or_admit_incomplete_qualification(self):
+    def test_recipes_are_independent_and_do_not_change_pilot_or_qualification(self):
         first = age_recipient_recipe('debian')
         first['parameters']['input']['bytes'] = 0
         self.assertEqual(age_recipient_recipe('debian')['parameters']['input'], BITCOIN)
         self.assertEqual(tuple(item['id'] for item in pilot_recipes('debian', '1'*64)), PILOT_IDS[:-2] + ('S01', 'E01'))
-        with self.assertRaisesRegex(ValueError, 'not complete'):
-            qualification_catalog()
+        catalog, rows = qualification_catalog()
+        [row] = [row for row in rows if row['key'] == first['key']]
+        self.assertEqual(catalog['recipes'][row['recipe_sha256']], age_recipient_recipe('debian'))
         with self.assertRaisesRegex(ValueError, 'unknown native'):
             age_recipient_recipe('unknown')
