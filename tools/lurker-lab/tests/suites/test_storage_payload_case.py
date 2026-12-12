@@ -28,6 +28,7 @@ class StoragePayloadCaseControls(unittest.TestCase):
                  'assertions':[step['id'] for step in recipe['assertions']]}
         self.case=Case({'deadline':utc_text(utc_now()+timedelta(seconds=600))},planned,recipe,'1'*64,self.root/'results',self.root/'work')
         self.fixture=Mock(spec=LinuxStorageFixture);self.fixture.case=self.case;self.fixture.uncertain=False
+        self.fixture.allow_reboot = False
         self.fixture.identity=SimpleNamespace(uid=os.getuid(),sudo='/usr/bin/sudo');self.fixture.transaction='a'*32
         self.fixture.owner={'uid':os.getuid()};self.fixture.environment={}
         root='/var/db/lurker-lab/storage-fixtures/'+'a'*32
