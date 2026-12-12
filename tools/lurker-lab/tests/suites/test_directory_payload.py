@@ -73,6 +73,20 @@ class DirectoryPayloadTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'terminal state'):
             directory_payload_receipt(envelope, observed | {'exit': 0}, mount, 'namespace', 1024, 1025)
 
+    def test_confirmed_boot_is_only_admitted_for_dragonfly_readback(self):
+        with tempfile.TemporaryDirectory() as root:
+            request = {'schema': 1, 'work': str(Path(root).resolve()), 'phase': 'verify', 'mount': {},
+                       'compiled': {}, 'transaction': 'a' * 32, 'lock': {}, 'confirmed_reboot': True}
+            prefix = 'lurker_lab.suites.directory_payload.'
+            with (patch('platform.system', return_value='DragonFly'),
+                  patch(prefix + 'directory_workload_guard', side_effect=ValueError('native guard')) as guard):
+                with self.assertRaisesRegex(ValueError, 'assigned native caller'):
+                    directory_payload(request | {'phase': 'append'})
+                guard.assert_not_called()
+                with self.assertRaisesRegex(ValueError, 'native guard'):
+                    directory_payload(request)
+                guard.assert_called_once_with(request, 'DragonFly', allow_confirmed_reboot=True)
+
     def test_an_unrelated_account_can_traverse_only_the_fixture_parent_during_the_check(self):
         with tempfile.TemporaryDirectory() as root:
             work = Path(root).resolve()

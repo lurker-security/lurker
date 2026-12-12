@@ -117,7 +117,7 @@ def directory_request_fields(system):
     return {'schema', 'phase', 'mount', 'work', *native[system]}
 
 
-def directory_workload_guard(request, system):
+def directory_workload_guard(request, system, *, allow_confirmed_reboot=False):
     work, mount = Path(request['work']), request['mount']
     target = work / 'payload/mount'
     if system == 'Linux':
@@ -140,7 +140,8 @@ def directory_workload_guard(request, system):
     if system in {'FreeBSD', 'NetBSD'}:
         options['probe'] = NativeMountProbe(request['compiled'])
     if system in {'OpenBSD', 'DragonFly'}:
-        read = observer(request['lock'], request['transaction'])
+        boot_options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot and system == 'DragonFly' else {}
+        read = observer(request['lock'], request['transaction'], **boot_options)
         authority = 'openbsd_authority' if system == 'OpenBSD' else 'dragonfly_authority'
         options['probe'] = NativeMountProbe(request['compiled'], **{authority: lambda path: read('mount')})
     return MountGuard(mount['mountpoint'], mount, os.getuid(), **options)
