@@ -14,7 +14,7 @@ from .freebsd_reboot_case import RebootCasePending
 from .installed_helper import installed_package_unchanged
 from .linux_directory_access import directory_access_and_features
 from .linux_directory_lifecycle import LinuxDirectoryLifecycle, linux_directory_lifecycle_recipe
-from .linux_plain_btrfs import same_plain_btrfs
+from .linux_plain_btrfs import plain_mount_row, same_plain_btrfs
 from .linux_reboot_case import begin_linux_reboot_case
 from .mount_paths import mount_root_metadata
 from .storage_case_inputs import prepare_storage_case_inputs
@@ -54,12 +54,15 @@ class LinuxDirectoryReboot(LinuxDirectoryLifecycle):
     def prepare_mountpoint(self):
         super().prepare_mountpoint()
         self.underlay = mount_root_metadata(self.point.lstat())
+        self.underlay_fsid = os.statvfs(self.point).f_fsid
 
     def reopen_backing(self, checkpoint):
         case = self.case
         step = 'original-reboot-resources-released'
         try:
-            if os.path.ismount(self.point) or mount_root_metadata(self.point.lstat()) != checkpoint['underlay']:
+            current = mount_root_metadata(self.point.lstat())
+            if (plain_mount_row(str(self.point)) is not None or os.statvfs(self.point).f_fsid != checkpoint['underlay_fsid']
+                    or current != checkpoint['underlay'] | {'device': current['device']}):
                 raise ValueError('The old plaintext mount or a different underlay remains')
             remounted = self.backing_action('reopen', 'reboot-reopen-backing')
             release = remounted['previous_release']
@@ -105,6 +108,7 @@ def linux_directory_reboot_case(case, context):
             case.check('open-fixture-ready-for-reboot', lifecycle.backing['boot'] == identity.boot)
             atomic_bytes(secret_path, secret)
             checkpoint = {'backing': lifecycle.backing, 'underlay': lifecycle.underlay, 'cipher': lifecycle.cipher,
+                          'underlay_fsid': lifecycle.underlay_fsid,
                           'credential_sha256': hashlib.sha256(secret).hexdigest()}
             waiting = True
             raise RebootCasePending(checkpoint)

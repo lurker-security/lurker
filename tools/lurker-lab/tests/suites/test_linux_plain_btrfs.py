@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -24,6 +25,32 @@ class LinuxPlainBackingTests(unittest.TestCase):
             self.assertFalse(backing.same_plain_btrfs(original, changed))
         self.assertFalse(backing.same_plain_btrfs(original, reopened | {'directory': directory | {'inode': 257}}))
         compile(backing.administrator_plain_btrfs_source(allow_reboot=True), '<reboot-btrfs>', 'exec')
+
+    def test_reopen_rebinds_device_numbers_only_on_the_original_volume(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        target, image = root / 'mnt', root / 'image'
+        target.mkdir()
+        image.touch()
+        source = backing.storage_source_record(image.lstat())
+        underlay = backing.mount_root_metadata(target.lstat())
+        volumes = {'source': os.statvfs(image).f_fsid, 'underlay': os.statvfs(target).f_fsid}
+        claim = {'image': str(image), 'mountpoint': str(target), 'reboot_volumes': volumes,
+                 'source': source | {'device': 100}, 'underlay': underlay | {'device': 101}}
+        marker = {'from': 'boot-1', 'boot': 'boot-2'}
+        with (patch.object(backing, 'root_path', side_effect=lambda path: SimpleNamespace(
+                read_text=lambda: marker[path.name])),
+              patch.object(backing, 'plain_mount_row', return_value=None),
+              patch.object(backing, 'encrypted_control_unreferenced', return_value={'kernel_loops': 0}) as release,
+              patch.object(backing, 'plain_tool', return_value='/usr/bin/mount'),
+              patch.object(backing, 'storage_native_command') as command):
+            with self.assertRaisesRegex(ValueError, 'different backing file or underlay filesystem'):
+                backing.reopen_plain_btrfs(claim | {'reboot_volumes': volumes | {'source': volumes['source'] + 1}},
+                                           {'boot': 'boot-1'}, 'boot-2', root)
+            command.assert_not_called()
+            observed, _ = backing.reopen_plain_btrfs(claim, {'boot': 'boot-1'}, 'boot-2', root)
+            self.assertEqual(observed, claim | {'source': source, 'underlay': underlay})
+            release.assert_called_once_with(observed)
+            command.assert_called_once()
 
     def test_ufs1_backing_requires_its_driver_and_verified_formatter(self):
         formatter = {'path': '/usr/local/bin/makefs-freebsd', 'sha256': 'a' * 64}
