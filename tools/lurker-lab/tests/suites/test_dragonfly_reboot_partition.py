@@ -85,6 +85,15 @@ class DragonFlyRebootPartitionTests(unittest.TestCase):
             self.operation('reopen')
         self.partition['serial'] = 'original'
         self.partition['node']['inode'] += 1
+        parent = Path(first['engines']['cryptomator']['payload']['path'])
+        changed = parent.with_name('saved')
+        parent.rename(changed)
+        parent.mkdir(mode=0o700)
+        with self.assertRaises(ValueError):
+            self.operation('reopen')
+        self.assertEqual(self.commands.count('/sbin/mount'), 1)
+        parent.rmdir()
+        changed.rename(parent)
         second = self.operation('reopen')
         self.assertEqual(second['boot'], 'second')
         self.assertEqual(self.operation('observe'), second)

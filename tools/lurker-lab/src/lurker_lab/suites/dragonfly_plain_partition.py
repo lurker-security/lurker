@@ -151,6 +151,9 @@ def dragonfly_plain_partition_operation(request, *, allow_reboot=False):
                         or not same_reopened_partition(partition, current) or mount_present()
                         or mount_root_metadata(backing.lstat()) != claim['underlay'] or any(backing.iterdir())):
                     raise ValueError('DragonFly reboot requires the released original partition and confirmed handoff')
+                for name, (_, payload) in pairs.items():
+                    if started['engines'][name]['payload'] != {'path': str(payload), **mount_root_metadata(payload.lstat())}:
+                        raise ValueError('DragonFly plaintext mount parent changed before reopen')
                 partition = current
                 require_partition()
                 save_record(intent, {'from': started['boot'], 'boot': boot})
