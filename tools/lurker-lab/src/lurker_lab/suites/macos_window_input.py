@@ -20,6 +20,7 @@ class MacWindowInput:
         self.mouse = bind(graphics, 'CGEventCreateMouseEvent', ref, ref, ct.c_uint32, CGPoint, ct.c_uint32)
         self.key = bind(graphics, 'CGEventCreateKeyboardEvent', ref, ref, ct.c_uint16, ct.c_bool)
         self.unicode = bind(graphics, 'CGEventKeyboardSetUnicodeString', None, ref, ct.c_ulong, ct.POINTER(ct.c_uint16))
+        self.flags = bind(graphics, 'CGEventSetFlags', None, ref, ct.c_uint64)
         self.post = bind(graphics, 'CGEventPostToPid', None, ct.c_int, ref)
 
     def target(self):
@@ -47,6 +48,18 @@ class MacWindowInput:
         # kCGEventLeftMouseDown, kCGEventLeftMouseUp, kCGMouseButtonLeft
         with self.server.owned(self.mouse(None, 1, point, 0)) as down:
             with self.server.owned(self.mouse(None, 2, point, 0)) as up:
+                self.dispatch(down, up, target)
+
+    def select_all(self):
+        if not self.approved():
+            raise PermissionError('Mac posted-input approval is unavailable')
+        target = self.target()
+        # Command-A replaces the shipping default without using the clipboard.
+        with self.server.owned(self.key(None, 0, True)) as down:
+            with self.server.owned(self.key(None, 0, False)) as up:
+                if down and up:
+                    self.flags(down, 1 << 20)
+                    self.flags(up, 1 << 20)
                 self.dispatch(down, up, target)
 
     def text(self, value):

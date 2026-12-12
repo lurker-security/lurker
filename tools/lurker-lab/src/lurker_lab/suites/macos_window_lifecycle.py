@@ -1,6 +1,7 @@
 """Run and reap a single installed desktop within the login user's session."""
 
 import argparse
+from contextlib import nullcontext
 import os
 from pathlib import Path
 import platform
@@ -24,7 +25,9 @@ def window_for(server, child, binary):
     return None
 
 
-def run_desktop(request, root, server):
+def run_desktop(request, root, server, *, workflow=None, environment=None):
+    if workflow is not None and (environment is None or 'capture' in request):
+        raise ValueError('Mac input requires a private runtime and excludes startup frames')
     check_text = isinstance(request, dict) and 'capture' in request
     fields(request, 'uid binary sha256 capture' if check_text else 'uid binary sha256')
     integer(request['uid'], 1)
@@ -56,8 +59,10 @@ def run_desktop(request, root, server):
     process = {}
     status, reason = 'failed', 'desktop-window-unavailable'
     try:
-        with (root / 'desktop.log').open('xb') as private_log:
-            child = subprocess.Popen([binary], cwd=root, env=os.environ | {'SLINT_BACKEND': 'winit-software'},
+        output = nullcontext(subprocess.DEVNULL) if workflow is not None else (root / 'desktop.log').open('xb')
+        runtime = environment if workflow is not None else os.environ
+        with output as private_log:
+            child = subprocess.Popen([binary], cwd=root, env=runtime | {'SLINT_BACKEND': 'winit-software'},
                                      stdin=subprocess.DEVNULL, stdout=private_log, stderr=subprocess.STDOUT)
         process = {'pid': child.pid, 'signature': process_identity(child.pid, 'UTC'), 'signature_tz': 'UTC'}
         atomic_json(root / 'desktop-process.json', process)
@@ -74,7 +79,10 @@ def run_desktop(request, root, server):
                 if window_for(server, child, binary) == window:
                     observed.update(window=window, software_backend_requested=True)
                     status, reason = 'passed', 'ok'
-                    if check_text:
+                    if workflow is not None:
+                        if workflow(child, window.copy()) is not True:
+                            status, reason = 'failed', 'desktop-input-incomplete'
+                    elif check_text:
                         try:
                             text = observe_start_text(capture, root, window, references)
                             if window_for(server, child, binary) != window:

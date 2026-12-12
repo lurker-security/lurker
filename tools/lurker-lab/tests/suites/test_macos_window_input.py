@@ -45,6 +45,13 @@ class MacWindowInputTests(unittest.TestCase):
         self.controls.mouse.assert_not_called()
         self.controls.post.assert_not_called()
 
+    def test_select_all_uses_command_a_only_on_the_original_child(self):
+        self.controls.key.side_effect = [10, 11]
+        self.controls.select_all()
+        self.assertEqual(self.controls.key.call_args_list, [call(None, 0, True), call(None, 0, False)])
+        self.assertEqual(self.controls.flags.call_args_list, [call(10, 1 << 20), call(11, 1 << 20)])
+        self.assertEqual(self.controls.post.call_args_list, [call(123, 10), call(123, 11)])
+
     def test_unicode_input_uses_private_event_data(self):
         self.controls.key.side_effect = [10, 11]
         self.controls.text('😀')

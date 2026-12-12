@@ -54,6 +54,27 @@ class MacWindowLifecycleTests(unittest.TestCase):
         self.server.normal_close.assert_called_once_with(self.server.visible.return_value, str(self.binary))
         self.child.wait.assert_called_once_with(timeout=15)
 
+    def test_private_workflow_gets_only_the_original_window_and_discards_output(self):
+        workflow = Mock(return_value=False)
+        result = desktop.run_desktop(self.request, self.root, self.server, workflow=workflow, environment={'HOME': 'private'})
+        workflow.assert_called_once_with(self.child, self.server.visible.return_value)
+        self.assertEqual(self.launch.call_args.kwargs['env'], {'HOME': 'private', 'SLINT_BACKEND': 'winit-software'})
+        self.assertEqual(self.launch.call_args.kwargs['stdout'], desktop.subprocess.DEVNULL)
+        self.assertFalse((self.root / 'desktop.log').exists())
+        self.assertEqual((result['status'], result['cleanup']), ('failed', 'clean'))
+
+    def test_private_workflow_requires_isolation_and_closes_even_after_failure(self):
+        workflow = Mock(side_effect=ValueError('original failure'))
+        with self.assertRaises(ValueError):
+            desktop.run_desktop(self.request, self.root, self.server, workflow=workflow)
+        with self.assertRaises(ValueError):
+            desktop.run_desktop(self.text_request(), self.root, self.server, workflow=workflow, environment={})
+        self.launch.assert_not_called()
+        with self.assertRaisesRegex(ValueError, 'original failure'):
+            desktop.run_desktop(self.request, self.root, self.server, workflow=workflow, environment={'HOME': 'private'})
+        self.server.normal_close.assert_called_once()
+        self.child.wait.assert_called_once()
+
     def test_close_failure_retains_child_without_signals(self):
         self.server.normal_close.return_value = False
         result = desktop.run_desktop(self.request, self.root, self.server)
