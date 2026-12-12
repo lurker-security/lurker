@@ -76,6 +76,19 @@ small, have the host administrator set it and make the setting persistent in
 `/etc/sysctl.conf`. Keep a larger value if the host already uses one. Check the
 value again before you run the NTFS cases.
 
+## ZFS shutdown hook for N06
+
+Install this hook on the assigned disposable NetBSD guest. Use the native CGD and ZFS modules and the base system `zpool` and `zfs` commands. In the site file, set `hosts.netbsd.reboot_guest = true`. Make sure that normal shutdown runs the scripts in `/etc/rc.d` and that SSH starts again after reboot.
+
+From the suite checkout on that guest, use the Python from the development environment. Use the same suite revision that the coordinator uses.
+
+```sh
+PYTHONPATH=tools/lurker-lab/src python -m lurker_lab.environment.netbsd_zfs_shutdown install
+PYTHONPATH=tools/lurker-lab/src python -m lurker_lab.environment.netbsd_zfs_shutdown verify
+```
+
+The installer uses `sudo -n`. It creates `/etc/rc.d/lurker_qa_zfs` with owner `root`, group `wheel`, and mode `0555`. If a file is already at this path, the installer requires the same bytes. Verify checks the bytes, ownership, and native shutdown order. Ordinary shutdown without an active N06 request has no pool to export.
+
 ## Desktop test prerequisites
 
 Provide Xvfb and xauth from the native X11 installation, and xdotool for tests that send keyboard or pointer input. The setup tool prepares the standard root-owned `/tmp/.X11-unix` directory with mode `1777`. Verify the `setting.netbsd.x11-directory` capability after setup or a reboot. The test runner starts its own authenticated display as the test login.
