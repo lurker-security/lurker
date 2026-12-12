@@ -54,13 +54,13 @@ class CliStorageFrontend:
                 or after_reboot and (case.recipe['id']!='V10' or identity.system!='Linux' or owner['boot']==identity.boot)
                 or type(owner['schema']) is not int or owner['schema']!=1 or type(owner['uid']) is not int
                 or owner['uid']!=identity.uid or owner['host_id']!=identity.host_id
-                or owner['machine']!=identity.machine or (owner['boot']!=identity.boot and not after_reboot)
+                or owner['machine']!=identity.machine or (owner['boot']!=identity.boot and case.recipe['id']!='V10')
                 or not isinstance(owner['token'],str) or re.fullmatch('[a-f0-9]{32}',owner['token']) is None
                 or not isinstance(owner['operation'],str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9-]{0,127}',owner['operation']) is None):
             raise ValueError('CLI storage requires its frozen assigned login-user recipe and original lock identity')
         self.case,self.inputs,self.identity,self.state=case,inputs,identity,state
         self.owner=load_json(json_bytes(owner | {'boot': identity.boot}));self.environment=dict(environment)
-        self.after_reboot=after_reboot
+        self.after_reboot=owner['boot']!=identity.boot
         self.binary=installed_candidate(case,state,after_reboot=after_reboot)
         self.filesystem=expected["parameters"]["filesystem_option"]
         self.create_profile=expected["parameters"].get("create_profile")
@@ -152,7 +152,7 @@ class CliStorageFrontend:
                                              filesystem=self.filesystem if action=="create" else None,
                                              create_profile=self.create_profile if action=="create" else None,
                                              open_backend=self.open_backend if action=='open-write' else None,
-                                             after_reboot=self.after_reboot)
+                                             after_reboot=self.after_reboot and not veracrypt_create)
                 prompts=storage_prompt_sequence(context)
             else:
                 prompts=[]

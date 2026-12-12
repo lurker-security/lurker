@@ -116,7 +116,7 @@ class LinuxStorageFixture(StorageFixture):
                 or case.status!='PASS' or case.retained or json_bytes(case.recipe)!=json_bytes(expected)
                 or case.planned['key']!=expected['key'] or not isinstance(owner,dict)
                 or owner.get('uid')!=identity.uid or owner.get('host_id')!=identity.host_id
-                or owner.get('machine')!=identity.machine or (owner.get('boot')!=identity.boot and not after_reboot)
+                or owner.get('machine')!=identity.machine or (owner.get('boot')!=identity.boot and identifier!='V10')
                 or after_reboot and (identifier!='V10' or owner.get('boot')==identity.boot)):
             raise ValueError('installed storage fixture requires its original assigned Linux case')
         case.guard()

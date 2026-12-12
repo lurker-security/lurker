@@ -53,8 +53,8 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
     if (type(wrong_passphrase) is not bool
             or wrong_passphrase and (action != "open-write" or lease_tools is None)):
         raise ValueError("wrong-passphrase retries require the installed explicit native open")
-    if type(after_reboot) is not bool or after_reboot and (action != 'open-verify' or lease_tools is None):
-        raise ValueError('reboot prompt authority requires the original installed verification open')
+    if type(after_reboot) is not bool or after_reboot and lease_tools is None:
+        raise ValueError('confirmed reboot prompt authority requires the installed executable digests')
     if create_profile is not None:
         if veracrypt:
             if (action != 'create' or lease_tools is not None
