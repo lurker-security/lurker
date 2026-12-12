@@ -12,7 +12,7 @@ import test_storage_fixture_case as fixture_controls
 
 class DesktopStorageRecipeControls(unittest.TestCase):
     def test_native_case_requires_install_and_each_payload_phase_between_gui_open_and_close(self):
-        for host in set(HOST_IDS) - {'macos'}:
+        for host in HOST_IDS:
             recipe = desktop_storage_recipe(host)
             self.assertEqual(case_key(recipe['key'])[7], 'desktop')
             self.assertEqual(recipe['requires'][0].split('/')[:2], [host, 'B05'])
@@ -27,8 +27,15 @@ class DesktopStorageRecipeControls(unittest.TestCase):
                     expected += ['namespace-' + action for action in NAMESPACE_ACTIONS] + ['namespace-source-chain-stable']
                 self.assertEqual(ids[start+1:end], expected)
             self.assertEqual(recipe['parameters']['profile']['logical_image_bytes'], 536870912)
-        with self.assertRaises(ValueError):
-            desktop_storage_recipe('macos')
+
+    def test_mac_native_privilege_controls_and_helper_observation(self):
+        for recipe in (desktop_storage_recipe('macos'), desktop_handoff_recipe('macos')):
+            self.assertEqual(case_key(recipe['key'])[2:7], ['apple', 'apfs', 'container', 'file', 'login-user'])
+            self.assertEqual(recipe['parameters']['display'], 'macos-console')
+            self.assertIn('pid-coregraphics', recipe['parameters']['input_channel'])
+            self.assertIn('eslogger', recipe['parameters']['helper_observation'])
+            ids = [step['id'] for step in recipe['assertions']]
+            self.assertLess(ids.index('display-observer-compiled'), ids.index('source-parent-admitted'))
 
     def test_fixture_admission_binds_the_complete_desktop_recipe_and_original_lock(self):
         from lurker_lab.suites.storage_fixture_case import LinuxStorageFixture
@@ -47,7 +54,7 @@ class DesktopStorageRecipeControls(unittest.TestCase):
             control.doCleanups()
 
     def test_handoff_checks_cli_and_desktop_in_order_on_each_supported_host(self):
-        for host in set(HOST_IDS) - {'macos'}:
+        for host in HOST_IDS:
             recipe = desktop_handoff_recipe(host)
             self.assertEqual(case_key(recipe['key'])[7], 'cli-desktop-cli')
             self.assertEqual(recipe['requires'][0].split('/')[:2], [host, 'B05'])
