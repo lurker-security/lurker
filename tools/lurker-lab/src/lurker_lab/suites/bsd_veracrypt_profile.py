@@ -48,8 +48,8 @@ def bsd_veracrypt_profile_recipe(host, cipher, credential):
 
 
 class BSDVeraCryptProfile(BSDVeraCryptRefusal):
-    def __init__(self, case, inputs, identity, state, owner):
-        super().__init__(case, inputs, identity, state, owner)
+    def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
+        super().__init__(case, inputs, identity, state, owner, after_reboot=after_reboot)
         if identity.system == 'DragonFly':
             try:
                 self.header_library = native_header_library()

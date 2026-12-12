@@ -62,10 +62,11 @@ class BSDVeraCryptKeyfile:
     freebsd_filesystem = None
     openbsd_filesystem = None
 
-    def __init__(self, case, inputs, identity, state, owner):
+    def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
         self.case, self.inputs, self.identity, self.owner = case, inputs, identity, owner
-        self.binary = installed_candidate(case, state)
-        self.environment = private_environment(case, inputs)
+        self.after_reboot = after_reboot
+        self.binary = installed_candidate(case, state, after_reboot=after_reboot)
+        self.environment = private_environment(case, inputs, after_reboot=after_reboot)
         self.sudo = [administrator_file(identity.sudo)[0], '-n', '--']
         self.source = case.work / 'payload' / 'image'
         self.original = None
@@ -211,7 +212,20 @@ class BSDVeraCryptKeyfile:
             return {'clean': False, 'problem': 'original mountpoint identity changed'}
         mountpoint.rmdir()
         mountpoint.parent.rmdir()
-        return cleanup_private_trees(self.case)
+        names = ('payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp') if self.after_reboot else ('payload', 'home', 'tmp')
+        return cleanup_private_trees(self.case, names)
+
+    def record_cleanup(self):
+        case = self.case
+        try:
+            clean = self.cleanup()
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            clean = {'clean': False, 'error_type': type(error).__name__}
+        case.add_evidence('native-veracrypt-cleanup', clean)
+        case.cleanup = 'clean' if clean['clean'] else 'retained'
+        if not clean['clean'] and not case.retained:
+            case.retained.append({'kind': 'bsd-veracrypt-test-image', 'operation': str(self.source), 'reason': 'protocol'})
+        return clean['clean']
 
     def run(self):
         case = self.case
@@ -234,23 +248,17 @@ class BSDVeraCryptKeyfile:
             case.add_evidence('native-veracrypt-error', {'error_type': type(error).__name__})
             case.check(case.recipe['assertions'][len(case.steps)]['id'], None)
         finally:
-            try:
-                clean = self.cleanup()
-            except (OSError, ValueError, TypeError, KeyError) as error:
-                clean = {'clean': False, 'error_type': type(error).__name__}
-            case.add_evidence('native-veracrypt-cleanup', clean)
-            case.cleanup = 'clean' if clean['clean'] else 'retained'
-            if not clean['clean'] and not case.retained:
-                case.retained.append({'kind': 'bsd-veracrypt-test-image', 'operation': str(self.source), 'reason': 'protocol'})
-        case.check('cleanup-complete', clean['clean'])
+            clean = self.record_cleanup()
+        case.check('cleanup-complete', clean)
 
 
-def admit_bsd_veracrypt_case(case, identity, owner, expected):
+def admit_bsd_veracrypt_case(case, identity, owner, expected, *, after_reboot=False):
     if (case.recipe != expected or case.planned['key'] != expected['key'] or case.retained or case.status != 'PASS'
             or identity.system != ROUTES[identity.host_id][0] or identity.system != platform.system()
             or not 0 < os.getuid() == os.geteuid() == identity.uid or identity.sudo != '/usr/local/bin/sudo'
             or not isinstance(owner, dict) or owner.get('host_id') != identity.host_id or owner.get('uid') != identity.uid
-            or owner.get('boot') != identity.boot or owner.get('machine') != identity.machine):
+            or (owner.get('boot') != identity.boot) != after_reboot or owner.get('machine') != identity.machine
+            or after_reboot and case.recipe['id'] != 'V10'):
         raise ValueError('Native VeraCrypt requires its assigned login and original package case')
     case.guard()
 
