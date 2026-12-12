@@ -23,4 +23,4 @@ class FullReportScopeTests(unittest.TestCase):
         self.assertEqual(Counter(scope.values()), {"Registered": 1960, "Optional": 2, "Pilot only": 1})
         self.assertEqual(set(labels["Coordinator controls"]), {f"T{i:02d}" for i in range(1, 20)})
         self.assertEqual(len(labels["Campaigns"]), 7)
-        self.assertEqual(len(labels["Saved package controls"]), 7)
+        self.assertEqual(len(labels["Saved package controls"]), 8)

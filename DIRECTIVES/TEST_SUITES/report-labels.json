@@ -136,6 +136,7 @@
   "Saved package controls": {
     "fresh-build": "Start one fresh build pilot with several installed cases.",
     "overlap-retry": "Select two overlapping groups, then retry one case in a new run.",
+    "native-repeatability": "Compare case verdicts, assertions, and cleanup from independent runs of the same saved candidate.",
     "reuse-recovery": "Run an ordinary vault case and an applicable fault and recovery case with one saved candidate.",
     "space": "Provide enough space for the installation and fixtures but less than the release-build estimate.",
     "altered-package": "Remove the saved package file, alter its bytes, change an installed helper, or select the wrong target.",

@@ -30,3 +30,12 @@ class StandaloneResultsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read_supplements([self.root], self.labels)
             path.unlink()
+
+    def test_report_accepts_native_repeatability_as_a_saved_package_control(self):
+        path = self.root / "supplemental/native-repeatability/macos/second.json"
+        atomic_json(path, {"status": "passed", "report_scope": "Saved DMG comparison",
+                           "cases": [{"name": "Matching recorded failures", "status": "passed"}]})
+        result, = read_supplements([self.root], self.labels)["native-repeatability"]
+        self.assertIn("native-repeatability", self.labels["Saved package controls"])
+        self.assertEqual(result["host"], "macos")
+        self.assertEqual(result["details"], [{"name": "Matching recorded failures", "status": "PASS"}])
