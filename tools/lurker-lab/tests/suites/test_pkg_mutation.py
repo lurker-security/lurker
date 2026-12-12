@@ -30,6 +30,12 @@ class NativePkgMutationProgramTests(unittest.TestCase):
             self.assertFalse(pkg_boot_matches(active, Path, owner, "boot-3", "restore", native))
             self.assertFalse(pkg_boot_matches(active, Path, owner, "boot-2", "restore",
                                               SimpleNamespace(sysname="FreeBSD", release="other")))
+            dragonfly = SimpleNamespace(sysname="DragonFly", release=native.release)
+            for action in ("probe", "restore"):
+                self.assertTrue(pkg_boot_matches(active, Path, owner, "boot-2", action, dragonfly))
+                self.assertFalse(pkg_boot_matches(active, Path, owner, "boot-3", action, dragonfly))
+            for action in ("install", "reinstall", "remove"):
+                self.assertFalse(pkg_boot_matches(active, Path, owner, "boot-2", action, dragonfly))
 
     def test_program_has_no_user_import_or_process_termination_operation(self):
         tree = ast.parse(ROOT_MUTATE)

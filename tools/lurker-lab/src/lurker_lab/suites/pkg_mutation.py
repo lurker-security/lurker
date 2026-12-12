@@ -12,7 +12,9 @@ from .pkg_transaction import NativeProbeTimeout, prepare_pkg
 def pkg_boot_matches(active, trusted, owner, observed, action, native):
     if observed == owner["boot"]:
         return True
-    if native.sysname != "FreeBSD" or action == "install":
+    compatible = (native.sysname == "FreeBSD" and action != "install"
+                  or native.sysname == "DragonFly" and action in {"probe", "restore"})
+    if not compatible:
         return False
     handoff = active / "reboot-handoff"
     if not (handoff / "boot").exists():
