@@ -33,7 +33,7 @@ class NetBSDStorageFixtureTests(unittest.TestCase):
             guard.assert_not_called()
             with self.assertRaisesRegex(ValueError, "original host lock required"):
                 netbsd_fixture_operation(request | {"filesystem": "ufs1"}, ffs1=True)
-            guard.assert_called_once_with(request["lock"])
+            guard.assert_called_once_with(request["lock"], allow_confirmed_reboot=False)
 
     def test_original_fixture_observation_order_and_retirement(self):
         prefix = "lurker_lab.suites.netbsd_storage_fixture."
@@ -77,7 +77,7 @@ class NetBSDStorageFixtureTests(unittest.TestCase):
                 self.assertEqual(bound["state"]["status"], "closed")
                 opened = request("observe-open-write", expected_mount=observed["mount"])
                 self.assertEqual(opened["state"]["ffs_id"], "123:567")
-                self.assertEqual(mount.call_args.kwargs, {"filesystem": "ffs"})
+                self.assertEqual(mount.call_args.kwargs, {"filesystem": "ffs", "boot": None})
                 self.assertEqual(request("observe-payload", expected_mount=observed["mount"]), observed)
                 self.assertEqual(request("inspect")["state"]["sequence"], opened["state"]["sequence"])
                 with self.assertRaisesRegex(ValueError, "original open fixture"):

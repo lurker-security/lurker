@@ -222,7 +222,7 @@ def cgd_partition_identity(raw, raw_info, provider_bytes, filesystem, *, mountpo
         os.close(descriptor)
 
 
-def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
+def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs", boot=None):
     """Bind the caller descriptor and native mount to the original CGD vnode file."""
     if filesystem not in {'ffs', 'ufs1', *CGD_DISKLABEL_MOUNTS}:
         raise ValueError("NetBSD fixture requires its planned inner filesystem")
@@ -291,6 +291,6 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
         identity = {filesystem: cgd_partition_identity(raw, raw_info, claim['source']['bytes'], filesystem)}
     if mount_row() != original_mount or cgd_chain() != original_cgd:
         raise ValueError("NetBSD CGD mount or its vnode backing changed during observation")
-    return {"system": "NetBSD", "boot": claim["lock"]["boot"], "image": claim["image"],
+    return {"system": "NetBSD", "boot": boot or claim["lock"]["boot"], "image": claim["image"],
             "source": claim["source"], "profile": claim["profile"], "cgd": original_cgd,
             "mount": descriptor, **identity}
