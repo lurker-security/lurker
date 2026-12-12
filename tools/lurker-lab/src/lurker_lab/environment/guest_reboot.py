@@ -79,21 +79,14 @@ trusted_file() {
     test ! -L "$1"
     test -n "$(find "$1" -prune -type f -user root ! -perm -0022 -links 1)"
 }
-native_boot() {
-    case "$(uname -s)" in
-        FreeBSD) /sbin/sysctl -n kern.boottime ;;
-        Linux) cat /proc/sys/kernel/random/boot_id ;;
-        *) return 64 ;;
-    esac
-}
 '''
 
 ISSUE_HANDOFF = HANDOFF_MARKER + r'''
-test "$(uname -s)" = "$6"
+test "$(uname -s)" = FreeBSD
 test "$(uname -r)" = "$3"
 export TZ=UTC
 umask 077
-boot="$(native_boot)"
+boot="$(/sbin/sysctl -n kern.boottime)"
 test "${boot%%\}*}" = "${4%%\}*}"
 if [ "$4" = "$5" ]; then
     mkdir -m 700 "$marker"
@@ -116,7 +109,7 @@ fi
 '''
 ROOT_HANDOFF_REBOOT = ROOT_REBOOT.replace('case "$(uname -s)" in', ISSUE_HANDOFF + 'case "$(uname -s)" in', 1)
 HANDOFF_REBOOT = (REBOOT.replace(shlex.quote(ROOT_REBOOT), shlex.quote(ROOT_HANDOFF_REBOOT))
-                  .replace('guest-reboot "$3" "$4"', 'guest-reboot "$3" "$4" "$5" "$6" "$7" "$8"'))
+                  .replace('guest-reboot "$3" "$4"', 'guest-reboot "$3" "$4" "$5" "$6" "$7"'))
 
 CONFIRM_HANDOFF = r'''
 set -eu
@@ -136,9 +129,9 @@ done
 test "$(cat "$active/token")" = "$1"
 test "$(cat "$active/owner.json")" = "$2"
 test "$(cat "$marker/owner.json")" = "$2"
-test "$(uname -s)" = "$6"
+test "$(uname -s)" = FreeBSD
 test "$(uname -r)" = "$(cat "$marker/release")"
-boot="$(native_boot)"
+boot="$(/sbin/sysctl -n kern.boottime)"
 test "${boot%%\}*}" = "${3%%\}*}"
 test "${boot%%\}*}" != "${4%%\}*}"
 if [ -e "$marker/from" ] || [ -L "$marker/from" ]; then
@@ -146,8 +139,7 @@ if [ -e "$marker/from" ] || [ -L "$marker/from" ]; then
     previous="$(cat "$marker/from")"
     test "${previous%%\}*}" = "${4%%\}*}"
 else
-    # Older FreeBSD rounds did not record the first handoff's starting boot separately.
-    test "$6" = FreeBSD
+    # Older rounds did not record the first handoff's starting boot separately.
     test "$4" = "$5"
 fi
 target=$marker/boot
@@ -159,6 +151,16 @@ else
 fi
 '''
 
+
+# Native request scripts are part of the persistent launch claim. Keep the
+# established FreeBSD script so a newer collector can observe the same request.
+LINUX_ROOT_HANDOFF_REBOOT = (ROOT_HANDOFF_REBOOT.replace('test "$(uname -s)" = FreeBSD', 'test "$(uname -s)" = Linux')
+                             .replace('/sbin/sysctl -n kern.boottime', 'cat /proc/sys/kernel/random/boot_id'))
+LINUX_HANDOFF_REBOOT = HANDOFF_REBOOT.replace(shlex.quote(ROOT_HANDOFF_REBOOT), shlex.quote(LINUX_ROOT_HANDOFF_REBOOT))
+LINUX_CONFIRM_HANDOFF = (CONFIRM_HANDOFF.replace('test "$(uname -s)" = FreeBSD', 'test "$(uname -s)" = Linux')
+                         .replace('/sbin/sysctl -n kern.boottime', 'cat /proc/sys/kernel/random/boot_id')
+                         .replace('    # Older rounds did not record the first handoff\'s starting boot separately.\n'
+                                  '    test "$4" = "$5"', '    exit 64'))
 
 def capture(transport, host, identity):
     raw = transport.shell(IDENTITY_PROBE).stdout
@@ -200,11 +202,13 @@ def launch_locked_reboot(transport, host, before, lock, owner, native_probe, job
     if before.host_id != host.id or before.system == "Darwin" or owner != expected or lock.inspect() != owner:
         raise ValueError("the assigned guest no longer holds the original operation lock")
     arguments = [before.sudo, native_probe, owner["token"], json.dumps(owner, sort_keys=True)]
+    script = REBOOT
     if handoff:
         if before.system not in {"FreeBSD", "Linux"}:
             raise ValueError("this reboot handoff requires a verified native FreeBSD or Linux guest")
-        arguments.extend((before.release, before.boot, owner["boot"], before.system))
-    return observe(transport, job, owner["token"], HANDOFF_REBOOT if handoff else REBOOT,
+        arguments.extend((before.release, before.boot, owner["boot"]))
+        script = LINUX_HANDOFF_REBOOT if before.system == "Linux" else HANDOFF_REBOOT
+    return observe(transport, job, owner["token"], script,
                    arguments, launch=launch)
 
 
@@ -215,8 +219,9 @@ def confirm_locked_handoff(transport, host, before, lock, owner, after):
             or owner != owner_record(before, owner["token"], owner["operation"]) | {"boot": owner["boot"]}
             or lock.inspect() != owner):
         raise ValueError("cannot confirm the original guest lock on this boot")
-    transport.run([before.sudo, "-n", "/bin/sh", "-c", CONFIRM_HANDOFF, "guest-reboot-handoff",
-                   owner["token"], json.dumps(owner, sort_keys=True), after.boot, before.boot, owner["boot"], before.system])
+    script = LINUX_CONFIRM_HANDOFF if before.system == "Linux" else CONFIRM_HANDOFF
+    transport.run([before.sudo, "-n", "/bin/sh", "-c", script, "guest-reboot-handoff",
+                   owner["token"], json.dumps(owner, sort_keys=True), after.boot, before.boot, owner["boot"]])
 
 
 def observe_new_boot(transport, before, expected_release, lock, expected_owner, *, timeout):
