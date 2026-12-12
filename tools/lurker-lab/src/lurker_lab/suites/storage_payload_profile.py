@@ -22,6 +22,7 @@ OPENBSD_REBOOT = 'installed-openbsd-reboot-v1'
 OPENBSD_EXCHANGE_PROFILES = {f'installed-openbsd-{kind}-v1': kind for kind in OPENBSD_EXCHANGE_TOOLS}
 DRAGONFLY_CONFIGURED_CLOSE = 'installed-dragonfly-configured-close-v1'
 DRAGONFLY_HAMMER2 = 'installed-dragonfly-hammer2-v1'
+DRAGONFLY_REBOOT = 'installed-dragonfly-reboot-v1'
 DRAGONFLY_FUSE_PROFILES = {f'installed-dragonfly-{kind}-v1': kind for kind in DRAGONFLY_ENCRYPTED_FUSE}
 FREEBSD_KEYFILE = 'installed-freebsd-keyfile-v1'
 FREEBSD_UFS1 = 'installed-freebsd-ufs1-v1'
@@ -76,6 +77,7 @@ def storage_payload_profile(name):
         'installed-dragonfly-storage-v1': ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
         DRAGONFLY_CONFIGURED_CLOSE: ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
         DRAGONFLY_HAMMER2: ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'hammer2', False),
+        DRAGONFLY_REBOOT: ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
         **{name: ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'fuse', False) for name in DRAGONFLY_FUSE_PROFILES},
         'installed-linux-sqlite-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'installed-freebsd-sqlite-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),

@@ -34,6 +34,11 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
             if filesystem is not None or backend not in (None, 'softraid') or credential not in (None, 'passphrase'):
                 raise ValueError('OpenBSD V10 requires a CRYPTO passphrase vault with default FFSv2')
             return openbsd_reboot_recipe()
+        if host == 'dragonflybsd':
+            from .dragonfly_reboot_recipe import dragonfly_reboot_recipe
+            if filesystem is not None or backend not in (None, 'luks1') or credential not in (None, 'passphrase'):
+                raise ValueError('DragonFly V10 requires a LUKS1 passphrase vault with its default UFS1')
+            return dragonfly_reboot_recipe()
         from .linux_reboot_recipe import BACKENDS, linux_reboot_recipe
         if filesystem is not None or linux_backend not in BACKENDS or credential not in (None, 'passphrase'):
             raise ValueError('Linux V10 requires an assigned passphrase vault with Btrfs')
