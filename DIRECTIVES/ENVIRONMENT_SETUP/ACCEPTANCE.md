@@ -99,6 +99,8 @@ Native reboot handoff controls passed on stock NetBSD (`native-handoff-d9601f26d
 
 The first NetBSD and DragonFly BSD checks stopped because the ordinary SSH login could not execute `shutdown`. The root account could execute it through the existing passwordless sudo access. Tool revision `c5e2b683` uses that access for the preflight check. The succeeding controls used the existing group assignments.
 
+On stock NetBSD, the [N06 shutdown hook](native/netbsd/README.md#zfs-shutdown-hook-for-n06) passed its install and verify checks and exported the assigned pool during the native reboot. On the new boot, Apply `20261212T052924Z-705a3e73` restored the standard X11 socket directory. Verify `20261212T053020Z-c2dad402` reported ready and made zero changes.
+
 Stock DragonFly Apply `20261212T034726Z-55ef9089` created an editable checkout under a separate source root and verified development activation. It prepared the stock device mapper for the confirmed boot. The two CMS ML-KEM capabilities stayed blocked. The [LUKS1 reboot procedure](../TEST_SUITES/ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round) uses the same native module load after a normal reboot.
 
 Stock OpenBSD Apply `20261212T042523Z-fc5424da` recorded the new boot after the native FFSv2 control. Setup reported ready and made zero changes. It kept the modified development checkout at commit `829a66f6`.
