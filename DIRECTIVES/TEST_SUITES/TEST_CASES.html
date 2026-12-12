@@ -5,49 +5,84 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lurker test case inventory</title>
 <style>
-:root { color-scheme: light; --ink:#16283a; --muted:#485c6f; --line:#cfdae0; --action:#006158; --wash:#edf6f4; }
+:root { color-scheme:light; --ink:#122e39; --muted:#485e70; --line:#d2dfe3; --action:#006970; --wash:#e8f5f2; }
 * { box-sizing:border-box; }
-body { margin:0; font:16px/1.55 system-ui,sans-serif; color:var(--ink); background:#fbfcfc; }
-main, .wrap { max-width:76rem; padding:0 clamp(1rem,4vw,3.5rem); margin:auto; }
-header { background:#122c36; color:#f6faf9; padding:2.6rem 0 2rem; }
-header .brand { margin:0 0 .4rem; font-weight:650; color:#abdad3; letter-spacing:.04em; }
-header h1 { margin:0; font:normal clamp(2.3rem,5.2vw,4.5rem)/1.05 Georgia,serif; letter-spacing:-.035em; }
-header p { max-width:54rem; }
-header .stamp { color:#c2d6db; margin:0; font-size:.85rem; }
-nav { background:white; border-bottom:1px solid var(--line); }
-nav .wrap { display:flex; flex-wrap:wrap; column-gap:1.7rem; }
-nav a { display:inline-block; padding:.75rem 0; font-weight:600; }
+body { margin:0; font:15px/1.5 system-ui,sans-serif; color:var(--ink); background:white; }
+main, .wrap { max-width:100rem; padding:0 clamp(1rem,3vw,3rem); margin:auto; }
+header { background:var(--ink); color:white; }
+header .wrap, nav .wrap, .fields, .scope, .cohort-heading { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1.2rem; }
+header .wrap { justify-content:space-between; padding-block:1.35rem; }
+h1,h2,h3,p { margin:0; }
+h1 { font-size:clamp(1.5rem,3vw,2.15rem); line-height:1.18; letter-spacing:-.035em; }
+h1 span { color:#8de3d4; }
+.summary { font-size:.9rem; }
+.summary small { color:#cfe1e7; }
+nav { border-bottom:1px solid var(--line); }
+nav .wrap { row-gap:0; }
+nav a { padding:.85rem 0 .7rem; font-size:.91rem; font-weight:650; text-decoration:none; border-bottom:3px solid transparent; }
+nav a:hover, nav a[aria-current] { border-color:var(--action); color:var(--ink); }
+nav .reports { margin-left:auto; display:flex; gap:1.1rem; flex-wrap:wrap; }
 a { color:var(--action); text-underline-offset:.17em; }
 a:hover { text-decoration-thickness:.15em; }
 main { padding-bottom:4rem; }
-h2 { font:normal clamp(1.8rem,3vw,2.55rem)/1.12 Georgia,serif; margin:0 0 .7rem; }
-h3 { font-size:1.15rem; margin:0; }
-main > section { padding-top:2.25rem; }
-.intro { color:var(--muted); max-width:58rem; margin:.5rem 0 1.2rem; }
-.filters { display:flex; gap:.65rem; flex-wrap:wrap; align-items:end; padding:1rem; background:#eef3f4; border:1px solid var(--line); border-radius:6px; }
-.filters label { flex:1 1 9rem; font-size:.84rem; font-weight:650; }
-.filters label:first-child { flex:2.3 1 15rem; }
+h2 { font-size:1.55rem; letter-spacing:-.025em; line-height:1.24; }
+h3 { font-size:1.05rem; }
+main > section { padding-top:1.35rem; }
+.intro { color:var(--muted); max-width:58rem; margin:.45rem 0 1rem; }
+.filters { margin-top:.85rem; }
+.fields { align-items:end; gap:.6rem .8rem; }
+.fields label { flex:1 1 9rem; min-width:0; font-size:.84rem; font-weight:650; }
+.fields label:nth-child(3) { flex-grow:1.25; }
+.fields label:first-child { flex:1.8 1 14rem; }
 input,select,button { font:inherit; color:inherit; }
-input,select { display:block; width:100%; margin-top:.23rem; border:1px solid #9eafb8; background:white; border-radius:4px; padding:.48rem .55rem; height:2.5rem; font-size:.94rem; }
-button { cursor:pointer; }
-#clear,dialog button { padding:.46rem .9rem; min-height:2.5rem; border:1px solid #a0b4bd; border-radius:4px; background:white; }
-:focus-visible { outline:3px solid #0c8982; outline-offset:3px; }
-#result { margin:.65rem 0; font-size:.9rem; color:var(--muted); min-height:1.4rem; }
-.family { margin:1.5rem 0; }
-.family-head { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:.5rem; border-bottom:2px solid #78929a; padding-bottom:.4rem; }
+input[type=search],select { display:block; width:100%; margin-top:.2rem; border:1px solid #9eafb8; background:white; border-radius:4px; padding:.45rem .55rem; height:2.45rem; font-size:.9rem; font-weight:400; }
+button,summary,select,.scope label { cursor:pointer; }
+#clear,dialog button:not(.checks) { padding:.4rem .9rem; min-height:2.45rem; border:1px solid #a0b4bd; border-radius:4px; background:white; }
+#clear:hover,dialog button:hover { background:var(--wash); }
+:focus-visible { outline:3px solid #0c8982; outline-offset:2px; }
+.scope { padding-top:.8rem; font-size:.88rem; row-gap:.5rem; }
+.scope label { display:flex; align-items:center; gap:.35rem; }
+.scope input { margin:0; width:1rem; height:1rem; accent-color:var(--action); }
+.scope span { color:var(--muted); font-variant-numeric:tabular-nums; }
+#result { margin-left:auto; font-weight:650; }
+#guide { font-size:.86rem; margin:.35rem 0; }
+#guide p { margin:.5rem 0; max-width:75rem; }
+#empty { margin:1rem 0; }
+.cohort-heading { margin:1.25rem 0 .6rem; padding:.65rem .8rem; background:var(--ink); color:white; justify-content:space-between; }
+.cohort-heading h3 { font-size:1.05rem; }
+.family { margin:.85rem 0 1.6rem; }
+.family-head { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:.5rem; background:#eef4f5; padding:.5rem .75rem; }
+.family-head h4 { margin:0; font-size:.98rem; }
 .family-head a { font-size:.85rem; }
 .procedure { border-bottom:1px solid var(--line); background:white; }
-.procedure summary { cursor:pointer; display:flex; align-items:baseline; gap:.75rem; padding:.7rem .75rem; font-weight:550; }
+.procedure summary { display:flex; align-items:baseline; gap:.75rem; padding:.7rem .75rem; font-weight:550; list-style:none; }
 .procedure summary::-webkit-details-marker { display:none; }
 .procedure summary:before { content:'+'; font:700 1.05rem/1 monospace; color:var(--action); }
 .procedure[open] > summary:before { content:'−'; }
 .procedure[open] > summary, .procedure summary:hover { background:var(--wash); }
 .id,.key,code { font-family:ui-monospace,Consolas,monospace; }
 .id { font-size:.85rem; color:var(--action); }
-.count { margin-left:auto; color:var(--muted); font-variant-numeric:tabular-nums; font-size:.82rem; }
+.count { margin-left:auto; color:var(--muted); font-variant-numeric:tabular-nums; font-size:.82rem; text-align:right; }
 .body { padding:.1rem .85rem .8rem clamp(.85rem,3vw,2.3rem); }
 .body p { max-width:64rem; margin:.6rem 0; }
 .criterion { color:var(--muted); }
+.variant strong { margin-right:.45rem; font-size:.9rem; }
+.variant .key { display:block; margin:.22rem 0; color:var(--muted); }
+.checks { font-weight:650; }
+.nojs .interactive { display:none; }
+@media(max-width:53rem){
+  nav .wrap, nav .reports { gap:0 1rem; margin:0; }
+  nav a { padding:.45rem 0; font-size:.83rem; }
+  header .wrap { gap:.5rem; padding-block:1rem; }
+  .fields label:first-child { flex-basis:100%; }
+  .fields label,.fields label:nth-child(3) { flex:1 1 42%; }
+  #clear { flex:1 1 42%; }
+  #result { width:100%; margin:0; }
+  .scope { font-size:.82rem; column-gap:1rem; }
+  .scope label { min-height:1.6rem; }
+  .body { padding-inline:0; }
+  .count { font-size:.76rem; }
+}
 .criterion strong { color:var(--ink); padding-right:.35rem; }
 .variants { list-style:none; padding:0; margin:.85rem 0 0; }
 .variant { border-top:1px solid var(--line); padding:.55rem 0; }
@@ -82,30 +117,56 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
   .procedure summary { gap:.55rem; }
   th,td { padding:.45rem .3rem; } table { font-size:.83rem; }
 }
-@media print { body { background:white; } header { color:#15252c; background:white; padding:0; } nav,.filters,.checks,dialog { display:none; } }
+@media print { body { background:white; } header, header .summary small, h1 span { color:#15252c; background:white; padding:0; } nav,.filters,.checks,dialog { display:none; } }
 </style>
 </head>
 <body class="nojs">
 <header><div class="wrap">
-<p class="brand">Lurker / QA</p>
-<h1>Test case inventory</h1>
-<p>88 numbered procedures across 11 host profiles. The qualification planner registers 1,956 variants. Four required entries and two optional USB entries await implementation.</p>
-<p class="stamp">Catalog revision <code>aedf0c55</code> · 12 December 2026</p>
+<h1><span>Lurker</span> / Test inventory</h1>
+<div class="summary"><b>88 case IDs · 11 hosts · 1,963 variants</b>
+<small>Catalog revision <code>aedf0c55</code> · 12 December 2026</small></div>
 </div></header>
-<nav aria-label="Contents"><div class="wrap">
-<a href="#catalog">Case catalog</a><a href="#campaigns">Separate campaigns</a><a href="#controls">Coordinator controls</a><a href="#components">Component checks</a>
+<nav aria-label="Inventory views"><div class="wrap">
+<a href="#catalog">Case catalog</a><a class="interactive" href="#hosts">By host</a>
+<a href="#campaigns">Special campaigns</a><a href="#controls">Infrastructure</a><a href="#components">Components</a>
+<!-- Site report links -->
 </div></nav>
 <main>
-<section id="catalog"><h2>Case catalog</h2>
-<p class="intro">Open a procedure to see its expected behavior and host variants. Each registered variant includes its ordered checks. The scope assumes reboot permission on the ten eligible hosts. A site policy or missing prerequisite can block execution. See the <a href="PLAN.md">selection rules</a> and <a href="COMPLETION_CHECKLIST.md">recorded results</a>.</p>
-<form id="filters" class="filters" role="search" aria-label="Filter numbered cases">
-<label>Search cases<input id="q" type="search" placeholder="Case ID, vault, filesystem, or action"></label>
-<label>Host<select id="host"><option value="">All hosts</option><option value="archlinux">Arch Linux</option><option value="debian">Debian</option><option value="dragonflybsd">DragonFly BSD</option><option value="fedora">Fedora</option><option value="freebsd">FreeBSD</option><option value="gentoo">Gentoo</option><option value="macos">macOS</option><option value="netbsd">NetBSD</option><option value="openbsd">OpenBSD</option><option value="opensuse">openSUSE</option><option value="ubuntu">Ubuntu</option></select></label>
-<label>Family<select id="family"><option value="">All families</option><option value="V">Vaults and filesystems</option><option value="R">Application data and recovery</option><option value="S">CLI, helper and desktop</option><option value="E">Individual file encryption</option><option value="B">Build and installation</option><option value="L">Shared Linux procedures</option><option value="D">Linux distributions</option><option value="F">FreeBSD</option><option value="N">NetBSD</option><option value="O">OpenBSD</option><option value="Y">DragonFly BSD</option><option value="M">macOS</option></select></label>
-<label>Coverage<select id="status"><option value="">All entries</option><option value="registered">Registered</option><option value="planned">Planned</option><option value="optional">Optional USB</option><option value="pilot">Pilot only</option></select></label>
-<button type="reset" id="clear">Clear</button></form>
-<p id="result" role="status">1,963 entries across 88 procedures. Includes one additional macOS window-only pilot.</p>
-<p id="empty" hidden>No cases match these filters.</p>
+<section id="inventory">
+<h2 id="view-title">Case catalog</h2>
+<form id="filters" class="filters" role="search" aria-label="Filter cases">
+<div class="fields">
+<label>Search<input id="q" type="search" placeholder="Case ID, action, engine or filesystem"></label>
+<label>Cohort<select id="cohort"><option value="">All cohorts</option>
+<option value="core">Core</option><option value="family">Platform family</option>
+<option value="specific">Platform specific</option></select></label>
+<label>Category<select id="family"><option value="">All categories</option></select></label>
+<label>Host<select id="host"><option value="">All hosts</option>
+<option value="archlinux">Arch Linux</option><option value="debian">Debian</option>
+<option value="ubuntu">Ubuntu</option><option value="fedora">Fedora</option>
+<option value="opensuse">openSUSE</option><option value="gentoo">Gentoo</option>
+<option value="freebsd">FreeBSD</option><option value="netbsd">NetBSD</option>
+<option value="openbsd">OpenBSD</option><option value="dragonflybsd">DragonFly BSD</option>
+<option value="macos">macOS</option></select></label>
+<button type="reset" id="clear">Reset</button>
+</div>
+<div class="scope" role="group" aria-label="Variant scope">
+<label><input type="checkbox" name="scope" value="registered" checked>Registered <span></span></label>
+<label><input type="checkbox" name="scope" value="planned">Planned <span></span></label>
+<label><input type="checkbox" name="scope" value="optional">Optional USB <span></span></label>
+<label><input type="checkbox" name="scope" value="pilot">Pilot only <span></span></label>
+<output id="result" aria-live="polite"></output>
+</div>
+</form>
+<details class="reference" id="guide">
+<summary>Scope and exceptions</summary>
+<p><strong>Core</strong> covers shared behavior across the eleven hosts. FreeBSD and OpenBSD support the V03 reader tests. V10, R04 and R05 exclude macOS. R08 applies to hosts with a supported binary keyfile route, which excludes NetBSD.</p>
+<p><strong>Platform family</strong> covers shared Linux checks. Arch Linux D01 and Ubuntu D03 share the writable UFS1 procedure. <strong>Platform specific</strong> covers individual distributions and operating systems.</p>
+<p><strong>Registered</strong> variants count toward qualification. <strong>Planned</strong> entries await a complete implementation. <strong>Optional USB</strong> covers two Mac tests that still need scripts and an assigned physical device. <strong>Pilot only</strong> covers the Mac S05 window check. Full S05 also checks startup text.</p>
+<p>The inventory assumes reboot permission on eligible hosts. A site policy or missing prerequisite can block execution. See the <a href="PLAN.md">selection rules</a> and <a href="COMPLETION_CHECKLIST.md">completion checklist</a>.</p>
+</details>
+<p id="empty" hidden>No variants match. Select a scope or reset the filters.</p>
+<section id="catalog" aria-label="Case catalog">
 <section class="family" id="family-V"><div class="family-head"><h3>Vaults and filesystems</h3><a href="STORAGE.md">Specification</a></div>
 <details class="procedure" id="V01"><summary><span class="id">V01</span><span>Disk vault lifecycle</span><span class="count">513</span></summary>
 <div class="body"><p class="action">Create and open an encrypted disk vault. Write four files and test file operations. Close, reopen, append, close, then reopen once more.</p><p class="criterion"><strong>Expected</strong> Verify the native filesystem and the five final file hashes. Check access and normal release of the test resources.</p><ul class="variants">
@@ -756,7 +817,7 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 <li class="variant" data-host="macos" data-status="registered"><span class="state registered">Registered</span> <code class="key">macos/V01/apfs/apfs/inner/file/login-user/cli/passphrase/aes/default</code>
 <div class="meta">macOS · Saved package · macos-image-storage <button type="button" class="checks" data-list="76" aria-haspopup="dialog">87 checks</button></div><small>Selected by macos-storage.</small></li>
 <li class="variant" data-host="macos" data-status="optional"><span class="state optional">Optional USB</span> <code class="key">macos/V01/apfs/apfs/inner/physical-sample/mixed/cli/passphrase/aes/usb</code>
-<div class="meta">macOS </div><small>Requires an administrator-assigned physical Mac USB data partition.</small></li>
+<div class="meta">macOS </div><small>Awaiting implementation. Requires an administrator-assigned physical Mac USB data partition.</small></li>
 <li class="variant" data-host="macos" data-status="registered"><span class="state registered">Registered</span> <code class="key">macos/V01/apple/apfs/inner/file/login-user/cli/passphrase/aes/default</code>
 <div class="meta">macOS · Saved package · macos-image-storage <button type="button" class="checks" data-list="77" aria-haspopup="dialog">86 checks</button></div><small>Selected by macos-storage.</small></li>
 <li class="variant" data-host="macos" data-status="registered"><span class="state registered">Registered</span> <code class="key">macos/V01/apple/exfat/inner/file/login-user/cli/passphrase/aes/default</code>
@@ -778,7 +839,7 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 <li class="variant" data-host="macos" data-status="registered"><span class="state registered">Registered</span> <code class="key">macos/V01/veracrypt/exfat/inner/file/login-user/cli/passphrase/aes/default</code>
 <div class="meta">macOS · Saved package · macos-veracrypt-storage <button type="button" class="checks" data-list="85" aria-haspopup="dialog">87 checks</button></div><small>Selected by macos-storage.</small></li>
 <li class="variant" data-host="macos" data-status="optional"><span class="state optional">Optional USB</span> <code class="key">macos/V01/veracrypt/exfat/inner/physical-sample/mixed/cli/passphrase/aes/usb</code>
-<div class="meta">macOS </div><small>Requires an administrator-assigned physical Mac USB data partition.</small></li>
+<div class="meta">macOS </div><small>Awaiting implementation. Requires an administrator-assigned physical Mac USB data partition.</small></li>
 <li class="variant" data-host="macos" data-status="registered"><span class="state registered">Registered</span> <code class="key">macos/V01/veracrypt/ext4/inner/file/login-user/cli/passphrase/aes/default</code>
 <div class="meta">macOS · Saved package · macos-ext4-storage <button type="button" class="checks" data-list="86" aria-haspopup="dialog">87 checks</button></div><small>Selected by macos-storage.</small></li>
 <li class="variant" data-host="macos" data-status="registered"><span class="state registered">Registered</span> <code class="key">macos/V01/veracrypt/fat32/inner/file/login-user/cli/passphrase/aes/default</code>
@@ -2773,7 +2834,12 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 <div class="meta">Ubuntu · Saved package · sqlite-profile <button type="button" class="checks" data-list="193" aria-haspopup="dialog">111 checks</button></div><small>Selected by regression.</small></li>
 </ul></div></details>
 <details class="procedure" id="R02"><summary><span class="id">R02</span><span>Atomic preferences update</span><span class="count">30</span></summary>
-<div class="body"><p class="action">On each default directory vault, replace a small preferences file through write, fsync, rename and parent sync. Repeat after reopen.</p><p class="criterion"><strong>Expected</strong> Read exactly the last committed bytes. Verify an unrelated file and the file count. No temporary plaintext remains.</p><ul class="variants">
+<div class="body"><p class="action">Test how an application saves its settings in an encrypted directory.</p>
+<ol><li>Mount the vault and create an unrelated file.</li>
+<li>Write <code>first</code> to a temporary file, sync it, rename it to <code>preferences</code> and sync the directory.</li>
+<li>Close and reopen the vault. Verify both files. Repeat the replacement with <code>second</code>.</li>
+<li>Close and reopen again. List the directory and verify both file hashes.</li></ol>
+<p class="criterion"><strong>Expected</strong> The preferences contain exactly <code>second</code>. The unrelated file keeps its original bytes. The listing shows both files and no temporary file. macOS permits verified AppleDouble metadata.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-status="registered"><span class="state registered">Registered</span> <code class="key">archlinux/R02/cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Arch Linux · Saved package · linux-preferences <button type="button" class="checks" data-list="195" aria-haspopup="dialog">30 checks</button></div><small>Selected by linux-preferences.</small></li>
 <li class="variant" data-host="archlinux" data-status="registered"><span class="state registered">Registered</span> <code class="key">archlinux/R02/cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
@@ -3166,7 +3232,7 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 <li class="variant" data-host="macos" data-status="registered"><span class="state registered">Registered</span> <code class="key">macos/S05/none/none/none/none/login-user/desktop/none/none/macos-startup-text</code>
 <div class="meta">macOS · Saved package · macos-desktop-smoke <button type="button" class="checks" data-list="228" aria-haspopup="dialog">15 checks</button></div><small>Selected by macos-startup.</small></li>
 <li class="variant" data-host="macos" data-status="pilot"><span class="state pilot">Pilot only</span> <code class="key">macos/S05/none/none/none/none/login-user/desktop/none/none/macos-window-only</code>
-<div class="meta">macOS · Development pilot · macos-desktop-smoke <button type="button" class="checks" data-list="229" aria-haspopup="dialog">13 checks</button></div><small>Selected by frontend, implemented.</small></li>
+<div class="meta">macOS · Development pilot · macos-desktop-smoke <button type="button" class="checks" data-list="229" aria-haspopup="dialog">13 checks</button></div><small>The frontend and implemented pilots check the window and normal close. Only full S05 verifies readable startup text.</small></li>
 <li class="variant" data-host="netbsd" data-status="registered"><span class="state registered">Registered</span> <code class="key">netbsd/S05/none/none/none/none/login-user/desktop/none/none/x11-startup-text</code>
 <div class="meta">NetBSD · Saved package · desktop-smoke <button type="button" class="checks" data-list="227" aria-haspopup="dialog">17 checks</button></div><small>Selected by frontend, implemented.</small></li>
 <li class="variant" data-host="openbsd" data-status="registered"><span class="state registered">Registered</span> <code class="key">openbsd/S05/none/none/none/none/login-user/desktop/none/none/x11-startup-text</code>
@@ -4321,7 +4387,8 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 </ul></div></details>
 </section>
 </section>
-<section id="campaigns"><h2>Separate campaigns</h2>
+</section>
+<section id="campaigns"><h2>Special campaigns</h2>
 <p class="intro">These runs have their own fixtures, evidence, and cleanup. Select them separately from the eleven-host round. A normal reboot belongs to V10. A power cut belongs to the disposable-host campaign. See the <a href="CAMPAIGNS.md">campaign procedures</a>.</p>
 <table><thead><tr><th scope="col">Campaign</th><th scope="col">Action and acceptance</th><th scope="col">Script</th></tr></thead><tbody>
 <tr><td>Full backing store</td><td>Fill the disposable backing filesystem, exercise the selected write operation, then reopen the vault. Check the reported error and the previously committed bytes. DragonFly full-storage workloads are excluded.</td><td><a href="../../scripts/test-folder-fault.py">test-folder-fault.py</a></td></tr>
@@ -4333,7 +4400,7 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 <tr><td>Cryptomator mountpoint recovery</td><td>After unexpected macOS FSKit detach, verify plaintext writes to the underlying directory fail. Recover the verified original and preserve any replacement.</td><td><a href="../../scripts/test-cryptomator-fence.py">test-cryptomator-fence.py</a></td></tr>
 </tbody></table>
 </section>
-<section id="controls"><h2>Coordinator controls</h2>
+<section id="controls"><h2>Test infrastructure</h2>
 <p class="intro">T01–T19 check setup, dispatch, collection and reporting with controlled inputs. Their results describe the test tools. See the <a href="CONTROL_TESTS.md">control specifications</a>.</p>
 <table><thead><tr><th scope="col">ID</th><th scope="col">Input or event</th><th scope="col">Expected observation</th></tr></thead><tbody>
 <tr><td>T01</td><td>Parse the inventory example. Change every SSH alias and all four Mac tool paths.</td><td>Produce eleven host plans with the same case keys. Dispatch to the new aliases. Invoke the configured tool paths.</td></tr>
@@ -4356,7 +4423,7 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 <tr><td>T18</td><td>Render an empty presentation scope, then a host with one BLOCKED case and no log.</td><td>Show “No cases” for the empty scope. Use no zero-denominator bar. The blocked case has a reason and no broken log link.</td></tr>
 <tr><td>T19</td><td>Run the fixed eleven-host round with no model credentials, model client, agent executable or inference endpoint.</td><td>All eleven workers finish the passing fixture. Compare the event trace to the fixed command list. Require zero model calls and the same report bytes on replay.</td></tr>
 </tbody></table>
-<details class="reference"><summary>Additional checks for saved-package reuse</summary><div class="reuse"><table><thead><tr><th scope="col">Input or event</th><th scope="col">Expected observation</th></tr></thead><tbody>
+<details class="reference"><summary>Seven checks for saved-package reuse</summary><div class="reuse"><table><thead><tr><th scope="col">Input or event</th><th scope="col">Expected observation</th></tr></thead><tbody>
 <tr><td>Start one fresh build pilot with several installed cases.</td><td>The trace records one B04 release build and one B05 package and installation procedure per target. Each installed case uses that package digest. B06 reinstalls the same package for the package-cycle check.</td></tr>
 <tr><td>Select two overlapping groups, then retry one case in a new run.</td><td>Each case key appears once per plan. Each executed case uses the original package digest and a fresh fixture. Subsequent runs execute zero Lurker source checks, product builds and package creation commands.</td></tr>
 <tr><td>Run an ordinary vault case and an applicable fault and recovery case with one saved candidate.</td><td>Both cases use the original installation. Each verifies the committed data on its own fixture. Recovery or retirement applies to the affected fixture. There are no Lurker build commands.</td></tr>
@@ -4713,65 +4780,178 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 ]</script>
 <script>
 'use strict';
-const filterForm = document.querySelector('#filters');
-const searchBox = document.querySelector('#q');
-const hostBox = document.querySelector('#host');
-const statusBox = document.querySelector('#status');
-const familyBox = document.querySelector('#family');
-const counter = document.querySelector('#result');
-const originalCount = counter.textContent;
-const groups = Array.from(document.querySelectorAll('.family'), family => ({
-  element: family,
-  procedures: Array.from(family.querySelectorAll('.procedure'), procedure => ({
-    element: procedure,
-    title: [family.querySelector('h3').textContent, procedure.id,
-            procedure.querySelector('summary span:nth-child(2)').textContent,
-            procedure.querySelector('.action').textContent, procedure.querySelector('.criterion').textContent].join(' ').toLowerCase(),
-    rows: Array.from(procedure.querySelectorAll('.variant'), row => ({element: row, text: row.textContent.toLowerCase()}))
-  }))
-}));
-function filterCases() {
-  const words = searchBox.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const active = Boolean(words.length || hostBox.value || statusBox.value || familyBox.value);
-  let entryCount = 0;
-  let procedureCount = 0;
-  for (const group of groups) {
-    const familyMatches = !familyBox.value || group.element.id === 'family-' + familyBox.value;
-    let familyCount = 0;
-    for (const procedure of group.procedures) {
-      const remainingWords = words.filter(word => !procedure.title.includes(word));
-      let matches = 0;
-      for (const row of procedure.rows) {
-        const data = row.element.dataset;
-        const show = familyMatches && (!hostBox.value || hostBox.value === data.host)
-          && (!statusBox.value || statusBox.value === data.status) && remainingWords.every(word => row.text.includes(word));
-        row.element.hidden = !show;
-        if (show) matches++;
-      }
-      procedure.element.hidden = matches === 0;
-      procedure.element.querySelector('.count').textContent = String(matches);
-      if (matches) {
-        procedureCount++;
-        familyCount += matches;
-      }
-      if (active) procedure.element.open = matches > 0 && (matches < 12 || words.includes(procedure.element.id.toLowerCase()));
-    }
-    group.element.hidden = familyCount === 0;
-    entryCount += familyCount;
-  }
-  document.querySelector('#empty').hidden = entryCount !== 0;
-  counter.textContent = active ? entryCount.toLocaleString('en-US') + (entryCount === 1 ? ' entry' : ' entries') + ' across ' + procedureCount + (procedureCount === 1 ? ' procedure.' : ' procedures.') : originalCount;
+const find = selector => document.querySelector(selector);
+const filters = find('#filters');
+const hosts = Array.from(find('#host').options).slice(1);
+const scopes = Array.from(filters.querySelectorAll('[name=scope]'));
+const catalog = find('#catalog');
+const cohortNames = {core:'Core', family:'Platform family', specific:'Platform specific'};
+const sections = [
+  ['core','B'], ['core','S'], ['core','E'], ['core','V'], ['core','R'],
+  ['family','L'], ['family','D','Linux package and writable UFS1'],
+  ['specific','D'], ['specific','F'], ['specific','N'], ['specific','O'], ['specific','Y'], ['specific','M']
+];
+const sharedUFS = ['D01','D03'];
+const packageTitles = {
+  D01:'Linux package and writable UFS1', D03:'Linux package and writable UFS1',
+  D02:'Linux package and UFS2 helper', D04:'Linux package and UFS2 namespace',
+  D05:'Linux package and UFS2 access control', D06:'Linux package and UFS1 device'
+};
+const engines = {luks:'LUKS2', luks1:'LUKS1', apple:'Apple image', apfs:'APFS', veracrypt:'VeraCrypt',
+  cryptomator:'Cryptomator', cryfs:'CryFS', softraid:'CRYPTO', raid1c:'RAID1C', geli:'GELI',
+  pefs:'PEFS', cgd:'CGD', gnupg:'GnuPG', openssl:'OpenSSL'};
+const numbers = new Intl.NumberFormat('en-US');
+function count(n, noun) {
+  return numbers.format(n) + ' ' + noun + (n === 1 ? '' : 's');
 }
-searchBox.addEventListener('input', filterCases);
-filterForm.addEventListener('change', filterCases);
-filterForm.addEventListener('submit', event => event.preventDefault());
-filterForm.addEventListener('reset', () => requestAnimationFrame(() => {
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function readVariant(element) {
+  const {host, status} = element.dataset;
+  const parts = element.querySelector('.key').textContent.split('/');
+  const dimensions = parts.slice(2).filter(value => value !== 'none' && value !== 'default');
+  const label = hosts.find(item => item.value === host).text;
+  const description = dimensions.map(value => engines[value] || value.replaceAll('-', ' '));
+  element.prepend(node('strong', [label, ...description].join(' · ')));
+  return {element, host, status, text:element.textContent.toLowerCase()};
+}
+
+// The matrix, case list and host inventory share the embedded catalog and assertion lists.
+const cases = Array.from(catalog.querySelectorAll('.procedure'), element => {
+  const id = element.id;
+  const original = element.querySelector('summary span:nth-child(2)');
+  const title = packageTitles[id] || original.textContent;
+  const category = element.closest('.family').querySelector('h3').textContent;
+  const text = [id, title, original.textContent, category, element.querySelector('.action').textContent,
+    element.querySelector('.body > ol')?.textContent,
+    element.querySelector('.criterion').textContent].join(' ').toLowerCase();
+  original.textContent = title;
+  return {id, title, text, element, rows:Array.from(element.querySelectorAll('.variant'), readVariant)};
+});
+for (const scope of scopes) {
+  const total = cases.reduce((n, item) => n + item.rows.filter(row => row.status === scope.value).length, 0);
+  scope.parentElement.querySelector('span').textContent = numbers.format(total);
+}
+
+const groups = sections.map(([cohort, family, label]) => {
+  const source = find('#family-' + family);
+  const title = label || source.querySelector('h3').textContent;
+  const items = cases.filter(item => item.id.startsWith(family) &&
+    (family !== 'D' || sharedUFS.includes(item.id) === (cohort === 'family')));
+  const element = node('section', '', 'family');
+  element.id = label ? 'family-UFS1' : source.id;
+  const heading = node('div', '', 'family-head');
+  heading.append(node('h4', title), source.querySelector('a').cloneNode(true));
+  element.append(heading, ...items.map(item => item.element));
+  if (!label) find('#family').add(new Option(title, family));
+  return {cohort, family, title, items, element};
+});
+catalog.replaceChildren();
+const cohorts = Object.entries(cohortNames).map(([id, name]) => {
+  const heading = node('div', '', 'cohort-heading');
+  const amount = node('span', '');
+  heading.append(node('h3', name), amount);
+  const members = groups.filter(group => group.cohort === id);
+  catalog.append(heading, ...members.map(group => group.element));
+  return {heading, amount, members};
+});
+
+let view;
+let previousHost = '';
+function filterCases() {
+  const words = find('#q').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const host = find('#host').value;
+  const family = find('#family').value;
+  const cohort = find('#cohort').value;
+  const selected = new Set(scopes.filter(input => input.checked).map(input => input.value));
+  let total = 0;
+  let ids = 0;
+  for (const group of groups) {
+    const included = (!cohort || cohort === group.cohort) && (!family || family === group.family);
+    group.total = 0;
+    for (const item of group.items) {
+      const remaining = words.filter(word => !item.text.includes(word));
+      item.matches = item.rows.filter(row => {
+        const show = included && selected.has(row.status) && (!host || host === row.host) &&
+          remaining.every(word => row.text.includes(word));
+        row.element.hidden = !show;
+        return show;
+      });
+      const n = item.matches.length;
+      item.element.hidden = !n;
+      item.element.querySelector('.count').textContent = count(n, 'variant');
+      if (words.length) item.element.open = n > 0 && (n < 12 || words.includes(item.id.toLowerCase()));
+      if (n) ids++;
+      group.total += n;
+    }
+    group.element.hidden = !group.total;
+    total += group.total;
+  }
+  for (const section of cohorts) {
+    const subtotal = section.members.reduce((sum, group) => sum + group.total, 0);
+    section.heading.hidden = !subtotal;
+    section.amount.textContent = count(subtotal, 'variant');
+  }
+  find('#result').textContent = count(ids, 'case ID') + ' · ' + count(total, 'variant');
+  find('#empty').hidden = total > 0;
+  find('#view-title').textContent = view === 'hosts' ? find('#host').selectedOptions[0].text + ' inventory' : 'Case catalog';
+}
+
+function showView() {
+  const target = location.hash.slice(1);
+  const [name, host] = target.split('/');
+  const anchor = document.getElementById(target);
+  const direct = anchor && catalog.contains(anchor) && anchor !== catalog;
+  if (view === 'hosts' && name !== 'hosts') find('#host').value = previousHost;
+  if (view !== 'hosts' && name === 'hosts') previousHost = find('#host').value;
+  view = ['hosts','campaigns','controls','components'].includes(name) ? name : 'catalog';
+  const byHost = view === 'hosts';
+  find('#host').options[0].disabled = byHost;
+  if (byHost) {
+    find('#host').value = hosts.find(option => option.value === host)?.value || find('#host').value || hosts[0].value;
+  } else if (direct) {
+    filters.reset();
+    for (const scope of scopes) scope.checked = true;
+  }
+  for (const link of document.querySelectorAll('nav a[href^="#"]')) {
+    if (link.hash === '#' + view) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  for (const section of document.querySelectorAll('main > section')) {
+    section.hidden = section.id === 'inventory' ? !['catalog','hosts'].includes(view) : section.id !== view;
+  }
   filterCases();
-  for (const item of document.querySelectorAll('.procedure[open]')) item.open = false;
-}));
+  if (direct) {
+    if (anchor.matches('details')) anchor.open = true;
+    anchor.scrollIntoView();
+  } else window.scrollTo(0, 0);
+}
+find('#q').addEventListener('input', filterCases);
+filters.addEventListener('change', event => {
+  if (view === 'hosts' && event.target === find('#host')) {
+    history.replaceState(null, '', '#hosts/' + event.target.value);
+  }
+  filterCases();
+});
+filters.addEventListener('submit', event => event.preventDefault());
+filters.addEventListener('reset', () => {
+  const host = find('#host').value;
+  requestAnimationFrame(() => {
+    if (view === 'hosts') find('#host').value = host;
+    for (const item of cases) item.element.open = item.element.id === location.hash.slice(1);
+    filterCases();
+  });
+});
+window.addEventListener('hashchange', showView);
+showView();
 const dialog = document.querySelector('#detail');
 const checkLists = JSON.parse(document.querySelector('#assertions').textContent);
-document.querySelector('#catalog').addEventListener('click', event => {
+document.addEventListener('click', event => {
   const trigger = event.target.closest('.checks');
   if (!trigger) return;
   document.querySelector('#detail-key').textContent = trigger.closest('.variant').querySelector('.key').textContent;
@@ -4782,7 +4962,7 @@ document.querySelector('#catalog').addEventListener('click', event => {
     const id = document.createElement('code');
     id.textContent = name;
     const value = document.createElement('span');
-    value.textContent = 'Comparison: ' + comparison + ' · Expected: ' + JSON.stringify(expected);
+    value.textContent = 'Compare using ' + comparison + ' · Expected ' + JSON.stringify(expected);
     item.append(id, value);
     list.append(item);
   }
