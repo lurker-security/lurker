@@ -2,6 +2,13 @@
 
 Before a live run, have the site administrator provide the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements). Run the installed console commands from a clean clone as the operator. Use a product-only pilot to test an existing release. Use a fresh pilot to make a new package. Use `run` for full build qualification.
 
+| Task | Command | Release builds per selected host |
+| --- | --- | ---: |
+| Run more vault cases, test recovery, or retry a case against a saved release | `pilot --candidate-manifest CANDIDATES_JSON` with the product case options, or the applicable [campaign procedure](CAMPAIGNS.md) | 0 |
+| Produce a new package | `pilot` with one named build-and-product selection, without `--candidate-manifest` | 1 scheduled |
+| Qualify the full build and product scope | `run` | 1 scheduled once the scope check permits dispatch |
+| Continue an interrupted round or read its report | `collect --round ROUND_ID` or `report --round ROUND_ID` | 0 new builds |
+
 ## Test an existing candidate
 
 Pass `--candidate-manifest` to `pilot` for the first test of an existing release, for a different case list, and for a retry. Use the same manifest after a change to the test script. The manifest identifies the original package and the installed files. A version string or a path to an installed executable does not supply this evidence.
@@ -10,7 +17,7 @@ Pass `--candidate-manifest` to `pilot` for the first test of an existing release
 2. Select one or more named suites, or use `--suite all` for the registered product cases. Repeat `--case` to select case IDs or full case keys. The worker includes the required product cases. Repeat `--candidate-manifest` for disjoint host groups.
 3. Start the selected case list with one console command. The worker verifies the existing installation or installs the saved package before the first case. It uses the same release throughout and restores any package changes after the last case. The plan excludes B01–B06 and source-only tests such as R05.
 4. Use a fresh fixture for each independent case. A registered worker-crash case such as R03 can run in a regression selection on a supported host. Use the [campaign procedures](CAMPAIGNS.md) for separate full-storage, I/O error, or power-loss tests of the same release. Verify the installation again after a host restart before checking the recovered data. Preserve the lock when cleanup is uncertain.
-5. For a retry, start a new pilot with the original manifest and keep the earlier report. To resume observation of that same round, use `collect` with its round ID. A missing or mismatched package blocks the affected host's product tests. Other verified hosts can continue.
+5. For a retry, start a new pilot with the original manifest and keep the earlier report. To resume the original round, use `collect` with its round ID. A missing or mismatched package blocks the affected host's product tests. Other verified hosts can continue. Recover the original producing archive before you retry a blocked test of that release.
 
 The first command runs the CLI and helper storage cases and the SQLite data test on Debian. The second repeats only S03. Both commands use the same DEB and run zero Lurker builds.
 
@@ -47,7 +54,7 @@ If the same host boots the same kernel after a worker publishes its terminal rec
 ## Development runs
 
 The full qualification catalog is not complete. Until it is complete, use an explicit development selection.
-For suites that test the installed product, omitting `--candidate-manifest` starts a fresh build pilot. Each such invocation schedules B01–B06 once per target, even when the product commit and suite match a previous run. Multiple `--suite` options, `--suite all`, and `--case` require a candidate manifest. The DragonFly `dragonfly-abi` source selection runs only Y03.
+Use a fresh build pilot only when you intend to create or qualify a new package. For suites that test the installed product, omitting `--candidate-manifest` selects this mode. Each fresh invocation schedules B01–B06 once per target, even when the product commit and suite match a previous run. The same B05 installation supplies all installed product cases on that host. Multiple `--suite` options, `--suite all`, and `--case` require a candidate manifest. The DragonFly `dragonfly-abi` source selection runs only Y03.
 
 Run this example to build one new DEB and test it with the storage selection. Keep its verified package and manifest for later selections and retries.
 
