@@ -34,7 +34,7 @@ from .linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from .native_probe import NativeProbeTimeout, native_query
-from .pkg_guard import boot_fields, boot_matches, confirmed_dragonfly_handoff, dragonfly_boot_identity, guard_owner, root_directory, root_path
+from .pkg_guard import boot_fields, boot_matches, confirmed_pkg_handoff, pkg_boot_identity, guard_owner, root_directory, root_path
 
 
 DRAGONFLY_FIXTURE_SCOPE = 'installed-dragonfly-storage-fixture'
@@ -116,7 +116,7 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes',
         raise ValueError('DragonFly fixture request has unexpected fields')
     guard_options = {'allow_confirmed_reboot': True} if allow_reboot else {}
     owner = guard_owner(request['lock'], **guard_options)
-    boot = dragonfly_boot_identity() if allow_reboot else None
+    boot = pkg_boot_identity() if allow_reboot else None
     chain_options = {'boot': boot} if allow_reboot else {}
     prefix = Path(DRAGONFLY_FIXTURE_BASE) / transaction
     source, mountpoint = prefix / 'source', prefix / 'mnt'
@@ -268,7 +268,7 @@ def administrator_dragonfly_fixture_source(*, configured_close=False, profile_ci
                  'DRAGONFLY_FUSE_LABEL_PREFIX': DRAGONFLY_FUSE_LABEL_PREFIX, 'FILESYSTEM': filesystem}
     source += ''.join(f'{name}={value!r}\n' for name, value in constants.items())
     functions = (unique_object, reject_constant, load_json, bounded_regular_file, root_path, root_directory,
-                 boot_fields, boot_matches, confirmed_dragonfly_handoff, dragonfly_boot_identity, guard_owner,
+                 boot_fields, boot_matches, confirmed_pkg_handoff, pkg_boot_identity, guard_owner,
                  save_record, NativeProbeTimeout, native_query,
                  parse_mounts, mount_unescape, mount_root_metadata, open_mount_directory, storage_source_record,
                  decode_luks1_profile, read_luks1_profile, read_dragonfly_vnode, decode_dragonfly_vnode,

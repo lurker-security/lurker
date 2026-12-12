@@ -8,7 +8,7 @@ from .bundles import load_json
 from .dragonfly_mount import read_dragonfly_mount
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_HAMMER2_BASE
 from .mount_paths import mount_root_metadata, open_mount_directory
-from .pkg_guard import boot_fields, boot_matches, confirmed_dragonfly_handoff, guard_owner, root_path
+from .pkg_guard import boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner, root_path
 from .pkg_program import administrator_python
 
 
@@ -39,7 +39,7 @@ def observe_dragonfly_preferences(request, *, allow_confirmed_reboot=False):
 
 def administrator_preferences_observer_source(*, allow_confirmed_reboot=False):
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches,
-                 confirmed_dragonfly_handoff, guard_owner,
+                 confirmed_pkg_handoff, guard_owner,
                  mount_root_metadata, open_mount_directory, bsd_preferences_paths, bsd_preferences_sessions,
                  dragonfly_preferences_paths, read_dragonfly_mount, observe_dragonfly_preferences)
     source = ('import json,re,sys\nfrom pathlib import Path\n'

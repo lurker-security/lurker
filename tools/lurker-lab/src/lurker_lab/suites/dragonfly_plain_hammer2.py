@@ -23,7 +23,7 @@ from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from .native_probe import NativeProbeTimeout, native_query
-from .pkg_guard import (boot_fields, boot_matches, confirmed_dragonfly_handoff, dragonfly_boot_identity, guard_owner,
+from .pkg_guard import (boot_fields, boot_matches, confirmed_pkg_handoff, pkg_boot_identity, guard_owner,
                         root_directory, root_path)
 
 
@@ -75,7 +75,7 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2', allow_re
         raise ValueError('DragonFly plain backing requires its fixed fixture action and filesystem')
     guard_options = {'allow_confirmed_reboot': True} if allow_reboot else {}
     owner = guard_owner(request['lock'], **guard_options)
-    boot = dragonfly_boot_identity() if allow_reboot else None
+    boot = pkg_boot_identity() if allow_reboot else None
     transaction, action = request['transaction'], request['action']
     base = Path(DRAGONFLY_PLAIN_HAMMER2_BASE) / transaction
     hammer2 = filesystem == 'hammer2'
@@ -361,7 +361,7 @@ def administrator_dragonfly_plain_backing_source(filesystem='hammer2', *, allow_
                  'DRAGONFLY_PLAIN_FUSE', 'DRAGONFLY_PLAIN_BACKINGS'):
         source += f'{name}={globals()[name]!r}\n'
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_fields, boot_matches,
-                 confirmed_dragonfly_handoff, dragonfly_boot_identity, guard_owner,
+                 confirmed_pkg_handoff, pkg_boot_identity, guard_owner,
                  save_record, NativeProbeTimeout, native_query, dragonfly_fixture_queries, active_references,
                  parse_mounts, parse_disks, mount_unescape, storage_source_record, mount_root_metadata, open_mount_directory,
                  dragonfly_storage_read, read_dragonfly_vnode, decode_dragonfly_vnode, dragonfly_vnode_identity,

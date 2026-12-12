@@ -5,7 +5,7 @@ import inspect
 from lurker_lab.common.records import reject_constant, unique_object
 from .bundles import load_json
 from .mount_paths import mount_root_metadata, open_mount_directory
-from .pkg_guard import boot_fields, boot_matches, confirmed_dragonfly_handoff, guard_owner, root_path
+from .pkg_guard import boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner, root_path
 
 
 DRAGONFLY_FIXTURE_BASE = '/var/db/lurker-lab/dfly-storage'
@@ -143,7 +143,7 @@ def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='Y01', file
             raise ValueError('DragonFly reboot observation requires the default native LUKS1 filesystem')
         options += ', allow_confirmed_reboot=True'
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches,
-                 confirmed_dragonfly_handoff, guard_owner,
+                 confirmed_pkg_handoff, guard_owner,
                  open_mount_directory, mount_root_metadata, read_dragonfly_mount, dragonfly_veracrypt_mount_pattern, observer)
     source = '\n'.join(inspect.getsource(function) for function in functions)
     constants = (f'DRAGONFLY_FIXTURE_BASE={DRAGONFLY_FIXTURE_BASE!r}\n'

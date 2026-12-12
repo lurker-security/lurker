@@ -35,7 +35,7 @@ from .openbsd_guard import boot_identity as openbsd_boot_identity
 from .openbsd_mount import administrator_mount_source
 from .openbsd_storage_fixture import administrator_openbsd_fixture_source
 from .payload_inputs import load_payload_inputs
-from .pkg_guard import dragonfly_boot_identity
+from .pkg_guard import pkg_boot_identity
 from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_REBOOT, NETBSD_CONFIGURED_CLOSE, NETBSD_FFS1, NETBSD_REBOOT,
                                       OPENBSD_CONFIGURED_CLOSE, OPENBSD_REBOOT, SQLITE_PROFILES,
                                       stable_storage_chain, storage_payload_profile)
@@ -144,7 +144,7 @@ def storage_payload_manifest(path):
                            'OpenBSD': (openbsd_chain_matches, 'OpenBSD CRYPTO/FFS'),
                            'DragonFly': (dragonfly_chain_matches, dragonfly_route)}[policy['system']]
         reboot_boot = {NETBSD_REBOOT: netbsd_boot_identity, OPENBSD_REBOOT: openbsd_boot_identity,
-                       DRAGONFLY_REBOOT: dragonfly_boot_identity}.get(value['profile'])
+                       DRAGONFLY_REBOOT: pkg_boot_identity}.get(value['profile'])
         boot = reboot_boot() if reboot_boot else request['lock'].get('boot')
         if request['transaction'] != value['transaction'] or not matches(expected, claim, boot):
             raise ValueError(f'encrypted mounted payload lacks its original {native} source chain')

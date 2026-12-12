@@ -156,7 +156,7 @@ def administrator_bsd_access_source(system, *, directory=False, mount_leaf='moun
         guards = native_guards(system)
         boot = (guards.boot_fields, guards.boot_matches) if system in {'FreeBSD', 'DragonFly'} else (guards.boot_identity,)
         if allow_confirmed_reboot:
-            boot += (guards.confirmed_dragonfly_handoff if system == 'DragonFly' else confirmed_bsd_handoff,)
+            boot += (guards.confirmed_pkg_handoff if system == 'DragonFly' else confirmed_bsd_handoff,)
         authority = (guards.root_path, *boot, guards.guard_owner)
     probe = probe_bsd_directory_access if directory else probe_bsd_access
     arguments = f'load_json(raw), mount_leaf={mount_leaf!r}' if directory else 'load_json(raw)'

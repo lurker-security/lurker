@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.pkg_guard import boot_fields, boot_matches, confirmed_dragonfly_handoff, guard_owner
+from lurker_lab.suites.pkg_guard import boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner
 
 
 class PkgOwnerControls(unittest.TestCase):
@@ -69,10 +69,10 @@ class PkgOwnerControls(unittest.TestCase):
             with (patch('lurker_lab.suites.pkg_guard.root_path', side_effect=lambda path, **kwargs: path),
                   patch('os.uname', return_value=SimpleNamespace(release='same-kernel')),
                   patch('lurker_lab.suites.pkg_guard.boot_matches', side_effect=lambda boot: boot == current)):
-                self.assertTrue(confirmed_dragonfly_handoff(active, owner))
-                self.assertFalse(confirmed_dragonfly_handoff(active, owner | {'token': 'c' * 32}))
+                self.assertTrue(confirmed_pkg_handoff(active, owner, 'DragonFly'))
+                self.assertFalse(confirmed_pkg_handoff(active, owner | {'token': 'c' * 32}, 'DragonFly'))
                 (marker / 'boot').write_text(owner['boot'])
-                self.assertFalse(confirmed_dragonfly_handoff(active, owner))
+                self.assertFalse(confirmed_pkg_handoff(active, owner, 'DragonFly'))
 
 
 @unittest.skipUnless(platform.system() in {'FreeBSD', 'DragonFly'}, 'native FreeBSD or DragonFly boot ABI is required')

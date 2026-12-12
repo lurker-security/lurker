@@ -44,7 +44,7 @@ class BSDStorageAccessTests(unittest.TestCase):
                     administrator_bsd_access_source(system, directory=True, mount_leaf='other')
 
     def test_confirmed_reboot_is_specific_to_the_assigned_directory_probes(self):
-        for system, handoff in (('NetBSD', 'confirmed_bsd_handoff'), ('DragonFly', 'confirmed_dragonfly_handoff')):
+        for system, handoff in (('NetBSD', 'confirmed_bsd_handoff'), ('DragonFly', 'confirmed_pkg_handoff')):
             source = administrator_bsd_access_source(system, directory=True, allow_confirmed_reboot=True)
             compile(source, '<bsd-reboot-directory-access>', 'exec')
             self.assertIn(f'def {handoff}', source)

@@ -62,20 +62,21 @@ def boot_matches(expected):
     return fields == (value[0], value[1])
 
 
-def dragonfly_boot_identity():
+def pkg_boot_identity():
+    import platform
     import subprocess
 
     tool = root_path('/sbin/sysctl')
     observed = subprocess.run([str(tool), '-n', 'kern.boottime'], stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, check=True, timeout=10)
     boot = observed.stdout.strip()
-    boot_fields(boot, 'DragonFly')
+    boot_fields(boot, platform.system())
     if observed.stderr or not boot_matches(boot):
-        raise ValueError('DragonFly native boot observation changed')
+        raise ValueError('Native BSD boot observation changed')
     return boot
 
 
-def confirmed_dragonfly_handoff(active, owner):
+def confirmed_pkg_handoff(active, owner, system):
     import os
 
     marker = active / 'reboot-handoff'
@@ -83,8 +84,8 @@ def confirmed_dragonfly_handoff(active, owner):
         return False
     previous = root_path(marker / 'from', single=True).read_text().strip()
     current = root_path(marker / 'boot', single=True).read_text().strip()
-    boot_fields(previous, 'DragonFly')
-    boot_fields(current, 'DragonFly')
+    boot_fields(previous, system)
+    boot_fields(current, system)
     return (previous != current and current != owner['boot'] and boot_matches(current)
             and load_json(root_path(marker / 'owner.json', single=True).read_bytes()) == owner
             and root_path(marker / 'release', single=True).read_text().strip() == os.uname().release)
@@ -120,7 +121,7 @@ def guard_owner(owner, *, allow_confirmed_reboot=False):
         machine = 'ssh-key:' + ' '.join(key[:2])
     if (hashlib.sha256(machine.encode()).hexdigest() != owner['machine']
             or not boot_matches(owner['boot'])
-            and not (system == 'DragonFly' and allow_confirmed_reboot and confirmed_dragonfly_handoff(active, owner))):
+            and not (allow_confirmed_reboot and confirmed_pkg_handoff(active, owner, system))):
         raise ValueError('native BSD machine or boot identity changed')
     pwd.getpwuid(owner['uid'])
     return owner
