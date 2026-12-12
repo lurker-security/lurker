@@ -1,0 +1,141 @@
+"""Write and reopen the original Linux vault across one native reboot."""
+
+import hashlib
+import os
+from pathlib import Path
+import secrets
+
+from lurker_lab.common.records import atomic_bytes
+from lurker_lab.environment.guest_reboot import PREFLIGHT
+from .bundles import regular_bytes
+from .freebsd_reboot_case import RebootCasePending
+from .installed import private_environment
+from .installed_helper import installed_package_unchanged
+from .linux_reboot_recipe import linux_reboot_recipe
+from .mounted_identity import mounted_mode_matches
+from .storage_case_inputs import prepare_storage_case_inputs
+from .storage_cli_frontend import CliStorageFrontend
+from .storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
+from .storage_inventory import capture_storage
+from .storage_payload_case import storage_payload_case
+from .storage_smoke import (storage_default_backend_matches, storage_leaf_matches, storage_open_chain_matches,
+                            storage_original_command_terminal, storage_resources_released)
+from .storage_smoke_cleanup import cleanup_storage_smoke
+
+
+def observe(fixture, action, assertion):
+    try:
+        return fixture.call(action)
+    except StorageFixtureFailure as error:
+        result = error.result
+        fixture.case.check(assertion, False, argv=result.get('argv', []), exit_value=result.get('exit'),
+                           duration_ms=result.get('duration_ms', 0), log=result.get('published_log'),
+                           failure_reason='timeout' if result.get('status') == 'timeout' else 'assertion')
+
+
+def mounted_phase(fixture, frontend, payloads, phase, credential):
+    case, claim, identity = fixture.case, fixture.claim, fixture.identity
+    frontend.command('open-' + phase, claim['image'], claim['mountpoint'], credential, source=claim['source'])
+    label = 'open-' + phase
+    opened = observe(fixture, 'observe-' + label, label + '-source-chain-match')
+    chain = opened['state']['current_chain']
+    case.check(label + '-source-chain-match', storage_open_chain_matches(chain, claim, identity))
+    try:
+        with fixture.mount_guard() as guard:
+            mount = guard.check()
+    except (OSError, ValueError):
+        mount = None
+    case.check(label + '-mount-identity-match', mount == chain['mount'])
+    case.check(label + '-caller-match', mount['root']['uid'] == identity.uid and mount['root']['gid'] == os.getgid()
+               and mounted_mode_matches(mount, mount['root']['mode'], 0o40700))
+    case.check(label + '-writable', mount['readonly'] is False)
+    storage_payload_case(case, fixture.inputs, fixture, payloads, phase)
+    if phase != 'append':
+        closed = frontend.command('close-' + phase, claim['image'], claim['mountpoint'])
+        case.check('close-' + phase + '-original-processes-terminal', storage_original_command_terminal(closed))
+        released = observe(fixture, 'observe-close-' + phase, 'close-' + phase + '-native-resources-released')
+        case.check('close-' + phase + '-native-resources-released', storage_resources_released(released['state'], 'Linux'))
+
+
+def start_vault(case, identity, frontend, fixture, payloads):
+    claim = observe(fixture, 'prepare', 'source-parent-admitted')['claim']
+    case.check('source-parent-admitted', claim['source'] is None and storage_leaf_matches(
+        claim['source_parent'], claim['source_parent_identity'], identity.uid, os.getgid()))
+    case.check('mountpoint-admitted', storage_leaf_matches(
+        claim['mountpoint'], claim['mountpoint_identity'], identity.uid, os.getgid()))
+    credential = secrets.token_urlsafe(32).encode('ascii')
+    frontend.command('create', claim['image'], claim['mountpoint'], credential)
+    bound = observe(fixture, 'bind-source', 'created-source-owned')['claim']
+    source = bound['source']
+    case.check('created-source-owned', source['uid'] == identity.uid and source['gid'] == os.getgid()
+               and source['mode'] == 0o100600 and source['links'] == 1
+               and source['bytes'] == case.recipe['parameters']['profile']['source_bytes'])
+    case.check('created-backend-match', storage_default_backend_matches(bound['profile']))
+    for phase in ('write', 'append'):
+        mounted_phase(fixture, frontend, payloads, phase, credential)
+    ready = observe(fixture, 'reboot-ready', 'open-fixture-ready-for-reboot')
+    case.check('open-fixture-ready-for-reboot', ready['state']['reboot_from'] == identity.boot)
+    atomic_bytes(case.work / 'reboot-credential', credential)
+    return {'sequence': fixture.sequence, 'source': source, 'credential_sha256': hashlib.sha256(credential).hexdigest()}
+
+
+def linux_reboot_case(case, context):
+    inputs, identity, state, owner = (context[name] for name in ('inputs', 'identity', 'state', 'lock'))
+    if case.recipe != linux_reboot_recipe(identity.host_id) or identity.system != 'Linux':
+        raise ValueError('Linux reboot requires its frozen native case')
+    if not context['reboot_guest']:
+        case.block('setup', {'capability': 'disposable-reboot-guest', 'policy': 'site-reboot-guest-unassigned'})
+    after_reboot = 'reboot_result' in context
+    if after_reboot:
+        boot = context['reboot_result']
+        case.add_evidence('native-reboot-result', boot)
+        case.check('normal-reboot-confirmed', boot['status'] == 'PASS' and boot['boot']['after'] == identity.record())
+    else:
+        config = case.operation('shutdown-config', ['/bin/sh', '-c', PREFLIGHT, 'guest-reboot',
+                                identity.system, identity.release, identity.sudo], case.work, inputs.environment)
+        if config['exit'] != 0 or config['status'] != 'completed' or case.retained:
+            case.block('setup', {'capability': 'native-linux-normal-shutdown'})
+        route = 'systemd' if Path('/run/systemd/system').is_dir() and os.access('/usr/bin/systemctl', os.X_OK) else 'shutdown'
+        case.add_evidence('linux-shutdown-route', {'route': route, 'kernel': identity.release, 'boot': identity.boot})
+    environment = private_environment(case, inputs, after_reboot=after_reboot)
+    frontend = CliStorageFrontend(case, inputs, identity, state, environment, owner=owner, after_reboot=after_reboot)
+    payloads = case.work / 'storage-inputs' if after_reboot else prepare_storage_case_inputs(case, context['archive'])
+    _, before = capture_storage(case, inputs, identity, environment, 'reboot-storage-before' if after_reboot else 'storage-before')
+    if not after_reboot:
+        if before.get('valid') is not True:
+            case.block('setup', {'capability': 'native-storage-inventory'})
+        case.check('storage-inventory-readable', True)
+    fixture = LinuxStorageFixture(case, inputs, identity, environment, owner, after_reboot=after_reboot)
+    waiting_for_reboot = False
+    secret_file = case.work / 'reboot-credential'
+    try:
+        if not after_reboot:
+            checkpoint = start_vault(case, identity, frontend, fixture, payloads)
+            waiting_for_reboot = True
+            raise RebootCasePending(checkpoint)
+        checkpoint = context['reboot_checkpoint']
+        credential = regular_bytes(case.work, secret_file.name)
+        if hashlib.sha256(credential).hexdigest() != checkpoint['credential_sha256']:
+            raise ValueError('Linux reboot credential differs from the original case')
+        fixture.sequence = checkpoint['sequence']
+        observed = observe(fixture, 'inspect', 'original-reboot-resources-released')
+        if observed['claim']['source'] != checkpoint['source']:
+            case.check('original-reboot-resources-released', False)
+        released = observe(fixture, 'observe-reboot', 'original-reboot-resources-released')
+        case.check('original-reboot-resources-released', before.get('valid') is True
+                   and released['state']['reboot_after'] == identity.boot
+                   and storage_resources_released(released['state'], 'Linux'))
+        mounted_phase(fixture, frontend, payloads, 'verify', credential)
+        final = observe(fixture, 'verify-closed', 'source-identity-stable')
+        case.check('source-identity-stable', final['claim']['source'] == checkpoint['source']
+                   and final['state']['next_phase'] == 3)
+        installed = installed_package_unchanged(state)
+        case.add_evidence('installed-source-final', installed)
+        case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
+    finally:
+        if not waiting_for_reboot:
+            cleanup = cleanup_storage_smoke(case, inputs, identity, environment, frontend, fixture, before)
+            if cleanup['clean']:
+                secret_file.unlink(missing_ok=True)
+    case.check('native-inventory-restored', cleanup['inventory_restored'] and not case.retained)
+    case.check('cleanup-complete', cleanup['clean'])

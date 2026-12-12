@@ -23,6 +23,11 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
     if cipher is not None:
         raise ValueError('This CLI storage recipe has no selectable cipher')
     linux_backend = 'luks' if backend is None else backend
+    if identifier == 'V10':
+        from .linux_reboot_recipe import linux_reboot_recipe
+        if filesystem is not None or linux_backend != 'luks' or credential not in (None, 'passphrase'):
+            raise ValueError('Linux V10 requires the default LUKS2/Btrfs vault')
+        return linux_reboot_recipe(host)
     if identifier == 'L03':
         from .linux_force_recipe import linux_force_recipe
         if filesystem is not None or linux_backend != 'luks':

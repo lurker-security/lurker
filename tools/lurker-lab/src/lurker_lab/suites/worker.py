@@ -37,6 +37,7 @@ from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
 from .freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, RebootCasePending
+from .linux_reboot_recipe import OPERATION as LINUX_REBOOT
 from .frozen import verify_archive
 from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
@@ -210,6 +211,8 @@ def required_tools(recipe):
     operation = recipe["operation"]
     if operation == FREEBSD_REBOOT:
         return {"python", "cc"}
+    if operation == LINUX_REBOOT:
+        return {"python"}
     if operation == DRAGONFLY_GO_ABI:
         return {"git", "python", "cc", "go", "patch"}
     if operation == 'file-dependencies':
@@ -468,7 +471,8 @@ def execute(request, job, *, resume=None):
 
         def run(current):
             if continuing:
-                execute_case(current, context | {"reboot_result": resume["result"]})
+                execute_case(current, context | {"reboot_result": resume["result"],
+                                                 "reboot_checkpoint": checkpoint["request"]})
                 return
             if admission is not None:
                 if admission["status"] != "ready":
@@ -479,7 +483,7 @@ def execute(request, job, *, resume=None):
                 current.block("setup", {"issues": observed["issues"]})
             if state["retained"] and recipe["phase"] != "finalize":
                 current.block("setup", {"capability": "exclusive-native-resources", "retained": len(state["retained"])})
-            if recipe["operation"] == FREEBSD_REBOOT and state["pending_cleanup"]:
+            if recipe["operation"] in {FREEBSD_REBOOT, LINUX_REBOOT} and state["pending_cleanup"]:
                 current.block("setup", {"capability": "reboot-without-pending-cleanup"})
             missing = sorted(name for name in required_tools(recipe) if not observed["tool_ready"].get(name))
             if missing:

@@ -37,6 +37,8 @@ class StorageFixture:
         self.case.guard()
         actions={'prepare','inspect','bind-source','verify-closed','observe-open-write','observe-close-write','observe-open-append',
                  'observe-close-append','observe-open-verify','observe-close-verify','retire'}
+        if getattr(self, 'allow_reboot', False):
+            actions.update({'reboot-ready', 'observe-reboot'})
         if (action not in actions or (self.uncertain and action!='inspect') or self.case.retained
                 or self.case.status not in ({'PASS','FAIL'} if cleanup else {'PASS'})
                 or (cleanup and action not in {'inspect','verify-closed','observe-close-write','observe-close-append','observe-close-verify','retire'})):
@@ -66,8 +68,9 @@ class StorageFixture:
                     or not isinstance(state,dict) or state.get('status') not in {'prepared','closed','open','retired'}
                     or type(state.get('next_phase')) is not int or not 0<=state['next_phase']<=3):
                 raise ValueError('fixture observation changed its original ownership or paths')
-            expected_status=('prepared' if action=='prepare' else 'closed' if action in {'bind-source','verify-closed'} or action.startswith('observe-close-')
-                             else 'open' if action.startswith('observe-open-') else 'retired' if action=='retire' else state['status'])
+            expected_status=('prepared' if action=='prepare' else 'closed' if action in {'bind-source','verify-closed','observe-reboot'} or action.startswith('observe-close-')
+                             else 'open' if action.startswith('observe-open-') or action == 'reboot-ready'
+                             else 'retired' if action=='retire' else state['status'])
             if state['status']!=expected_status:raise ValueError('fixture observation differs from its requested transition')
             if self.claim is not None:
                 immutable={key:item for key,item in self.claim.items() if key not in {'source','profile'}}
@@ -94,7 +97,7 @@ class StorageFixture:
 
 
 class LinuxStorageFixture(StorageFixture):
-    def __init__(self,case,inputs,identity,environment,owner,*,ufs2_driver_sha256=None):
+    def __init__(self,case,inputs,identity,environment,owner,*,ufs2_driver_sha256=None,after_reboot=False):
         identifier=case.recipe.get('id')
         metadata = None
         if case.recipe.get('operation') in {LINUX_LUKS_METADATA, VERACRYPT_OPERATION}:
@@ -113,10 +116,12 @@ class LinuxStorageFixture(StorageFixture):
                 or case.status!='PASS' or case.retained or json_bytes(case.recipe)!=json_bytes(expected)
                 or case.planned['key']!=expected['key'] or not isinstance(owner,dict)
                 or owner.get('uid')!=identity.uid or owner.get('host_id')!=identity.host_id
-                or owner.get('machine')!=identity.machine or owner.get('boot')!=identity.boot):
+                or owner.get('machine')!=identity.machine or (owner.get('boot')!=identity.boot and not after_reboot)
+                or after_reboot and (identifier!='V10' or owner.get('boot')==identity.boot)):
             raise ValueError('installed storage fixture requires its original assigned Linux case')
         case.guard()
         self.configured_close = identifier == 'R04'
+        self.allow_reboot = identifier == 'V10'
         self.metadata_profile = load_json(json_bytes(metadata)) if metadata is not None else None
         backend = ('veracrypt' if expected['operation'] == VERACRYPT_OPERATION
                    else expected['parameters'].get('create_profile', {}).get('backend'))
@@ -150,7 +155,8 @@ class LinuxStorageFixture(StorageFixture):
         return administrator_storage_fixture_source(allow_ufs=kind in {'ufs1','ufs2'},
                                                     native_filesystem=self.native_filesystem,
                                                     allow_metadata=self.metadata_profile is not None,
-                                                    luks_format=self.luks_format, configured_close=self.configured_close)
+                                                    luks_format=self.luks_format, configured_close=self.configured_close,
+                                                    allow_reboot=self.allow_reboot)
 
     def request_extra(self, action):
         if self.metadata_profile is not None:
@@ -161,5 +167,6 @@ class LinuxStorageFixture(StorageFixture):
         if (value['claim'].get('filesystem') != self.filesystem_route
                 or value['claim'].get('metadata_profile') != self.metadata_profile
                 or value['claim'].get('configured_close', False) is not self.configured_close
+                or value['claim'].get('reboot', False) is not self.allow_reboot
                 or value['claim'].get('luks_format','luks2') != self.luks_format):
             raise ValueError('installed Linux storage fixture changed its assigned filesystem or encryption format')

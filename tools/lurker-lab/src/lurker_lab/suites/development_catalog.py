@@ -21,6 +21,7 @@ from .linux_plain_btrfs import DIRECTORY_FILESYSTEMS as DIRECTORY_BACKINGS
 from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .freebsd_reboot_case import freebsd_reboot_recipe
+from .linux_reboot_recipe import linux_reboot_recipe
 from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe, freebsd_worker_loss_recipe)
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
@@ -126,7 +127,7 @@ from .wayland_recipe import wayland_recipe
 
 
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-hammer2", "linux-zfs", "linux-apfs", "linux-create-refusal",
-                      "policy", "regression", "implemented",
+                      "policy", "regression", "implemented", "linux-reboot",
                       "freebsd-profile", "freebsd-device-storage", "freebsd-reboot", "linux-keyslots", "linux-cross-mode", "linux-force",
                       "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "openbsd-device-storage", "netbsd", "netbsd-wedge", "dragonfly-abi", "dragonfly-platform", "dragonfly-device",
@@ -136,7 +137,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "bsd-file-storage", "bsd-directory-storage", "bsd-veracrypt-metadata", "dragonfly-luks1-metadata",
                       "dragonfly-disk-metadata", "openbsd-softraid-metadata")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
-                  "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
+                  "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs", "linux-reboot-pilot": "linux-reboot",
                   "luks1-pilot": "linux-luks1",
                   "ext4-pilot": "linux-ext4", "xfs-pilot": "linux-xfs", "ntfs-pilot": "linux-ntfs", "exfat-pilot": "linux-exfat",
                   "linux-hammer2-pilot": "linux-hammer2", "linux-zfs-pilot": "linux-zfs", "linux-apfs-pilot": "linux-apfs",
@@ -179,7 +180,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('BSD file selection requires native BSD hosts')
     if suite == 'bsd-directory-storage' and not set(hosts) <= BSD_STORAGE_HOSTS:
         raise ValueError('BSD directory selection requires native BSD hosts')
-    if suite == "linux-btrfs" and not set(hosts) <= LINUX:
+    if suite in {"linux-btrfs", "linux-reboot"} and not set(hosts) <= LINUX:
         raise ValueError("Btrfs development selection requires Linux hosts")
     if suite == "linux-preferences" and not set(hosts) <= LINUX:
         raise ValueError("Linux preferences selection requires Linux hosts")
@@ -257,6 +258,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         additions = []
         if suite == 'freebsd-reboot':
             additions.extend(freebsd_reboot_recipe(identifier) for identifier in ('F06', 'V10'))
+        if suite == 'linux-reboot':
+            additions.append(linux_reboot_recipe(host))
         if suite == "dragonfly-abi":
             additions.append(dragonfly_abi_recipe(lockfile_sha256))
         if suite == "regression":

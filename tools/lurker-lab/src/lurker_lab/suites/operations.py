@@ -72,6 +72,8 @@ from .linux_userspace_file import OPERATION as USERSPACE_VERACRYPT_FILE, linux_u
 from .linux_userspace_veracrypt import OPERATION as USERSPACE_VERACRYPT_REFUSAL, linux_userspace_veracrypt_case
 from .freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
 from .freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, freebsd_reboot_case
+from .linux_reboot_case import linux_reboot_case
+from .linux_reboot_recipe import OPERATION as LINUX_REBOOT
 from .dragonfly_preferences import OPERATION as DRAGONFLY_PREFERENCES, dragonfly_preferences_case
 from .dragonfly_folder_lifecycle import OPERATION as DRAGONFLY_FOLDER_LIFECYCLE, dragonfly_folder_lifecycle_case
 from .macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
@@ -180,7 +182,7 @@ def supported_operations(host_id):
                        LINUX_LUKS_METADATA, VERACRYPT_OPERATION, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE,
                        LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL, LINUX_DIRECTORY_DUPLICATE,
                        LINUX_DIRECTORY_BUSY, LINUX_DIRECTORY_PROFILE, USERSPACE_VERACRYPT_REFUSAL, USERSPACE_VERACRYPT_FILE,
-                       LINUX_LUKS_DEVICE, "linux-ufs1-file"})
+                       LINUX_LUKS_DEVICE, LINUX_REBOOT, "linux-ufs1-file"})
     if host_id == "fedora":
         result.add("fedora-ufs2-namespace")
     if host_id == "gentoo":
@@ -201,6 +203,8 @@ def execute_case(case, context):
         return guest_reboot_policy(case, identity, context['reboot_guest'])
     if operation == FREEBSD_REBOOT:
         return freebsd_reboot_case(case, context)
+    if operation == LINUX_REBOOT:
+        return linux_reboot_case(case, context)
     if operation == DRAGONFLY_GO_ABI:
         return run_dragonfly_abi(case, inputs, identity, context["roots"])
     if operation == DRAGONFLY_FAT32:

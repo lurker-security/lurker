@@ -174,7 +174,7 @@ class Case:
         from pathlib import PurePosixPath
         self.guard()
         storage_case = (self.recipe.get('operation') in {'cli-storage', 'sqlite-profile', 'linux-ufs1-file',
-                                                         'fedora-ufs2-namespace', 'linux-ufs2-namespace'}
+                                                         'fedora-ufs2-namespace', 'linux-ufs2-namespace', 'linux-storage-reboot'}
                         and self.recipe.get('cleanup') == 'release-owned-storage')
         cli_handoff = (self.recipe.get('id') == 'R06' and self.recipe.get('operation') == 'desktop-storage'
                        and self.recipe.get('parameters', {}).get('frontend') == 'cli-desktop-cli'

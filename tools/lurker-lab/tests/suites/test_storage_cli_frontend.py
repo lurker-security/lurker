@@ -28,8 +28,8 @@ class StorageCliFrontendControls(unittest.TestCase):
                                 return_value=Path('/usr/local/bin/sudo')))
         self.setup_host('debian','Linux')
 
-    def admit(self,case,state):
-        case.check('installed-artifact-match',True)
+    def admit(self,case,state,*,after_reboot=False):
+        case.check('reboot-installed-artifact-match' if after_reboot else 'installed-artifact-match',True)
         return '/usr/lib/lurker/bin/lurker' if self.identity.system=='Linux' else '/admitted/lurker'
 
     def setup_host(self,host,system,identifier='S03'):

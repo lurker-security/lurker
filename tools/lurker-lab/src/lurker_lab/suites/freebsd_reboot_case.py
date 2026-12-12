@@ -19,7 +19,7 @@ REBOOT_KEYS = {'F06': PLATFORM_REBOOT_KEYS['freebsd'], 'V10': V10_KEY}
 class RebootCasePending(Exception):
     def __init__(self, request):
         self.request = request
-        super().__init__('waiting for coordinator FreeBSD reboot')
+        super().__init__('waiting for coordinator guest reboot')
 
 
 def freebsd_reboot_recipe(identifier='V10'):

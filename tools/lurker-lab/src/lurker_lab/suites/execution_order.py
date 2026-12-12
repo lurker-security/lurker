@@ -5,6 +5,7 @@ from heapq import heapify, heappop, heappush
 
 
 PHASES = {name: index for index, name in enumerate(("source", "build", "install", "exercise", "finalize"))}
+REBOOT_OPERATIONS = {"freebsd-geli-reboot", "linux-storage-reboot"}
 
 
 def execution_order(rows, recipes):
@@ -21,7 +22,7 @@ def execution_order(rows, recipes):
             dependents[required].append(key)
 
     def priority(key):
-        return (phases[key], recipes[cases[key]["recipe_sha256"]].get("operation") == "freebsd-geli-reboot", key)
+        return (phases[key], recipes[cases[key]["recipe_sha256"]].get("operation") in REBOOT_OPERATIONS, key)
 
     ready = [priority(key) for key, count in remaining.items() if count == 0]
     heapify(ready)

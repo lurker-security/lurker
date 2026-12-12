@@ -38,8 +38,8 @@ def linux_installed_lease_tools(state,binary):
 
 
 class CliStorageFrontend:
-    def __init__(self, case, inputs, identity, state, environment, *, owner):
-        if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','R01','R04','R06','R08','D02','D04','D05',
+    def __init__(self, case, inputs, identity, state, environment, *, owner, after_reboot=False):
+        if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','V10','R01','R04','R06','R08','D02','D04','D05',
                                          'L03','L04','L05','N01','N03','N04','Y01',*UFS1_FILE_CASES}:
             raise ValueError('CLI storage requires a frozen CLI lifecycle recipe')
         parameters = case.recipe['parameters']
@@ -51,22 +51,25 @@ class CliStorageFrontend:
                 or identity.system!=platform.system() or identity.system!=expected['parameters']['profile']['system']
                 or case.planned['key']!=expected['key'] or json_bytes(case.recipe)!=json_bytes(expected)
                 or not isinstance(owner,dict) or set(owner)!={'schema','token','operation','machine','boot','uid','host_id'}
+                or after_reboot and (case.recipe['id']!='V10' or identity.system!='Linux' or owner['boot']==identity.boot)
                 or type(owner['schema']) is not int or owner['schema']!=1 or type(owner['uid']) is not int
                 or owner['uid']!=identity.uid or owner['host_id']!=identity.host_id
-                or owner['machine']!=identity.machine or owner['boot']!=identity.boot
+                or owner['machine']!=identity.machine or (owner['boot']!=identity.boot and not after_reboot)
                 or not isinstance(owner['token'],str) or re.fullmatch('[a-f0-9]{32}',owner['token']) is None
                 or not isinstance(owner['operation'],str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9-]{0,127}',owner['operation']) is None):
             raise ValueError('CLI storage requires its frozen assigned login-user recipe and original lock identity')
         self.case,self.inputs,self.identity,self.state=case,inputs,identity,state
-        self.owner=load_json(json_bytes(owner));self.environment=dict(environment)
-        self.binary=installed_candidate(case,state)
+        self.owner=load_json(json_bytes(owner | {'boot': identity.boot}));self.environment=dict(environment)
+        self.after_reboot=after_reboot
+        self.binary=installed_candidate(case,state,after_reboot=after_reboot)
         self.filesystem=expected["parameters"]["filesystem_option"]
         self.create_profile=expected["parameters"].get("create_profile")
         self.open_backend=self.create_profile['backend'] if identity.system=='Linux' and self.create_profile is not None else None
         self.lease_tools=linux_installed_lease_tools(state,self.binary) if identity.system=='Linux' else None
         self.binary_keyfile = expected['parameters']['profile']['credential'] == 'keyfile'
         self.package_state=deepcopy({name:state.get(name) for name in ('installed','candidate','package_transaction')})
-        self.next_action=0;self.binding=None;self.source_binding=None;self.last_dispatched=None
+        self.next_action=STORAGE_COMMANDS.index('open-verify') if after_reboot else 0
+        self.binding=None;self.source_binding=None;self.last_dispatched=None
 
     def cleanup_close(self,phase):
         return cleanup_storage_close(self,phase,'cli')
@@ -148,7 +151,8 @@ class CliStorageFrontend:
                                              lease_tools=None if veracrypt_create else self.lease_tools,
                                              filesystem=self.filesystem if action=="create" else None,
                                              create_profile=self.create_profile if action=="create" else None,
-                                             open_backend=self.open_backend if action=='open-write' else None)
+                                             open_backend=self.open_backend if action=='open-write' else None,
+                                             after_reboot=self.after_reboot)
                 prompts=storage_prompt_sequence(context)
             else:
                 prompts=[]
