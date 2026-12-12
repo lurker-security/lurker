@@ -704,6 +704,8 @@ The local run used a fixed checkout of `b7705253`. It ran 2,950 suite checks and
 
 The fixed checkout of `760ee760` ran 3,131 suite checks in eight groups. It skipped 179 checks and reported zero failures. The environment tool ran 280 local checks and skipped four. It reported zero failures.
 
+The fixed checkout of `95cc84a5` passed 2,956 suite checks in eight groups. It skipped 179 checks and reported zero failures. The native pilot results above record the separate guest outcomes.
+
 1. Complete the [qualification catalog](PLAN.md) before SSH dispatch. Expand the required case keys and dependencies. Check ten filesystem cells on each host. Show writable, reader-only, and out-of-scope combinations. Distinguish FAT32 exchange and optional hardware results.
 2. Run the mapped [T01–T19 controls](CONTROL_TESTS.md) against the qualification revision. Verify alternate inventory, SSH interruption, duplicate launch, late or missing results, damaged evidence, timeouts, capacity checks, cleanup, and report counts. Verify unattended execution without a model or agent.
 3. Execute ordinary cases more than once on the same hardware with the same product, suite, tools, fixtures, and settings. Compare each verdict and its required observations. Timestamps and process IDs can differ. Separately verify that an offline replay of the same snapshot reproduces the report bytes.
