@@ -4,6 +4,39 @@ Use the stock Debian result below as the reference for the handoff between the t
 
 The checklist tracks the two tools and their native acceptance. A checkbox applies to the full item. A result on one host supplies evidence for that host. Reuse evidence when its revision and scope match. Keep run logs and private site files outside Git.
 
+## Scope and completion rules
+
+Finish and verify `lurker-env` and `lurker-test` for the eleven [host profiles](../ENVIRONMENT_SETUP/HOSTS.md).
+An operator must be able to prepare the hosts, start one full qualification command and read a result for each selected case on each host.
+Use these rules for both implementation plans. Use the records below as evidence for the revisions and hosts they identify.
+
+### Work assignments
+
+1. Assign one development subagent to each build host. Use eleven assignments in parallel where resources permit. Keep a single owner for each host, including its alternate guests. Give shared code, integration, the all-host run and final acceptance to the lead.
+2. Before dispatch, give each agent a private brief. Include its host and permitted resources, code ownership, revision pins, previous evidence, exact tasks, commands, acceptance checks and stopping conditions. Keep briefs, site files, keys, logs and host reports outside Git.
+3. Give each agent one assignment through completion. Have it record progress in its private notes and send one final summary. Escalate early only for a decision, a shared conflict or an unsafe condition that prevents further work. Continue independent work. Check at handoff or after an agreed deadline. Avoid routine polling.
+4. Give each host to one operator at a time. End individual host work before the all-host run. The operator starts the console command. Scripts alone select cases, execute steps, evaluate assertions, collect evidence and render reports. No agent, model or OCR service participates in those operations.
+
+### Fixed scope
+
+- Use the [existing selections](PLAN.md), platform procedures, [controls](CONTROL_TESTS.md) and [campaigns](CAMPAIGNS.md). Finish missing required procedures and variants. Preserve site restrictions and visible coverage gaps. Defer OCR and optional physical USB samples. Record proposed additions for later review.
+- Limit changes to environment setup, build, packaging, test automation, reporting and their specifications. Leave Lurker application code alone. Record product defects against the exact candidate. Preserve each original failure and its evidence. Never change an expected result, scope, timeout or cleanup rule to obtain a pass.
+- Fix a demonstrated script defect with a focused check. Record the cause, changed suite revision and affected keys. Use a new result for the correction. Stop a failed case at its specified failure point and perform safe cleanup. Continue independent cases and hosts. Retain the lock when ownership or cleanup is uncertain.
+
+### Execution order
+
+1. **Verify setup.** Use the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements) and [host administration boundary](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md#host-administration-boundary). Use verified SSH and passwordless sudo. Check the editable clone, prerequisites, repeat Apply with zero configuration changes, preserved edits and Verify. Reuse matching stock evidence. Refresh stale Apply receipts before dispatch. Keep VM operations and disk resizing with the administrator. On low space, report the path and required and available bytes. Stop the affected operation.
+2. **Freeze the inputs.** Record the product and suite commits separately. Fix the inventory, assignments, case keys, recipes, expected values and fixture inputs. Check the complete catalog before full dispatch. A missing required script is unfinished work. An unavailable prerequisite can block an implemented case.
+3. **Build once per host.** For a new build qualification, use [one full round](ROUND.md#full-build-qualification). Schedule one B04 release build and one B05 installation per target. Share the verified installation across all applicable product cases. B06 uses the same package. Retain its SHA-256, installed file manifest, producing archive and candidate manifest. Follow the [build rules](BUILD.md#what-needs-a-build) for source checks and test probes.
+4. **Reuse the package.** For an existing release, additional selections, script fixes and repeats, use [the saved candidate](ROUND.md#test-an-existing-candidate). Run zero release builds. A new fixture, reboot or setup receipt does not require a new package. Verify the installation again after a restart. If the package cannot be verified, recover the original archive or record the block. A replacement build starts a distinct candidate. Resume interrupted collection with `collect` and the original round ID.
+5. **Verify repeatability.** Repeat ordinary installed-product cases on the same hardware with the same package, suite, tools, settings and fixture inputs. Use a fresh fixture per independent case. Compare exact keys, verdicts, required observations and cleanup. Explain any differences. Run full storage, injected I/O error and abrupt power loss as separate campaigns on assigned disposable resources. Preserve the other campaign requirements below.
+
+### Definition of done
+
+- **Host handoff.** Record the host and boot, setup receipt, product and suite commits, package digest, build count, run IDs, results by key, first unexpected observation, cleanup, retained resources, evidence paths and any remaining action. Report a blocker with its cause and owner. A blocked handoff leaves the affected acceptance item open.
+- **Tool acceptance.** Complete both plans and the [final verification steps](#complete-qualification-and-verify-repeatability). Check T01–T19, the full eleven-host console run, saved-package repeats and applicable campaigns. Reconcile all planned keys with the machine-readable results and the summary and detail pages. Verify the empty and populated [all-host report](REPORT.md#all-host-report), including unrun cases. Render the same frozen evidence offline and compare the report bytes. Keep unresolved script errors, missing evidence and unverified requirements open.
+- **Product verdict.** Apply the [report contract](REPORT.md#classify-each-planned-key). A correct report of a product failure can satisfy the tool check. A passing qualification requires all mandatory cases and cleanup to pass. Stop when the agreed checks are complete or the remaining work has documented external blockers. Avoid repeated runs to obtain a pass.
+
 ## Goal 1 — Environment Setup
 
 The independent `lurker-env` tool has eleven host profiles and the commands `inspect`, `apply`, and `verify`. Earlier Debian tests preserved a developer edit, repeated setup with zero changes, and restored a missing package. Use the [setup implementation plan](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md) and [host and packaging specifications](../ENVIRONMENT_SETUP/README.md) to close the following items.
