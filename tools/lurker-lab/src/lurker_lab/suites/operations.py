@@ -9,6 +9,7 @@ from .age_recipients import age_recipients
 from .bsd_veracrypt_keyfile import OPERATION as BSD_VERACRYPT_KEYFILE, ROUTES as BSD_VERACRYPT_ROUTES, bsd_veracrypt_keyfile_case
 from .bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_PROFILE_HOSTS, OPERATION as BSD_VERACRYPT_PROFILE, bsd_veracrypt_profile_case
 from .bsd_veracrypt_refusal import OPERATION as BSD_VERACRYPT_REFUSAL, bsd_veracrypt_refusal_case
+from .bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT, bsd_veracrypt_reboot_case
 from .gpg_passphrase import gpg_passphrase
 from .gpg_recipients import gpg_recipients
 from .gpg_mixed import gpg_mixed
@@ -150,7 +151,7 @@ def supported_operations(host_id):
         raise ValueError("unknown native case host")
     result = set(SOURCE) | set(FILE) | {"release-build"}
     if host_id in BSD_VERACRYPT_ROUTES:
-        result.update({BSD_VERACRYPT_KEYFILE, BSD_VERACRYPT_REFUSAL})
+        result.update({BSD_VERACRYPT_KEYFILE, BSD_VERACRYPT_REFUSAL, BSD_VERACRYPT_REBOOT})
     if host_id in BSD_VERACRYPT_PROFILE_HOSTS:
         result.add(BSD_VERACRYPT_PROFILE)
     if host_id == "dragonflybsd":
@@ -212,6 +213,8 @@ def execute_case(case, context):
         return guest_reboot_policy(case, identity, context['reboot_guest'])
     if operation == FREEBSD_REBOOT:
         return freebsd_reboot_case(case, context)
+    if operation == BSD_VERACRYPT_REBOOT:
+        return bsd_veracrypt_reboot_case(case, context)
     if operation == LINUX_REBOOT:
         return linux_reboot_case(case, context)
     if operation == NETBSD_REBOOT:

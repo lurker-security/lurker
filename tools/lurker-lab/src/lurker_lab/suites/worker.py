@@ -49,6 +49,7 @@ from .macos_inputs import ASSETS as MACOS_ASSETS
 from .macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
 from .commands import utc_now, utc_text
 from .execution_order import REBOOT_OPERATIONS, execution_order
+from .bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT
 from .netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT
 from .inputs_transfer import unpack_inputs
 from .native_inputs import observe_setup
@@ -138,7 +139,7 @@ def required_capabilities(recipe):
         if recipe['parameters']['filesystem'] in MACOS_DIRECTORY_BACKING_DRIVERS:
             needed.add('macos.macfuse-installation')
         return needed
-    if recipe['operation'] in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile'}:
+    if recipe['operation'] in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile', BSD_VERACRYPT_REBOOT}:
         if recipe['host'] == 'dragonflybsd' and recipe['parameters'].get('filesystem_option') in DRAGONFLY_ENCRYPTED_FUSE:
             return {'setting.dragonfly.device-mapper', 'fuse.device-access', 'setting.dragonfly.stock-fuse'}
         return {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
@@ -223,7 +224,7 @@ def native_identity(host):
 def required_tools(recipe):
     operation = recipe["operation"]
     if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT,
-                     DRAGONFLY_REBOOT, DRAGONFLY_DIRECTORY_REBOOT, FREEBSD_DIRECTORY_REBOOT}:
+                     DRAGONFLY_REBOOT, DRAGONFLY_DIRECTORY_REBOOT, FREEBSD_DIRECTORY_REBOOT, BSD_VERACRYPT_REBOOT}:
         return {"python", "cc"}
     if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:
         return {"python"}

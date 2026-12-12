@@ -50,6 +50,7 @@ from .dragonfly_fat32_case import dragonfly_fat32_recipe
 from .dragonfly_luks1_partition_case import dragonfly_luks1_partition_recipe
 from .dragonfly_go_replacement import dragonfly_go_replacement_recipe
 from .bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe, dragonfly_veracrypt_lifecycle_recipe
+from .bsd_veracrypt_reboot import bsd_veracrypt_reboot_recipe
 from .dragonfly_luks1_recipe import CREDENTIALS as DRAGONFLY_LUKS1_CREDENTIALS, dragonfly_luks1_profile_recipe
 from .dragonfly_storage_fixture import DRAGONFLY_LUKS1_CIPHERS
 from .file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
@@ -270,6 +271,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     for host in selected:
         available = registered.get(host, set()) if isinstance(registered, dict) else registered
         additions = []
+        if suite in {'freebsd-reboot', 'openbsd-reboot', 'dragonfly-reboot'}:
+            additions.append(bsd_veracrypt_reboot_recipe(host))
         if suite == 'freebsd-reboot':
             additions.extend(freebsd_reboot_recipe(identifier) for identifier in ('F06', 'V10'))
             additions.extend(freebsd_directory_reboot_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
