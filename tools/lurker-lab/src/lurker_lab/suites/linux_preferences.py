@@ -33,9 +33,10 @@ def linux_preferences_recipe(host, backend):
 class LinuxPreferences(DirectoryPreferences):
     filesystem = 'btrfs'
     storage_restored = staticmethod(storage_restored)
+    reboot_backing = False
 
-    def __init__(self, case, inputs, identity, state, owner):
-        super().__init__(case, inputs, identity, state, owner)
+    def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
+        super().__init__(case, inputs, identity, state, owner, after_reboot=after_reboot)
         self.filesystem = case.recipe['parameters'].get('filesystem', 'btrfs')
         try:
             self.sudo = str(root_path(Path(identity.sudo).resolve(strict=True)))
@@ -74,7 +75,8 @@ class LinuxPreferences(DirectoryPreferences):
                 self.program = administrator_plain_ufs2_source(formatter, driver_sha256)
             return
         driver = require_native_ntfs(case, identity, self.environment) if self.filesystem == 'ntfs' else self.filesystem
-        self.program = administrator_plain_btrfs_source(self.filesystem, native_filesystem=driver)
+        self.program = administrator_plain_btrfs_source(self.filesystem, native_filesystem=driver,
+                                                         allow_reboot=self.reboot_backing)
 
     def mount_identity(self):
         descriptor = open_mount_directory(str(self.point))

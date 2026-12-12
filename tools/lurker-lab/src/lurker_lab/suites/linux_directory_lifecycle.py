@@ -50,8 +50,8 @@ def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs', *, ident
 
 
 class LinuxDirectoryLifecycle(LinuxPreferences):
-    def __init__(self, case, inputs, identity, state, owner):
-        super().__init__(case, inputs, identity, state, owner)
+    def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
+        super().__init__(case, inputs, identity, state, owner, after_reboot=after_reboot)
         try:
             self.unrelated = unrelated_account()
         except (OSError, KeyError, ValueError) as error:

@@ -79,11 +79,8 @@ def start_vault(case, identity, frontend, fixture, payloads):
     return {'sequence': fixture.sequence, 'source': source, 'credential_sha256': hashlib.sha256(credential).hexdigest()}
 
 
-def linux_reboot_case(case, context):
-    inputs, identity, state, owner = (context[name] for name in ('inputs', 'identity', 'state', 'lock'))
-    backend = case.recipe['parameters']['profile']['backend']
-    if identity.system != 'Linux' or case.recipe != linux_reboot_recipe(identity.host_id, backend=backend):
-        raise ValueError('Linux reboot requires its frozen native case')
+def begin_linux_reboot_case(case, context):
+    inputs, identity = context['inputs'], context['identity']
     if not context['reboot_guest']:
         case.block('setup', {'capability': 'disposable-reboot-guest', 'policy': 'site-reboot-guest-unassigned'})
     after_reboot = 'reboot_result' in context
@@ -98,6 +95,15 @@ def linux_reboot_case(case, context):
             case.block('setup', {'capability': 'native-linux-normal-shutdown'})
         route = 'systemd' if Path('/run/systemd/system').is_dir() and os.access('/usr/bin/systemctl', os.X_OK) else 'shutdown'
         case.add_evidence('linux-shutdown-route', {'route': route, 'kernel': identity.release, 'boot': identity.boot})
+    return after_reboot
+
+
+def linux_reboot_case(case, context):
+    inputs, identity, state, owner = (context[name] for name in ('inputs', 'identity', 'state', 'lock'))
+    backend = case.recipe['parameters']['profile']['backend']
+    if identity.system != 'Linux' or case.recipe != linux_reboot_recipe(identity.host_id, backend=backend):
+        raise ValueError('Linux reboot requires its frozen native case')
+    after_reboot = begin_linux_reboot_case(case, context)
     environment = private_environment(case, inputs, after_reboot=after_reboot)
     frontend = CliStorageFrontend(case, inputs, identity, state, environment, owner=owner, after_reboot=after_reboot)
     payloads = case.work / 'storage-inputs' if after_reboot else prepare_storage_case_inputs(case, context['archive'])

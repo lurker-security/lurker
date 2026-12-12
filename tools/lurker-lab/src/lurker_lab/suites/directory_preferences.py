@@ -197,11 +197,14 @@ class DirectoryPreferences:
     probe = None
     reopen = False
 
-    def __init__(self, case, inputs, identity, state, owner):
+    def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
         self.case, self.inputs, self.identity = case, inputs, identity
         self.backend = case.recipe['parameters']['backend']
-        self.cli = installed_candidate(case, state)
-        self.environment = private_environment(case, inputs)
+        self.cli = installed_candidate(case, state, after_reboot=after_reboot)
+        self.environment = private_environment(case, inputs, after_reboot=after_reboot)
+        self.private_trees = ('payload', 'home', 'tmp')
+        if after_reboot:
+            self.private_trees += ('reboot-home', 'reboot-tmp')
         self.owner = owner
         self.transaction = hashlib.sha256((owner['token'] + case.planned['key']).encode()).hexdigest()[:32]
         self.point = case.work / 'payload/mount'
@@ -446,26 +449,39 @@ class DirectoryPreferences:
             case.add_evidence('preferences-cleanup-error', {'problem': str(error)})
             return retired, stable
 
+    def prepare_backing(self):
+        case = self.case
+        case.cleanup = 'unknown'
+        try:
+            self.backing = self.backing_action('prepare', 'preferences-prepare-backing')
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            case.add_evidence('preferences-prepare-error', {'problem': str(error)})
+            case.check(f'plain-{self.filesystem}-backing', False)
+        if self.backing['status'] == 'blocked':
+            case.cleanup = 'not-needed'
+            if (case.recipe['fixture'] == 'assigned-gpt-partition'
+                    and self.backing.get('capability') == 'verified-idle-dragonfly-gpt-partition'):
+                case.block('device', self.backing)
+            case.block('setup', {'capability': 'case-storage-capacity', **self.backing})
+        case.check(f'plain-{self.filesystem}-backing', self.backing['status'] == 'ready')
+
+    def finish_cleanup(self, before):
+        case = self.case
+        retired, stable = self.cleanup(before)
+        clean = retired and stable and cleanup_private_trees(case, self.private_trees)['clean'] is True
+        case.cleanup = 'clean' if clean else 'retained'
+        if not clean:
+            case.retained.append({'kind': f'{self.identity.host_id}-preferences-backing', 'transaction': self.transaction, 'reason': 'protocol'})
+        return retired, stable
+
     def run(self):
         case = self.case
         _, before = capture_storage(case, self.inputs, self.identity, self.environment, 'preferences-storage-before')
         if before.get('valid') is not True:
             case.block('setup', {'capability': 'native-storage-inventory'})
         case.check('native-inventory-readable', True)
-        case.cleanup = 'unknown'
         try:
-            try:
-                self.backing = self.backing_action('prepare', 'preferences-prepare-backing')
-            except (OSError, ValueError, TypeError, KeyError) as error:
-                case.add_evidence('preferences-prepare-error', {'problem': str(error)})
-                case.check(f'plain-{self.filesystem}-backing', False)
-            if self.backing['status'] == 'blocked':
-                case.cleanup = 'not-needed'
-                if (case.recipe['fixture'] == 'assigned-gpt-partition'
-                        and self.backing.get('capability') == 'verified-idle-dragonfly-gpt-partition'):
-                    case.block('device', self.backing)
-                case.block('setup', {'capability': 'case-storage-capacity', **self.backing})
-            case.check(f'plain-{self.filesystem}-backing', self.backing['status'] == 'ready')
+            self.prepare_backing()
             if case.recipe['id'] == 'R07':
                 self.exercise_credentials()
             elif case.recipe['id'] == 'V07':
@@ -487,11 +503,7 @@ class DirectoryPreferences:
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'))
         finally:
             if case.cleanup != 'not-needed':
-                retired, stable = self.cleanup(before)
-                clean = retired and stable and cleanup_private_trees(case)['clean'] is True
-                case.cleanup = 'clean' if clean else 'retained'
-                if not clean:
-                    case.retained.append({'kind': f'{self.identity.host_id}-preferences-backing', 'transaction': self.transaction, 'reason': 'protocol'})
+                retired, stable = self.finish_cleanup(before)
         case.check(f'plain-{self.filesystem}-retired', retired)
         case.check('native-inventory-restored', stable)
         case.check('cleanup-complete', case.cleanup == 'clean')

@@ -45,7 +45,7 @@ def observe_tree(path):
 
 def cleanup_private_trees(case, names=('payload', 'home', 'tmp')):
     """Only direct, predefined children of the case work directory are eligible."""
-    if not names or len(set(names)) != len(names) or set(names) - {'payload', 'home', 'tmp'}:
+    if not names or len(set(names)) != len(names) or set(names) - {'payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp'}:
         raise ValueError('private cleanup requires predefined case directories')
     if case.retained:
         return {'clean': False, 'problem': 'retained-process-ownership', 'trees': {}}
