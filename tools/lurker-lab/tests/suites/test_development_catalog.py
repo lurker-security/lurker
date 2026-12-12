@@ -47,6 +47,10 @@ class DevelopmentCatalogTests(unittest.TestCase):
                               "btrfs-feature-observations-recorded"])
             if '/device/' in row['key']:
                 recipe = catalog['recipes'][row['recipe_sha256']]
+                file_case = row['key'].replace('/device/', '/file/')
+                self.assertIn(file_case, {case['key'] for case in cases})
+                self.assertIn(file_case, row['requires'])
+                self.assertEqual(recipe['requires'], row['requires'])
                 self.assertIs(recipe['parameters']['profile']['physical_device_credit'], False)
                 self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.btrfs'})
                 self.assertIn('namespace-move-file-between-parents', row['assertions'])

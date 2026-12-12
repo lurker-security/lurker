@@ -88,10 +88,11 @@ def luks_device_recipe(host, filesystem, *, backend='luks'):
         parameters['private_diagnostics'] = {'create': {
             'invalid-private-creator-library-manifest': 'Invalid private creator library manifest; reinstall the complete Lurker package.',
         }}
+    file_case = f'{host}/V01/{backend}/{filesystem}/inner/file/mixed/cli/passphrase/aes/default'
     return {
         'schema': 1, 'key': f'{host}/V01/{backend}/{filesystem}/inner/device/mixed/cli/passphrase/aes/default',
         'id': 'V01', 'host': host, 'suite': 'storage', 'operation': OPERATION, 'artifact_kind': 'installed',
-        'timeout_seconds': 7200, 'requires': [key_for(host, 'B05')], 'fixture': 'owned-loop',
+        'timeout_seconds': 7200, 'requires': [key_for(host, 'B05'), file_case], 'fixture': 'owned-loop',
         'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-device',
         'parameters': parameters, 'assertions': steps,
     }
