@@ -31,6 +31,8 @@ The lab installed the signed macFUSE 5.5.0 and FUSE-T 1.2.9 packages on the clea
 
 After a guest reboot, tool revision `03a2618a` ran Apply `20261212T000438Z-d74a7267` and Verify `20261212T000525Z-f47223ab`. Both reported ready, made zero changes, and retained the modified development checkout. Both found the graphical login. Neither Accessibility nor Screen Recording was approved for the selected suite Python. The desktop cases still require the applicable approval.
 
+Stock Verify `20261212T044901Z-eaac8578` and Apply `20261212T045020Z-9b1b0301` reported ready and made zero changes. The [Mac startup text probe](../TEST_SUITES/DESKTOP_WINDOW.md#native-macos-startup-text-acceptance) compiled with the stock Command Line Tools. The graphical session was available. Both approvals still showed as missing.
+
 ## Preserve an edited development checkout
 
 The following stock guest controls used a separate editable checkout or compared the existing checkout before and after the operation. Repeat Apply and Verify made zero changes. The receipts retained the dirty flag, the checkout commit, and the tree. The separate Git observations verified that the local branch and tracked edit stayed in place. Use the first Apply records above for bootstrap evidence.
