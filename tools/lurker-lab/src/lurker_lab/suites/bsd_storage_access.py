@@ -148,7 +148,8 @@ def administrator_bsd_access_source(system, *, directory=False, mount_leaf='moun
         raise ValueError('BSD access requires its fixed plaintext directory name')
     if trusted_parent and (system != 'FreeBSD' or not directory or mount_leaf != 'mount'):
         raise ValueError('administrator-owned directory access requires the assigned FreeBSD guardian fixture')
-    if allow_confirmed_reboot and (system not in {'NetBSD', 'DragonFly'} or not directory or mount_leaf != 'mount'):
+    if allow_confirmed_reboot and (system not in {'NetBSD', 'DragonFly', 'FreeBSD'} or not directory
+                                   or mount_leaf != 'mount' or trusted_parent):
         raise ValueError('Reboot access requires an assigned BSD directory fixture')
     if system == 'Darwin':
         authority = (macos_guard.trusted_path, macos_guard.boot_fields, macos_guard.guard_owner)
@@ -156,7 +157,7 @@ def administrator_bsd_access_source(system, *, directory=False, mount_leaf='moun
         guards = native_guards(system)
         boot = (guards.boot_fields, guards.boot_matches) if system in {'FreeBSD', 'DragonFly'} else (guards.boot_identity,)
         if allow_confirmed_reboot:
-            boot += (guards.confirmed_pkg_handoff if system == 'DragonFly' else confirmed_bsd_handoff,)
+            boot += (guards.confirmed_pkg_handoff if system in {'FreeBSD', 'DragonFly'} else confirmed_bsd_handoff,)
         authority = (guards.root_path, *boot, guards.guard_owner)
     probe = probe_bsd_directory_access if directory else probe_bsd_access
     arguments = f'load_json(raw), mount_leaf={mount_leaf!r}' if directory else 'load_json(raw)'

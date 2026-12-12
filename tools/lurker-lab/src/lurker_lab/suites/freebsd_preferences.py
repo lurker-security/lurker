@@ -73,10 +73,11 @@ def registered_mount_matches(identity, mount):
 
 class FreeBSDPreferences(DirectoryPreferences):
     filesystem = 'ufs2'
+    reboot_backing = False
     storage_restored = staticmethod(storage_restored)
 
-    def __init__(self, case, inputs, identity, state, owner):
-        super().__init__(case, inputs, identity, state, owner)
+    def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
+        super().__init__(case, inputs, identity, state, owner, after_reboot=after_reboot)
         self.filesystem = case.recipe['parameters'].get('filesystem', 'ufs2')
         if self.cli != '/usr/local/bin/lurker':
             raise ValueError('FreeBSD preferences require the native installed CLI')
@@ -101,8 +102,8 @@ class FreeBSDPreferences(DirectoryPreferences):
                     administrator_file(name)
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': f'freebsd.{self.filesystem}-preferences-tools', 'problem': str(error)})
-        self.program = administrator_plain_ufs2_source(self.filesystem)
-        self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
+        self.program = administrator_plain_ufs2_source(self.filesystem, allow_reboot=self.reboot_backing)
+        self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment, after_reboot=after_reboot)
         self.installed = state['installed']
 
     def exercise_create_profile(self, secret):
