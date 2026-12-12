@@ -29,7 +29,7 @@ class OpenBSDCryptoReleaseTests(unittest.TestCase):
         self.assertEqual(result, {'kernel_vnodes': 0, 'kernel_softraid': 0, 'process_references': 0,
                                   'vnode_units_examined': ['vnd0', 'vnd1'], 'observed_processes': 29})
         self.processes.assert_called_once_with(['/private/source', '/private/mnt', '/private/source/image'],
-                                                self.query, 'OpenBSD')
+                                               self.query, 'OpenBSD', product_wide=False)
 
     def test_live_mount_disk_original_vnode_or_aliased_backing_blocks_retirement(self):
         for command, row, message in (
@@ -66,7 +66,7 @@ class OpenBSDCryptoReleaseTests(unittest.TestCase):
         self.rows[command] = header
         self.assertEqual(openbsd_crypto_released(self.claim, chain, self.query)['process_references'], 0)
         self.processes.assert_called_once_with(['/private/source', '/private/mnt', '/private/source/image'],
-                                                self.query, 'OpenBSD')
+                                               self.query, 'OpenBSD', product_wide=False)
         self.rows[command] += 'root ntfs-3g 37 9 / 45 brw-r----- rw sd1a /dev/sd1a\n'
         with self.assertRaisesRegex(ValueError, 'closed exchange device'):
             openbsd_crypto_released(self.claim, chain, self.query)
