@@ -302,7 +302,8 @@ def require_storage_format(luks_format, native_filesystem, allow_ufs):
         raise ValueError('native storage format is outside its frozen filesystem route')
 
 
-def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luks_format='luks2'):
+def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luks_format='luks2',
+                                 allow_confirmed_reboot=False):
     if native_filesystem not in (None, *TCRYPT_BLOCK_FILESYSTEMS, 'ufs1', 'ufs2'):
         raise ValueError("unknown native Linux storage filesystem")
     require_storage_format(luks_format, native_filesystem, allow_ufs)
@@ -341,7 +342,7 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('storage observation request exceeds its bound')
- print(json.dumps(observe_linux_storage(load_json(raw),allow_ufs={allow_ufs!r},native_filesystem={native_filesystem!r},luks_format={luks_format!r}),sort_keys=True,allow_nan=False))
+ print(json.dumps(observe_linux_storage(load_json(raw),allow_ufs={allow_ufs!r},native_filesystem={native_filesystem!r},luks_format={luks_format!r},allow_confirmed_reboot={allow_confirmed_reboot!r}),sort_keys=True,allow_nan=False))
 except BaseException as error:
  print(json.dumps({{'schema':1,'state':'refused','error_type':type(error).__name__,'error':'native storage observation refused'}},sort_keys=True))
  raise SystemExit(1)

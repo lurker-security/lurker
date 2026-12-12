@@ -25,6 +25,7 @@ FREEBSD_KEYFILE = 'installed-freebsd-keyfile-v1'
 FREEBSD_UFS1 = 'installed-freebsd-ufs1-v1'
 FREEBSD_MD_PROFILES = {f'installed-freebsd-{kind}-v1': kind for kind in FREEBSD_MD_FILESYSTEM_MOUNTS}
 LINUX_TCRYPT = 'installed-linux-tcrypt-v1'
+LINUX_REBOOT = 'installed-linux-reboot-readback-v1'
 LINUX_TCRYPT_UFS1 = 'installed-linux-tcrypt-ufs1-v1'
 LINUX_TCRYPT_UFS2 = 'installed-linux-tcrypt-ufs2-v1'
 LINUX_TCRYPT_BLOCK = {f'installed-linux-tcrypt-{kind}-v1': kind for kind in TCRYPT_BLOCK_FILESYSTEMS}
@@ -35,6 +36,7 @@ LINUX_UFS_PROFILES = {LINUX_TCRYPT_UFS1: 'ufs1', LINUX_TCRYPT_UFS2: 'ufs2', 'ins
 def storage_payload_profile(name):
     profiles = {
         'installed-linux-storage-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
+        LINUX_REBOOT: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'installed-linux-luks1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         LINUX_TCRYPT: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         LINUX_TCRYPT_UFS1: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ufs', False),

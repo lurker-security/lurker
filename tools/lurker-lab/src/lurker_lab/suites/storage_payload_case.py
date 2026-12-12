@@ -17,7 +17,7 @@ from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
-from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_HAMMER2, FREEBSD_KEYFILE, FREEBSD_UFS1, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
+from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_HAMMER2, FREEBSD_KEYFILE, FREEBSD_UFS1, LINUX_REBOOT, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
                                       NETBSD_FFS1, OPENBSD_CONFIGURED_CLOSE, OPENBSD_FFS1, stable_storage_chain)
 
 
@@ -58,6 +58,7 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
         raise ValueError('encrypted payload case cannot run before its frozen native assertion prefix')
     route=getattr(fixture,'filesystem_route',None)
     chain = fixture.state['current_chain']
+    owner = fixture.owner
     if isinstance(fixture, NetBSDStorageFixture):
         profile = 'installed-netbsd-sqlite-v1' if sqlite else 'installed-netbsd-storage-v1'
         if fixture.configured_close:
@@ -97,6 +98,9 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
     else:
         profile = 'installed-linux-sqlite-v1' if sqlite else 'installed-linux-storage-v1'
         native = {'loop': chain['loop']['loop']}
+        if case.recipe['id'] == 'V10' and phase == 'verify':
+            profile = LINUX_REBOOT
+            owner = fixture.owner | {'boot': fixture.identity.boot}
         format_name = fixture.claim.get('luks_format')
         if format_name == 'luks1':
             profile = 'installed-linux-luks1-v1'
@@ -107,7 +111,7 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
                 prefix = f'{format_name}-' if format_name in ('luks1', 'tcrypt') else ''
                 profile = 'installed-linux-' + prefix + route['type'] + '-v1'
             native['filesystem'] = route
-    request = {'schema': 1, 'lock': fixture.owner, 'image': fixture.claim['image'],
+    request = {'schema': 1, 'lock': owner, 'image': fixture.claim['image'],
                'expected_image': fixture.claim['source'], 'mountpoint': fixture.claim['mountpoint'],
                'expected_mount': chain['mount'], **native}
     manifest={'schema':1,'profile':profile,'transaction':fixture.transaction,'phase':phase,
