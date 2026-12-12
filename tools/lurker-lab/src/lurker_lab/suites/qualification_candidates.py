@@ -56,6 +56,7 @@ SELECTION_HOSTS = {
     "macos-storage": {"macos"},
     "macos-reopen": {"macos"},
     "macos-platform": {"macos"},
+    "macos-startup": {"macos"},
     "macos-directory": {"macos"},
     "macos-preferences": {"macos"},
     "linux-luks-metadata": LINUX,

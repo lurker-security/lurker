@@ -1165,6 +1165,15 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertIsInstance(required_capabilities(recipe), set)
                 self.assertIsInstance(required_tools(recipe), set)
 
+    def test_mac_startup_can_run_alone_with_a_saved_package(self):
+        from lurker_lab.suites.candidate_catalog import candidate_catalog
+
+        _, rows = candidate_catalog(['macos'], '1' * 64, self.registered, suites=['macos-startup'], cases=['S05'], reboot_hosts=set())
+        [row] = rows
+        self.assertTrue(row['key'].endswith('/macos-startup-text'))
+        self.assertEqual(row['requires'], [])
+        self.assertIn('startup-text-readable', row['assertions'])
+
     def test_uncovered_procedures_and_distinct_file_recipes_are_reported(self):
         catalog, rows = qualification_candidates("1" * 64, self.registered)
         keys = {row["key"] for row in rows}

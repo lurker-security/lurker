@@ -140,7 +140,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "openbsd-device-storage", "openbsd-reboot", "netbsd", "netbsd-wedge",
                       "netbsd-reboot", "dragonfly-abi", "dragonfly-platform", "dragonfly-device", "dragonfly-reboot",
-                      "macos-images", "macos-reopen", "macos-platform", "macos-storage",
+                      "macos-images", "macos-reopen", "macos-platform", "macos-storage", "macos-startup",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
                       "linux-veracrypt-metadata", "linux-userspace-veracrypt", "directory-metadata", "storage-options", "bsd-file-refusals",
                       "bsd-file-storage", "bsd-directory-storage", "bsd-veracrypt-metadata", "dragonfly-luks1-metadata",
@@ -165,6 +165,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "dragonfly-platform-pilot": "dragonfly-platform", "dragonfly-device-pilot": "dragonfly-device",
                   "dragonfly-reboot-pilot": "dragonfly-reboot",
                   "macos-reopen-pilot": "macos-reopen", "macos-platform-pilot": "macos-platform", "macos-storage-pilot": "macos-storage",
+                  "macos-startup-pilot": "macos-startup",
                   "macos-directory-pilot": "macos-directory", "macos-preferences-pilot": "macos-preferences",
                   "linux-preferences-pilot": "linux-preferences",
                   "linux-directory-pilot": "linux-directory",
@@ -252,7 +253,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("NetBSD development selection requires the NetBSD host")
     if suite in {'dragonfly-platform', 'dragonfly-device', 'dragonfly-reboot'} and set(hosts) != {'dragonflybsd'}:
         raise ValueError('DragonFly platform development requires the DragonFly BSD host')
-    if suite in {"macos-images", "macos-reopen", "macos-platform", "macos-storage", "macos-directory", "macos-preferences"} and set(hosts) != {"macos"}:
+    if (suite in {"macos-images", "macos-reopen", "macos-platform", "macos-storage",
+                  "macos-directory", "macos-preferences", "macos-startup"} and set(hosts) != {"macos"}):
         raise ValueError("Mac development selection requires the macOS host")
     if suite == "dragonfly-abi":
         if list(hosts) != ["dragonflybsd"]:
@@ -587,9 +589,11 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host in X11_STORAGE_HOSTS:
                 additions.append(desktop_storage_recipe(host))
             if host == 'macos':
-                additions.extend((macos_desktop_mismatch_recipe(), macos_desktop_recipe(host, startup_text=True)))
+                additions.append(macos_desktop_mismatch_recipe())
             else:
                 additions.append(desktop_mismatch_recipe(host))
+        if suite == "macos-startup":
+            additions.append(macos_desktop_recipe(host, startup_text=True))
         if suite in {"file", "implemented"}:
             additions.extend(factory(host) for factory in (
                 age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe,
