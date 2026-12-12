@@ -26,6 +26,7 @@ from .collection import collection_lock, ingest
 from .commands import utc_now, utc_text
 from .evidence_transfer import unpack_bundle
 from .frozen import verify_archive
+from .full_report import publish_full_report
 from .inputs_transfer import pack_inputs
 from .planner import prepare_pilot, prepare_qualification
 from .publication import publish_snapshot
@@ -299,6 +300,8 @@ def collect_round(root, site, *, wait):
         candidate = publish_candidates(root, result["revision"])
         if candidate is not None:
             print("qualification_candidates=" + str(candidate), flush=True)
+        page = publish_full_report([site.output_root])
+        print("full_report=" + str(page), flush=True)
         return result
 
 

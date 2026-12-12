@@ -13,6 +13,7 @@ from .development_catalog import DEVELOPMENT_SUITES
 from .coordinator import collect_round, run_pilot, run_qualification
 from .freebsd_shutdown import resume_shutdown, run_shutdown
 from .freebsd_shutdown_payload import SHUTDOWN_CASES
+from .full_report import publish_full_report
 from .macos_recovery import recover_macos
 from .publication import replay_snapshot
 from .reader_seeds import prepare_reader_seeds
@@ -38,6 +39,12 @@ def main(argv=None, default_repo=None):
     report.add_argument("--output-root", type=Path, required=True)
     report.add_argument("--revision", type=int)
     report.add_argument("--host")
+    full = commands.add_parser("full-report", help="render every host and case offline, including untested cases")
+    full.add_argument("--output-root", type=Path, action="append", default=[],
+                      help="site output directory containing pilots and rounds (repeatable)")
+    full.add_argument("--round", action="append", default=[], help="include only these round IDs (repeatable)")
+    full.add_argument("--destination", type=Path,
+                      help="private report directory, required for an empty, combined or filtered report")
     candidates = commands.add_parser("candidates", help="read native candidate packages from a verified round")
     candidates.add_argument("--round", required=True)
     candidates.add_argument("--output-root", type=Path, required=True)
@@ -74,6 +81,10 @@ def main(argv=None, default_repo=None):
     recover.add_argument("--host", choices=("macos",), required=True)
     args = parser.parse_args(argv)
     try:
+        if args.action == "full-report":
+            path = publish_full_report(args.output_root, args.destination, [round_id(r) for r in args.round])
+            print("full_report=" + str(path))
+            return 0
         if args.action == "candidates":
             from .publication import revisions
             directory = args.output_root / round_id(args.round)

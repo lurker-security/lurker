@@ -169,6 +169,8 @@ class ConsoleCollectionControls(unittest.TestCase):
             self.assertEqual(main(control.pilot), 2)
             first = read_json(root / 'reports/1/results.json')
             self.assertEqual(first['counts'], {'PASS': 10, 'MISSING': 1, 'FAIL': 0, 'BLOCKED': 0, 'INVALID': 0, 'planned': 11})
+            full = control.site.output_root / 'full-report/index.html'
+            self.assertEqual(full.read_bytes().count(b'data-outcome="MISSING"'), 1)
             self.assertEqual(first['verdict'], 'INCOMPLETE')
             self.assertEqual({row['host'] for row in first['hosts']}, set(identities))
             self.assertTrue(all((root / 'reports/1/hosts' / host / 'index.html').is_file() for host in identities))
@@ -180,6 +182,13 @@ class ConsoleCollectionControls(unittest.TestCase):
             self.assertEqual(main(collect), 0)
             second = read_json(root / 'reports/2/results.json')
             self.assertEqual(second['counts'], first['counts'] | {'PASS': 11, 'MISSING': 0})
+            refreshed = full.read_bytes()
+            self.assertEqual(refreshed.count(b'data-outcome="PASS"'), 11)
+            self.assertNotIn(b'data-outcome="MISSING"', refreshed)
+            self.assertIn(b'data-outcome="NOT RUN"', refreshed)
+            with patch.object(subprocess, 'Popen', side_effect=AssertionError('offline report launched a process')):
+                self.assertEqual(main(['full-report', '--output-root', str(control.site.output_root)]), 0)
+            self.assertEqual(full.read_bytes(), refreshed)
             self.assertEqual(second['verdict'], 'PASS')
             self.assertEqual({path: path.read_bytes() for path in original}, original)
             self.assertEqual(control.launches, Counter({host: 1 for host in identities}))
