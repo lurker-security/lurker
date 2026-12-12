@@ -135,6 +135,12 @@ In stock Gentoo round `pilot-20261212T022348Z-f741e2c6`, LUKS1 passed and the su
 
 Stock Debian pilot `pilot-20261212T023138Z-68786f1a` passed the CryFS, Cryptomator, and gocryptfs reboot cases in one round with suite `5c025fb5`. Each case remounted its original Btrfs backing, opened its original vault, and matched all five hashes after reboot. The worker installed the existing DEB once, ran zero Lurker builds, restored package absence, and released the lock. Offline replay reproduced the report.
 
+Stock Gentoo pilot `pilot-20261212T023738Z-aa5d8c19` used suite `2520c9e6` and the same saved package. LUKS1 and VeraCrypt passed after separate normal reboots. The worker installed the package once, ran zero Lurker builds, restored the initial package state, and released the lock. Offline replay reproduced the report. All three file-vault V10 cases now have native passes on each Linux host.
+
+Stock Ubuntu `pilot-20261212T023718Z-a3e71a8d`, openSUSE `pilot-20261212T023909Z-5964b7a7`, and Arch Linux `pilot-20261212T023911Z-685e5894` passed all three directory-vault cases with suite `2520c9e6`. Each round used one saved package and zero Lurker builds. Each worker removed its fixtures, restored the initial package state, and released the lock. Offline replay reproduced all three reports.
+
+Stock Fedora pilot `pilot-20261212T023911Z-5dd8ed13` stopped during CryFS readback because the test runner compared the old and new device numbers of its working filesystem. The inode, owner, and mode of the original directory were the same. The old plaintext mount was gone. The suite retained the backing and blocked the remaining two cases. The lab verified and removed the original backing, restored the package, and released the lock. Offline replay reproduced the original failed report. Suite `97957ed6` matches the filesystem identity and inode across reboot.
+
 Stock Debian pilot `pilot-20261211T193022Z-886ec302` used the same DEB with suite `32dfbbbb` and zero builds. It passed 52 cases. Nine cases blocked because the assigned host lacked writable UFS1. Three cases failed. Cryptomator R03 could not open SQLite after the worker crash. Two VeraCrypt device cases stopped during create with an invalid private creator library manifest. The worker restored package absence and released the host lock.
 
 The following pilots passed B01–B06, S01, and E01. Use each round's package and cleanup records for the full evidence.
