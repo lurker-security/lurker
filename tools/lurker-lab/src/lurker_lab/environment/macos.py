@@ -8,14 +8,16 @@ from . import xcode_bootstrap
 from .probes import capability
 
 
-ACCESSIBILITY_PREFLIGHT = '''\
+DESKTOP_APPROVAL_PREFLIGHT = '''\
 import ctypes as ct
 
-framework = ct.CDLL('/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices')
-trusted = framework.AXIsProcessTrusted
-trusted.argtypes = []
-trusted.restype = ct.c_bool
-print(int(trusted()))
+accessibility = ct.CDLL('/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices')
+graphics = ct.CDLL('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
+checks = (accessibility.AXIsProcessTrusted, graphics.CGPreflightScreenCaptureAccess)
+for check in checks:
+    check.argtypes = []
+    check.restype = ct.c_bool
+print(*(int(check()) for check in checks))
 '''
 
 
@@ -50,16 +52,18 @@ def capabilities(identity, python=None):
     status, console = observed_command(["/usr/bin/stat", "-f", "%u", "/dev/console"])
     domain, unused = observed_command(["/bin/launchctl", "print", "gui/" + str(identity.uid)])
     ready = status == 0 and console == str(identity.uid) and domain == 0
-    approval = None
+    accessibility = screen_recording = None
     if ready and python:
         try:
-            exit_status, result = observed_command([python, '-I', '-S', '-B', '-c', ACCESSIBILITY_PREFLIGHT])
-            if exit_status == 0 and result in {'0', '1'}:
-                approval = result == '1'
+            exit_status, result = observed_command([python, '-I', '-S', '-B', '-c', DESKTOP_APPROVAL_PREFLIGHT])
+            approvals = result.split()
+            if exit_status == 0 and len(approvals) == 2 and all(value in {'0', '1'} for value in approvals):
+                accessibility, screen_recording = (value == '1' for value in approvals)
         except (OSError, subprocess.TimeoutExpired):
             pass
     records.append(capability("desktop.login-session", {"uid": identity.uid, "graphical_domain": True},
                               {"console_uid": console, "graphical_domain_exit": domain,
-                               "approval_python": python, "accessibility_approved": approval}, ready,
+                               "approval_python": python, "accessibility_approved": accessibility,
+                               "screen_recording_approved": screen_recording}, ready,
                               "Log in to the assigned graphical account on the console."))
     return records

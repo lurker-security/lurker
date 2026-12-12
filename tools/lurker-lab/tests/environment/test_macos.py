@@ -28,7 +28,7 @@ class MacOSProbeTests(unittest.TestCase):
 
     def test_setup_reports_approval_for_the_suite_python_without_blocking_other_work(self):
         python = '/opt/homebrew/bin/python3'
-        with (patch('lurker_lab.environment.macos.observed_command', side_effect=[(0, '501'), (0, ''), (0, '0')]) as run,
+        with (patch('lurker_lab.environment.macos.observed_command', side_effect=[(0, '501'), (0, ''), (0, '0 1')]) as run,
               patch('lurker_lab.environment.xcode_bootstrap.inspect_local', return_value={'ready': 'yes'}),
               patch('lurker_lab.environment.macos.administrator_file', return_value=True)):
             records = {item['id']: item for item in capabilities(SimpleNamespace(uid=501), python)}
@@ -36,9 +36,12 @@ class MacOSProbeTests(unittest.TestCase):
         self.assertEqual(session['status'], 'ready')
         self.assertEqual(session['observed']['approval_python'], python)
         self.assertIs(session['observed']['accessibility_approved'], False)
+        self.assertIs(session['observed']['screen_recording_approved'], True)
         args = run.call_args_list[-1].args[0]
         self.assertEqual(args[:-1], [python, '-I', '-S', '-B', '-c'])
         self.assertIn('AXIsProcessTrusted', args[-1])
+        self.assertIn('CGPreflightScreenCaptureAccess', args[-1])
+        self.assertNotIn('CGRequestScreenCaptureAccess', args[-1])
 
 
 if __name__ == "__main__":
