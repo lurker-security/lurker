@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.macos_directory_storage import MacDirectoryStorage
 from lurker_lab.suites.macos_preferences import (OPERATION, PHASES, MacPreferencesLifecycle,
                                                 containing_mount, preferences_expected, run_phase)
 from lurker_lab.suites.operations import supported_operations
@@ -12,7 +13,7 @@ from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
 class MacPreferencesTests(unittest.TestCase):
-    def retained_fence(self):
+    def retained_fence(self, lifecycle_type=MacPreferencesLifecycle):
         work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         vault, point = work / 'vault', work / 'mount'
         vault.mkdir(mode=0o700)
@@ -20,7 +21,7 @@ class MacPreferencesTests(unittest.TestCase):
         point.chmod(0)
         self.addCleanup(point.chmod, 0o700)
         source, target = vault.stat(), point.stat()
-        lifecycle = object.__new__(MacPreferencesLifecycle)
+        lifecycle = object.__new__(lifecycle_type)
         lifecycle.case = Mock(status='FAIL', retained=[], work=work)
         lifecycle.source, lifecycle.mountpoint = vault, str(point)
         lifecycle.source_identity = (source.st_dev, source.st_ino)
@@ -59,6 +60,35 @@ class MacPreferencesTests(unittest.TestCase):
             self.assertFalse(lifecycle.cleanup()['clean'])
         lifecycle.case.cleanup_operation.assert_not_called()
         cleanup.assert_not_called()
+
+    def test_directory_storage_restores_the_failed_fence_before_retiring_its_backing(self):
+        lifecycle, point, record = self.retained_fence(MacDirectoryStorage)
+        del lifecycle.closed
+        lifecycle.filesystem = 'apfs'
+        lifecycle.backing_mounts = ['/dev/disk5s1 on /private/backing (apfs, local)']
+        lifecycle.mounts = Mock(return_value='\n'.join(lifecycle.backing_mounts))
+        lifecycle.image = Mock(original={'mounted': True})
+        lifecycle.image.observe.return_value = lifecycle.image.original
+        actions = []
+
+        def unmount(*args, **kwargs):
+            actions.append('restore-fence')
+            point.chmod(0o700)
+            return {'status': 'completed', 'exit': 1}
+
+        def retire(*args, **kwargs):
+            actions.append('retire-backing')
+            return True
+
+        lifecycle.case.cleanup_operation.side_effect = unmount
+        lifecycle.retire = Mock(side_effect=retire)
+        with (patch('lurker_lab.suites.directory_preferences.case_sessions', side_effect=[[record], []]),
+              patch('lurker_lab.suites.macos_directory_storage.cleanup_private_trees',
+                    side_effect=lambda _: {'clean': point.stat().st_mode & 0o777 == 0o700})):
+            self.assertEqual(lifecycle.cleanup(), {'clean': True})
+        self.assertEqual(actions, ['restore-fence', 'retire-backing'])
+        lifecycle.image.observe.assert_called_once_with('preferences-fence-released-backing', cleanup=True)
+        self.assertEqual(lifecycle.case.status, 'FAIL')
 
     def test_profile_cases_require_fs_kit_for_cryfs_authentication(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite='directory-metadata')

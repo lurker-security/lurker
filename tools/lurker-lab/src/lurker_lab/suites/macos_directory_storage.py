@@ -94,10 +94,13 @@ class MacDirectoryStorage(MacPreferencesLifecycle):
         self.image.observe(label + '-backing', cleanup=cleanup)
         return super().observe(label, cleanup=cleanup)
 
-    def plaintext_closed(self, label):
-        table = self.mounts(label + '-mount-table')
+    def plaintext_closed(self, label, *, cleanup=False):
+        table = self.mounts(label + '-mount-table', cleanup=cleanup)
         return (mount_record(table, self.mountpoint) is None and sorted(table.splitlines()) == self.backing_mounts
-                and self.image.observe(label + '-backing') == self.image.original)
+                and self.image.observe(label + '-backing', cleanup=cleanup) == self.image.original)
+
+    def closed(self, label, *, cleanup=False):
+        return self.plaintext_closed(label, cleanup=cleanup)
 
     def retire(self, label, *, cleanup=False):
         table = self.mounts(label + '-mounts-before', cleanup=cleanup)
@@ -117,6 +120,9 @@ class MacDirectoryStorage(MacPreferencesLifecycle):
                     if self.volume is None or self.observe(label + '-owned-mount', cleanup=True) != self.volume:
                         return {'clean': False, 'problem': 'plaintext FSKit ownership unresolved'}
                     self.native(label + '-close-vault', self.close_arguments(), cleanup=True)
+                if (self.case.status == 'FAIL' and self.backend == 'cryptomator' and self.source_identity is not None
+                        and not self.restore_detached_fence()):
+                    return {'clean': False, 'problem': 'directory storage fence restoration is unresolved'}
                 if not self.retire(label + '-backing', cleanup=True):
                     return {'clean': False, 'problem': 'plain native backing release unresolved'}
             return cleanup_private_trees(self.case)
