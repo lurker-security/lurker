@@ -24,8 +24,8 @@ from .openbsd_raid1c_observer import administrator_raid1c_observer_source
 from .openbsd_raid1c_recipe import (MIRROR_DUPLICATES, STORAGE_PHASES, SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe,
                                      openbsd_raid1c_duplicate_recipe, openbsd_raid1c_input_refusal_recipe,
                                      openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
-                                     openbsd_raid1c_passphrase_recipe, openbsd_raid1c_storage_recipe,
-                                     openbsd_raid1c_survivor_recipe)
+                                     openbsd_raid1c_passphrase_recipe, openbsd_raid1c_reboot_recipe,
+                                     openbsd_raid1c_storage_recipe, openbsd_raid1c_survivor_recipe)
 from .openbsd_softraid_profile import read_softraid_file_profile
 from .payload_inputs import load_payload_inputs
 from .private_cleanup import cleanup_private_trees
@@ -38,10 +38,11 @@ PAYLOAD = b'Lurker OpenBSD RAID1C refusal proof.\n'
 
 
 class OpenBSDRaid1c:
-    def __init__(self, case, inputs, identity, package, owner, archive=None):
+    def __init__(self, case, inputs, identity, package, owner, archive=None, *, after_reboot=False):
         recipes = {'O01': openbsd_raid1c_lifecycle_recipe, 'O03': openbsd_raid1c_input_refusal_recipe,
                    'V04': openbsd_raid1c_passphrase_recipe, 'V05': openbsd_raid1c_duplicate_recipe,
-                   'V06': openbsd_raid1c_busy_recipe, 'V09': openbsd_raid1c_metadata_recipe}
+                   'V06': openbsd_raid1c_busy_recipe, 'V09': openbsd_raid1c_metadata_recipe,
+                   'V10': openbsd_raid1c_reboot_recipe}
         identifier = case.recipe['id']
         if identifier == 'V01':
             expected = openbsd_raid1c_storage_recipe(case.recipe['parameters']['filesystem'])
@@ -53,20 +54,27 @@ class OpenBSDRaid1c:
                 or case.retained or case.status != 'PASS' or identity.host_id != 'openbsd' or identity.system != 'OpenBSD'
                 or not 0 < os.getuid() == os.geteuid() == identity.uid
                 or identity.sudo != '/usr/local/bin/sudo' or not isinstance(owner, dict) or owner.get('uid') != identity.uid
-                or owner.get('host_id') != 'openbsd' or owner.get('machine') != identity.machine or owner.get('boot') != identity.boot):
+                or owner.get('host_id') != 'openbsd' or owner.get('machine') != identity.machine
+                or not owner.get('boot') or (identifier != 'V10' and owner['boot'] != identity.boot)
+                or (after_reboot and (identifier != 'V10' or owner['boot'] == identity.boot))):
             raise ValueError('RAID1C metadata requires its assigned recipe and host owner')
         self.case, self.inputs, self.identity, self.package, self.owner = case, inputs, identity, package, owner
         self.archive = archive
+        self.after_reboot = after_reboot
+        # A preceding V10 in this round may already have changed the boot under the original lock.
+        self.confirmed_handoff = owner['boot'] != identity.boot
         self.filesystem = expected['parameters'].get('filesystem', 'ufs2')
         if self.filesystem in OPENBSD_EXCHANGE_TOOLS:
             require_openbsd_exchange_tools(case, self.filesystem)
-        self.binary = installed_candidate(case, package)
+        self.binary = installed_candidate(case, package, after_reboot=after_reboot)
         try:
             self.sudo = [str(root_path(identity.sudo, single=True)), '-n', '--']
             self.python = administrator_python()
         except (OSError, ValueError):
+            if after_reboot:
+                case.check('original-reboot-resources-released', False)
             case.block('setup', {'capability': 'protected-os-python', 'problem': 'native-storage-authority-unavailable'})
-        self.environment = private_environment(case, inputs)
+        self.environment = private_environment(case, inputs, after_reboot=after_reboot)
         self.sources = case.work / 'payload' / 'mirror'
         self.image, self.peer, self.descriptor = (self.sources / name for name in ('image', 'peer', 'image.raid1c.json'))
         self.close_dispatched = False
@@ -120,7 +128,8 @@ class OpenBSDRaid1c:
         if not owned_native_session(self.original_sessions, self.sessions(label + '-sessions', cleanup=cleanup),
                                     source, str(self.target)):
             raise ValueError('Installed RAID1C session differs from the original fixture')
-        argv = [*self.sudo, self.python, '-I', '-S', '-B', '-c', administrator_raid1c_observer_source(self.filesystem)]
+        program = administrator_raid1c_observer_source(self.filesystem, allow_confirmed_reboot=self.confirmed_handoff)
+        argv = [*self.sudo, self.python, '-I', '-S', '-B', '-c', program]
         request = {'schema': 1, 'lock': self.owner, 'path': str(self.target), 'members': members}
         snapshot = self.native(label, argv, cleanup=cleanup, control_input=json_bytes(request))
         return load_json(snapshot)
@@ -151,8 +160,7 @@ class OpenBSDRaid1c:
                    and metadata == {'version': 1, 'volume_type': 'raid1c', 'array_uuid': uuid, 'member_paths': ['image', 'peer']}
                    and {item['volume_uuid'] for item in original_profiles.values()} == {uuid}
                    and {item['member_index'] for item in original_profiles.values()} == {0, 1})
-        self.members = {str(item['member_index']): {'path': str(self.sources / name), 'source': self.original[name]}
-                        for name, item in original_profiles.items()}
+        self.identify_members(original_profiles)
         case.check('created-native-resources-released', self.released('created'))
         case.add_evidence('raid1c-create-profiles', original_profiles)
         expected = case.recipe['parameters']['native_profile']
@@ -160,6 +168,10 @@ class OpenBSDRaid1c:
                                                for item in original_profiles.values())
                    and len({item['kdf_rounds'] for item in original_profiles.values()}) == 1)
         return original_profiles
+
+    def identify_members(self, profiles):
+        self.members = {str(item['member_index']): {'path': str(self.sources / name), 'source': self.original[name]}
+                        for name, item in profiles.items()}
 
     def close(self, label, assertion, released):
         self.close_dispatched = True
@@ -301,13 +313,16 @@ class OpenBSDRaid1c:
         if path != self.mountpoint:
             raise ValueError('RAID1C statfs requires the original mountpoint')
         self.mount_observations += 1
-        argv = [*self.sudo, self.python, '-I', '-S', '-B', '-c', administrator_mount_source()]
+        program = administrator_mount_source(allow_confirmed_reboot=self.confirmed_handoff)
+        argv = [*self.sudo, self.python, '-I', '-S', '-B', '-c', program]
+        prefix = 'reboot-' if self.after_reboot else ''
         request = {'schema': 1, 'lock': self.owner, 'path': path}
-        return load_json(self.native(f'raid1c-mount-statfs-{self.mount_observations}', argv,
+        return load_json(self.native(f'{prefix}raid1c-mount-statfs-{self.mount_observations}', argv,
                                      control_input=json_bytes(request)))
 
     def prepare_storage_mount_observation(self):
-        _, self.probe = case_mount_probe(self.case, self.inputs.tools['cc'], self.environment)
+        _, self.probe = case_mount_probe(self.case, self.inputs.tools['cc'], self.environment,
+                                         after_reboot=self.after_reboot)
         self.mountpoint, self.point = str(self.target), self.target
         self.admin = self.python
         self.mount_observations = 0
@@ -488,7 +503,10 @@ class OpenBSDRaid1c:
             return False
         self.target.rmdir()
         self.target.parent.rmdir()
-        return cleanup_private_trees(self.case)['clean']
+        names = ('payload', 'home', 'tmp')
+        if self.after_reboot:
+            names += ('reboot-home', 'reboot-tmp')
+        return cleanup_private_trees(self.case, names)['clean']
 
     def record_cleanup(self):
         case = self.case
@@ -502,7 +520,7 @@ class OpenBSDRaid1c:
             case.retained.append({'kind': 'openbsd-raid1c-fixture', 'operation': str(self.sources), 'reason': 'protocol'})
         return clean
 
-    def run(self):
+    def record_baseline(self):
         case = self.case
         _, self.baseline = capture_storage(case, self.inputs, self.identity, self.environment, 'storage-before')
         if self.baseline.get('valid') is not True and not case.retained:
@@ -510,12 +528,20 @@ class OpenBSDRaid1c:
         case.check('native-inventory-readable', self.baseline.get('valid') is True)
         self.original_sessions = self.sessions('sessions-before')
         case.check('session-baseline-readable', True)
-        parent = Path(tempfile.mkdtemp(prefix='lurker-' + case.recipe['id'].lower() + '-',
-                                      dir=Path('/tmp').resolve(strict=True)))
+
+    def prepare_mountpoint(self):
+        directory = '/var/tmp' if self.case.recipe['id'] == 'V10' else '/tmp'
+        parent = Path(tempfile.mkdtemp(prefix='lurker-' + self.case.recipe['id'].lower() + '-',
+                                       dir=Path(directory).resolve(strict=True)))
         self.target = parent / 'mnt'
         self.target.mkdir(mode=0o700)
         self.underlay = mount_root_metadata(self.target.lstat())
-        case.cleanup = 'unknown'
+        self.case.cleanup = 'unknown'
+
+    def run(self):
+        case = self.case
+        self.record_baseline()
+        self.prepare_mountpoint()
         try:
             self.exercise()
         except (OSError, ValueError, KeyError, TypeError) as error:

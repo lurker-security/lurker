@@ -19,6 +19,7 @@ from .freebsd_reboot_case import RebootCasePending
 from .linux_reboot_case import begin_storage_reboot_case
 from .mount_paths import mount_root_metadata
 from .openbsd_guard import administrator_python as openbsd_python
+from .openbsd_storage import reboot_inventory_matches as openbsd_inventory_matches
 from .payload_inputs import load_payload_inputs
 from .pkg_program import administrator_python
 from .storage_case_inputs import prepare_storage_case_inputs
@@ -44,9 +45,11 @@ def reboot_inventory_matches(system, before, after):
         return False
     if system == 'FreeBSD':
         return before['mounts'] == after['mounts'] and geom_providers(before) == geom_providers(after)
-    fields = {'OpenBSD': ('mounts', 'disks', 'vnodes', 'softraid'),
-              'DragonFly': ('mounts', 'disks', 'vnodes', 'mapper')}[system]
-    return all(before[name] == after[name] for name in fields)
+    if system == 'OpenBSD':
+        return openbsd_inventory_matches(before, after)
+    if system != 'DragonFly':
+        raise ValueError('Unexpected BSD reboot inventory')
+    return all(before[name] == after[name] for name in ('mounts', 'disks', 'vnodes', 'mapper'))
 
 
 def bsd_veracrypt_reboot_case(case, context):

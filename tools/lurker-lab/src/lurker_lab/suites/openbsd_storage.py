@@ -13,6 +13,11 @@ from .openbsd_guard import root_path
 from .pkg_inputs import administrator_file
 
 
+def reboot_inventory_matches(before, after):
+    return (before.get('valid') is True and after.get('valid') is True
+            and all(before[name] == after[name] for name in ('mounts', 'disks', 'vnodes', 'softraid')))
+
+
 def parse_disks(content):
     if not isinstance(content, str) or '\r' in content or '\0' in content:
         raise ValueError('OpenBSD disk inventory has ambiguous separators')
