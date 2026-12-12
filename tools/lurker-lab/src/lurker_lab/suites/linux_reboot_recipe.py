@@ -1,14 +1,15 @@
-"""Freeze the normal reboot case for the default Linux LUKS2/Btrfs vault."""
+"""Freeze normal reboot cases for Linux encrypted files with Btrfs."""
 
 from .catalog import assertion
 from .linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 
 
 OPERATION = 'linux-storage-reboot'
+BACKENDS = ('luks', 'luks1', 'veracrypt')
 
 
-def linux_reboot_recipe(host):
-    recipe = linux_btrfs_lifecycle_recipe(host, 'V10', backend='luks')
+def linux_reboot_recipe(host, *, backend='luks'):
+    recipe = linux_btrfs_lifecycle_recipe(host, 'V10', backend=backend)
     recipe.update(operation=OPERATION, timeout_seconds=2400)
     recipe['parameters'].update(namespace=False, credential_storage='private-case-file-across-reboot')
     steps = []

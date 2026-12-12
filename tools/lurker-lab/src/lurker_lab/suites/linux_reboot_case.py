@@ -70,7 +70,7 @@ def start_vault(case, identity, frontend, fixture, payloads):
     case.check('created-source-owned', source['uid'] == identity.uid and source['gid'] == os.getgid()
                and source['mode'] == 0o100600 and source['links'] == 1
                and source['bytes'] == case.recipe['parameters']['profile']['source_bytes'])
-    case.check('created-backend-match', storage_default_backend_matches(bound['profile']))
+    case.check('created-backend-match', storage_default_backend_matches(bound['profile'], luks_format=fixture.luks_format))
     for phase in ('write', 'append'):
         mounted_phase(fixture, frontend, payloads, phase, credential)
     ready = observe(fixture, 'reboot-ready', 'open-fixture-ready-for-reboot')
@@ -81,7 +81,8 @@ def start_vault(case, identity, frontend, fixture, payloads):
 
 def linux_reboot_case(case, context):
     inputs, identity, state, owner = (context[name] for name in ('inputs', 'identity', 'state', 'lock'))
-    if case.recipe != linux_reboot_recipe(identity.host_id) or identity.system != 'Linux':
+    backend = case.recipe['parameters']['profile']['backend']
+    if identity.system != 'Linux' or case.recipe != linux_reboot_recipe(identity.host_id, backend=backend):
         raise ValueError('Linux reboot requires its frozen native case')
     if not context['reboot_guest']:
         case.block('setup', {'capability': 'disposable-reboot-guest', 'policy': 'site-reboot-guest-unassigned'})

@@ -158,8 +158,8 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
         raise ValueError('installed storage format is outside its frozen fixture route')
     if configured_close and (kind != 'btrfs' or luks_format != 'luks2' or allow_metadata):
         raise ValueError('configured close requires the default native LUKS2 fixture')
-    if allow_reboot and (kind != 'btrfs' or luks_format != 'luks2' or configured_close or allow_metadata):
-        raise ValueError('reboot requires the default native LUKS2 fixture')
+    if allow_reboot and (kind != 'btrfs' or configured_close or allow_metadata):
+        raise ValueError('reboot requires an assigned native Btrfs fixture')
     format_field={'luks_format':luks_format} if luks_format != 'luks2' else {}
     close_field = {'configured_close': True} if configured_close else {}
     reboot_field = {'reboot': True} if allow_reboot else {}

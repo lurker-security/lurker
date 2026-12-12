@@ -1332,6 +1332,21 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['recipes'][row['recipe_sha256']], freebsd_reboot_recipe('F06'))
         self.assertEqual([dependency.split('/')[1] for dependency in row['requires']], ['B05'])
 
+    def test_linux_reboot_selects_the_three_native_file_formats(self):
+        from lurker_lab.suites.candidate_catalog import candidate_catalog
+        from lurker_lab.suites.execution_order import execution_order
+
+        catalog, rows = candidate_catalog(
+            ['debian'], '1' * 64, self.registered, suites=['linux-reboot'], cases=['V10'], reboot_hosts={'debian'})
+        ordered = execution_order(rows, catalog['recipes'])
+        self.assertEqual([row['key'].split('/')[2] for row in ordered], ['luks', 'luks1', 'veracrypt'])
+        for row in ordered:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe, storage_case_recipe('debian', 'V10', backend=row['key'].split('/')[2]))
+            steps = row['assertions']
+            self.assertLess(steps.index('open-fixture-ready-for-reboot'), steps.index('normal-reboot-confirmed'))
+            self.assertLess(steps.index('original-reboot-resources-released'), steps.index('open-verify-exit'))
+
     def test_luks1_development_selection_contains_distinct_lifecycle_and_refusal_cases(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-luks1')
         selected = {row['key']: row for row in rows if row['id'].startswith('V')}
