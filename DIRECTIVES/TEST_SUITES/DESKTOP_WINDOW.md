@@ -91,7 +91,7 @@ Record font readability as unverified.
 
 ### Native macOS startup text acceptance
 
-Use an approved graphical session on the assigned test Mac. Check Screen Recording approval before requesting an image. Select the initial Lurker window by its verified process and WindowServer number. Use the ScreenCaptureKit filter for that single window. Take the frame before the worker enters any private input. Record the window size, capture size, and display scale.
+Use an approved graphical session on the assigned test Mac. The setup receipt records Accessibility and Screen Recording approval for the selected suite Python. It uses native preflight checks without opening a permission prompt. Check Screen Recording again before requesting an image. Select the initial Lurker window by its verified process and WindowServer number. Use the ScreenCaptureKit filter for that single window. Take the frame before the worker enters any private input. Record the window size, capture size, and display scale.
 
 Review the two startup lines on that Mac. Freeze a reference for their shapes and contrast at the recorded size and scale. Confirm that the same installed release produces matching results on subsequent runs. Use only the two fixed regions in the test. Keep application and window identity, ordinary close, and storage cleanup as separate required observations. Full S05 requires the native text result.
 
