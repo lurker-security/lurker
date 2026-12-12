@@ -1,4 +1,5 @@
 import CoreGraphics
+import CryptoKit
 import Darwin
 import Foundation
 import ScreenCaptureKit
@@ -62,10 +63,11 @@ struct WindowCapture {
         }
         let pixels = try rgbFrame(frame)
         try pixels.write(to: URL(fileURLWithPath: destination), options: .withoutOverwriting)
+        let frameDigest = SHA256.hash(data: pixels).map { String(format: "%02x", $0) }.joined()
         let receipt: [String: Any] = [
             "schema": 1, "pid": pid, "window": windowID,
             "points_width": Int(points.width.rounded()), "points_height": Int(points.height.rounded()),
-            "width": frame.width, "height": frame.height, "scale": scale,
+            "width": frame.width, "height": frame.height, "scale": scale, "sha256": frameDigest,
         ]
         let result = try JSONSerialization.data(withJSONObject: receipt, options: [.sortedKeys])
         FileHandle.standardOutput.write(result)
