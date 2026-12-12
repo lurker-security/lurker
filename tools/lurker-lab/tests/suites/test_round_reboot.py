@@ -35,6 +35,22 @@ class RoundRebootTests(unittest.TestCase):
         atomic_json(self.local / 'boot-intent.json', self.intent)
         atomic_bytes(self.local / 'credential', b'original credential')
 
+    def test_dragonfly_combined_reboot_requires_the_original_per_case_checkpoint(self):
+        from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
+        from lurker_lab.suites.round_reboot import continue_reboot_case
+
+        host = SimpleNamespace(id='dragonflybsd', reboot_guest=True)
+        key = PLATFORM_REBOOT_KEYS[host.id]
+        plan = {'round': 'round', 'plan': [{'key': key}]}
+        state = {'result': {'case_key': key, 'host': host.id, 'round': plan['round']}}
+        args = (self.root, None, host, {'job_root': str(self.job), 'bootstrap': 'python'}, self.request, state, plan)
+        with self.assertRaisesRegex(ValueError, 'unplanned reboot'):
+            continue_reboot_case(*args, wait=False)
+        state['result']['checkpoint_schema'] = 2
+        with patch('lurker_lab.suites.round_reboot.remote_job', return_value={'status': 'absent'}) as observe:
+            self.assertEqual(continue_reboot_case(*args, wait=False), state)
+            self.assertEqual(observe.call_args.args[-2:], ('observe', str(self.job / reboot_stage_name(key))))
+
     def run_case(self):
         return run_reboot_case(self.root, None, self.host, self.request, self.job, self.checkpoint)
 

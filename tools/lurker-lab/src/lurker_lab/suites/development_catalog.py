@@ -25,6 +25,7 @@ from .freebsd_reboot_case import freebsd_reboot_recipe
 from .freebsd_directory_reboot import freebsd_directory_reboot_recipe
 from .dragonfly_reboot_recipe import dragonfly_reboot_recipe
 from .dragonfly_directory_reboot import dragonfly_directory_reboot_recipe
+from .dragonfly_combined_reboot import dragonfly_combined_reboot_recipe
 from .linux_reboot_recipe import BACKENDS as LINUX_REBOOT_BACKENDS, linux_reboot_recipe
 from .netbsd_directory_reboot import netbsd_directory_reboot_recipe
 from .netbsd_reboot_recipe import netbsd_reboot_recipe
@@ -284,7 +285,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'openbsd-reboot':
             additions.extend((openbsd_reboot_recipe(), openbsd_directory_reboot_recipe()))
         if suite == 'dragonfly-reboot':
-            additions.append(dragonfly_reboot_recipe())
+            additions.extend((dragonfly_reboot_recipe(), dragonfly_combined_reboot_recipe()))
             additions.extend(dragonfly_directory_reboot_recipe(backend) for backend in DIRECTORY_ENGINES)
         if suite == "dragonfly-abi":
             additions.append(dragonfly_abi_recipe(lockfile_sha256))

@@ -163,8 +163,8 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
         supported = reboot_scope_keys(host.id)
     if host.id == 'freebsd':
         supported = (*supported, *REBOOT_KEYS.values())
-    if per_case and host.id == 'netbsd':
-        supported = (*supported, PLATFORM_REBOOT_KEYS['netbsd'])
+    if per_case and host.id in {'netbsd', 'dragonflybsd'}:
+        supported = (*supported, PLATFORM_REBOOT_KEYS[host.id])
     if (terminal['host'] != host.id or terminal['round'] != plan['round'] or key not in supported
             or not any(row['key'] == key for row in plan['plan'])):
         raise ValueError('native worker offered an unplanned reboot')

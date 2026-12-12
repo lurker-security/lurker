@@ -1337,7 +1337,10 @@ class QualificationCandidateTests(unittest.TestCase):
         candidates = qualification_candidates('1' * 64, self.registered)
         catalog, rows = apply_reboot_assignments(*candidates, {'dragonflybsd'})
         platform = {row['key']: row for row in rows if row['id'] in {'F06', 'N06', 'Y07'}}
-        self.assertEqual(set(platform), {PLATFORM_REBOOT_KEYS['freebsd'], PLATFORM_REBOOT_KEYS['netbsd']})
+        self.assertEqual(set(platform), set(PLATFORM_REBOOT_KEYS.values()))
+        combined = platform.pop(PLATFORM_REBOOT_KEYS['dragonflybsd'])
+        self.assertEqual(catalog['recipes'][combined['recipe_sha256']]['operation'], 'dragonfly-combined-reboot')
+        self.assertEqual([dependency.split('/')[1] for dependency in combined['requires']], ['B05'])
         for row in platform.values():
             self.assertEqual(row['requires'], [])
             self.assertEqual(row['suite'], 'platform')
@@ -1408,6 +1411,30 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertLess(steps.index('original-ciphertext-directory'), steps.index('verify-payload-verify-second-txt'))
         self.assertEqual(required_tools(cryfs), {'cc', 'python'})
         self.assertEqual(required_capabilities(cryfs), {'setting.openbsd.memory-maps'})
+
+    def test_dragonfly_y07_selects_all_three_engines_under_one_reboot(self):
+        from lurker_lab.suites.candidate_catalog import candidate_catalog
+        from lurker_lab.suites.execution_order import REBOOT_OPERATIONS
+        from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
+
+        catalog, [row] = candidate_catalog(
+            ['dragonflybsd'], '1' * 64, self.registered, suites=['dragonfly-reboot'], cases=['Y07'],
+            reboot_hosts={'dragonflybsd'})
+        recipe = catalog['recipes'][row['recipe_sha256']]
+        self.assertEqual(row['key'], PLATFORM_REBOOT_KEYS['dragonflybsd'])
+        self.assertEqual(row['requires'], [])
+        self.assertEqual(recipe['fixture'], 'assigned-gpt-partition')
+        self.assertIn(recipe['operation'], REBOOT_OPERATIONS)
+        self.assertEqual(required_tools(recipe), {'python', 'cc'})
+        self.assertEqual(required_capabilities(recipe),
+                         {'fuse.device-access', 'setting.dragonfly.stock-fuse', 'setting.dragonfly.device-mapper'})
+        checks = row['assertions']
+        self.assertEqual(checks.count('normal-reboot-confirmed'), 1)
+        for engine in ('cryfs', 'cryptomator', 'gocryptfs'):
+            self.assertLess(checks.index(engine + '-append-volume-before-reboot'), checks.index('open-fixture-ready-for-reboot'))
+            self.assertLess(checks.index('reboot-installed-artifact-match'), checks.index(engine + '-original-ciphertext-directory'))
+            for name in ('bitcoin-pdf', 'ethereum-pdf', 'transformer-pdf', 'page-txt', 'second-txt'):
+                self.assertIn(engine + '-verify-payload-verify-' + name, checks)
 
     def test_dragonfly_candidate_reboot_selects_file_and_directory_engines_without_build_steps(self):
         from lurker_lab.suites.candidate_catalog import candidate_catalog
