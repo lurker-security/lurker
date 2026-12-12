@@ -48,6 +48,7 @@ SELECTION_HOSTS = {
     "dragonfly-abi": {"dragonflybsd"},
     "dragonfly-platform": {"dragonflybsd"},
     "dragonfly-device": {"dragonflybsd"},
+    "dragonfly-reboot": {"dragonflybsd"},
     "dragonfly-luks1-metadata": {"dragonflybsd"},
     "dragonfly-disk-metadata": {"dragonflybsd"},
     "macos-images": {"macos"},

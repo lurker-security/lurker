@@ -57,6 +57,7 @@ from .netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
 from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
 from .netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
 from .openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
+from .dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
 from .openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE
 from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
@@ -137,7 +138,7 @@ def required_capabilities(recipe):
                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]
     if recipe['operation'] == DRAGONFLY_LUKS1_PARTITION and recipe['parameters']['filesystem'] in DRAGONFLY_ENCRYPTED_FUSE:
         return {'setting.dragonfly.device-mapper', 'fuse.device-access', 'setting.dragonfly.stock-fuse'}
-    if recipe['operation'] in {DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE, DRAGONFLY_LUKS1_PARTITION}:
+    if recipe['operation'] in {DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE, DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_REBOOT}:
         return {'setting.dragonfly.device-mapper'}
     if recipe['operation'] == DRAGONFLY_GO_REPLACEMENT:
         return {'fuse.device-access', 'setting.dragonfly.stock-fuse'}
@@ -214,7 +215,7 @@ def native_identity(host):
 
 def required_tools(recipe):
     operation = recipe["operation"]
-    if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT}:
+    if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT, DRAGONFLY_REBOOT}:
         return {"python", "cc"}
     if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:
         return {"python"}

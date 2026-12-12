@@ -73,7 +73,8 @@ from .linux_userspace_file import OPERATION as USERSPACE_VERACRYPT_FILE, linux_u
 from .linux_userspace_veracrypt import OPERATION as USERSPACE_VERACRYPT_REFUSAL, linux_userspace_veracrypt_case
 from .freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
 from .freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, freebsd_reboot_case
-from .linux_reboot_case import linux_reboot_case, netbsd_reboot_case, openbsd_reboot_case
+from .dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
+from .linux_reboot_case import dragonfly_reboot_case, linux_reboot_case, netbsd_reboot_case, openbsd_reboot_case
 from .linux_reboot_recipe import OPERATION as LINUX_REBOOT
 from .dragonfly_preferences import OPERATION as DRAGONFLY_PREFERENCES, dragonfly_preferences_case
 from .dragonfly_folder_lifecycle import OPERATION as DRAGONFLY_FOLDER_LIFECYCLE, dragonfly_folder_lifecycle_case
@@ -151,7 +152,7 @@ def supported_operations(host_id):
         result.add(BSD_VERACRYPT_PROFILE)
     if host_id == "dragonflybsd":
         result.update({DRAGONFLY_GO_ABI, DRAGONFLY_FAT32, DRAGONFLY_GO_REPLACEMENT, DRAGONFLY_LUKS1_PROFILE,
-                       DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_PREFERENCES, DRAGONFLY_FOLDER_LIFECYCLE,
+                       DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_PREFERENCES, DRAGONFLY_FOLDER_LIFECYCLE, DRAGONFLY_REBOOT,
                        'cli-storage', 'helper-storage', 'sqlite-profile', 'desktop-mismatch'})
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
@@ -215,6 +216,8 @@ def execute_case(case, context):
         return netbsd_directory_reboot_case(case, context)
     if operation == OPENBSD_REBOOT:
         return openbsd_reboot_case(case, context)
+    if operation == DRAGONFLY_REBOOT:
+        return dragonfly_reboot_case(case, context)
     if operation == LINUX_DIRECTORY_REBOOT:
         return linux_directory_reboot_case(case, context)
     if operation == DRAGONFLY_GO_ABI:

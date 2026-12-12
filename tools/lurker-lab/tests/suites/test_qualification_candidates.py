@@ -1382,6 +1382,18 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertLess(steps.index('reboot-installed-artifact-match'), steps.index('open-verify-exit'))
         self.assertLess(steps.index('open-verify-source-chain-match'), steps.index('payload-verify-verify-second-txt'))
 
+    def test_dragonfly_candidate_reboot_selects_the_default_luks1_file_without_build_steps(self):
+        from lurker_lab.suites.candidate_catalog import candidate_catalog
+
+        catalog, rows = candidate_catalog(
+            ['dragonflybsd'], '1' * 64, self.registered, suites=['dragonfly-reboot'], cases=['V10'],
+            reboot_hosts={'dragonflybsd'})
+        [row] = rows
+        self.assertEqual(row['key'], 'dragonflybsd/V10/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default')
+        self.assertEqual(row['requires'], [])
+        self.assertEqual(catalog['recipes'][row['recipe_sha256']]['operation'], 'dragonfly-storage-reboot')
+        self.assertIn('payload-verify-verify-second-txt', row['assertions'])
+
     def test_luks1_development_selection_contains_distinct_lifecycle_and_refusal_cases(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-luks1')
         selected = {row['key']: row for row in rows if row['id'].startswith('V')}
