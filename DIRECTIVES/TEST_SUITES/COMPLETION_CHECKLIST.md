@@ -275,6 +275,8 @@ The Gentoo repeat `pilot-20261210T224013Z-cd78b022` used the same product and su
 
 Stock Arch Linux pilot `pilot-20261211T225809Z-a19d4f40` and stock Gentoo pilot `pilot-20261211T225809Z-699a9f88` passed R01, R06, S06, and S07 with suite `6edae0e5`. Arch used the original package for product `37e41152`. Gentoo used the original package for product `40e3d9d9`. Both used zero Lurker builds and restored the initial package state after verifying the mounted payload and native cleanup.
 
+On stock macOS 27.2.1, suite `048206f6` passed the [native helper observation control](DESKTOP_INPUT.md#macos-helper-execution-control) with the setup Python. The observer found two helper executions from the original parent. Both helpers and the parent exited normally. The control used temporary test programs and ran zero Lurker builds. The Mac S06 and R06 cases still need the shipping desktop input and native mounted-vault checks.
+
 #### X11 startup text
 
 Suite `f324fd65` passed the complete X11 S05 case on the nine hosts below. Each pilot verified both startup lines, used the saved package with zero Lurker builds, restored the initial installation, and reproduced all seven report files offline.
