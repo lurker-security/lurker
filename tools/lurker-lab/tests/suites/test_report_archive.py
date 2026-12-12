@@ -1,0 +1,55 @@
+from pathlib import Path
+import shutil
+import unittest
+
+import test_publication
+from lurker_lab.common.records import atomic_json, read_json
+from lurker_lab.suites.classification import case_path
+from lurker_lab.suites.publication import publish_snapshot
+from lurker_lab.suites.report_archive import read_rounds
+
+
+class ReportArchiveTests(unittest.TestCase):
+    def setUp(self):
+        fixture = test_publication.PublicationTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        self.output = Path(fixture.temporary.name)
+        self.root = self.output / "pilots" / fixture.plan["round"]
+        self.root.parent.mkdir()
+        fixture.root.rename(self.root)
+        fixture.root = self.root
+        self.fixture = fixture
+
+    def test_unpublished_then_late_failure_and_duplicate_copies(self):
+        self.assertEqual(read_rounds([self.output])[0]["revisions"], [])
+        publish_snapshot(self.root, [self.fixture.missing], self.fixture.plan["deadline"])
+        received = self.fixture.native_input(observed=1)
+        publish_snapshot(self.root, [received], self.fixture.plan["deadline"])
+        other = self.output / "replica"
+        shutil.copytree(self.root, other / "rounds" / self.root.name)
+        records = read_rounds([other, self.output])
+        self.assertEqual(records, read_rounds([self.output], [self.root.name]))
+        self.assertEqual([r["cases"][0]["status"] for r in records[0]["revisions"]], ["MISSING", "FAIL"])
+        self.assertEqual(records[0]["revisions"][1]["cases"][0]["first_step"], "compile")
+        publish_snapshot(self.root, [received], self.fixture.plan["deadline"])
+        with self.assertRaisesRegex(ValueError, "conflicting copies"):
+            read_rounds([other, self.output])
+
+    def test_conflicting_publication_or_damaged_receipt_cannot_supply_a_result(self):
+        entry = self.fixture.native_input()
+        publish_snapshot(self.root, [entry], self.fixture.plan["deadline"])
+        path = self.root / "reports/1/results.json"
+        original = path.read_bytes()
+        result = read_json(path)
+        result["cases"][0]["status"] = "FAIL"
+        atomic_json(path, result)
+        with self.assertRaisesRegex(ValueError, "round results differ"):
+            read_rounds([self.output])
+        path.write_bytes(original)
+        receipt = self.root / "hosts/debian" / entry["manifest_sha256"] / case_path(result["cases"][0]["key"])
+        receipt.write_bytes(b"{}")
+        with self.assertRaisesRegex(ValueError, "bytes differ"):
+            read_rounds([self.output])
+        with self.assertRaisesRegex(ValueError, "unknown report round"):
+            read_rounds([self.output], ["absent"])
