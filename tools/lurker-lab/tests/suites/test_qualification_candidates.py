@@ -1353,21 +1353,21 @@ class QualificationCandidateTests(unittest.TestCase):
             verify = 'verify-exit' if fixture == 'backing' else 'open-verify-exit'
             self.assertLess(steps.index('original-reboot-resources-released'), steps.index(verify))
 
-    def test_netbsd_candidate_reboot_selects_the_original_cgd_vault_without_build_steps(self):
+    def test_netbsd_candidate_reboot_selects_both_original_vaults_without_build_steps(self):
         from lurker_lab.suites.candidate_catalog import candidate_catalog
         from lurker_lab.suites.qualification_scope import reboot_scope_keys
 
         catalog, rows = candidate_catalog(
             ['netbsd'], '1' * 64, self.registered, suites=['netbsd-reboot'], cases=['V10'], reboot_hosts={'netbsd'})
-        [row] = rows
-        recipe = catalog['recipes'][row['recipe_sha256']]
-        self.assertEqual(row['key'], reboot_scope_keys('netbsd')[0])
-        self.assertEqual(row['requires'], [])
-        self.assertEqual(recipe['operation'], 'netbsd-storage-reboot')
-        steps = row['assertions']
-        self.assertLess(steps.index('open-fixture-ready-for-reboot'), steps.index('normal-reboot-confirmed'))
-        self.assertLess(steps.index('reboot-installed-artifact-match'), steps.index('open-verify-exit'))
-        self.assertIn('payload-verify-verify-second-txt', steps)
+        self.assertEqual([row['key'] for row in rows], list(reboot_scope_keys('netbsd')))
+        for row, operation, verify in zip(rows, ('netbsd-storage-reboot', 'netbsd-directory-reboot'),
+                                          ('open-verify-exit', 'verify-exit'), strict=True):
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(row['requires'], [])
+            self.assertEqual(recipe['operation'], operation)
+            steps = row['assertions']
+            self.assertLess(steps.index('open-fixture-ready-for-reboot'), steps.index('normal-reboot-confirmed'))
+            self.assertLess(steps.index('reboot-installed-artifact-match'), steps.index(verify))
 
     def test_luks1_development_selection_contains_distinct_lifecycle_and_refusal_cases(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-luks1')

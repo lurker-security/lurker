@@ -86,6 +86,7 @@ from .macos_ufs_rename import OPERATION as MACOS_UFS_RENAME, macos_ufs_rename_ca
 from .netbsd_install import cycle_netbsd, install_netbsd
 from .netbsd_cgd_metadata_case import netbsd_cgd_metadata_case
 from .netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
+from .netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT, netbsd_directory_reboot_case
 from .netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
 from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION, netbsd_partition_case
 from .netbsd_smoke import cli_smoke as netbsd_cli_smoke
@@ -172,7 +173,7 @@ def supported_operations(host_id):
                        FREEBSD_PREFERENCES, FREEBSD_REBOOT})
     if host_id == 'netbsd':
         result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA,
-                       NETBSD_PREFERENCES, NETBSD_CGD_PARTITION, NETBSD_REBOOT})
+                       NETBSD_PREFERENCES, NETBSD_CGD_PARTITION, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT})
     if host_id == "openbsd":
         result.update({"cli-storage", "helper-storage", "desktop-mismatch", "sqlite-profile", OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT,
                        OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA, OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL,
@@ -209,6 +210,8 @@ def execute_case(case, context):
         return linux_reboot_case(case, context)
     if operation == NETBSD_REBOOT:
         return netbsd_reboot_case(case, context)
+    if operation == NETBSD_DIRECTORY_REBOOT:
+        return netbsd_directory_reboot_case(case, context)
     if operation == LINUX_DIRECTORY_REBOOT:
         return linux_directory_reboot_case(case, context)
     if operation == DRAGONFLY_GO_ABI:

@@ -48,7 +48,8 @@ from .deb_build import ASSETS as LINUX_ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
 from .macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
 from .commands import utc_now, utc_text
-from .execution_order import execution_order
+from .execution_order import REBOOT_OPERATIONS, execution_order
+from .netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT
 from .inputs_transfer import unpack_inputs
 from .native_inputs import observe_setup
 from .native_report import publish_host_report
@@ -82,7 +83,7 @@ def required_capabilities(recipe):
         if recipe['host'] == 'gentoo' and 'cryptomator' in backends:
             required.add('sdk.java-runtime-image')
         return required
-    if recipe['operation'] in {'netbsd-cryfs-mapping', 'netbsd-preferences'} or recipe.get('id') in {'N03', 'N04'}:
+    if recipe['operation'] in {'netbsd-cryfs-mapping', 'netbsd-preferences', NETBSD_DIRECTORY_REBOOT} or recipe.get('id') in {'N03', 'N04'}:
         return {'host.netbsd-fuse'}
     if recipe['operation'] == NETBSD_CGD_PARTITION:
         return {'host.netbsd-fuse'} if recipe['parameters'].get('filesystem') in CGD_REFUSE_FILESYSTEMS else set()
@@ -212,7 +213,7 @@ def native_identity(host):
 
 def required_tools(recipe):
     operation = recipe["operation"]
-    if operation in {FREEBSD_REBOOT, NETBSD_REBOOT}:
+    if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT}:
         return {"python", "cc"}
     if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:
         return {"python"}
@@ -486,7 +487,7 @@ def execute(request, job, *, resume=None):
                 current.block("setup", {"issues": observed["issues"]})
             if state["retained"] and recipe["phase"] != "finalize":
                 current.block("setup", {"capability": "exclusive-native-resources", "retained": len(state["retained"])})
-            if recipe["operation"] in {FREEBSD_REBOOT, LINUX_REBOOT, LINUX_DIRECTORY_REBOOT, NETBSD_REBOOT} and state["pending_cleanup"]:
+            if recipe["operation"] in REBOOT_OPERATIONS and state["pending_cleanup"]:
                 current.block("setup", {"capability": "reboot-without-pending-cleanup"})
             missing = sorted(name for name in required_tools(recipe) if not observed["tool_ready"].get(name))
             if missing:
