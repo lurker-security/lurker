@@ -43,6 +43,7 @@ class MacStorageLifecycle(MacImageLifecycle):
         self.source = case.work / 'payload/image.dmg'
         self.mountpoint = str(self.source.with_name('mnt'))
         self.source_identity = self.volume = self.open_phase = None
+        self.original_volume_uuid = None
         self.encrypted_volume = False
 
     def prepare(self):
@@ -134,40 +135,52 @@ class MacStorageLifecycle(MacImageLifecycle):
         result = cleanup_private_trees(self.case)
         return result | {'inventory_restored': True}
 
+    def bind_created_image(self):
+        case = self.case
+        self.source_identity = image_identity(self.source, self.identity.uid)
+        case.check('created-source-owned', self.source_unchanged())
+        encryption = self.native('native-image-encryption', [HDIUTIL, 'isencrypted', '-plist', str(self.source)])
+        case.check('created-backend-match', disk_image_encryption(encryption) and self.detached('created-detached'))
+
+    def observe_open(self, phase):
+        case = self.case
+        opening = 'open-' + phase
+        self.open_phase = phase
+        self.volume = self.observe(opening + '-volume')
+        logical_bytes = case.recipe['parameters']['profile']['logical_image_bytes']
+        carrier = native_plist(self.native(opening + '-geometry', [DISKUTIL, 'info', '-plist', self.volume['carrier']]))
+        case.check(opening + '-source-chain-match', carrier.get('DeviceNode') == self.volume['carrier']
+                   and carrier.get('TotalSize') == logical_bytes
+                   and (self.original_volume_uuid is None or self.volume['uuid'] == self.original_volume_uuid))
+        self.original_volume_uuid = self.volume['uuid']
+        case.check(opening + '-mount-identity-match', self.observe(opening + '-matched') == self.volume)
+        permissions = mount_permissions(self.mountpoint, self.volume['volume'])
+        case.add_evidence(opening + '-login-permissions', permissions)
+        case.check(opening + '-caller-match', permissions['login_uid'] == self.identity.uid and permissions['login_gid'] == os.getgid())
+        case.check(opening + '-writable', all(permissions[name] for name in ('readable', 'writable', 'searchable')))
+
+    def observe_close(self, phase):
+        closing = 'close-' + phase
+        self.case.check(closing + '-native-resources-released', self.detached(closing + '-released'))
+        self.volume = self.open_phase = None
+
     def exercise(self):
         case = self.case
         if self.helper:
             self.frontend.capabilities()
         secret = secrets.token_urlsafe(32).encode('ascii')
         self.frontend.command('create', str(self.source), self.mountpoint, secret)
-        self.source_identity = image_identity(self.source, self.identity.uid)
-        case.check('created-source-owned', self.source_unchanged())
-        encryption = self.native('native-image-encryption', [HDIUTIL, 'isencrypted', '-plist', str(self.source)])
-        case.check('created-backend-match', disk_image_encryption(encryption) and self.detached('created-detached'))
-        first_uuid = None
-        logical_bytes = case.recipe['parameters']['profile']['logical_image_bytes']
+        self.bind_created_image()
         for phase in ('write', 'append', 'verify'):
-            opening = 'open-' + phase
-            self.frontend.command(opening, str(self.source), self.mountpoint, secret)
-            self.open_phase = phase
-            self.volume = self.observe(opening + '-volume')
-            carrier = native_plist(self.native(opening + '-geometry', [DISKUTIL, 'info', '-plist', self.volume['carrier']]))
-            case.check(opening + '-source-chain-match', carrier.get('DeviceNode') == self.volume['carrier']
-                       and carrier.get('TotalSize') == logical_bytes and (first_uuid is None or self.volume['uuid'] == first_uuid))
-            first_uuid = self.volume['uuid']
-            case.check(opening + '-mount-identity-match', self.observe(opening + '-matched') == self.volume)
-            permissions = mount_permissions(self.mountpoint, self.volume['volume'])
-            case.add_evidence(opening + '-login-permissions', permissions)
-            case.check(opening + '-caller-match', permissions['login_uid'] == self.identity.uid and permissions['login_gid'] == os.getgid())
-            case.check(opening + '-writable', all(permissions[name] for name in ('readable', 'writable', 'searchable')))
+            self.frontend.command('open-' + phase, str(self.source), self.mountpoint, secret)
+            self.observe_open(phase)
             self.payload(phase)
             if phase == 'write' and not self.sqlite:
                 self.payload('namespace')
             closing = 'close-' + phase
             result = self.frontend.command(closing, str(self.source), self.mountpoint)
             case.check(closing + '-original-processes-terminal', storage_original_command_terminal(result))
-            case.check(closing + '-native-resources-released', self.detached(closing + '-released'))
-            self.volume = self.open_phase = None
+            self.observe_close(phase)
         case.check('source-identity-stable', self.source_unchanged())
         observed = installed_package_unchanged(self.state)
         case.add_evidence('installed-source-final', observed)
