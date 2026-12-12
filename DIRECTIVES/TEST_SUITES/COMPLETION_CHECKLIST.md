@@ -167,6 +167,8 @@ Stock DragonFly BSD pilot `pilot-20261212T034742Z-3ed2c7b8` used that same packa
 
 Stock DragonFly BSD pilot `pilot-20261212T035842Z-14aa8fb0` installed the same PKG once with suite `c48a2f19`. CryFS and Cryptomator passed on their original HAMMER2 backing images. Each case verified all five hashes after a separate reboot. The gocryptfs case wrote four files, then the directory listing returned zero entries. It failed at the inventory check before reboot. The test retired all three fixtures, restored the package state, and released the lock. Offline replay verified the original report.
 
+Stock FreeBSD pilot `pilot-20261212T040536Z-9634965f` installed the saved PKG for product `ff6bfb9f` once with suite `95cc84a5` and ran zero builds. After a confirmed reboot, the CryFS case found its original session record on disk. The native mount inventory showed no vault mount. The case stopped before it remounted the backing image or checked the payload hashes. The host retained the fixture, package, and lock. The Cryptomator, gocryptfs, and PEFS cases were blocked. Offline replay verified the original failed report.
+
 Stock Debian pilot `pilot-20261211T193022Z-886ec302` used the same DEB with suite `32dfbbbb` and zero builds. It passed 52 cases. Nine cases blocked because the assigned host lacked writable UFS1. Three cases failed. Cryptomator R03 could not open SQLite after the worker crash. Two VeraCrypt device cases stopped during create with an invalid private creator library manifest. The worker restored package absence and released the host lock.
 
 The following pilots passed B01–B06, S01, and E01. Use each round's package and cleanup records for the full evidence.
