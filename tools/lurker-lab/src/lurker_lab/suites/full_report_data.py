@@ -66,6 +66,7 @@ def full_report_data(scope, labels, rounds, supplements):
         families.append({"name": name, "prefix": prefix, **totals(rows),
                          "targets": {r["host"]: r["anchor"] for r in reversed(rows)}})
     snapshots = [s for r in rounds for s in r["revisions"]]
+    kinds = Counter(r["kind"] for r in rounds)
     groups = [{"name": group, "checks": [{"id": key, "title": title, "records": supplements.get(key, [])}
                                          for key, title in checks.items()]}
               for group, checks in labels.items() if group not in ("families", "procedures")]
@@ -76,4 +77,5 @@ def full_report_data(scope, labels, rounds, supplements):
             "groups": groups, "rounds": list(reversed(rounds)), "published": len(snapshots),
             "cutoff": max((s["cutoff"] for s in snapshots), key=timestamp, default=None),
             "products": len({r["product_commit"] for r in rounds if r["revisions"]}),
+            "kinds": {key: kinds[key] for key in ("pilot", "qualification", "campaign")},
             "catalog_count": len(scope)}

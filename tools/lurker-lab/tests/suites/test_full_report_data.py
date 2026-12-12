@@ -13,9 +13,10 @@ class FullReportDataTests(unittest.TestCase):
         scope = dict.fromkeys([key, second, untouched], "Registered")
         failed = {"key": key, "status": "FAIL", "reason": "assertion", "first_step": "compile"}
         first = {"revision": 1, "cutoff": "2026-01-01T00:00:00Z", "cases": [failed]}
-        run = {"round": "first", "product_commit": "a" * 40, "keys": [key], "revisions": [first]}
+        run = {"round": "first", "kind": "pilot", "product_commit": "a" * 40, "keys": [key], "revisions": [first]}
         pending = dict(run, round="new", keys=[key, second], revisions=[])
         data = full_report_data(scope, report_labels(), [run, pending], {})
+        self.assertEqual(data["kinds"], {"pilot": 2, "qualification": 0, "campaign": 0})
         self.assertEqual(data["totals"]["counts"]["FAIL"], 1)
         self.assertEqual(data["totals"]["counts"]["UNPUBLISHED"], 1)
         self.assertEqual(data["totals"]["counts"]["NOT RUN"], 1)
@@ -31,7 +32,7 @@ class FullReportDataTests(unittest.TestCase):
 
     def test_unregistered_and_retired_cases_stay_outside_the_registered_counts(self):
         planned, old = "macos/R06", key_for("ubuntu", "B01")
-        run = {"keys": [old], "round": "old", "revisions": []}
+        run = {"keys": [old], "round": "old", "kind": "qualification", "revisions": []}
         data = full_report_data({planned: "Planned"}, report_labels(), [run], {})
         self.assertEqual(data["totals"]["total"], 0)
         self.assertEqual(data["additional"][0]["key"], planned)

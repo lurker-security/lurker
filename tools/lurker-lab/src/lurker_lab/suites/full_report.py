@@ -17,6 +17,7 @@ def full_report(output_roots, selected=()):
     # Standalone evidence has no round identity. Exclude it from round-specific exports.
     supplements = {} if selected else read_supplements(output_roots, labels)
     context = full_report_data(report_scope(), labels, rounds, supplements)
+    context["filtered"] = bool(selected)
     return render(report_asset("full-report.html.j2"), context, "summary")
 
 

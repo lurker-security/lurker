@@ -36,6 +36,13 @@ class ReportArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "conflicting copies"):
             read_rounds([other, self.output])
 
+    def test_scope_comes_from_the_frozen_presentation(self):
+        self.assertEqual(read_rounds([self.output])[0]["kind"], "pilot")
+        path = self.root / "presentation.json"
+        atomic_json(path, read_json(path) | {"kind": "qualification"})
+        with self.assertRaisesRegex(ValueError, "presentation.json"):
+            read_rounds([self.output])
+
     def test_conflicting_publication_or_damaged_receipt_cannot_supply_a_result(self):
         entry = self.fixture.native_input()
         publish_snapshot(self.root, [entry], self.fixture.plan["deadline"])

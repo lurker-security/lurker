@@ -187,6 +187,7 @@ footer { padding: 1.5rem 0 3rem; border-top: 1px solid var(--rule) }
 <div class="bar" aria-hidden="true">{% for label in columns if totals.counts[label] %}
 <span class="{{ label|replace(' ', '-') }}" style="flex:{{ totals.counts[label] }}"></span>{% endfor %}</div>
 <p>Latest published result for each exact case key across {{ products }} product revisions. Executed includes passes and failures. Each run has its own verdict.</p>
+<p><b>{{ "Selected runs" if filtered else "Supplied plans" }}</b> · {{ kinds.pilot }} development pilots · {{ kinds.qualification }} qualification runs · {{ kinds.campaign }} campaign plans</p>
 <details><summary>How coverage and retries are counted</summary>
 <p>BLOCKED means a prerequisite prevented completion. MISSING means the collector lacked a required result at cutoff. INVALID means the evidence failed validation.</p>
 <p>UNPUBLISHED means a plan selected the case and no snapshot has reported it. NOT RUN means no supplied plan selected this key. Planned, optional, pilot-only and historical entries appear outside the registered totals.</p>
@@ -217,7 +218,8 @@ footer { padding: 1.5rem 0 3rem; border-top: 1px solid var(--rule) }
 {% if historical %}{{ case_table(historical) }}{% else %}<p>No additional keys in the supplied archives.</p>{% endif %}
 </section>
 <section id="supplements"><h2>Campaigns and controls</h2>
-<p>Standalone checks have their own fixtures and evidence. Each status applies to the named observation. NO RESULT means no standalone record was supplied.</p>
+{% if filtered %}<p>This report includes selected runs only. Standalone observations have no round ID and are excluded.</p>
+{% else %}<p>Standalone checks have their own fixtures and evidence. Each status applies to the named observation. NO RESULT means no standalone record was supplied.</p>{% endif %}
 {% for group in groups %}<h3>{{ group.name }}</h3>
 <table class="records"><thead><tr><th>Check</th><th>Scope, status and evidence</th></tr></thead><tbody>
 {% for check in group.checks %}
@@ -236,7 +238,8 @@ footer { padding: 1.5rem 0 3rem; border-top: 1px solid var(--rule) }
 <div class="scroll" role="region" aria-label="All report revisions" tabindex="0"><table class="runs">
 <thead><tr><th>Run and start time</th><th>Product and suite</th><th>Revisions and verdicts</th><th>Host observations</th></tr></thead><tbody>
 {% for run in rounds %}<tr id="run-{{ run.round }}">
-<th scope="row"><code>{{ run.round }}</code><small>{{ run.created }} · {{ run["keys"]|length }} selected</small>
+<th scope="row">{{ "Development pilot" if run.kind == "pilot" else run.kind|capitalize }}<br>
+<code>{{ run.round }}</code><small>{{ run.created }} · {{ run["keys"]|length }} selected</small>
 <details><summary>Plan SHA-256</summary><code>{{ run.plan_sha256 }}</code></details></th>
 <td>Product <code>{{ run.product_commit }}</code><br>Suite <code>{{ run.suite_commit }}</code></td>
 <td>{% for r in run.revisions|reverse %}<div>r{{ r.revision }} &nbsp; {{ status(r.verdict) }}<small>{{ r.cutoff }}</small>

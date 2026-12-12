@@ -9,7 +9,7 @@ from .bundles import VerifiedBundle, load_json, manifest_record, regular_bytes
 from .classification import CaseResult, HostEvidence, case_path
 from .publication import revisions
 from .receipts import host_record
-from .report_data import REASONS
+from .report_data import REASONS, presentation_record
 from .schema import STATUSES, digest, round_plan, timestamp
 from .snapshots import results_record, snapshot_record
 
@@ -96,14 +96,17 @@ def read_round(root):
         raise ValueError("unrecognized round directory or host")
     plan_hash = sha256(raw).hexdigest()
     lock = load_json(regular_bytes(root, "inputs.json"))
-    if lock["round"] != plan["round"] or [r for r in lock["files"] if r["path"] == "round.json"] != [
-            {"path": "round.json", "bytes": len(raw), "sha256": plan_hash}]:
-        raise ValueError("round plan differs from its frozen input lock")
+    presentation = regular_bytes(root, "presentation.json")
+    for path, data in (("round.json", raw), ("presentation.json", presentation)):
+        expected = {"path": path, "bytes": len(data), "sha256": sha256(data).hexdigest()}
+        if lock["round"] != plan["round"] or [r for r in lock["files"] if r["path"] == path] != [expected]:
+            raise ValueError(f"{path} differs from its frozen input lock")
+    kind = presentation_record(load_json(presentation), plan["hosts"])["kind"]
     if (root / "reports").is_symlink():
         raise ValueError("linked report directory")
     records = [read_revision(root, plan, plan_hash, n) for n in revisions(root)]
     return {name: plan[name] for name in ("round", "created", "product_commit", "suite_commit")} | {
-        "plan_sha256": plan_hash, "hosts": plan["hosts"], "keys": [r["key"] for r in plan["plan"]],
+        "plan_sha256": plan_hash, "kind": kind, "hosts": plan["hosts"], "keys": [r["key"] for r in plan["plan"]],
         "revisions": records}
 
 
