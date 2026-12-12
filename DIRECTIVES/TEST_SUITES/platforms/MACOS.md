@@ -136,6 +136,8 @@ Close and reopen the vault to verify all five files. Close it and reopen it agai
 Compare the five hashes during the last open. For Apple and APFS, compare the volume UUID. For VeraCrypt UFS2 and the directory engines, verify the native mount identity during each open. Close the plaintext mount before you close a directory backing mount.
 Check the kernel boot session UUID before the first open and after the final close. Compare it with the UUID recorded at host admission. Record the last reopen separately for each backend.
 
+Stock pilot `pilot-20261212T000604Z-860692bb` used product `ff6bfb9f`, suite `03a2618a` and the saved DMG. Both M01 cases passed. Apple-image M05 preserved all five file hashes and the boot session UUID. Native encrypted APFS M05 failed the first write. Its writable mount had a root-owned directory with mode `0755`. The login user could read it and could not create the payload directory. Both fixtures closed and the worker restored the original installation. The pilot used zero release builds and reproduced all seven report files offline.
+
 ## Native platform console pilot
 
 Use `--suite macos-platform` for M02 through M04 and the M06 policy record.
