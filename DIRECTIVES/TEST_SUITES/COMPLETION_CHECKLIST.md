@@ -153,6 +153,8 @@ Stock NetBSD pilot `pilot-20261212T030650Z-b10fa4e1` used the same package and t
 
 Stock NetBSD pilot `pilot-20261212T031246Z-f2ae0d46` ran both cases with the same installation, two reboots, and zero Lurker builds. CGD passed. CryFS reopened the original vault and checked the five file hashes. The unrelated-user access probe rejected the new boot before it tried the access checks. The suite recorded a fail, then retired the fixture, restored the initial package state, and released the lock. Offline replay verified the failed report. Suite `ac6710b3` lets this access probe verify the confirmed reboot under the original lock.
 
+Stock NetBSD repeat `pilot-20261212T031835Z-ba065af1` used suite `ac6710b3` and the same saved package. CGD and CryFS passed. Each case reopened its original vault, matched five hashes, and released its fixture. CryFS also passed the unrelated-user access check. The host receipt records three boots of the same kernel. The worker installed the package once, ran zero Lurker builds, restored the initial package state, and released the lock. Offline replay verified the report.
+
 Stock Debian pilot `pilot-20261211T193022Z-886ec302` used the same DEB with suite `32dfbbbb` and zero builds. It passed 52 cases. Nine cases blocked because the assigned host lacked writable UFS1. Three cases failed. Cryptomator R03 could not open SQLite after the worker crash. Two VeraCrypt device cases stopped during create with an invalid private creator library manifest. The worker restored package absence and released the host lock.
 
 The following pilots passed B01–B06, S01, and E01. Use each round's package and cleanup records for the full evidence.
