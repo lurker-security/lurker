@@ -70,9 +70,9 @@ def linux_lease_source_peer(client,helper,source,loop):
             'control':{'client_fd':client_socket['fd'],'helper_fd':helper_socket['fd'],'client':client_peer,'helper':helper_peer}}
 
 
-def lease_primitives_source():
+def lease_primitives_source(*, allow_confirmed_reboot=False):
     # This is a library of stdlib definitions, not a root SDK entry point.
-    source=administrator_loop_source().rsplit('\ntry:\n raw=',1)[0]
+    source=administrator_loop_source(allow_confirmed_reboot=allow_confirmed_reboot).rsplit('\ntry:\n raw=',1)[0]
     functions=[linux_proc_bytes,decode_linux_process_stat,decode_linux_process_status,linux_process_boot,
                linux_process_stat,linux_process_identity,linux_original_process_absence,linux_fdinfo,
                linux_process_descriptors,decode_unix_peer,linux_unix_peer,linux_lease_source_peer]

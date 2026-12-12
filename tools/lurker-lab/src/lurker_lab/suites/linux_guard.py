@@ -90,12 +90,16 @@ def guard_owner(owner, *, allow_confirmed_reboot=False):
     if owner['host_id'] not in distributions or ids != [distributions[owner['host_id']]]:
         raise ValueError('Linux machine lock differs from the native distribution')
     active = root_path('/var/db/lurker-lab/active', True)
-    if load_json(root_path(active/'owner.json').read_bytes()) != owner or root_path(active/'token').read_text().strip() != owner['token']:
+    original = load_json(root_path(active/'owner.json').read_bytes())
+    boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+    confirmed = (allow_confirmed_reboot and boot != original['boot']
+                 and owner in (original, original | {'boot': boot})
+                 and confirmed_linux_handoff(active, original, boot))
+    if (owner != original and not confirmed) or root_path(active/'token').read_text().strip() != owner['token']:
         raise ValueError('Linux administrator operation does not own the active machine lock')
     machine = 'machine-id:' + root_path('/etc/machine-id').read_text().strip()
-    boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     if (hashlib.sha256(machine.encode()).hexdigest() != owner['machine']
-            or (boot != owner['boot'] and not (allow_confirmed_reboot and confirmed_linux_handoff(active, owner, boot)))):
+            or (boot != owner['boot'] and not confirmed)):
         raise ValueError('Linux machine or boot identity changed')
     pwd.getpwuid(owner['uid'])
     return owner

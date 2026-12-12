@@ -33,7 +33,8 @@ def private_image_record(value, uid):
 
 
 def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *, lease_tools=None, filesystem=None,
-                         wrong_passphrase=False, create_profile=None, open_backend=None, replace_source=None):
+                         wrong_passphrase=False, create_profile=None, open_backend=None, replace_source=None,
+                         after_reboot=False):
     storage_paths(image,mountpoint)
     if (host not in LINUX or action not in {'create','open-write','open-append','open-verify'}
             or not isinstance(owner,dict) or owner.get('host_id')!=host or type(owner.get('uid')) is not int
@@ -52,6 +53,8 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
     if (type(wrong_passphrase) is not bool
             or wrong_passphrase and (action != "open-write" or lease_tools is None)):
         raise ValueError("wrong-passphrase retries require the installed explicit native open")
+    if type(after_reboot) is not bool or after_reboot and (action != 'open-verify' or lease_tools is None):
+        raise ValueError('reboot prompt authority requires the original installed verification open')
     if create_profile is not None:
         if veracrypt:
             if (action != 'create' or lease_tools is not None
@@ -73,22 +76,25 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
                                  **({'create_profile': create_profile} if create_profile is not None else {}),
                                  **({'open_backend': open_backend} if open_backend is not None else {}),
                                  **({'replace_source': replace_source} if replace_source is not None else {}),
+                                 **({'after_reboot': True} if after_reboot else {}),
                                  **({"wrong_passphrase": True} if wrong_passphrase else {})}))
 
 
 def validate_linux_prompt_context(context):
     required={'schema','host','action','image','mountpoint','lock','source'}
-    optional = {"lease_tools", "filesystem", "wrong_passphrase", 'create_profile', 'open_backend', 'replace_source'}
+    optional = {"lease_tools", "filesystem", "wrong_passphrase", 'create_profile', 'open_backend', 'replace_source',
+                'after_reboot'}
     if (not isinstance(context,dict) or not required <= set(context) <= required | optional
             or any(key in context and context[key] is None for key in optional)
             or ("wrong_passphrase" in context and context["wrong_passphrase"] is not True)
+            or ('after_reboot' in context and context['after_reboot'] is not True)
             or type(context['schema']) is not int or context['schema']!=1):
         raise ValueError('unknown Linux storage prompt context schema')
     return linux_prompt_context(context['host'],context['action'],context['image'],context['mountpoint'],
                                 context['lock'],context['source'],lease_tools=context.get('lease_tools'),
                                 filesystem=context.get("filesystem"), wrong_passphrase=context.get("wrong_passphrase", False),
                                 create_profile=context.get('create_profile'), open_backend=context.get('open_backend'),
-                                replace_source=context.get('replace_source'))
+                                replace_source=context.get('replace_source'), after_reboot=context.get('after_reboot', False))
 
 
 class LinuxStoragePrompts:

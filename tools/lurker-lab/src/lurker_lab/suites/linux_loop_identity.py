@@ -4,7 +4,7 @@ import inspect
 
 from lurker_lab.common.records import reject_constant, unique_object
 from .bundles import load_json
-from .linux_guard import guard_owner, root_path
+from .linux_guard import confirmed_linux_handoff, guard_owner, root_path
 from .mount_paths import open_mount_directory
 
 
@@ -114,15 +114,16 @@ def observe_linux_loop(request, *, live_payload=False, allow_confirmed_reboot=Fa
         os.close(parent)
 
 
-def administrator_loop_source():
-    functions=[unique_object,reject_constant,load_json,root_path,guard_owner,open_mount_directory,
+def administrator_loop_source(*, allow_confirmed_reboot=False):
+    functions=[unique_object,reject_constant,load_json,root_path,confirmed_linux_handoff,guard_owner,open_mount_directory,
                storage_source_record,decode_loop_status,observe_linux_loop]
-    source='import json,sys\n'+'\n'.join(inspect.getsource(function) for function in functions)
+    source=(f'import json,sys\nALLOW_CONFIRMED_REBOOT={allow_confirmed_reboot!r}\n'
+            +'\n'.join(inspect.getsource(function) for function in functions))
     source+='''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('loop observation request exceeds its bound')
- print(json.dumps(observe_linux_loop(load_json(raw)),sort_keys=True,allow_nan=False))
+ print(json.dumps(observe_linux_loop(load_json(raw),allow_confirmed_reboot=ALLOW_CONFIRMED_REBOOT),sort_keys=True,allow_nan=False))
 except BaseException as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__,'error':'native loop observation refused'},sort_keys=True))
  raise SystemExit(1)

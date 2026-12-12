@@ -29,13 +29,13 @@ class CliSourceDiscoveryControls(unittest.TestCase):
         self.candidates=self.enterContext(patch(self.module+'linux_source_loop_candidates',return_value=['/dev/loop73']))
         self.enterContext(patch('pathlib.Path.iterdir',side_effect=lambda:iter([Path('/proc')/str(self.helper['pid'])])))
         self.enterContext(patch('os.readlink',return_value='/usr/lib/lurker/bin/lurker-helper'))
-        self.full=self.enterContext(patch(self.module+'observe_cli_loop_lease',side_effect=lambda request:
+        self.full=self.enterContext(patch(self.module+'observe_cli_loop_lease',side_effect=lambda request, **_:
                               {'loop':request['loop'],'lease':{'client':self.client,'helper':self.helper,'endpoint':self.endpoint}}))
 
     def test_discovered_descriptor_requires_the_complete_installed_source_and_control_peer_proof(self):
         self.assertEqual(observe_cli_source_lease(self.request)['loop'],'/dev/loop73')
         self.candidates.assert_called_once_with(self.helper,self.source)
-        self.full.assert_called_once_with(self.request|{'loop':'/dev/loop73'})
+        self.full.assert_called_once_with(self.request|{'loop':'/dev/loop73'}, allow_confirmed_reboot=False)
         self.endpoint_probe.assert_called_once_with(self.helper['pid'],1000)
 
     def test_loop_selector_malformed_digest_or_foreign_caller_is_rejected_before_discovery(self):
@@ -63,7 +63,7 @@ class CliSourceDiscoveryControls(unittest.TestCase):
 
     def test_different_helper_birth_or_endpoint_in_complete_proof_refuses(self):
         for change in ({'helper':self.helper|{'start_ticks':999}},{'endpoint':{'path':'other'}}):
-            self.full.side_effect=lambda request:{'loop':request['loop'],'lease':
+            self.full.side_effect=lambda request, **_:{'loop':request['loop'],'lease':
                                  {'client':self.client,'helper':self.helper,'endpoint':self.endpoint}|change}
             with self.assertRaises(ValueError):observe_cli_source_lease(self.request)
 

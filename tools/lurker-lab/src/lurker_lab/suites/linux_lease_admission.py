@@ -69,7 +69,7 @@ def linux_helper_lease_role(pid,uid):
     finally:os.close(parent)
 
 
-def observe_cli_loop_lease(request):
+def observe_cli_loop_lease(request, *, allow_confirmed_reboot=False):
     import os
     from pathlib import Path
     import re
@@ -78,12 +78,12 @@ def observe_cli_loop_lease(request):
             or any(not isinstance(request[name],str) or re.fullmatch('[a-f0-9]{64}',request[name]) is None
                    for name in ('cli_sha256','helper_sha256'))):
         raise ValueError('native CLI lease admission differs from its fixed request')
-    owner=guard_owner(request['lock']);client=request['client']
+    owner=guard_owner(request['lock'], allow_confirmed_reboot=allow_confirmed_reboot);client=request['client']
     if not isinstance(client,dict) or client.get('uids')!=[owner['uid']]*4 or client.get('boot')!=owner['boot']:
         raise ValueError('native CLI lease has a different original login-user process')
     cli=trusted_process_executable(client['pid'],'/usr/lib/lurker/bin/lurker',request['cli_sha256'])
     observation={name:request[name] for name in ('schema','lock','image','expected_image','loop')}
-    loop=observe_linux_loop(observation);matches=[]
+    loop=observe_linux_loop(observation, allow_confirmed_reboot=allow_confirmed_reboot);matches=[]
     processes=[entry for entry in Path('/proc').iterdir() if entry.name.isascii() and entry.name.isdecimal()]
     if len(processes)>100000:raise ValueError('native helper inventory exceeds its process bound')
     for entry in processes:
@@ -109,21 +109,21 @@ def observe_cli_loop_lease(request):
                 or client.get('ppid')!=watcher['process'].get('pid')):
             raise ValueError('native lease watcher is not the original CLI guardian')
         witness=linux_pidfd_witness(watcher['process'],watcher['fd'],proof['helper'])
-    guard_owner(owner)
-    if (observe_linux_loop(observation)!=loop
+    guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot)
+    if (observe_linux_loop(observation, allow_confirmed_reboot=allow_confirmed_reboot)!=loop
             or trusted_process_executable(client['pid'],cli['path'],cli['sha256'])!=cli):
         raise ValueError('original CLI or loop changed after helper admission')
     return loop|{'lease':proof|{'watcher':witness}}
 
 
-def administrator_cli_lease_source():
-    source=lease_primitives_source()+'\n'+'\n'.join(inspect.getsource(function) for function in
+def administrator_cli_lease_source(*, allow_confirmed_reboot=False):
+    source=lease_primitives_source(allow_confirmed_reboot=allow_confirmed_reboot)+'\n'+'\n'.join(inspect.getsource(function) for function in
                     (linux_pidfd_witness,trusted_process_executable,linux_helper_lease_role,observe_cli_loop_lease))
     source+='''
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('native CLI lease request exceeds its bound')
- print(json.dumps(observe_cli_loop_lease(load_json(raw)),sort_keys=True,allow_nan=False))
+ print(json.dumps(observe_cli_loop_lease(load_json(raw),allow_confirmed_reboot=ALLOW_CONFIRMED_REBOOT),sort_keys=True,allow_nan=False))
 except BaseException as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__,'error':'native CLI lease admission refused'},sort_keys=True))
  raise SystemExit(1)
