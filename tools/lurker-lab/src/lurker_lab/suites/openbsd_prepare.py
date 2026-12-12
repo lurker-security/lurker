@@ -83,7 +83,13 @@ def prepare_openbsd(data):
             return {'exit': result['exit'], 'stdout': Path(result['stdout']['path']).read_text(),
                     'stderr': Path(result['stderr']['path']).read_text()}
 
-        context = verify_context(candidate['native'], query)
+        try:
+            context = verify_context(candidate['native'], query)
+        except ValueError as error:
+            # No protected package copy or native package action exists at this point.
+            result = {'schema': 1, 'ready': False, 'transaction': transaction, 'reason': str(error)}
+            save_record(terminal, result)
+            return result
         save_record(root/'native-context.json', context)
         initial = namespace_state(query)
         guard_owner(owner)
