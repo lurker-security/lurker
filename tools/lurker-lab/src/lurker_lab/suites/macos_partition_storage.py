@@ -239,6 +239,11 @@ class MacPartitionStorage(MacImageLifecycle):
                     if self.closing or self.observe('cleanup-owned-volume', cleanup=True) != self.volume:
                         return {'clean': False, 'problem': 'native-device-ownership-unresolved'}
                     self.native('cleanup-close-volume', self.close_arguments(), cleanup=True)
+                    if self.backend == 'apfs' and self.detached('fixture-after-close', cleanup=True):
+                        if (not self.source_unchanged()
+                                or mount_root_metadata(Path(self.mountpoint).lstat()) != self.underlay):
+                            return {'clean': False, 'problem': 'detached-apfs-fixture-identity-changed'}
+                        return cleanup_private_trees(self.case)
                 if self.apfs_uuid is not None or self.idle_inventory is not None:
                     if not self.closed('cleanup', cleanup=True):
                         return {'clean': False, 'problem': 'original-device-volume-not-closed'}

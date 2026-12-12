@@ -13,6 +13,8 @@ from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.macos_image_case import HDIUTIL, MacImageLifecycle, payload_digest
 from lurker_lab.suites.macos_image_recipe import macos_image_recipe
 from lurker_lab.suites.macos_image_storage import MacImageStorage, macos_image_storage_recipe
+from lurker_lab.suites.macos_partition_storage import MacPartitionStorage, macos_partition_storage_recipe
+from lurker_lab.suites.mount_paths import mount_root_metadata
 from test_schema import plan
 
 
@@ -22,8 +24,8 @@ class MacImageCaseControls(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
 
-    def case(self, backend):
-        recipe = macos_image_recipe(backend)
+    def case(self, backend, *, recipe=None):
+        recipe = recipe or macos_image_recipe(backend)
         planned = {name: recipe[name] for name in ('key', 'id', 'host', 'suite', 'requires')}
         planned.update(recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(),
                        assertions=[step['id'] for step in recipe['assertions']])
@@ -133,6 +135,28 @@ class MacImageCaseControls(unittest.TestCase):
         self.assertEqual(result['cleanup'], 'retained')
         self.assertTrue(lifecycle.source.exists())
         self.assertNotIn('closed-volume', actions)
+
+    def test_apfs_partition_cleanup_accepts_a_verified_close_that_detaches_the_carrier(self):
+        case = self.case('apfs', recipe=macos_partition_storage_recipe('apfs'))
+        with patch('lurker_lab.suites.macos_image_case.installed_candidate', return_value='/candidate/lurker'), \
+             patch('lurker_lab.suites.macos_partition_storage.administrator_python', return_value='/usr/bin/python3'):
+            lifecycle = MacPartitionStorage(case, SimpleNamespace(environment={}), {},
+                                            SimpleNamespace(sudo='/usr/bin/sudo'), None, None)
+        mountpoint = Path(lifecycle.mountpoint)
+        mountpoint.mkdir(parents=True)
+        lifecycle.underlay = mount_root_metadata(mountpoint.lstat())
+        lifecycle.before = {'images': []}
+        lifecycle.volume = {'uuid': 'live-volume'}
+        with patch.object(lifecycle, 'inventory', side_effect=[{'images': ['owned']}, lifecycle.before] * 2), \
+             patch.object(lifecycle, 'observe', return_value=lifecycle.volume), \
+             patch.object(lifecycle, 'source_unchanged', side_effect=[True, False]), \
+             patch.object(lifecycle, 'native') as native, \
+             patch('lurker_lab.suites.macos_partition_storage.cleanup_private_trees',
+                   return_value={'clean': True}) as retire:
+            self.assertEqual(lifecycle.cleanup(), {'clean': True})
+            self.assertEqual(lifecycle.cleanup(), {'clean': False, 'problem': 'detached-apfs-fixture-identity-changed'})
+        self.assertEqual(native.call_args_list, [call('cleanup-close-volume', lifecycle.close_arguments(), cleanup=True)] * 2)
+        retire.assert_called_once_with(case)
 
     def test_payload_rejects_a_directory_on_a_different_device_before_writing(self):
         with patch('lurker_lab.suites.macos_image_case.os.stat',
