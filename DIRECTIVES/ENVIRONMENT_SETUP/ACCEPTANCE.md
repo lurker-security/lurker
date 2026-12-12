@@ -37,7 +37,7 @@ The following stock guest controls used a separate editable checkout or compared
 
 | Host | Repeat Apply | Verify |
 | --- | --- | --- |
-| Debian | `20261210T052655Z-43579630` | `20261210T052712Z-c5bf5beb` |
+| Debian | `20261212T002808Z-64d7294e` | `20261212T002838Z-095bbe31` |
 | Arch Linux | `20261211T182622Z-07228d2d` | `20261211T182710Z-2f26227b` |
 | Ubuntu | `20261211T183502Z-0b29d1fa` | `20261211T183519Z-00ffe266` |
 | Fedora | `20261211T182635Z-266dff20` | `20261211T182650Z-1781694e` |
@@ -49,7 +49,7 @@ The following stock guest controls used a separate editable checkout or compared
 | DragonFly BSD | `20261212T002502Z-2a331c59` | `20261212T002537Z-b3cfb4c6` |
 | arm64 macOS | `20261211T235154Z-a6798852` | `20261211T235241Z-94ca1994` |
 
-The NetBSD, OpenBSD, and DragonFly BSD controls used suite `619c9469`. Each initial Apply created an independent editable checkout. NetBSD and OpenBSD reported ready. DragonFly BSD reported blocked for CMS ML-KEM-768 and ML-KEM-1024. The three controls compared the branch, commit, tree, Git status, and edited file digest after Apply and again after Verify. All observations matched.
+The Debian, NetBSD, OpenBSD, and DragonFly BSD controls used suite `619c9469`. Each initial Apply created an independent editable checkout. NetBSD and OpenBSD reported ready. DragonFly BSD reported blocked for CMS ML-KEM-768 and ML-KEM-1024. Debian reported blocks for the matching kernel headers, four filesystem modules, and three encryption capabilities. Each control compared the branch, commit, tree, Git status, and edited file digest after Apply and again after Verify. All observations matched.
 
 ## Repeat after qualification
 
