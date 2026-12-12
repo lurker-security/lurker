@@ -69,18 +69,47 @@ REBOOT = "\n".join(("set -eu", 'test "$(uname -s)" != Darwin',
                     'test "$(/bin/sh -c ' + shlex.quote(IDENTITY_PROBE) + ')" = "$2"', "sleep 2",
                     '"$1" -n /bin/sh -c ' + shlex.quote(ROOT_REBOOT) + ' guest-reboot "$3" "$4"', ""))
 
-ISSUE_HANDOFF = r'''
+HANDOFF_MARKER = r'''
+marker=/var/db/lurker-lab/active/reboot-handoff
+trusted_marker() {
+    test ! -L "$marker"
+    test -n "$(find "$marker" -prune -type d -user root ! -perm -0022)"
+}
+trusted_file() {
+    test ! -L "$1"
+    test -n "$(find "$1" -prune -type f -user root ! -perm -0022 -links 1)"
+}
+'''
+
+ISSUE_HANDOFF = HANDOFF_MARKER + r'''
 test "$(uname -s)" = FreeBSD
 test "$(uname -r)" = "$3"
+export TZ=UTC
 umask 077
-marker=/var/db/lurker-lab/active/reboot-handoff
-mkdir -m 700 "$marker"
-printf '%s\n' "$2" > "$marker/owner.json"
-printf '%s\n' "$3" > "$marker/release"
+boot="$(/sbin/sysctl -n kern.boottime)"
+test "${boot%%\}*}" = "${4%%\}*}"
+if [ "$4" = "$5" ]; then
+    mkdir -m 700 "$marker"
+    printf '%s\n' "$2" > "$marker/owner.json"
+    printf '%s\n' "$3" > "$marker/release"
+    printf '%s\n' "$boot" > "$marker/from"
+else
+    trusted_marker
+    for path in "$marker/owner.json" "$marker/release" "$marker/boot"; do
+        trusted_file "$path"
+    done
+    test "$(cat "$marker/owner.json")" = "$2"
+    test "$(cat "$marker/release")" = "$3"
+    test "$(cat "$marker/boot")" = "$boot"
+    if [ -e "$marker/from" ] || [ -L "$marker/from" ]; then
+        trusted_file "$marker/from"
+    fi
+    mv -f "$marker/boot" "$marker/from"
+fi
 '''
 ROOT_HANDOFF_REBOOT = ROOT_REBOOT.replace('case "$(uname -s)" in', ISSUE_HANDOFF + 'case "$(uname -s)" in', 1)
 HANDOFF_REBOOT = (REBOOT.replace(shlex.quote(ROOT_REBOOT), shlex.quote(ROOT_HANDOFF_REBOOT))
-                  .replace('guest-reboot "$3" "$4"', 'guest-reboot "$3" "$4" "$5"'))
+                  .replace('guest-reboot "$3" "$4"', 'guest-reboot "$3" "$4" "$5" "$6" "$7"'))
 
 CONFIRM_HANDOFF = r'''
 set -eu
@@ -88,14 +117,14 @@ umask 077
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH LC_ALL=C TZ=UTC
 active=/var/db/lurker-lab/active
-marker=$active/reboot-handoff
-for path in /var/db/lurker-lab "$active" "$marker"; do
+''' + HANDOFF_MARKER + r'''
+for path in /var/db/lurker-lab "$active"; do
     test ! -L "$path"
     test -n "$(find "$path" -prune -type d -user root ! -perm -0022)"
 done
+trusted_marker
 for path in "$active/token" "$active/owner.json" "$marker/owner.json" "$marker/release"; do
-    test ! -L "$path"
-    test -n "$(find "$path" -prune -type f -user root ! -perm -0022 -links 1)"
+    trusted_file "$path"
 done
 test "$(cat "$active/token")" = "$1"
 test "$(cat "$active/owner.json")" = "$2"
@@ -105,10 +134,17 @@ test "$(uname -r)" = "$(cat "$marker/release")"
 boot="$(/sbin/sysctl -n kern.boottime)"
 test "${boot%%\}*}" = "${3%%\}*}"
 test "${boot%%\}*}" != "${4%%\}*}"
+if [ -e "$marker/from" ] || [ -L "$marker/from" ]; then
+    trusted_file "$marker/from"
+    previous="$(cat "$marker/from")"
+    test "${previous%%\}*}" = "${4%%\}*}"
+else
+    # Older rounds did not record the first handoff's starting boot separately.
+    test "$4" = "$5"
+fi
 target=$marker/boot
 if [ -e "$target" ] || [ -L "$target" ]; then
-    test ! -L "$target"
-    test -n "$(find "$target" -prune -type f -user root ! -perm -0022 -links 1)"
+    trusted_file "$target"
     test "$(cat "$target")" = "$boot"
 else
     ( set -C; printf '%s\n' "$boot" > "$target" )
@@ -150,14 +186,16 @@ def validate_target(host, expected_release, resume):
 def launch_locked_reboot(transport, host, before, lock, owner, native_probe, job, *, launch=True, handoff=False):
     """Request ordinary shutdown or observe its original native job under the existing lock."""
     require_reboot_assignment(host)
-    if (before.host_id != host.id or before.system == "Darwin"
-            or owner != owner_record(before, owner["token"], owner["operation"]) or lock.inspect() != owner):
+    expected = owner_record(before, owner["token"], owner["operation"])
+    if handoff:
+        expected["boot"] = owner["boot"]
+    if before.host_id != host.id or before.system == "Darwin" or owner != expected or lock.inspect() != owner:
         raise ValueError("the assigned guest no longer holds the original operation lock")
     arguments = [before.sudo, native_probe, owner["token"], json.dumps(owner, sort_keys=True)]
     if handoff:
         if before.system != "FreeBSD":
             raise ValueError("this reboot handoff requires a verified native FreeBSD guest")
-        arguments.append(before.release)
+        arguments.extend((before.release, before.boot, owner["boot"]))
     return observe(transport, job, owner["token"], HANDOFF_REBOOT if handoff else REBOOT,
                    arguments, launch=launch)
 
@@ -166,10 +204,11 @@ def confirm_locked_handoff(transport, host, before, lock, owner, after):
     require_reboot_assignment(host)
     if (before.system != "FreeBSD" or not same_machine(before, after) or before.host_id != host.id
             or before.boot == after.boot or before.release != after.release
-            or owner != owner_record(before, owner["token"], owner["operation"]) or lock.inspect() != owner):
+            or owner != owner_record(before, owner["token"], owner["operation"]) | {"boot": owner["boot"]}
+            or lock.inspect() != owner):
         raise ValueError("cannot confirm the original FreeBSD lock on this boot")
     transport.run([before.sudo, "-n", "/bin/sh", "-c", CONFIRM_HANDOFF, "guest-reboot-handoff",
-                   owner["token"], json.dumps(owner, sort_keys=True), after.boot, before.boot])
+                   owner["token"], json.dumps(owner, sort_keys=True), after.boot, before.boot, owner["boot"]])
 
 
 def observe_new_boot(transport, before, expected_release, lock, expected_owner, *, timeout):

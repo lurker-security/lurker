@@ -169,13 +169,18 @@ class GuestRebootTests(unittest.TestCase):
             with patch('lurker_lab.environment.guest_reboot.observe') as observe:
                 launch_locked_reboot(transport, host, before, lock, owner, 'probe', '/work/reboot', handoff=True)
                 self.assertEqual(observe.call_args.args[3], HANDOFF_REBOOT)
-                self.assertEqual(observe.call_args.args[4][-1], before.release)
+                self.assertEqual(observe.call_args.args[4][-3:], [before.release, before.boot, before.boot])
+                launch_locked_reboot(transport, host, after, lock, owner, 'probe', '/work/next', handoff=True)
+                self.assertEqual(observe.call_args.args[4][-3:], [before.release, after.boot, before.boot])
             for invalid in (before, replace(after, release='wrong'), replace(after, machine='wrong')):
                 with self.assertRaisesRegex(ValueError, 'this boot'):
                     confirm_locked_handoff(transport, host, before, lock, owner, invalid)
             transport.run.assert_not_called()
             confirm_locked_handoff(transport, host, before, lock, owner, after)
-            self.assertEqual(transport.run.call_args.args[0][-2:], [after.boot, before.boot])
+            self.assertEqual(transport.run.call_args.args[0][-3:], [after.boot, before.boot, before.boot])
+            third = replace(after, boot='boot-3')
+            confirm_locked_handoff(transport, host, after, lock, owner, third)
+            self.assertEqual(transport.run.call_args.args[0][-3:], [third.boot, after.boot, before.boot])
 
     def test_reboot_launch_reuses_only_the_assigned_round_lock(self):
         with tempfile.TemporaryDirectory() as temporary:

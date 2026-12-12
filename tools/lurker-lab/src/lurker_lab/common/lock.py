@@ -52,7 +52,7 @@ release)
     if [ -e "$marker" ] || [ -L "$marker" ]; then
         test ! -L "$marker"
         test -n "$(find "$marker" -prune -type d -user root ! -perm -0022)"
-        rm -f "$marker/owner.json" "$marker/release" "$marker/boot"
+        rm -f "$marker/owner.json" "$marker/release" "$marker/boot" "$marker/from"
         rmdir "$marker"
     fi
     rm "$active/owner.json" "$active/token"
