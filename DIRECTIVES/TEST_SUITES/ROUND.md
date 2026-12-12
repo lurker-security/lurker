@@ -2,6 +2,8 @@
 
 Before a live run, have the site administrator provide the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements). Run the installed console commands from a clean clone as the operator. Use a product-only pilot to test an existing release. Use a fresh pilot to make a new package. Use `run` for full build qualification.
 
+Use the same site `output_root` for Setup Apply and the test round. The coordinator reads the Apply receipt from the `setup` directory in that results root. The worker verifies the receipt against the host before it starts the cases.
+
 | Task | Command | Release builds per selected host |
 | --- | --- | ---: |
 | Run more vault cases, test recovery, or retry a case against a saved release | `pilot --candidate-manifest CANDIDATES_JSON` with the product case options, or the applicable [campaign procedure](CAMPAIGNS.md) | 0 |
