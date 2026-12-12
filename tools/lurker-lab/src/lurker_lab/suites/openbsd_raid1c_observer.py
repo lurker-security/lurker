@@ -69,7 +69,7 @@ def raid1c_exchange_disk(output, members):
     return disks[0]
 
 
-def observe_raid1c(request, *, filesystem='ufs2'):
+def observe_raid1c(request, *, filesystem='ufs2', allow_confirmed_reboot=False):
     exchange = filesystem in OPENBSD_EXCHANGE_TOOLS
     if (filesystem not in {'ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS} or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'path', 'members'}):
@@ -77,14 +77,18 @@ def observe_raid1c(request, *, filesystem='ufs2'):
     members = request['members']
     path = request['path']
     scope = re.fullmatch(r'/tmp/lurker-(o0[12]|v0[14569])-[a-z0-9_]{8}/mnt', path) if isinstance(path, str) else None
-    if scope is None or (filesystem != 'ufs2' and scope[1] != 'v01') or not isinstance(members, dict):
+    if scope is None and isinstance(path, str):
+        scope = re.fullmatch(r'/var/tmp/lurker-(v10)-[a-z0-9_]{8}/mnt', path)
+    if (scope is None or (filesystem != 'ufs2' and scope[1] != 'v01')
+            or (allow_confirmed_reboot and scope[1] != 'v10') or not isinstance(members, dict)):
         raise ValueError('RAID1C observation requires its private test mount and member pair')
     degraded = scope[1] == 'o02' and len(members) == 1
     if (degraded and set(members) not in ({'0'}, {'1'})) or (not degraded and set(members) != {'0', '1'}):
         raise ValueError('RAID1C observation requires its original member identities')
     mount_request = {key: request[key] for key in ('schema', 'lock', 'path')}
     owner = request['lock']
-    mount = observe_openbsd_mount(mount_request)
+    guard_options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot else {}
+    mount = observe_openbsd_mount(mount_request, **guard_options)
     if (mount['filesystem'] != ('fuse' if exchange else 'ffs') or mount['readonly'] is not False
             or mount['root']['uid'] != owner['uid']):
         raise ValueError('RAID1C requires the original writable login-user mount')
@@ -152,16 +156,17 @@ def observe_raid1c(request, *, filesystem='ufs2'):
         read_superblock = raw_ffs1_identity if filesystem == 'ufs1' else raw_ffs2_identity
         facts = read_superblock(disk, block.st_rdev)
     if (not 0 < facts['filesystem_bytes'] <= chain['volume_bytes']
-            or observe_openbsd_mount(mount_request) != mount or native_chain() != chain
+            or observe_openbsd_mount(mount_request, **guard_options) != mount or native_chain() != chain
             or node_identity(os.lstat(provider)) != node_identity(block)):
         raise ValueError('RAID1C native volume, filesystem or members changed during observation')
     return {'mount': mount, 'filesystem': facts, 'array': chain} | ({'exchange': details} if exchange else {})
 
 
-def administrator_raid1c_observer_source(filesystem='ufs2'):
+def administrator_raid1c_observer_source(filesystem='ufs2', *, allow_confirmed_reboot=False):
     if filesystem not in {'ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS}:
         raise ValueError('RAID1C observer requires an assigned native filesystem')
-    source = administrator_mount_source().rsplit('\ntry:\n', 1)[0] + '\n'
+    mount_source = administrator_mount_source(allow_confirmed_reboot=allow_confirmed_reboot)
+    source = mount_source.rsplit('\ntry:\n', 1)[0] + '\n'
     source += ('from contextlib import contextmanager\nfrom pathlib import Path\n'
                'import os,platform,re,stat,struct,subprocess,fcntl\n'
                f'FFS1_OFFSET={FFS1_OFFSET}\nFFS2_OFFSET={FFS2_OFFSET}\nSUPERBLOCK_SIZE={SUPERBLOCK_SIZE}\nFILESYSTEM={filesystem!r}\n'
@@ -176,7 +181,7 @@ def administrator_raid1c_observer_source(filesystem='ufs2'):
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('RAID1C observation request exceeds its bound')
- print(json.dumps(observe_raid1c(load_json(raw),filesystem=FILESYSTEM),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(observe_raid1c(load_json(raw),filesystem=FILESYSTEM,allow_confirmed_reboot=ALLOW_CONFIRMED_REBOOT),sort_keys=True,allow_nan=False),flush=True)
 except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError):
  raise SystemExit(1)
 '''

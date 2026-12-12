@@ -50,6 +50,25 @@ class OpenBSDRaid1cObserverTests(unittest.TestCase):
         self.assertIn("FILESYSTEM='ufs1'", source)
         compile(source, 'OpenBSD RAID1C FFSv1 authority', 'exec')
 
+    def test_reboot_handoff_is_limited_to_a_complete_v10_pair(self):
+        request = {'schema': 1, 'lock': {}, 'path': '/var/tmp/lurker-v10-abcdefgh/mnt', 'members': {'0': {}, '1': {}}}
+        with patch('lurker_lab.suites.openbsd_raid1c_observer.observe_openbsd_mount',
+                   side_effect=RuntimeError('native mount check reached')) as mount:
+            with self.assertRaisesRegex(ValueError, 'private test mount'):
+                observe_raid1c(request | {'path': '/tmp/lurker-v01-abcdefgh/mnt'}, allow_confirmed_reboot=True)
+            with self.assertRaisesRegex(ValueError, 'private test mount'):
+                observe_raid1c(request, filesystem='ufs1', allow_confirmed_reboot=True)
+            with self.assertRaisesRegex(ValueError, 'member identities'):
+                observe_raid1c(request | {'members': {'0': {}}}, allow_confirmed_reboot=True)
+            mount.assert_not_called()
+            with self.assertRaisesRegex(RuntimeError, 'native mount check reached'):
+                observe_raid1c(request, allow_confirmed_reboot=True)
+            mount.assert_called_once_with({name: request[name] for name in ('schema', 'lock', 'path')},
+                                          allow_confirmed_reboot=True)
+        source = administrator_raid1c_observer_source(allow_confirmed_reboot=True)
+        self.assertIn('ALLOW_CONFIRMED_REBOOT=True', source)
+        compile(source, 'OpenBSD RAID1C reboot authority', 'exec')
+
     def test_refuses_foreign_malformed_or_degraded_native_arrays(self):
         for listing in (LISTING.replace('RAID1C', 'CRYPTO'), LISTING.replace('vnd1a', 'vnd0a'),
                         LISTING.replace('1 Online', '1 Offline'), LISTING.replace('sd1', 'sd2'),
