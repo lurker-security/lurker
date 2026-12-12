@@ -42,6 +42,8 @@ lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
 
 `collect` resumes observation and evidence transfer for the original worker. `report` renders verified local evidence without SSH. These commands run without prompts, model services, or AI agents.
 
+If the same host boots the same kernel after a worker publishes its terminal receipt, `collect` can still transfer that worker's evidence. It checks the original launch request and observes the existing job. If the original job has no terminal receipt, the collector records that it stopped at the boot change. The collector starts no replacement worker in this condition.
+
 ## Development runs
 
 The full qualification catalog is not complete. Until it is complete, use an explicit development selection.
