@@ -44,9 +44,12 @@ The following stock guest controls used a separate editable checkout or compared
 | openSUSE Leap | `20261211T182638Z-21c58143` | `20261211T182655Z-ebd0579f` |
 | Gentoo | `20261211T182945Z-957989f5` | `20261211T183022Z-26a3d709` |
 | FreeBSD | `20261211T184804Z-6a62f683` | `20261211T184832Z-58e9b08c` |
-| arm64 macOS | `20261212T000438Z-d74a7267` | `20261212T000525Z-f47223ab` |
+| NetBSD | `20261212T002502Z-7bd73c5e` | `20261212T002537Z-b9053440` |
+| OpenBSD | `20261212T002505Z-e08f3823` | `20261212T002543Z-28b5b56e` |
+| DragonFly BSD | `20261212T002502Z-2a331c59` | `20261212T002537Z-b3cfb4c6` |
+| arm64 macOS | `20261211T235154Z-a6798852` | `20261211T235241Z-94ca1994` |
 
-The NetBSD, OpenBSD, and DragonFly BSD setup receipts record the preserved commit, tree, and dirty flag. Their acceptance still needs matching before and after observations of the branch and the tracked file bytes.
+The NetBSD, OpenBSD, and DragonFly BSD controls used suite `619c9469`. Each initial Apply created an independent editable checkout. NetBSD and OpenBSD reported ready. DragonFly BSD reported blocked for CMS ML-KEM-768 and ML-KEM-1024. The three controls compared the branch, commit, tree, Git status, and edited file digest after Apply and again after Verify. All observations matched.
 
 ## Repeat after qualification
 
