@@ -40,10 +40,11 @@ def linux_installed_lease_tools(state,binary):
 class CliStorageFrontend:
     def __init__(self, case, inputs, identity, state, environment, *, owner, after_reboot=False):
         if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','V10','R01','R04','R06','R08','D02','D04','D05',
-                                         'L03','L04','L05','N01','N03','N04','Y01',*UFS1_FILE_CASES}:
+                                         'L03','L04','L05','N01','N03','N04','N06','Y01',*UFS1_FILE_CASES}:
             raise ValueError('CLI storage requires a frozen CLI lifecycle recipe')
         parameters = case.recipe['parameters']
         profile = parameters['profile']
+        reboot_case = case.recipe['id'] in {'V10', 'N06'}
         cipher = profile['cipher'] if identity.host_id == 'dragonflybsd' and case.recipe['id'] == 'V09' else None
         expected = storage_case_recipe(identity.host_id, case.recipe['id'], filesystem=parameters.get('filesystem_option'),
                                        backend=profile['backend'], credential=profile['credential'], cipher=cipher)
@@ -51,11 +52,11 @@ class CliStorageFrontend:
                 or identity.system!=platform.system() or identity.system!=expected['parameters']['profile']['system']
                 or case.planned['key']!=expected['key'] or json_bytes(case.recipe)!=json_bytes(expected)
                 or not isinstance(owner,dict) or set(owner)!={'schema','token','operation','machine','boot','uid','host_id'}
-                or after_reboot and (case.recipe['id']!='V10' or identity.system not in {'Linux', 'NetBSD', 'OpenBSD', 'DragonFly'}
+                or after_reboot and (not reboot_case or identity.system not in {'Linux', 'NetBSD', 'OpenBSD', 'DragonFly'}
                                      or owner['boot']==identity.boot)
                 or type(owner['schema']) is not int or owner['schema']!=1 or type(owner['uid']) is not int
                 or owner['uid']!=identity.uid or owner['host_id']!=identity.host_id
-                or owner['machine']!=identity.machine or (owner['boot']!=identity.boot and case.recipe['id']!='V10')
+                or owner['machine']!=identity.machine or (owner['boot']!=identity.boot and not reboot_case)
                 or not isinstance(owner['token'],str) or re.fullmatch('[a-f0-9]{32}',owner['token']) is None
                 or not isinstance(owner['operation'],str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9-]{0,127}',owner['operation']) is None):
             raise ValueError('CLI storage requires its frozen assigned login-user recipe and original lock identity')

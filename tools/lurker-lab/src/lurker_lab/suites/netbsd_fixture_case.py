@@ -21,19 +21,20 @@ from .storage_recipe import storage_case_recipe
 class NetBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner, *, after_reboot=False):
         identifier = case.recipe.get("id")
-        filesystem = case.recipe["parameters"].get("filesystem_option") if identifier == "V01" else None
+        filesystem = case.recipe["parameters"].get("filesystem_option") if identifier in {'V01', 'N06'} else None
+        allow_reboot = identifier in {'V10', 'N06'}
         expected = (desktop_storage_recipe(identity.host_id) if identifier == 'S06'
                     else storage_case_recipe(identity.host_id, identifier, filesystem=filesystem))
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
-                or identifier not in {"S03", "S04", "S06", "N01", "N03", "N04", "R01", "R04", "R06",
+                or identifier not in {"S03", "S04", "S06", "N01", "N03", "N04", "N06", "R01", "R04", "R06",
                                                  "V01", "V04", "V05", "V06", "V08", "V09", "V10"}
                 or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
                 or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)
                 or case.planned["key"] != expected["key"] or not isinstance(owner, dict)
                 or owner.get("uid") != identity.uid or owner.get("host_id") != identity.host_id
                 or owner.get("machine") != identity.machine
-                or (owner.get("boot") != identity.boot and identifier != "V10")
-                or (after_reboot and (identifier != "V10" or owner.get("boot") == identity.boot))):
+                or (owner.get("boot") != identity.boot and not allow_reboot)
+                or (after_reboot and (not allow_reboot or owner.get("boot") == identity.boot))):
             raise ValueError("NetBSD fixture requires its original assigned login-user storage case")
         case.guard()
         self.case, self.inputs, self.identity = case, inputs, identity
@@ -43,7 +44,7 @@ class NetBSDStorageFixture(StorageFixture):
         self.python = administrator_python()
         self.filesystem = expected["parameters"].get("filesystem_option") or "ffs"
         self.configured_close = expected["id"] == "R04"
-        self.allow_reboot = identifier == "V10"
+        self.allow_reboot = allow_reboot
         self.base, self.scope = NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
         self.observed_mount = None
@@ -99,6 +100,8 @@ class NetBSDStorageFixture(StorageFixture):
         if self.allow_reboot:
             required.add('boot')
             optional.update({'reboot_from', 'reboot_after'})
+            if self.filesystem == 'zfs':
+                optional.add('shutdown_export')
         if (value["claim"].get("filesystem", "ffs") != self.filesystem
                 or value["claim"].get("configured_close", False) is not self.configured_close
                 or value["claim"].get("reboot", False) is not self.allow_reboot

@@ -22,6 +22,12 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
         return dragonfly_luks1_profile_recipe(cipher, credential)
     if cipher is not None:
         raise ValueError('This CLI storage recipe has no selectable cipher')
+    if identifier == 'N06':
+        from .netbsd_reboot_recipe import netbsd_reboot_recipe
+        if (host != 'netbsd' or filesystem not in (None, 'zfs') or backend not in (None, 'cgd')
+                or credential not in (None, 'passphrase')):
+            raise ValueError('N06 requires an assigned NetBSD CGD and ZFS passphrase vault')
+        return netbsd_reboot_recipe(identifier)
     linux_backend = 'luks' if backend is None else backend
     if identifier == 'V10':
         if host == 'netbsd':

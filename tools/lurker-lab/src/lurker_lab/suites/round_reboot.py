@@ -19,6 +19,7 @@ from .commands import utc_now
 from .freebsd_reboot_case import REBOOT_KEYS
 from .freebsd_shutdown import FIXTURE_ROOT, NativeShutdown, exercise, reboot_and_observe, verify_shutdown
 from .qualification_scope import reboot_scope_keys
+from .reboot_policy import PLATFORM_REBOOT_KEYS
 from .schema import timestamp
 
 
@@ -162,6 +163,8 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
         supported = reboot_scope_keys(host.id)
     if host.id == 'freebsd':
         supported = (*supported, *REBOOT_KEYS.values())
+    if per_case and host.id == 'netbsd':
+        supported = (*supported, PLATFORM_REBOOT_KEYS['netbsd'])
     if (terminal['host'] != host.id or terminal['round'] != plan['round'] or key not in supported
             or not any(row['key'] == key for row in plan['plan'])):
         raise ValueError('native worker offered an unplanned reboot')

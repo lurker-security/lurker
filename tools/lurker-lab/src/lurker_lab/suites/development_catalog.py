@@ -277,7 +277,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_reboot_recipe(host, backend=backend) for backend in LINUX_REBOOT_BACKENDS)
             additions.extend(linux_directory_reboot_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite == 'netbsd-reboot':
-            additions.extend((netbsd_reboot_recipe(), netbsd_directory_reboot_recipe()))
+            additions.extend((netbsd_reboot_recipe(), netbsd_directory_reboot_recipe(), netbsd_reboot_recipe('N06')))
         if suite == 'openbsd-reboot':
             additions.extend((openbsd_reboot_recipe(), openbsd_directory_reboot_recipe()))
         if suite == 'dragonfly-reboot':

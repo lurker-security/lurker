@@ -62,3 +62,13 @@ def require_netbsd_zfs_export(pool, output):
     validate_netbsd_cgd_pool_name(pool)
     if pool in netbsd_zfs_pool_names(output) or os.path.lexists('/var/run/lurker-bsd/zfs-' + pool):
         raise ValueError('NetBSD CGD ZFS pool or its scoped import directory is still active')
+
+
+def normal_reboot_import(history, pool):
+    validate_netbsd_cgd_pool_name(pool)
+    arguments = [line.split()[1:] for line in history.splitlines()
+                 if re.match(r'^\d{4}-\d{2}-\d{2}\.\d{2}:\d{2}:\d{2} zpool (?:import|export) ', line)]
+    directory = '/var/run/lurker-bsd/zfs-' + pool
+    return arguments[-2:] == [['zpool', 'export', pool],
+                              ['zpool', 'import', '-d', directory, '-N', '-o', 'cachefile=none',
+                               '-o', 'readonly=off', pool]]
