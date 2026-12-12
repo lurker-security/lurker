@@ -36,7 +36,15 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
-def atomic_bytes(path, data):
+def sync_directory(path):
+    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def atomic_bytes(path, data, *, sync_parent=True):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary = tempfile.mkstemp(prefix="." + path.name + ".", dir=path.parent)
@@ -46,11 +54,8 @@ def atomic_bytes(path, data):
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, path)
-        directory = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
+        if sync_parent:
+            sync_directory(path.parent)
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)

@@ -2,8 +2,9 @@ import copy
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from lurker_lab.common.records import atomic_json, read_json
+from lurker_lab.common.records import atomic_json, read_json, sync_directory
 from lurker_lab.suites.bundles import publish_manifest, verify_bundle
 from lurker_lab.suites.classification import case_path
 from lurker_lab.suites.collection import collection_lock, ingest
@@ -50,6 +51,23 @@ class CollectionTests(unittest.TestCase):
                                  self.plan["round"], "debian", "1" * 64, first["manifest_sha256"])
         self.assertNotIn(case_path(key("B02")), previous.files)
         self.assertEqual(read_json(self.archive / "collection/debian.json"), second)
+
+    def test_private_bundle_directories_are_synced_once_before_publication(self):
+        nested = self.incoming / "evidence" / "nested"
+        nested.mkdir(parents=True)
+        (nested / "first.txt").write_text("first observation")
+        (nested / "second.txt").write_text("second observation")
+        publish_manifest(self.incoming, self.plan["round"], "debian", "1" * 64)
+        with (patch("lurker_lab.suites.collection.sync_directory", wraps=sync_directory) as staged,
+              patch("lurker_lab.common.records.sync_directory", wraps=sync_directory) as standalone):
+            result = ingest(self.archive, self.plan, "1" * 64, "debian", self.incoming)
+        self.assertEqual(result["transfer"], "verified")
+        paths = [args[0] for args, _ in staged.call_args_list]
+        parent = self.archive / "hosts/debian"
+        stage = paths[-2]
+        self.assertEqual(paths, [stage / "evidence/nested", stage / "cases", stage / "evidence",
+                                 stage / "logs", stage, parent])
+        standalone.assert_called_once_with(self.archive / "collection")
 
     def test_changed_receipt_log_or_native_identity_is_quarantined(self):
         for change in ("receipt", "log", "identity"):

@@ -10,7 +10,7 @@ import stat
 import tempfile
 import uuid
 
-from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
+from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sync_directory
 from lurker_lab.common.source import private_directory
 from .bundles import regular_bytes, tree_files, verify_bundle
 from .classification import INVALID_EVIDENCE, case_path
@@ -42,19 +42,20 @@ def store_bundle(root, host, bundle, round_record, plan_sha256):
         return verify_bundle(destination, round_record["round"], host, plan_sha256, bundle.manifest_sha256)
     temporary = Path(tempfile.mkdtemp(prefix=".collect-", dir=parent))
     try:
+        directories = {temporary}
         for name in bundle.files:
-            atomic_bytes(temporary / name, bundle.read(name))
+            atomic_bytes(temporary / name, bundle.read(name), sync_parent=False)
+            directories.update(temporary / directory for directory in Path(name).parents)
         manifest = regular_bytes(bundle.root, "manifest.json")
         if hashlib.sha256(manifest).hexdigest() != bundle.manifest_sha256:
             raise ValueError("manifest changed during collection")
-        atomic_bytes(temporary / "manifest.json", manifest)
+        atomic_bytes(temporary / "manifest.json", manifest, sync_parent=False)
         verify_bundle(temporary, round_record["round"], host, plan_sha256, bundle.manifest_sha256)
+        # The staged files are already durable. Sync each private directory before publication.
+        for directory in sorted(directories, key=lambda path: (-len(path.parts), path)):
+            sync_directory(directory)
         os.rename(temporary, destination)
-        descriptor = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+        sync_directory(parent)
     finally:
         if temporary.exists():
             shutil.rmtree(temporary)
