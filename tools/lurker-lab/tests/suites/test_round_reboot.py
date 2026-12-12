@@ -9,7 +9,7 @@ from lurker_lab.common.records import atomic_bytes, atomic_json
 from lurker_lab.common.ssh import Identity
 from lurker_lab.suites.freebsd_shutdown import V10_KEY
 from lurker_lab.suites.payload_spec import payload_expectations
-from lurker_lab.suites.round_reboot import FIXTURE_ROOT, run_reboot_case
+from lurker_lab.suites.round_reboot import FIXTURE_ROOT, reboot_stage_name, run_reboot_case
 
 
 class RoundRebootTests(unittest.TestCase):
@@ -72,3 +72,28 @@ class RoundRebootTests(unittest.TestCase):
         boot.assert_not_called()
         verify.assert_not_called()
         exercise.assert_not_called()
+
+    @patch('lurker_lab.suites.round_reboot.capture')
+    @patch('lurker_lab.suites.round_reboot.HostLock')
+    @patch('lurker_lab.suites.round_reboot.observe_new_boot')
+    @patch('lurker_lab.suites.round_reboot.launch_locked_reboot')
+    def test_linux_round_observes_the_original_request_after_interruption(self, launch, boot, lock, capture):
+        key = 'debian/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default'
+        host = SimpleNamespace(id='debian')
+        before = self.request['identity'] | {'host_id':'debian', 'system':'Linux', 'release':'debian-kernel'}
+        request = self.request | {'identity': before}
+        checkpoint = {'case_key': key, 'before': before}
+        original_probe = 'pinned Linux shutdown probe'
+        stage = self.root / 'launch' / 'debian' / reboot_stage_name(key)
+        stage.mkdir(parents=True, mode=0o700)
+        atomic_json(stage / 'boot-intent.json', {'probe': original_probe})
+        launch.return_value = {'status': 'stopped'}
+        boot.return_value = {'status': 'verified', 'after': before | {'boot':'new boot'}}
+
+        result = run_reboot_case(self.root, None, host, request, self.job, checkpoint)
+        self.assertEqual(result, {'status':'PASS', 'boot':boot.return_value})
+        self.assertEqual(run_reboot_case(self.root, None, host, request, self.job, checkpoint), result)
+        capture.assert_not_called()
+        launch.assert_called_once()
+        self.assertEqual(launch.call_args.args[5:], (original_probe, str(self.job/(reboot_stage_name(key)+'-native'))))
+        self.assertEqual(launch.call_args.kwargs, {'launch':False, 'handoff':True})

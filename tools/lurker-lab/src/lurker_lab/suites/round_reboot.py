@@ -1,4 +1,4 @@
-"""Run a frozen FreeBSD reboot case between native worker phases."""
+"""Run a frozen guest reboot case between native worker phases."""
 
 import hashlib
 from pathlib import Path, PurePosixPath
@@ -9,17 +9,56 @@ from lurker_lab.common.jobs import remote_job
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from lurker_lab.common.source import private_directory, transfer_file
-from lurker_lab.common.ssh import Identity, RemoteTimeout, identify
-from lurker_lab.environment.guest_reboot import capture, owner_record, require_reboot_assignment
+from lurker_lab.common.ssh import Identity, RemoteError, RemoteTimeout, identify
+from lurker_lab.environment.guest_reboot import (
+    capture, launch_locked_reboot, observe_new_boot, owner_record, require_reboot_assignment, same_machine,
+)
 from .bundles import load_json, regular_bytes
+from .catalog import LINUX
 from .commands import utc_now
 from .freebsd_reboot_case import REBOOT_KEYS
 from .freebsd_shutdown import FIXTURE_ROOT, NativeShutdown, exercise, reboot_and_observe, verify_shutdown
+from .qualification_scope import reboot_scope_keys
 from .schema import timestamp
 
 
 def reboot_stage_name(key):
     return 'reboot-' + hashlib.sha256(key.encode()).hexdigest()
+
+
+def execute_linux_reboot(transport, host, request, job, checkpoint, local):
+    original = Identity(**request['identity'])
+    before = Identity(**checkpoint['before'])
+    if before.system != 'Linux' or not same_machine(original, before) or before.release != original.release:
+        raise ValueError('Linux reboot checkpoint differs from its assigned host and kernel')
+    lock = HostLock(transport, original, request['token'], request['round'])
+    owner = owner_record(original, request['token'], request['round'])
+    work = str(PurePosixPath(job) / (reboot_stage_name(checkpoint['case_key']) + '-native'))
+    intent = local / 'boot-intent.json'
+    launch = not intent.exists()
+    if launch:
+        probe = capture(transport, host, before)
+        atomic_json(intent, {'probe': probe})
+    else:
+        probe = read_json(intent)['probe']
+    try:
+        observed = launch_locked_reboot(transport, host, before, lock, owner, probe, work,
+                                        launch=launch, handoff=True)
+    except RemoteError as error:
+        if not launch:
+            raise
+        # The normal reboot can close SSH before the native launch reply arrives.
+        observed = {'status': 'unobserved', 'reason': str(error)}
+    atomic_json(local / ('reboot-request.json' if launch else 'reboot-observed.json'), observed)
+    if observed['status'] == 'terminal' and observed['exit'] != 0:
+        raise ValueError('the assigned Linux guest rejected its normal reboot')
+    if not launch and observed['status'] not in {'running', 'stopped', 'terminal'}:
+        raise ValueError('the original Linux reboot request is uncertain; retain the fixture and lock')
+    boot = observe_new_boot(transport, before, before.release, lock, owner, timeout=300)
+    atomic_json(local / 'boot.json', boot)
+    if boot['status'] != 'verified':
+        raise ValueError(boot['reason'])
+    return {'status': 'PASS', 'boot': boot}
 
 
 def execute_reboot_case(root, transport, host, request, job, checkpoint, local):
@@ -86,6 +125,10 @@ def run_reboot_case(root, transport, host, request, job, checkpoint):
     result_path = local / 'result.json'
     if result_path.exists():
         return read_json(result_path)
+    if host.id in LINUX:
+        result = execute_linux_reboot(transport, host, request, job, checkpoint, local)
+        atomic_json(result_path, result)
+        return result
     try:
         result = execute_reboot_case(root, transport, host, request, job, checkpoint, local)
     except (OSError, ValueError, KeyError, RuntimeError) as error:
@@ -110,8 +153,12 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
     terminal = state['result']
     key = terminal['case_key']
     per_case = terminal.get('checkpoint_schema') == 2
-    if (host.id != 'freebsd' or terminal['host'] != host.id or terminal['round'] != plan['round']
-            or key not in REBOOT_KEYS.values()
+    supported = ()
+    if host.id in LINUX and per_case:
+        supported = reboot_scope_keys(host.id)
+    elif host.id == 'freebsd':
+        supported = REBOOT_KEYS.values()
+    if (terminal['host'] != host.id or terminal['round'] != plan['round'] or key not in supported
             or not any(row['key'] == key for row in plan['plan'])):
         raise ValueError('native worker offered an unplanned reboot')
     job, interpreter = envelope['job_root'], envelope['bootstrap']
@@ -129,12 +176,12 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
         if (stamp != terminal['checkpoint_sha256'] or checkpoint['plan_sha256'] != request['plan_sha256']
                 or checkpoint['case_key'] != key or checkpoint['token'] != request['token']
                 or per_case != ('before' in checkpoint)):
-            raise ValueError('FreeBSD reboot request differs from its native checkpoint')
+            raise ValueError('guest reboot request differs from its native checkpoint')
         result = run_reboot_case(root, transport, host, request, job, checkpoint)
         changed = identify(transport)
         expected = result['boot']['after'] if 'boot' in result else checkpoint.get('before', request['identity'])
         if changed.record() != expected:
-            raise ValueError('FreeBSD reboot continuation has a different native identity')
+            raise ValueError('guest reboot continuation has a different native identity')
         local = root / 'launch' / host.id
         local = local / stage / 'resume.json' if per_case else local / 'reboot-resume.json'
         resume = {'checkpoint_sha256': stamp, 'result': result}
@@ -143,7 +190,7 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
         packet = request | {'resume': resume}
         if local.exists():
             if read_json(local) != packet:
-                raise ValueError('FreeBSD reboot continuation request changed')
+                raise ValueError('guest reboot continuation request changed')
         else:
             atomic_json(local, packet)
         remote = transfer_file(transport, interpreter, local, host.resolved_roots(changed.home)['work_root'])
