@@ -144,6 +144,8 @@ Use the [standalone FreeBSD procedure](ROUND.md#host-sequence) as the first nati
 4. Verify the same guest, a new boot, and the expected kernel. Verify the installed candidate again. Use the platform adapter to verify release of the original native resources before the ordinary reopen.
 5. Verify the same backing fixture and five hashes. Close and retire the fixture. Publish the case evidence and release the lock after verified cleanup.
 
+For a FreeBSD round, keep the package transaction under the original lock while the guest restarts. The native reboot command records that lock and kernel in a root-owned directory. After the coordinator verifies the new boot, the native handoff records its identity under the same lock. Package checks and cleanup can then use that boot. A different kernel, a different lock, or a later unconfirmed boot must stop the package operation. Verify the installed bytes and the initial package state with the native package checks. Remove the handoff record when the original lock is released.
+
 Verify a normal reboot and an interruption of the coordinator after the reboot request. Preserve the original operation ID and count one native reboot and one readback. If an interruption leaves a live or uncertain operation, retain the lock and the fixture. A standalone result supplies native evidence for that route. The full console still requires each reboot case and its receipt in the frozen qualification round.
 
 ## Reuse existing code
