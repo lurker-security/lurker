@@ -45,7 +45,8 @@ class LinuxCreatePromptAuthority:
                  'client':self.client,'cli_sha256':self.context['lease_tools']['cli_sha256'],'phase':phase,
                  'watcher':watcher,'previous_format':previous}
         request.update(self.policy_options(phase))
-        return native_storage_query(self,request,administrator_create_policy_source(),'create-proof')
+        source=administrator_create_policy_source(allow_confirmed_reboot=self.context.get('after_reboot', False))
+        return native_storage_query(self,request,source,'create-proof')
 
     def policy_options(self, phase):
         profile = self.context.get('create_profile')
@@ -132,8 +133,9 @@ class LinuxCreatePromptAuthority:
             raise ValueError('create retirement requires its complete original prompt and process roles')
         self.retirement_attempted=True
         if any(watch.active() for watch in self.watches.values()):raise ValueError('original crypto process remains kernel live')
+        source=administrator_create_absence_source(allow_confirmed_reboot=self.context.get('after_reboot', False))
         value=native_storage_query(self,{'schema':1,'lock':self.context['lock'],'guardian':self.watches['format'].watcher,
-                     'processes':{role:watch.original for role,watch in self.watches.items()}},administrator_create_absence_source(),'create-absence')
+                     'processes':{role:watch.original for role,watch in self.watches.items()}},source,'create-absence')
         if (not isinstance(value,dict) or set(value)!={'schema','system','boot','processes'} or type(value['schema']) is not int
                 or value['schema']!=1 or value['system']!='Linux' or value['boot']!=self.context['lock']['boot']
                 or not isinstance(value['processes'],dict) or set(value['processes'])!={'format','initialize'}
