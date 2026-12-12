@@ -6,6 +6,7 @@ import re
 from subprocess import SubprocessError
 
 from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
+from .arch_install import verify_arch_registration
 from .arch_metadata import DEPENDENCIES as ARCH_DEPENDENCIES
 from .arch_program import PACMAN
 from .candidates import candidate_input_path
@@ -160,6 +161,7 @@ def admit_candidate(entry, plan, plan_sha, facts, job, context, observed, measur
         if files["bytes_match"] and files["admin_owned"]:
             if host == 'archlinux':
                 verify_arch_dependencies(case, context['inputs'], package)
+                verify_arch_registration(case, context['inputs'], package)
             state["installed"] = installed
             state["verified_installation_lock"] = context["lock"]
             mode = "verified-in-place"

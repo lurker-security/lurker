@@ -1,5 +1,7 @@
 import dataclasses
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -52,14 +54,15 @@ class CandidateTargetTests(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertFalse(compatible_target(self.identity, package | {'native': package['native'] | change}))
 
-    def test_same_kernel_blocks_in_place_reuse_without_runtime_dependencies(self):
+    def in_place_reuse(self, results):
         package = self.package | {'release': self.identity.release, 'round': 'origin', 'sha256': 'a' * 64,
-                                  'path': 'evidence/candidate.pkg.tar.zst', 'bytes': 100, 'version': '1', 'files': {}}
+                                  'path': 'evidence/candidate.pkg.tar.zst', 'bytes': 100, 'version': '1',
+                                  'files': {'usr/bin/lurker': {'symlink': '../lib/lurker/bin/lurker'}}}
         state = {'retained': [], 'artifacts': []}
         context = {'identity': self.identity, 'state': state, 'archive': '/archive', 'lock': {},
                    'inputs': SimpleNamespace(source='/source', environment={})}
         case = Mock(retained=[], evidence=[], steps=[], cleanup='clean')
-        case.operation.return_value = {'exit': 127, 'retained': False}
+        case.operation.side_effect = results
         case.block.side_effect = CaseBlocked('setup')
         namespace = 'lurker_lab.suites.candidate_installation.'
         with (patch(namespace + 'installation_check', return_value=case),
@@ -67,9 +70,39 @@ class CandidateTargetTests(unittest.TestCase):
               patch(namespace + 'native_install') as install):
             evidence, restore = admit_candidate({'package': package}, {}, 'b' * 64, {}, None, context,
                                                 {'ready': True}, Mock())
-        self.assertEqual(evidence['status'], 'blocked')
-        case.block.assert_called_once_with('setup', {'capability': 'saved-arch-runtime-dependencies'})
         install.assert_not_called()
         self.assertIsNone(restore)
-        self.assertNotIn('installed', state)
-        self.assertEqual(state['artifacts'], [])
+        if evidence['status'] == 'blocked':
+            self.assertNotIn('installed', state)
+            self.assertEqual(state['artifacts'], [])
+        return case, evidence
+
+    def test_same_kernel_blocks_in_place_reuse_without_runtime_dependencies(self):
+        case, evidence = self.in_place_reuse([{'exit': 127, 'retained': False}])
+        self.assertEqual(evidence['status'], 'blocked')
+        case.block.assert_called_once_with('setup', {'capability': 'saved-arch-runtime-dependencies'})
+
+    def test_existing_arch_files_need_the_pacman_registration_and_inventory(self):
+        success = {'exit': 0, 'retained': False}
+        root = Path(self.enterContext(TemporaryDirectory()))
+        registration, inventory = root / 'version', root / 'files'
+        files = '/usr/\n/usr/bin/\n/usr/bin/lurker\n'
+        for version, listing, expected in (
+                ('lurker 1-1', files, 'ready'),
+                ('lurker 2-1', files, 'blocked'),
+                ('', files, 'blocked'),
+                ('lurker 1-1', '/usr/\n/usr/bin/\n', 'blocked'),
+                ('lurker 1-1', files + '/usr/bin/lurker\n', 'blocked'),
+                ('lurker 1-1', files + '/usr/bin/extra\n', 'blocked')):
+            with self.subTest(version=version, listing=listing):
+                registration.write_text(version + '\n')
+                inventory.write_text(listing)
+                case, evidence = self.in_place_reuse([success, success | {'log': registration},
+                                                      success | {'log': inventory}])
+                self.assertEqual(evidence['status'], expected)
+                if expected == 'ready':
+                    self.assertEqual(evidence['installation'], 'verified-in-place')
+                    commands = [call.args[1][-2:] for call in case.operation.call_args_list]
+                    self.assertEqual(commands[1:], [['-Q', 'lurker'], ['-Qql', 'lurker']])
+                else:
+                    case.block.assert_called_once_with('setup', {'capability': 'saved-arch-registration'})
