@@ -12,6 +12,19 @@ from lurker_lab.suites import linux_plain_btrfs as backing
 
 
 class LinuxPlainBackingTests(unittest.TestCase):
+    def test_reopened_backing_requires_both_uuids_and_original_data_directory(self):
+        filesystem = {'filesystem_uuid': 'volume', 'device_uuid': 'btrfs-device', 'device_path': '/dev/loop6'}
+        directory = {'inode': 256, 'device': 1791}
+        original = {'backing': {'filesystem': filesystem}, 'directory': directory}
+        reopened = {'backing': {'filesystem': filesystem | {'device_path': '/dev/loop1'}},
+                    'directory': directory | {'device': 1794}}
+        self.assertTrue(backing.same_plain_btrfs(original, reopened))
+        for field in ('filesystem_uuid', 'device_uuid'):
+            changed = reopened | {'backing': {'filesystem': filesystem | {field: 'different'}}}
+            self.assertFalse(backing.same_plain_btrfs(original, changed))
+        self.assertFalse(backing.same_plain_btrfs(original, reopened | {'directory': directory | {'inode': 257}}))
+        compile(backing.administrator_plain_btrfs_source(allow_reboot=True), '<reboot-btrfs>', 'exec')
+
     def test_ufs1_backing_requires_its_driver_and_verified_formatter(self):
         formatter = {'path': '/usr/local/bin/makefs-freebsd', 'sha256': 'a' * 64}
         code = backing.administrator_plain_btrfs_source('ufs1', native_filesystem='ufs', ufs1_formatter=formatter)
