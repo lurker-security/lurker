@@ -113,6 +113,16 @@ class ReportCommandTests(unittest.TestCase):
                                     "b" * 64, "a" * 40, 45, case_id="V10")
         self.assertIn(b"BLOCKED", output.buffer.getvalue())
 
+    def test_freebsd_console_resumes_with_the_original_inputs(self):
+        output = SimpleNamespace(buffer=io.BytesIO())
+        args = ["freebsd-shutdown", "--config", "/site.toml", "--resume", "20261212T000000Z-a1b2c3d4"]
+        with (patch("lurker_lab.suites.cli.load_site", return_value="site"),
+              patch("lurker_lab.suites.cli.resume_shutdown", return_value={"status": "PASS"}) as resume,
+              redirect_stdout(output), redirect_stderr(io.StringIO())):
+            self.assertEqual(main(args), 0)
+            self.assertEqual(main(args + ["--case", "V10"]), 64)
+        resume.assert_called_once_with("site", "20261212T000000Z-a1b2c3d4")
+
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
         site = SimpleNamespace(hosts={host: SimpleNamespace(id=host, devices=[], reboot_guest=False) for host in HOST_IDS})
         absent = "macos/V01/apfs/apfs/inner/device/mixed/cli/passphrase/aes/default"
