@@ -110,14 +110,75 @@ dialog li { margin:.55rem 0; }
 dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 [hidden] { display:none !important; }
 .nojs .filters,.nojs .checks { display:none; }
+#filter-toggle { display:none; }
 @media(max-width:40rem){
   nav .wrap { gap:0 1rem; } nav a { font-size:.82rem; }
-  .filters { padding:.7rem; } .filters label { flex-basis:42%; }
-  .filters label:first-child { flex-basis:100%; }
+  nav .reports { width:100%; border-top:1px solid var(--line); }
+  main > section { padding-top:1rem; }
+  h2 { font-size:1.3rem; }
+  .scope { display:grid; grid-template-columns:1fr 1fr; }
+  #result { grid-column:1/-1; }
+  #filter-toggle { display:flex; justify-content:space-between; align-items:center; background:#edf4f5; border:0; width:100%; text-align:left; padding:.55rem; font-weight:600; color:var(--action); }
+  #filter-toggle[aria-expanded=false] ~ .fields, #filter-toggle[aria-expanded=false] ~ .scope label { display:none; }
+  #filter-toggle[aria-expanded=true] { margin-bottom:.5rem; }
   .procedure summary { gap:.55rem; }
   th,td { padding:.45rem .3rem; } table { font-size:.83rem; }
 }
 @media print { body { background:white; } header, header .summary small, h1 span { color:#15252c; background:white; padding:0; } nav,.filters,.checks,dialog { display:none; } }
+.scroll { overflow:auto; max-height:84vh; border:1px solid var(--line); }
+#matrix > p { margin:.25rem 0 .7rem; font-size:.86rem; color:var(--muted); }
+.matrix { margin:0; border-spacing:0; border-collapse:separate; width:100%; min-width:68rem; font-size:.87rem; font-variant-numeric:tabular-nums; }
+.matrix th,.matrix td { padding:.42rem .16rem; text-align:center; vertical-align:middle; overflow-wrap:normal; }
+.matrix tr > :first-child { text-align:left; width:24%; padding-left:.75rem; border-right:1px solid var(--line); position:sticky; left:0; background:white; }
+.matrix.single { min-width:0; }
+.matrix.single tr > :first-child { width:74%; }
+.matrix thead tr:first-child th { background:#e8eff1; font-size:.8rem; }
+.matrix thead { position:sticky; top:0; z-index:2; }
+.matrix thead tr > :first-child { z-index:1; }
+.matrix thead a { display:block; padding:.2rem 0; line-height:1.25; text-decoration:none; }
+.matrix thead a:hover { text-decoration:underline; }
+.matrix .group > *, .matrix .grand > * { font-weight:650; }
+.matrix tr.group > * { color:#285260; background:#edf4f5; }
+.matrix tr.grand > *, .matrix tr.cohort > * { color:white; background:var(--ink); }
+.matrix .cohort th { text-align:left; }
+.matrix .cohort span { font-weight:400; font-size:.8rem; margin-left:.8rem; }
+.matrix .case > * { padding:0; }
+.matrix .case td { color:#83949c; }
+.matrix .case:hover > *, .matrix .case:focus-within > * { background:#f0f8f7; }
+.matrix button { border:0; width:100%; min-height:2.35rem; padding:.35rem .15rem; background:none; color:var(--action); font-weight:600; line-height:1.35; }
+.matrix th button { text-align:left; display:flex; gap:.6rem; align-items:baseline; color:var(--ink); }
+.matrix .case td:last-child { background:#f2f7f7; }
+.matrix button:hover, .matrix button:focus-visible { background:#d5f1ed; color:#004649; text-decoration:underline; outline-offset:-3px; }
+.matrix button .state { margin:.2rem auto 0; display:block; width:fit-content; font-size:.7rem; }
+#case-view { width:min(64rem,96vw); padding:0; }
+#case-view header { position:sticky; top:0; padding:1rem; border-bottom:1px solid var(--line); align-items:center; }
+#case-view h2 { font-size:1.25rem; }
+#case-body { padding:1rem; }
+#case-body p { margin:.5rem 0; }
+#case-body h3 { margin-top:1rem; }
+#case-body .scroll { max-height:none; margin:.7rem 0 1rem; }
+#case-body .matrix { table-layout:auto; min-width:max-content; }
+#case-body .matrix th,#case-body .matrix td { padding:.25rem .7rem; }
+#case-body .matrix tbody tr:hover > * { background:var(--wash); }
+body:has(dialog[open]) { overflow:hidden; }
+@media(max-width:53rem){
+  .matrix { min-width:63rem; font-size:.81rem; }
+  .matrix tr > :first-child { width:10rem; padding-left:.45rem; }
+  .matrix th button { display:block; padding:.4rem 0; }
+  .matrix .id,.matrix .cohort span { display:block; margin:0; font-size:.76rem; }
+  .matrix button { min-height:2.7rem; }
+  .matrix .group th { line-height:1.25; }
+  #case-view header,#case-body { padding:.75rem; }
+  #case-view h2 { font-size:1.1rem; }
+}
+@media print {
+  .scroll { overflow:visible; max-height:none; border:0; }
+  .matrix { min-width:0; font-size:8pt; }
+  .matrix thead th { font-size:7pt; }
+  .matrix tr > :first-child,.matrix thead { position:static; }
+  .matrix tr { break-inside:avoid; }
+  .matrix tr.grand > *,.matrix tr.cohort > * { color:var(--ink); }
+}
 </style>
 </head>
 <body class="nojs">
@@ -127,7 +188,7 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 <small>Catalog revision <code>aedf0c55</code> · 12 December 2026</small></div>
 </div></header>
 <nav aria-label="Inventory views"><div class="wrap">
-<a href="#catalog">Case catalog</a><a class="interactive" href="#hosts">By host</a>
+<a class="interactive" href="#matrix">Coverage matrix</a><a href="#catalog">Case catalog</a><a class="interactive" href="#hosts">By host</a>
 <a href="#campaigns">Special campaigns</a><a href="#controls">Infrastructure</a><a href="#components">Components</a>
 <!-- Site report links -->
 </div></nav>
@@ -135,7 +196,8 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 <section id="inventory">
 <h2 id="view-title">Case catalog</h2>
 <form id="filters" class="filters" role="search" aria-label="Filter cases">
-<div class="fields">
+<button type="button" id="filter-toggle" aria-expanded="false" aria-controls="fields scope">Search and filter <span>+</span></button>
+<div id="fields" class="fields">
 <label>Search<input id="q" type="search" placeholder="Case ID, action, engine or filesystem"></label>
 <label>Cohort<select id="cohort"><option value="">All cohorts</option>
 <option value="core">Core</option><option value="family">Platform family</option>
@@ -150,7 +212,7 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 <option value="macos">macOS</option></select></label>
 <button type="reset" id="clear">Reset</button>
 </div>
-<div class="scope" role="group" aria-label="Variant scope">
+<div id="scope" class="scope" role="group" aria-label="Variant scope">
 <label><input type="checkbox" name="scope" value="registered" checked>Registered <span></span></label>
 <label><input type="checkbox" name="scope" value="planned">Planned <span></span></label>
 <label><input type="checkbox" name="scope" value="optional">Optional USB <span></span></label>
@@ -162,10 +224,16 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 <summary>Scope and exceptions</summary>
 <p><strong>Core</strong> covers shared behavior across the eleven hosts. FreeBSD and OpenBSD support the V03 reader tests. V10, R04 and R05 exclude macOS. R08 applies to hosts with a supported binary keyfile route, which excludes NetBSD.</p>
 <p><strong>Platform family</strong> covers shared Linux checks. Arch Linux D01 and Ubuntu D03 share the writable UFS1 procedure. <strong>Platform specific</strong> covers individual distributions and operating systems.</p>
-<p><strong>Registered</strong> variants count toward qualification. <strong>Planned</strong> entries await a complete implementation. <strong>Optional USB</strong> covers two Mac tests that still need scripts and an assigned physical device. <strong>Pilot only</strong> covers the Mac S05 window check. Full S05 also checks startup text.</p>
+<p><strong>Registered</strong> variants count toward qualification. <strong>Planned</strong> entries await a complete implementation. Y07 is the only case ID with no registered variant. <strong>Optional USB</strong> covers two Mac tests that still need scripts and an assigned physical device. <strong>Pilot only</strong> covers the Mac S05 window check. Full S05 also checks startup text.</p>
 <p>The inventory assumes reboot permission on eligible hosts. A site policy or missing prerequisite can block execution. See the <a href="PLAN.md">selection rules</a> and <a href="COMPLETION_CHECKLIST.md">completion checklist</a>.</p>
 </details>
 <p id="empty" hidden>No variants match. Select a scope or reset the filters.</p>
+<section id="matrix" hidden>
+<p>Select a case for its procedure, a count for its variants, or a host for its inventory. A dash means no matching variant.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Coverage matrix">
+<table id="coverage" class="matrix" aria-label="Variant counts by case and host"></table>
+</div>
+</section>
 <section id="catalog" aria-label="Case catalog">
 <section class="family" id="family-V"><div class="family-head"><h3>Vaults and filesystems</h3><a href="STORAGE.md">Specification</a></div>
 <details class="procedure" id="V01"><summary><span class="id">V01</span><span>Disk vault lifecycle</span><span class="count">513</span></summary>
@@ -4443,6 +4511,10 @@ dialog li span { color:var(--muted); display:block; font-size:.84rem; }
 </tbody></table>
 </section>
 </main>
+<dialog id="case-view" aria-labelledby="case-title">
+<header><h2 id="case-title"></h2><form method="dialog"><button>Close</button></form></header>
+<div id="case-body"></div>
+</dialog>
 <dialog id="detail" aria-labelledby="detail-title"><header><h2 id="detail-title">Ordered checks</h2><form method="dialog"><button>Close</button></form></header>
 <code id="detail-key"></code><ol id="detail-list"></ol></dialog>
 <script id="assertions" type="application/json">[
@@ -4788,7 +4860,7 @@ const catalog = find('#catalog');
 const cohortNames = {core:'Core', family:'Platform family', specific:'Platform specific'};
 const sections = [
   ['core','B'], ['core','S'], ['core','E'], ['core','V'], ['core','R'],
-  ['family','L'], ['family','D','Linux package and writable UFS1'],
+  ['family','L'], ['family','D','Selected Linux distributions'],
   ['specific','D'], ['specific','F'], ['specific','N'], ['specific','O'], ['specific','Y'], ['specific','M']
 ];
 const sharedUFS = ['D01','D03'];
@@ -4800,6 +4872,9 @@ const packageTitles = {
 const engines = {luks:'LUKS2', luks1:'LUKS1', apple:'Apple image', apfs:'APFS', veracrypt:'VeraCrypt',
   cryptomator:'Cryptomator', cryfs:'CryFS', softraid:'CRYPTO', raid1c:'RAID1C', geli:'GELI',
   pefs:'PEFS', cgd:'CGD', gnupg:'GnuPG', openssl:'OpenSSL'};
+const terms = {...engines, btrfs:'Btrfs', fat32:'FAT32', exfat:'exFAT', ntfs:'NTFS', hammer2:'HAMMER2',
+  ufs1:'UFS1', ufs2:'UFS2', xfs:'XFS', zfs:'ZFS', aes:'AES', cli:'CLI', 'cli-desktop-cli':'CLI → desktop → CLI',
+  'file-backed-dir':'file-backed directory', 'device-backed-dir':'device-backed directory', mixed:'mixed privileges'};
 const numbers = new Intl.NumberFormat('en-US');
 function count(n, noun) {
   return numbers.format(n) + ' ' + noun + (n === 1 ? '' : 's');
@@ -4816,9 +4891,10 @@ function readVariant(element) {
   const parts = element.querySelector('.key').textContent.split('/');
   const dimensions = parts.slice(2).filter(value => value !== 'none' && value !== 'default');
   const label = hosts.find(item => item.value === host).text;
-  const description = dimensions.map(value => engines[value] || value.replaceAll('-', ' '));
+  const description = dimensions.map(value => terms[value] || value.replaceAll('-', ' '));
   element.prepend(node('strong', [label, ...description].join(' · ')));
-  return {element, host, status, text:element.textContent.toLowerCase()};
+  const engine = parts[2] && parts[2] !== 'none' ? engines[parts[2]] || parts[2] : '';
+  return {element, host, hostLabel:label, engine, status, text:element.textContent.toLowerCase()};
 }
 
 // The matrix, case list and host inventory share the embedded catalog and assertion lists.
@@ -4861,6 +4937,140 @@ const cohorts = Object.entries(cohortNames).map(([id, name]) => {
   return {heading, amount, members};
 });
 
+function button(label, description, activate) {
+  const trigger = node('button', label);
+  trigger.type = 'button';
+  trigger.setAttribute('aria-label', description);
+  trigger.setAttribute('aria-haspopup', 'dialog');
+  trigger.addEventListener('click', activate);
+  return trigger;
+}
+
+function showCase(items, host) {
+  const body = find('#case-body');
+  const heading = find('#case-title');
+  const id = items.map(item => item.id).join(' / ');
+  heading.textContent = id + ' · ' + items[0].title;
+  const rows = items.flatMap(item => item.matches).filter(row => !host || row.host === host.value);
+  const platforms = hosts.filter(option => rows.some(row => row.host === option.value));
+  const scope = host ? host.text : count(platforms.length,'host');
+  body.replaceChildren(node('b', scope + ' · ' + count(rows.length,'variant')));
+  const spec = items[0].element.closest('.family').querySelector('a').cloneNode(true);
+  body.append(' · ', spec);
+  for (const item of items) {
+    if (items.length > 1) body.append(node('h3',item.id + ' · ' + item.rows[0].hostLabel));
+    for (const child of item.element.querySelectorAll('.body > :not(.variants)')) {
+      body.append(child.cloneNode(true));
+    }
+  }
+  const backends = [...new Set(rows.map(row => row.engine))].filter(Boolean).sort();
+  if (platforms.length > 1 && backends.length > 1) {
+    const scroll = node('div', '', 'scroll');
+    const table = node('table', '', 'matrix');
+    table.setAttribute('aria-label','Variant counts by host and engine');
+    const head = table.createTHead().insertRow();
+    for (const label of ['Host', ...backends]) head.append(node('th', label));
+    const grid = table.createTBody();
+    for (const platform of platforms) {
+      const tr = grid.insertRow();
+      tr.append(node('th', platform.text));
+      const matched = rows.filter(row => row.host === platform.value);
+      for (const engine of backends) {
+        tr.insertCell().textContent = matched.filter(row => row.engine === engine).length || '–';
+      }
+    }
+    scroll.append(table);
+    body.append(scroll);
+  }
+  const list = node('ul', '', 'variants');
+  for (const row of rows) list.append(row.element.cloneNode(true));
+  body.append(list);
+  find('#case-view').showModal();
+  find('#case-view').scrollTop = 0;
+}
+
+function renderMatrix(host) {
+  const table = find('#coverage');
+  const columns = hosts.filter(option => !host || option.value === host);
+  table.classList.toggle('single', Boolean(host));
+  table.replaceChildren();
+  const header = table.createTHead().insertRow();
+  header.append(node('th', 'Test case'));
+  for (const option of columns) {
+    const link = node('a', option.text);
+    link.href = '#hosts/' + option.value;
+    link.title = 'Open the ' + option.text + ' inventory';
+    const cell = node('th', '');
+    cell.append(link);
+    header.append(cell);
+  }
+  if (!host) header.append(node('th', 'Total'));
+  const totals = (parent, label, items, style) => {
+    const tr = parent.insertRow();
+    tr.className = style;
+    tr.append(node('th',label));
+    const rows = items.flatMap(item => item.matches);
+    for (const option of columns) {
+      tr.insertCell().textContent = rows.filter(row => row.host === option.value).length || '–';
+    }
+    if (!host) tr.insertCell().textContent = numbers.format(rows.length);
+  };
+  totals(table.tHead, 'Selected variants', cases, 'grand');
+  for (const cohort of cohorts) {
+    if (cohort.heading.hidden) continue;
+    const body = table.createTBody();
+    const heading = body.insertRow();
+    heading.className = 'cohort';
+    const label = node('th',cohort.heading.querySelector('h3').textContent);
+    label.colSpan = header.cells.length;
+    label.append(node('span',cohort.amount.textContent));
+    heading.append(label);
+    for (const group of cohort.members) {
+      if (!group.total) continue;
+      const active = group.items.filter(item => item.matches.length);
+      // D01 and D03 use the same UFS1 file procedure, with separate package checks.
+      const shared = group.family === 'D' && group.cohort === 'family';
+      totals(body,group.title,group.items,'group');
+      const lines = shared ? [active] : active.map(item => [item]);
+      for (const items of lines) {
+        const tr = body.insertRow();
+        tr.className = 'case';
+        const id = items.map(item => item.id).join(' / ');
+        const title = items[0].title;
+        const name = node('th','');
+        name.scope = 'row';
+        const open = button('', id + ' ' + title, () => showCase(items));
+        open.append(node('span',id,'id'),node('span',title));
+        name.append(open);
+        tr.append(name);
+        const rows = items.flatMap(item => item.matches);
+        for (const option of host ? columns : [...columns, null]) {
+          const matched = option ? rows.filter(row => row.host === option.value) : rows;
+          const cell = tr.insertCell();
+          if (!matched.length) {
+            cell.textContent = '–';
+            continue;
+          }
+          const selection = option ? option.text : 'All hosts';
+          const applicable = option ? items.filter(item => item.matches.some(row => row.host === option.value)) : items;
+          const caption = applicable.map(item => item.id).join(' / ') + ' · ' + selection + ' · ' + count(matched.length,'variant');
+          const drill = button(matched.length, caption, () => showCase(applicable, option));
+          const breakdown = [];
+          for (const scope of scopes) {
+            const n = matched.filter(row => row.status === scope.value).length;
+            if (!n) continue;
+            const label = n + ' ' + (scope.value === 'optional' ? 'USB' : scope.value);
+            breakdown.push(label);
+            if (scope.value !== 'registered' && option) drill.append(node('span',label,'state ' + scope.value));
+          }
+          drill.title = caption + ' · ' + breakdown.join(' · ');
+          cell.append(drill);
+        }
+      }
+    }
+  }
+}
+
 let view;
 let previousHost = '';
 function filterCases() {
@@ -4899,17 +5109,24 @@ function filterCases() {
   }
   find('#result').textContent = count(ids, 'case ID') + ' · ' + count(total, 'variant');
   find('#empty').hidden = total > 0;
-  find('#view-title').textContent = view === 'hosts' ? find('#host').selectedOptions[0].text + ' inventory' : 'Case catalog';
+  const matrix = view === 'matrix';
+  catalog.hidden = matrix;
+  find('#matrix').hidden = !matrix || !total;
+  if (matrix && total) renderMatrix(host);
+  const heading = matrix ? 'Coverage matrix' : 'Case catalog';
+  find('#view-title').textContent = view === 'hosts' ? find('#host').selectedOptions[0].text + ' inventory' : heading;
 }
 
 function showView() {
   const target = location.hash.slice(1);
   const [name, host] = target.split('/');
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   const anchor = document.getElementById(target);
   const direct = anchor && catalog.contains(anchor) && anchor !== catalog;
   if (view === 'hosts' && name !== 'hosts') find('#host').value = previousHost;
   if (view !== 'hosts' && name === 'hosts') previousHost = find('#host').value;
-  view = ['hosts','campaigns','controls','components'].includes(name) ? name : 'catalog';
+  const views = ['catalog', 'hosts', 'campaigns', 'controls', 'components'];
+  view = direct ? 'catalog' : views.includes(name) ? name : 'matrix';
   const byHost = view === 'hosts';
   find('#host').options[0].disabled = byHost;
   if (byHost) {
@@ -4923,7 +5140,7 @@ function showView() {
     else link.removeAttribute('aria-current');
   }
   for (const section of document.querySelectorAll('main > section')) {
-    section.hidden = section.id === 'inventory' ? !['catalog','hosts'].includes(view) : section.id !== view;
+    section.hidden = section.id === 'inventory' ? !['matrix','catalog','hosts'].includes(view) : section.id !== view;
   }
   filterCases();
   if (direct) {
@@ -4931,6 +5148,13 @@ function showView() {
     anchor.scrollIntoView();
   } else window.scrollTo(0, 0);
 }
+find('#case-view').addEventListener('close', () => find('#case-body').replaceChildren());
+find('#filter-toggle').addEventListener('click', event => {
+  const toggle = event.currentTarget;
+  const expand = toggle.getAttribute('aria-expanded') === 'false';
+  toggle.setAttribute('aria-expanded', String(expand));
+  toggle.querySelector('span').textContent = expand ? '−' : '+';
+});
 find('#q').addEventListener('input', filterCases);
 filters.addEventListener('change', event => {
   if (view === 'hosts' && event.target === find('#host')) {
