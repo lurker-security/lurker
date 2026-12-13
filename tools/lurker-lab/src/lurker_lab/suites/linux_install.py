@@ -9,9 +9,9 @@ from .cases import CaseFailed
 from .linux_guard import administrator_python
 from lurker_lab.common.linux_payload import PUBLIC
 from .package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
-from .rpm_build import build_rpm
-from .arch_build import build_arch
-from .gentoo_build import build_gentoo
+from lurker_lab.build.rpm_build import build_rpm
+from lurker_lab.build.arch_build import build_arch
+from lurker_lab.build.gentoo_build import build_gentoo
 from .rpm_mutation import ROOT_MUTATE as RPM_MUTATE
 from .arch_mutation import ROOT_MUTATE as ARCH_MUTATE
 from .rpm_prepare import ROOT_PREPARE as RPM_PREPARE

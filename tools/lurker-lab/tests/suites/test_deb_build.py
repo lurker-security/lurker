@@ -8,7 +8,7 @@ import unittest
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.deb_build import ASSETS, build_deb, glibc_floor, payload_expectations
+from lurker_lab.build.deb_build import ASSETS, build_deb, glibc_floor, payload_expectations
 from lurker_lab.common.deb_package import DEPENDENCIES
 import test_workspace as fixtures
 from test_unix_stage import payload

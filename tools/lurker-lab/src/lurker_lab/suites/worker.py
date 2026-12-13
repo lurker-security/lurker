@@ -48,7 +48,7 @@ from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
 from .freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
 from .freebsd_guardian_storage import GELI_PARTITION_OPERATION, OPERATION as FREEBSD_GUARDIAN_STORAGE, VERACRYPT_PARTITION_OPERATION
-from .deb_build import ASSETS as LINUX_ASSETS
+from lurker_lab.build.deb_build import ASSETS as LINUX_ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
 from .macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
 from .commands import utc_now, utc_text

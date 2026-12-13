@@ -5,7 +5,7 @@ from pathlib import Path
 
 from lurker_lab.common.records import json_bytes
 from .cases import CaseFailed
-from .deb_build import build_deb
+from lurker_lab.build.deb_build import build_deb
 from .deb_transaction import ROOT_MUTATE, ROOT_PREPARE
 from .package_lifecycle import check_command, cycle_package, decode_operation, restore_package
 from .workspace import source_clean

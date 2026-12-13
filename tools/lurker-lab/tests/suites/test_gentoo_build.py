@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.deb_build import ASSETS, payload_expectations
-from lurker_lab.suites.gentoo_build import build_gentoo
+from lurker_lab.build.deb_build import ASSETS, payload_expectations
+from lurker_lab.build.gentoo_build import build_gentoo
 import test_gentoo_package as native_fixtures
 import test_workspace as fixtures
 from test_unix_stage import payload

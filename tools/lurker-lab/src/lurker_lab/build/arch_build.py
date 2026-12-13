@@ -1,6 +1,6 @@
 """Build and independently audit the native Arch package."""
 
-from .linux_build import build_linux
+from lurker_lab.build.linux_build import build_linux
 
 
 def build_arch(case, inputs, identity, state, assets):

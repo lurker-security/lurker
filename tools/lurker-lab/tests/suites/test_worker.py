@@ -17,7 +17,7 @@ from lurker_lab.suites.worker import execute, main, required_tools
 from lurker_lab.suites.build_temporary import prepare_temporary
 from lurker_lab.suites.catalog import pilot_catalog
 from lurker_lab.suites.candidates import candidate_bytes, load_candidates, publish_candidates
-from lurker_lab.suites.deb_build import ASSETS as LINUX_ASSETS
+from lurker_lab.build.deb_build import ASSETS as LINUX_ASSETS
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
 import test_planner as fixtures

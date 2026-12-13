@@ -9,8 +9,8 @@ import unittest
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.deb_build import ASSETS, payload_expectations
-from lurker_lab.suites.arch_build import build_arch
+from lurker_lab.build.deb_build import ASSETS, payload_expectations
+from lurker_lab.build.arch_build import build_arch
 import test_arch_package as native_fixtures
 import test_rpm_package as native_os
 import test_workspace as fixtures

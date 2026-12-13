@@ -4,7 +4,7 @@ import stat
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.artifact_file import publish_artifact
-from .deb_build import glibc_floor, payload_expectations
+from lurker_lab.build.deb_build import glibc_floor, payload_expectations
 
 
 FORMATS = {'rpm': {'distributions': {'fedora', 'opensuse-leap'}, 'suffix': '.rpm', 'auditor': 'rpm_package'},

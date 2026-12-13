@@ -9,8 +9,8 @@ import unittest
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.deb_build import ASSETS, payload_expectations
-from lurker_lab.suites.rpm_build import build_rpm
+from lurker_lab.build.deb_build import ASSETS, payload_expectations
+from lurker_lab.build.rpm_build import build_rpm
 from lurker_lab.common.rpm_headers import DEPENDENCIES
 import test_rpm_package as native_fixtures
 import test_workspace as fixtures

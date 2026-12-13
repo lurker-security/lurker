@@ -4,7 +4,7 @@ import hashlib
 import re
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
-from .schema import digest
+from lurker_lab.common.validation import digest
 
 
 ASSETS = {"extras/linux/io.lurker.desktop.desktop": "usr/share/applications/io.lurker.desktop.desktop",
