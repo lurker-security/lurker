@@ -52,11 +52,22 @@ class PreparedHostTests(unittest.TestCase):
         self.assertTrue(result["ready"])
         self.assertTrue(any(row["id"] == "build.packager" for row in result["capabilities"]))
 
-    def test_unqualified_release_blocks_before_checkout(self):
-        self.identity = replace(self.identity, distribution_release="1")
+    def test_linux_release_outside_upstream_profile_is_recorded(self):
+        self.host = replace(self.host, id="ubuntu", tools={"cargo": "/missing/cargo"})
+        self.identity = replace(self.identity, host_id="ubuntu", distribution="ubuntu", distribution_release="8.04")
+        result = self.observe(["cargo"])
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["issues"], [])
+        self.assertEqual(result["identity"]["distribution_release"], "8.04")
+        self.assertFalse(result["tool_ready"]["cargo"])
+
+    def test_bsd_release_outside_upstream_profile_is_recorded(self):
+        self.host = replace(self.host, id="freebsd")
+        self.identity = replace(self.identity, host_id="freebsd", system="FreeBSD", arch="amd64",
+                                release="14.3-RELEASE", distribution="", distribution_release="")
         result = self.observe()
-        self.assertFalse(result["ready"])
-        self.assertEqual(result["issues"][0]["id"], "host.release")
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["identity"]["release"], "14.3-RELEASE")
 
     def test_wrong_pinned_version_blocks_build_only(self):
         self.host = replace(self.host, id="openbsd")
@@ -74,6 +85,7 @@ class PreparedHostTests(unittest.TestCase):
         go = {"version": "go version go1.26.1 linux/amd64", "exit": 0, "sha256": "f" * 64, "runtime_license": None}
         with patch.object(preflight.go_sdk, "observe_go", return_value=go):
             result = self.observe(["go"], ["sdk.go-runtime-license"])
+        self.assertTrue(result["ready"])
         records = {row["id"]: row for row in result["capabilities"]}
         self.assertTrue(result["tool_ready"]["go"])
         self.assertEqual(records["sdk.go-runtime-license"]["status"], "blocked")

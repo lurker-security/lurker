@@ -8,7 +8,7 @@ import subprocess
 from lurker_lab.environment import go_sdk, java_sdk
 from lurker_lab.environment.packages import package_adapter
 from lurker_lab.environment.probes import capability, jdk_tool, resolve_tool, tool_environment, tool_probe
-from lurker_lab.environment.profiles import check_release, select_tools
+from lurker_lab.environment.profiles import select_tools
 from lurker_lab.environment.sdk_steps import observe
 from .host_capabilities import native_capabilities
 from .macos_dmg_probe import packaging_runtime
@@ -42,11 +42,8 @@ def build_checks(host, profile, identity, environment):
 
 
 def observe_inputs(host, profile, identity, roots, owner, journal, python, tools, required, building):
-    issues = []
-    try:
-        check_release(profile, identity)
-    except ValueError as error:
-        issues.append({"id": "host.release", "problem": str(error)})
+    # Keep the observed release in the evidence. The installer profile does not
+    # restrict which releases can run tests on an independently prepared host.
     configured = select_tools(profile, host.tools)
     host = replace(host, tools=configured | {"python": python})
     base = tool_environment(host, profile)
@@ -125,6 +122,6 @@ def observe_inputs(host, profile, identity, roots, owner, journal, python, tools
             runtime = packaging_runtime(python, probes, cache)
             if runtime:
                 runtimes["macos-dmg"] = runtime
-    return {"schema": 1, "identity": identity.record(), "ready": not issues, "issues": issues,
+    return {"schema": 1, "identity": identity.record(), "ready": True, "issues": [],
             "tools": inventory, "selected": selected, "tool_ready": ready, "environment": environment,
             "capabilities": records, "build_runtimes": runtimes}

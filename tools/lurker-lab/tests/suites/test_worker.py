@@ -132,7 +132,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.assertEqual(read_json(Path(result["bundle"]) / "host.json")["retained"], ["build-target"])
 
     def check_blocked_preflight(self, request, planned, *, capacity_ready=True, host_ready=False, expected_retained=False):
-        observed = {"ready": host_ready, "issues": [] if host_ready else [{"id": "host.release", "problem": "controlled blocked preflight"}],
+        observed = {"ready": host_ready, "issues": [] if host_ready else [{"id": "test.preflight", "problem": "controlled blocked preflight"}],
                     "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
                     "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
                     "tool_ready": {"git": True, "python": True},
