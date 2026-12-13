@@ -32,6 +32,7 @@ from .frozen import verify_archive
 from .full_report import publish_full_report
 from .inputs_transfer import pack_inputs
 from .package_transfer import transfer_package
+from .physical_mac import hardware_problem
 from .planner import prepare_pilot, prepare_qualification
 from .publication import publish_snapshot
 from .round_reboot import continue_reboot_case
@@ -175,6 +176,12 @@ def observe_host(root, frozen, host, identity, *, wait):
     transport = SSH(host)
     roots = host.resolved_roots(identity.home)
     try:
+        if not envelope_path.exists():
+            problem = hardware_problem(transport, host, identity)
+            if problem:
+                record = {"status": "blocked", "reason": problem, "lock_retained": (local / "owner.json").exists()}
+                atomic_json(local / "state.json", record)
+                return record
         observation_only = False
         if envelope_path.exists():
             envelope, request = read_json(envelope_path), read_json(request_path)

@@ -52,6 +52,7 @@ from .execution_order import REBOOT_OPERATIONS, execution_order
 from .bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT
 from .netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT
 from .inputs_transfer import unpack_inputs
+from .physical_mac import hardware_problem
 from .preflight import observe_inputs
 from .native_report import publish_host_report
 from .netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
@@ -351,6 +352,9 @@ def execute(request, job, *, resume=None):
     job = Path(job)
     before = Identity(**request["identity"])
     transport = LocalTransport()
+    problem = hardware_problem(transport, host, before)
+    if problem:
+        raise ValueError(problem)
     lock = HostLock(transport, before, request["token"], request["round"])
     checkpoint = None
     boot_ids = [before.boot]
