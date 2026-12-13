@@ -804,4 +804,11 @@ The fixed checkout of `6ca76d8c` passed 2,973 suite checks in eight groups. It s
 5. Run the committed [R01 SQLite workload](REGRESSION.md) in the clean qualification revision. The workload and its native controls are in Git. Use the registered default file vault on each host. Record the product revision and suite revision separately. Verify both committed rows and clean release on each host.
 6. Run the full eleven-host console command. Verify that independent hosts continue after a host failure. Resume collection without repeating cases. Publish machine-readable results, summary HTML, and detailed HTML. Show every failed, blocked, missing, and invalid case, its cause, and the final cleanup state. Apply the [report contract](REPORT.md).
 
+R01 passed on all eleven hosts with the saved packages for product `f96e815c`.
+The receipts verify both committed rows in order, the SQLite integrity check,
+and clean case and host release. Each run used zero build cases. The all-host
+report gives the suite revision and receipt for each host. The Arch Linux and
+macOS results with clean host release are `pilot-20261213T041510Z-b62c1514`
+and `pilot-20261213T041534Z-7aa356d3`.
+
 **Completion condition.** The operator starts one console command and receives a result for every planned case. A suite that correctly reports a product defect can complete its run. A passing product qualification requires all mandatory cases and their cleanup to pass.
