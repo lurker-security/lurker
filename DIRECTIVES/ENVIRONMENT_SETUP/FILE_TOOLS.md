@@ -17,4 +17,6 @@ The CLI embeds age. Install GnuPG and a compatible OpenSSL executable and libcry
 
 On DragonFly BSD, inspect the final package plan after archive download and conflict checks. The `openssl41` 4.1.1 archive and the native `openssl` package both contain `/usr/local/bin/openssl`. If the package manager proposes removals, cancel the transaction. Keep the system installation and use a separate installation directory for the CMS provider.
 
+Run `openssl info -modulesdir` with the selected executable. For a separate installation, check that the command reports its own module directory. Lurker uses the reported directory and the executable location to find libcrypto. Keep the executable and libcrypto in the same installation.
+
 Verify the actual GnuPG recipient and passphrase modes and CMS provider operations with an isolated keyring and generated credentials. The [file cases](../TEST_SUITES/FILE_CRYPTO.md) define the expected results and per-backend prerequisite handling.
