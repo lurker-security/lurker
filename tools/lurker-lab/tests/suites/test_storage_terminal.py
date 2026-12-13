@@ -16,7 +16,7 @@ from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json,read_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.commands import utc_now,utc_text
-from lurker_lab.suites.native_probe import NativeProbeTimeout
+from lurker_lab.common.native_probe import NativeProbeTimeout
 from lurker_lab.suites.storage_prompts import linux_prompt_context, storage_prompt_sequence
 from lurker_lab.suites.terminal import execute_terminal,retained_guardians
 from lurker_lab.suites import terminal_worker

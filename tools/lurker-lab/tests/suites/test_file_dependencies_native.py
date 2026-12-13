@@ -24,7 +24,7 @@ from lurker_lab.suites.file_dependencies import file_dependencies
 from lurker_lab.suites.file_dependencies_recipe import file_dependencies_recipe
 from lurker_lab.suites.isolation_authority import administrator_python
 from lurker_lab.suites.isolation_input import public_input_packet
-from lurker_lab.suites.native_probe import native_query
+from lurker_lab.common.native_probe import native_query
 from lurker_lab.suites.workspace import BuildInputs
 from test_schema import plan
 

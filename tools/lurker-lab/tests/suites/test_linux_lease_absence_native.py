@@ -17,7 +17,7 @@ from lurker_lab.suites.linux_guard import administrator_python,root_directory,sa
 from lurker_lab.suites.linux_lease_identity import lease_primitives_source
 from lurker_lab.suites.linux_lease_retirement import administrator_lease_absence_source
 from lurker_lab.suites.linux_lease_watch import LinuxLeaseWatch
-from lurker_lab.suites.native_probe import native_query
+from lurker_lab.common.native_probe import native_query
 
 
 def root_zombie_control_source():

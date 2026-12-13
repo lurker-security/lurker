@@ -14,7 +14,7 @@ from lurker_lab.common.ssh import Identity
 from lurker_lab.suites.linux_guard import administrator_python
 from lurker_lab.suites.linux_policy_device import administrator_policy_device_source
 from lurker_lab.suites.linux_state import storage_state
-from lurker_lab.suites.native_probe import native_query
+from lurker_lab.common.native_probe import native_query
 
 
 @unittest.skipUnless(platform.system()=='Linux' and os.environ.get('LURKER_LAB_ISOLATION_HOST'),

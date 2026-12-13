@@ -24,7 +24,7 @@ from lurker_lab.suites.linux_lease_watch import LinuxLeaseWatch,linux_pidfd_witn
 from lurker_lab.suites.linux_lease_retirement import administrator_lease_absence_source
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux_process_identity import linux_process_identity
-from lurker_lab.suites.native_probe import native_query
+from lurker_lab.common.native_probe import native_query
 
 
 def native_lease_holder_source(*,root_client=False):

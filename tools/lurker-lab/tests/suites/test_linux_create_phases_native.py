@@ -26,7 +26,7 @@ from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux_luks2_profile import read_luks2_profile
 from lurker_lab.suites.linux_process_identity import linux_process_identity
 from lurker_lab.suites.linux_process_watch import LinuxProcessWatch
-from lurker_lab.suites.native_probe import native_query
+from lurker_lab.common.native_probe import native_query
 from lurker_lab.suites.terminal_worker import WITHHELD_LOG
 from lurker_lab.suites.terminal_protocol import terminal_echo
 

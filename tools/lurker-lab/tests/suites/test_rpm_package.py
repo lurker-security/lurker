@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.native_probe import native_query
+from lurker_lab.common.native_probe import native_query
 from lurker_lab.suites.rpm_headers import DEPENDENCIES
 from lurker_lab.suites.rpm_package import inspect_rpm
 import test_rpm_headers as fixtures

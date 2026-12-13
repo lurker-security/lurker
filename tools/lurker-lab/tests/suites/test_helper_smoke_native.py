@@ -21,7 +21,7 @@ from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.helper_protocol import DECODE_DIAGNOSTIC, INVALID_REQUEST, helper_capabilities
 from lurker_lab.suites.helper_recipe import helper_smoke_recipe
 from lurker_lab.suites.helper_smoke import helper_smoke
-from lurker_lab.suites.native_probe import native_query
+from lurker_lab.common.native_probe import native_query
 from lurker_lab.suites.workspace import BuildInputs
 from test_schema import plan
 

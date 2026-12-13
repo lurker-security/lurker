@@ -8,7 +8,7 @@ import tarfile
 import tempfile
 import unittest
 
-from lurker_lab.suites.native_probe import native_query
+from lurker_lab.common.native_probe import native_query
 from lurker_lab.common.openbsd_metadata import inspect_plist, validate_dependencies, validate_wantlibs
 
 

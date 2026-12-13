@@ -19,7 +19,7 @@ from lurker_lab.suites.isolation_authority import administrator_python
 from lurker_lab.suites.isolation_devices import native_file_devices
 from lurker_lab.suites.isolation_program import administrator_source
 from lurker_lab.suites.isolation_input import public_input_packet
-from lurker_lab.suites.native_probe import native_query
+from lurker_lab.common.native_probe import native_query
 
 
 @unittest.skipUnless(os.environ.get('LURKER_LAB_ISOLATION_HOST') and os.environ.get('LURKER_LAB_FILE_TOOLS'),

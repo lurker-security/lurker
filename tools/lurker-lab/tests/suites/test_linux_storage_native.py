@@ -22,7 +22,7 @@ from lurker_lab.suites.linux_guard import administrator_python
 from lurker_lab.suites.linux_storage_identity import administrator_storage_source
 from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.mounted_payload import payload_actions
-from lurker_lab.suites.native_probe import native_query
+from lurker_lab.common.native_probe import native_query
 from lurker_lab.suites.payload_inputs import load_payload_inputs
 from lurker_lab.suites.private_json import execute_private_json
 

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from lurker_lab.suites.bsd_processes import active_references
 from lurker_lab.suites.isolation_startup import startup_query
-from lurker_lab.suites.native_probe import NativeProbeTimeout
+from lurker_lab.common.native_probe import NativeProbeTimeout
 
 
 class IsolationQueryControls(unittest.TestCase):
