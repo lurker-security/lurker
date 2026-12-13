@@ -91,7 +91,8 @@ def prepare_storage_case_inputs(case,archive):
                                                         'openbsd-crypto-device','openbsd-raid1c-device','freebsd-geli-reboot',
                                                         'linux-storage-reboot','linux-directory-reboot',
                                                         'netbsd-storage-reboot','netbsd-directory-reboot',
-                                                        'openbsd-storage-reboot','dragonfly-storage-reboot',
+                                                        'openbsd-storage-reboot','openbsd-directory-reboot',
+                                                        'dragonfly-storage-reboot',
                                                         'dragonfly-directory-reboot','freebsd-directory-reboot',
                                                         'bsd-veracrypt-reboot'})
             or json_bytes(case.recipe['parameters'].get('inputs'))!=json_bytes(pins)
