@@ -375,6 +375,9 @@ Use the saved package to run F06 on GELI and XFS and V10 on GELI and UFS2.
 Set `hosts.freebsd.reboot_guest = true` for the assigned disposable guest.
 Have the guest administrator enable the FreeBSD shutdown service for one private test mountpoint under `/var/db/lurker-lab/freebsd-shutdown-fixture/`.
 The service plan must list that mountpoint for the `root` account.
+Before the run, create the mountpoint with mode `0700` and give ownership to the SSH login account.
+Keep the parent directory under root ownership with write access for root only.
+Use an empty mountpoint and a parent without an existing `vault.img` file.
 Give the service a shutdown watchdog greater than 45 seconds. The case reserves 45 seconds for other shutdown services.
 
 ```sh
