@@ -19,4 +19,6 @@ On DragonFly BSD, inspect the final package plan after archive download and conf
 
 Run `openssl info -modulesdir` with the selected executable. For a separate installation, check that the command reports its own module directory. Lurker uses the reported directory and the executable location to find libcrypto. Keep the executable and libcrypto in the same installation.
 
+Before E04 and E05, check that `file.gnupg-pq` is ready. The probe creates a key with the `pqc` profile, encrypts to that recipient, and restores the original bytes. If the native package blocks this check, install a compatible GnuPG in a separate directory and select it with [`hosts.ID.tools.gpg`](INVENTORY.md). Keep the system GnuPG package and run Apply and Verify with the separate provider.
+
 Verify the actual GnuPG recipient and passphrase modes and CMS provider operations with an isolated keyring and generated credentials. The [file cases](../TEST_SUITES/FILE_CRYPTO.md) define the expected results and per-backend prerequisite handling.
