@@ -3,7 +3,17 @@
 from pathlib import Path
 
 from lurker_lab.common.records import read_json, sha256_file
-from lurker_lab.environment.protected_install import trusted_path
+import stat
+
+
+def trusted_path(path):
+    path = Path(path)
+    for value in [path, *path.parents]:
+        info = value.lstat()
+        if info.st_uid != 0 or (not stat.S_ISLNK(info.st_mode) and info.st_mode & 0o022):
+            raise ValueError(f"unsafe administrator-owned path: {value}")
+        if stat.S_ISLNK(info.st_mode):
+            trusted_path(value.resolve(strict=True))
 
 
 COMPONENTS = {

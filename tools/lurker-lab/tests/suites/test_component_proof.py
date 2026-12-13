@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, sha256_file
-from lurker_lab.suites import component_proof as proof
+from lurker_lab.common import component_proof as proof
 
 
 class ComponentProofTests(unittest.TestCase):

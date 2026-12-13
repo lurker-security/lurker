@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from lurker_lab.environment.linux_kernel import module
-from .component_proof import observe_installation
+from lurker_lab.common.component_proof import observe_installation
 
 from .linux_install import native_action
 from .rpm_existing import check_existing_rpm
