@@ -18,10 +18,10 @@ def snapshot_record(value, round_record, plan_sha256):
         fields(item, "host manifest_sha256 transfer reason")
         text(item["host"])
         text(item["reason"])
-        if round_record.get("schema") == 3 and item["transfer"] == "error":
-            choice(item["reason"], COLLECTION_ERRORS)
+        if round_record.get("schema") == 3 and item["transfer"] in {"pending", "error"}:
+            choice(item["reason"], COLLECTION_ERRORS if item["transfer"] == "error" else {"AWAITING_RECEIPT"})
             if item["manifest_sha256"] is not None:
-                raise ValueError("collection error cannot claim verified evidence")
+                raise ValueError("unverified input cannot claim verified evidence")
             return
         if round_record.get("schema") == 3 and item["transfer"] == "blocked":
             if item["manifest_sha256"] is not None or not item["reason"].isprintable():
@@ -56,10 +56,11 @@ def results_record(round_record, plan_sha256, snapshot, evidence, scope="round")
         if source["transfer"] == "verified":
             if item.manifest_sha256 != source["manifest_sha256"]:
                 raise ValueError("classified evidence differs from the snapshot manifest")
-        elif source["transfer"] == "error":
-            if any(case.status != "ERROR" or case.reason != source["reason"] or case.detail is not None
+        elif source["transfer"] in {"pending", "error"}:
+            status = "NOT RUN" if source["transfer"] == "pending" else "ERROR"
+            if any(case.status != status or case.reason != source["reason"] or case.detail is not None
                    or case.receipt_sha256 is not None or case.first_step is not None for case in item.cases):
-                raise ValueError("published error differs from the collection record")
+                raise ValueError("published status differs from the collection record")
         elif source["transfer"] == "blocked":
             if any((case.status, case.reason, case.detail) != ("BLOCKED", "PREFLIGHT_BLOCKED", source["reason"])
                    or case.receipt_sha256 is not None or case.first_step is not None for case in item.cases):

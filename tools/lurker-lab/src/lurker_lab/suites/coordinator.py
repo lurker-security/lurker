@@ -368,7 +368,9 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None, 
             if status == "terminal":
                 cause = "WORKER_ERROR" if state["result"].get("status") == "failed" else "RESULT_INTEGRITY_ERROR"
             elif status in WAITING:
-                cause = "COLLECTION_TIMEOUT" if wait else "SSH_UNREACHABLE"
+                if not wait:
+                    return dict(missing, transfer="pending", reason="AWAITING_RECEIPT")
+                cause = "COLLECTION_TIMEOUT"
             elif status == "stopped":
                 cause = "WORKER_STOPPED"
             else:

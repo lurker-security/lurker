@@ -67,6 +67,10 @@ class CollectionErrorTests(unittest.TestCase):
                 evidence, _ = evidence_for(root, frozen, snapshot)
                 case, = evidence[0].cases
                 self.assertEqual((case.status, case.reason), ("ERROR", cause))
+            snapshot["inputs"] = [collect_host(root, frozen, host, None, dict(status="running"))]
+            evidence, _ = evidence_for(root, frozen, snapshot)
+            case, = evidence[0].cases
+            self.assertEqual((case.status, case.reason), ("NOT RUN", "AWAITING_RECEIPT"))
             previous = dict(host="debian", transfer="verified", manifest_sha256="b" * 64, reason="ok")
             atomic_json(root / "collection/debian.json", previous)
             self.assertEqual(collect_host(root, frozen, host, None, state, wait=True), previous)

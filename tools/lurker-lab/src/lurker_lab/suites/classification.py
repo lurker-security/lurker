@@ -52,6 +52,11 @@ COLLECTION_ERRORS = {"WORKER_STOPPED", "WORKER_ERROR", "COLLECTION_TIMEOUT", "SS
                      "RESULT_INTEGRITY_ERROR", "TRANSFER_ERROR", "DISPATCH_ERROR"}
 
 
+def pending_cases(round_record, host):
+    return HostEvidence(host, None, tuple(CaseResult(row["key"], "NOT RUN", "AWAITING_RECEIPT")
+                        for row in round_record["plan"] if row["host"] == host))
+
+
 def collection_error(round_record, host, reason):
     if reason not in COLLECTION_ERRORS or round_record["schema"] != 3:
         raise ValueError("unknown QA collection error")

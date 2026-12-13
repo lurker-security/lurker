@@ -30,7 +30,8 @@ def publish_host_report(archive, host, facts, destination, cutoff):
     accepted = ingest(local, plan, plan_sha, host, facts)
     if accepted["transfer"] != "verified" or accepted["manifest_sha256"] != base.manifest_sha256:
         raise ValueError("native case evidence did not enter its local snapshot")
-    inputs = [accepted if name == host else {"host": name, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
+    other = ("pending", "AWAITING_RECEIPT") if plan["schema"] == 3 else ("missing", "no-host")
+    inputs = [accepted if name == host else {"host": name, "manifest_sha256": None, "transfer": other[0], "reason": other[1]}
               for name in plan["hosts"]]
     # The coordinator can create the round just ahead of the target clock.
     # The snapshot starts at the round boundary. The receipts keep their native times.

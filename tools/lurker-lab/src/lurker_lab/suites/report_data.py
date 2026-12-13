@@ -14,7 +14,8 @@ from .snapshots import results_record
 
 
 OUTCOMES = ("PASS", "FAIL", "BLOCKED", "MISSING", "INVALID")
-REASONS = {"WORKER_STOPPED": "The worker stopped without a terminal receipt. The product outcome is unknown.",
+REASONS = {"AWAITING_RECEIPT": "No case start or terminal receipt is available in this snapshot.",
+           "WORKER_STOPPED": "The worker stopped without a terminal receipt. The product outcome is unknown.",
            "WORKER_ERROR": "The worker reported an automation error. The product outcome is unknown.",
            "COLLECTION_TIMEOUT": "The collection deadline expired. The product outcome is unknown.",
            "TRANSFER_ERROR": "Evidence transfer failed. The product outcome is unknown.",
