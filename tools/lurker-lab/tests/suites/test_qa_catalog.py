@@ -1,0 +1,55 @@
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.suites.catalog import qualification_catalog
+from lurker_lab.suites.qa_catalog import qa_catalog
+
+
+class PackageOnlyCatalog(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.original = qualification_catalog(reboot_hosts=set())
+
+    def setUp(self):
+        self.enterContext(patch("lurker_lab.suites.qa_catalog.qualification_catalog", return_value=self.original))
+
+    def test_full_inventory_keeps_exercise_and_lifecycle(self):
+        catalog, rows = qa_catalog(reboot_hosts=set())
+        by_key = {row["key"]: row for row in rows}
+        expected = {row["key"]: row for row in self.original[1]
+                    if row["id"] not in ("B01", "B02", "B03", "B04", "R05", "Y03")}
+        self.assertEqual(list(by_key), sorted(expected))
+        self.assertEqual(len(by_key), 1905)
+        for identifier in ("B05", "B06"):
+            self.assertEqual({row["host"] for row in rows if row["id"] == identifier}, set(HOST_IDS))
+        for row in rows:
+            original = expected[row["key"]]
+            recipe = catalog["recipes"][row["recipe_sha256"]]
+            self.assertEqual(recipe["requires"], row["requires"])
+            self.assertNotIn("lockfile_sha256", recipe["parameters"])
+            self.assertNotIn(recipe["artifact_kind"], {"staged", "source", "test"})
+            if row["id"] == "B05":
+                self.assertEqual(row["requires"], [])
+                self.assertEqual(row["assertions"], ["initial-installation-restorable", "candidate-install-exit",
+                                                      "installed-bytes-match", "installed-admin-owned"])
+            else:
+                self.assertEqual(row["assertions"], original["assertions"])
+                self.assertTrue(set(original["requires"]).issubset(row["requires"]))
+
+    def test_device_selection_keeps_file_dependency(self):
+        for host in ("openbsd", "netbsd"):
+            key = next(row["key"] for row in self.original[1]
+                       if row["host"] == host and row["id"] == "V01" and "/device/" in row["key"])
+            _, rows = qa_catalog(hosts=[host], cases=[key, key], reboot_hosts=set())
+            paired = key.replace("/device/", "/file/")
+            selected = {row["key"]: row for row in rows}
+            self.assertIn(paired, selected[key]["requires"])
+            self.assertIn(paired, selected)
+            self.assertIn("B05", {row["id"] for row in rows})
+            self.assertEqual(len(rows), len(selected))
+
+    def test_source_checks_are_never_selectable(self):
+        for identifier in ("B01", "B02", "B03", "B04", "R05", "Y03"):
+            with self.assertRaisesRegex(ValueError, "unavailable QA"):
+                qa_catalog(reboot_hosts=set(), cases=[identifier])
