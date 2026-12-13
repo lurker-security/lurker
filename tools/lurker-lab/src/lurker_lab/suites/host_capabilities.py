@@ -7,7 +7,8 @@ import subprocess
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.environment import age_probe, cms_probe, gnupg_probe, linux_kernel
 from lurker_lab.environment.probes import capability
-from lurker_lab.environment.protected_install import observe_installation, trusted_path
+from lurker_lab.environment.protected_install import trusted_path
+from .component_proof import observe_installation
 
 
 def filesystem_helper(system, environment):

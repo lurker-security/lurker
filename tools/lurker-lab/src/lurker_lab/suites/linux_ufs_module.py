@@ -12,7 +12,8 @@ import subprocess
 from lurker_lab.common.records import sha256_file
 from lurker_lab.environment.linux_kernel import module, ufs_boot_configuration
 from lurker_lab.environment.linux_ufs_formatter import find_formatter
-from lurker_lab.environment.protected_install import observe_installation, trusted_path
+from lurker_lab.environment.protected_install import trusted_path
+from .component_proof import observe_installation
 
 from .schema import digest
 

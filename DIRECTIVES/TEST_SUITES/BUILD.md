@@ -374,3 +374,22 @@ Observe mounts, disk names and DUIDs, every vnode device node, and the fixed sof
 Use `openbsd_smoke.py` for the shared CLI sequence and the complete storage comparison.
 Retain the original native child identity when an observer times out.
 These development controls do not complete filesystem, device, desktop, recovery, or full qualification cases.
+
+## Proof for patched native components
+
+Two checks need the build inputs for a specific installed executable. Verify
+the administrator ownership of the files and match the executable SHA-256.
+Read the proof beside the resolved executable or in the component directory
+under `/usr/local/share/lurker-lab/`. A packaged directory can use its manifest
+digest as a subdirectory name. Verify all files in a supplied package manifest.
+
+- For `linux-ufs2`, check `lab-inputs.json` for `binary_sha256` and the pinned
+  upstream input. Verify both `retained-prerequisites.patch` and
+  `fragment-boundary.patch` against the reviewed digests.
+- For the FreeBSD B03 guardian source checks, match `kernel-inputs.json` in
+  `freebsd-guardian` to the executable and `host-tool.json`. Verify the source
+  and generated headers before use. The installed guardian cases check the
+  executable and its protocol directly.
+
+If the evidence is missing or mismatched, block only the dependent work.
+Do not build or install a replacement driver.

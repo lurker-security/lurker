@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 from lurker_lab.common.records import read_json, sha256_file
-from lurker_lab.environment.protected_install import observe_installation
+from .component_proof import observe_installation
 from .script_test_tools import input_stage
 
 
