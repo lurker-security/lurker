@@ -19,6 +19,7 @@ from .collection import collection_lock
 from lurker_lab.common.commands import utc_now
 from .coordinator import prepare_transfer
 from .frozen import verify_archive
+from .package_transfer import stage_local_package
 from .schema import timestamp
 from .snapshots import exit_code
 from .worker import native_identity
@@ -95,6 +96,9 @@ def local_job(plan_path, host_id, result_dir, *, allowed_hosts=None):
                        "tools_path": str(plan_path.parent / "tools.zip"), "tools_sha256": hashlib.sha256(frozen["files"]["tools.zip"]).hexdigest(),
                        "python": python}
             atomic_json(request_path, request)
+        if frozen["plan"]["schema"] == 3:
+            record = load_json(frozen["files"]["packages.json"])[host.id]
+            stage_local_package(plan_path.parent / "packages", roots["work_root"], record)
         state = launch_job(job, request_path, sha256_file(request_path), request["tools_path"], request["tools_sha256"], MODULE)
         return job, frozen["plan"], state
 

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from lurker_lab.common.packages import freeze_packages
-from lurker_lab.suites.package_transfer import receive_package, transfer_package
+from lurker_lab.suites.package_transfer import receive_package, stage_local_package, transfer_package
 
 
 class Local:
@@ -15,6 +15,18 @@ class Local:
 
 
 class PackageTransferTests(unittest.TestCase):
+    def test_local_worker_consumes_only_its_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "source/debian").mkdir(parents=True)
+            (root / "source/debian/test.deb").write_bytes(b"test")
+            record = freeze_packages(root / "source", root / "packages")["debian"]
+            for _ in range(2):
+                stage_local_package(root / "packages", root, record)
+            receive_package(root, root / "job", record)
+            (root / "job/packages" / record["path"]).write_bytes(b"changed")
+            self.assertEqual((root / "packages" / record["path"]).read_bytes(), b"test")
+
     def test_target_isolation_and_resume(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
