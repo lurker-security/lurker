@@ -19,7 +19,8 @@
     "pam-devel", "libuuid-devel", "zlib-devel", "libbz2-devel", "xz-devel", "libzstd-devel",
     "lzo-devel", "libjson-c-devel", "rpm-build", "cryptsetup", "btrfsprogs", "xfsprogs",
     "e2fsprogs", "dosfstools", "exfatprogs", "ntfs-3g", "ntfsprogs", "gpg2", "openssl", "pinentry",
-    "xorg-x11-server-Xvfb", "xauth", "xdotool", "dejavu-fonts", "autoconf", "automake",
+    "xorg-x11-server-Xvfb", "xauth", "xdotool", "sway", "sway-branding-upstream", "wtype",
+    "dejavu-fonts", "autoconf", "automake",
     "libtool", "bison", "flex", "patch", "binutils", "unzip", "zip"
   ]
 }
