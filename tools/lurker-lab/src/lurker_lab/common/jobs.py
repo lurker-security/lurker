@@ -90,6 +90,17 @@ def start_worker(root):
     return record
 
 
+def observe_claim(root, request_digest, tools_digest, module):
+    root = Path(root)
+    if root.exists():
+        private_directory(root)
+        claim = read_json(root / "claim.json")
+        if (claim["request_sha256"], claim["tools_sha256"], claim["module"]) != (
+                request_digest, tools_digest, module):
+            raise ValueError("worker observation differs from launch claim")
+    return observe_job(root)
+
+
 def observe_job(root):
     root = Path(root)
     if not root.exists():
@@ -122,10 +133,11 @@ import hashlib,json,pathlib,sys
 tools=pathlib.Path(sys.argv[1])
 if hashlib.sha256(tools.read_bytes()).hexdigest()!=sys.argv[2]: raise ValueError('tool digest mismatch')
 sys.path.insert(0,str(tools))
-from lurker_lab.common.jobs import launch_job,observe_job
+from lurker_lab.common.jobs import launch_job,observe_job,observe_claim
 action,root=sys.argv[3:5]
 if action=='launch':
     result=launch_job(root,sys.argv[5],sys.argv[6],tools,sys.argv[2],sys.argv[7])
+elif action=='observe-claim': result=observe_claim(root,sys.argv[5],sys.argv[2],sys.argv[6])
 elif action=='observe': result=observe_job(root)
 else: raise ValueError('invalid job operation')
 print(json.dumps(result))
