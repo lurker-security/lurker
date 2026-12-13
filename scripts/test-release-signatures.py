@@ -44,7 +44,7 @@ def campaign(paths, selected, output):
     (release / 'SHA256SUMS').write_bytes(manifest)
     downloaded = output / 'one-artifact'
     downloaded.mkdir(mode=0o700)
-    tool = [sys.executable, str(RELEASE_TOOL)]
+    tool = [sys.executable, '-I', '-S', '-B', str(RELEASE_TOOL)]
     results = {}
 
     with tempfile.TemporaryDirectory(prefix='lurker-signing-') as home:
@@ -61,6 +61,7 @@ def campaign(paths, selected, output):
             result = subprocess.run(command, env=env, capture_output=True, timeout=90)
             (output / (label + '.stdout')).write_bytes(result.stdout)
             (output / (label + '.stderr')).write_bytes(result.stderr)
+            (output / (label + '.exit')).write_text(str(result.returncode) + '\n')
             results[label] = result.returncode
             if refusal is not None:
                 valid = result.returncode == 1 and refusal in result.stderr
@@ -79,6 +80,7 @@ def campaign(paths, selected, output):
                                     capture_output=True, timeout=90)
             (output / 'sign.stdout').write_bytes(signed.stdout)
             (output / 'sign.stderr').write_bytes(signed.stderr)
+            (output / 'sign.exit').write_text(str(signed.returncode) + '\n')
             if signed.returncode != 0:
                 raise ValueError('The disposable signer could not sign the release inventory')
             verify('inventory', release, inventory)
@@ -95,7 +97,10 @@ def campaign(paths, selected, output):
             verify('altered-inventory', downloaded, None, artifact=selected, refusal=b'BAD signature')
             verify('original-reverified', release, inventory)
         finally:
-            subprocess.run(['gpgconf', '--kill', 'gpg-agent'], env=env, capture_output=True, timeout=15)
+            cleanup = subprocess.run(['gpgconf', '--kill', 'gpg-agent'], env=env, capture_output=True, timeout=15)
+            (output / 'cleanup.exit').write_text(str(cleanup.returncode) + '\n')
+            (output / 'cleanup.stderr').write_bytes(cleanup.stderr)
+    cleanup.check_returncode()
     return {'status': 'PASS', 'signer': signer, 'artifacts': inventory, 'exits': results}
 
 
