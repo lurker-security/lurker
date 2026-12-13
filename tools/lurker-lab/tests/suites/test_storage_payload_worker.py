@@ -146,7 +146,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
         chain['profile']['format'] = 'luks1'
         self.assertEqual(self.load(), self.value)
         request['filesystem']['driver_sha256'] = 'b' * 64
-        with self.assertRaisesRegex(ValueError, 'driver differs from the setup digest'):
+        with self.assertRaisesRegex(ValueError, 'driver differs from the preflight digest'):
             self.load()
 
     def test_luks1_ufs1_payload_keeps_both_the_header_and_host_checks(self):

@@ -36,7 +36,7 @@ def offline_cryfs_crypto(case, inputs):
     selected = select_provider(inputs)
     try:
         if selected is None:
-            raise ValueError('Setup did not verify the native crypto library')
+            raise ValueError('Preflight did not verify the native crypto library')
         return CryFSMetadataCrypto(selected['library'])
     except (OSError, ValueError, AttributeError) as error:
         case.block('setup', {'capability': 'cryfs.metadata-crypto', 'problem': str(error)})

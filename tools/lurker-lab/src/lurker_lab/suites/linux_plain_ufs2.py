@@ -84,7 +84,7 @@ def plain_ufs2_operation(request, formatter, driver_sha256):
         driver = root_path(Path(DRIVER).resolve(strict=True))
         with driver.open('rb') as stream:
             if hashlib.file_digest(stream, 'sha256').hexdigest() != driver_sha256:
-                raise ValueError('Plain UFS2 driver differs from its protected setup digest')
+                raise ValueError('Plain UFS2 driver differs from its protected preflight digest')
         root_directory(base, 0o755)
         prefix.mkdir(mode=0o700)
     elif action == 'retire' and not os.path.lexists(prefix):

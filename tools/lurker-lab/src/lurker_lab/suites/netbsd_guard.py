@@ -103,4 +103,4 @@ def administrator_python():
             if selected.parent != Path('/usr/pkg/bin') or selected.name != path.name or not selected.stat().st_mode & 0o111:
                 raise ValueError('NetBSD administrator Python is outside its versioned native package prefix')
             return str(selected)
-    raise ValueError('NetBSD native administrator Python is unavailable; apply the setup profile')
+    raise ValueError('NetBSD native administrator Python is unavailable')

@@ -26,7 +26,7 @@ def initial_installation(case, inputs):
         case.check('initial-installation-restorable', False)
     if memory['exit'] != 0 or Path(memory['log']).read_bytes() != b'1\n':
         case.block('setup', {'capability': 'native-process-memory-maps',
-                             'required': 'Apply kern.allowkmem=1 at boot on the assigned VM, then verify setup.'})
+                             'required': 'The assigned host needs kern.allowkmem=1 at boot.'})
     try:
         database = root_path('/var/db/pkg', True)
     except (OSError, ValueError) as error:

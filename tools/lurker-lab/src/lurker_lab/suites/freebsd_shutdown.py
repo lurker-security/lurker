@@ -39,7 +39,7 @@ for path in Path('/usr/local/bin').glob('python3.*'):
             or any(p.lstat().st_uid != 0 or p.lstat().st_mode & 0o022 for p in (path, *path.parents))):
         continue
     paths.append((int(match[1]), path))
-if not paths: raise SystemExit('Apply setup to install the native administrator Python')
+if not paths: raise SystemExit('Native administrator Python is unavailable')
 print(max(paths)[1])
 '''
 NATIVE_MODULE = '''import hashlib,runpy,sys
@@ -71,10 +71,10 @@ class NativeShutdown:
         _, self.mount_filesystem = SHUTDOWN_CASES[case_id]
         self.python = resolve(ssh)['python']
         if not self.python:
-            raise ValueError('Apply setup to provide the FreeBSD login Python')
+            raise ValueError('FreeBSD login Python is unavailable')
         self.admin = ssh.python(self.python, SELECT_PYTHON).stdout.decode().strip()
         if re.fullmatch(r'/usr/local/bin/python3\.[0-9]{1,3}', self.admin) is None:
-            raise ValueError('Apply setup to provide a protected FreeBSD administrator Python')
+            raise ValueError('Protected FreeBSD administrator Python is unavailable')
         self.account = ssh.run(['/usr/bin/id', '-un']).stdout.decode().strip()
         if re.fullmatch(r'[A-Za-z0-9_.][A-Za-z0-9_.-]*', self.account) is None:
             raise ValueError('The FreeBSD SSH account name is unavailable')

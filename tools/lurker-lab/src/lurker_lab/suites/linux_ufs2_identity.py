@@ -127,7 +127,7 @@ def observe_linux_ufs2(mounted, mapper, driver_sha256):
     import stat
 
     if os.geteuid() != 0 or not isinstance(driver_sha256, str) or re.fullmatch(r"[a-f0-9]{64}", driver_sha256) is None:
-        raise ValueError("UFS2 observation requires administrator access and the setup driver digest")
+        raise ValueError("UFS2 observation requires administrator access and the preflight driver digest")
     alias = linux_ufs2_mapper_path(mounted, mapper)
     path = Path(mapper["path"])
     descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)

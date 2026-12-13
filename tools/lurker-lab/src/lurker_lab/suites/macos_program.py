@@ -11,7 +11,7 @@ APPLE_FRAMEWORK = '/Library/Developer/CommandLineTools/Library/Frameworks/Python
 
 def administrator_python():
     if not APPLE_PYTHON.exists():
-        raise ValueError('Apple Command Line Tools Python is unavailable; apply the native setup profile')
+        raise ValueError('Apple Command Line Tools Python is unavailable')
     resolved, _ = administrator_file(APPLE_PYTHON)
     if not resolved.startswith(APPLE_FRAMEWORK) or '/bin/python3' not in resolved:
         raise ValueError('administrator Python resolves outside the protected Apple tool framework')

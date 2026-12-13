@@ -29,4 +29,4 @@ def administrator_python():
             if not resolved.startswith("/usr/local/bin/"):
                 raise ValueError("native administrator Python resolves outside its OS package prefix")
             return resolved
-    raise ValueError("native administrator Python is unavailable; apply the BSD setup profile")
+    raise ValueError("native administrator Python is unavailable")

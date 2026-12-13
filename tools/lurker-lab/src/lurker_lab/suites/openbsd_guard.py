@@ -102,4 +102,4 @@ def administrator_python():
             if selected.parent != Path('/usr/local/bin') or selected.name != path.name or not selected.stat().st_mode & 0o111:
                 raise ValueError('OpenBSD administrator Python is outside its versioned native package prefix')
             return str(selected)
-    raise ValueError('OpenBSD native administrator Python is unavailable; apply the setup profile')
+    raise ValueError('OpenBSD native administrator Python is unavailable')

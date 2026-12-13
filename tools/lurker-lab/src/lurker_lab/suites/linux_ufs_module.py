@@ -45,7 +45,7 @@ def ubuntu_ufs_write_support(release, selected):
                 names[fields[1]].append(fields[0])
         for path in targets:
             # Use the native package manifest format to identify a file
-            # from this package. The module also has the setup SHA-256.
+            # from this package. The module also has the preflight SHA-256.
             with path.open("rb") as stream:
                 checksum = hashlib.file_digest(stream, lambda: hashlib.md5(usedforsecurity=False)).hexdigest()
             if names[str(path).lstrip("/")] != [checksum]:
@@ -107,9 +107,9 @@ def admit_corrected_ufs2_driver(case, inputs):
     try:
         current = observe_installation("linux-ufs2", "fuse-ufs")
         if current is None or expected is None:
-            raise ValueError("corrected driver lacks its protected setup record")
+            raise ValueError("corrected driver lacks its protected driver manifest")
         if any(current[name] != expected[name] for name in fields):
-            raise ValueError("corrected driver changed since setup")
+            raise ValueError("corrected driver changed since preflight")
         if current["role"] != "linux-ufs2" or current["path"] != "/usr/local/bin/fuse-ufs":
             raise ValueError("corrected driver is outside its assigned installation")
         driver_sha256 = digest(current["sha256"])

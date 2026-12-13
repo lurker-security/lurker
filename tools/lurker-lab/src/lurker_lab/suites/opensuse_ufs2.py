@@ -1,4 +1,4 @@
-"""Verify openSUSE D05 inputs against the native package and setup records."""
+"""Verify openSUSE D05 inputs against the native package and preflight records."""
 
 from pathlib import Path
 
@@ -58,9 +58,9 @@ def verify_ufs_drivers(case, identity, providers):
     original = providers.get("kernel.module.ufs", {})
     original_driver = providers.get("host.linux-ufs2", {}).get("installation")
     if not original:
-        case.block("setup", {"capability": "kernel.module.ufs", "problem": "Missing ready setup observation"})
+        case.block("setup", {"capability": "kernel.module.ufs", "problem": "Missing ready preflight observation"})
     if not original_driver:
-        case.block("setup", {"capability": "host.linux-ufs2", "problem": "Missing protected setup installation"})
+        case.block("setup", {"capability": "host.linux-ufs2", "problem": "Missing protected driver installation"})
 
     modinfo = original.get("modinfo")
     if modinfo not in ("/usr/sbin/modinfo", "/sbin/modinfo", "/usr/bin/modinfo"):

@@ -25,7 +25,7 @@ def opensuse_go_notices(inputs):
     selected = Path(inputs.tools["go"])
     active = shutil.which("go", path=inputs.environment["PATH"])
     if not selected.is_absolute() or not active or not selected.samefile(active):
-        raise ValueError("Release PATH does not select the setup Go executable")
+        raise ValueError("Release PATH does not select the verified Go executable")
 
     output = query([str(selected), "env", "GOROOT"], inputs.environment, inputs.source)
     goroot = Path(output)

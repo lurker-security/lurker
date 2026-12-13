@@ -26,7 +26,7 @@ class CryFSMetadataCrypto:
 
         version = bind('OpenSSL_version', c.c_char_p, integer)(0).decode('ascii').split()
         if version[:2] != ['OpenSSL', provider['version']]:
-            raise ValueError('CryFS metadata library version differs from setup')
+            raise ValueError('CryFS metadata library version differs from preflight')
         self.scrypt = bind('EVP_PBE_scrypt', integer, ptr, size, ptr, size, *([c.c_uint64] * 4), ptr, size)
         self.aes_gcm = bind('EVP_aes_256_gcm', ptr)
         self.create = bind('EVP_CIPHER_CTX_new', ptr)

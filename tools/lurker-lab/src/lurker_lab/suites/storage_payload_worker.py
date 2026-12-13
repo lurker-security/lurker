@@ -106,7 +106,7 @@ def storage_payload_manifest(path):
                 or expected.get('mapper',{}).get('target',{}).get('target')!='crypt'):
             raise ValueError('encrypted mounted payload lacks its original Linux crypt source chain')
         if kind=='ufs2' and expected[kind].get('driver',{}).get('executable',{}).get('sha256')!=route['driver_sha256']:
-            raise ValueError('encrypted UFS2 payload driver differs from the setup digest')
+            raise ValueError('encrypted UFS2 payload driver differs from the preflight digest')
     elif policy['system'] == 'FreeBSD':
         keyfile = policy.get('credential') == 'keyfile'
         version = policy.get('inner_filesystem', 'ufs2')
