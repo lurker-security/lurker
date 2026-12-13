@@ -72,7 +72,7 @@ durable checks and any blockers. Cleanup may discard only verified owned clone
 resources after evidence collection; never force unmount or repair unrelated
 storage.
 
-Inside the verified clone, copy this script and `test-backends.py` beside each
+Inside the verified clone, copy this script, `powerloss_workload.py` and `test-backends.py` beside each
 other. Run `guest-setup --run RUN --cli ABSOLUTE_PACKAGE_CLI --backend BACKEND
 --commit FULL_COMMIT --persistent-home-confirmed` using the native privilege
 route (root for native containers, login user for directory backends). Add
