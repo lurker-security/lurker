@@ -6,10 +6,10 @@ from hashlib import sha256
 from lurker_lab.common.inventory import HOST_IDS
 from .planner import PLATFORMS
 from .report_data import REASONS
-from .schema import STATUSES, timestamp
+from .schema import QA_STATUSES, timestamp
 
 
-COLUMNS = (*STATUSES, "UNPUBLISHED", "NOT RUN")
+COLUMNS = QA_STATUSES
 
 
 def totals(rows):
@@ -36,10 +36,10 @@ def case_row(key, category, history, labels):
     # A plan without a publication must never erase a published result.
     latest = next((r for r in reversed(history) if "revision" in r), None)
     if latest:
-        status = latest["status"]
+        status = "ERROR" if latest["status"] in {"MISSING", "INVALID"} else latest["status"]
         observation = latest["first_step"] or latest.get("blocker") or REASONS[latest["reason"]]
     elif history:
-        status, observation = "UNPUBLISHED", "Selected in a plan with no published snapshot."
+        status, observation = "NOT RUN", "Selected in a plan with no published snapshot."
     else:
         status = "NOT RUN"
         observation = {"Registered": "Outside the supplied plans.", "Planned": "Awaiting an executable case.",
@@ -70,10 +70,12 @@ def full_report_data(scope, labels, rounds, supplements):
     groups = [{"name": group, "checks": [{"id": key, "title": title, "records": supplements.get(key, [])}
                                          for key, title in checks.items()]}
               for group, checks in labels.items() if group not in ("families", "procedures")]
+    priority = {"FAIL": 0, "ERROR": 1, "BLOCKED": 2}
     return {"columns": list(COLUMNS), "hosts": hosts, "families": families, "totals": totals(registered),
             "additional": [r for r in cases if r["category"] not in ("Registered", "Historical")],
             "historical": [r for r in cases if r["category"] == "Historical"],
-            "exceptions": [r for r in registered if r["status"] in ("FAIL", "INVALID")],
+            "exceptions": sorted((r for r in registered if r["status"] in priority),
+                                 key=lambda r: (priority[r["status"]], r["key"])),
             "groups": groups, "rounds": list(reversed(rounds)), "published": len(snapshots),
             "cutoff": max((s["cutoff"] for s in snapshots), key=timestamp, default=None),
             "products": len({r["product_commit"] for r in rounds if r["revisions"]}),
