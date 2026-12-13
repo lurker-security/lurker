@@ -15,29 +15,46 @@ Require explicit checks for the fault target, the observed error or exit, and th
 | OpenBSD RAID1C descriptor | Remove only the descriptor on a closed fixture. Auto must refuse without changing either member. Reopen with explicit membership, restore the private descriptor, then verify Auto and both payload reads. |
 | macOS Cryptomator mountpoint | On unexpected FSKit detach require plaintext writes to the underlying directory to fail. Verify explicit recovery preserves a replacement and restores permissions only on the verified original. Use `scripts/test-cryptomator-fence.py`. |
 
-## Full backing store
+## Linux storage campaign commands
 
-On a disposable Linux guest, install the verified candidate. For each case, create a new `/tmp/lurker-folder-fault-*` directory that belongs to the login user and has mode `0700`. Mount a separate empty tmpfs of at most 16 MiB at `backing` in that directory. Give its root the same owner and mode. Set `binary`, `commit`, and `fixture` to the installed CLI, its full source revision, and the assigned directory. Select the backend and fault for this run.
+Assign one disposable Linux host in the eleven-host site. The examples use Debian.
+Use the same package directory as the ordinary round. Run each command separately.
+Give the `--disposable` option only for a host that you can use for fault tests.
 
 ```sh
-python3 scripts/test-folder-fault.py "$binary" "$fixture" \
-  --commit "$commit" --type "$backend" --fault "$fault" --runtime-tests
+lurker-test campaign --config site.toml --packages ./packages --host debian --campaign full-storage --disposable
+lurker-test campaign --config site.toml --packages ./packages --host debian --campaign io-error --disposable
 ```
 
-Read `result.json` under the fixture directory. Keep the result and the backing files until you verify that the original vault closed. Remove the private tmpfs only after you verify that it has no active vault mount.
+Each command checks the assigned package and uses one B05 and B06 cycle.
+The worker verifies the installed CLI and the product revision before the fault.
+It uses a new fixture for each case. The worker archive supplies the scripts.
+The worker does not need a source checkout.
+
+The coordinator stores the plan and reports under `campaigns/<round-id>/` in the site output directory.
+Use `lurker-test collect --config site.toml --round <round-id>` to resume collection.
+The full report shows each revision under **Campaigns and controls**.
+These cases do not change the ordinary QA totals.
+
+## Full backing store
+
+C01 runs create and append for gocryptfs, CryFS and Cryptomator.
+The worker mounts a private 16 MiB tmpfs under `/tmp/lurker-folder-fault-*`.
+It checks for ENOSPC and verifies the committed files and SQLite rows after reopen.
+It removes the mount only after a successful result, a closed vault and a matching mount identity.
+If the worker cannot verify cleanup, it retains the fixture and records the problem.
 
 Campaign `debian-full-backing.7rPwpu` used product `782f51a6` and the installed DEB from pilot `pilot-20261210T160136Z-03e36715`. All six create and append cases passed across gocryptfs, CryFS, and Cryptomator. Each reported `ENOSPC` and preserved both the original and resumed commits. All three append cases preserved the original file prefix after reopen. CryFS accepted the append bytes, reported `ENOSPC` at `fsync`, and reported an unsuccessful close while full. The test recorded the backend exit evidence and verified a subsequent clean close. All native mounts closed. The original package inventory was restored and the host lock was released.
 
 ## Injected I/O error
 
-Use a disposable Linux guest with loop devices, the device mapper `linear` and `error` targets, and `mkfs.ext4`. Install the verified candidate before this test. Supply its installed CLI, full source revision, a login account, and one of `gocryptfs`, `cryfs`, or `cryptomator`. Run the script with root access. It runs vault operations and payload writes as the login account.
-
-```sh
-sudo -n python3 scripts/test-folder-io-error.py --disposable --login "$login" \
-  --binary "$binary" --commit "$commit" --backend "$backend"
-```
-
-The command uses its own 64 MiB image. It creates a vault on an ext4 mount and commits a file and a SQLite row. It directs I/O errors to that image, observes the application error, and restores the original mapping. It closes and reopens normally. It checks the original file and SQLite row and verifies a new file after another reopen. Read `result.json` in the directory that the command prints.
+C02 runs once for each of the same three backends.
+Supply loop devices, the device mapper linear and error targets, and `mkfs.ext4`.
+Each case needs 64 MiB for a new image in `/var/tmp`.
+The script uses root access for the image and runs the vault operations as the login user.
+It checks for EIO on the device and at the vault. It restores the original mapping.
+It verifies the original file, the SQLite row and a new file after normal reopen.
+It records the cleanup of the mount, mapper and loop device.
 
 Stock Debian campaigns `debian-folder-io-error-repeat.UDnfjB` and `debian-folder-io-error-exact-repeat.qFRq2B` used suite script `4eba77fd` and product `782f51a6`. Each engine returned `EIO` while opening a new file. Both runs recovered the same file hashes and the original SQLite row. The three result files matched byte for byte between the runs. Both runs released their mounts, mappers, loops, and host lock. The operator restored the original package inventory.
 
