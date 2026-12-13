@@ -16,7 +16,7 @@ from .bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
 from .bsd_veracrypt_lifecycle import BSDVeraCryptLifecycle, bsd_veracrypt_lifecycle_recipe
 from .bundles import regular_bytes
 from .freebsd_reboot_case import RebootCasePending
-from .linux_reboot_case import begin_storage_reboot_case
+from .linux_reboot_case import begin_storage_reboot_case, confirmed_round_handoff
 from .mount_paths import mount_root_metadata
 from .openbsd_guard import administrator_python as openbsd_python
 from .openbsd_mount import create_openbsd_reboot_mountpoint, is_openbsd_reboot_mountpoint
@@ -51,12 +51,6 @@ def reboot_inventory_matches(system, before, after):
     if system != 'DragonFly':
         raise ValueError('Unexpected BSD reboot inventory')
     return all(before[name] == after[name] for name in ('mounts', 'disks', 'vnodes', 'mapper'))
-
-
-def confirmed_round_handoff(owner, identity, history):
-    """Recognize a host already advanced by a verified reboot in this round."""
-    return (len(history) > 1 and len(history) == len(set(history))
-            and owner.get('boot') == history[0] and identity.boot == history[-1])
 
 
 def bsd_veracrypt_reboot_case(case, context):

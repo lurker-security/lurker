@@ -124,6 +124,12 @@ def begin_storage_reboot_case(case, context):
     return after_reboot
 
 
+def confirmed_round_handoff(owner, identity, history):
+    """Recognize a host already advanced by a verified reboot in this round."""
+    return (len(history) > 1 and len(history) == len(set(history))
+            and owner.get('boot') == history[0] and identity.boot == history[-1])
+
+
 def linux_reboot_case(case, context):
     identity = context['identity']
     backend = case.recipe['parameters']['profile']['backend']
@@ -169,11 +175,16 @@ def run_file_reboot_case(case, context, fixture_type):
             if after_reboot:
                 case.check('original-reboot-resources-released', False)
             case.block('setup', {'capability': 'netbsd.zfs-module'})
-    if after_reboot and identity.system == 'DragonFly':
+    if identity.system == 'DragonFly' and (after_reboot or confirmed_round_handoff(
+            owner, identity, context.get('confirmed_boot_history', ()))):
         argv = [identity.sudo, '-n', '--', '/bin/sh', '-c', LOAD_DRAGONFLY_MAPPER, 'lurker-lab-dragonfly-mapper']
-        result = case.operation('reboot-enable-dragonfly-mapper', argv, case.work, environment, timeout_seconds=60)
+        label = 'reboot-enable-dragonfly-mapper' if after_reboot else 'enable-dragonfly-mapper'
+        result = case.operation(label, argv, case.work, environment, timeout_seconds=60)
         if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
-            case.check('original-reboot-resources-released', False)
+            if after_reboot:
+                case.check('original-reboot-resources-released', False)
+            else:
+                case.block('setup', {'capability': 'dragonfly.device-mapper-targets', 'problem': 'native-module-load-failed'})
     payloads = case.work / 'storage-inputs' if after_reboot else prepare_storage_case_inputs(case, context['archive'])
     _, before = capture_storage(case, inputs, identity, environment, 'reboot-storage-before' if after_reboot else 'storage-before')
     if not after_reboot:
