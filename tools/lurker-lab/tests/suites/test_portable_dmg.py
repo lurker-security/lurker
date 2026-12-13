@@ -217,3 +217,25 @@ class DistributionTests(unittest.TestCase):
             dmg.inspect_package(self.image, self.identity, self.scratch)
         self.assertNotIn("detach", self.calls)
         self.assertTrue((self.scratch / "attachment.json").is_file())
+
+    def test_declaring_an_unlinked_framework_does_not_authorize_extra_code(self):
+        self.records["cryfs"]["private_libraries"] = {"cryfs-libs/extra.dylib": sha(b"original")}
+        self.write_metadata()
+        self.app.put("Contents/Frameworks/extra.dylib", image(filetype=6), 0o755)
+        with self.assertRaisesRegex(ValueError, "unreferenced"):
+            profile.audit_app(self.root, None)
+
+    def test_runtime_link_cannot_use_aliases_to_cancel_path_components(self):
+        name = "runtime/legal/java.compiler/LICENSE"
+        target = "runtime/legal/java.base/LICENSE"
+        self.records["cryptomator"]["files"].update({name: sha(b"notice"), target: sha(b"notice")})
+        self.write_metadata()
+        self.app.put(profile.CRYPTO + target, b"notice")
+        link = self.root / profile.CRYPTO / name
+        link.parent.mkdir()
+        link.symlink_to("../java.base/LICENSE")
+        profile.audit_app(self.root, None)
+        link.unlink()
+        link.symlink_to("../wrong/../java.base/LICENSE")
+        with self.assertRaisesRegex(ValueError, "Cryptomator link"):
+            profile.audit_app(self.root, None)

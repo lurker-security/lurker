@@ -102,7 +102,8 @@ def cryptomator_files(manifest, inventory):
             raise ValueError(f"unexpected Cryptomator member {name}")
         if "symlink" in inventory.get(path, {}):
             target = resolve_member(path, inventory)
-            if not name.startswith("runtime/legal/") or not target.startswith(CRYPTO + "runtime/legal/"):
+            if (not name.startswith("runtime/legal/") or not target.startswith(CRYPTO + "runtime/legal/")
+                    or inventory[path]["symlink"] != "../java.base/" + Path(name).name):
                 raise ValueError(f"unexpected Cryptomator link {path}")
         paths[path] = digest(sha)
     return paths
@@ -125,6 +126,8 @@ def app_inputs(root, files, provenance):
             engine, prefix = "lurker-veracrypt", "Frameworks/"
         else:
             binaries = {backend: record["sha256"], **record.get("private_libraries", {})}
+            if backend in record.get("private_libraries", {}):
+                raise ValueError(f"duplicate {backend} engine declaration")
             engine, prefix = backend, backend + "-libs/"
             for name, sha in record["license_files"].items():
                 data[LICENSES + backend + "/" + evidence_path(name)] = digest(sha)
@@ -184,7 +187,18 @@ def audit_app(root: Path, product_commit):
     audited = inspect_app(root, "arm64", version, expected)
     if audited["files"] != files:
         raise ValueError("Mac app changed during admission")
-    for name, libraries in audited["dependencies"].items():
+    dependencies = audited["dependencies"]
+    pending = [name for name in dependencies if name.startswith(HELPERS)]
+    reached = set()
+    while pending:
+        name = pending.pop()
+        if name not in reached:
+            reached.add(name)
+            pending.extend(item["target"] for item in dependencies[name] if item["target"].startswith("Contents/Frameworks/"))
+    extra = sorted(name for name in dependencies if name.startswith("Contents/Frameworks/") and name not in reached)
+    if extra:
+        raise ValueError(f"unreferenced Mac private library {extra[0]}")
+    for name, libraries in dependencies.items():
         external = [item["target"] for item in libraries if item["target"].startswith("/usr/local/")]
         required = [lib for backend, (_, lib) in FUSE.items() if name == HELPERS + backend or name == HELPERS + "lurker-" + backend]
         if external != required:
