@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import stat
 
-from lurker_lab.environment.resources import volume
+from lurker_lab.common.capacity import GIB, MIB, RESERVE, allocation_capacity
 from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from .freebsd_geli_profile import freebsd_geli_image_bytes
@@ -16,36 +16,6 @@ from .openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSA
                                     REBOOT_OPERATION as OPENBSD_RAID1C_REBOOT)
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
-
-
-GIB = 1024**3
-MIB = 1024**2
-RESERVE = 256 * MIB
-
-
-def allocation_capacity(allocations, *, reserve=RESERVE):
-    """Group (absolute path, additional bytes) requests by native device."""
-    observations, filesystems = {}, {}
-    for name, (path, required) in allocations.items():
-        if type(required) is not int or required < 0:
-            raise ValueError("additional allocation must be a nonnegative byte count")
-        try:
-            observed = volume(path)
-            observations[name] = observed | {"additional_bytes": required}
-            group = filesystems.setdefault(str(observed["filesystem_device"]), {
-                "paths": [], "additional_bytes": 0, "reserve_bytes": reserve,
-                "free_bytes": observed["free_bytes"]})
-            group["paths"].append(name)
-            group["additional_bytes"] += required
-            group["free_bytes"] = min(group["free_bytes"], observed["free_bytes"])
-        except (OSError, ValueError):
-            observations[name] = {"path": str(path), "additional_bytes": required, "error": "capacity-unavailable"}
-    for group in filesystems.values():
-        group["required_bytes"] = group["additional_bytes"] + group["reserve_bytes"]
-        group["ready"] = group["free_bytes"] >= group["required_bytes"]
-    return {"schema": 1, "ready": (all("free_bytes" in item for item in observations.values())
-                                    and all(item["ready"] for item in filesystems.values())),
-            "paths": observations, "filesystems": filesystems}
 
 
 def allocated_target(path):

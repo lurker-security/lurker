@@ -357,7 +357,7 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.HostLock"), \
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
              patch("lurker_lab.suites.worker.observe_inputs", return_value=self.ready_observation()), \
-             patch("lurker_lab.suites.capacity.volume", side_effect=volume), \
+             patch("lurker_lab.common.capacity.volume", side_effect=volume), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=script_failure):
             result = execute(self.request, self.job)
         self.assertEqual(executed, ["B03"])
@@ -424,7 +424,7 @@ class NativeWorkerControlTests(unittest.TestCase):
             with patch(module + "native_identity", return_value=identity), patch(module + "HostLock") as lock, \
                  patch(module + "tools_identity", return_value=fixtures.tool_identity()), \
                  patch(module + "observe_inputs", return_value=observed), \
-                 patch("lurker_lab.suites.capacity.volume", side_effect=volume), \
+                 patch("lurker_lab.common.capacity.volume", side_effect=volume), \
                  patch(module + "execute_case", side_effect=run_control):
                 result = execute(request, job)
                 lock.return_value.release.assert_called_once()

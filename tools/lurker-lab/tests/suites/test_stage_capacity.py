@@ -15,13 +15,13 @@ def observed(path, free=16 * GIB, device=1):
 
 class StageCapacityTests(unittest.TestCase):
     def test_shared_paths_add_allocations_and_reserve_only_once(self):
-        with patch("lurker_lab.suites.capacity.volume", side_effect=observed):
+        with patch("lurker_lab.common.capacity.volume", side_effect=observed):
             result = allocation_capacity({"work": ("/work", GIB), "reports": ("/reports", GIB)})
         self.assertTrue(result["ready"])
         self.assertEqual(result["filesystems"]["1"]["required_bytes"], 2 * GIB + RESERVE)
 
     def test_each_filesystem_keeps_its_own_reserve(self):
-        with patch("lurker_lab.suites.capacity.volume", side_effect=[
+        with patch("lurker_lab.common.capacity.volume", side_effect=[
                 observed("/work", 2 * GIB), observed("/reports", RESERVE, 2)]):
             result = allocation_capacity({"work": ("/work", GIB), "reports": ("/reports", 1)})
         self.assertFalse(result["ready"])
@@ -29,7 +29,7 @@ class StageCapacityTests(unittest.TestCase):
         self.assertFalse(result["filesystems"]["2"]["ready"])
 
     def test_unavailable_path_does_not_claim_capacity(self):
-        with patch("lurker_lab.suites.capacity.volume", side_effect=OSError("unavailable")):
+        with patch("lurker_lab.common.capacity.volume", side_effect=OSError("unavailable")):
             result = allocation_capacity({"work": ("/work", GIB)})
         self.assertFalse(result["ready"])
         self.assertEqual(result["paths"]["work"]["error"], "capacity-unavailable")
@@ -84,12 +84,12 @@ class CaseCapacityTests(unittest.TestCase):
     environment = {"HOME": "/home/test", "TMPDIR": "/lab/job/temporary", "CARGO_HOME": "/cargo-cache"}
 
     def measure(self, operation, phase="source", free=16 * GIB, target=0, host="debian"):
-        with patch("lurker_lab.suites.capacity.volume", side_effect=lambda path: observed(path, free)), \
+        with patch("lurker_lab.common.capacity.volume", side_effect=lambda path: observed(path, free)), \
              patch("lurker_lab.suites.capacity.allocated_target", return_value=target):
             return case_capacity(self.roots, "/lab/job", self.environment, host, {"operation": operation, "phase": phase})
 
     def test_checkout_requires_only_source_and_report_space(self):
-        with patch("lurker_lab.suites.capacity.volume", side_effect=lambda path: observed(path, 2 * GIB)):
+        with patch("lurker_lab.common.capacity.volume", side_effect=lambda path: observed(path, 2 * GIB)):
             result = checkout_capacity(self.roots)
         self.assertTrue(result["ready"])
         self.assertEqual(set(result["paths"]), {"source", "reports"})
@@ -100,7 +100,7 @@ class CaseCapacityTests(unittest.TestCase):
 
     def test_btrfs_profile_reserves_its_full_fixture_extent(self):
         recipe = {"operation": "freebsd-geli-profile", "phase": "exercise", "parameters": {"filesystem": "btrfs"}}
-        with patch("lurker_lab.suites.capacity.volume", side_effect=lambda path: observed(path, 3 * GIB)):
+        with patch("lurker_lab.common.capacity.volume", side_effect=lambda path: observed(path, 3 * GIB)):
             result = case_capacity(self.roots, "/lab/job", self.environment, "freebsd", recipe)
         self.assertFalse(result["ready"])
         self.assertEqual(result["paths"]["encrypted-fixture"]["additional_bytes"], 4 * GIB)
@@ -158,7 +158,7 @@ class CaseCapacityTests(unittest.TestCase):
     def test_native_mac_guardian_demand_uses_the_selected_image_size(self):
         parameters = {'image_mib': 2176, 'negative': False}
         recipe = {'operation': 'macos-native-guardian', 'phase': 'exercise', 'parameters': parameters}
-        with patch('lurker_lab.suites.capacity.volume', side_effect=lambda path: observed(path, 4 * GIB)):
+        with patch('lurker_lab.common.capacity.volume', side_effect=lambda path: observed(path, 4 * GIB)):
             positive = case_capacity(self.roots, '/lab/job', self.environment, 'macos', recipe)
             blocked = case_capacity(self.roots, '/lab/job', self.environment, 'macos',
                                     recipe | {'parameters': parameters | {'negative': True}})
@@ -167,7 +167,7 @@ class CaseCapacityTests(unittest.TestCase):
         self.assertTrue(blocked['ready'])
 
     def test_mac_v01_budgets_the_image_for_every_veracrypt_filesystem(self):
-        with patch('lurker_lab.suites.capacity.volume', side_effect=observed):
+        with patch('lurker_lab.common.capacity.volume', side_effect=observed):
             for filesystem in FILESYSTEMS:
                 with self.subTest(filesystem=filesystem):
                     recipe = macos_veracrypt_storage_recipe(filesystem)
@@ -186,7 +186,7 @@ class CaseCapacityTests(unittest.TestCase):
     def test_x11_accounts_for_native_keyboard_temporary_files_without_blocking_other_cases(self):
         def native(path):
             return observed(path, 0, 2) if str(path) == "/tmp" else observed(path)
-        with patch("lurker_lab.suites.capacity.volume", side_effect=native):
+        with patch("lurker_lab.common.capacity.volume", side_effect=native):
             result = case_capacity(self.roots, "/lab/job", self.environment, "dragonflybsd",
                                    {"operation": "desktop-smoke", "phase": "exercise"})
             independent = case_capacity(self.roots, "/lab/job", self.environment, "dragonflybsd",
@@ -212,7 +212,7 @@ class CaseCapacityTests(unittest.TestCase):
             return observed(path, RESERVE, 2) if str(path).startswith("/var/db/") else observed(path)
         for host,directory in (('debian','storage-fixtures'),('freebsd','freebsd-storage-fixtures')):
             for operation in ('cli-storage','helper-storage'):
-                with patch("lurker_lab.suites.capacity.volume", side_effect=native) as probe:
+                with patch("lurker_lab.common.capacity.volume", side_effect=native) as probe:
                     result = case_capacity(self.roots, "/lab/job", self.environment, host,
                                            {"operation": operation, "phase": "exercise"})
                 probe.assert_any_call('/var/db/lurker-lab/'+directory)
@@ -223,7 +223,7 @@ class CaseCapacityTests(unittest.TestCase):
     def test_file_policy_refusal_has_its_own_space_without_a_protected_storage_fixture(self):
         def native(path):
             return observed(path, 0, 2) if str(path).startswith("/var/db/") else observed(path, 2 * GIB)
-        with patch("lurker_lab.suites.capacity.volume", side_effect=native):
+        with patch("lurker_lab.common.capacity.volume", side_effect=native):
             result = case_capacity(self.roots, "/lab/job", self.environment, "debian",
                                    {"operation": "linux-create-policy", "phase": "exercise"})
         self.assertTrue(result["ready"])
@@ -233,7 +233,7 @@ class CaseCapacityTests(unittest.TestCase):
     def test_device_policy_reserves_the_protected_backing_filesystem_before_allocating_a_loop(self):
         def native(path):
             return observed(path,RESERVE,2) if str(path).startswith('/var/db/') else observed(path)
-        with patch('lurker_lab.suites.capacity.volume',side_effect=native):
+        with patch('lurker_lab.common.capacity.volume',side_effect=native):
             result=case_capacity(self.roots,'/lab/job',self.environment,'debian',
                                  {'operation':'linux-device-policy','phase':'exercise'})
         self.assertFalse(result['ready']);self.assertEqual(result['paths']['policy-device']['additional_bytes'],GIB)
