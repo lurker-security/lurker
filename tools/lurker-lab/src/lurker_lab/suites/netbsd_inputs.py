@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 
 from lurker_lab.common.netbsd_metadata import validate_dependencies
-from .pkg_inputs import DISPLAY, administrator_file
+from lurker_lab.common.pkg_inputs import DISPLAY, administrator_file
 
 
 def administrator_directory(value):

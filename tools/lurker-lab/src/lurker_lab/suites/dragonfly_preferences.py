@@ -24,7 +24,7 @@ from .dragonfly_preferences_observer import dragonfly_preferences_observer, drag
 from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .pkg_guard import root_path
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 from .qualification_scope import DIRECTORY_ENGINES
 

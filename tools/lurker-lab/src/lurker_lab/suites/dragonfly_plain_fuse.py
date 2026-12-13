@@ -7,7 +7,7 @@ from .linux_ext4_identity import decode_ext4_superblock
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from lurker_lab.common.native_probe import native_query
 from .pkg_guard import root_path
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 
 
 DRAGONFLY_PLAIN_FUSE = {

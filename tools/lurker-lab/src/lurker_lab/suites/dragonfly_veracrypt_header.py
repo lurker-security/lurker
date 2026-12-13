@@ -5,7 +5,7 @@ import hashlib
 import struct
 import zlib
 
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 from .storage_source_digest import VERACRYPT_FILE_BYTES, VERACRYPT_HEADER_REGION
 from .tcrypt_header import expected_tcrypt_header
 

@@ -33,7 +33,7 @@ from .openbsd_guard import administrator_python as openbsd_python
 from .openbsd_mount import administrator_mount_source as openbsd_mount_source
 from .payload_inputs import load_payload_inputs
 from .payload_spec import storage_sources
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_source_digest import read_veracrypt_header_regions

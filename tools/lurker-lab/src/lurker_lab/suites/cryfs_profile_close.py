@@ -12,7 +12,7 @@ from .bundles import load_json
 from .mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe
 from .netbsd_cryfs_mapping import cryfs_mount_matches
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 
 
 BSD_PATHS = {'FreeBSD': ('/usr/local/libexec/lurker/backends/cryfs', '/var/db/lurker-lab/plain-ufs2'),

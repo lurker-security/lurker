@@ -13,7 +13,7 @@ from .macos_guardian_evidence import GUARDIAN_PREFIX, private_session, veracrypt
 from .macos_image_case import admit_image_case
 from .mount_paths import open_mount_directory
 from .payload_files import payload_file_record
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 
 
 OPERATION = 'macos-ufs2-rename'

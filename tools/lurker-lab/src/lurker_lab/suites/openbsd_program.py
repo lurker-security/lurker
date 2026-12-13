@@ -16,7 +16,7 @@ from .openbsd_guard import administrator_python, boot_identity, guard_owner, roo
 from .openbsd_inputs import NATIVE_TOOLS, PERL_ROOTS, boot_relinked_path, native_toolchain, relink_input, stock_relink_archive
 from lurker_lab.common.openbsd_metadata import PREFIX, inspect_plist, validate_dependencies, validate_wantlibs
 from lurker_lab.common.openbsd_package import CONTROLS, archive_inventory, inspect_openbsd, raw_headers
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 from .schema import digest, evidence_path, fields, text
 from lurker_lab.common.unix_stage import link_target, resolve_link
 

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 
-from lurker_lab.suites.pkg_inputs import administrator_file, dependency_paths, observe_inputs
+from lurker_lab.common.pkg_inputs import administrator_file, dependency_paths, observe_inputs
 from lurker_lab.common.records import sha256_file
 import test_workspace as fixtures
 
@@ -42,7 +42,7 @@ class NativeDependencyInputTests(unittest.TestCase):
             log = case.work / (label + ".log")
             log.write_text(next(values) + "\n")
             return {"exit": 0, "retained": False, "log": str(log)}
-        with patch("lurker_lab.suites.pkg_inputs.dependency_paths", return_value={"/usr/local/bin/sudo": "a" * 64}), \
+        with patch("lurker_lab.common.pkg_inputs.dependency_paths", return_value={"/usr/local/bin/sudo": "a" * 64}), \
              patch.object(case, "operation", side_effect=operation):
             result = observe_inputs(case, self.fixture.inputs, SimpleNamespace(system="FreeBSD"), {"selected_backends": []})
         self.assertEqual(result["dependencies"], {"sudo": {"version": "1.9.17", "origin": "security/sudo"}})

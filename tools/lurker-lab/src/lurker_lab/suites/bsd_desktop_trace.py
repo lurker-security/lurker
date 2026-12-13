@@ -12,7 +12,7 @@ from lurker_lab.common.records import reject_constant, sha256_file, unique_objec
 from . import netbsd_guard, openbsd_guard, pkg_guard
 from .bundles import load_json
 from .desktop_exec import DesktopAppendExecActivity, DesktopExecActivity
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 
 

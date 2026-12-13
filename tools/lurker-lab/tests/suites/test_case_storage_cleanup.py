@@ -38,7 +38,7 @@ class CaseStorageCleanupControls(unittest.TestCase):
         self.set_case('freebsd')
         self.case.status = 'FAIL'
         argv = ['/usr/local/bin/sudo', '-n', '--', '/usr/local/bin/lurker', *self.argv[1:]]
-        with patch('lurker_lab.suites.pkg_inputs.administrator_file', return_value=(argv[0], 'a'*64)) as sudo:
+        with patch('lurker_lab.common.pkg_inputs.administrator_file', return_value=(argv[0], 'a'*64)) as sudo:
             self.close(argv)
         sudo.assert_called_once_with(argv[0])
         self.assertEqual(self.native.call_args.args[0], argv)
@@ -51,7 +51,7 @@ class CaseStorageCleanupControls(unittest.TestCase):
                       argv[:3] + ['/caller/lurker'] + argv[4:], argv[:-1] + ['/dev/md0']):
             with self.subTest(argv=wrong), self.assertRaises(ValueError):
                 self.close(wrong)
-        with patch('lurker_lab.suites.pkg_inputs.administrator_file', side_effect=ValueError('unsafe sudo')):
+        with patch('lurker_lab.common.pkg_inputs.administrator_file', side_effect=ValueError('unsafe sudo')):
             with self.assertRaisesRegex(ValueError, 'unsafe sudo'):
                 self.close(argv)
         self.native.assert_not_called()
@@ -60,7 +60,7 @@ class CaseStorageCleanupControls(unittest.TestCase):
         self.set_case('dragonflybsd', identifier='R04')
         self.case.status = 'FAIL'
         argv = ['/usr/local/bin/sudo', '-n', '--', '/usr/local/bin/lurker', *self.argv[1:]]
-        with patch('lurker_lab.suites.pkg_inputs.administrator_file', return_value=(argv[0], 'a'*64)):
+        with patch('lurker_lab.common.pkg_inputs.administrator_file', return_value=(argv[0], 'a'*64)):
             for invalid in (argv[3:], argv[:4] + ['session-close', *argv[5:]], argv + ['--force']):
                 with self.subTest(command=invalid), self.assertRaises(ValueError):
                     self.close(invalid)

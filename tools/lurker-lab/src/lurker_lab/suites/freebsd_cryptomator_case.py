@@ -17,7 +17,7 @@ from .catalog import BITCOIN, assertion, key_for
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .mounted_identity import mount_unescape
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 from .private_cleanup import cleanup_private_trees
 from .storage_inventory import capture_storage
 

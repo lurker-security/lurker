@@ -9,9 +9,9 @@ import stat
 import tarfile
 
 from lurker_lab.common.records import atomic_json, sha256_file
-from .bundles import load_json
+from .records import load_json
 from .elf_libraries import elf_library_names
-from .schema import digest, evidence_path, fields
+from .validation import digest, evidence_path, fields
 from lurker_lab.common.unix_stage import resolve_link
 
 

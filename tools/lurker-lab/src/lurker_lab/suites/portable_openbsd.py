@@ -10,7 +10,7 @@ import zlib
 
 from lurker_lab.common.records import atomic_json, sha256_file
 from .bundles import load_json
-from .elf_libraries import elf_library_names
+from lurker_lab.common.elf_libraries import elf_library_names
 from lurker_lab.common.native_probe import native_query
 from .openbsd_guard import root_path
 from .openbsd_inputs import observe_inputs

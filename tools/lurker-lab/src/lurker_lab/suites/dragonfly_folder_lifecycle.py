@@ -17,7 +17,7 @@ from .dragonfly_folder_roles import NATIVE_PROGRAM, observe_dragonfly_folder_rol
 from .dragonfly_preferences import DragonFlyPreferences, dragonfly_preferences_recipe
 from .mount_paths import mount_root_metadata
 from .payload_spec import storage_sources
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 from .storage_case_inputs import prepare_storage_case_inputs
 
 

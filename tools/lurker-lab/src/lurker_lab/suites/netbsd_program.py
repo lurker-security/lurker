@@ -14,7 +14,7 @@ from .bsd_reboot_handoff import confirmed_bsd_handoff
 from .netbsd_guard import administrator_python, boot_identity, guard_owner, root_directory, root_path
 from lurker_lab.common.netbsd_metadata import PREFIX, inspect_build_info, inspect_plist, validate_dependencies
 from lurker_lab.common.netbsd_package import CONTROLS, archive_inventory, inspect_netbsd
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 from .schema import digest, evidence_path, fields, text
 from lurker_lab.common.unix_stage import link_target, resolve_link
 

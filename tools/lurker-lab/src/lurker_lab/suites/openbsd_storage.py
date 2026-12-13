@@ -10,7 +10,7 @@ from lurker_lab.common.records import atomic_json
 from .bsd_mounts import parse_native_mounts
 from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .openbsd_guard import root_path
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 
 
 def reboot_inventory_matches(before, after):

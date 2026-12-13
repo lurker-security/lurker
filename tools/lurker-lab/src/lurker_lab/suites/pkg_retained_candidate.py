@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from .catalog import key_for
 from .classification import case_path
 from .pkg_build import payload_expectations
-from .pkg_package import validate_dependencies
+from lurker_lab.common.pkg_package import validate_dependencies
 
 
 PKG_HOSTS = {"freebsd": "FreeBSD", "dragonflybsd": "DragonFly"}

@@ -16,7 +16,7 @@ from .netbsd_cgd_metadata_recipe import OPERATION as CGD_METADATA
 from .netbsd_guard import root_path as netbsd_root_path
 from .openbsd_guard import root_path as openbsd_root_path
 from .pkg_guard import root_path as freebsd_root_path
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 from .storage_commands import STORAGE_COMMANDS,storage_cli_command
 from .storage_prompts import linux_prompt_context, storage_prompt_sequence
 from .storage_recipe import UFS1_FILE_CASES, storage_command_assertions,storage_case_recipe

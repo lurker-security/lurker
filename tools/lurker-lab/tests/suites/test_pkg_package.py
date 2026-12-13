@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.pkg_package import inspect_pkg, native_checksums
+from lurker_lab.common.pkg_package import inspect_pkg, native_checksums
 from test_elf_libraries import elf_fixture
 
 

@@ -39,7 +39,7 @@ from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
 from .payload_inputs import load_payload_inputs
 from .payload_spec import storage_sources
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_inventory import capture_storage

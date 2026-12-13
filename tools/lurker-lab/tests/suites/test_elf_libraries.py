@@ -7,7 +7,7 @@ import subprocess
 import sys
 import unittest
 
-from lurker_lab.suites.elf_libraries import elf_library_names
+from lurker_lab.common.elf_libraries import elf_library_names
 
 
 def elf_fixture(needed=('libbase.so.1',), soname='libprivate.so.2'):

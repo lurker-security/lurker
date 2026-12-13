@@ -5,9 +5,9 @@ from pathlib import Path
 
 from lurker_lab.common.records import reject_constant, sha256_file, unique_object
 from .bundles import load_json
-from .elf_libraries import dynamic_strings, elf_library_names
-from .pkg_inputs import administrator_file
-from .pkg_package import CONTROL, MANIFEST_FIELDS, PREFIX, PRODUCTS, inspect_pkg, native_checksums, validate_dependencies, validate_files
+from lurker_lab.common.elf_libraries import dynamic_strings, elf_library_names
+from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.pkg_package import CONTROL, MANIFEST_FIELDS, PREFIX, PRODUCTS, inspect_pkg, native_checksums, validate_dependencies, validate_files
 from .schema import digest, evidence_path, fields, text
 from lurker_lab.common.unix_stage import link_target, resolve_link
 

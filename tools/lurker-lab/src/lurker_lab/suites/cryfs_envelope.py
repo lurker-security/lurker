@@ -6,7 +6,7 @@ import struct
 
 from lurker_lab.common.records import reject_constant, unique_object
 from .directory_profile import CRYFS_MAGIC, cryfs_create_profile
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 
 
 INNER_HEADER = b'cryfs.config.inner;0\0aes-256-gcm\0'

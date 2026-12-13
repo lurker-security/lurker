@@ -13,7 +13,7 @@ from lurker_lab.common.records import json_bytes
 from .commands import utc_now, utc_text
 from .freebsd_shutdown_payload import FIXTURE_ROOT, SHUTDOWN_CASES
 from .pkg_guard import root_path
-from .pkg_inputs import administrator_file
+from lurker_lab.common.pkg_inputs import administrator_file
 from .schema import digest
 from .terminal import execute_terminal
 

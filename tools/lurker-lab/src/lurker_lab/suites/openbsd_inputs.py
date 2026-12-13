@@ -10,7 +10,7 @@ from .bundles import load_json
 from .mount_paths import open_mount_directory
 from .openbsd_guard import administrator_python, root_path
 from lurker_lab.common.openbsd_metadata import validate_dependencies, validate_wantlibs
-from .pkg_inputs import DISPLAY, administrator_file
+from lurker_lab.common.pkg_inputs import DISPLAY, administrator_file
 
 
 NATIVE_TOOLS = ('/usr/sbin/pkg_create', '/usr/sbin/pkg_info', '/usr/sbin/pkg_add', '/usr/sbin/pkg_delete', '/usr/bin/perl', '/usr/bin/env')
