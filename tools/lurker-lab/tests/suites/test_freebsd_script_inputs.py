@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.commands import execute, utc_now, utc_text
-from lurker_lab.suites.freebsd_script_inputs import CRYPTOMATOR_ARCHIVES, DOWNLOAD_ARCHIVES, freebsd_script_inputs, guardian_inputs
+from lurker_lab.build.freebsd_script_inputs import CRYPTOMATOR_ARCHIVES, DOWNLOAD_ARCHIVES, freebsd_script_inputs, guardian_inputs
 
 
 class Blocked(Exception):
@@ -69,7 +69,7 @@ class FreeBSDSourceInputControls(unittest.TestCase):
 
     def test_missing_guardian_input_blocks_before_download_or_source_tests(self):
         case = SimpleNamespace(work=self.root, block=Mock(side_effect=Blocked), operation=Mock())
-        with patch('lurker_lab.suites.freebsd_script_inputs.observe_installation', return_value=None):
+        with patch('lurker_lab.build.freebsd_script_inputs.observe_installation', return_value=None):
             with self.assertRaises(Blocked):
                 freebsd_script_inputs(case, None, {})
         self.assertEqual(case.block.call_args.args[1]['capability'], 'freebsd-guardian-source-tests')
@@ -112,7 +112,7 @@ class FreeBSDSourceInputControls(unittest.TestCase):
             return {'status': 'completed', 'exit': 0}
 
         case.operation = Mock(side_effect=operation)
-        with patch('lurker_lab.suites.freebsd_script_inputs.observe_installation', return_value=self.installation):
+        with patch('lurker_lab.build.freebsd_script_inputs.observe_installation', return_value=self.installation):
             result = freebsd_script_inputs(case, inputs, {'PATH': '/native'})
         self.assertEqual(result['PATH'], '/native')
         self.assertEqual(result['LURKER_FREEBSD_LKL_BINARY'], self.installation['path'])

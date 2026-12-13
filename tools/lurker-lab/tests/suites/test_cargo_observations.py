@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import unittest
 
-from lurker_lab.suites.cargo_observations import MANIFESTS, artifacts, tests
+from lurker_lab.build.cargo_observations import MANIFESTS, artifacts, tests
 
 
 SOURCE = Path("/fixture/source")

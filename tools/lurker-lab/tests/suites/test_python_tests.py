@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from lurker_lab.common.records import atomic_json, read_json
-from lurker_lab.suites.python_tests import run
+from lurker_lab.build.python_tests import run
 
 
 class NativePythonObservationTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class NativePythonObservationTests(unittest.TestCase):
             (self.root / "product/scripts/tests/test_fixture.py").write_text(body)
         atomic_json(self.root / "skips.json", list(allowed))
         source = Path(__file__).resolve().parents[2] / "src"
-        code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.python_tests import main;raise SystemExit(main())"
+        code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.build.python_tests import main;raise SystemExit(main())"
         result = subprocess.run([sys.executable, "-c", code, str(source), "--source", str(self.root / "product"),
                                  "--output", str(self.root / "result.json"), "--skip-file", str(self.root / "skips.json")],
                                 capture_output=True, timeout=30, env=os.environ | {"PYTHONDONTWRITEBYTECODE": "1"})

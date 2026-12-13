@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.script_test_tools import script_test_environment
+from lurker_lab.build.script_test_tools import script_test_environment
 
 
 class Blocked(Exception):
@@ -28,7 +28,7 @@ class SourceTestToolControls(unittest.TestCase):
             operation=Mock(return_value={'status': 'completed', 'exit': 0, 'retained': False, 'log': str(self.log)}),
             add_evidence=Mock(), block=Mock(side_effect=Blocked))
         self.enterContext(patch('platform.system', return_value='FreeBSD'))
-        self.tool = self.enterContext(patch('lurker_lab.suites.script_test_tools.administrator_file',
+        self.tool = self.enterContext(patch('lurker_lab.build.script_test_tools.administrator_file',
                                           return_value=('/usr/local/bin/gpatch', 'a'*64)))
 
     def test_private_alias_uses_verified_gnu_patch_and_preserves_input_environment(self):

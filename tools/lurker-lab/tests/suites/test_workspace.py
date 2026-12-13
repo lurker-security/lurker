@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.cargo_observations import MANIFESTS
+from lurker_lab.build.cargo_observations import MANIFESTS
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.catalog import bounded_close_recipe, pilot_recipes
 from lurker_lab.common.commands import utc_now, utc_text
@@ -135,7 +135,7 @@ class WorkspaceAdapterTests(unittest.TestCase):
                          "assert (Path(os.environ['LURKER_BACKEND_DIR']) / 'lurker-dragonfly-native').is_file()\n"
                          "raise SystemExit(41)")
         case = self.case("B02", host="dragonflybsd")
-        with patch("lurker_lab.suites.dragonfly_workspace.platform.system", return_value="DragonFly"):
+        with patch("lurker_lab.build.dragonfly_workspace.platform.system", return_value="DragonFly"):
             result = case.run(lambda item: workspace_tests(item, inputs))
         self.assertEqual([(step["id"], step["status"]) for step in result["steps"]],
                          [("source-clean", "PASS"), ("native-observer-ready", "PASS"), ("cargo-test-exit", "FAIL")])

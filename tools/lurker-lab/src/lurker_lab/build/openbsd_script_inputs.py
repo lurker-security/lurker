@@ -40,7 +40,7 @@ def openbsd_script_inputs(case, inputs, environment):
     root = case.work / 'openbsd-source-inputs'
     builder_path = inputs.source / 'scripts/build-openbsd-lkl.py'
     child = ('import sys; sys.path.insert(0, sys.argv.pop(1)); '
-             'from lurker_lab.suites.openbsd_script_inputs import prepare; prepare(*sys.argv[1:])')
+             'from lurker_lab.build.openbsd_script_inputs import prepare; prepare(*sys.argv[1:])')
     argv = [inputs.tools['python'], '-B', '-c', child, str(inputs.tools_archive), str(builder_path),
             str(root), inputs.tools['make'], inputs.tools['cc']]
     input_stage(case, inputs, environment, 'openbsd-lkl-source-inputs', argv)

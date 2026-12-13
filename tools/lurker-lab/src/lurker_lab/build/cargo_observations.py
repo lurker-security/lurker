@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 
-from .bundles import load_json
+from lurker_lab.common.records import load_json
 
 
 MANIFESTS = {"crates/lurker-core/Cargo.toml": "lurker-core", "crates/lurker-cli/Cargo.toml": "lurker-cli",
