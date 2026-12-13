@@ -132,6 +132,9 @@ Provide `mkntfs` and a writable kernel `ntfs3` or `ntfs` driver. A host with onl
 Use `--suite linux-exfat` for the V01 LUKS1, LUKS2, and kernel-backed VeraCrypt file cases and the V02 directory cases on plain exFAT backing. For V01, the suite checks the original volume serial, mapper, private mount, file hashes, and release after close. Provide `mkfs.exfat` and the exFAT driver for the running kernel.
 
 Use `--suite linux-hammer2` for V01 on LUKS1, LUKS2, and kernel-backed VeraCrypt. Each backend uses a separate regular file and a disposable loop device. The same selection runs V02 for CryFS, gocryptfs, and Cryptomator on plain HAMMER2. Provide a writable HAMMER2 kernel driver and `newfs_hammer2` in the system tool path. The suite checks the volume checksum, UUID, original mount, payload, and release.
+The Linux HAMMER2 driver can report an anonymous superblock device in the mount table and on the held descriptor. Match those two device numbers, the mount ID, and the inode.
+For V01, resolve the recorded mount source to the verified writable mapper. Verify the mapper's link to the original image and read its single-volume HAMMER2 header.
+For V02, match the recorded mount source to the verified whole loop device. Read the single-volume HAMMER2 header from the original backing image.
 
 Use `--suite linux-zfs` for V01 with LUKS1, LUKS2, or kernel-backed VeraCrypt on a regular file or a disposable loop device. Provide the native OpenZFS module and `zpool`, `zfs`, and `zdb` in the system tool path. The suite verifies one mounted root dataset, the pool and dataset GUIDs, the original block device, and the payload. V02 uses a separate plain file as the only device in its temporary pool. It verifies the pool before ordinary export and checks release before removal.
 
