@@ -16,6 +16,33 @@ work on the other selected hosts.
 Defer support for smaller inventories and new filters by host, encryption
 method, filesystem or OS to a later phase.
 
+## Upstream test machines
+
+These are the upstream reference systems for this phase. The release numbers
+describe the test environment. They do not set minimum or maximum versions.
+A test result applies only to the machine and release recorded for that run.
+
+| Host ID | Upstream reference system | Architecture |
+| --- | --- | --- |
+| `archlinux` | Arch Linux, rolling release | x86_64 |
+| `debian` | Debian 13 | x86_64 |
+| `ubuntu` | Ubuntu 26.10 | x86_64 |
+| `fedora` | Fedora 45 | x86_64 |
+| `opensuse` | openSUSE Leap 16.1 | x86_64 |
+| `gentoo` | Gentoo, VERSION_ID 2.18 | x86_64 |
+| `freebsd` | FreeBSD 15.1 | amd64 |
+| `netbsd` | NetBSD 11.1 | amd64 |
+| `openbsd` | OpenBSD 8.0 | amd64 |
+| `dragonflybsd` | DragonFly BSD 6.5-DEVELOPMENT | x86_64 |
+| `macos` | Physical Mac with Apple silicon | arm64 |
+
+Record the observed OS, architecture, kernel release and Linux distribution
+version when available. Do not reject a host because its release differs
+from this table or the installer profile. Verify the assigned platform and
+the capabilities each case needs. For a [saved package](BUILD.md#candidate-reuse-across-runs),
+check compatibility on the current host. Within a reboot case, still check
+that the expected machine and kernel returned.
+
 ## Check readiness without changing the host configuration
 
 The administrator supplies the coordinator, SSH access to the eleven assigned
