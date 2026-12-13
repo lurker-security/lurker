@@ -45,10 +45,11 @@ class PreparedHostTests(unittest.TestCase):
 
     def test_arch_build_ignores_unrelated_changes_to_installed_packages(self):
         self.host = replace(self.host, id="archlinux")
-        self.identity = replace(self.identity, host_id="archlinux", distribution="arch", distribution_release="rolling")
+        self.identity = replace(self.identity, host_id="archlinux", distribution="arch", distribution_release="")
         with patch.object(preflight, "package_adapter", side_effect=AssertionError("no package pins")), \
              patch("lurker_lab.environment.arch_packages.inventory", side_effect=AssertionError("no global lock")):
             result = self.observe(building=True)
+        self.assertTrue(result["ready"])
         self.assertTrue(any(row["id"] == "build.packager" for row in result["capabilities"]))
 
     def test_unqualified_release_blocks_before_checkout(self):

@@ -28,6 +28,7 @@ TEST_TOOLS = "python git cargo rustc go java cc c++ cmake maven jextract make pa
 
 class NativeWorkerControlTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch("lurker_lab.suites.fixtures.fetch_pinned", side_effect=OSError("offline control fixture")))
         self.fixture = fixtures.FrozenPilotPlannerTests()
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
@@ -177,6 +178,23 @@ class NativeWorkerControlTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "predefined catalog"):
                 execute(request, self.job)
             lock.return_value.release.assert_not_called()
+
+    def test_missing_git_identifies_the_tool_and_stops_before_checkout(self):
+        from lurker_lab.suites.worker import prepare_workspace
+        from lurker_lab.common.inventory import Host
+        from lurker_lab.environment.profiles import load_profile
+
+        host = Host(**(self.request["host"] | {"tools": {"git": "/unavailable/git"}}))
+        roots = host.resolved_roots(self.identity.home)
+        facts = self.job / "facts"
+        with (patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}),
+              patch("lurker_lab.suites.worker.checkout_source", side_effect=AssertionError("unexpected checkout"))):
+            observed, temporary = prepare_workspace(host, load_profile(host.id), self.identity, roots, facts,
+                                                    self.job, self.job / "checkout", {}, "0" * 64, {},
+                                                    sys.executable, [{"operation": "age-passphrase", "host": host.id}])
+        self.assertFalse(observed["ready"])
+        self.assertIsNone(temporary)
+        self.assertEqual(observed["issues"][0]["missing"], ["git"])
 
     def test_real_preflight_reaches_checkout_without_an_installer_record(self):
         from lurker_lab.suites.worker import prepare_workspace

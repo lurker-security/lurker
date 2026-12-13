@@ -165,6 +165,7 @@ def observe_host(root, site, host, identity, *, wait):
                     problem = "Python 3.11 or later is unavailable on the assigned host"
                     record = {"status": "blocked", "reason": problem, "lock_retained": False}
                     atomic_json(local / "state.json", record)
+                    print(host.id + " qualification blocked. " + problem, flush=True)
                     return record
                 HostLock(transport, identity, token, plan["round"]).acquire()
                 transferred = prepare_transfer(root)

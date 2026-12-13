@@ -320,9 +320,10 @@ def prepare_workspace(host, profile, identity, roots, facts, job, checkout, sour
         observed["ready"] = False
         observed["issues"].append({"id": "source.capacity", "problem": "insufficient or unverified checkout space",
                                    "evidence": "evidence/checkout-capacity.json"})
-    if not all(observed["tool_ready"].get(name) for name in ("git", "python")):
+    missing = [name for name in ("git", "python") if not observed["tool_ready"].get(name)]
+    if missing:
         observed["ready"] = False
-        observed["issues"].append({"id": "source.tools", "problem": "source checkout tools are unavailable"})
+        observed["issues"].append({"id": "source.tools", "problem": "source checkout tools are unavailable", "missing": missing})
     temporary = None
     if observed["ready"]:
         try:
