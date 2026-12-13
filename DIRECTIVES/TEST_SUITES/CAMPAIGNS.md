@@ -96,6 +96,51 @@ Campaign `debian-browser-profile.u9cTT2` ran Firefox ESR 153.9.0 on stock Debian
 
 ## Abrupt power loss
 
+Use C06 only on an isolated disposable target with persistent work, result,
+and lock directories. Arrange the external controller first. Set
+`reboot_guest = true` only for that target in the campaign configuration.
+Use a separate configuration for ordinary rounds. The example assumes that
+the FreeBSD entry refers to the disposable target.
+
+```sh
+lurker-test campaign --config site.toml --packages ./packages --host freebsd --campaign power-loss --disposable
+```
+
+C06 uses GELI on FreeBSD, CGD on NetBSD, softraid on OpenBSD, LUKS1 on
+DragonFly BSD and gocryptfs on Linux. It excludes macOS. It does not issue
+a shutdown, operate hardware, manage guests or invoke an external command
+to cut power. The administrator owns the controller and the assignment.
+
+1. The worker creates a vault and mounts it. It commits a file and a SQLite
+   row. It leaves a second row uncommitted and the writer active.
+2. The coordinator publishes one private
+   `campaigns/<round>/launch/<host>/reboot-<case-key-sha256>/power-ready.json`
+   under the output root. The ticket identifies the campaign, machine, boot,
+   case, writer PID, payload digest, checkpoint digest and expiry.
+3. The controller must independently verify the intended disposable machine,
+   boot, campaign, live writer command and PID. It must reject expired or
+   repeated tickets. The ticket expires 15 minutes after acknowledgement.
+   The writer has a 20-minute time limit. Times use Unix nanoseconds.
+4. After a confirmed abrupt cut, the controller must atomically publish
+   `power-event.json` beside the ticket before it restarts the target.
+   Supply exactly four fields. Set `ticket_sha256` to the lowercase SHA-256
+   digest of the original ticket bytes, `event` to `abrupt-power-off`,
+   `workload_alive` to true and `cut_ns` to the measured integer cut time.
+   The controller is a trusted source of event evidence. The digest binds
+   the event to a ticket. It does not authenticate the controller.
+5. The coordinator checks the original lock, machine, kernel and new boot.
+   No event or a new boot without evidence blocks readback. Keep the
+   fixture and lock for review if ownership or cleanup is uncertain.
+   Never supply a hand-written event or infer a power cut from an SSH error.
+6. The worker verifies the installed files. It opens the vault normally,
+   copies the database and available WAL and SHM files before SQLite opens
+   them, checks both committed hashes and database integrity, checks that
+   the second row is absent and closes the vault. Keep the raw copies on
+   the private target. The report contains their sizes and hashes.
+   Keep any repair attempt separate.
+
+### Historical lab evidence
+
 Campaign `freebsd-abrupt-poweroff.ygA6WH` used an isolated FreeBSD 15.1 guest copy and the staged artifact for product `ff6bfb9f` from pilot `pilot-20261210T145126Z-8385d079`. The worker committed a file and one SQLite row inside a GELI vault. It confirmed file and directory syncs and kept SQLite open. The lab operator cut power to that copy and verified a different boot time after restart. Normal reopen recovered the expected file hash and SQLite row hash. SQLite integrity was `ok`. The uncommitted row was absent. The vault closed normally. The original guest stayed online with the same definition and disk. The lab operator shut down the copy and removed its isolated network after the checks. The copy and the recorded evidence remain available for review.
 
 ## Release signature console procedure
