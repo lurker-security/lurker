@@ -11,11 +11,11 @@ from .arch_metadata import PKG_FIELDS, inspect_metadata, parse_metadata
 from .arch_package import ZSTD, archive_inventory
 from .bundles import load_json
 from .linux_payload import validate_files
-from .native_probe import native_query
-from .pkg_inputs import administrator_file
+from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.pkg_inputs import administrator_file
 from .portable_arch_runtime import BACKENDS, CRYPTO, inspect_runtime
 from .schema import digest, evidence_path, sequence, text
-from .unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, resolve_bundled_dependency
+from lurker_lab.common.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, resolve_bundled_dependency
 
 
 ROOT = 'usr/lib/lurker/'

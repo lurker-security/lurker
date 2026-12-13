@@ -7,10 +7,10 @@ import stat
 
 from .bundles import load_json
 from .cpio import inspect_newc
-from .elf_libraries import elf_library_names
+from lurker_lab.common.elf_libraries import elf_library_names
 from .linux_payload import validate_files
 from .schema import digest, evidence_path, fields, schema, sequence, text
-from .unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, link_target
+from lurker_lab.common.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, link_target
 
 
 PREFIX = 'usr/lib/lurker/'

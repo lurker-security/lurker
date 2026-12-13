@@ -2,9 +2,9 @@
 
 import re
 
-from .elf_libraries import elf_library_names
+from lurker_lab.common.elf_libraries import elf_library_names
 from .schema import digest, fields, sequence, text
-from .unix_stage import PRODUCTS, resolve_bundled_dependency
+from lurker_lab.common.unix_stage import PRODUCTS, resolve_bundled_dependency
 
 
 BACKENDS = 'libexec/lurker/backends/'

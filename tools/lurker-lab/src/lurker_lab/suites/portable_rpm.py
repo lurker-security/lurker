@@ -9,8 +9,8 @@ import struct
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.ssh import NATIVE_IDENTITIES
-from .native_probe import native_query
-from .pkg_inputs import administrator_file
+from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.pkg_inputs import administrator_file
 from .portable_rpm_payload import inspect_payload
 from .rpm_headers import (DEPENDENCIES, HEADER_QUERY, IDENTITY, REQUIRES_QUERY,
                           dependency_inventory, header_inventory, scalar)
