@@ -5,6 +5,20 @@ Use UTC timestamps in RFC 3339 format with a final Z. Use nonnegative integer mi
 Use lowercase SHA-256 hex for file digests. Use full Git object IDs for revisions.
 Use relative POSIX paths for evidence. Reject absolute paths, traversal, links and paths outside the evidence root.
 
+## Package-only round after migration
+
+Use a new version of the round record for [independent QA](SCOPE.md#independent-tools).
+Keep all existing integrity, host, assertion and log checks. Bind the plan to
+the suite revision and to the [package inputs](BUILD.md#candidate-reuse-across-runs)
+for each host. Record the native file name, target, length and SHA-256, or the
+explicit reason a required package is unavailable. Record installation mode
+and installed file observations separately. Allow an unknown product commit
+and tree. Never invent a revision. Do not require source inputs, a setup receipt,
+a producing report or prior B04 and B05 receipts.
+
+Keep the following schema 1 and 2 definitions for existing archives. Use their
+original validation rules for replay. Never convert old results into new runs.
+
 ## Record types
 
 The fields below are required. A question mark permits JSON null. Brackets specify an array.
