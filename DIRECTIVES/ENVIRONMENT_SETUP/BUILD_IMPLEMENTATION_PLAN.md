@@ -2,8 +2,9 @@
 
 ## Outcome
 
-Implement this command in [lurker-lab](../../tools/lurker-lab/). It does
-not exist yet. The existing native builders are the starting point.
+Install [lurker-lab](../../tools/lurker-lab/) on the coordinator.
+Use a new or empty package directory. The command is available for
+verification. Native acceptance on all eleven targets is still open.
 
 ```sh
 lurker-build all --config site.toml --repo ./lurker --commit PRODUCT_COMMIT --output ./packages
@@ -15,6 +16,20 @@ per target. Return verified native package files, a manifest, results and
 logs. Finish without installation of Lurker, product tests or an operator
 decision. Never call Setup or Test Suites. A package can go to any compatible
 QA installation. A Build result gives no QA credit.
+
+The coordinator prints the operation ID before dispatch. It writes the
+results and logs under `OUTPUT_ROOT/builds/OPERATION_ID`. Save that directory.
+If the coordinator stops, resume the original operation. To reproduce its
+HTML offline, use the saved results file.
+
+```sh
+lurker-build collect --config site.toml --operation OPERATION_ID
+lurker-build report --results OUTPUT_ROOT/builds/OPERATION_ID/results.json
+```
+
+Use `--output` only with `all`. Collection uses the original destination.
+Replay returns the recorded verdict. Exit 1 indicates a failure. Exit 2
+indicates incomplete work. Exit 64 indicates invalid input.
 
 ## Read before implementation
 
