@@ -145,7 +145,7 @@ Run `test_payload_inputs.py`, `test_payload_files.py`, and `test_mounted_payload
 Run `test_payload_fixture.py`, `test_payload_mfs.py`, and `test_payload_control_worker.py` for supervisor protocol controls.
 Run `test_storage_payload_worker.py` and `test_storage_payload_case.py` for encrypted-worker admission and case receipt controls.
 Run `test_linux_storage_native.py` on the six Linux VMs for the real encrypted worker phases and ordinary reopens.
-Run `test_mount_probe_native.py` only on an assigned BSD VM with its setup identity in `LURKER_LAB_ISOLATION_HOST`.
+Run `test_mount_probe_native.py` only on an assigned BSD VM with its verified current identity in `LURKER_LAB_ISOLATION_HOST`.
 It compiles the native observer, reads an existing root mount, and refuses an ordinary directory.
 It does not write to that root or supply storage qualification evidence.
 Run `test_openbsd_mount_native.py` on the assigned OpenBSD VM for positive FSID and original-owner controls.

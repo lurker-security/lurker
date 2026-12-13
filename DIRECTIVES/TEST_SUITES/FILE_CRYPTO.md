@@ -51,7 +51,7 @@ Remove the case credentials and payloads after terminal commands. Retain them wh
 Run the tool controls on an assigned native build host. These controls use an inert CLI fixture and do not qualify Lurker.
 For controls with real upstream cryptography, set `LURKER_LAB_AGE_TOOLS` to an absolute JSON file path.
 Supply only the resolved `age` and `age-keygen` executable paths in that JSON object.
-Use the selected setup receipt to identify the executables and their versions.
+Use the current preflight to identify the executables and their versions.
 
 ```sh
 LURKER_LAB_AGE_TOOLS=/absolute/native-age-tools.json \
@@ -95,7 +95,7 @@ Before cleanup, inspect all private trees for sockets. Preserve the trees and ho
 Use the same happy operations on the physical Mac. Do not change its global configuration.
 
 For native tool controls, set `LURKER_LAB_GPG_TOOLS` to an absolute JSON file path.
-Supply one `gpg` field with the resolved executable path from the selected setup receipt.
+Supply one `gpg` field with the resolved executable path from the current preflight.
 Run `test_gpg_no_agent_native.py` to check operation without autostart.
 Run `test_gpg_passphrase_native.py` to check E03 with real native cryptography and an inert CLI fixture.
 These optional controls skip without an assigned tool. They do not qualify an installed Lurker artifact or provide native Mac acceptance when run on a VM.
@@ -260,7 +260,7 @@ The observer accepts the implemented shared and KEM recipient types in the four-
 Other recipient or attribute forms need an explicit decoder before qualification.
 Its `valid` field describes that shape. Each case must still compare the observed algorithms and counts with its frozen profile.
 
-Use the selected setup receipt to identify the native OpenSSL executable and matching libcrypto.
+Use the current preflight to identify the native OpenSSL executable and matching libcrypto.
 The reference helper loads an explicit canonical library path. Check its SHA-256 and exact native version before use.
 Pass a private request file to the helper. Put credentials in private files, never in arguments or environment variables.
 Read only bounded login-owned regular files with private permissions. Reject links and nonregular inputs.
@@ -281,7 +281,7 @@ Keep native errors and credential bytes out of the public observation.
 `test_cms_reference_native.py` checks real native key and password operations, the structural profiles,
 wrong credentials, a changed authentication tag, and absent output after failed authentication.
 Set `LURKER_LAB_CMS_TOOLS` to an absolute JSON manifest with `openssl` and `library` fields.
-Copy the executable path and library observation from the setup receipt's ready `file.cms-shared` capability.
+Copy the executable path and library observation from the current preflight's ready `file.cms-shared` capability.
 The library object supplies its canonical `path`, `sha256`, and `version`.
 These optional controls skip without an assigned manifest. A skip supplies no native acceptance evidence.
 The controls do not execute or qualify an installed Lurker artifact.
@@ -565,7 +565,7 @@ It checks real encrypted truncations. It does not check Lurker's age passphrase 
 
 Set `LURKER_LAB_FILE_TOOLS` to an absolute JSON manifest path for the optional native controls.
 Supply the selected `age`, `age-keygen`, `gpg`, and `openssl` executable paths, and the CMS `library` object.
-Use the ready setup observations. The library object contains its canonical `path`, `sha256`, and `version`.
+Use the current preflight observations. The library object contains its canonical `path`, `sha256`, and `version`.
 An absent manifest gives four explicit skips. A skip supplies no native acceptance evidence.
 All controls retain an inert installed-CLI boundary and map native refusals to the declared fixture diagnostics.
 They do not qualify an installed Lurker artifact or prove its native diagnostic mapping.

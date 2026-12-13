@@ -372,14 +372,14 @@ Run the optional native modules with the `LURKER_LAB_FILE_TOOLS` manifest specif
 `test_isolation_spec.py`, `test_isolation_authority.py`, and `test_isolation_root.py` check admission and ownership rules.
 `test_pkg_guard.py` checks the FreeBSD and DragonFly native boot fields and forged-owner rejection.
 The native root control also requires `LURKER_LAB_ISOLATION_HOST`.
-Set it to an absolute JSON file containing the current setup receipt's identity object.
+Set it to an absolute JSON file containing the current host identity from the read-only SSH identity probe.
 Run `test_isolation_root_native.py` only on an assigned VM with noninteractive sudo.
 It acquires the machine lock, prepares both dependency configurations, rejects changed requests,
 verifies repeat inspection, retires both unstarted roots, and releases the lock only after cleanup.
 Keep its persistent command journals and original ownership on a failure.
 It uses an inert CLI boundary at the installed path. It does not start that CLI or a copied backend.
 Run `test_isolation_startup_native.py` with the same two manifests to check native startup.
-It compiles `tests/fixtures/isolation-startup.c` with the setup C compiler on the assigned VM.
+It compiles `tests/fixtures/isolation-startup.c` with the verified C compiler on the assigned VM.
 Use this name-independent ELF fixture at the installed CLI boundary. Do not depend on a renamed multi-call host utility.
 It enters each prepared root, removes privilege, verifies the controlling terminal and native root observation,
 starts the inert fixture, checks repeat results, rejects unstarted retirement, and retires the unchanged root.

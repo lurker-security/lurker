@@ -57,7 +57,7 @@ Keep the original command journals and immutable receipt. Do not replace a faile
 Run `test_helper_protocol.py`, `test_helper_recipe.py`, `test_installed_helper.py`, and `test_storage_inventory.py`.
 Run `test_helper_smoke.py` for passing receipts, malformed responses, policy refusal, timeout retention, and failed cleanup.
 Run `test_helper_smoke_native.py` only on an assigned VM with noninteractive sudo.
-Set `LURKER_LAB_ISOLATION_HOST` to an absolute JSON file with the current setup identity.
+Set `LURKER_LAB_ISOLATION_HOST` to an absolute JSON file with the current identity from the read-only SSH identity probe.
 The native control acquires the shared host lock. It uses real storage observers and an inert helper fixture.
 Require a passing fixture, rejection of wrong-OS capabilities, and rejection of an accepted invalid request.
 Require clean final inventories before lock release. Keep the journals after completion.
