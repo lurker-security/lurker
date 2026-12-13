@@ -428,7 +428,10 @@ class ConsoleCollectionControls(unittest.TestCase):
     def test_package_prerequisites_capacity_and_product_failure_remain_independent(self):
         self.package_workers(late=False, mixed=True)
 
-    def package_workers(self, *, late, mixed=False):
+    def test_package_integrity_worker_crash_and_script_error_are_distinct(self):
+        self.package_workers(late=False, damaged=True)
+
+    def package_workers(self, *, late, mixed=False, damaged=False):
         program = [sys.executable, '-I', '-S', '-B', '-c', 'print("fixture ready")']
         identifier = 'fixture-output'
         expected = {'exit': 0, 'output': 'fixture ready\n'}
@@ -455,12 +458,36 @@ class ConsoleCollectionControls(unittest.TestCase):
         def run_host(_frozen, _host, _identity, job, request):
             path, digest = request
             self.assertEqual(sha256_file(path), digest)
+            if damaged and _host.id == "gentoo":
+                return {"status": "stopped"}
             result = worker.execute(read_json(path), private_directory(job))
+            if damaged:
+                bundle = Path(result["bundle"])
+                inventory = bundle / "host.json"
+                current = read_json(inventory)
+                receipt, = (bundle / "cases").glob("*.json")
+                if _host.id == "archlinux":
+                    atomic_bytes(inventory, inventory.read_bytes()[:-1] + b" ")
+                elif _host.id == "ubuntu":
+                    atomic_json(inventory, current | {"host": "debian"})
+                elif _host.id == "dragonflybsd":
+                    atomic_bytes(inventory, b'{"schema":1,' + inventory.read_bytes()[1:])
+                elif _host.id == "fedora":
+                    atomic_json(inventory, current | {"product_commit": "a" * 40})
+                elif _host.id == "netbsd":
+                    atomic_json(receipt, read_json(receipt) | {"steps": []})
+                elif _host.id == "freebsd":
+                    receipt.unlink()
+                if _host.id in {"ubuntu", "dragonflybsd", "fedora", "netbsd", "freebsd"}:
+                    manifest = publish_manifest(bundle, result["round"], _host.id, current["plan_sha256"])
+                    result["manifest_sha256"] = manifest.manifest_sha256
             self.assertFalse(result['lock_retained'])
             return {'status': 'terminal', 'result': result}
 
         def run_case(case, context):
             inputs = context['inputs']
+            if damaged and context["identity"].host_id == "openbsd":
+                raise RuntimeError("controlled worker script exception")
             if mixed and context["identity"].host_id == "fedora":
                 case.check(identifier, {"exit": 1, "output": "failed fixture"})
                 return
@@ -544,6 +571,21 @@ class ConsoleCollectionControls(unittest.TestCase):
                              for (host, argv), count in sorted(trace.items())],
                 "outputs": {str(path.relative_to(published)): sha256_file(path)
                             for path in published.rglob("*") if path.is_file()}}
+            if damaged:
+                self.assertEqual(status, 2, states)
+                results = read_json(published / "results.json")
+                causes = {case["key"].split("/")[0]: case["reason"] for case in results["cases"]
+                          if case["status"] == "ERROR"}
+                expected = dict.fromkeys(("archlinux", "ubuntu", "dragonflybsd", "fedora", "netbsd"),
+                                         "RESULT_INTEGRITY_ERROR")
+                expected.update(gentoo="WORKER_STOPPED", openbsd="script-error", freebsd="RESULT_ABSENT")
+                self.assertEqual(causes, expected)
+                self.assertEqual(results["counts"]["PASS"], 3)
+                self.assertEqual(results["counts"]["FAIL"], 0)
+                self.assertEqual(control.launches, Counter({host: 1 for host in HOST_IDS}))
+                self.assertEqual(main(["report", "--round", control.root.name,
+                                       "--output-root", str(control.root.parent)]), 2)
+                return
             if mixed:
                 self.assertEqual(status, 1, states)
                 results = read_json(published / 'results.json')
