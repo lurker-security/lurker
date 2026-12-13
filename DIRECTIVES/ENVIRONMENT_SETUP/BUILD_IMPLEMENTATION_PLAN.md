@@ -184,6 +184,26 @@ Verify bounded exit for an unreachable host. Corrupt one transfer and check
 that its file stays out of the published packages. Render the same saved
 results twice offline and compare the report bytes.
 
+## Run source checks separately
+
+Use this optional command on the prepared hosts. Wait for other operations
+on the same hosts to finish first.
+
+```sh
+lurker-build validate --config site.toml --repo ./lurker --commit PRODUCT_COMMIT
+```
+
+The command checks out the selected commit. It runs B01, B02 and B03 on
+all targets. It runs R05 on Linux and BSD. It runs Y03 only on DragonFly
+BSD. Use the [source check requirements](../TEST_SUITES/BUILD.md) for
+native tools and pinned inputs.
+
+Keep the operation ID. The command prints the paths to the JSON and HTML
+reports. Use `lurker-build collect --config site.toml --operation OPERATION_ID`
+to resume collection. These checks can compile test binaries. They do not
+create a release or a package manifest. Neither the release command nor
+Test Suites runs these source checks.
+
 ## Verify a closed operation offline
 
 Keep the original operation directory. Copy the entire output directory,
