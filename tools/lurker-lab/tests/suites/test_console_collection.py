@@ -13,7 +13,7 @@ import shlex
 import socket
 import subprocess
 import sys
-from threading import Lock
+from threading import Lock, local
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -164,6 +164,14 @@ class ConsoleCollectionControls(unittest.TestCase):
                     SubprocessError=subprocess.SubprocessError, TimeoutExpired=subprocess.TimeoutExpired),
             }
             if package:
+                clock_state = local()
+
+                def monotonic():
+                    return getattr(clock_state, 'seconds', 0)
+
+                def advance(delay):
+                    clock_state.seconds = monotonic() + delay
+
                 patchers.update({
                     'lurker_lab.suites.qa_planner.tools_identity': fixtures.tool_identity,
                     'lurker_lab.suites.qa_planner.utc_now': lambda: started,
@@ -172,7 +180,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                     'lurker_lab.suites.package_transfer.transfer_file': transfer,
                     'lurker_lab.suites.coordinator.contacts': lambda *_: (sorted(identities),
                         lambda name, **kwargs: (identities[name], None)),
-                    'lurker_lab.suites.coordinator.time': SimpleNamespace(monotonic=__import__("time").monotonic, sleep=lambda _: None),
+                    'lurker_lab.suites.coordinator.time': SimpleNamespace(monotonic=monotonic, sleep=advance),
                 })
             elif qualification:
                 patchers.update({'lurker_lab.suites.planner.qualification_catalog': catalog,
@@ -409,6 +417,12 @@ class ConsoleCollectionControls(unittest.TestCase):
                 call.assert_not_called()
 
     def test_package_workers_recover_lost_launch_reply_in_the_same_command(self):
+        self.package_workers(late=False)
+
+    def test_package_deadline_then_late_and_duplicate_delivery(self):
+        self.package_workers(late=True)
+
+    def package_workers(self, *, late):
         program = [sys.executable, '-I', '-S', '-B', '-c', 'print("fixture ready")']
         identifier = 'fixture-output'
         expected = {'exit': 0, 'output': 'fixture ready\n'}
@@ -444,7 +458,9 @@ class ConsoleCollectionControls(unittest.TestCase):
             case.command(identifier, program, inputs.source, inputs.environment,
                          observe=lambda result: {'exit': result['exit'], 'output': Path(result['log']).read_text()})
 
-        with self.console_round(started, lambda: started + timedelta(hours=1), lambda _host: False,
+        withheld = {'netbsd'} if late else set()
+        cutoff = started + timedelta(days=7, seconds=-60)
+        with self.console_round(started, lambda: cutoff, withheld.__contains__,
                                 run_host, catalog, drop_launch_reply='debian', qualification=True, package=True) as control, ExitStack() as context:
             def observe(_host, _profile, identity, _roots, *_args):
                 tools = {'python': sys.executable}
@@ -488,8 +504,25 @@ class ConsoleCollectionControls(unittest.TestCase):
             context.enter_context(patch.object(subprocess, 'Popen', local_process))
             status = main(control.command)
             states = {host: read_json(control.root / 'launch' / host / 'state.json') for host in control.identities}
-            self.assertEqual(status, 0, states)
             published = control.root / 'reports/1'
+            if late:
+                self.assertEqual(status, 2, states)
+                first = read_json(published / 'results.json')
+                self.assertEqual((first['counts']['PASS'], first['counts']['ERROR']), (10, 1))
+                failed, = [row for row in first['cases'] if row['status'] == 'ERROR']
+                self.assertEqual(failed['reason'], 'COLLECTION_TIMEOUT')
+                self.assertTrue(failed['key'].startswith('netbsd/'))
+                original = {path: sha256_file(path) for path in published.rglob('*') if path.is_file()}
+                withheld.clear()
+                cutoff += timedelta(seconds=61)
+                args = ['collect', '--config', 'site.toml', '--round', control.root.name, '--no-wait']
+                self.assertEqual(main(args), 0)
+                self.assertEqual(main(args), 0)
+                self.assertEqual({path: sha256_file(path) for path in published.rglob('*') if path.is_file()}, original)
+                self.assertEqual(read_json(control.root / 'reports/2/results.json')['counts']['PASS'], 11)
+                published = control.root / 'reports/3'
+            else:
+                self.assertEqual(status, 0, states)
             results = read_json(published / 'results.json')
             self.assertEqual(results['counts']['PASS'], 11)
             self.assertEqual(results['counts']['planned'], 11)
