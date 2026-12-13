@@ -1,0 +1,92 @@
+"""Prepare only a Build job's private paths and verify its frozen source."""
+
+import os
+from pathlib import Path
+import shutil
+
+from lurker_lab.common.capacity import GIB, MIB, allocation_capacity
+from lurker_lab.common.records import atomic_json, sha256_file
+from lurker_lab.common.source import checkout_source, private_directory
+from .prerequisites import check
+from .source_check import BuildInputs
+from .stage import BuildStopped
+
+
+def check_space(job, roots, temporary, environment, stage, report):
+    if stage == "checkout":
+        allocations = {"source": (roots["source_root"], GIB), "logs": (job, 128 * MIB)}
+    elif stage == "B04":
+        allocations = {"target": (job, 4 * GIB), "work": (job, GIB), "logs": (job, 512 * MIB),
+                       "cargo": (environment["CARGO_HOME"], GIB), "cache": (roots["cache_root"], 6 * GIB),
+                       "temporary": (temporary, GIB)}
+    elif stage == "B05":
+        allocations = {"work": (job, 2 * GIB), "logs": (job, 256 * MIB), "temporary": (temporary, 256 * MIB)}
+    else:
+        raise ValueError("unknown Build allocation")
+    measured = allocation_capacity(allocations)
+    report.setdefault("capacity", {})[stage] = measured
+    if not measured["ready"]:
+        raise BuildStopped("BLOCKED", "Insufficient or unverified storage for " + stage)
+
+
+def observe(job, host, identity, roots, python, temporary, report):
+    home = Path(identity.home)
+    cache = Path(roots["cache_root"])
+    configured = host.tools | {"python": python}
+    search = [str(Path(path).parent) for path in configured.values()]
+    for pattern in ("go/*/bin", "jdk/*/bin"):
+        search.extend(str(path) for path in sorted((cache / "sdks").glob(pattern), reverse=True) if path.is_dir())
+    search.extend([str(home / ".local/bin"), str(home / ".cargo/bin"), "/opt/homebrew/bin",
+                   "/opt/homebrew/opt/openjdk/bin", "/usr/local/go126/bin", "/usr/local/openjdk25/bin",
+                   "/etc/java-config-2/current-system-vm/bin", "/usr/local/bin", "/usr/local/sbin",
+                   "/usr/pkg/bin", "/usr/pkg/sbin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
+    search_path = os.pathsep.join(dict.fromkeys(search))
+    if identity.system in {"OpenBSD", "FreeBSD", "NetBSD", "DragonFly", "Darwin"}:
+        for name in ("make", "patch"):
+            native = shutil.which("g" + name, path=search_path)
+            if native:
+                configured.setdefault(name, native)
+    env = {"HOME": str(home), "PATH": search_path, "CARGO_HOME": str(home / ".cargo"),
+           "CARGO_TARGET_DIR": str(job / "cargo-target"), "TMPDIR": str(temporary), "PYTHONDONTWRITEBYTECODE": "1"}
+    for name in ("CARGO_HOME", "RUSTUP_HOME", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR", "LURKER_GO_LICENSE_DIR"):
+        if os.environ.get(name):
+            env[name] = os.environ[name]
+    rows = check(host, identity, configured, env)
+    atomic_json(job / "prerequisites.json", rows)
+    report["tools"] = {item["id"]: {key: item["observed"][key] for key in ("version", "sha256", "minimum")
+                                   if key in item["observed"]} for item in rows}
+    issues = [row["action"] for row in rows if row["status"] != "ready"]
+    if issues:
+        raise BuildStopped("BLOCKED", " ".join(issues))
+    selected, runtimes = {}, {}
+    aliases = private_directory(job / "bin")
+    for row in rows:
+        value = row["observed"]
+        if row["id"] == "build.macos-dmg-runtime":
+            runtimes["macos-dmg"] = value
+        if not row["id"].startswith("tool."):
+            continue
+        name = row["id"][5:]
+        selected[name] = value["path"]
+        if name == "java":
+            env["JAVA_HOME"] = value["java_home"]
+        if name in configured and name not in {"rustc", "cargo"}:
+            command = {"python": "python3", "maven": "mvn"}.get(name, name)
+            (aliases / command).symlink_to(value["path"])
+    env["PATH"] = str(aliases) + os.pathsep + search_path
+    return selected, env, runtimes
+
+
+def checkout(job, request, roots, selected, env):
+    product = request["product"]
+    parent = private_directory(roots["source_root"])
+    path = parent / request["operation"]
+    if path.exists() or path.is_symlink():
+        raise ValueError("private Build checkout already exists")
+    observed = checkout_source(request["bundle"], path, product, git_path=selected["git"])
+    if (observed["dirty"] or observed["commit"] != product["commit"] or observed["tree"] != product["tree"]
+            or sha256_file(path / "Cargo.lock") != request["lockfile_sha256"]):
+        raise ValueError("checkout differs from frozen Build request")
+    atomic_json(job / "checkout.json", observed)
+    return BuildInputs(path, product, selected, env, request["host"]["build_jobs"],
+                       Path(request["tools_path"]), request["tools_sha256"])
