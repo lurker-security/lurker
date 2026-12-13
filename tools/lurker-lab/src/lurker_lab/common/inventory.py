@@ -138,7 +138,7 @@ def local_path(value, directory, label):
     return (directory / value).resolve()
 
 
-def load_site(path: Path) -> Site:
+def load_site(path: Path, *, package_qa=False) -> Site:
     path = path.resolve()
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -170,10 +170,11 @@ def load_site(path: Path) -> Site:
             raise ValueError(f"duplicate SSH alias {alias}")
         aliases.add(alias)
         merged = dict(defaults, **raw)
-        roots = {name: remote_path(merged.get(name), f"hosts.{host_id}.{name}") for name in ROOT_NAMES}
+        roots = {name: remote_path(merged.get(name), f"hosts.{host_id}.{name}") for name in ROOT_NAMES
+                 if not package_qa or name != "source_root"}
         validate_roots(roots, host_id)
         tools = dict(default_tools, **tools_table(raw.get("tools", {}), f"hosts.{host_id}.tools"))
-        jobs = positive_integer(merged.get("build_jobs"), f"hosts.{host_id}.build_jobs")
+        jobs = 1 if package_qa else positive_integer(merged.get("build_jobs"), f"hosts.{host_id}.build_jobs")
         reboot = raw.get("reboot_guest", False)
         if type(reboot) is not bool or (host_id == "macos" and reboot):
             raise ValueError(f"invalid hosts.{host_id}.reboot_guest")
