@@ -64,13 +64,11 @@ The command prints `setup_operation=OPERATION_ID` before dispatch.
 Keep this ID. The coordinator saves the manifest, transferred inputs, receipts,
 and results under `output_root/setup/OPERATION_ID/`.
 
-Start the test round with the site configuration that has the current Apply
-receipt for the host. Two site files can use the same remote results directory
-and different coordinator output directories. An Apply from one site file can
-leave the other archive with an older receipt. If the suite reports a receipt
-mismatch, use the configuration with the current receipt or apply setup with
-the intended configuration. For a product-only retry, use the original
-[candidate manifest](../TEST_SUITES/ROUND.md#test-an-existing-candidate).
+Keep the receipt for setup verification and recovery. Build and QA do
+their own checks and can use separate output directories. Neither requires
+an Apply receipt. Follow the [unattended execution rules](COMMON.md#deterministic-execution).
+If the host needs an approval, the script reports the block and exits.
+Supply the approval outside the operation before requesting a resume.
 
 | Exit code | Meaning |
 | --- | --- |
