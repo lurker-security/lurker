@@ -95,6 +95,8 @@ The OpenBSD package handoff passed B04, B05, and B06. The [suite results](../TES
 
 ## Restore a missing package after an SSH reply is lost
 
+Stock Debian Apply `20261210T051056Z-a5a5faaa` used the setup tool from a virtual environment outside the product checkout. It received the private local commit `2950c8e7` in a Git bundle and verified the commit and its tree. The lab interrupted SSH after the native package log recorded the `bc` installation and while the worker was still active. Resume collected the same operation. Repeat Apply made zero changes, and the tracked local edit stayed in place.
+
 On the stock Debian guest, the lab removed `dosfstools` and ran Verify with tool revision `784e9337`. Verify `20261213T055526Z-a866a7ea` exited 2 and identified `dosfstools` as the only missing package.
 
 Apply `20261213T055540Z-1abeb439` installed `dosfstools` version `4.2-1.2`. The lab control dropped the terminal SSH reply after the native worker finished. Resume collected the original receipt with the same digest. The native package log showed one installation. The package inventory, manual package selections, and FAT tool digests matched their initial values. The host lock was clear. The receipt still reported missing HAMMER2 support and an existing `.envrc` that needs operator review.
