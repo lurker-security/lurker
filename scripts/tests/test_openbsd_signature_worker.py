@@ -16,7 +16,7 @@ class SignatureWorkerTests(unittest.TestCase):
             output.mkdir()
             (output / "modified.exit").write_text("0\n")
             (output / "trust-removed").touch()
-            raise ValueError("Unexpected native signature result: modified")
+            raise NATIVE.SignatureMismatch("modified package was accepted")
 
         with patch.object(NATIVE, "verify_package", side_effect=failure):
             result = NATIVE.worker_observation(Path("example.tgz"))

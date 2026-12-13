@@ -22,6 +22,10 @@ PACKAGE_CHECK = ['/usr/sbin/pkg_add', '-n', '-I', '-x', '-v']
 PACKAGE_LIST = ['/usr/sbin/pkg_info', '-q', '-a']
 
 
+class SignatureMismatch(ValueError):
+    """A native signature or package inventory assertion failed."""
+
+
 def verify_package(package, output):
     if platform.system() != 'OpenBSD' or os.geteuid() != 0:
         raise ValueError('Run the native signature test as root on the assigned OpenBSD guest')
@@ -38,7 +42,7 @@ def verify_package(package, output):
         (output / (label + '.exit')).write_text(str(outcome.returncode) + '\n')
         exits[label] = outcome.returncode
         if outcome.returncode != expected or diagnostic is not None and diagnostic not in outcome.stderr:
-            raise ValueError(f'Unexpected native signature result: {label}')
+            raise SignatureMismatch(f'Unexpected native signature result: {label}')
         return outcome.stdout
 
     with tempfile.TemporaryDirectory(prefix='lurker-qa-sign-') as directory:
@@ -87,7 +91,7 @@ def verify_package(package, output):
                         expected=4, diagnostic=b'signature mismatch')
                 command('trusted-original', [*PACKAGE_CHECK, str(signed)])
                 if command('packages-after', PACKAGE_LIST) != baseline:
-                    raise ValueError('The native package database changed during signature verification')
+                    raise SignatureMismatch('The native package database changed during signature verification')
                 with signed.open('rb') as signed_bytes:
                     digest = hashlib.file_digest(signed_bytes, 'sha256').hexdigest()
             finally:
@@ -112,8 +116,7 @@ def worker_observation(package):
         try:
             result = verify_package(package, output)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
-            result = {'status': 'FAIL' if str(error).startswith(('Unexpected native signature result:',
-                       'The native package database changed')) else 'ERROR', 'problem': str(error),
+            result = {'status': 'FAIL' if isinstance(error, SignatureMismatch) else 'ERROR', 'problem': str(error),
                       'cleanup': 'clean' if (output / 'trust-removed').exists() else 'unknown'}
         result['commands'] = {path.name: path.read_text(errors='replace') for path in sorted(output.glob('*.*'))
                               if path.suffix in ('.stdout', '.stderr', '.exit')}
