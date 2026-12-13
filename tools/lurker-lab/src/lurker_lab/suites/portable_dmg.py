@@ -89,6 +89,9 @@ def mounted(path, scratch, sha256):
         yield mount, volume
     finally:
         original = sys.exception()
+        if isinstance(original, RetainedAttachment):
+            # The signature verifier may still be reading the mounted image.
+            raise original
         try:
             if observe("images-before-detach", "volume-before-detach") != volume:
                 raise ValueError("DMG volume identity changed before detach")

@@ -204,3 +204,16 @@ class DistributionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "regular file"):
             dmg.inspect_package(link, self.identity, self.scratch)
         self.assertEqual(self.calls, {})
+
+    def test_pending_signature_process_retains_its_mount(self):
+        self.prepare_image()
+
+        def pending(scratch, label, argv):
+            if label == "verify-mounted-signature":
+                raise dmg.RetainedAttachment("pending signature verifier")
+            return self.command(scratch, label, argv)
+
+        with patch.object(dmg, "command", pending), self.assertRaisesRegex(dmg.RetainedAttachment, "pending"):
+            dmg.inspect_package(self.image, self.identity, self.scratch)
+        self.assertNotIn("detach", self.calls)
+        self.assertTrue((self.scratch / "attachment.json").is_file())
