@@ -43,7 +43,7 @@ class BuildPlanTests(unittest.TestCase):
                 self.assertFalse(any(name.startswith(("lurker_lab/environment/", "lurker_lab/suites/"))
                                      for name in tools.namelist()))
             subprocess.run([sys.executable, "-IB", "-c",
-                            "import sys;sys.path.insert(0,sys.argv[1]);import lurker_lab.build.pipeline",
+                            "import sys;sys.path.insert(0,sys.argv[1]);import lurker_lab.build.worker",
                             str(operation / "tools.zip")], check=True, cwd=root)
             checkout_source(operation / "source.bundle", root / "private", plan["product"])
             self.assertEqual((root / "private/Cargo.lock").read_text(), "committed")

@@ -1,0 +1,58 @@
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.build import worker
+from lurker_lab.build.stage import BuildStopped
+from lurker_lab.common.inventory import Host
+from lurker_lab.common.ssh import Identity
+
+
+class BuildWorkerControls(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.job = Path(temporary.name)
+        roots = {"cache_root": str(self.job / "cache")}
+        host = Host("debian", "example", roots, {}, 2, (), False)
+        identity = Identity("debian", "Linux", "x86_64", "6", "debian", "12", 1001,
+                            str(self.job), "machine", "boot", "/usr/bin/sudo")
+        self.request = dict(host={"id": "debian"}, operation="build-example", identity=identity.record(),
+                            token="a" * 32, python=sys.executable, version="1.2.3", deadline="deadline",
+                            assets=dict.fromkeys(worker.LINUX_ASSETS, "a" * 64))
+        self.lock = self.enterContext(patch.object(worker, "HostLock")).return_value
+        self.enterContext(patch.object(worker, "validate", return_value=(host, identity, roots)))
+        self.enterContext(patch.object(worker, "prepare_temporary", return_value={"path": str(self.job)}))
+        self.retire = self.enterContext(patch.object(worker, "retire_temporary", return_value={"clean": True}))
+        self.enterContext(patch.object(worker, "observe", return_value=({}, {}, {})))
+        self.space = self.enterContext(patch.object(worker, "check_space"))
+        self.checkout = self.enterContext(patch.object(worker, "checkout"))
+        self.produce = self.enterContext(patch.object(worker, "produce"))
+
+    def test_blocked_before_checkout(self):
+        self.space.side_effect = BuildStopped("BLOCKED", "insufficient storage")
+        result = worker.execute(self.request, self.job)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.checkout.assert_not_called()
+        self.produce.assert_not_called()
+        self.lock.release.assert_called_once()
+
+    def test_first_failure_survives_cleanup_problem(self):
+        self.produce.side_effect = BuildStopped("FAIL", "native-build-exit")
+        self.retire.return_value = {"clean": False}
+        result = worker.execute(self.request, self.job)
+        self.assertEqual(result["status"], "FAIL")
+        self.assertEqual(result["problem"], "native-build-exit")
+        self.assertTrue(result["lock_retained"])
+        self.lock.release.assert_not_called()
+
+    def test_successful_release_is_returned_once(self):
+        self.produce.return_value = self.job / "output/evidence/package.deb", {"sha256": "b" * 64}
+        result = worker.execute(self.request, self.job)
+        self.assertEqual(result["status"], "PASS")
+        self.assertFalse(result["lock_retained"])
+        self.assertEqual(result["artifact"], "evidence/package.deb")
+        self.produce.assert_called_once()
+        self.lock.release.assert_called_once()

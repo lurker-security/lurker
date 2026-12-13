@@ -1,0 +1,124 @@
+"""Detached, single-release Build worker for a previously identified native host."""
+
+from functools import partial
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+from lurker_lab.common.build_cleanup import retire_build_target
+from lurker_lab.common.build_temporary import prepare_temporary, retire_temporary
+from lurker_lab.common.commands import utc_now, utc_text
+from lurker_lab.common.inventory import Host
+from lurker_lab.common.jobs import start_worker
+from lurker_lab.common.lock import HostLock
+from lurker_lab.common.macos_inputs import ASSETS as MAC_ASSETS
+from lurker_lab.common.physical_mac import hardware_problem
+from lurker_lab.common.records import atomic_json, read_json, sha256_file
+from lurker_lab.common.ssh import IDENTITY_PROBE, Identity, parse_identity
+from lurker_lab.common.validation import digest, fields, integer, timestamp
+from lurker_lab.common.version import tools_identity
+from .deb_build import ASSETS as LINUX_ASSETS
+from .pipeline import produce
+from .prerequisites import ProbeTimeout
+from .stage import BuildStopped, redact
+from .workspace import check_space, checkout, observe
+
+
+class Local:
+    def run(self, argv):
+        return subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=60)
+
+
+def validate(request, job, local):
+    fields(request, "schema operation host identity token python product bundle tools_path tools_sha256 "
+                    "tools_commit lockfile_sha256 assets version deadline controls")
+    if (type(request["schema"]) is not int or request["schema"] != 1 or request["controls"] != []
+            or not re.fullmatch(r"build-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}", request["operation"])
+            or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", request["version"])
+            or Path(request["python"]).resolve() != Path(sys.executable).resolve()):
+        raise ValueError("invalid Build worker request")
+    host = Host(**request["host"])
+    identity = Identity(**request["identity"])
+    roots = host.resolved_roots(identity.home)
+    work = Path(roots["work_root"])
+    if (job != work / "builds" / request["operation"] or host.devices or host.reboot_guest
+            or integer(host.build_jobs, 1) > 256):
+        raise ValueError("unexpected native Build assignment")
+    product = request["product"]
+    fields(product, "commit tree ref sha256 bytes")
+    digest(product["tree"], git=True)
+    digest(product["commit"], git=True)
+    digest(request["lockfile_sha256"])
+    expected = work / (digest(product["sha256"]) + ".bundle")
+    tools = work / (digest(request["tools_sha256"]) + ".zip")
+    if (Path(request["bundle"]) != expected or expected.is_symlink()
+            or expected.stat().st_size != integer(product["bytes"], 1) or sha256_file(expected) != product["sha256"]
+            or Path(request["tools_path"]) != tools or tools.is_symlink() or sha256_file(tools) != request["tools_sha256"]
+            or tools_identity()["commit"] != request["tools_commit"]):
+        raise ValueError("Build inputs differ from the frozen assignment")
+    if parse_identity(host, local.run(["/bin/sh", "-c", IDENTITY_PROBE]).stdout) != identity:
+        raise ValueError("Build machine identity changed")
+    problem = hardware_problem(local, host, identity)
+    if problem:
+        raise BuildStopped("BLOCKED", problem)
+    if timestamp(request["deadline"]) <= utc_now():
+        raise ValueError("Build deadline expired")
+    return host, identity, roots
+
+
+def execute(request, job):
+    local = Local()
+    report = {"schema": 1, "operation": request["operation"], "host": request["host"]["id"],
+              "status": "ERROR", "started": utc_text(utc_now()), "stages": [], "retained": [],
+              "lock_retained": True, "package": None}
+    lock = temporary = None
+    try:
+        host, identity, roots = validate(request, job, local)
+        report["identity"] = {key: request["identity"][key] for key in
+                              ("system", "arch", "release", "distribution", "distribution_release", "machine")}
+        owner = HostLock(local, identity, request["token"], request["operation"])
+        owner.acquire()
+        lock = owner
+        temporary = prepare_temporary()
+        atomic_json(job / "temporary.json", temporary)
+        selected, env, runtimes = observe(job, host, identity, roots, request["python"], temporary["path"], report)
+        space = partial(check_space, job, roots, temporary["path"], env, report=report)
+        space("checkout")
+        inputs = checkout(job, request, roots, selected, env)
+        names = MAC_ASSETS if host.id == "macos" else LINUX_ASSETS if identity.system == "Linux" else ()
+        assets = {name: request["assets"][name] for name in names}
+        path, record = produce(job, inputs, identity, Path(roots["cache_root"]) / "product-builds",
+                               assets, runtimes, request["version"], request["deadline"], report, space)
+        report.update(status="PASS", package=record, artifact=str(path.relative_to(job / "output")))
+    except BuildStopped as error:
+        report.update(status=error.status, problem=redact(str(error)))
+    except ProbeTimeout as error:
+        report["retained"].append(error.retained)
+        report["problem"] = redact(str(error))
+    except Exception as error:
+        report["problem"] = redact(f"{type(error).__name__}: {error}")
+    if lock is not None:
+        cleanup = {"target": retire_build_target(job, eligible=not report["retained"]),
+                   "temporary": retire_temporary(temporary, eligible=not report["retained"])}
+        report["cleanup"] = cleanup
+        if not report["retained"] and all(item["clean"] for item in cleanup.values()):
+            try:
+                lock.release()
+                report["lock_retained"] = False
+            except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                report["retained"].append({"kind": "host-lock", "problem": redact(str(error))})
+        if report["lock_retained"] and report["status"] != "FAIL":
+            report.update(status="ERROR", problem=report.get("problem", "Build cleanup incomplete"))
+    report["ended"] = utc_text(utc_now())
+    return report
+
+
+def main():
+    os.umask(0o077)
+    request_path, job = map(Path, sys.argv[1:])
+    start_worker(job)
+    result = execute(read_json(request_path), job)
+    atomic_json(job / "terminal.json", result)
+    return {"PASS": 0, "BLOCKED": 2, "FAIL": 1, "ERROR": 2}[result["status"]]
