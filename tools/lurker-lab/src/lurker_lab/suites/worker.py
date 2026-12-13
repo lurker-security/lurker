@@ -23,6 +23,7 @@ from .candidate_catalog import candidate_catalog
 from .candidate_installation import RESTORERS, admit_candidate, installation_check
 from .candidates import record_installed_package
 from .cases import Case
+from .power_campaign import power_key
 from .classification import verified_in_place
 from .package_transfer import receive_package
 from .qa_catalog import qa_catalog
@@ -390,7 +391,16 @@ def execute(request, job, *, resume=None):
         if "boot" in resume["result"]:
             if resume["result"]["boot"]["after"] != identity.record() or identity.boot in boot_ids:
                 raise ValueError("native reboot result differs from the resumed boot")
-            confirm_locked_handoff(transport, host, phase_before, lock, owner, identity)
+            if power_key(host.id, checkpoint["case_key"]):
+                from .power_event import verify_cut
+                if (not host.reboot_guest or not request["round"].startswith("campaign-")
+                        or not same_machine(before, identity) or identity.release != before.release
+                        or lock.inspect() != owner):
+                    raise ValueError("power-loss continuation lost its original target")
+                if resume["result"]["status"] != "BLOCKED":
+                    verify_cut(checkpoint, resume["result"]["event"], phase_before, identity)
+            else:
+                confirm_locked_handoff(transport, host, phase_before, lock, owner, identity)
             boot_ids.append(identity.boot)
         elif identity != phase_before or lock.inspect() != owner:
             raise ValueError("the failed reboot case has uncertain native ownership")
@@ -554,11 +564,18 @@ def execute(request, job, *, resume=None):
 
         def run(current):
             if continuing:
+                if qa and selection.get("campaign") == "power-loss":
+                    from .power_worker import run_power
+                    if "boot" not in resume["result"] and resume["result"]["status"] != "BLOCKED":
+                        raise ValueError("power-loss continuation lacks a new boot")
+                    return run_power(current, context, checkpoint=checkpoint, result=resume["result"])
                 execute_case(current, context | {"reboot_result": resume["result"],
                                                  "reboot_checkpoint": checkpoint["request"]})
                 return
             if qa and "problem" in assignment:
                 current.block("setup", {"capability": "assigned-package", **assignment})
+            if qa and selection.get("campaign") == "power-loss" and not host.reboot_guest:
+                current.block("setup", {"capability": "disposable-power-loss-target"})
             if admission is not None:
                 if admission["status"] != "ready":
                     current.block("setup", {"capability": "verified-native-candidate", **admission})
@@ -604,6 +621,9 @@ def execute(request, job, *, resume=None):
             if qa and recipe["operation"] == "package-install":
                 return install_assignment(current, context)
             if qa and "campaign" in selection and recipe["operation"] == selection["campaign"]:
+                if selection["campaign"] == "power-loss":
+                    from .power_worker import run_power
+                    return run_power(current, context)
                 if selection["campaign"] == "signatures":
                     from .openbsd_signature_campaign import run_signature
                     return run_signature(current, context)

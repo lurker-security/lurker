@@ -19,6 +19,7 @@ from .catalog import LINUX
 from lurker_lab.common.commands import utc_now
 from .freebsd_reboot_case import REBOOT_KEYS
 from .freebsd_shutdown import FIXTURE_ROOT, NativeShutdown, exercise, reboot_and_observe, verify_shutdown
+from .power_campaign import power_key, power_recipe
 from .qualification_scope import reboot_scope_keys
 from .reboot_policy import PLATFORM_REBOOT_KEYS
 from .schema import timestamp
@@ -131,6 +132,11 @@ def run_reboot_case(root, transport, host, request, job, checkpoint):
     result_path = local / 'result.json'
     if result_path.exists():
         return read_json(result_path)
+    if power_key(host.id, checkpoint['case_key']):
+        from .power_observer import observe_power_cut
+        result = observe_power_cut(transport, host, request, checkpoint, local)
+        atomic_json(result_path, result)
+        return result
     if host.id in WORKER_REBOOT_HOSTS and checkpoint['case_key'] not in REBOOT_KEYS.values():
         result = execute_worker_reboot(transport, host, request, job, checkpoint, local)
         atomic_json(result_path, result)
@@ -166,6 +172,8 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
         supported = (*supported, *REBOOT_KEYS.values())
     if per_case and host.id in {'netbsd', 'dragonflybsd'}:
         supported = (*supported, PLATFORM_REBOOT_KEYS[host.id])
+    if per_case and plan.get('schema') == 3 and plan['round'].startswith('campaign-') and host.id in WORKER_REBOOT_HOSTS:
+        supported = (power_recipe(host.id)['key'],)
     if (terminal['host'] != host.id or terminal['round'] != plan['round'] or key not in supported
             or not any(row['key'] == key for row in plan['plan'])):
         raise ValueError('native worker offered an unplanned reboot')

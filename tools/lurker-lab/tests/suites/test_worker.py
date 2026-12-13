@@ -86,7 +86,7 @@ class NativeWorkerControlTests(unittest.TestCase):
                            str(self.root / "bsd-home"), "b" * 64, "native-control-boot", "/usr/local/bin/sudo")
         for identity, campaign, expected in ((linux, "firefox", 3), (openbsd, "raid1c-descriptor", 3),
                                              (openbsd, "signatures", 1), (linux, "io-error", 5),
-                                             (linux, "full-storage", 8)):
+                                             (linux, "power-loss", 3), (linux, "full-storage", 8)):
             with self.subTest(campaign=campaign):
                 self.identity = identity
                 self.job = self.root / campaign
