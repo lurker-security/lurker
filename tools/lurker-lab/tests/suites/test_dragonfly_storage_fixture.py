@@ -12,7 +12,7 @@ from lurker_lab.suites.dragonfly_storage_fixture import dragonfly_fixture_operat
 
 
 class DragonFlyStorageFixtureTests(unittest.TestCase):
-    def test_luks1_reloads_mapper_before_the_fixture_on_a_confirmed_later_boot(self):
+    def test_luks1_checks_mapper_before_the_fixture_on_a_confirmed_later_boot(self):
         identity = SimpleNamespace(system='DragonFly', host_id='dragonflybsd', boot='second',
                                    sudo='/usr/local/bin/sudo')
         context = {'identity': identity, 'inputs': Mock(), 'state': {}, 'lock': {'boot': 'first'}, 'archive': 'inputs'}
@@ -30,8 +30,8 @@ class DragonFlyStorageFixtureTests(unittest.TestCase):
                 if history[-1] != identity.boot:
                     case.operation.assert_not_called()
         case.operation.assert_called_once_with(
-            'enable-dragonfly-mapper',
-            [identity.sudo, '-n', '--', '/bin/sh', '-c', linux_reboot_case.LOAD_DRAGONFLY_MAPPER,
+            'check-dragonfly-mapper',
+            [identity.sudo, '-n', '--', '/bin/sh', '-c', linux_reboot_case.CHECK_DRAGONFLY_MAPPER,
              'lurker-lab-dragonfly-mapper'],
             case.work, environment, timeout_seconds=60,
         )

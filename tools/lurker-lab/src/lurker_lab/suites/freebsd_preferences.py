@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import platform
 
+from .bsd_module_checks import check_filesystem_module
 from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
 from .bsd_worker_loss import BSDWorkerLoss, bsd_worker_loss_recipe
 from .cryfs_profile import cryfs_profile_recipe, inspect_cryfs_create_profile
@@ -95,13 +96,14 @@ class FreeBSDPreferences(DirectoryPreferences):
                 administrator_file(FREEBSD_EXT4_FORMAT[0])
             elif self.filesystem == 'hammer2':
                 for name in ('/usr/local/sbin/newfs_hammer2', '/usr/local/sbin/mount_hammer2',
-                             '/usr/local/sbin/hammer2', '/boot/modules/hammer2.ko'):
+                             '/usr/local/sbin/hammer2'):
                     administrator_file(name)
             elif self.filesystem == 'zfs':
                 for name in ('/sbin/zpool', '/sbin/zfs'):
                     administrator_file(name)
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': f'freebsd.{self.filesystem}-preferences-tools', 'problem': str(error)})
+        check_filesystem_module(case, identity.system, self.filesystem, self.environment, after_reboot)
         self.program = administrator_plain_ufs2_source(self.filesystem, allow_reboot=self.reboot_backing)
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment, after_reboot=after_reboot)
         self.installed = state['installed']

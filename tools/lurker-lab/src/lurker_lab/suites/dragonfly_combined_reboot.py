@@ -7,7 +7,7 @@ import platform
 import secrets
 
 from lurker_lab.common.records import atomic_bytes
-from lurker_lab.environment.dragonfly_mapper import LOAD
+from .bsd_module_checks import CHECK_DRAGONFLY_MAPPER
 from .bsd_directory_access import bsd_directory_access_and_features
 from .bundles import regular_bytes
 from .directory_lifecycle import exercise_directory_lifecycle
@@ -198,8 +198,8 @@ def dragonfly_combined_reboot_case(case, context):
     try:
         # The assigned disk's idle check includes the stock device mapper.
         prefix = 'reboot-' if after_reboot else ''
-        result = case.operation(prefix + 'enable-dragonfly-mapper',
-                                [identity.sudo, '-n', '--', '/bin/sh', '-c', LOAD, 'lurker-lab-dragonfly-mapper'],
+        result = case.operation(prefix + 'check-dragonfly-mapper',
+                                [identity.sudo, '-n', '--', '/bin/sh', '-c', CHECK_DRAGONFLY_MAPPER, 'lurker-lab-dragonfly-mapper'],
                                 case.work, fixture.environment, timeout_seconds=60)
         if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
             if after_reboot:

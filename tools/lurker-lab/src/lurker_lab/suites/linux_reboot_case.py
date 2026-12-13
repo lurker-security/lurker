@@ -6,7 +6,7 @@ from pathlib import Path
 import secrets
 
 from lurker_lab.common.records import atomic_bytes
-from lurker_lab.environment.dragonfly_mapper import LOAD as LOAD_DRAGONFLY_MAPPER
+from .bsd_module_checks import CHECK_DRAGONFLY_MAPPER
 from lurker_lab.environment.guest_reboot import PREFLIGHT
 from lurker_lab.environment.netbsd_zfs_shutdown import HOOK as NETBSD_ZFS_HOOK, hook_command
 from .bsd_reader_admin import bounded_regular_file
@@ -167,24 +167,24 @@ def run_file_reboot_case(case, context, fixture_type):
                                     control_input=NETBSD_ZFS_HOOK.encode('ascii'), timeout_seconds=30)
             if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
                 case.block('setup', {'capability': 'netbsd.ordered-zfs-shutdown-hook'})
-        load = ('/sbin/modstat | /usr/bin/grep -q "^zfs[[:space:]]" || /sbin/modload zfs\n'
+        check = ('/sbin/modstat | /usr/bin/grep -q "^zfs[[:space:]]"\n'
                 '/sbin/zpool list -o name')
-        result = case.operation('reboot-enable-netbsd-zfs' if after_reboot else 'enable-netbsd-zfs',
-                                [identity.sudo, '-n', '/bin/sh', '-ec', load], case.work, environment, timeout_seconds=30)
+        result = case.operation('reboot-check-netbsd-zfs' if after_reboot else 'check-netbsd-zfs',
+                                [identity.sudo, '-n', '/bin/sh', '-ec', check], case.work, environment, timeout_seconds=30)
         if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
             if after_reboot:
                 case.check('original-reboot-resources-released', False)
             case.block('setup', {'capability': 'netbsd.zfs-module'})
     if identity.system == 'DragonFly' and (after_reboot or confirmed_round_handoff(
             owner, identity, context.get('confirmed_boot_history', ()))):
-        argv = [identity.sudo, '-n', '--', '/bin/sh', '-c', LOAD_DRAGONFLY_MAPPER, 'lurker-lab-dragonfly-mapper']
-        label = 'reboot-enable-dragonfly-mapper' if after_reboot else 'enable-dragonfly-mapper'
+        argv = [identity.sudo, '-n', '--', '/bin/sh', '-c', CHECK_DRAGONFLY_MAPPER, 'lurker-lab-dragonfly-mapper']
+        label = 'reboot-check-dragonfly-mapper' if after_reboot else 'check-dragonfly-mapper'
         result = case.operation(label, argv, case.work, environment, timeout_seconds=60)
         if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
             if after_reboot:
                 case.check('original-reboot-resources-released', False)
             else:
-                case.block('setup', {'capability': 'dragonfly.device-mapper-targets', 'problem': 'native-module-load-failed'})
+                case.block('setup', {'capability': 'dragonfly.device-mapper-targets', 'problem': 'required-mapper-targets-unavailable'})
     payloads = case.work / 'storage-inputs' if after_reboot else prepare_storage_case_inputs(case, context['archive'])
     _, before = capture_storage(case, inputs, identity, environment, 'reboot-storage-before' if after_reboot else 'storage-before')
     if not after_reboot:
