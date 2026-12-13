@@ -6,21 +6,13 @@ import hashlib
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.assertions import validate_expected
+from lurker_lab.common.release_profile import BACKENDS, LINUX, PRODUCTS
 from .schema import case_key, digest, fields, sequence, slug
 
 
 DIMENSIONS = ("backend", "filesystem", "role", "source", "privilege", "frontend", "credential", "cipher", "variant")
 WORKSPACE = ["lurker-cli", "lurker-core", "lurker-desktop", "lurker-helper"]
-PRODUCTS = ["lurker", "lurker-desktop", "lurker-helper"]
 PILOT_IDS = ("B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01")
-LINUX = {"archlinux", "debian", "ubuntu", "fedora", "opensuse", "gentoo"}
-BACKENDS = {
-    "linux": ["luks", "luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
-    "freebsd": ["geli", "pefs", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
-    "netbsd": ["cgd", "cryfs"], "openbsd": ["softraid", "raid1c", "veracrypt", "cryfs"],
-    "dragonflybsd": ["luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
-    "macos": ["apple", "apfs", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
-}
 BITCOIN = {"name": "bitcoin.pdf", "url": "https://bitcoin.org/bitcoin.pdf", "bytes": 184292,
            "sha256": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553"}
 
