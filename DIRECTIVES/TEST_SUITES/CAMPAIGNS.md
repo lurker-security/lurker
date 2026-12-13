@@ -15,6 +15,19 @@ Require explicit checks for the fault target, the observed error or exit, and th
 | OpenBSD RAID1C descriptor | Remove only the descriptor on a closed fixture. Auto must refuse without changing either member. Reopen with explicit membership, restore the private descriptor, then verify Auto and both payload reads. |
 | macOS Cryptomator mountpoint | On unexpected FSKit detach require plaintext writes to the underlying directory to fail. Verify explicit recovery preserves a replacement and restores permissions only on the verified original. Use `scripts/test-cryptomator-fence.py`. |
 
+## Physical Mac Cryptomator restriction
+
+The installed CLI in `Lurker.app/Contents/MacOS` selects the helper in
+`Contents/Helpers` before it reads `LURKER_BACKEND_DIR`.
+See `private_program` in [folder.rs](../../crates/lurker-core/src/folder.rs).
+The test wrapper cannot start and own the JVM in this configuration.
+The fence script returns exit 2 and the capability `owned-cryptomator-child`
+before it creates a fixture. This restriction applies to the crash campaign only.
+
+Keep this campaign open until the suite can stop the exact worker safely with
+the installed app intact. Do not signal a PID from a session file, replace the
+bundled helper, or give credit for a development CLI or a VM run.
+
 ## Linux storage campaign commands
 
 Assign one disposable Linux host in the eleven-host site. The examples use Debian.
