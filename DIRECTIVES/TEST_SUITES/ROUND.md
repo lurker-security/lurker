@@ -371,7 +371,7 @@ lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
   --case dragonflybsd/V10/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default
 ```
 
-This selection uses a saved PKG and one LUKS1 file with UFS1. The test writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. The stock device mapper must be available on the new boot. It checks the installed package and the release of the original mappings and vnodes. It opens the original vault, verifies five file hashes, and closes and retires the fixture. At the end, the script restores the initial package state. The round runs zero Lurker builds.
+This selection uses a saved PKG and one LUKS1 file with UFS1. The test writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the new boot the recovery script loads the stock DragonFly device mapper modules if they are absent. It checks the installed package and the release of the original mappings and vnodes. It opens the original vault, verifies five file hashes, and closes and retires the fixture. At the end, the script restores the initial package state. The round runs zero Lurker builds.
 
 If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the original site file. A new pilot checks the current host and boot directly.
 
