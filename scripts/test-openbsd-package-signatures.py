@@ -35,6 +35,7 @@ def verify_package(package, output):
                                  capture_output=True, timeout=180, check=False)
         (output / (label + '.stdout')).write_bytes(outcome.stdout)
         (output / (label + '.stderr')).write_bytes(outcome.stderr)
+        (output / (label + '.exit')).write_text(str(outcome.returncode) + '\n')
         exits[label] = outcome.returncode
         if outcome.returncode != expected or diagnostic is not None and diagnostic not in outcome.stderr:
             raise ValueError(f'Unexpected native signature result: {label}')
@@ -95,18 +96,44 @@ def verify_package(package, output):
                         or complete and enrolled.read_bytes() != key_bytes):
                     raise ValueError('The disposable trust entry changed before removal')
                 enrolled.unlink()
+                if os.path.lexists(enrolled):
+                    raise ValueError('The temporary signer is still enrolled')
+                (output / 'trust-removed').write_bytes(b'confirmed\n')
     return {'status': 'PASS', 'package': package.name, 'input_sha256': inventory[package.name],
-            'signed_sha256': digest, 'exits': exits}
+            'signed_sha256': digest, 'exits': exits, 'cleanup': 'clean',
+            'package_list_sha256': hashlib.sha256(baseline).hexdigest()}
+
+
+def worker_observation(package):
+    # Keep administrator-owned diagnostics private. The case log receives the
+    # command results, including a failing prefix, before the scratch area closes.
+    with tempfile.TemporaryDirectory(prefix='lurker-signature-output-') as temporary:
+        output = Path(temporary) / 'checks'
+        try:
+            result = verify_package(package, output)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            result = {'status': 'FAIL' if str(error).startswith(('Unexpected native signature result:',
+                       'The native package database changed')) else 'ERROR', 'problem': str(error),
+                      'cleanup': 'clean' if (output / 'trust-removed').exists() else 'unknown'}
+        result['commands'] = {path.name: path.read_text(errors='replace') for path in sorted(output.glob('*.*'))
+                              if path.suffix in ('.stdout', '.stderr', '.exit')}
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--disposable', action='store_true', help='Confirm the assigned OpenBSD guest is disposable')
-    parser.add_argument('--output', type=Path, required=True, help='New directory for native observations')
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--output', type=Path, help='New directory for native observations')
+    mode.add_argument('--worker', action='store_true', help='Return the command evidence on standard output')
     parser.add_argument('package', type=Path, help='Verified original native package')
     args = parser.parse_args()
     if not args.disposable or re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._+-]*\.tgz', args.package.name) is None:
         parser.error('Use a disposable OpenBSD guest and supply a native .tgz package')
+    if args.worker:
+        result = worker_observation(args.package)
+        print(json.dumps(result, sort_keys=True))
+        return 0 if result['status'] == 'PASS' else 1
     try:
         result = verify_package(args.package, args.output)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -117,4 +144,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
