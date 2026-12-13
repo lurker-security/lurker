@@ -1,5 +1,9 @@
 # Lurker test suites
 
+Start with the [Test Suites scope](SCOPE.md). Verify the prerequisites on
+prepared hosts. Environment provisioning and repair are separate work.
+The scope records the current runner's dependency on an Apply receipt.
+
 Open the [HTML test case inventory](TEST_CASES.html) to search procedures by host, inspect each variant’s checks, and find planned cases and separate campaigns.
 
 Open `OUTPUT_ROOT/full-report/index.html` for the [all-host report](ROUND.md#read-the-all-host-report). The coordinator updates it after collection. Before the first run, use `lurker-test full-report --destination ./preview` and open `preview/index.html`. The same template shows every case in both reports.
