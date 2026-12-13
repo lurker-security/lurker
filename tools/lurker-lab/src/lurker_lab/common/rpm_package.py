@@ -16,6 +16,7 @@ from .rpm_headers import DEPENDENCIES, HEADER_QUERY, REQUIRES_QUERY, dependency_
 from .validation import digest, fields
 
 
+RPM_DB = '/usr/lib/sysimage/rpm'
 RPM = '/usr/bin/rpm'
 RPM2CPIO = '/usr/bin/rpm2cpio'
 RPM_MACROS = '/usr/lib/rpm/macros'

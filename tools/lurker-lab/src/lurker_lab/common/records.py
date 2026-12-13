@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import stat
 
 
 def json_bytes(value):
@@ -68,3 +69,15 @@ def atomic_bytes(path, data, *, sync_parent=True):
 
 def atomic_json(path, value):
     atomic_bytes(path, json_bytes(value))
+
+
+def bounded_regular_file(path, limit):
+    descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    with os.fdopen(descriptor, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= limit:
+            raise ValueError("reader input is not a bounded regular file")
+        data = stream.read(limit + 1)
+    if len(data) != info.st_size:
+        raise ValueError("reader input length changed during the read")
+    return data

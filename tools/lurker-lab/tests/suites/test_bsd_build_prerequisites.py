@@ -4,8 +4,8 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.bsd_build_prerequisites import bsd_build_prerequisites
-from lurker_lab.suites.release import build_unix
+from lurker_lab.build.bsd_build_prerequisites import bsd_build_prerequisites
+from lurker_lab.build.release import build_unix
 import test_workspace as fixtures
 
 
@@ -19,7 +19,7 @@ class BsdBuildPrerequisitesTests(unittest.TestCase):
         self.inputs = self.fixture.inputs
         self.pkg_config = self.fixture.executable('pkg-config-fixture', 'raise SystemExit(1)')
         self.paths = {'pkg-config': str(self.pkg_config)}
-        self.enterContext(patch('lurker_lab.suites.bsd_build_prerequisites.shutil.which',
+        self.enterContext(patch('lurker_lab.build.bsd_build_prerequisites.shutil.which',
                                 side_effect=lambda name, **kwargs: self.paths.get(name, sys.executable)))
 
     def run_build(self):
@@ -53,7 +53,7 @@ class BsdBuildPrerequisitesTests(unittest.TestCase):
         self.assertTrue(any(p.endswith('-bsd-build-libraries-command.json') for p in self.case.evidence))
 
     def test_non_bsd_and_unselected_backend_need_no_bsd_tools(self):
-        with patch('lurker_lab.suites.bsd_build_prerequisites.shutil.which', side_effect=AssertionError('foreign probe')):
+        with patch('lurker_lab.build.bsd_build_prerequisites.shutil.which', side_effect=AssertionError('foreign probe')):
             bsd_build_prerequisites(self.case, self.inputs, SimpleNamespace(system='Linux'))
             case = self.fixture.case('B04', host='openbsd',
                                      configure=lambda recipe: recipe['parameters'].update(backends=[]))

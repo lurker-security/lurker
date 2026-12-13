@@ -7,12 +7,12 @@ import subprocess
 
 from lurker_lab.common.records import atomic_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from .bsd_reader_admin import bounded_regular_file
-from .bsd_build_prerequisites import bsd_build_prerequisites
-from .bundles import load_json
-from .opensuse_go import opensuse_go_notices
-from .schema import digest
-from .staging_cleanup import retire_unix_staging
+from lurker_lab.common.records import bounded_regular_file
+from lurker_lab.build.bsd_build_prerequisites import bsd_build_prerequisites
+from lurker_lab.common.records import load_json
+from lurker_lab.build.opensuse_go import opensuse_go_notices
+from lurker_lab.common.validation import digest
+from lurker_lab.build.staging_cleanup import retire_unix_staging
 from lurker_lab.build.source_check import source_clean
 
 

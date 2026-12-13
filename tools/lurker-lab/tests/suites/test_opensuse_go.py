@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.opensuse_go import opensuse_go_notices
+from lurker_lab.build.opensuse_go import opensuse_go_notices
 
 
 GOROOT = Path("/usr/lib64/go/1.27")
@@ -32,10 +32,10 @@ class OpenSuseGoNoticesTests(unittest.TestCase):
         def samefile(left, right):
             return Path(right) in {left, Path("/usr/bin/alts")}
 
-        with patch("lurker_lab.suites.opensuse_go.query", side_effect=query), patch(
-            "lurker_lab.suites.opensuse_go.shutil.which", return_value="/usr/bin/go",
-        ), patch("lurker_lab.suites.opensuse_go.trusted_path"), patch(
-            "lurker_lab.suites.opensuse_go.sha256_file", return_value="a" * 64,
+        with patch("lurker_lab.build.opensuse_go.query", side_effect=query), patch(
+            "lurker_lab.build.opensuse_go.shutil.which", return_value="/usr/bin/go",
+        ), patch("lurker_lab.build.opensuse_go.trusted_path"), patch(
+            "lurker_lab.build.opensuse_go.sha256_file", return_value="a" * 64,
         ), patch.object(Path, "samefile", samefile), patch.object(
             Path, "is_file", lambda path: path == NOTICES / "LICENSE" or sdk_license and path == goroot / "LICENSE",
         ), patch.object(Path, "exists", return_value=False), patch.object(Path, "is_symlink", return_value=notice_symlink):

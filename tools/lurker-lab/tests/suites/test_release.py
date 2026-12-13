@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.release import build_unix, failed_build_stage
+from lurker_lab.build.release import build_unix, failed_build_stage
 import test_workspace as fixtures
 from test_unix_stage import MANIFEST, payload
 
@@ -79,7 +79,7 @@ shutil.copyfile(''' + repr(str(self.seed)) + ''',output/"package.tar.gz")
 
     def test_unverified_retirement_fails_cleanup_and_preserves_the_published_archive(self):
         self.seed_archive()
-        with patch("lurker_lab.suites.release.retire_unix_staging", return_value={"schema": 1, "clean": False, "status": "retained"}):
+        with patch("lurker_lab.build.release.retire_unix_staging", return_value={"schema": 1, "clean": False, "status": "retained"}):
             result, state = self.run_case()
         self.assertEqual((result["status"], result["reason"], result["cleanup"]), ("FAIL", "cleanup", "retained"))
         self.assertTrue(state["staged"]["archive"].is_file())

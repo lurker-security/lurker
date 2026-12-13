@@ -116,7 +116,7 @@ from .openbsd_smoke import cli_smoke as openbsd_cli_smoke
 from .pkg_install import cycle_pkg, install_pkg
 from .reboot_policy import OPERATION as GUEST_REBOOT_POLICY, guest_reboot_policy
 from .rpm_install import cycle_rpm, install_rpm
-from .release import build_unix
+from lurker_lab.build.release import build_unix
 from .workspace import script_tests, workspace_check, workspace_tests
 from .catalog import LINUX
 from .storage_smoke import installed_storage_smoke, linux_storage_smoke

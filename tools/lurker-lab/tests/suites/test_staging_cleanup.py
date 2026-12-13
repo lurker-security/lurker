@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.staging_cleanup import retire_unix_staging
+from lurker_lab.build.staging_cleanup import retire_unix_staging
 
 
 class StagingCleanupTests(unittest.TestCase):

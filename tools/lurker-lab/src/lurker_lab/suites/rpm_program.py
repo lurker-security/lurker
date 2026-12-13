@@ -6,10 +6,9 @@ from lurker_lab.common.cpio import inspect_newc
 from .linux_program import BASE_SOURCE
 from lurker_lab.common.rpm_headers import (DEPENDENCIES, FILE_TAGS, HEADER_QUERY, HOOKS, IDENTITY, REQUIRES_QUERY, RPMLIB,
                           dependency_inventory, header_inventory, scalar)
-from lurker_lab.common.rpm_package import RPM, RPM2CPIO, RPM_MACROS, RPM_RC, inspect_rpm
+from lurker_lab.common.rpm_package import RPM, RPM_DB, RPM2CPIO, RPM_MACROS, RPM_RC, inspect_rpm
 
 
-RPM_DB = '/usr/lib/sysimage/rpm'
 FUNCTIONS = (inspect_newc, scalar, header_inventory, dependency_inventory, inspect_rpm)
 AUDITOR_SOURCE = BASE_SOURCE + '\n'
 for name, value in (('IDENTITY', IDENTITY), ('HOOKS', HOOKS), ('FILE_TAGS', FILE_TAGS), ('HEADER_QUERY', HEADER_QUERY),

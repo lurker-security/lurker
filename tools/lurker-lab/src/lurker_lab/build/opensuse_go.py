@@ -3,12 +3,22 @@
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.environment.protected_install import trusted_path
 
-from .rpm_program import RPM, RPM_DB, RPM_MACROS, RPM_RC
+from lurker_lab.common.rpm_package import RPM, RPM_DB, RPM_MACROS, RPM_RC
+
+
+def trusted_path(path):
+    path = Path(path)
+    for value in [path, *path.parents]:
+        info = value.lstat()
+        if info.st_uid != 0 or (not stat.S_ISLNK(info.st_mode) and info.st_mode & 0o022):
+            raise ValueError(f"unsafe administrator-owned path: {value}")
+        if stat.S_ISLNK(info.st_mode):
+            trusted_path(value.resolve(strict=True))
 
 
 def query(argv, environment, source):
