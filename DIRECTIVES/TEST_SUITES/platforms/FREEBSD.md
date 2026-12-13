@@ -136,7 +136,7 @@ Stock repeat `pilot-20261211T063946Z-f598e051` used product `ff6bfb9f` and suite
 | F05 | Keep a Cryptomator mount busy, then release it and close normally. | Managed close retains the JVM on busy refusal. Native FSID and FUSE loop completion precede disposal. |
 | F06 | On an assigned guest, run the configured shutdown cohort with a mounted GELI/XFS file. | Verify the enabled shutdown service and its watchdog budget before reboot. Require a new boot identity and five matching hashes. |
 
-Run the F01–F05, R02, V03, and GELI V09 development selection with the private site file and the product revision. In the site fixture cache, stage the fixed PDF by its SHA-256 file name. Install the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the same cache. Use the Bitcoin row in the [storage fixture table](../FIXTURES.md) for the expected length and digest.
+Run the F01–F05, R02, V03, and GELI V09 development selection with the private site file and the product revision. The suite verifies the bundled Bitcoin PDF against the [storage fixture table](../FIXTURES.md). Install the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the site fixture cache.
 
 ```sh
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host freebsd --suite freebsd-profile
@@ -226,7 +226,7 @@ To run F06 in the same round as V10 on one saved PKG, use the [FreeBSD reboot ro
 
 Use a disposable FreeBSD guest with `reboot_guest = true` in the site file. Install the verified native package. Verify that the [shutdown service configuration](../../ENVIRONMENT_SETUP/native/freebsd/README.md) has one assigned entry. Use the `root` account and an assigned mountpoint below `/var/db/lurker-lab/freebsd-shutdown-fixture/`. The native GELI close requires root. Verify that the SSH login owns the empty `0700` mountpoint in an administrator-owned parent. Keep `vault.img` absent from that parent. Use the product commit and installed CLI digest from the package evidence. Supply the time needed by the other shutdown services.
 
-On the coordinator, put the three verified PDFs in `fixtures/` below the configured output root. Use each file's SHA-256 as its complete file name. The suite creates `page.txt` from its fixed text. Verify PDF lengths and digests against the [storage fixture table](../FIXTURES.md) before you start F06.
+Before F06, the coordinator reads the three bundled PDFs and creates `page.txt` from its fixed text. It verifies all four inputs against the [storage fixture table](../FIXTURES.md).
 
 ```sh
 lurker-test freebsd-shutdown --config site.toml --mountpoint "$mountpoint" \
