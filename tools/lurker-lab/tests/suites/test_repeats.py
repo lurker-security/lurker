@@ -9,14 +9,14 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.classification import CaseResult
 from lurker_lab.suites.cli import main
-from lurker_lab.suites.repeats import compare_repeats, read_repeat, runtime_inputs
+from lurker_lab.suites.repeats import command_audit, compare_repeats, read_repeat, runtime_inputs
 
 
 class RepeatTests(unittest.TestCase):
     def setUp(self):
         step = dict(id="readback", expected=True, observed=True, status="PASS", exit=0, duration_ms=3)
         case = CaseResult("debian/S01", "PASS", "ok", observation={"steps": [step], "cleanup": "clean"})
-        hosts = {key: dict(machine=key, package="original", cleanup="clean", cases={},
+        hosts = {key: dict(machine=key, package="original", cleanup="clean", cases={}, command_audit=command_audit([]),
                            runtime={"platform": "same", "tools": "same", "settings": "same"}) for key in HOST_IDS}
         hosts["debian"]["cases"][case.key] = case
         self.runs = [dict(round=name, revisions=[1], verdict="PASS", suite="same", fixtures="same",
@@ -42,6 +42,17 @@ class RepeatTests(unittest.TestCase):
         self.runs[2]["hosts"]["openbsd"]["runtime"] = runtime_inputs(host, probe, site)
         self.assertEqual(compare_repeats(self.runs)["incomparable"],
                          [{"host": "openbsd", "inputs": ["tools", "settings"]}])
+
+    def test_command_audit_separates_package_inspection_from_builds(self):
+        commands = [["/usr/bin/dpkg-deb", "--info", "file"], ["cc", "test.c"], ["pkg", "add", "file"],
+                    ["sudo", "-n", "--", "/usr/bin/dpkg-deb", "--build", "file"], ["cargo", "test"]]
+        case = CaseResult("debian/B05", "FAIL", "assertion", observation={"steps": [
+            {"id": str(index), "argv": argv} for index, argv in enumerate(commands)]})
+        audit = command_audit([case, CaseResult("debian/S01", "ERROR", "lost")])
+        self.assertEqual((audit["assertion_commands"], audit["absent_receipts"]), (5, 1))
+        self.assertEqual([item["tool"] for item in audit["out_of_scope"]], ["dpkg-deb", "cargo"])
+        self.runs[1]["hosts"]["debian"]["command_audit"] = audit
+        self.assertEqual(compare_repeats(self.runs)["incomparable"], [{"host": "debian", "inputs": ["command_audit"]}])
 
     def test_timings_are_not_product_assertions(self):
         case = self.runs[2]["hosts"]["debian"]["cases"]["debian/S01"]

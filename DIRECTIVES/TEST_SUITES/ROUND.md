@@ -45,6 +45,14 @@ failed. Exit 2 means the comparison found a difference, an incomplete round
 or inputs that it could not compare. Exit 0 requires three matching PASS
 rounds. A repeated failure remains a failure.
 
+For each host, read the three `command_audit` entries in round order.
+Each entry counts assertion steps with command arguments and cases without
+a receipt. It lists direct calls to source, build, package creation or Setup
+tools by case and step. A missing receipt or a listed command prevents a
+successful comparison. The audit uses recorded arguments, including simple
+sudo calls. It cannot see unrecorded child processes or shell script bodies.
+Use it with the verified package inventory and the frozen QA catalog.
+
 ## Read the all-host report
 
 After collection, open `OUTPUT_ROOT/full-report/index.html`. The coordinator prints the path as `full_report`. The page includes each registered case, even if the run selected only one host. See the [count and selection rules](REPORT.md#all-host-report).

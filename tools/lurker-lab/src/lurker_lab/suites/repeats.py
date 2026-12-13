@@ -42,6 +42,36 @@ def runtime_inputs(host, preflight, assignment):
             for name, data in (("platform", platform), ("tools", tools), ("settings", settings))}
 
 
+def command_audit(cases):
+    """Count recorded assertion commands. Never infer execution from an empty receipt."""
+    missing = checked = 0
+    findings = []
+    for case in cases:
+        if case.observation is None:
+            missing += 1
+            continue
+        for step in case.observation["steps"]:
+            argv = step["argv"]
+            if not argv:
+                continue
+            checked += 1
+            if Path(argv[0]).name == "sudo":
+                argv = argv[1:]
+                while argv and argv[0] in {"-n", "--"}:
+                    argv = argv[1:]
+            if not argv:
+                continue
+            tool = Path(argv[0]).name
+            if (tool in {"git", "cargo", "rustc", "lurker-build", "lurker-env", "makepkg", "rpmbuild",
+                         "pkg_create", "pkgbuild", "productbuild", "dpkg-buildpackage", "debuild"}
+                    or tool == "dpkg-deb" and {"-b", "--build"}.intersection(argv[1:])
+                    or tool == "pkg" and argv[1:2] == ["create"]
+                    or tool.startswith("python") and argv[1:3] in (["-m", "lurker_lab.build.cli"],
+                                                                   ["-m", "lurker_lab.environment.cli"])):
+                findings.append({"case": case.key, "step": step["id"], "tool": tool})
+    return {"assertion_commands": checked, "absent_receipts": missing, "out_of_scope": findings}
+
+
 def read_repeat(root):
     root = Path(root)
     frozen = verify_archive(root)
@@ -85,7 +115,7 @@ def read_repeat(root):
                         if record["name"] == "assigned-package" and record["kind"] == "package"]
             if assigned != ([package] if package else []):
                 raise ValueError("native package differs from the frozen assignment")
-        hosts[name] = {"runtime": runtime, "machine": machine, "package": package, "cleanup": cleanup,
+        hosts[name] = {"command_audit": command_audit(item.cases), "runtime": runtime, "machine": machine, "package": package, "cleanup": cleanup,
                        "cases": {case.key: case for case in item.cases}}
     return {"round": plan["round"], "revisions": numbers, "verdict": result["verdict"],
             "suite": plan["suite_commit"], "fixtures": plan["fixtures_sha256"],
@@ -103,15 +133,19 @@ def compare_repeats(runs):
         facts = {field: [host[field] for host in inputs] for field in ("package", "machine", "cleanup")}
         for key in ("platform", "tools", "settings"):
             facts[key] = [host["runtime"].get(key) for host in inputs]
+        facts["command_audit"] = [host["command_audit"] for host in inputs]
         report["hosts"][name] = facts
         issues = [key for key in ("machine", "package") if not all(facts[key]) or len(set(facts[key])) != 1]
+        if any(audit["out_of_scope"] or audit["absent_receipts"] for audit in facts["command_audit"]):
+            issues.append("command_audit")
         if all(facts["machine"]):
             issues.extend(key for key in ("platform", "tools", "settings")
                           if not all(facts[key]) or len(set(facts[key])) != 1)
         issues.extend(key for key in ("suite", "fixtures") if any(run[key] != reference[key] for run in runs))
         if issues:
             report["incomparable"].append({"host": name, "inputs": issues})
-            continue
+            if issues != ["command_audit"]:
+                continue
         if len(set(facts["cleanup"])) != 1:
             report["differences"].append({"host": name, "cleanup": facts["cleanup"]})
         for key in sorted(set.union(*(set(host["cases"]) for host in inputs))):
