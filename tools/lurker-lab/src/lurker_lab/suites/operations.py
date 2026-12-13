@@ -46,7 +46,7 @@ from .dragonfly_luks1_case import dragonfly_luks1_profile_case
 from .dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION, dragonfly_luks1_partition_case
 from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .linux_smoke import cli_smoke
-from .macos_release import build_macos
+from lurker_lab.build.macos_release import build_macos
 from .macos_install import cycle_macos, install_macos
 from .macos_smoke import cli_smoke as macos_cli_smoke
 from .macos_desktop_smoke import desktop_smoke as macos_desktop_smoke

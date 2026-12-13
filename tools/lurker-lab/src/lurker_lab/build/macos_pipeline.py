@@ -12,11 +12,10 @@ import sys
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.environment.report_runtime import inputs as runtime_inputs
-from .macos_dmg_probe import inventory as runtime_inventory
+from lurker_lab.build.prerequisites import runtime_inputs, inventory as runtime_inventory
 from lurker_lab.common.commands import BUILD_ENVIRONMENT
 from lurker_lab.common.macos_inputs import ASSETS, snapshot_inputs
-from .schema import digest, fields, integer
+from lurker_lab.common.validation import digest, fields, integer
 
 
 SCRIPT = "import os,runpy,sys;site,jobs,script=sys.argv[1:4];sys.argv=sys.argv[3:];sys.path[:0]=[os.path.dirname(script),site];os.umask(0o022);os.environ['CARGO_BUILD_JOBS']=jobs;runpy.run_path(script,run_name='__main__')"

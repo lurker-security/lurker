@@ -8,7 +8,7 @@ import subprocess
 
 from lurker_lab.common.records import atomic_json, read_json
 from .freebsd_state import parse_mounts
-from .macos_pipeline import native_command
+from lurker_lab.build.macos_pipeline import native_command
 
 
 def parse_disks(content):

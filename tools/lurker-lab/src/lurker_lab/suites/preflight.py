@@ -9,7 +9,7 @@ from lurker_lab.environment.probes import capability, jdk_tool, resolve_tool, to
 from lurker_lab.environment.profiles import select_tools
 from lurker_lab.environment.sdk_steps import observe
 from .host_capabilities import native_capabilities
-from .macos_dmg_probe import packaging_runtime
+from lurker_lab.build.prerequisites import packaging_runtime
 
 
 ARGUMENTS = {"java": ["-version"], "openssl": ["version", "-a"]}

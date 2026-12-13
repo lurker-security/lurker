@@ -7,7 +7,7 @@ import time
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.artifact_file import publish_artifact
-from .schema import digest
+from lurker_lab.common.validation import digest
 from lurker_lab.build.source_check import source_clean
 
 
@@ -19,7 +19,7 @@ AUDIT_JOBS = ('images-before', 'verify-image', 'attach', 'images-attached', 'vol
 def worker_argv(inputs, module, request, journal, output):
     if module not in {'macos_pipeline', 'macos_dmg'}:
         raise ValueError('unknown Mac qualification worker')
-    code = 'import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.' + module + ' import main;raise SystemExit(main())'
+    code = 'import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.build.' + module + ' import main;raise SystemExit(main())'
     return [inputs.tools['python'], '-I', '-B', '-c', code, str(inputs.tools_archive), '--request', str(request),
             '--sha256', sha256_file(request), '--journal', str(journal), '--output', str(output)]
 

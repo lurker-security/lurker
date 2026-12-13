@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.macos_inputs import ASSETS
-from lurker_lab.suites.macos_pipeline import SCRIPT, build_commands, copy_reference, main, native_command, validate_request
+from lurker_lab.build.macos_pipeline import SCRIPT, build_commands, copy_reference, main, native_command, validate_request
 
 
 class MacPipelineControls(unittest.TestCase):
@@ -33,8 +33,8 @@ class MacPipelineControls(unittest.TestCase):
                                     'site': str(self.root / 'private-site'), 'files': {'fixed-file': 'c' * 64}}}
 
     def validate(self, request):
-        with patch('lurker_lab.suites.macos_pipeline.runtime_inputs', return_value={'pinned': True}), \
-             patch('lurker_lab.suites.macos_pipeline.runtime_inventory', return_value={'fixed-file': 'c' * 64}):
+        with patch('lurker_lab.build.macos_pipeline.runtime_inputs', return_value={'pinned': True}), \
+             patch('lurker_lab.build.macos_pipeline.runtime_inventory', return_value={'fixed-file': 'c' * 64}):
             return validate_request(request)
 
     def test_request_binds_selected_sdk_and_separate_private_build_paths(self):

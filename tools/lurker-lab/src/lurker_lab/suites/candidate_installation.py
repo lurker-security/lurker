@@ -18,7 +18,7 @@ from .installed_files import observe_files
 from .installed import macos_candidate
 from .linux_install import install_linux, restore_linux
 from .macos_install import install_macos, restore_macos
-from .macos_release import AUDIT_JOBS, capture_commands, output_record, retain_uncertain, worker_argv
+from lurker_lab.build.macos_release import AUDIT_JOBS, capture_commands, output_record, retain_uncertain, worker_argv
 from .netbsd_install import install_netbsd, restore_netbsd
 from .openbsd_install import install_openbsd, restore_openbsd
 from .pkg_install import install_pkg, restore_pkg

@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.macos_dmg import distribution_layout, same_attachment, validate_inputs
+from lurker_lab.build.macos_dmg import distribution_layout, same_attachment, validate_inputs
 from lurker_lab.common.macos_inputs import ASSETS
 
 
