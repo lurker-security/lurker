@@ -8,7 +8,7 @@ from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.artifact_file import publish_artifact
 from .schema import digest
-from .workspace import source_clean
+from lurker_lab.build.source_check import source_clean
 
 
 BUILD_JOBS = ('source-commit', 'source-tree', 'source-clean', 'veracrypt', 'folders', 'cryptomator', 'products', 'launcher', 'dmg')

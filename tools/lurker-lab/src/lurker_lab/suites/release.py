@@ -13,7 +13,7 @@ from .bundles import load_json
 from .opensuse_go import opensuse_go_notices
 from .schema import digest
 from .staging_cleanup import retire_unix_staging
-from .workspace import source_clean
+from lurker_lab.build.source_check import source_clean
 
 
 UNIX_SYSTEMS = {"Linux", "FreeBSD", "NetBSD", "OpenBSD", "DragonFly"}
