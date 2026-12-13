@@ -725,7 +725,8 @@ class Suite:
             # Independent connection must see committed WAL data.
             reader = sqlite3.connect(self.mountpoint / "browser-profile.sqlite")
             try:
-                assert reader.execute("SELECT value FROM profile WHERE key=?", ("密碼",)).fetchone()[0] == self.payload
+                if reader.execute("SELECT value FROM profile WHERE key=?", ("密碼",)).fetchone() != (self.payload,):
+                    raise AssertionError("Independent WAL reader did not see the committed payload")
             finally:
                 reader.close()
             db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -784,7 +785,8 @@ class Suite:
                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             outcome = self.cli(self.close_args(), expected=False)
-            assert outcome["exit_code"] != 124, "Busy close did not complete"
+            if outcome["exit_code"] == 124:
+                raise AssertionError("Busy close did not complete")
             if not os.path.ismount(self.mountpoint):
                 raise AssertionError("Busy unmount detached live application storage")
             self.verify()

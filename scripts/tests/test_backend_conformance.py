@@ -32,6 +32,24 @@ class HarnessTests(unittest.TestCase):
         with mock.patch.object(harness.os, "geteuid", return_value=1000):
             return harness.parse_args(["--binary", str(self.binary), "--backend", "gocryptfs", "--root", str(self.root), *extras])
 
+    def test_busy_timeout_cannot_pass_even_with_a_live_mount(self):
+        suite = harness.Suite(self.options())
+        with mock.patch.object(suite, "cli", return_value={"exit_code": 124}), \
+             mock.patch.object(harness.os.path, "ismount", return_value=True), \
+             mock.patch.object(suite, "verify") as verify:
+            with self.assertRaisesRegex(AssertionError, "Busy close did not complete"):
+                suite.busy()
+            verify.assert_not_called()
+
+    def test_independent_reader_must_see_committed_payload(self):
+        suite = harness.Suite(self.options())
+        reader = mock.Mock()
+        reader.execute.return_value.fetchone.return_value = (b"different",)
+        connect = harness.sqlite3.connect
+        with mock.patch.object(harness.sqlite3, "connect", side_effect=[connect(self.root / "wal.sqlite"), reader]):
+            with self.assertRaisesRegex(AssertionError, "Independent WAL reader"):
+                suite.write_sqlite_workload()
+
     def test_root_firefox_requires_a_login_identity_and_native_backend(self):
         args = ["--binary", str(self.binary), "--firefox", str(self.binary), "--backend", "luks"]
         account = mock.Mock(pw_uid=1300, pw_gid=1400)
