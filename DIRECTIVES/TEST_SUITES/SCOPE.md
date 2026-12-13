@@ -7,8 +7,12 @@ The operator can repeat the suite against the same package files any number of t
 
 This decision controls implementation. It supersedes the combined build and
 test procedure, including P06 and older examples in the platform guides.
-The current console still has the [combined workflow](ROUND.md). The new
-commands below are the required interface. Implementation and acceptance are open.
+The [deterministic execution rules](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution)
+apply from input validation through recovery, reporting and exit. All three
+commands must run unattended. Forbid LLM and agent involvement at every step.
+
+The current console still has the [combined workflow](ROUND.md). The following
+interfaces are required. Implementation and acceptance are open.
 
 | Tool | Operator supplies | Tool does | Output |
 | --- | --- | --- | --- |
@@ -76,6 +80,20 @@ that the expected machine and kernel returned.
 The administrator supplies the coordinator, SSH access to the eleven assigned
 hosts and accounts with passwordless sudo. Use the assigned physical Mac for
 macOS product tests. Never substitute a VM or another host.
+
+Use a short, read-only readiness check inside QA. Do not run a general
+development environment audit. Check each requirement where it applies.
+
+| Scope | Check | If unavailable |
+| --- | --- | --- |
+| Host | SSH identity, noninteractive sudo, worker runtime, clock, lock and working space | Record the reason for every affected case on that host. Continue other hosts. |
+| Package | File identity, native compatibility, runtime dependencies, installation rights and safe restoration | Block affected work before changing the installation. |
+| Selected case | Required device, filesystem driver, permission, helper, display or test probe | Block only dependent cases. Continue independent cases. |
+
+For example, missing Git or Cargo cannot prevent a vault test. Missing X11
+access can block an X11 desktop test while an independent CLI test runs.
+A C compiler is relevant only if a selected test must compile its observer.
+A failed product assertion after verified prerequisites remains a failure.
 
 1. Verify the host identity, OS, architecture, account and permissions.
 2. Check only the configuration, tools, libraries, plugins, drivers, kernel
