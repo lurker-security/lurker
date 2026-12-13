@@ -1,16 +1,19 @@
 # Lurker test suites
 
-Start with the [Test Suites scope](SCOPE.md). Verify the prerequisites on
-prepared hosts. Environment provisioning and repair are separate work.
-The runner checks each host directly. It does not read an installer receipt.
+Follow the [independent tools decision](SCOPE.md#independent-tools). QA takes
+[existing packages](BUILD.md#candidate-reuse-across-runs) and checks the prepared
+hosts directly. Setup and Build have separate commands, outputs and reports.
+See the [migration order](IMPLEMENTATION_PLAN.md#migration-order) and
+[acceptance checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse).
+The package-only interface is approved and pending implementation.
 
 Open the [HTML test case inventory](TEST_CASES.html) to search procedures by host, inspect each variant’s checks, and find planned cases and separate campaigns.
 
 Open `OUTPUT_ROOT/full-report/index.html` for the [all-host report](ROUND.md#read-the-all-host-report). The coordinator updates it after collection. Before the first run, use `lurker-test full-report --destination ./preview` and open `preview/index.html`. The same template shows every case in both reports.
 
-To test an existing release, pass its verified package manifest to `lurker-test pilot --candidate-manifest`. Use the same package for ordinary vault use, fault and recovery tests, and later retries. Use fresh fixtures for independent cases. Each run gives new case results and does zero Lurker builds. See the [operator procedure](ROUND.md#test-an-existing-candidate) and [native acceptance plan](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse).
-
-For full build qualification, each of the eleven SSH hosts makes one native package from the selected commit and runs its applicable cases against that installation. The coordinator collects verified host results and publishes one HTML report with summary and detail views.
+**Current console.** The existing [saved-candidate pilot](ROUND.md#test-an-existing-candidate)
+skips release builds but still requires the producing archive and product checkout.
+The current `run` and fresh pilots include Build. The migration removes those dependencies.
 
 This directory specifies the full test runner. The case definitions, expected results and report rules are fixed.
 The runner uses no LLM or AI agent for preflight, execution, analysis or reporting.
@@ -18,7 +21,11 @@ Random test credentials and native encryption randomness are permitted. Compare 
 
 ## Using the specifications
 
-Use [existing SSH jobs](REMOTE.md) for workspace and reviewed native recipes. The [round procedure](ROUND.md) defines the full qualification coordinator interface. Each submitted build targets all eleven hosts. A full passing qualification requires verified installed-product results for every applicable case. The two report views summarize the round and its individual assertions.
+Use the [round procedure](ROUND.md) for dispatch and collection. A full QA
+pass requires verified results for all applicable cases and cleanup on eleven hosts.
+The two report views summarize the round and show individual assertions.
+
+### Current pilots before migration
 
 The basic fresh-build pilot selects B01–B06, S01, and E01 for Arch Linux, Debian, Ubuntu, Fedora,
 openSUSE, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD, and macOS. The case counts below include those build and package checks. For product-only runs, use the same suite names with `--candidate-manifest`. The Mac integration recipes use happy paths only.
@@ -51,12 +58,12 @@ Select `lurker-test pilot --suite policy` on a Linux host for the original eight
 Verify APFS, UFS2, HAMMER2, and ZFS file requests separately. Verify a forced login-user device request on a fresh owned loop.
 This selection gives no physical-device qualification credit.
 
-To build fresh packages and run the combined selection on all eleven hosts, use `lurker-test pilot --host all --suite implemented` with the site, repository, and commit options.
+The existing combined selection uses `lurker-test pilot --host all --suite implemented` with site, repository and commit options.
 The fresh plan has 35 cases per Linux host, 31 on NetBSD, 30 on each other BSD host, and 29 on macOS. These totals include B01–B06.
 The coordinator writes one development round report and eleven host reports for the 360 planned keys.
 See [development runs](ROUND.md#development-runs) for the complete command.
 
-The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.
+Check the [QA catalog](PLAN.md) for completeness before full dispatch.
 Complete filesystem, device, desktop, recovery, and native platform cases remain required for an eleven-host qualification round.
 
 ## Coordinator specifications
