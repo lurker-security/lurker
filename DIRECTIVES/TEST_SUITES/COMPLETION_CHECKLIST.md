@@ -121,6 +121,28 @@ Stock DragonFly pilot `pilot-20261211T020113Z-93f19311` passed fourteen of fifte
 - [x] Complete the normal package cycle on OpenBSD. Stock pilot `pilot-20261211T224021Z-a99c8e89` passed B04, B05, and B06 and published a native TGZ. See the producing results below.
 - [ ] Fix defects in the suite scripts. Report application defects against the tested Lurker revision. Keep a missing prerequisite, a failed product assertion, and invalid evidence distinct in the report.
 
+#### Saved packages for product `f96e815c`
+
+The table identifies the producing records for product `f96e815c8e6d1152e9641531805c342d4eedbac0`. Each record has a verified native package and installed-file manifest. Use the candidate manifest from the producing run for each later selection. Read the full package digest and original evidence in that archive.
+
+| Host | Package | Producing run | B04 build | B05 install | B06 package cycle |
+| --- | --- | --- | --- | --- | --- |
+| Arch Linux | PKG | Full round | PASS | PASS | FAIL |
+| Debian | DEB | `pilot-20261212T174818Z-b7a8d50c` | PASS | PASS | PASS |
+| DragonFly BSD | PKG | Full round | PASS | PASS | PASS |
+| Fedora | RPM | `pilot-20261212T180027Z-3481a470` | PASS | PASS | PASS |
+| FreeBSD | PKG | `pilot-20261212T181041Z-279cfce7` | PASS | PASS | PASS |
+| Gentoo | Portage binary package | Full round | PASS | PASS | PASS |
+| macOS | DMG | `pilot-20261212T202310Z-eb22535c` | PASS | PASS | PASS |
+| NetBSD | TGZ | Full round | PASS | PASS | FAIL |
+| OpenBSD | TGZ | `pilot-20261212T181206Z-ddc09e54` | PASS | PASS | PASS |
+| openSUSE Leap | RPM | `pilot-20261212T175445Z-c369ddf4` | PASS | PASS | PASS |
+| Ubuntu | DEB | `pilot-20261212T175444Z-171e59b9` | PASS | PASS | PASS |
+
+The full round ID is `round-20261212T174045Z-d9a9eab851d6d2c3c96ac3f9f27bc451`. The Arch Linux and NetBSD B06 records failed at `all-live-resources-closed`. Later saved-package tests preserve those two verdicts. Use the all-host report for the installed case results and the [native reuse checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse) for the remaining acceptance work.
+
+#### Earlier package and reuse checks
+
 Stock Ubuntu built one DEB in pilot `pilot-20261211T183922Z-f8fce6fc` with product `1eed894b` and suite `22138b3e`. Suite `e21cd339` used that DEB to pass S03, S04 and L04 in `pilot-20261211T185515Z-e6dd3253`. It passed S03 again in `pilot-20261211T185941Z-c1c0f1dd`. Both later runs used the same package digest, recorded zero build cases, and reproduced their offline reports.
 
 Stock arm64 macOS pilot `pilot-20261211T235344Z-3fd15fdd` used product `ff6bfb9f`, suite `0ef6d6c6`, and the verified DMG from the standing Mac producer. S03 and S04 passed the CLI and helper Apple/APFS storage lifecycles. Window-only S05 blocked at the Accessibility check before launch. The pilot ran zero builds, restored the original package state, and reproduced all seven report files offline. Full desktop acceptance remains open.
