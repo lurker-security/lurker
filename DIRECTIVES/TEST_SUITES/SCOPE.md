@@ -2,14 +2,9 @@
 
 **Start with eleven prepared hosts. Check readiness, then test Lurker.**
 Environment Setup is a separate task. A host may use an existing OS installation
-and independently installed prerequisites. A previous `lurker-env apply`
-receipt is not required by this specification.
-
-**Implementation gap.** The current [handoff](../../tools/lurker-lab/src/lurker_lab/suites/handoff.py)
-and [coordinator](../../tools/lurker-lab/src/lurker_lab/suites/coordinator.py)
-still require an Apply record. Removing that dependency requires a code change.
-Instructions for the current runner in the [round procedure](ROUND.md)
-describe that limitation.
+and independently installed prerequisites. The planner, coordinator and native
+worker do not require an installer record. The [round procedure](ROUND.md)
+starts with the operator's site inventory and selected product revision.
 
 ## Check readiness without changing the host configuration
 

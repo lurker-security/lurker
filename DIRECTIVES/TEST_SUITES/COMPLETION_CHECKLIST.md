@@ -1,23 +1,20 @@
-# Completion checklist for Environment Setup and Test Suites
+# Test Suites completion checklist
 
-**Test Suites work starts at [Goal 2](#goal-2--test-suites).** Follow the
-[Test Suites scope](SCOPE.md). Goal 1, repeat Apply and stock OS acceptance
-belong to Environment Setup. They are outside the test assignment. Where
-the combined checklist calls for setup, check current host readiness instead.
-
-Use the stock Debian result below as the reference for the handoff between the two tools. Setup prepared the host. The test tool built and verified one DEB and restored the initial package state. Later product-only runs used the same DEB. Use the [saved-package procedure](ROUND.md#test-an-existing-candidate) when a target already has a verified native package.
-
-The checklist tracks the two tools and their native acceptance. A checkbox applies to the full item. A result on one host supplies evidence for that host. Reuse evidence when its revision and scope match. Keep run logs and private site files outside Git.
+Follow the [Test Suites scope](SCOPE.md). Start with the eleven assigned hosts.
+Use the [saved-package procedure](ROUND.md#test-an-existing-candidate) when a
+verified package already exists. Do not provision hosts or require installer records.
 
 ## Scope and completion rules
 
-Finish and verify `lurker-env` and `lurker-test` for the eleven [host profiles](../ENVIRONMENT_SETUP/HOSTS.md).
-An operator must be able to prepare the hosts, start one full qualification command and read a result for each selected case on each host.
-Use these rules for both implementation plans. Use the records below as evidence for the revisions and hosts they identify.
+Finish and verify `lurker-test` for the eleven [host profiles](../ENVIRONMENT_SETUP/HOSTS.md).
+The operator starts one qualification command. The scripts report each selected case on each host.
+Use past observations only for the revisions and hosts they identify. Earlier
+records describe the equipment and tools used at that time. They do not set
+prerequisites for a new test. Keep logs and private site files outside Git.
 
 ### Work assignments
 
-1. Assign one development subagent to each build host. Use eleven assignments in parallel where resources permit. Keep a single owner for each host, including its alternate guests. Give shared code, integration, the all-host run and final acceptance to the lead.
+1. Assign one development subagent to each build host. Use eleven assignments in parallel where resources permit. Keep a single owner for each host, including its assigned disposable fixtures. Give shared code, integration, the all-host run and final acceptance to the lead.
 2. Before dispatch, give each agent a private brief. Include its host and permitted resources, code ownership, revision pins, previous evidence, exact tasks, commands, acceptance checks and stopping conditions. Keep briefs, site files, keys, logs and host reports outside Git.
 3. Give each agent one assignment through completion. Have it record progress in its private notes and send one final summary. Escalate early only for a decision, a shared conflict or an unsafe condition that prevents further work. Continue independent work. Check at handoff or after an agreed deadline. Avoid routine polling.
 4. Give each host to one operator at a time. End individual host work before the all-host run. The operator starts the console command. Scripts alone select cases, execute steps, evaluate assertions, collect evidence and render reports. No agent, model or OCR service participates in those operations.
@@ -25,65 +22,26 @@ Use these rules for both implementation plans. Use the records below as evidence
 ### Fixed scope
 
 - Use the [existing selections](PLAN.md), platform procedures, [controls](CONTROL_TESTS.md) and [campaigns](CAMPAIGNS.md). Finish missing required procedures and variants. Preserve site restrictions and visible coverage gaps. Defer OCR and optional physical USB samples. Record proposed additions for later review.
-- Limit changes to environment setup, build, packaging, test automation, reporting and their specifications. Leave Lurker application code alone. Record product defects against the exact candidate. Preserve each original failure and its evidence. Never change an expected result, scope, timeout or cleanup rule to obtain a pass.
+- Limit changes to build, packaging, test automation, reporting and their specifications. Leave Lurker application code alone. Record product defects against the exact candidate. Preserve each original failure and its evidence. Never change an expected result, scope, timeout or cleanup rule to obtain a pass.
 - Fix a demonstrated script defect with a focused check. Record the cause, changed suite revision and affected keys. Use a new result for the correction. Stop a failed case at its specified failure point and perform safe cleanup. Continue independent cases and hosts. Retain the lock when ownership or cleanup is uncertain.
 
 ### Execution order
 
-1. **Verify setup.** Use the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements) and [host administration boundary](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md#host-administration-boundary). Use verified SSH and passwordless sudo. Check the editable clone, prerequisites, repeat Apply with zero configuration changes, preserved edits and Verify. Reuse matching stock evidence. Refresh stale Apply receipts before dispatch. Keep VM operations and disk resizing with the administrator. On low space, report the path and required and available bytes. Stop the affected operation.
-2. **Freeze the inputs.** Record the product and suite commits separately. Fix the inventory, assignments, case keys, recipes, expected values and fixture inputs. Check the complete catalog before full dispatch. A missing required script is unfinished work. An unavailable prerequisite can block an implemented case.
+1. **Freeze the inputs.** Record the product and suite commits separately. Fix the inventory, assignments, case keys, recipes, expected values and fixture inputs. Check the catalog before dispatch.
+2. **Check readiness.** Verify the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements), SSH identity and passwordless sudo. Check the tools, versions, configuration, permissions, drivers, patches and capacity on the assigned host. Report the path and the required and available bytes for low space. Stop dependent work. Leave repairs to the administrator.
 3. **Build once per host.** For a new build qualification, use [one full round](ROUND.md#full-build-qualification). Schedule one B04 release build and one B05 installation per target. Share the verified installation across all applicable product cases. B06 uses the same package. Retain its SHA-256, installed file manifest, producing archive and candidate manifest. Follow the [build rules](BUILD.md#what-needs-a-build) for source checks and test probes.
-4. **Reuse the package.** For an existing release, additional selections, script fixes and repeats, use [the saved candidate](ROUND.md#test-an-existing-candidate). Run zero release builds. A new fixture, reboot or setup receipt does not require a new package. Verify the installation again after a restart. If the package cannot be verified, recover the original archive or record the block. A replacement build starts a distinct candidate. Resume interrupted collection with `collect` and the original round ID.
+4. **Reuse the package.** For an existing release, additional selections, script fixes and repeats, use [the saved candidate](ROUND.md#test-an-existing-candidate). Run zero release builds. A new fixture or reboot does not require a new package. Verify the installation again after a restart. If the package cannot be verified, recover the original archive or record the block. A replacement build starts a distinct candidate. Resume interrupted collection with `collect` and the original round ID.
 5. **Verify repeatability.** Repeat ordinary installed-product cases on the same hardware with the same package, suite, tools, settings and fixture inputs. Use a fresh fixture per independent case. Compare exact keys, verdicts, required observations and cleanup. Explain any differences. Run full storage, injected I/O error and abrupt power loss as separate campaigns on assigned disposable resources. Preserve the other campaign requirements below.
 
 ### Definition of done
 
-- **Host handoff.** Record the host and boot, setup receipt, product and suite commits, package digest, build count, run IDs, results by key, first unexpected observation, cleanup, retained resources, evidence paths and any remaining action. Report a blocker with its cause and owner. A blocked handoff leaves the affected acceptance item open.
-- **Tool acceptance.** Complete both plans and the [final verification steps](#complete-qualification-and-verify-repeatability). Check T01–T19, the full eleven-host console run, saved-package repeats and applicable campaigns. Reconcile all planned keys with the machine-readable results and the summary and detail pages. Verify the empty and populated [all-host report](REPORT.md#all-host-report), including unrun cases. Render the same frozen evidence offline and compare the report bytes. Keep unresolved script errors, missing evidence and unverified requirements open.
+- **Host handoff.** Record the host and boot, preflight observations, product and suite commits, package digest, build count, run IDs, results by key, first unexpected observation, cleanup, retained resources, evidence paths and any remaining action. Report a blocker with its cause and owner. A blocked handoff leaves the affected acceptance item open.
+- **Tool acceptance.** Complete the [test implementation plan](IMPLEMENTATION_PLAN.md) and the [final verification steps](#complete-qualification-and-verify-repeatability). Check T01–T19, the full eleven-host console run, saved-package repeats and applicable campaigns. Reconcile all planned keys with the machine-readable results and the summary and detail pages. Verify the empty and populated [all-host report](REPORT.md#all-host-report), including unrun cases. Render the same frozen evidence offline and compare the report bytes. Keep unresolved script errors, missing evidence and unverified requirements open.
 - **Product verdict.** Apply the [report contract](REPORT.md#classify-each-planned-key). A correct report of a product failure can satisfy the tool check. A passing qualification requires all mandatory cases and cleanup to pass. Stop when the agreed checks are complete or the remaining work has documented external blockers. Avoid repeated runs to obtain a pass.
 
-## Goal 1 — Environment Setup
+## Test Suites acceptance
 
-The independent `lurker-env` tool has eleven host profiles and the commands `inspect`, `apply`, and `verify`. Earlier Debian tests preserved a developer edit, repeated setup with zero changes, and restored a missing package. Use the [setup implementation plan](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md) and [host and packaging specifications](../ENVIRONMENT_SETUP/README.md) to close the following items.
-
-### Host work
-
-| Host | Work and acceptance |
-| --- | --- |
-| Debian | Stock setup, repeat, repair, SSH recovery, and DEB installation passed. Verify `20261210T065038Z-2ec923fa` lists missing matching headers, UFS, HAMMER2, ZFS, GnuPG post-quantum support, and CMS ML-KEM-768 and ML-KEM-1024. These capabilities affect the cases that use them. |
-| Ubuntu | The stock DEB cycle passed. Setup `20261210T064758Z-28778bcd` lists missing HAMMER2 and GnuPG post-quantum support. Verify the remaining tests that use these capabilities. |
-| Arch Linux | The stock package cycle passed. Setup `20261210T064758Z-d6e586c9` verified matching kernel headers. It lists missing HAMMER2, ZFS, and GnuPG post-quantum support. |
-| Fedora | The stock RPM cycle passed. Setup `20261210T070954Z-c011e043` lists missing matching kernel headers, UFS, HAMMER2, ZFS, and GnuPG post-quantum support. |
-| openSUSE | The stock Leap RPM cycle passed. Setup `20261210T063807Z-dfd2961c` lists missing UFS, HAMMER2, ZFS, GnuPG post-quantum support, and CMS ML-KEM-768 and ML-KEM-1024. |
-| Gentoo | The stock Portage package cycle passed. Stock UFS write support is unavailable. The standing host has writable UFS and passed D06 after the lab administrator supplied a separate scratch disk. |
-| FreeBSD | Stock setup `20261210T063806Z-7f6d0fbb` passed. The native package built and installed after the lab administrator supplied more root filesystem space. Earlier attempts correctly stopped at the capacity check. |
-| NetBSD | Stock bootstrap and repeat setup passed. The native package installed and the standing CryFS R02 case used native FUSE. The complete platform evidence remains open. |
-| OpenBSD | Stock setup passed. The normal console built the release, installed the TGZ, and restored package absence. Its two source-check failures remain separate. See [Build, install, and restore](#build-install-and-restore). |
-| DragonFly BSD | The stock native package cycle passed. Setup `20261210T070449Z-1172aacc` lists missing CMS ML-KEM-768 and ML-KEM-1024. The standing native build still needs the required runtime license for `fusefs-libs`. |
-| arm64 macOS | The standing DMG cycle passed. A clean arm64 guest completed setup and verification with Xcode tools, Homebrew, and the signed FUSE packages. Desktop approvals and native FUSE runtime cases remain open. See [stock setup acceptance](../ENVIRONMENT_SETUP/ACCEPTANCE.md#arm64-macos-first-apply). |
-
-### Acceptance for another operator's hosts
-
-- [x] Install the tool outside the product checkout. Use an external site file, different SSH aliases, login accounts, tool paths, and remote roots. Transfer a local product commit that is absent from the Git server. Verify the commit and tree on the host.
-- [x] Record the stock image, first setup, repeat setup, and verification result for all eleven hosts. The [stock setup records](../ENVIRONMENT_SETUP/ACCEPTANCE.md#initial-setup) include first installation of Git and Python on stock guests that lacked them. The [checkout controls](../ENVIRONMENT_SETUP/ACCEPTANCE.md#preserve-an-edited-development-checkout) verified zero changes and preserved the developer branch and tracked edit on all eleven hosts. The receipts list separate capability blocks where applicable.
-- [x] Check recovery on a disposable guest. Remove a managed prerequisite. Verify that setup detects and restores it. Interrupt SSH after an installation starts. Resume the original operation and verify that the installer ran once.
-- [x] Verify capacity errors. Stock Debian setup and standing Gentoo B04 reported the affected filesystem, required space, and available space. Both stopped the affected operation. The lab administrator supplied scratch storage outside the tools. See the [capacity results](../ENVIRONMENT_SETUP/ACCEPTANCE.md#capacity).
-- [x] Verify the [host administration boundary](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md#host-administration-boundary). Run setup and a test pilot as an ordinary user on a coordinator with the [listed requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements). Use SSH and passwordless sudo for target access. Keep any VM creation or disk resizing by a lab agent separate from the public commands.
-- [x] Verify that each package pilot uses the original setup record. Check the host, boot, profile, tool versions, product commit, changes, and capabilities. The [handoff results](../ENVIRONMENT_SETUP/ACCEPTANCE.md#setup-and-package-handoff) link all eleven Apply receipts to B04–B06. OpenBSD retains its B04 failure. The arm64 Mac result uses the standing host.
-
-Stock Debian setup `20261210T051056Z-a5a5faaa` used suite `bb8c40c2` from an external installation. It used a different SSH alias and separate remote roots. Setup transferred local commit `2950c8e7` and verified its original tree. The lab closed the SSH connection while the package installer was active. The resumed command used the same operation ID. The native package log recorded one installation of the missing `bc` package. Repeat setup `20261210T052655Z-43579630` made zero changes. It preserved the local branch and the edited file. Verify `20261210T052712Z-c5bf5beb` also made zero changes. The receipts identify unavailable kernel and encryption capabilities. Eleven-host acceptance remains open.
-
-Setup `20261210T053039Z-4e7453f6` used explicit `/bin/git` and `/bin/python3` paths from the external site file. The operator used an ordinary coordinator account and a different target login. Pilot `pilot-20261210T053057Z-dab8deee` used the same setup record and private product commit. The native DEB build, install, B06 package restore, S01, and E01 passed. All eight cases passed in total. The target released its host lock. The developer branch and the edited file remained intact. Offline replay reproduced all seven report files.
-
-The Debian operator used the documented coordinator tools and target SSH access with passwordless sudo. The FreeBSD capacity test stopped when the host had too little space. The lab administrator supplied more space outside the two commands.
-
-The lab then removed only `bc` on the same disposable Debian guest. Setup `20261210T064948Z-a1163966` detected the missing package and restored version `1.07.1-4`. Verify `20261210T065038Z-2ec923fa` made zero changes. The developer branch, edited file, and private commit stayed the same. The recorded optional kernel and encryption prerequisites remain open.
-
-**Completion condition.** An operator with the documented starting system can obtain an editable clone, prepare build and packaging tools, repeat setup safely, and identify each outstanding prerequisite. Each of the eleven profiles has release evidence or an explicit outstanding item.
-
-## Goal 2 — Test Suites
-
-- [ ] Verify an independently prepared host without an Apply receipt. Check
+- [ ] Verify an independently prepared host without installer records. Check
   required versions, patches, configuration and permissions directly. Confirm
   that an absent prerequisite blocks only dependent work and that no test
   attempts to install or repair the prerequisite.

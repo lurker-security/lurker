@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Follow the [Test Suites scope](SCOPE.md). Use [Goal 2](COMPLETION_CHECKLIST.md#goal-2--test-suites) for test coverage and acceptance. Host provisioning and installer acceptance are separate work.
+Follow the [Test Suites scope](SCOPE.md). Use the [completion checklist](COMPLETION_CHECKLIST.md#test-suites-acceptance) for test coverage and acceptance. Host provisioning and installer acceptance are separate work.
 
 Implement `lurker-test` to qualify one product revision on eleven native hosts.
 A round is one execution of a fixed test plan. A receipt records the result of one case on one host.
@@ -139,7 +139,7 @@ Test the V02 guard with synthetic topology records. The guard test requires no s
 18. Run B06 after the worker closes its live test resources. Restore the initial package state.
 19. Publish the host manifest by atomic rename. Collect the verified bundle. Release the lock after verified cleanup.
 
-Use the six [native OS adapters](ADAPTERS.md) to inspect resources. Use the eleven setup profiles to select native packages.
+Use the six [native OS adapters](ADAPTERS.md) to inspect resources. Select the native package format from the assigned host profile.
 Apply the deadlines in the [case plan](PLAN.md). If a storage operation times out, record the timeout and retain its lock.
 If ownership is uncertain, preserve the worker and its fixture. Continue work on independent hosts.
 After an SSH interruption, read the saved launch token and worker state. Collect a terminal receipt without repeating the case.
@@ -173,7 +173,7 @@ For [OpenBSD RAID1C on FFSv2](ROUND.md#openbsd-raid1c-reboot-in-a-round), preser
 
 For OpenBSD CryFS, verify that the plaintext mount and the root-owned CryFS session are gone. Attach the original backing image to its vnode. Check the original FFSv2 identity before mounting it. Match the ciphertext directory and verify the five file hashes after reopen.
 
-For DragonFly LUKS1 on UFS1, load the stock device mapper on the confirmed new boot. Check the original image and LUKS1 parameters. Verify release of both old mappings, their vnodes, and the original mount before reopen.
+For DragonFly LUKS1 on UFS1, verify the stock device mapper on the confirmed new boot. Check the original image and LUKS1 parameters. Verify release of both old mappings, their vnodes, and the original mount before reopen.
 
 For [BSD VeraCrypt file reboot cases](ROUND.md#bsd-veracrypt-file-reboot), keep the original image and empty mountpoint directory across the reboot. Compare the native mount, provider, and session observations with those from before vault creation. Use the confirmed new boot for the native mount observation. Reopen the same image and match its filesystem identity and original header digests. Use UFS2 on FreeBSD, FFSv2 on OpenBSD, and HAMMER2 on DragonFly BSD.
 
@@ -185,7 +185,7 @@ Verify a normal reboot and an interruption of the coordinator after the reboot r
 
 | Existing component | Implementation task |
 | --- | --- |
-| `scripts/remote-test.py` and its worker | Reuse tested process observation and digest checks. Replace archive deployment and per-account locks with the common setup code. |
+| `scripts/remote-test.py` and its worker | Reuse tested process observation and digest checks. Replace archive deployment and per-account locks with the shared SSH transport and host lock. |
 | `scripts/build-unix.py` and `scripts/stage-unix.py` | Invoke the selected revision's native builders. Verify source, engine manifests, and staged artifacts. |
 | `scripts/build-linux-package.py`, `scripts/build-bsd-package.py`, and `scripts/build-macos-dmg.py` | Select the wrapper for that target. Verify the package digest and the installed payload for B05. |
 | `scripts/test-file-encryption-cli.py` | Map each observation to its E-series case. Add the missing recipient, output preservation, and damaged input assertions. |
@@ -217,13 +217,13 @@ Package the specified report template with the tool. Keep report contracts and c
 | 1 | Implement the shared inventory, planner, launch token, and collection state. | Pass T01–T07 with a fixed clock and a test SSH service. A repeated collection produces one terminal receipt. |
 | 2 | Run the Debian pilot on an independently prepared host without an Apply receipt. | Build and install a full DEB. Pass S01 and E01 with its installed CLI. Restore the initial package state. |
 | 3 | Repeat the pilot on FreeBSD and arm64 macOS. | Verify the installed FreeBSD package and the copied Mac application. Record missing approvals or display access separately. |
-| 4 | Add the other eight host profiles from the setup plan. | Produce one native package and installed smoke result per host. Repeat with different SSH aliases and checkout paths. |
+| 4 | Test the other eight host profiles in the site inventory. | Produce one native package and installed smoke result per host. Repeat with different SSH aliases and checkout paths. |
 | 5 | Implement candidate reuse and add file, filesystem, device, desktop, regression, and native cases in small groups. | Pass the [reuse acceptance checks](#native-acceptance-for-reuse). Run the groups against the same candidate on each target. Compare catalog coverage with the applicable specifications. |
 | 6 | Complete the [coordinator acceptance tests](CONTROL_TESTS.md). | Pass T01–T19. Verify detection of corrupt evidence, timeout retention, report counts, offline replay, and operation without a model. |
 | 7 | Run the complete suite on the project build hosts. | Publish the eleven-host snapshot, both HTML views, and the verdict for the exact product and suite commits. |
 
 Run tool tests on an assigned build host. Keep the workstation as the SSH coordinator.
-Use the private site file from the setup plan. Start each pilot with disposable fixtures.
+Use the private [site inventory](../ENVIRONMENT_SETUP/INVENTORY.md). Start each pilot with disposable fixtures.
 For device cases, verify the serial number, geometry, mount state, and assignment before use.
 Allow a reboot only on an assigned disposable guest. Never reboot the shared Mac.
 Verify that a missing driver blocks only dependent work and that the suite leaves prerequisites unchanged.

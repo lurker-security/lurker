@@ -2,7 +2,7 @@
 
 Start with the [Test Suites scope](SCOPE.md). Verify the prerequisites on
 prepared hosts. Environment provisioning and repair are separate work.
-The scope records the current runner's dependency on an Apply receipt.
+The runner checks each host directly. It does not read an installer receipt.
 
 Open the [HTML test case inventory](TEST_CASES.html) to search procedures by host, inspect each variant’s checks, and find planned cases and separate campaigns.
 
@@ -13,7 +13,7 @@ To test an existing release, pass its verified package manifest to `lurker-test 
 For full build qualification, each of the eleven SSH hosts makes one native package from the selected commit and runs its applicable cases against that installation. The coordinator collects verified host results and publishes one HTML report with summary and detail views.
 
 This directory specifies the full test runner. The case definitions, expected results and report rules are fixed.
-The runner uses no LLM or AI agent for setup, execution, analysis or reporting.
+The runner uses no LLM or AI agent for preflight, execution, analysis or reporting.
 Random test credentials and native encryption randomness are permitted. Compare operations, identities and restored bytes.
 
 ## Using the specifications
@@ -64,11 +64,11 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | Specification | Use |
 | --- | --- |
 | [Implementation plan](IMPLEMENTATION_PLAN.md) | Build the qualification tool and verify it on the eleven hosts. |
-| [Completion checklist](COMPLETION_CHECKLIST.md) | Track the remaining setup, packaging, test, and acceptance work for both tools. |
+| [Completion checklist](COMPLETION_CHECKLIST.md) | Track test coverage, package reuse and acceptance on the eleven hosts. |
 | [Host inventory](../ENVIRONMENT_SETUP/INVENTORY.md) | Configure SSH aliases, remote paths, tool locations, fixtures and assigned devices. |
 | [Existing SSH jobs](REMOTE.md) | Run a committed workspace check or a selected native job. |
 | [Round procedure](ROUND.md) | Test a saved package, request a fresh build, or resume collection. |
-| [Test recipes](RECIPES.md) | Define setup locks, commands, comparisons and native package dispatch. |
+| [Test recipes](RECIPES.md) | Define prerequisite checks, commands, comparisons and native package dispatch. |
 | [OS test scripts](ADAPTERS.md) | Select the worker adapter and native observers for each OS. |
 | [Case plan](PLAN.md) | Expand case keys, dependencies, scope and deadlines before dispatch. |
 
