@@ -90,7 +90,22 @@ def verified_in_place(value, artifacts, read):
         return False
 
 
-def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff):
+def check_assignment(inventory, assignment):
+    """Reject internally consistent receipts for a different package."""
+    artifacts = inventory["packages"]
+    if "problem" in assignment:
+        if artifacts:
+            raise ValueError("unassigned package in native inventory")
+        return
+    expected = {"name": "assigned-package", "kind": "package",
+                "sha256": assignment["sha256"], "bytes": assignment["bytes"]}
+    if expected not in artifacts or any(
+            item["kind"] not in {"package", "installed"} or item["sha256"] != expected["sha256"]
+            or item["bytes"] != expected["bytes"] for item in artifacts):
+        raise ValueError("native inventory differs from the frozen package assignment")
+
+
+def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff, *, assignment=None):
     """A bundle must already pass whole-tree verification before this function."""
     cutoff_time = timestamp(cutoff)
     rows = [row for row in round_record["plan"] if row["host"] == host]
@@ -100,6 +115,8 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff):
     expected_files = {case_path(row["key"]): row for row in rows}
     try:
         inventory = host_record(bundle.json("host.json"), round_record, host, plan_sha256)
+        if round_record["schema"] == 3:
+            check_assignment(inventory, assignment)
         if any(name.startswith("cases/") and name not in expected_files for name in bundle.files):
             raise ValueError("host published an unplanned case key")
         loaded = {}

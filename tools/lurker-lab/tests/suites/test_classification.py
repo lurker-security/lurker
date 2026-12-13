@@ -37,6 +37,26 @@ class ClassificationTests(unittest.TestCase):
         value = value or self.value
         atomic_json(self.root / case_path(value["key"]), value)
 
+    def test_package_receipt_and_inventory_cannot_substitute_another_package(self):
+        self.plan.update(schema=3, product_commit=None)
+        self.host.update(profile_sha256=None, product_commit=None)
+        assigned = dict(name="assigned-package", kind="package", bytes=42, sha256="b" * 64)
+        self.host["packages"] = [assigned]
+        atomic_json(self.root / "host.json", self.host)
+        self.value["artifact_sha256"] = assigned["sha256"]
+        self.recipes[self.row["recipe_sha256"]]["artifact_kind"] = "package"
+        self.write()
+        bundle = publish_manifest(self.root, self.plan["round"], "debian", "1" * 64)
+
+        def observe(record):
+            return classify_host(self.plan, "1" * 64, "debian", bundle, self.recipes,
+                                 self.plan["deadline"], assignment=record).cases[0]
+
+        self.assertEqual(observe(assigned).status, "PASS")
+        for record in (dict(assigned, sha256="c" * 64), dict(assigned, bytes=43), {"problem": "absent"}):
+            case = observe(record)
+            self.assertEqual((case.status, case.reason), ("ERROR", "RESULT_INTEGRITY_ERROR"))
+
     def test_in_place_proof_requires_verified_bytes_and_no_installer_attempt(self):
         case = "debian/B05/fixture"
         sha = "b" * 64

@@ -8,7 +8,7 @@ from urllib.parse import quote
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from .bundles import VerifiedBundle, load_json, manifest_record, regular_bytes
-from .classification import CaseResult, HostEvidence, case_path
+from .classification import CaseResult, HostEvidence, case_path, check_assignment
 from .publication import revisions
 from .receipts import host_record
 from .report_data import REASONS, presentation_record
@@ -58,7 +58,7 @@ def case_logs(root, host, bundle, receipt):
     return links
 
 
-def published_host(root, plan, plan_hash, source, rows, *, private_logs=False):
+def published_host(root, plan, plan_hash, source, rows, *, private_logs=False, assignment=None):
     """Cross-check published facts against the specific manifest and receipts they cite."""
     host = source["host"]
     cases = tuple(CaseResult(**row) for row in rows)
@@ -76,6 +76,8 @@ def published_host(root, plan, plan_hash, source, rows, *, private_logs=False):
     inventory = None
     if any(c.reason not in ("integrity", "RESULT_INTEGRITY_ERROR") for c in cases):
         inventory = host_record(bundle.json("host.json"), plan, host, plan_hash)
+        if plan["schema"] == 3:
+            check_assignment(inventory, assignment)
     details = {}
     for case in cases:
         if case.status in ("MISSING", "INVALID") or case.reason in ("RESULT_ABSENT", "RESULT_INTEGRITY_ERROR"):
@@ -111,11 +113,18 @@ def read_revision(root, plan, plan_hash, revision, *, private_logs=False):
         raise ValueError("snapshot revision differs from its directory")
     published = regular_bytes(root, prefix + "results.json")
     evidence, details, host_reports = [], {}, {}
+    assignments = {}
+    if plan["schema"] == 3:
+        data = regular_bytes(root, "packages.json")
+        if sha256(data).hexdigest() != plan["packages_sha256"]:
+            raise ValueError("QA package inventory differs from the round plan")
+        assignments = load_json(data)
     for source in snapshot["inputs"]:
         host = source["host"]
         data = regular_bytes(root, prefix + f"hosts/{host}/results.json")
         host_reports[host] = data
-        item, observations = published_host(root, plan, plan_hash, source, load_json(data)["cases"], private_logs=private_logs)
+        item, observations = published_host(root, plan, plan_hash, source, load_json(data)["cases"],
+                                            private_logs=private_logs, assignment=assignments.get(host))
         evidence.append(item)
         details.update(observations)
     result = results_record(plan, plan_hash, snapshot, evidence)

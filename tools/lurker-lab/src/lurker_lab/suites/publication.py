@@ -29,7 +29,9 @@ def evidence_for(root, frozen, snapshot):
             bundle = verify_bundle(Path(root) / "hosts" / host / item["manifest_sha256"],
                                    plan["round"], host, plan_sha, item["manifest_sha256"])
             bundles[host] = bundle
-            evidence.append(classify_host(plan, plan_sha, host, bundle, frozen["catalog"]["recipes"], snapshot["cutoff"]))
+            assignment = load_json(frozen["files"]["packages.json"])[host] if plan["schema"] == 3 else None
+            evidence.append(classify_host(plan, plan_sha, host, bundle, frozen["catalog"]["recipes"],
+                                          snapshot["cutoff"], assignment=assignment))
         elif item["transfer"] == "pending":
             evidence.append(pending_cases(plan, host))
         elif item["transfer"] == "error":
