@@ -98,3 +98,20 @@ class NativeExecutionOrderTests(unittest.TestCase):
                     if host == "macos":
                         variants = [row["key"].split("/")[-1] for row in ordered if row["id"] == "M04"]
                         self.assertEqual(variants, ["same-parent", "negative-policy-blocked"])
+
+    def test_historical_combined_selections_remain_schedulable(self):
+        from lurker_lab.common.inventory import HOST_IDS
+        from lurker_lab.suites.development_catalog import DEVELOPMENT_SUITES, development_catalog
+        from lurker_lab.suites.operations import supported_operations
+        from lurker_lab.suites.qualification_candidates import SELECTION_HOSTS
+
+        registered = {host: supported_operations(host) for host in HOST_IDS}
+        for suite in DEVELOPMENT_SUITES:
+            hosts = sorted(SELECTION_HOSTS.get(suite, HOST_IDS))
+            catalog, plan = development_catalog(hosts, "1" * 64, registered, suite=suite)
+            for host in hosts:
+                with self.subTest(suite=suite, host=host):
+                    native = [row for row in plan if row["host"] == host]
+                    ordered = execution_order(native, catalog["recipes"])
+                    self.assertEqual(ordered, execution_order(reversed(native), catalog["recipes"]))
+                    self.assertCountEqual([row["key"] for row in ordered], [row["key"] for row in native])

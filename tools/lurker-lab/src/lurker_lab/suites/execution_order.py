@@ -36,7 +36,7 @@ def _execution_phase(row, recipe):
     return PHASES["exercise"]
 
 
-def with_file_prerequisite(row):
+def with_file_prerequisite(row, *, legacy_keys=None):
     """Resolve paired storage dependencies before selection and execution."""
     if row.get("id") not in {"V01", "V02", "F02", "Y02"}:
         return row
@@ -48,6 +48,10 @@ def with_file_prerequisite(row):
     if parts[0] == "macos":
         parts[6] = "login-user"
     file_key = "/".join(parts)
+    # Historical combined pilots sometimes selected only the device.
+    # Never infer a case outside such a frozen selection.
+    if legacy_keys is not None and file_key not in legacy_keys:
+        return row
     if file_key in row["requires"]:
         return row
     return row | {"requires": [*row["requires"], file_key]}
@@ -61,11 +65,14 @@ def execution_order(rows, recipes):
         key = row["key"]
         if key in cases:
             raise ValueError("duplicate native case key: " + key)
-        cases[key] = with_file_prerequisite(row)
+        cases[key] = row
         phases[key] = _execution_phase(row, recipes[row["recipe_sha256"]])
     remaining = {}
     dependents = defaultdict(list)
-    for key, row in cases.items():
+    legacy_keys = cases.keys() if PHASES["build"] in phases.values() else None
+    for key, original in cases.items():
+        row = with_file_prerequisite(original, legacy_keys=legacy_keys)
+        cases[key] = row
         remaining[key] = len(row["requires"])
         for required in row["requires"]:
             if required not in phases or phases[required] > phases[key]:
