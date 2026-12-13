@@ -27,6 +27,24 @@ The former combined `run` command is retired. Use the
 [Build command](../ENVIRONMENT_SETUP/BUILD_IMPLEMENTATION_PLAN.md#outcome)
 to produce a new package. QA does not run B01–B04, R05 or Y03.
 
+## Compare three complete rounds
+
+Run the same `all` command three times. Keep the same hosts, packages, test
+code and fixtures. Keep each round directory with all its report revisions.
+Use the three distinct directory paths in time order.
+
+```sh
+lurker-test compare OUTPUT_ROOT/rounds/ID_1 OUTPUT_ROOT/rounds/ID_2 OUTPUT_ROOT/rounds/ID_3 > comparison.json
+```
+
+The command replays the reports offline. It compares each later round with
+the first. Read `incomparable` for changed or unverified inputs. Read
+`differences` for changes in cleanup, outcomes and the first assertion that
+differs. The comparison keeps each round verdict. Exit 1 means a round
+failed. Exit 2 means the comparison found a difference, an incomplete round
+or inputs that it could not compare. Exit 0 requires three matching PASS
+rounds. A repeated failure remains a failure.
+
 ## Read the all-host report
 
 After collection, open `OUTPUT_ROOT/full-report/index.html`. The coordinator prints the path as `full_report`. The page includes each registered case, even if the run selected only one host. See the [count and selection rules](REPORT.md#all-host-report).
