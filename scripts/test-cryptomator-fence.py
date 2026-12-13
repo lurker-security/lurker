@@ -23,6 +23,11 @@ import tempfile
 import time
 
 
+def require(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
 def load(name, filename):
     spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(filename))
     module = importlib.util.module_from_spec(spec)
@@ -68,10 +73,10 @@ def backend_child(backend, control, arguments):
 
 
 def run(args):
-    assert platform.system() == "Darwin" and os.geteuid() == args.expected_uid != 0
-    assert len(args.commit) == 40 and all(c in "0123456789abcdef" for c in args.commit)
+    require(platform.system() == "Darwin" and os.geteuid() == args.expected_uid != 0, "Use the assigned macOS login user")
+    require(len(args.commit) == 40 and all(c in "0123456789abcdef" for c in args.commit), "Invalid package revision")
     binary, backend = args.binary.resolve(strict=True), args.backend.resolve(strict=True)
-    assert hashlib.sha256(binary.read_bytes()).hexdigest() == args.binary_sha256
+    require(hashlib.sha256(binary.read_bytes()).hexdigest() == args.binary_sha256, "Installed CLI digest changed")
     root = Path(tempfile.mkdtemp(prefix="lurker-cryptomator-fence-", dir="/private/tmp"))
     root.chmod(0o700)
     result = {"status": "failed", "source_commit": args.commit, "fixture": str(root),
@@ -97,10 +102,10 @@ def run(args):
         sequence += 1
         outcome = base.terminal([str(binary), "--color=never", *map(str, arguments)],
                                 password, 90, root / f"cli-{sequence}.log")
-        assert not outcome["timed_out"] and (outcome["exit_code"] == 0) == expected, str(outcome)
+        require(not outcome["timed_out"] and (outcome["exit_code"] == 0) == expected, str(outcome))
 
     def denied(path):
-        assert path.stat().st_mode & 0o7777 == 0
+        require(path.stat().st_mode & 0o7777 == 0, "Plaintext directory permissions changed")
         try:
             (path / "forbidden plaintext").write_bytes(b"owned test")
         except PermissionError:
@@ -112,15 +117,16 @@ def run(args):
     try:
         cli(["create", "--type", "cryptomator", source])
         cli(["mount", "--type", "cryptomator", source, point])
-        assert os.path.ismount(point)
+        require(os.path.ismount(point), "FSKit mount is absent")
         phase = "committed-workload"
         payload = secrets.token_bytes(8192)
+        result["original_sha256"] = hashlib.sha256(payload).hexdigest()
         with (point / "durable record").open("wb") as stream:
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
         connection = sqlite3.connect(point / "profile.sqlite")
-        assert connection.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+        require(connection.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal", "SQLite WAL mode was not enabled")
         connection.execute("PRAGMA synchronous=FULL")
         connection.execute("PRAGMA wal_autocheckpoint=0")
         connection.execute("CREATE TABLE committed (value BLOB)")
@@ -132,7 +138,7 @@ def run(args):
         phase = "owned-jvm-crash"
         (root / "crash-request").write_text("crash owned child\n")
         wait_for(lambda: (root / "crashed-child.json").exists(), "Owned child crash not confirmed")
-        assert json.loads((root / "crashed-child.json").read_text())["exit"] == -signal.SIGKILL
+        require(json.loads((root / "crashed-child.json").read_text())["exit"] == -signal.SIGKILL, "Owned child did not exit from SIGKILL")
         wait_for(lambda: not os.path.ismount(point), "FSKit did not detach after JVM crash")
         try:
             connection.close()
@@ -147,25 +153,28 @@ def run(args):
         point.mkdir(mode=0o700)
         cli(["unmount", "--type", "cryptomator", source], expected=False)
         denied(moved)
-        assert point.stat().st_mode & 0o7777 == 0o700
+        require(point.stat().st_mode & 0o7777 == 0o700, "Replacement permissions changed")
         point.rmdir()
         moved.rename(point)
         result["checks"].append("replacement-refused-with-both-inodes-unchanged")
         phase = "explicit-crash-recovery"
         cli(["unmount", "--type", "cryptomator", source], expected=False)
-        assert point.stat().st_mode & 0o7777 == original_mode
+        require(point.stat().st_mode & 0o7777 == original_mode, "Original permissions were not restored")
         result["checks"].append("explicit-recovery-restores-original-mode-and-reports-crash")
         (root / "crash-request").unlink()
         phase = "reopen-and-integrity"
         cli(["mount", "--type", "cryptomator", source, point])
-        assert (point / "durable record").read_bytes() == payload
+        require(os.path.ismount(point), "FSKit mount is absent after recovery")
+        committed = (point / "durable record").read_bytes()
+        result["committed_sha256"] = hashlib.sha256(committed).hexdigest()
+        require(committed == payload, "Committed file changed")
         with closing(sqlite3.connect(point / "profile.sqlite")) as recovered:
-            assert recovered.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-            assert recovered.execute("SELECT value FROM committed").fetchone()[0] == payload
+            require(recovered.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "SQLite integrity check failed")
+            require(recovered.execute("SELECT value FROM committed").fetchone()[0] == payload, "Committed SQLite row changed")
         result["checks"].append("committed-file-and-sqlite-wal-recover-with-integrity")
         phase = "normal-close"
         cli(["unmount", "--type", "cryptomator", source])
-        assert not os.path.ismount(point) and point.stat().st_mode & 0o7777 == original_mode
+        require(not os.path.ismount(point) and point.stat().st_mode & 0o7777 == original_mode, "Final close did not restore the original mountpoint")
         result["checks"].append("normal-close-restores-original-mode")
         result["status"] = "passed"
     except Exception as error:
