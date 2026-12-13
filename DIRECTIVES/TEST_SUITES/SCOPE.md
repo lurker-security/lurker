@@ -6,6 +6,16 @@ and independently installed prerequisites. The planner, coordinator and native
 worker do not require an installer record. The [round procedure](ROUND.md)
 starts with the operator's site inventory and selected product revision.
 
+## Host selection for this phase
+
+Require all eleven host entries in `site.toml`, including for a development
+pilot. Full qualification covers all eleven hosts. A pilot can run cases on
+one host from that inventory. If a host is unreachable, continue independent
+work on the other selected hosts.
+
+Defer support for smaller inventories and new filters by host, encryption
+method, filesystem or OS to a later phase.
+
 ## Check readiness without changing the host configuration
 
 The administrator supplies the coordinator, SSH access to the eleven assigned
