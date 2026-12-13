@@ -10,7 +10,8 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.common.inventory import load_site
 from .candidates import publish_candidates
 from .development_catalog import DEVELOPMENT_SUITES
-from .coordinator import collect_round, run_pilot, run_qualification
+from .coordinator import collect_round, run_pilot, run_qualification, start_round
+from .qa_planner import prepare_qa
 from .freebsd_shutdown import resume_shutdown, run_shutdown
 from .freebsd_shutdown_payload import SHUTDOWN_CASES
 from .full_report import publish_full_report
@@ -60,6 +61,9 @@ def main(argv=None, default_repo=None):
     shutdown.add_argument("--cli-sha256")
     shutdown.add_argument("--shutdown-reserve", type=int, help="seconds needed by other shutdown services")
     shutdown.add_argument("--resume", metavar="OPERATION_ID", help="observe an original reboot and finish its readback")
+    packages = commands.add_parser("all", help="run all installed-product cases against supplied packages")
+    packages.add_argument("--config", type=Path, required=True)
+    packages.add_argument("--packages", type=Path, required=True)
     for name in ("pilot", "run"):
         command = commands.add_parser(name)
         command.add_argument("--config", type=Path, required=True)
@@ -103,7 +107,8 @@ def main(argv=None, default_repo=None):
             result = replay_snapshot(directory, args.revision, args.host or "round")
             sys.stdout.write(json_bytes(result).decode())
             return exit_code(result["verdict"])
-        site = load_site(args.config)
+        site = (load_site(args.config, package_qa=True) if args.action in {"all", "collect", "recover"}
+                else load_site(args.config))
         if args.action == "prepare-reader-seeds":
             sys.stdout.write(json_bytes(prepare_reader_seeds(args.bundle, site.fixture_cache)).decode())
             return 0
@@ -119,7 +124,9 @@ def main(argv=None, default_repo=None):
                 result = run_shutdown(site, *inputs, case_id=args.case or 'F06')
             sys.stdout.buffer.write(json_bytes(result))
             return exit_code("INCOMPLETE" if result["status"] == "BLOCKED" else result["status"])
-        if args.action == "run":
+        if args.action == "all":
+            result = start_round(prepare_qa(site, args.packages), site)
+        elif args.action == "run":
             result = run_qualification(site, args.repo, args.commit)
         elif args.action == "pilot":
             suites = args.suite or ["smoke"]

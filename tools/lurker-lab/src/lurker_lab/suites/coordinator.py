@@ -352,7 +352,7 @@ def collect_round(root, site, *, wait):
     with collection_lock(Path(root) / "launch"):
         result = _collect_round(root, site, wait=wait)
         from .candidates import publish_candidates
-        candidate = publish_candidates(root, result["revision"])
+        candidate = None if (Path(root) / "packages.json").exists() else publish_candidates(root, result["revision"])
         if candidate is not None:
             print("qualification_candidates=" + str(candidate), flush=True)
         page = publish_full_report([site.output_root])

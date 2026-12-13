@@ -1,0 +1,38 @@
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.common.records import read_json
+from lurker_lab.suites.cli import main
+from lurker_lab.suites.publication import replay_snapshot
+from test_planner import tool_identity
+
+
+class PackageCommandTests(unittest.TestCase):
+    def test_all_offline_hosts_still_publish_every_case_and_replay(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            packages = root / "packages"
+            packages.mkdir()
+            config = root / "site.toml"
+            example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+            config.write_text("".join(line for line in example.read_text().splitlines(True)
+                                      if not line.startswith(("source_root", "build_jobs"))))
+            offline = {}, {name: "offline" for name in HOST_IDS}
+            with (patch("lurker_lab.suites.qa_planner.tools_identity", return_value=tool_identity()),
+                  patch("lurker_lab.suites.coordinator.inspect_hosts", return_value=offline),
+                  patch("lurker_lab.suites.candidates.publish_candidates", side_effect=AssertionError("no builds")),
+                  patch("subprocess.Popen", side_effect=AssertionError("unexpected process")),
+                  redirect_stdout(StringIO())):
+                self.assertEqual(main(["all", "--config", str(config), "--packages", str(packages)]), 2)
+            archive, = (root / "results/rounds").iterdir()
+            result = read_json(archive / "reports/1/results.json")
+            self.assertEqual(result, replay_snapshot(archive, 1))
+            self.assertEqual(len(result["cases"]), 1905)
+            self.assertEqual(len(result["hosts"]), 11)
+            self.assertEqual(result["counts"]["PASS"], 0)
+            self.assertTrue((root / "results/full-report/index.html").is_file())
