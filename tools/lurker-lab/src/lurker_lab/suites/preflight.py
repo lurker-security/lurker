@@ -3,10 +3,8 @@
 from dataclasses import replace
 import os
 from pathlib import Path
-import subprocess
 
 from lurker_lab.environment import go_sdk, java_sdk
-from lurker_lab.environment.packages import package_adapter
 from lurker_lab.environment.probes import capability, jdk_tool, resolve_tool, tool_environment, tool_probe
 from lurker_lab.environment.profiles import select_tools
 from lurker_lab.environment.sdk_steps import observe
@@ -21,18 +19,14 @@ PACKAGE_TOOLS = {"apt": "dpkg-deb", "pacman": "makepkg", "dnf": "rpmbuild", "zyp
 
 
 def build_checks(host, profile, identity, environment):
-    """Check the actual packager, version pins and headers used by the release build."""
+    """Check the tools and headers used by the release build."""
     manager = profile["manager"]
     name = PACKAGE_TOOLS[manager]
     path = resolve_tool(name, host, environment)
     records = [capability("build.packager", {"command": name}, {"path": path}, bool(path))]
-    pins = profile.get("package_pins", {})
-    for package, version in sorted(pins.items()):
-        try:
-            actual = package_adapter(manager, identity.sudo, pins).installed(package)
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-            actual = {"error": str(error)}
-        records.append(capability("package." + package, version, actual, actual == version))
+    if identity.system == "NetBSD":
+        records.append(tool_probe("bash", host, environment,
+                                  ["--noprofile", "--norc", "-c", 'echo "$BASH_VERSION"'], minimum=5))
     if identity.system == "Linux":
         config = resolve_tool("pkg-config", host, environment)
         for library in ("fuse", "fuse3", "xkbcommon", "xkbcommon-x11", "wayland-client", "fontconfig"):

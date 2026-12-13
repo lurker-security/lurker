@@ -27,7 +27,7 @@ class PreparedHostTests(unittest.TestCase):
                                          set(tools), set(required), building)
 
     def test_existing_host_needs_no_receipt_package_manager_or_development_clone(self):
-        with patch.object(preflight, "package_adapter", side_effect=AssertionError("no package database needed")):
+        with patch("lurker_lab.environment.packages.package_adapter", side_effect=AssertionError("no package database needed")):
             result = self.observe()
         self.assertTrue(result["ready"])
         self.assertTrue(result["tool_ready"]["python"])
@@ -46,7 +46,7 @@ class PreparedHostTests(unittest.TestCase):
     def test_arch_build_ignores_unrelated_changes_to_installed_packages(self):
         self.host = replace(self.host, id="archlinux")
         self.identity = replace(self.identity, host_id="archlinux", distribution="arch", distribution_release="")
-        with patch.object(preflight, "package_adapter", side_effect=AssertionError("no package pins")), \
+        with patch("lurker_lab.environment.packages.package_adapter", side_effect=AssertionError("no package pins")), \
              patch("lurker_lab.environment.arch_packages.inventory", side_effect=AssertionError("no global lock")):
             result = self.observe(building=True)
         self.assertTrue(result["ready"])
@@ -69,15 +69,27 @@ class PreparedHostTests(unittest.TestCase):
         self.assertTrue(result["ready"])
         self.assertEqual(result["identity"]["release"], "14.3-RELEASE")
 
-    def test_wrong_pinned_version_blocks_build_only(self):
+    def test_netbsd_build_checks_bash_major_instead_of_installer_package(self):
+        bash = self.root / "bash"
+        self.host = replace(self.host, id="netbsd", tools={"bash": str(bash)})
+        self.identity = replace(self.identity, host_id="netbsd", system="NetBSD", arch="amd64")
+        for version, expected in [("4.4", "blocked"), ("", "blocked"), ("5.0", "ready"),
+                                  ("5.3.21", "ready"), ("6.0", "ready")]:
+            with self.subTest(version=version):
+                bash.write_text("#!/bin/sh\necho '" + version + "'\n")
+                bash.chmod(0o700)
+                rows = preflight.build_checks(self.host, load_profile("netbsd"), self.identity, {"PATH": ""})
+                check = next(row for row in rows if row["id"] == "tool.bash")
+                self.assertEqual(check["status"], expected)
+                self.assertEqual(check["observed"]["version"], version)
+
+    def test_openbsd_release_build_does_not_require_installer_openssl(self):
         self.host = replace(self.host, id="openbsd")
-        self.identity = replace(self.identity, system="OpenBSD", host_id="openbsd", release="8.0")
-        with patch.object(preflight, "package_adapter") as packages:
-            packages.return_value.installed.return_value = "wrong-version"
-            result = self.observe(building=True)
-        records = {row["id"]: row for row in result["capabilities"]}
-        self.assertEqual(records["package.openssl"]["observed"], "wrong-version")
-        self.assertEqual(records["build.prerequisites"]["status"], "blocked")
+        self.identity = replace(self.identity, system="OpenBSD", host_id="openbsd", arch="amd64")
+        with patch("lurker_lab.environment.packages.package_adapter", side_effect=AssertionError("no package pins")), \
+             patch.object(preflight, "resolve_tool", return_value=sys.executable):
+            rows = preflight.build_checks(self.host, load_profile("openbsd"), self.identity, {"PATH": ""})
+        self.assertEqual([(row["id"], row["status"]) for row in rows], [("build.packager", "ready")])
 
     def test_go_runtime_notice_is_checked_on_the_current_fedora_compiler(self):
         self.host = replace(self.host, id="fedora", tools={"go": sys.executable})
