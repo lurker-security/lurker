@@ -27,3 +27,46 @@ class ConformanceProofTests(unittest.TestCase):
             self.assertFalse(proof_matches(self.base | {"firefox": profile | change}, recipe, *self.inputs, "4" * 64))
         with self.assertRaises(ValueError):
             conformance_recipe("macos", "firefox")
+
+    def test_worker_uses_frozen_scripts_and_only_the_assigned_privilege(self):
+        from pathlib import Path
+        from types import SimpleNamespace
+        import tempfile
+        from lurker_lab.common.records import sha256_file
+        from lurker_lab.common.source import package_tools
+        from lurker_lab.suites.conformance_worker import campaign_args
+        from test_planner import tool_identity
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive = root / "tools.zip"
+            package_tools(archive, tool_identity())
+            inputs = SimpleNamespace(tools_archive=archive, tools_sha256=sha256_file(archive),
+                                     product={"commit": "a" * 40}, tools={"python": "/usr/bin/python3"})
+            browser = root / "firefox"
+            browser.write_bytes(b"fixture")
+            browser.chmod(0o700)
+            for host, name in (("openbsd", DESCRIPTOR), ("debian", "firefox"), ("freebsd", "firefox")):
+                case = SimpleNamespace(work=root / host, recipe=conformance_recipe(host, name))
+                case.work.mkdir()
+                identity = SimpleNamespace(host_id=host, sudo="/usr/bin/sudo")
+                argv, browser_sha = campaign_args(case, inputs, identity, "/installed/lurker", {"PATH": temp})
+                self.assertEqual(argv[0], "/usr/bin/python3" if host == "debian" else identity.sudo)
+                self.assertIn("--worker-report", argv)
+                self.assertIn("/installed/lurker", argv)
+                self.assertEqual("--descriptor-recovery" in argv, name == DESCRIPTOR)
+                self.assertEqual(browser_sha, None if name == DESCRIPTOR else sha256_file(browser))
+                self.assertTrue((case.work / "test-backends.py").is_file())
+
+    def test_missing_or_reordered_steps_cannot_pass(self):
+        from unittest.mock import Mock
+        from lurker_lab.suites.conformance_worker import check_steps
+
+        case = Mock(recipe=conformance_recipe("openbsd", DESCRIPTOR))
+        steps = [{"name": name, "status": "passed"} for name in case.recipe["parameters"]["steps"]]
+        for rows in (steps[:-1], steps[::-1], steps + steps):
+            with self.assertRaises(ValueError):
+                check_steps(case, {"cases": rows}, {})
+        case.reset_mock()
+        check_steps(case, {"cases": steps}, {})
+        self.assertEqual(case.check.call_count, 10)
