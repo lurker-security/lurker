@@ -1,12 +1,17 @@
 import hashlib
 import io
 import json
+from pathlib import Path
 import stat
+import struct
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import portable_rpm_payload as payload
+from lurker_lab.common.ssh import Identity
+from lurker_lab.suites import portable_rpm as rpm, portable_rpm_payload as payload
 from test_cpio import archive
+from test_rpm_headers import header
 
 
 COMMIT = 'a' * 40
@@ -89,3 +94,82 @@ class PayloadTests(unittest.TestCase):
                 payload.inspect_payload(io.BytesIO(changed))
         with self.assertRaisesRegex(ValueError, 'revision'):
             payload.inspect_payload(io.BytesIO(data), 'b' * 40)
+
+
+def envelope(body):
+    def section(tags):
+        index, store = b'', b''
+        for tag, kind, data in tags:
+            index += struct.pack('>IIII', tag, kind, len(store), 1)
+            store += data
+        return b'\x8e\xad\xe8\x01' + bytes(4) + struct.pack('>II', len(tags), len(store)) + index + store
+
+    def digest(data):
+        return hashlib.sha256(data).hexdigest().encode() + b'\0'
+
+    metadata = section([(5092, 8, digest(body)), (5093, 4, struct.pack('>I', 8))])
+    signatures = section([(273, 6, digest(metadata))])
+    return b'\xed\xab\xee\xdb' + bytes(92) + signatures + bytes(-len(signatures) % 8) + metadata + body
+
+
+@patch.object(payload, 'ASSETS', ASSETS)
+class NativeReaderTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.package = self.root / 'renamed.rpm'
+        self.package.write_bytes(envelope(b'compressed'))
+        body, self.files = fixture()
+        policy = 'false\n' * len(rpm.POLICY_TAGS)
+        policy += '"lurker"\t"0.1.0-1"\t8\n"lurker(x86-64)"\t"0.1.0-1"\t8\n'
+        self.outputs = {'headers': header(self.files).encode(), 'payload': body, 'policy': policy.encode(),
+                        'installed-runtime': b'installed providers\n'}
+        self.commands = []
+        self.select('fedora', 'fedora')
+
+    def select(self, host, distribution):
+        self.identity = Identity(host, 'Linux', 'x86_64', '6.1', distribution, '', 1000, '/home/test', 'host', 'boot', 'sudo')
+        rows = [[name, '', 0] for name in sorted(rpm.DEPENDENCIES[distribution])] + [['glibc', '2.39', 12]]
+        self.outputs['dependencies'] = '\n'.join('\t'.join(map(json.dumps, row)) for row in rows).encode()
+
+    def query(self, scratch, label, argv, **kwargs):
+        self.commands.append(argv)
+        output = scratch / label
+        output.write_bytes(self.outputs[label])
+        return {'exit': 0, 'stderr': {'bytes': 0}, 'stdout': {'path': output}}
+
+    def inspect(self):
+        with (patch.object(rpm, 'native_query', self.query), patch.object(rpm, 'administrator_file'),
+              patch.object(rpm.platform, 'system', return_value='Linux'),
+              patch.object(rpm.platform, 'machine', return_value='x86_64'),
+              patch.object(rpm.platform, 'freedesktop_os_release', return_value={'ID': self.identity.distribution})):
+            return rpm.inspect_package(self.package, self.identity, self.root)
+
+    def test_file_only_inspection_for_each_distribution(self):
+        for host, distribution in [('fedora', 'fedora'), ('opensuse', 'opensuse-leap')]:
+            self.select(host, distribution)
+            self.assertEqual(self.inspect(), {'version': '0.1.0', 'product_commit': COMMIT, 'files': self.files,
+                             'native': {'architecture': 'x86_64', 'distribution': distribution, 'glibc_floor': '2.39'}})
+            self.assertIn('glibc >= 2.39', self.commands[-1])
+            self.assertTrue(all('-qp' in cmd or '--whatprovides' in cmd or cmd[0] == rpm.RPM2CPIO
+                                for cmd in self.commands))
+
+    def test_corrupt_header_payload_and_non_rpm_are_rejected_before_queries(self):
+        data = self.package.read_bytes()
+        for changed in (b'text', data[:120], data[:-12] + b'X' + data[-11:], data + b'!'):
+            self.package.write_bytes(changed)
+            with self.assertRaises(ValueError):
+                self.inspect()
+        self.assertEqual(self.commands, [])
+
+    def test_mismatched_host_policy_runtime_and_header(self):
+        for key, old, new in [('headers', b'x86_64', b'aarch64'), ('headers', b'false', b'true'),
+                              ('dependencies', b'2.39', b'2.29'), ('policy', b'false', b'true'),
+                              ('policy', b'lurker', b'elsewhere')]:
+            with self.subTest(key=key), patch.dict(self.outputs, {key: self.outputs[key].replace(old, new, 1)}):
+                with self.assertRaises(ValueError):
+                    self.inspect()
+        self.select('opensuse', 'fedora')
+        with self.assertRaisesRegex(ValueError, 'worker'):
+            self.inspect()
