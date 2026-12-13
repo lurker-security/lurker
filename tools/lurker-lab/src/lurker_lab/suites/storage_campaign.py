@@ -40,3 +40,10 @@ def campaign_catalog(hosts, campaign):
             rows.append(plan_row(row | {"recipe_sha256": stamp,
                                         "assertions": [step["id"] for step in recipe["assertions"]]}))
     return catalog, sorted(rows, key=lambda row: row["key"])
+
+
+def stage_campaign(inputs, directory, campaign):
+    from .linux_folder_recovery import stage_scripts
+
+    main = {"full-storage": "test-folder-fault.py", "io-error": "test-folder-io-error.py"}[campaign]
+    return stage_scripts(inputs, directory, (main, "test-folder-backends.py", "test-linux-package.py"))

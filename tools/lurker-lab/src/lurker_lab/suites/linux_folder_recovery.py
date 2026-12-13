@@ -35,16 +35,16 @@ def linux_folder_recovery_recipe(host, backend):
                 "worker-loss-recovery", "installed-source-unchanged", "native-inventory-restored", "cleanup-complete")]}
 
 
-def stage_scripts(inputs, directory):
+def stage_scripts(inputs, directory, scripts=SCRIPTS):
     if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
-        raise ValueError("R03 requires the frozen suite archive")
+        raise ValueError("Linux recovery requires the frozen suite archive")
     with ZipFile(inputs.tools_archive) as archive:
-        for name in SCRIPTS:
+        for name in scripts:
             entry = archive.getinfo("lurker_lab/_assets/linux-recovery/" + name)
             if not 0 < entry.file_size <= 256 * 1024:
-                raise ValueError("R03 script exceeds the asset size bound")
+                raise ValueError("Linux recovery script exceeds the asset size bound")
             atomic_bytes(directory / name, archive.read(entry))
-    return directory / SCRIPTS[0]
+    return directory / scripts[0]
 
 
 def recovery_matches(report, backend, uid, release, commit, cli_sha256):
@@ -76,7 +76,7 @@ def linux_folder_recovery_case(case, inputs, identity, state):
     if (identity.system != platform.system() or identity.system != "Linux"
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned["key"] != expected["key"]):
-        raise ValueError("R03 requires its frozen Linux login-user case")
+        raise ValueError("Linux recovery requires its frozen Linux login-user case")
     cli = installed_candidate(case, state)
     cli_sha = state["installed"]["files"][cli.lstrip("/")]["sha256"]
     environment = private_environment(case, inputs)
