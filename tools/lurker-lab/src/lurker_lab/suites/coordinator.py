@@ -22,7 +22,7 @@ from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory, transfer_file
 from lurker_lab.common.ssh import Identity, RemoteCommandError, RemoteError, SSH, inspect_hosts, ssh_options
-from lurker_lab.environment.bootstrap import resolve
+from lurker_lab.common.interpreter import resolve
 from lurker_lab.environment.guest_reboot import same_machine
 from .bundles import load_json
 from .collection import collection_lock, ingest
