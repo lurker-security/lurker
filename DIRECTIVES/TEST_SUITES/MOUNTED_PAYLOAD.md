@@ -35,9 +35,10 @@ Require write access for write and append. Permit a read-only identity only for 
 
 On Linux, match the exact mountinfo row to the held descriptor's `mnt_id` and device.
 Require the descriptor's `ino` field to match the held inode.
-For Btrfs, preserve both devices: stat reports the subvolume device and mountinfo reports the superblock device.
-Use the exact kernel descriptor mount ID to bind these observations. Keep device equality required for other filesystems.
-The Btrfs mountinfo device can also be anonymous. Obtain the backing mapper through the independent native source-chain probe.
+For Btrfs, record the device from stat for the subvolume and the device from mountinfo for the superblock. The mountinfo device can be anonymous. Use the independent native source-chain probe to verify the backing mapper.
+For APFS, stat can report an anonymous volume device while mountinfo reports a block device. Record both device numbers.
+Use the exact kernel descriptor mount ID to bind these observations. Require equal device numbers for other filesystems.
+For HAMMER2, the descriptor and mountinfo can show the same anonymous superblock device. Use the independent native source-chain probe to verify the original mapper or whole loop device.
 Record the mount namespace. Decode each native path escape once.
 Require an unambiguous access flag in both the mount options and superblock options.
 Either read-only flag prevents a write. Do not infer access from the mountpoint mode.
