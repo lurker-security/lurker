@@ -9,7 +9,17 @@ Select the work by its objective. A **release** under test is the exact native p
 | Test an existing release, add cases, or repeat a test | Use the original verified native package. Verify a matching installation in place. If installation is necessary, install the saved bytes once before the first case. Run zero B01–B06 cases and zero Lurker builds. |
 | Produce a new candidate or qualify the native build and installation process | Run B01–B03 for the source checks. Schedule one B04 release build and one B05 packaging and installation case per target in this build run. On macOS, B04 also makes the DMG. B05 verifies the DMG and installs the app. Use the verified installation for all selected product cases. After the cases, run B06 once to test removal and reinstallation with the same package bytes. Give each B-case its own receipt. |
 
-Count B04 separately from other compilation. B01 and B02 can compile product source for tests. A product case can compile a native test probe to observe the host. The probe is a test tool. For a saved-package run, the worker still verifies the Git checkout for pinned scripts and other inputs. It runs zero source-test cases and creates no Lurker executable or native package. A new package installation from the same saved bytes is a package operation. It adds zero release builds.
+Count B04 separately from other compilation. B01 and B02 can compile product source for tests. A product case can compile a native test probe to observe the host. The probe is a test tool.
+
+### Test workspace
+
+The developer who prepares the host can run the tests on that same host.
+Require Git for each new test round, including a repeat with a saved package.
+On each selected host, make one detached checkout of the recorded product commit
+for the whole round. Use it for the verified scripts and other inputs.
+Reuse the checkout across cases and when resuming the same round.
+A saved-package run skips source tests and builds no Lurker executable or package.
+Installing the saved bytes adds zero release builds.
 
 For a normal vault case, create a vault, mount it, write data, close it, reopen it, and verify the data. For a full-storage or worker-crash case, start with a separate disposable fixture. Commit known data, apply the fault to that fixture, and verify the committed data after recovery. Keep the release fixed across these cases. Recover or retire a damaged fixture before reusing its resources. If a fault damages the installation, restore it from the same verified package. Stop affected cases when safe recovery or the installed file check fails.
 
@@ -47,8 +57,10 @@ Do not reserve the full round before an independent case can run.
 Count existing owned Cargo target blocks against the total target estimate.
 Count a hard-linked file once. Do not follow symbolic links. Block the affected build if this count is unavailable.
 Use the selected Cargo cache path and the native installation prefix.
-Set build and source-test `TMPDIR` to a new private `/var/tmp/ll-*` directory.
-Resolve the OS temporary-directory link before allocation. Record the real path.
+Use one short, private `TMPDIR` per host and round, including saved-package runs.
+Resolve `/var/tmp` before allocation. Accept `/var/tmp`, `/tmp` or `/private/var/tmp` as the resolved parent.
+Create `ll-*` there as the test account with mode `0700`. Record its real path.
+If the worker cannot allocate or verify the directory, block the host before checkout.
 Keep this path short. A long round path can exceed the native Unix socket address limit in source tests.
 Record its path, device, inode, and owner in the worker journal and host evidence.
 Measure the temporary directory's actual filesystem before each case.
