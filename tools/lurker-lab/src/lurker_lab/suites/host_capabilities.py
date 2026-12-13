@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 
 from lurker_lab.common.records import read_json, sha256_file
@@ -12,16 +13,37 @@ from lurker_lab.environment.protected_install import trusted_path
 from .component_proof import observe_installation
 
 
+LINUX_FILESYSTEM_HELPERS = (
+    "/usr/local/libexec/lurker-fs", "/usr/local/bin/lurker-fs",
+    "/usr/libexec/lurker-fs", "/usr/bin/lurker-fs",
+)
+
+
+def linux_filesystem_helper():
+    """Follow lurker-core's installed helper search before checking the selected protocol."""
+    for candidate in LINUX_FILESYSTEM_HELPERS:
+        try:
+            path = Path(candidate).resolve(strict=True)
+            mode = path.stat().st_mode
+            if not stat.S_ISREG(mode) or not mode & 0o111:
+                continue
+            trusted_path(path)
+        except (OSError, RuntimeError, ValueError):
+            continue
+        return str(path)
+    raise ValueError("No trusted executable lurker-fs in the installed helper search paths")
+
+
 def filesystem_helper(system, environment):
     if system == "Linux":
         from lurker_lab.environment.linux_filesystem import marker
-        path = "/usr/local/libexec/lurker-fs"
+        path = linux_filesystem_helper()
         name = "host.linux-filesystem"
     else:
         from lurker_lab.environment.freebsd_guardian import marker
         path = "/usr/local/sbin/lklfuse-host-guardian"
         name = "host.freebsd-guardian"
-    trusted_path(path)
+        trusted_path(path)
     result = marker(path, environment)
     ready = result == {"exit": 0, "marker": "lurker-userspace-5"} if system == "Linux" else result is True
     return capability(name, {"protocol": 5}, {"path": path, "sha256": sha256_file(path), "marker": result}, ready)

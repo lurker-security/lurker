@@ -1,3 +1,5 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -19,6 +21,40 @@ class HostCapabilityTests(unittest.TestCase):
         statuses = {row["id"]: row["status"] for row in results}
         self.assertEqual(statuses["host.linux-filesystem"], "blocked")
         self.assertEqual(statuses["kernel.module.fuse"], "ready")
+
+    def test_linux_helper_uses_the_first_trusted_executable_in_product_order(self):
+        self.assertEqual(probes.LINUX_FILESYSTEM_HELPERS, (
+            "/usr/local/libexec/lurker-fs", "/usr/local/bin/lurker-fs",
+            "/usr/libexec/lurker-fs", "/usr/bin/lurker-fs"))
+        root = Path(self.enterContext(TemporaryDirectory())).resolve()
+        paths = [root / str(i) for i in range(4)]
+        self.enterContext(patch.object(probes, "LINUX_FILESYSTEM_HELPERS", paths))
+        for path in paths[1:]:
+            path.write_bytes(b"test helper")
+            path.chmod(0o755)
+        paths[1].chmod(0o644)
+        paths[3].rename(root / "real")
+        paths[3].symlink_to(root / "real")
+        with patch.object(probes, "trusted_path", side_effect=[ValueError("unsafe"), None]) as trust, \
+             patch("lurker_lab.environment.linux_filesystem.marker",
+                   return_value={"exit": 0, "marker": "lurker-userspace-5"}) as marker:
+            result = probes.filesystem_helper("Linux", {})
+        self.assertEqual([call.args[0] for call in trust.call_args_list], [paths[2], root / "real"])
+        marker.assert_called_once_with(str(root / "real"), {})
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(result["observed"]["path"], str(root / "real"))
+
+    def test_wrong_linux_helper_protocol_cannot_fall_through_to_another_executable(self):
+        root = Path(self.enterContext(TemporaryDirectory())).resolve()
+        paths = [root / name for name in ("first", "second")]
+        for path in paths:
+            path.touch(mode=0o755)
+        with patch.object(probes, "LINUX_FILESYSTEM_HELPERS", paths), patch.object(probes, "trusted_path"), \
+             patch("lurker_lab.environment.linux_filesystem.marker",
+                   return_value={"exit": 0, "marker": "lurker-userspace-4"}) as marker:
+            result = probes.filesystem_helper("Linux", {})
+        marker.assert_called_once_with(str(paths[0]), {})
+        self.assertEqual(result["status"], "blocked")
 
     def test_cms_version_and_capabilities_are_both_required(self):
         names = ["file.cms-shared", "file.cms-mlkem-768", "file.cms-mlkem-1024"]
