@@ -1,5 +1,10 @@
 # Completion checklist for Environment Setup and Test Suites
 
+**Test Suites work starts at [Goal 2](#goal-2--test-suites).** Follow the
+[Test Suites scope](SCOPE.md). Goal 1, repeat Apply and stock OS acceptance
+belong to Environment Setup. They are outside the test assignment. Where
+the combined checklist calls for setup, check current host readiness instead.
+
 Use the stock Debian result below as the reference for the handoff between the two tools. Setup prepared the host. The test tool built and verified one DEB and restored the initial package state. Later product-only runs used the same DEB. Use the [saved-package procedure](ROUND.md#test-an-existing-candidate) when a target already has a verified native package.
 
 The checklist tracks the two tools and their native acceptance. A checkbox applies to the full item. A result on one host supplies evidence for that host. Reuse evidence when its revision and scope match. Keep run logs and private site files outside Git.
@@ -77,6 +82,11 @@ The lab then removed only `bc` on the same disposable Debian guest. Setup `20261
 **Completion condition.** An operator with the documented starting system can obtain an editable clone, prepare build and packaging tools, repeat setup safely, and identify each outstanding prerequisite. Each of the eleven profiles has release evidence or an explicit outstanding item.
 
 ## Goal 2 — Test Suites
+
+- [ ] Verify an independently prepared host without an Apply receipt. Check
+  required versions, patches, configuration and permissions directly. Confirm
+  that an absent prerequisite blocks only dependent work and that no test
+  attempts to install or repair the prerequisite.
 
 Development pilots, collection, and offline reports already work. At suite revision `3e861381`, `--suite implemented` selects 352 case keys. The full set of development selections registers 1,889 unique keys. It includes S03, S04, R01, and V08 on all eleven hosts, all 30 required R02 routes, all ten configured-close R04 routes, six Linux R06 routes, the R07 CryFS route on each host, and all 25 required R08 keys. The Mac S07 key reports the shared host policy before desktop launch.
 
