@@ -44,3 +44,29 @@ class EvidenceRecoveryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed"):
             self.receive()
         self.run.assert_called_once()
+
+
+class CollectionErrorTests(unittest.TestCase):
+    def test_unresolved_worker_is_not_a_product_failure_or_ssh_outage(self):
+        from lurker_lab.suites.coordinator import collect_host
+        from lurker_lab.suites.publication import evidence_for
+        from lurker_lab.common.records import atomic_json
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            host = SimpleNamespace(id="debian")
+            plan = dict(schema=3, round="test", hosts=[host.id], plan=[dict(key="debian/S01", host=host.id)],
+                        created="2026-01-01T00:00:00Z")
+            frozen = dict(plan=plan, plan_sha256="a" * 64)
+            for state, cause in ((dict(status="stopped"), "WORKER_STOPPED"),
+                                 (dict(status="terminal", result={"status": "failed"}), "WORKER_ERROR"),
+                                 (dict(status="unavailable", cause="COLLECTION_TIMEOUT"), "COLLECTION_TIMEOUT"),
+                                 (dict(status="uncertain"), "DISPATCH_ERROR")):
+                record = collect_host(root, frozen, host, None, state, wait=True)
+                snapshot = dict(schema=1, round="test", revision=1, cutoff=plan["created"], inputs=[record],
+                                plan_sha256=frozen["plan_sha256"])
+                evidence, _ = evidence_for(root, frozen, snapshot)
+                case, = evidence[0].cases
+                self.assertEqual((case.status, case.reason), ("ERROR", cause))
+            previous = dict(host="debian", transfer="verified", manifest_sha256="b" * 64, reason="ok")
+            atomic_json(root / "collection/debian.json", previous)
+            self.assertEqual(collect_host(root, frozen, host, None, state, wait=True), previous)

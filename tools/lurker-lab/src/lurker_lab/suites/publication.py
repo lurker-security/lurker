@@ -10,7 +10,7 @@ from lurker_lab.common.records import atomic_bytes, json_bytes
 from .baseline import compare_baseline, comparison_profiles
 from lurker_lab.common.source import private_directory
 from .bundles import load_json, regular_bytes, tree_files, verify_bundle
-from .classification import classify_host, preflight_block, unavailable
+from .classification import classify_host, collection_error, preflight_block, unavailable
 from .collection import collection_lock
 from .frozen import verify_archive
 from .rendering import render_views
@@ -30,6 +30,8 @@ def evidence_for(root, frozen, snapshot):
                                    plan["round"], host, plan_sha, item["manifest_sha256"])
             bundles[host] = bundle
             evidence.append(classify_host(plan, plan_sha, host, bundle, frozen["catalog"]["recipes"], snapshot["cutoff"]))
+        elif item["transfer"] == "error":
+            evidence.append(collection_error(plan, host, item["reason"]))
         elif item["transfer"] == "blocked":
             evidence.append(preflight_block(plan, host, item["reason"]))
         else:

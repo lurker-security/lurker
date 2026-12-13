@@ -1,6 +1,6 @@
 """Frozen snapshot identities and one aggregate for both report views."""
 
-from .classification import counts, verdict
+from .classification import COLLECTION_ERRORS, counts, verdict
 from .receipts import choice
 from .schema import QA_STATUSES, STATUSES, digest, fields, integer, schema, sequence, text, timestamp
 
@@ -18,6 +18,11 @@ def snapshot_record(value, round_record, plan_sha256):
         fields(item, "host manifest_sha256 transfer reason")
         text(item["host"])
         text(item["reason"])
+        if round_record.get("schema") == 3 and item["transfer"] == "error":
+            choice(item["reason"], COLLECTION_ERRORS)
+            if item["manifest_sha256"] is not None:
+                raise ValueError("collection error cannot claim verified evidence")
+            return
         if round_record.get("schema") == 3 and item["transfer"] == "blocked":
             if item["manifest_sha256"] is not None or not item["reason"].isprintable():
                 raise ValueError("invalid preflight observation")
@@ -51,6 +56,10 @@ def results_record(round_record, plan_sha256, snapshot, evidence, scope="round")
         if source["transfer"] == "verified":
             if item.manifest_sha256 != source["manifest_sha256"]:
                 raise ValueError("classified evidence differs from the snapshot manifest")
+        elif source["transfer"] == "error":
+            if any(case.status != "ERROR" or case.reason != source["reason"] or case.detail is not None
+                   or case.receipt_sha256 is not None or case.first_step is not None for case in item.cases):
+                raise ValueError("published error differs from the collection record")
         elif source["transfer"] == "blocked":
             if any((case.status, case.reason, case.detail) != ("BLOCKED", "PREFLIGHT_BLOCKED", source["reason"])
                    or case.receipt_sha256 is not None or case.first_step is not None for case in item.cases):

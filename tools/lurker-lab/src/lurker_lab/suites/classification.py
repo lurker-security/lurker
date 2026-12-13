@@ -48,6 +48,17 @@ def unavailable(round_record, host, invalid=False, error=None):
                         for row in round_record["plan"] if row["host"] == host), error=error)
 
 
+COLLECTION_ERRORS = {"WORKER_STOPPED", "WORKER_ERROR", "COLLECTION_TIMEOUT", "SSH_UNREACHABLE",
+                     "RESULT_INTEGRITY_ERROR", "TRANSFER_ERROR", "DISPATCH_ERROR"}
+
+
+def collection_error(round_record, host, reason):
+    if reason not in COLLECTION_ERRORS or round_record["schema"] != 3:
+        raise ValueError("unknown QA collection error")
+    return HostEvidence(host, None, tuple(CaseResult(row["key"], "ERROR", reason)
+                        for row in round_record["plan"] if row["host"] == host))
+
+
 def preflight_block(round_record, host, detail):
     cases = tuple(CaseResult(row["key"], "BLOCKED", "PREFLIGHT_BLOCKED", detail=detail)
                   for row in round_record["plan"] if row["host"] == host)

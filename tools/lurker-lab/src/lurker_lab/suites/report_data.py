@@ -14,7 +14,12 @@ from .snapshots import results_record
 
 
 OUTCOMES = ("PASS", "FAIL", "BLOCKED", "MISSING", "INVALID")
-REASONS = {"PREFLIGHT_BLOCKED": "A required host check prevented launch.",
+REASONS = {"WORKER_STOPPED": "The worker stopped without a terminal receipt. The product outcome is unknown.",
+           "WORKER_ERROR": "The worker reported an automation error. The product outcome is unknown.",
+           "COLLECTION_TIMEOUT": "The collection deadline expired. The product outcome is unknown.",
+           "TRANSFER_ERROR": "Evidence transfer failed. The product outcome is unknown.",
+           "DISPATCH_ERROR": "The coordinator could not verify the worker launch. The product outcome is unknown.",
+           "PREFLIGHT_BLOCKED": "A required host check prevented launch.",
            "RESULT_ABSENT": "The completed worker did not supply a required case receipt.",
            "RESULT_INTEGRITY_ERROR": "The evidence failed validation. The product outcome is unknown.",
            "SSH_UNREACHABLE": "SSH was unavailable. The product outcome is unknown.",

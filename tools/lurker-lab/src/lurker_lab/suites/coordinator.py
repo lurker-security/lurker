@@ -292,6 +292,9 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
         return state
     except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:
         state = {"status": "unavailable", "reason": str(error), "lock_retained": True}
+        if plan.get("schema") == 3:
+            state["cause"] = ("COLLECTION_TIMEOUT" if isinstance(error, TimeoutError) else
+                              "SSH_UNREACHABLE" if isinstance(error, RemoteError) else "DISPATCH_ERROR")
         atomic_json(local / "state.json", state)
         return state
 
@@ -358,8 +361,19 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None, 
         previous = root / "collection" / (host.id + ".json")
         if previous.exists():
             return read_json(previous)
-        if plan["schema"] == 3 and state.get("status") == "blocked":
-            return dict(missing, transfer="blocked", reason=state["reason"])
+        if plan["schema"] == 3:
+            status = state.get("status")
+            if status == "blocked":
+                return dict(missing, transfer="blocked", reason=state["reason"])
+            if status == "terminal":
+                cause = "WORKER_ERROR" if state["result"].get("status") == "failed" else "RESULT_INTEGRITY_ERROR"
+            elif status in WAITING:
+                cause = "COLLECTION_TIMEOUT" if wait else "SSH_UNREACHABLE"
+            elif status == "stopped":
+                cause = "WORKER_STOPPED"
+            else:
+                cause = state.get("cause", "DISPATCH_ERROR")
+            return dict(missing, transfer="error", reason=cause)
         return missing
     result = state["result"]
     if result["round"] != plan["round"] or result["host"] != host.id:
@@ -388,6 +402,12 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None, 
         atomic_json(incoming / "rejected.json", {"schema": 1, "reason": "integrity", "error": str(error), "manifest_sha256": expected_manifest})
         quarantine = private_directory(root / "quarantine" / host.id) / incoming.name
         incoming.rename(quarantine)
+        if plan["schema"] == 3 and isinstance(error, (TimeoutError, RemoteError, subprocess.TimeoutExpired)):
+            previous = root / "collection" / (host.id + ".json")
+            if previous.exists():
+                return read_json(previous)
+            cause = "TRANSFER_ERROR" if isinstance(error, RemoteError) else "COLLECTION_TIMEOUT"
+            return dict(missing, transfer="error", reason=cause)
         return {"host": host.id, "manifest_sha256": expected_manifest, "transfer": "invalid", "reason": "integrity"}
 
 
@@ -405,7 +425,9 @@ def _collect_round(root, site, *, wait, resume_only=False):
             try:
                 identity, problem = contact(host.id, wait=wait)
             except (RemoteError, TimeoutError):
-                return read_json(previous) if previous.exists() else missing
+                if previous.exists():
+                    return read_json(previous)
+                return dict(missing, transfer="error", reason="SSH_UNREACHABLE")
             if problem:
                 if previous.exists():
                     return read_json(previous)
@@ -433,7 +455,16 @@ def _collect_round(root, site, *, wait, resume_only=False):
         jobs = {pool.submit(one, site.hosts[name]): name for name in order}
         for job in as_completed(jobs):
             host = jobs[job]
-            inputs[host] = job.result()
+            try:
+                inputs[host] = job.result()
+            except (OSError, ValueError, RuntimeError, KeyError, TypeError, AttributeError) as error:
+                if not package_round:
+                    raise
+                folder = private_directory(Path(root) / "launch" / host)
+                atomic_json(folder / "collection-error.json", {"error": str(error), "type": type(error).__name__})
+                previous = Path(root) / "collection" / (host + ".json")
+                inputs[host] = read_json(previous) if previous.exists() else {
+                    "host": host, "manifest_sha256": None, "transfer": "error", "reason": "RESULT_INTEGRITY_ERROR"}
             print(host + " collection " + inputs[host]["transfer"], flush=True)
     return publish_snapshot(root, [inputs[name] for name in frozen["plan"]["hosts"]], utc_text(utc_now()))
 
