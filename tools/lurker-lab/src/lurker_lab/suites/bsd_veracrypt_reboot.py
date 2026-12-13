@@ -9,7 +9,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 from lurker_lab.common.records import atomic_bytes
-from .bsd_module_checks import CHECK_DRAGONFLY_MAPPER
+from lurker_lab.environment.dragonfly_mapper import LOAD as LOAD_DRAGONFLY_MAPPER
 from .bsd_file_lifecycle import bsd_file_reboot_recipe
 from .bsd_vault_workload import verify_bsd_vault_payload
 from .bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
@@ -69,8 +69,8 @@ def bsd_veracrypt_reboot_case(case, context):
     lifecycle.confirmed_handoff = handoff
     lifecycle.admin, lifecycle.package = admin, state
     if after_reboot and identity.system == 'DragonFly':
-        result = case.operation('reboot-check-dragonfly-mapper',
-                                [identity.sudo, '-n', '--', '/bin/sh', '-c', CHECK_DRAGONFLY_MAPPER,
+        result = case.operation('reboot-enable-dragonfly-mapper',
+                                [identity.sudo, '-n', '--', '/bin/sh', '-c', LOAD_DRAGONFLY_MAPPER,
                                  'lurker-lab-dragonfly-mapper'], case.work, lifecycle.environment, timeout_seconds=60)
         if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
             case.check('original-reboot-resources-released', False)

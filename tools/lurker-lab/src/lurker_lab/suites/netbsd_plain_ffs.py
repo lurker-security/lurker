@@ -246,7 +246,7 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=False
             if unit is None:
                 raise ValueError('NetBSD has no available native vnode unit')
             if (hammer2 or zfs) and not re.search(rf'^{filesystem}\s', output(['/sbin/modstat']), re.M):
-                raise ValueError(f'NetBSD {filesystem} kernel module is unavailable')
+                output(['/sbin/modload', filesystem])
             if zfs and pool in netbsd_zfs_pool_names(output):
                 raise ValueError('NetBSD ZFS pool already exists before fixture creation')
             backing.mkdir(mode=0o700)

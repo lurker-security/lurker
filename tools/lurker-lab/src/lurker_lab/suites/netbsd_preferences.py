@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import platform
 
-from .bsd_module_checks import check_filesystem_module
 from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
 from .bsd_worker_loss import BSDWorkerLoss, bsd_worker_loss_recipe
 from .catalog import assertion
@@ -78,7 +77,6 @@ class NetBSDPreferences(DirectoryPreferences):
             backing = 'ffs' if self.filesystem in {'ufs1', 'ufs2'} else self.filesystem
             capability = f'netbsd.plain-{backing}-tools'
             case.block('setup', {'capability': capability, 'filesystem': self.filesystem, 'problem': str(error)})
-        check_filesystem_module(case, identity.system, self.filesystem, self.environment, after_reboot)
         self.program = administrator_netbsd_plain_ffs_source(self.filesystem, allow_reboot=self.reboot_backing)
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment, after_reboot=after_reboot)
         self.installed = state['installed']

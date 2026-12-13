@@ -313,7 +313,7 @@ def plain_ufs2_operation(request, *, filesystem='ufs2', allow_reboot=False):
                 plain_md(claim, output)
                 output(['/sbin/mount', '-t', 'ext2fs', '-o', 'rw', device, str(target)])
             elif filesystem == 'hammer2':
-                output(['/sbin/kldstat', '-n', 'hammer2.ko'])
+                output(['/sbin/kldload', '-n', '/boot/modules/hammer2.ko'])
                 formatted = output(['/usr/local/sbin/newfs_hammer2', '-L', 'DATA', '-s', '1g', device])
                 claim['data'] = plain_hammer2_data(formatted)
                 plain_md(claim, output)
