@@ -580,7 +580,7 @@ def execute(request, job, *, resume=None):
     atomic_json(facts / "evidence/build-target-retirement.json", retirement)
     if not retirement["clean"] and not retained:
         retained.append("build-target")
-    temporary_retirement = retire_temporary(temporary, eligible=not retained)
+    temporary_retirement = retire_temporary(temporary, eligible=not retained, confirmed_reboot=len(boot_ids) > 1)
     atomic_json(facts / "evidence/build-temporary-retirement.json", temporary_retirement)
     if not temporary_retirement["clean"] and not retained:
         retained.append("build-temporary")

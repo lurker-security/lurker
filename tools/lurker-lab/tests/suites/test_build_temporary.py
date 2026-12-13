@@ -63,6 +63,15 @@ class NativeTemporaryTests(unittest.TestCase):
         self.assertFalse(result["clean"])
         self.assertTrue(Path(record["path"]).is_dir())
 
+    def test_confirmed_reboot_accepts_only_the_original_temporary_filesystem(self):
+        original = self.allocate()
+        renumbered = original | {"device": original["device"] + 1}
+        self.assertFalse(retire_temporary(renumbered, eligible=True)["clean"])
+        foreign = renumbered | {"filesystem": os.statvfs(original["path"]).f_fsid + 1}
+        self.assertFalse(retire_temporary(foreign, eligible=True, confirmed_reboot=True)["clean"])
+        self.assertTrue(Path(original["path"]).is_dir())
+        self.assertTrue(retire_temporary(renumbered, eligible=True, confirmed_reboot=True)["clean"])
+
     def test_removal_must_verify_absence_before_claiming_clean(self):
         record = self.allocate()
         with patch("lurker_lab.suites.build_temporary.shutil.rmtree"):
