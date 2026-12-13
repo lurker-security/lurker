@@ -132,7 +132,7 @@ def main(argv=None):
             if args.action == "recover":
                 sys.stdout.write(json_bytes(recover_macos(available[0], site)).decode())
                 return 0
-            result = collect_round(available[0], site, wait=not args.no_wait)
+            result = collect_round(available[0], site, wait=not args.no_wait, resume_only=True)
             print("qualification_report=" + str(available[0] / "reports" / str(result["revision"]) / "index.html"), flush=True)
         summary = {name: result[name] for name in ("round", "revision", "verdict", "counts")}
         sys.stdout.write(json_bytes(summary).decode())

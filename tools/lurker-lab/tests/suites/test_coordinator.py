@@ -373,8 +373,9 @@ class DurableCoordinatorTests(unittest.TestCase):
 
         coordinator = 'lurker_lab.suites.coordinator.'
         with patch(coordinator + 'inspect_hosts', return_value=({'debian': self.identity}, {})), \
-             patch(coordinator + 'SSH', return_value=SimpleNamespace(python=pack)), \
-             patch(coordinator + 'subprocess', SimpleNamespace(run=copy, PIPE=subprocess.PIPE, SubprocessError=subprocess.SubprocessError)), \
+             patch(coordinator + 'SSH', return_value=SimpleNamespace(python=pack, host=self.host)), \
+             patch(coordinator + 'subprocess', SimpleNamespace(run=copy, PIPE=subprocess.PIPE, DEVNULL=subprocess.DEVNULL,
+                                                        TimeoutExpired=subprocess.TimeoutExpired, SubprocessError=subprocess.SubprocessError)), \
              patch(coordinator + 'resolve', return_value={'python': sys.executable}), \
              patch(coordinator + 'transfer_file', side_effect=self.transfer), patch(coordinator + 'remote_job', remote_job), \
              patch(coordinator + 'HostLock') as dispatch_lock, patch.object(worker, 'HostLock') as worker_lock, \
@@ -458,6 +459,16 @@ class DurableCoordinatorTests(unittest.TestCase):
             from lurker_lab.suites.catalog import LINUX
             self.assertEqual(read_json(report / "results.json")["counts"]["planned"],
                              {'netbsd': 31}.get(host, 35 if host in LINUX else 30))
+
+    def test_source_archive_collection_cannot_launch_or_relaunch(self):
+        with patch("lurker_lab.suites.coordinator.HostLock", side_effect=AssertionError("no lock")):
+            state = observe_host(self.root, self.frozen, self.host, self.identity, wait=False, observe_only=True)
+            self.assertEqual(state["status"], "unavailable")
+        self.start()
+        with patch("lurker_lab.suites.coordinator.remote_job", return_value={"status": "absent"}) as job:
+            state = observe_host(self.root, self.frozen, self.host, self.identity, wait=False, observe_only=True)
+        self.assertEqual(state["status"], "absent")
+        self.assertEqual([call.args[4] for call in job.call_args_list], ["observe"])
 
     def test_missing_python_blocks_before_lock_or_transfer(self):
         prefix = "lurker_lab.suites.coordinator."

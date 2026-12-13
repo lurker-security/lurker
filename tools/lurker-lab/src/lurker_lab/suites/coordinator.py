@@ -175,7 +175,7 @@ def wait_worker(transport, request, envelope, local, plan, initial):
     return poll(attempt, deadline, now=time.monotonic, sleep=time.sleep)
 
 
-def observe_host(root, frozen, host, identity, *, wait):
+def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
     root = Path(root)
     plan = frozen["plan"]
     local = private_directory(root / "launch" / host.id)
@@ -183,6 +183,8 @@ def observe_host(root, frozen, host, identity, *, wait):
     transport = SSH(host)
     roots = host.resolved_roots(identity.home)
     try:
+        if observe_only and not envelope_path.exists():
+            return {"status": "unavailable", "reason": "historical round has no dispatched worker"}
         if not envelope_path.exists():
             problem = hardware_problem(transport, host, identity)
             if problem:
@@ -250,6 +252,9 @@ def observe_host(root, frozen, host, identity, *, wait):
                         "request_sha256": sha256_file(request_path), "job_root": str(Path(roots["work_root"]) / "qualification" / plan["round"])}
             atomic_json(envelope_path, envelope)
         state = observe_original(transport, request, envelope, plan)
+        if observe_only:
+            atomic_json(local / "state.json", state)
+            return state
         if observation_only and state.get("result", {}).get("status") != "reboot-pending":
             if state["status"] != "terminal":
                 state = {"status": "stopped", "reason": "new boot with no original terminal receipt",
@@ -386,7 +391,7 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None, 
         return {"host": host.id, "manifest_sha256": expected_manifest, "transfer": "invalid", "reason": "integrity"}
 
 
-def _collect_round(root, site, *, wait):
+def _collect_round(root, site, *, wait, resume_only=False):
     frozen = verify_archive(root)
     inputs = {}
     publication_lock = Lock()
@@ -413,7 +418,8 @@ def _collect_round(root, site, *, wait):
         original = round_host(frozen, host.id)
         # Use the current transport, but keep the original paths and worker inputs.
         target = replace(original, ssh=host.ssh, reboot_guest=original.reboot_guest and host.reboot_guest)
-        state = observe_host(root, frozen, target, identity, wait=wait)
+        mode = {"observe_only": True} if resume_only and not package_round else {}
+        state = observe_host(root, frozen, target, identity, wait=wait, **mode)
         options = {"wait": wait} if package_round else {}
         return collect_host(root, frozen, target, identity, state, publication_lock=publication_lock, **options)
 
@@ -432,11 +438,11 @@ def _collect_round(root, site, *, wait):
     return publish_snapshot(root, [inputs[name] for name in frozen["plan"]["hosts"]], utc_text(utc_now()))
 
 
-def collect_round(root, site, *, wait):
+def collect_round(root, site, *, wait, resume_only=False):
     # This launch lock is separate from the short evidence publication lock.
     # A new coordinator can continue after process exit, without resetting a file.
     with collection_lock(Path(root) / "launch"):
-        result = _collect_round(root, site, wait=wait)
+        result = _collect_round(root, site, wait=wait, resume_only=resume_only)
         from .candidates import publish_candidates
         candidate = None if (Path(root) / "packages.json").exists() else publish_candidates(root, result["revision"])
         if candidate is not None:
