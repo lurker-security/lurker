@@ -56,7 +56,13 @@ def plain_mount_row(mountpoint):
 
 
 def plain_block_identity(claim, mount, loop, filesystem):
-    if mount['filesystem_device'] != f"{os.major(loop['block_device'])}:{os.minor(loop['block_device'])}":
+    loop_device = f"{os.major(loop['block_device'])}:{os.minor(loop['block_device'])}"
+    # HAMMER2 uses an anonymous superblock for the held mount. The observed
+    # whole loop still has to supply the original backing image.
+    anonymous_hammer2 = (filesystem == 'hammer2'
+                         and re.fullmatch(r'0:[1-9][0-9]*', mount['filesystem_device']) is not None
+                         and mount['source'] == loop['loop'])
+    if mount['filesystem_device'] != loop_device and not anonymous_hammer2:
         raise ValueError('Plain Linux mount uses a different whole loop device')
     decoder, offset, size = {'ext4': (decode_ext4_superblock, 1024, 1024), 'xfs': (decode_xfs_superblock, 0, 512),
                              'exfat': (decode_exfat_boot_sector, 0, 512), 'ntfs': (decode_ntfs_boot_sector, 0, 512),

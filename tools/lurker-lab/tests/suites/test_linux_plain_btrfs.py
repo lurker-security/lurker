@@ -128,6 +128,27 @@ class LinuxPlainBackingTests(unittest.TestCase):
                 backing.plain_block_identity({}, {'filesystem_device': '7:12'}, {'block_device': 1805}, 'ext4')
         opening.assert_not_called()
 
+    def test_anonymous_hammer2_mount_keeps_the_verified_whole_loop(self):
+        mount = {'filesystem_device': '0:56', 'source': '/dev/loop12'}
+        loop = {'block_device': os.makedev(7, 12), 'loop': '/dev/loop12', 'bytes': backing.IMAGE_BYTES}
+        header = b'x' * 512
+        observed = {'filesystem': 'hammer2', 'filesystem_bytes': backing.IMAGE_BYTES}
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        image = directory / 'backing.img'
+        image.write_bytes(header)
+        claim = {'image': str(image), 'source': backing.storage_source_record(image.stat())}
+        with patch.object(backing, 'decode_hammer2_superblock', return_value=observed) as decode:
+            self.assertEqual(backing.plain_block_identity(claim, mount, loop, 'hammer2'), observed)
+            decode.assert_called_once_with(header, loop['bytes'])
+            decode.reset_mock()
+            for wrong_mount in (mount | {'source': '/dev/loop13'}, mount | {'filesystem_device': '0:0'},
+                                mount | {'filesystem_device': '7:13'}):
+                with self.assertRaisesRegex(ValueError, 'different whole loop'):
+                    backing.plain_block_identity(claim, wrong_mount, loop, 'hammer2')
+            with self.assertRaisesRegex(ValueError, 'different whole loop'):
+                backing.plain_block_identity(claim, mount, loop, 'ext4')
+            decode.assert_not_called()
+
     def test_exfat_backing_requires_the_private_projected_login_owner(self):
         point = str(Path(self.enterContext(tempfile.TemporaryDirectory())).resolve())
         claim = {'mountpoint': point, 'image': '/protected/backing.img', 'source': {'inode': 77},
