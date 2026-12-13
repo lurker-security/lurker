@@ -1,0 +1,148 @@
+"""Dispatch one native Build and resume the same worker after SSH loss."""
+
+from pathlib import Path
+import secrets
+import time
+
+from lurker_lab.common.commands import utc_now, utc_text
+from lurker_lab.common.interpreter import resolve
+from lurker_lab.common.jobs import remote_job
+from lurker_lab.common.lock import HostLock
+from lurker_lab.common.physical_mac import hardware_problem
+from lurker_lab.common.polling import poll
+from lurker_lab.common.records import atomic_json, read_json, sha256_file
+from lurker_lab.common.source import private_directory, transfer_file
+from lurker_lab.common.ssh import SSH, RemoteCommandError, identify
+from lurker_lab.common.validation import timestamp
+from .collect import collect
+from .stage import BuildStopped, redact
+
+
+MODULE = "lurker_lab.build.worker"
+FREE = """
+from pathlib import Path
+import shutil, sys
+path = Path(sys.argv[1])
+while not path.exists():
+    path = path.parent
+print(shutil.disk_usage(path).free)
+"""
+
+
+def request_for(plan, name, identity, work, python, token):
+    request = {key: plan[key] for key in ("schema", "operation", "product", "lockfile_sha256",
+                                          "assets", "version", "deadline", "controls")}
+    tools = plan["tools"]
+    return dict(request, token=token, host=plan["hosts"][name], identity=identity.record(), python=python,
+                tools_path=str(work / (tools["sha256"] + ".zip")), tools_sha256=tools["sha256"],
+                tools_commit=tools["commit"], bundle=str(work / (plan["product"]["sha256"] + ".bundle")))
+
+
+def dispatch(root, plan, host, identity):
+    folder = private_directory(root / "hosts" / host.id)
+    request_path = folder / "request.json"
+    progress = folder / "progress.json"
+    receipt = folder / "terminal.json"
+    state = read_json(progress) if progress.exists() else dict(attempts=0, intent=False, lock=False)
+    work = Path(host.resolved_roots(identity.home)["work_root"])
+    job = work / "builds" / plan["operation"]
+    transport = SSH(host)
+    deadline = time.monotonic() + (timestamp(plan["deadline"]) - utc_now()).total_seconds()
+
+    def timeout():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise BuildStopped("ERROR", "Build deadline expired")
+        return min(remaining, 300)
+
+    def save(**values):
+        state.update(values)
+        atomic_json(progress, state)
+
+    def attempt():
+        save(attempts=state["attempts"] + 1)
+        if identify(transport) != identity:
+            raise BuildStopped("BLOCKED", "native machine changed before dispatch or recovery")
+        problem = hardware_problem(transport, host, identity)
+        if problem:
+            raise BuildStopped("BLOCKED", problem)
+        save(last_contact=utc_text(utc_now()))
+        if request_path.exists():
+            request = read_json(request_path)
+            if (request != request_for(plan, host.id, identity, work, request["python"], request["token"])
+                    or state.get("digest", sha256_file(request_path)) != sha256_file(request_path)):
+                raise ValueError("saved Build request or native identity changed")
+        else:
+            if state.get("digest"):
+                raise ValueError("original Build request unavailable")
+            python = resolve(transport)["python"]
+            if not python:
+                raise BuildStopped("BLOCKED", "Python 3.11 or later required")
+            request = request_for(plan, host.id, identity, work, python, secrets.token_hex(16))
+            atomic_json(request_path, request)
+        save(digest=sha256_file(request_path))
+        python = request["python"]
+
+        def remote(action, *args):
+            return remote_job(transport, python, request["tools_path"], request["tools_sha256"], action,
+                              str(job), *args, state["digest"], MODULE, timeout=min(60, timeout()))
+
+        if state["intent"]:
+            observed = remote("observe-claim")
+        else:
+            required = plan["product"]["bytes"] + plan["tools"]["bytes"] + request_path.stat().st_size
+            free = int(transport.python(python, FREE, [str(work)]).stdout)
+            if free < required:
+                raise BuildStopped("BLOCKED", f"Insufficient storage at {work}, need {required} bytes, have {free}")
+            lock = HostLock(transport, identity, request["token"], plan["operation"])
+            try:
+                lock.acquire()
+            except RemoteCommandError as error:
+                if error.returncode == 73:
+                    raise BuildStopped("BLOCKED", "native host lock unavailable") from error
+                raise
+            save(lock=True)
+            remote_request = str(work / (state["digest"] + ".json"))
+            try:
+                for path, expected in ((root / "tools.zip", request["tools_path"]),
+                                       (root / "source.bundle", request["bundle"]),
+                                       (request_path, remote_request)):
+                    timeout()
+                    if transfer_file(transport, python, path, str(work)) != expected:
+                        raise ValueError("unexpected Build input path")
+                timeout()
+            except Exception:
+                lock.release()
+                save(lock=False)
+                raise
+            save(intent=True)
+            observed = remote("launch", remote_request)
+        status = observed["status"]
+        save(observation=status, last_contact=utc_text(utc_now()))
+        if status in ("running", "process-check-pending"):
+            return False, None
+        if status != "terminal":
+            raise ValueError(f"unresolved Build launch or worker ({status}), no relaunch")
+        result = observed["result"]
+        if result["operation"] != plan["operation"] or result["host"] != host.id:
+            raise ValueError("unexpected native Build receipt")
+        if receipt.exists():
+            if result != read_json(receipt):
+                raise ValueError("native Build receipt changed")
+        else:
+            atomic_json(receipt, result)
+        save(lock=result["lock_retained"])
+        collect(root, plan, host, job / "output", result, timeout)
+        atomic_json(folder / "collected.json", result)
+        return True, result
+
+    try:
+        return poll(attempt, deadline, now=time.monotonic, sleep=time.sleep)
+    except Exception as error:
+        problem = redact(str(error)).replace(host.ssh, "[host]")
+        if receipt.exists():
+            original = read_json(receipt)
+            if original["status"] == "FAIL":
+                return original | {"collection_error": problem}
+        return dict(host=host.id, operation=plan["operation"], stages=[], package=None, lock_retained=state["lock"],
+                    status=error.status if isinstance(error, BuildStopped) else "ERROR", problem=problem)
