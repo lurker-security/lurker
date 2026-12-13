@@ -1,8 +1,12 @@
+import os
+from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
+from lurker_lab.suites import bsd_veracrypt_reboot as reboot
 from lurker_lab.suites.bsd_veracrypt_reboot import (
     bsd_veracrypt_reboot_recipe, confirmed_round_handoff, reboot_inventory_matches,
 )
@@ -10,6 +14,28 @@ from lurker_lab.suites.qualification_scope import reboot_scope_keys
 
 
 class BSDVeraCryptRebootTests(unittest.TestCase):
+    def test_openbsd_checkpoint_uses_a_mountpoint_that_survives_boot(self):
+        home = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        lifecycle = Mock()
+        lifecycle.identity.system = 'OpenBSD'
+        lifecycle.identity.uid = os.getuid()
+        lifecycle.case.work = home
+        lifecycle.open_phase.return_value = ('mounted', 'ufs2')
+        with (patch('pwd.getpwuid', return_value=SimpleNamespace(pw_dir=str(home))),
+              patch.object(reboot, 'prepare_storage_case_inputs', return_value=home),
+              patch.object(reboot, 'load_payload_inputs'),
+              patch.object(reboot, 'verify_bsd_vault_payload')):
+            with self.assertRaises(reboot.RebootCasePending) as waiting:
+                reboot.prepare_reboot(lifecycle, home)
+            request = waiting.exception.request
+            point = Path(request['mountpoint'])
+            self.addCleanup(point.parent.rmdir)
+            self.addCleanup(point.rmdir)
+            self.assertEqual(point.parent.parent, home)
+            lifecycle.inventory.side_effect = RuntimeError('checkpoint accepted')
+            with self.assertRaisesRegex(RuntimeError, 'checkpoint accepted'):
+                reboot.verify_after_reboot(lifecycle, request)
+
     def test_later_file_reboot_accepts_only_the_confirmed_round_boot(self):
         identity = SimpleNamespace(host_id='openbsd', system='OpenBSD', uid=1401,
                                    sudo='/usr/local/bin/sudo', machine='machine', boot='second')

@@ -1,6 +1,8 @@
+import os
 import stat
 import subprocess
 import sys
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -8,10 +10,26 @@ from unittest.mock import Mock, patch
 from lurker_lab.suites import bsd_veracrypt_filesystem as filesystem
 from lurker_lab.suites.bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
 from lurker_lab.suites.bsd_veracrypt_filesystem import administrator_openbsd_veracrypt_source
+from lurker_lab.suites.openbsd_mount import create_openbsd_reboot_mountpoint
 from lurker_lab.suites.veracrypt_listing import veracrypt_listing
 
 
 class BSDVeraCryptEvidenceTests(unittest.TestCase):
+    def test_openbsd_reboot_superblock_probe_requires_the_private_persistent_mountpoint(self):
+        home = self.enterContext(tempfile.TemporaryDirectory())
+        uid = os.getuid()
+        with (patch('pwd.getpwuid', return_value=SimpleNamespace(pw_dir=home)),
+              patch.object(filesystem, 'observe_openbsd_mount', side_effect=RuntimeError('mount observer reached'))):
+            point = create_openbsd_reboot_mountpoint(uid)
+            request = {'schema': 1, 'lock': {'uid': uid}, 'path': str(point), 'source': '/dev/vnd12a'}
+            with self.assertRaisesRegex(RuntimeError, 'mount observer reached'):
+                filesystem.observe_openbsd_veracrypt(request, allow_confirmed_reboot=True)
+            for changes in ({'path': '/var/tmp/lurker-v10-12345678/mnt'}, {'lock': {}}):
+                with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, 'original VeraCrypt'):
+                    filesystem.observe_openbsd_veracrypt(request | changes, allow_confirmed_reboot=True)
+        compile(administrator_openbsd_veracrypt_source(allow_confirmed_reboot=True),
+                '<openbsd-veracrypt-reboot-superblock>', 'exec')
+
     def test_openbsd_superblock_probe_is_a_standalone_read_only_program(self):
         source = administrator_openbsd_veracrypt_source()
         compile(source, '<openbsd-veracrypt-superblock>', 'exec')

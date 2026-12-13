@@ -19,6 +19,7 @@ from .freebsd_reboot_case import RebootCasePending
 from .linux_reboot_case import begin_storage_reboot_case
 from .mount_paths import mount_root_metadata
 from .openbsd_guard import administrator_python as openbsd_python
+from .openbsd_mount import create_openbsd_reboot_mountpoint, is_openbsd_reboot_mountpoint
 from .openbsd_storage import reboot_inventory_matches as openbsd_inventory_matches
 from .payload_inputs import load_payload_inputs
 from .pkg_program import administrator_python
@@ -93,9 +94,12 @@ def prepare_reboot(lifecycle, archive):
     lifecycle.baseline = lifecycle.sessions('sessions-before')
     case.check('session-baseline-readable', True)
     payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
-    parent = Path(tempfile.mkdtemp(prefix='lurker-v10-', dir='/var/tmp'))
-    point = parent / 'mnt'
-    point.mkdir(mode=0o700)
+    if lifecycle.identity.system == 'OpenBSD':
+        point = create_openbsd_reboot_mountpoint(lifecycle.identity.uid)
+    else:
+        parent = Path(tempfile.mkdtemp(prefix='lurker-v10-', dir='/var/tmp'))
+        point = parent / 'mnt'
+        point.mkdir(mode=0o700)
     lifecycle.mountpoint = str(point)
     lifecycle.leaf = mount_root_metadata(point.lstat())
     case.cleanup = 'unknown'
@@ -126,7 +130,12 @@ def verify_after_reboot(lifecycle, checkpoint):
     case = lifecycle.case
     case.cleanup = 'retained'
     point = Path(checkpoint['mountpoint'])
-    if re.fullmatch(r'/var/tmp/lurker-v10-[a-z0-9_]{8}/mnt', str(point)) is None or point != point.resolve(strict=True):
+    if lifecycle.identity.system == 'OpenBSD':
+        valid_mountpoint = is_openbsd_reboot_mountpoint(checkpoint['mountpoint'], lifecycle.identity.uid)
+    else:
+        valid_mountpoint = (re.fullmatch(r'/var/tmp/lurker-v10-[a-z0-9_]{8}/mnt', str(point)) is not None
+                            and point == point.resolve(strict=True))
+    if not valid_mountpoint:
         raise ValueError('The reboot checkpoint does not name the original VeraCrypt mountpoint')
     lifecycle.mountpoint, lifecycle.leaf = str(point), checkpoint['leaf']
     lifecycle.original = checkpoint['source']
