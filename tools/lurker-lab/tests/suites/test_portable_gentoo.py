@@ -1,6 +1,7 @@
 import gzip
 import hashlib
 import json
+import struct
 import tarfile
 from types import SimpleNamespace
 import unittest
@@ -191,3 +192,13 @@ class PortableGentooPackage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "member metadata"):
             path = self.fixture.bundle(payload_change=lambda entries: setattr(entries["lurker-install"][0], "uid", 10))
             reader.inspect_package(path, self.host, self.scratch)
+
+    def test_native_elf_interpreter_must_use_the_system_loader(self):
+        data = bytearray(elf_fixture(("libc.so.6",)))
+        data[7] = 3
+        loader = b"/lib64/ld-linux-x86-64.so.2\0"
+        struct.pack_into("<H", data, 56, 3)
+        struct.pack_into("<IIQQQQ", data, 176, 3, 0, len(data), 0, 0, len(loader))
+        self.assertEqual(reader._imports("lurker", bytes(data) + loader), [loader[:-1].decode(), "libc.so.6"])
+        with self.assertRaisesRegex(ValueError, "interpreter"):
+            reader._imports("lurker", bytes(data) + loader.replace(b"/lib64", b"/tmp/x"))

@@ -6,6 +6,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import struct
 import tarfile
 import zlib
 
@@ -122,6 +123,27 @@ def _verify_library(path, expected):
             raise ValueError(f"Gentoo runtime library differs from the verified dependency {path}")
 
 
+_LOADER = "/lib64/ld-linux-x86-64.so.2"
+
+
+def _imports(name, data):
+    # elf_library_names has already bounded and validated the AMD64 table
+    # before we inspect PT_INTERP in the same immutable bytes.
+    libraries = elf_library_names(data)
+    if data[7] not in (0, 3) or data[16:18] not in (b"\x02\0", b"\x03\0") or not any(data[56:58]):
+        raise ValueError(f"Invalid Linux executable header {name}")
+    table = int.from_bytes(data[32:40], "little")
+    needed = libraries["needed"]
+    for index in range(int.from_bytes(data[56:58], "little")):
+        kind, _, offset, _, _, size = struct.unpack_from("<IIQQQQ", data, table + 56 * index)
+        if kind == 3:
+            if (_LOADER in needed or size != len(_LOADER) + 1
+                    or data[offset:offset + size] != _LOADER.encode() + b"\x00"):
+                raise ValueError(f"Invalid Gentoo ELF interpreter for {name}")
+            needed.append(_LOADER)
+    return sorted(needed)
+
+
 def _dependencies(records, members, files, binaries):
     """Check direct ELF needs independently, then the staged loader closure."""
     versions, declared, external = [], {}, {}
@@ -140,7 +162,10 @@ def _dependencies(records, members, files, binaries):
             path = dependency["path"]
             expected = digest(dependency["sha256"])
             library = text(dependency["name"])
-            if library != "/lib64/ld-linux-x86-64.so.2" and "/" in library:
+            if library == _LOADER:
+                if dependency["bundled"] is not False or path not in {_LOADER, "/usr" + _LOADER}:
+                    raise ValueError("Invalid Gentoo native interpreter path")
+            elif "/" in library:
                 raise ValueError(f"Unsafe Gentoo dependency name {library}")
             if dependency["bundled"] is True:
                 resolved = resolve_bundled_dependency(path, members, set())
@@ -153,8 +178,7 @@ def _dependencies(records, members, files, binaries):
                 raise ValueError("Invalid Gentoo dependency ownership flag")
             required = sequence(dependency["required_versions"], text)
             if item["bundled"]:
-                if not library.startswith("/"):
-                    declared[name].append(library)
+                declared[name].append(library)
                 for version in required:
                     if re.fullmatch(r"GLIBC_[0-9]+(?:\.[0-9]+)+", version):
                         versions.append(tuple(map(int, version[6:].split("."))))
@@ -256,10 +280,7 @@ def _payload(stream, identity, gid):
                     raise ValueError(f"Executable Gentoo metadata {name}")
                 metadata[private] = load_json(data)
             else:
-                libraries = elf_library_names(data)
-                if data[7] not in (0, 3) or data[16:18] not in (b"\x02\0", b"\x03\0") or not any(data[56:58]):
-                    raise ValueError(f"Invalid Linux executable header {name}")
-                binaries[private] = libraries["needed"]
+                binaries[private] = _imports(name, data)
         else:
             for block in iter(lambda: content.read(1024**2), b""):
                 sha.update(block)
