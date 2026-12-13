@@ -304,6 +304,38 @@ Do not repeat a build or test because SSH failed. A temporary interruption must 
 Keep the original round deadline. At that deadline, stop automatic retries and publish a snapshot that includes every planned host.
 Use the same round ID to collect late evidence and publish a new snapshot.
 
+### Coordinator changes and controls
+
+1. Replace the fixed ten-second loop in `coordinator.py`. Reuse
+   `common/jobs.py` and `common/ssh.py`. Share the retry schedule with
+   Build. Budget connection, observation and transfer time against the
+   [operation limits](PLAN.md#dependencies-and-limits) and the remaining
+   round time. Persist the last contact, attempt count, original deadline,
+   launch token and last confirmed progress for each host.
+2. Recover initial contact, a lost launch reply, a failed status request
+   and an interrupted copy separately. Recheck the assigned machine,
+   account, claim and boot. Apply the [site change rules](ROUND.md#recovery-after-site-changes).
+   Launch only if the original request has no worker or pending claim.
+   On uncertain ownership, keep the lock. Never repeat the last action.
+3. In `collection.py` and `evidence_transfer.py`, let each target transfer
+   into its own temporary directory. Verify each complete bundle before
+   publication. Keep only the shared publication step under the short lock.
+   Reuse the existing publication lock. Repeated identical evidence counts
+   once. Quarantine conflicting evidence. Preserve prior accepted bytes.
+4. On coordinator restart, use `collect` and the recorded job. Keep the
+   same package and plan. Apply the [reboot checks](#execute-the-normal-reboot-cases)
+   only to authorized checkpoints. Recover a pending transfer from a
+   completed worker even when another host is unavailable.
+
+**Check.** Use `test_coordinator.py` and `test_console_collection.py` with a
+fixed clock. Exercise [T03 through T12](CONTROL_TESTS.md) and the
+[module and site recovery controls](CONTROL_TESTS.md#module-and-recovery-controls).
+Check the delay sequence, reset, deadline and independent progress on a
+second host. Complete all eleven transfers together to test contention.
+Withhold one terminal bundle in a separate run. Require ten PASS and one
+ERROR at the deadline. Deliver the last passing receipt twice. Require
+eleven PASS in a new snapshot and unchanged earlier report bytes.
+
 ## Execute the normal reboot cases
 
 Use the saved-package round procedures for [Linux vaults](ROUND.md#linux-vault-reboot-in-a-round), [NetBSD vaults](ROUND.md#netbsd-vault-reboot-in-a-round), [OpenBSD CRYPTO](ROUND.md#openbsd-crypto-reboot-in-a-round), [OpenBSD CryFS](ROUND.md#openbsd-cryfs-reboot-in-a-round), [DragonFly LUKS1](ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round), [FreeBSD GELI](ROUND.md#freebsd-geli-reboot-in-a-round), and [FreeBSD and DragonFly directory vaults](ROUND.md#freebsd-and-dragonfly-directory-vault-reboot). Use the [standalone FreeBSD procedure](ROUND.md#standalone-freebsd-reboot) for separate native checks. The coordinator stays on the original machine while the assigned guest restarts. Share the host lock, native reboot request and new-boot checks through `common/`. Never invoke Setup.
@@ -346,48 +378,107 @@ Verify a normal reboot and an interruption of the coordinator after the reboot r
 | --- | --- |
 | `scripts/remote-test.py` and its worker | Reuse tested process observation and digest checks. Replace archive deployment and per-account locks with the shared SSH transport and host lock. |
 | `scripts/build-unix.py`, `scripts/stage-unix.py` and native package builders | Use only in Build. QA receives the completed package. |
-| `scripts/test-file-encryption-cli.py` | Map each observation to its E-series case. Add the missing recipient, output preservation, and damaged input assertions. |
+| `scripts/test-file-encryption-cli.py` | Map each observation to its E-series case. Check recipient, output preservation and damaged input assertions against [the file specification](FILE_CRYPTO.md). Complete any missing required assertion. |
 | Mounted payload and filesystem import scripts | Supply pinned fixtures and explicit binary paths. Compare observed hashes with the fixture lock. |
 | Desktop and recovery scripts | Record the actual frontend, native worker, and resource identities. Keep callback and installed desktop results distinct. |
 
-Use the [harness map](HARNESS_MAP.md) to assign the remaining scripts.
+Use the [script map](HARNESS_MAP.md) to trace the existing checks.
 For each retained assertion, record its original entry point, expected value, installed artifact, and native privilege.
 Remove dependencies on lab usernames, fixed UIDs, dated caches and previous runs.
 Test each adapter with a passing fixture and a deliberately failed assertion. A script exit alone cannot prove a case.
 
 ## Evidence and report acceptance
 
-Implement the exact records in the [evidence specification](EVIDENCE.md).
-Verify the host ID, plan digest, recipe digest, artifact digest, and ordered assertion IDs before accepting a receipt.
-Reject unsafe paths and inconsistent terminal receipts. Store each verified bundle by its manifest digest.
-Keep earlier snapshots available after a late transfer.
+### Preserve the reason for every result
 
-Implement the [six case statuses](REPORT.md#classify-each-planned-key) in the worker, collector and both report views.
-Use NOT RUN and RUNNING for progress. Close each selected key with PASS, FAIL, BLOCKED or ERROR.
-Keep a known preflight block when no worker starts. Preserve a verified failure if a later automation error occurs.
-Verify that the coordinator records the cause of each unresolved result at the deadline. Test offline replay of older snapshots.
-Return 0 for PASS, 1 for FAIL, 2 for INCOMPLETE, and 64 for invalid input.
-Show the host counts and all planned cases. Preserve incomplete counts when another case fails.
-Render host and round views from the same verified data. Repeated offline renders must produce identical bytes.
-Package the specified report template with the tool. Keep report contracts and case specifications in this directory.
+- Apply [publication and collection](EVIDENCE.md#publication-and-collection)
+  to every worker. Keep receipts and redacted logs on persistent storage
+  outside the fixture. Generate the native views in `native_report.py`.
+  Reject unsafe paths. Store each verified bundle by its manifest digest.
+  Verify the host, plan, recipe, package, evidence paths, digests, ordered
+  assertion IDs and cleanup before accepting a receipt.
+- In `coordinator.py`, preserve a verified preflight block even when
+  there is no worker bundle. Include its evidence and dependent case keys
+  in the snapshot. In `publication.py` and `classification.py`, replace the
+  generic `no-host` result for these keys with the recorded cause. Test
+  missing Python and a clock difference over 60 seconds separately.
+- Apply [the six statuses](REPORT.md#classify-each-planned-key) to each
+  selected key. NOT RUN and RUNNING describe progress. Close each selected
+  key with PASS, FAIL, BLOCKED or ERROR. Distinguish a failed product
+  assertion from a failed script or observation. Preserve the first product
+  failure and any secondary cleanup error. Never retry to obtain a pass.
+- Use [the final result rules](REPORT.md#recovery-and-final-results) for
+  invalid evidence, an absent receipt, an unreachable host or a deadline.
+  Record the cause and last known progress. Keep MISSING and INVALID only
+  in legacy records. Preserve the original label when mapping them to ERROR
+  in a new view. Replay original snapshots with their original rules.
+
+### Publish from the same command
+
+1. Update `snapshots.py`, `report_data.py` and `publication.py`. Publish
+   machine-readable results, host and round summary and detail pages from
+   the verified snapshot. Use [the round template](report.html.j2).
+   Link each executed case to the available complete redacted logs.
+   Show the reason for a case with no log. Continue publication for
+   incomplete or failed hosts.
+2. Update `report_archive.py`, `full_report_data.py` and `full_report.py`.
+   Automatically publish [the all-host view](REPORT.md#all-host-report)
+   with [the existing template](full-report.html.j2) and
+   [labels](report-labels.json). Preserve the empty example. Show all
+   eleven hosts and all registered keys. Keep planned, optional, pilot-only
+   and historical entries distinct. Verify totals for the same selected
+   scope and snapshot. Never use another round's result to fill a gap.
+3. Derive [campaign and control records](REPORT.md#separate-campaigns-and-controls)
+   from tracked scripts and verified observations. Update
+   `report_supplements.py` for new records. Save the source evidence behind
+   each result. Keep historical supplemental inputs identifiable. Never
+   accept hand-written statuses, agent classifications or private scripts
+   as new evidence. Keep campaign results separate from round totals.
+4. Automate the [repeat comparison](#repeat-runs). Check hardware, package
+   and recipe identity before comparing runs. Report different inputs
+   separately. Record differences by key, first different assertion and
+   cleanup. Preserve all original results. Never combine pilots to satisfy
+   a full run.
+5. Print the report paths. Return the [snapshot verdict](REPORT.md#verdict-and-compatibility).
+   Use 0 for PASS, 1 for FAIL, 2 for INCOMPLETE and 64 for invalid input.
+   Preserve the incomplete counts even when a verified failure takes priority.
+
+**Check.** Extend `test_classification.py`, `test_publication.py`,
+`test_report_data.py`, `test_full_report_data.py` and `test_report_supplements.py`.
+Verify all status transitions, counts, private log handling and links. Test
+the [empty, partial and replayed views](#verify-the-all-host-report) and
+T13–T19. Compare bytes offline, including after the original packages and
+build machine are unavailable. Reject conflicting inputs without replacing
+the last verified snapshot.
 
 ## Implementation and native acceptance
 
+Use existing selections for development checks. Each acceptance run must
+finish from the specified command. No operator or agent may monitor a run
+to decide which tests, retries or report inputs it needs. Use closed standard
+input and disable access to model services. See [the unattended controls](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution).
+
 | Order | Work | Acceptance evidence |
 | --- | --- | --- |
-| 1 | Implement the shared inventory, planner, launch token, and collection state. | Pass T01–T07 with a fixed clock and a test SSH service. A repeated collection produces one terminal receipt. |
-| 2 | Run the Debian pilot without an Apply receipt. | Supply a DEB and pass S01 and E01 with its installed CLI. Restore the initial package state. |
-| 3 | Repeat the pilot on FreeBSD and arm64 macOS. | Verify the installed FreeBSD package and the copied Mac application. Record missing approvals or display access separately. |
-| 4 | Test the other eight host profiles. | Verify supplied packages and installed smoke results. Repeat with different SSH aliases and package paths. |
-| 5 | Implement candidate reuse and add file, filesystem, device, desktop, regression, and native cases in small groups. | Pass the [reuse acceptance checks](#native-acceptance-for-reuse). Run the groups against the same candidate on each target. Compare catalog coverage with the applicable specifications. |
-| 6 | Complete the [coordinator acceptance tests](CONTROL_TESTS.md). | Pass T01–T19. Verify detection of corrupt evidence, timeout retention, report counts, offline replay, and operation without a model. |
-| 7 | Verify the full eleven-host suite and repeat runs. | Publish each snapshot, both HTML views and the verdict for each package digest and suite revision. |
+| 1 | Pass [T01–T19](CONTROL_TESTS.md) and the package, module and recovery controls with the new entry point. | Record the fixed inputs, command trace, counts, exit status and replay checks automatically. A previous combined run cannot supply this evidence. |
+| 2 | Exercise a supplied Debian DEB with S01 and E01. Repeat with FreeBSD PKG and the physical Mac DMG, then the other eight profiles. | Verify direct input and manifest input, a matching installation, a clean installation, safe restoration and case-specific blocks. Require zero product builds. |
+| 3 | Verify [full reuse](#native-acceptance-for-reuse) on all eleven hosts. | Run `lurker-test all` three times with the same packages, suite and hardware. Keep three IDs, three independent reports, a scripted comparison and byte-identical replay of each snapshot. |
+| 4 | Complete the applicable [separate campaigns](CAMPAIGNS.md) on their assigned resources. | Use the same verified package and a new fixture per campaign. Verify the fault, recovery, committed data and cleanup. Record a block when an external event or resource is unavailable. |
+| 5 | Reconcile every planned key against the machine-readable results, both HTML views and the all-host inventory. | Preserve the original outcomes, evidence, logs, unresolved issues and retained resources. Verify the final exit status without a manual supplement. |
 
-Run tool tests on an assigned build host. Keep the workstation as the SSH coordinator.
-Use the private [site inventory](../ENVIRONMENT_SETUP/INVENTORY.md). Start each pilot with disposable fixtures.
-For device cases, verify the serial number, geometry, mount state, and assignment before use.
-Allow a reboot only on an assigned disposable guest. Never reboot the shared Mac.
-Verify that a missing driver blocks only dependent work and that the suite leaves prerequisites unchanged.
-Test installation of the tool outside the product tree against a different product revision.
-Accept full qualification only when every planned case and the required cleanup pass.
-Keep run output outside Git. Commit one case adapter, report rule, or shared operation with its required tests.
+Run tool tests on an assigned build host. Keep the workstation as the SSH
+coordinator. Use the private [site inventory](../ENVIRONMENT_SETUP/INVENTORY.md).
+Install the tool outside the product tree. Use a package from a different
+product revision. Repeat with changed aliases and package paths. Use
+disposable fixtures for each pilot. Verify no change to prerequisites.
+For device cases, verify the serial number, geometry, mount state and assignment
+before use. Allow normal reboot only on an authorized disposable guest.
+Never reboot the physical Mac. Keep hardware control outside the tools.
+Keep run output outside Git.
+
+**Completion.** Apply the [definition of done](COMPLETION_CHECKLIST.md#definition-of-done).
+A verified product failure can demonstrate correct automation. It still fails
+product qualification. A blocked requirement, automation error or unverified
+cleanup leaves the affected acceptance work open. A product pass requires all
+mandatory cases and cleanup to pass. Preserve the original evidence after any
+script correction. Record a new suite revision and a separate result.
