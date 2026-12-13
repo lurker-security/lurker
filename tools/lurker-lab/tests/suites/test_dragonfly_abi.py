@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.suites import dragonfly_abi as abi
 from lurker_lab.suites.assertions import validate_expected
 from lurker_lab.suites.cases import CaseBlocked
-from lurker_lab.suites.commands import execute, utc_now, utc_text
+from lurker_lab.common.commands import execute, utc_now, utc_text
 from lurker_lab.suites.schema import case_key
 
 

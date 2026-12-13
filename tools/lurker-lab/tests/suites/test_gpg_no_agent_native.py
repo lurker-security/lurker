@@ -13,7 +13,7 @@ import unittest
 
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.terminal import execute_terminal
 
 

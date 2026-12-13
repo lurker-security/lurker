@@ -2,7 +2,7 @@
 
 import time
 
-from .commands import utc_now
+from lurker_lab.common.commands import utc_now
 from .schema import timestamp
 
 

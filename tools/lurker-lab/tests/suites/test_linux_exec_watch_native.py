@@ -16,7 +16,7 @@ from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 from lurker_lab.common.ssh import Identity
 from lurker_lab.environment.worker import LocalTransport
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.commands import execute, utc_now, utc_text
+from lurker_lab.common.commands import execute, utc_now, utc_text
 from lurker_lab.suites.linux_exec_watch import linux_exec_watch_source
 from lurker_lab.suites.linux_guard import administrator_python, guard_owner, root_directory
 

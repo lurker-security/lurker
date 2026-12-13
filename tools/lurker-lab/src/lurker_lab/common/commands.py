@@ -11,7 +11,7 @@ import time
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_bytes, atomic_json
 from lurker_lab.common.source import private_directory
-from .schema import integer, sequence, text, timestamp
+from lurker_lab.common.validation import integer, sequence, text, timestamp
 
 
 BUILD_ENVIRONMENT = {

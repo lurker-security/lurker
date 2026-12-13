@@ -11,7 +11,7 @@ from unittest.mock import patch
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.gpg_agent import GnuPGAgentScope
 from lurker_lab.suites.gpg_agent_paths import admit_socket
 

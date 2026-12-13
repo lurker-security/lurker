@@ -9,7 +9,7 @@ from unittest.mock import patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.catalog import assertion,key_for
-from lurker_lab.suites.commands import utc_now,utc_text
+from lurker_lab.common.commands import utc_now,utc_text
 
 
 class CaseStorageCleanupControls(unittest.TestCase):

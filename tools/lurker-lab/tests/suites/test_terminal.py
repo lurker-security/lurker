@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.linux_ufs_device_fixture import DEVICE_BASES
 from lurker_lab.suites.terminal import execute_terminal, retained_guardians
 from lurker_lab.suites.terminal_credentials import PASSPHRASE_ENTRY

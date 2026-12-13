@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case, CaseFailed
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.freebsd_geli_case import freebsd_geli_profile_case
 from lurker_lab.suites.freebsd_geli_recipe import OPERATION, freebsd_geli_metadata_recipe, freebsd_geli_recipe

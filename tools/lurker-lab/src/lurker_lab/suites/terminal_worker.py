@@ -13,7 +13,7 @@ import time
 from lurker_lab.common.jobs import birth_signature
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from .bundles import load_json
-from .commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from .schema import slug, timestamp
 from lurker_lab.common.native_probe import NativeProbeTimeout
 from .storage_prompt_authority import LinuxPromptAuthority

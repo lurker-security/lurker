@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.isolation_loader import IsolationLoaderQuery
 from lurker_lab.common.native_probe import NativeProbeTimeout
 

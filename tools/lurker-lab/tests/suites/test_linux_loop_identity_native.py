@@ -13,7 +13,7 @@ import uuid
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.ssh import Identity
-from lurker_lab.suites.commands import utc_now,utc_text
+from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.linux_guard import administrator_python,root_directory,save_record
 from lurker_lab.suites.linux_loop_identity import administrator_loop_source,storage_source_record
 from lurker_lab.common.native_probe import native_query

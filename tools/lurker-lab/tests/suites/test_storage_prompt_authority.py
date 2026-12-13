@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common import native_probe
-from lurker_lab.suites.commands import utc_now,utc_text
+from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.storage_prompt_authority import LinuxPromptAuthority
 from lurker_lab.suites.storage_prompts import linux_prompt_context
 

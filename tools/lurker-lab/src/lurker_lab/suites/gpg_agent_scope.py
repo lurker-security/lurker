@@ -10,7 +10,7 @@ from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json, read_json
 from .gpg_agent_paths import verify_directories
 from .gpg_agent_protocol import AgentConnection, socket_identity
-from .commands import utc_now
+from lurker_lab.common.commands import utc_now
 from .schema import timestamp
 
 

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.generated_passphrase import generated_passphrase_valid
 from lurker_lab.suites.terminal import execute_terminal
 from lurker_lab.suites.terminal_worker import WITHHELD_LOG, output_options

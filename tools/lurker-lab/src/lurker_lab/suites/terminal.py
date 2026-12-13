@@ -9,7 +9,7 @@ import time
 from lurker_lab.common.jobs import birth_signature
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from .commands import BUILD_ENVIRONMENT, utc_now, utc_text
+from lurker_lab.common.commands import BUILD_ENVIRONMENT, utc_now, utc_text
 from .schema import digest, integer, sequence, text, timestamp
 from .terminal_worker import WITHHELD_LOG, output_options, redact
 from .terminal_credentials import TERMINAL_INPUT_ERROR, encode_terminal_credentials

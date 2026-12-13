@@ -18,7 +18,7 @@ from lurker_lab.common.records import atomic_json, json_bytes
 from lurker_lab.common.ssh import Identity
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.catalog import BITCOIN
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.elf_runtime import observe_elf, runtime_manifest
 from lurker_lab.suites.file_dependencies import file_dependencies
 from lurker_lab.suites.file_dependencies_recipe import file_dependencies_recipe

@@ -13,7 +13,7 @@ from unittest.mock import Mock,patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
 from lurker_lab.suites.catalog import pilot_recipes,qualification_catalog
-from lurker_lab.suites.commands import utc_now,utc_text
+from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.linux_force_recipe import CLOSED_ASSERTIONS, OPEN_ASSERTIONS
 from lurker_lab.suites.mounted_sqlite import sqlite_mount_actions
 from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS

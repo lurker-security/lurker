@@ -14,7 +14,7 @@ import uuid
 
 from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
 from lurker_lab.suites.cases import Case
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.desktop_mismatch import RETIREMENT, desktop_mismatch
 from lurker_lab.suites.desktop_mismatch_recipe import desktop_mismatch_recipe
 from lurker_lab.suites.schema import case_key

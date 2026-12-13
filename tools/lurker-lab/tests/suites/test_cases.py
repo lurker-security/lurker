@@ -10,7 +10,7 @@ from lurker_lab.common.records import json_bytes, read_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.cases import Case, CaseFailed
 from lurker_lab.suites.classification import case_path
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from test_schema import plan
 
 

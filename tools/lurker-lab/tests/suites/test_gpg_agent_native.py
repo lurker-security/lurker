@@ -12,7 +12,7 @@ import unittest
 from urllib.parse import unquote
 
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.commands import execute, utc_now, utc_text
+from lurker_lab.common.commands import execute, utc_now, utc_text
 from lurker_lab.suites.gpg_agent import GnuPGAgentScope
 from lurker_lab.suites.gpg_agent_paths import admit_socket, remove_empty_socket_directory
 

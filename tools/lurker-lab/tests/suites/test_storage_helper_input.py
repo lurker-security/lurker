@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock,patch
 
-from lurker_lab.suites.commands import utc_now,utc_text
+from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.storage_helper_input import LinuxHelperInputAuthority,helper_input_proof_valid,validate_helper_admission
 
 

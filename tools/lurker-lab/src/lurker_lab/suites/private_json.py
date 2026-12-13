@@ -13,7 +13,7 @@ import time
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, sha256_file
 from lurker_lab.common.source import private_directory
-from .commands import BUILD_ENVIRONMENT, utc_now, utc_text
+from lurker_lab.common.commands import BUILD_ENVIRONMENT, utc_now, utc_text
 from .private_json_worker import PRIVATE_JSON_LOG, helper_input
 from .private_json_facts import admit_private_json_result, private_observation_record, private_process_identity
 from .storage_helper_input import validate_helper_admission

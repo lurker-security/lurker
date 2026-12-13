@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case, CaseBlocked, CaseFailed
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.linux_create_policy import linux_create_policy, no_private_sessions
 from lurker_lab.suites.linux_create_policy_recipe import FILESYSTEMS, REFUSAL, linux_create_policy_recipe
 from lurker_lab.suites.schema import plan_row

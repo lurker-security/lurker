@@ -51,7 +51,7 @@ from .freebsd_guardian_storage import GELI_PARTITION_OPERATION, OPERATION as FRE
 from lurker_lab.build.deb_build import ASSETS as LINUX_ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
 from .macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
-from .commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from .execution_order import REBOOT_OPERATIONS, execution_order
 from .bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT
 from .netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT

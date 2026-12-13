@@ -16,7 +16,7 @@ from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.common.ssh import Identity
-from lurker_lab.suites.commands import utc_now,utc_text
+from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.encrypted_control import administrator_encrypted_control_source,administrator_encrypted_inspect_source
 from lurker_lab.suites.linux_guard import administrator_python
 from lurker_lab.suites.linux_storage_identity import administrator_storage_source

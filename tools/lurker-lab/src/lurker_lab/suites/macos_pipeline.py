@@ -14,7 +14,7 @@ from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.environment.report_runtime import inputs as runtime_inputs
 from .macos_dmg_probe import inventory as runtime_inventory
-from .commands import BUILD_ENVIRONMENT
+from lurker_lab.common.commands import BUILD_ENVIRONMENT
 from .macos_inputs import ASSETS, snapshot_inputs
 from .schema import digest, fields, integer
 

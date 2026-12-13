@@ -10,7 +10,7 @@ from lurker_lab.common.records import atomic_json
 from lurker_lab.common.source import private_directory
 from lurker_lab.common import native_probe
 from .bundles import load_json
-from .commands import utc_now
+from lurker_lab.common.commands import utc_now
 from .linux_guard import administrator_python,root_path
 from .linux_loop_identity import administrator_loop_source
 from .linux_lease_admission import administrator_cli_lease_source

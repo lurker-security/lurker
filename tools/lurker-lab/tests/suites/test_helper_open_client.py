@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.helper_open_client import HelperOpenObserverClient, validate_helper_open_request
 from lurker_lab.suites.storage_commands import storage_helper_request
 from test_helper_open_facts import open_observer_facts

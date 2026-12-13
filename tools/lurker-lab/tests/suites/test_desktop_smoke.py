@@ -13,7 +13,7 @@ import uuid
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
 from lurker_lab.suites.cases import Case
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.desktop_recipe import desktop_smoke_recipe
 from lurker_lab.suites.desktop_smoke import desktop_smoke, prepare_linux_inventory, software_build
 from lurker_lab.suites.schema import case_key

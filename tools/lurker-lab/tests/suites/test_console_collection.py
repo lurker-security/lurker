@@ -28,7 +28,7 @@ from lurker_lab.suites import worker
 from lurker_lab.suites.bundles import load_json, publish_manifest
 from lurker_lab.suites.classification import case_path
 from lurker_lab.suites.cli import main
-from lurker_lab.suites.commands import OPENBSD_COMMAND_START
+from lurker_lab.common.commands import OPENBSD_COMMAND_START
 from lurker_lab.suites.coordinator import PACK_REMOTE
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.evidence_transfer import pack_bundle

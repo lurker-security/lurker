@@ -11,7 +11,7 @@ from lurker_lab.common.ssh import SSH, identify
 from .bundles import load_json, regular_bytes, verify_bundle
 from .classification import case_path, classify_host
 from .collection import collection_lock
-from .commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from .coordinator import round_host
 from .frozen import verify_archive
 from .macos_recovery_probe import NATIVE_PROBE

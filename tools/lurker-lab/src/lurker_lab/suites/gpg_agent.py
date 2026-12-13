@@ -8,7 +8,7 @@ import subprocess
 import time
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
-from .commands import BUILD_ENVIRONMENT, utc_now, utc_text
+from lurker_lab.common.commands import BUILD_ENVIRONMENT, utc_now, utc_text
 from .gpg_agent_paths import verify_directories
 from .gpg_agent_scope import identity
 from .schema import timestamp

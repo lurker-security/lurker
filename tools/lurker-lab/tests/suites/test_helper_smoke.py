@@ -12,7 +12,7 @@ import uuid
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case, CaseFailed
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.helper_protocol import DECODE_DIAGNOSTIC, INVALID_REQUEST, helper_capabilities
 from lurker_lab.suites.helper_recipe import helper_smoke_recipe, helper_system
 from lurker_lab.suites.helper_smoke import helper_response, helper_smoke, private_home_unchanged

@@ -15,7 +15,7 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.environment.worker import LocalTransport
 from .bundles import load_json
 from .collection import collection_lock
-from .commands import utc_now
+from lurker_lab.common.commands import utc_now
 from .coordinator import prepare_transfer
 from .frozen import verify_archive
 from .schema import timestamp

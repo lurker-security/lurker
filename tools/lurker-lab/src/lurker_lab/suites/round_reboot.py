@@ -15,7 +15,7 @@ from lurker_lab.environment.guest_reboot import (
 )
 from .bundles import load_json, regular_bytes
 from .catalog import LINUX
-from .commands import utc_now
+from lurker_lab.common.commands import utc_now
 from .freebsd_reboot_case import REBOOT_KEYS
 from .freebsd_shutdown import FIXTURE_ROOT, NativeShutdown, exercise, reboot_and_observe, verify_shutdown
 from .qualification_scope import reboot_scope_keys

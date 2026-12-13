@@ -17,7 +17,7 @@ from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.jobs import live_identity, observe_job
 from lurker_lab.common.source import private_directory
 from lurker_lab.suites import worker
-from lurker_lab.suites.commands import retained_children
+from lurker_lab.common.commands import retained_children
 from lurker_lab.suites.cli import main
 from lurker_lab.suites.coordinator import collect_host, collect_round, host_clock_problem, observe_host, prepare_transfer, run_pilot, start_round
 from lurker_lab.suites.collection import collection_lock

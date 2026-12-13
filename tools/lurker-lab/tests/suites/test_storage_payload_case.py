@@ -11,7 +11,7 @@ from unittest.mock import Mock
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case,CaseFailed
-from lurker_lab.suites.commands import utc_now,utc_text
+from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.mounted_payload import payload_actions
 from lurker_lab.suites.storage_fixture_case import LinuxStorageFixture

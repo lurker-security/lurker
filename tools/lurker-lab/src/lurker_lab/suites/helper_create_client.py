@@ -14,7 +14,7 @@ from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json,json_bytes
 from lurker_lab.common.source import private_directory
 from .bundles import load_json
-from .commands import utc_now
+from lurker_lab.common.commands import utc_now
 from .helper_create_facts import helper_create_completed_valid,helper_create_ready_valid,helper_process_record,same_helper_process
 from .linux_guard import administrator_python,root_path
 from .linux_helper_create_observer import administrator_helper_create_observer_source

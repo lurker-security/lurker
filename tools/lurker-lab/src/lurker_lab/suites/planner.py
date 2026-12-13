@@ -22,7 +22,7 @@ from .baseline import freeze_baseline
 from .candidate_catalog import candidate_catalog
 from .candidates import candidate_bytes, candidate_input_path, load_candidates
 from .catalog import qualification_catalog
-from .commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.build.deb_build import ASSETS
 from .development_catalog import development_catalog
 from .execution_order import execution_order

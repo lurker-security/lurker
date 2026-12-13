@@ -26,7 +26,7 @@ from lurker_lab.environment.bootstrap import resolve
 from lurker_lab.environment.guest_reboot import same_machine
 from .bundles import load_json
 from .collection import collection_lock, ingest
-from .commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from .evidence_transfer import unpack_bundle
 from .frozen import verify_archive
 from .full_report import publish_full_report

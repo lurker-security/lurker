@@ -14,7 +14,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import package_tools, private_directory
 from lurker_lab.common.version import tools_identity
 from .baseline import freeze_baseline
-from .commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from .fixtures import add_reader_bundle, qualification_fixtures
 from .frozen import freeze_archive
 from .qa_catalog import qa_catalog

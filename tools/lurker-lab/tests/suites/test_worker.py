@@ -393,7 +393,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         from lurker_lab.suites.capacity import GIB
         from lurker_lab.suites.classification import case_path
         from lurker_lab.suites.collection import ingest
-        from lurker_lab.suites.commands import utc_now, utc_text
+        from lurker_lab.common.commands import utc_now, utc_text
         from lurker_lab.suites.publication import publish_snapshot
 
         archive, workers = self.capacity_round()

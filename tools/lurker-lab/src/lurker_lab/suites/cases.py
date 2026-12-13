@@ -9,7 +9,7 @@ from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, rea
 from lurker_lab.common.source import private_directory
 from .assertions import compare
 from .classification import case_path
-from .commands import execute, utc_now, utc_text
+from lurker_lab.common.commands import execute, utc_now, utc_text
 from .receipts import choice, receipt, step
 from .schema import digest, slug
 from .terminal import execute_terminal

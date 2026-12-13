@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.jobs import live_identity
 from lurker_lab.common.records import read_json
-from lurker_lab.suites.commands import execute, retained_children, utc_text
+from lurker_lab.common.commands import execute, retained_children, utc_text
 
 
 class NativeCommandTests(unittest.TestCase):
@@ -78,7 +78,7 @@ print("rustc-LLVM ERROR: out of memory", flush=True)
 raise SystemExit(101)
 """
         argv = [sys.executable, "-c", simulated_compiler]
-        with patch("lurker_lab.suites.commands.platform.system", return_value="OpenBSD"):
+        with patch("lurker_lab.common.commands.platform.system", return_value="OpenBSD"):
             failure = execute(argv, checkout, self.environment, self.root / "cargo-test", 10, self.deadline)
             next_case = execute([git, "status", "--porcelain", "--untracked-files=all"], checkout,
                                 self.environment, self.root / "source-check", 10, self.deadline)

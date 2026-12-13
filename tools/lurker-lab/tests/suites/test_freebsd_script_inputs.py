@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json, sha256_file
-from lurker_lab.suites.commands import execute, utc_now, utc_text
+from lurker_lab.common.commands import execute, utc_now, utc_text
 from lurker_lab.suites.freebsd_script_inputs import CRYPTOMATOR_ARCHIVES, DOWNLOAD_ARCHIVES, freebsd_script_inputs, guardian_inputs
 
 

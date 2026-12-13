@@ -9,7 +9,7 @@ from unittest.mock import call, patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case
-from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.macos_directory_storage import MacDirectoryStorage, macos_directory_storage_recipe
 from lurker_lab.suites.macos_image_case import HDIUTIL, MacImageLifecycle, payload_digest
 from lurker_lab.suites.macos_image_recipe import macos_image_recipe

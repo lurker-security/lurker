@@ -11,7 +11,7 @@ import time
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json
 from .bundles import load_json
-from .commands import utc_now, utc_text
+from lurker_lab.common.commands import utc_now, utc_text
 from .helper_response import helper_response_facts
 from .schema import timestamp
 from .linux_process_identity import linux_process_identity
