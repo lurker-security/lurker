@@ -6,10 +6,11 @@ import secrets
 import time
 
 from lurker_lab.common.jobs import remote_job
+from lurker_lab.common.polling import poll
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from lurker_lab.common.source import private_directory, transfer_file
-from lurker_lab.common.ssh import Identity, RemoteError, RemoteTimeout, identify
+from lurker_lab.common.ssh import Identity, RemoteError, identify
 from lurker_lab.environment.guest_reboot import (
     capture, launch_locked_reboot, observe_new_boot, owner_record, require_reboot_assignment, same_machine,
 )
@@ -172,7 +173,36 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
     native_args = (transport, interpreter, request['tools_path'], request['tools_sha256'])
     stage = reboot_stage_name(key) if per_case else 'after-reboot'
     next_job = str(PurePosixPath(job) / stage)
-    observed = remote_job(*native_args, 'observe', next_job)
+    folder = root / 'launch' / host.id
+    local = folder / stage / 'resume.json' if per_case else folder / 'reboot-resume.json'
+    intent = local.with_suffix('.launch.json')
+    package = plan.get('schema') == 3
+
+    def observe(**options):
+        if package:
+            if not intent.exists():
+                return {'status': 'absent'}
+            digest = hashlib.sha256(local.read_bytes()).hexdigest()
+            if read_json(intent) != {'request_sha256': digest}:
+                raise ValueError('reboot continuation request changed')
+            return remote_job(*native_args, 'observe-claim', next_job, digest, 'lurker_lab.suites.worker', **options)
+        return remote_job(*native_args, 'observe', next_job, **options)
+
+    def resolve_phase(first):
+        if not wait:
+            return first()
+        end = time.monotonic() + (timestamp(plan['deadline']) - utc_now()).total_seconds()
+        initial = [first]
+
+        def attempt():
+            result = initial.pop()() if initial else observe(timeout=min(30, max(0, end - time.monotonic())))
+            if package and result['status'] == 'absent' and intent.exists():
+                raise ValueError('unconfirmed reboot continuation, refusing a second launch')
+            return result['status'] not in {'running', 'process-check-pending', 'ssh-observation-pending'}, result
+
+        return poll(attempt, end, now=time.monotonic, sleep=time.sleep)
+
+    observed = resolve_phase(observe)
     if observed['status'] == 'absent':
         if not wait or utc_now() >= timestamp(plan['deadline']):
             return state
@@ -189,8 +219,6 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
         expected = result['boot']['after'] if 'boot' in result else checkpoint.get('before', request['identity'])
         if changed.record() != expected:
             raise ValueError('guest reboot continuation has a different native identity')
-        local = root / 'launch' / host.id
-        local = local / stage / 'resume.json' if per_case else local / 'reboot-resume.json'
         resume = {'checkpoint_sha256': stamp, 'result': result}
         if per_case:
             resume['case_key'] = key
@@ -201,14 +229,9 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
         else:
             atomic_json(local, packet)
         remote = transfer_file(transport, interpreter, local, host.resolved_roots(changed.home)['work_root'])
-        observed = remote_job(*native_args, 'launch', next_job, remote, hashlib.sha256(local.read_bytes()).hexdigest(),
-                              'lurker_lab.suites.worker')
-    while wait and observed['status'] in {'running', 'process-check-pending', 'ssh-observation-pending'}:
-        if utc_now() >= timestamp(plan['deadline']):
-            break
-        time.sleep(2)
-        try:
-            observed = remote_job(*native_args, 'observe', next_job)
-        except RemoteTimeout:
-            observed = {'status': 'ssh-observation-pending', 'lock_retained': True}
+        digest = hashlib.sha256(local.read_bytes()).hexdigest()
+        if package:
+            atomic_json(intent, {'request_sha256': digest})
+        observed = resolve_phase(lambda: remote_job(*native_args, 'launch', next_job, remote, digest,
+                                                    'lurker_lab.suites.worker'))
     return observed

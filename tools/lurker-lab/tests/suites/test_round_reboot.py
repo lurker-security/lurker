@@ -35,6 +35,26 @@ class RoundRebootTests(unittest.TestCase):
         atomic_json(self.local / 'boot-intent.json', self.intent)
         atomic_bytes(self.local / 'credential', b'original credential')
 
+    def test_interrupted_resume_observes_the_same_claim_without_relaunch(self):
+        from lurker_lab.common.ssh import RemoteError
+        from lurker_lab.suites.round_reboot import continue_reboot_case
+        host = SimpleNamespace(id='freebsd', reboot_guest=True)
+        plan = {'schema': 3, 'round': 'round', 'plan': [{'key': V10_KEY}], 'deadline': '2099-01-01T00:00:00Z'}
+        state = {'result': {'case_key': V10_KEY, 'host': host.id, 'round': plan['round']}}
+        args = (self.root, None, host, {'job_root': str(self.job), 'bootstrap': 'python'}, self.request, state, plan)
+        local = self.local.parent / 'reboot-resume.json'
+        atomic_json(local, self.request)
+        digest = hashlib.sha256(local.read_bytes()).hexdigest()
+        atomic_json(local.with_suffix('.launch.json'), {'request_sha256': digest})
+        prefix = 'lurker_lab.suites.round_reboot.'
+        replies = [RemoteError('lost'), {'status': 'running'}, {'status': 'terminal'}, {'status': 'absent'}]
+        with patch(prefix + 'remote_job', side_effect=replies) as job, patch(prefix + 'time.sleep') as sleep:
+            self.assertEqual(continue_reboot_case(*args, wait=True), {'status': 'terminal'})
+            with self.assertRaisesRegex(ValueError, 'second launch'):
+                continue_reboot_case(*args, wait=True)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [30, 60])
+        self.assertEqual([(c.args[4], c.args[6]) for c in job.call_args_list], [('observe-claim', digest)] * 4)
+
     def test_dragonfly_combined_reboot_requires_the_original_per_case_checkpoint(self):
         from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
         from lurker_lab.suites.round_reboot import continue_reboot_case
