@@ -37,11 +37,13 @@ def linux_mount_identity(path, descriptor, proc='/proc'):
     ids = [line.split(':',1)[1].strip() for line in fdinfo if line.startswith('mnt_id:')]
     inodes = [line.split(':',1)[1].strip() for line in fdinfo if line.startswith('ino:')]
     stat_device = str(os.major(info.st_dev))+':'+str(os.minor(info.st_dev))
-    # Btrfs getattr reports the subvolume's anonymous device. Mountinfo uses
-    # the superblock device. The kernel descriptor mount ID binds both to
-    # this exact mount; preserve the two device observations independently.
+    # APFS reports an anonymous device for each volume while mountinfo reports
+    # the backing block device. Keep both and bind them with the descriptor's
+    # mount ID and inode, as for the Btrfs subvolume device.
+    apfs_volume_device = (row['filesystem'] == 'apfs' and os.major(info.st_dev) == 0
+                          and os.minor(info.st_dev) > 0 and int(row['device'].split(':', 1)[0]) > 0)
     if (row['id'] <= 0 or ids != [str(row['id'])] or inodes != [str(info.st_ino)]
-            or (row['filesystem'] != 'btrfs' and row['device'] != stat_device)
+            or (row['filesystem'] != 'btrfs' and row['device'] != stat_device and not apfs_volume_device)
             or any(len(set(row[key]) & {'ro','rw'}) != 1 for key in ('options','super_options'))):
         raise ValueError('held descriptor does not match a complete native mount identity')
     namespace = (proc/'self/ns/mnt').readlink().as_posix()

@@ -4,6 +4,7 @@ from pathlib import Path
 import platform
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from lurker_lab.suites.mount_paths import mount_root_metadata, open_mount_directory
@@ -72,6 +73,25 @@ class MountedIdentityControls(unittest.TestCase):
         self.assertEqual(mount_unescape(r'/path\134040'),r'/path\040')
         self.assertEqual(mount_unescape(r'/path\040space'),'/path space')
         with self.assertRaises(ValueError):mount_unescape(r'/unknown\777')
+
+    def test_apfs_volume_device_can_differ_from_its_backing_block_device(self):
+        info = os.fstat(self.fd)
+        anonymous = SimpleNamespace(st_dev=os.makedev(0, 42), st_ino=info.st_ino,
+                                    st_uid=info.st_uid, st_gid=info.st_gid, st_mode=info.st_mode)
+        mountinfo = self.proc / 'self/mountinfo'
+        path = str(self.path).replace(' ', r'\040')
+        row = f'35 24 253:0 / {path} rw - apfs /dev/mapper/owned rw\n'
+        mountinfo.write_text(row)
+        with patch('lurker_lab.suites.mounted_identity.os.fstat', return_value=anonymous):
+            observed = linux_mount_identity(str(self.path), self.fd, self.proc)
+            self.assertEqual(observed['filesystem_device'], '253:0')
+            self.assertEqual(observed['root']['device'], os.makedev(0, 42))
+            mountinfo.write_text(row.replace('253:0', '0:43'))
+            with self.assertRaisesRegex(ValueError, 'complete native mount identity'):
+                linux_mount_identity(str(self.path), self.fd, self.proc)
+            mountinfo.write_text(row.replace('35 24', '36 24'))
+            with self.assertRaisesRegex(ValueError, 'complete native mount identity'):
+                linux_mount_identity(str(self.path), self.fd, self.proc)
 
     def test_guard_refuses_os_root_root_identity_and_a_replaced_mount_before_io(self):
         expected={'system':platform.system(),'mountpoint':str(self.path),'readonly':False,'root':mount_root_metadata(os.fstat(self.fd))}
