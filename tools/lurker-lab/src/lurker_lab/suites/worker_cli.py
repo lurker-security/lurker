@@ -43,6 +43,8 @@ def local_job(plan_path, host_id, result_dir, *, allowed_hosts=None):
     if plan_path.name != "round.json":
         raise ValueError("--plan must name round.json in a complete frozen input archive")
     frozen = verify_archive(plan_path.parent)
+    if frozen["plan"]["schema"] != 3:
+        raise ValueError("source rounds are historical evidence only. Supply a package QA plan")
     if host_id not in frozen["plan"]["hosts"] or allowed_hosts is not None and host_id not in allowed_hosts:
         raise ValueError("host is outside this frozen plan or native adapter")
     host = Host(**load_json(frozen["files"]["inventory.json"])["hosts"][host_id])
@@ -96,9 +98,8 @@ def local_job(plan_path, host_id, result_dir, *, allowed_hosts=None):
                        "tools_path": str(plan_path.parent / "tools.zip"), "tools_sha256": hashlib.sha256(frozen["files"]["tools.zip"]).hexdigest(),
                        "python": python}
             atomic_json(request_path, request)
-        if frozen["plan"]["schema"] == 3:
-            record = load_json(frozen["files"]["packages.json"])[host.id]
-            stage_local_package(plan_path.parent / "packages", roots["work_root"], record)
+        record = load_json(frozen["files"]["packages.json"])[host.id]
+        stage_local_package(plan_path.parent / "packages", roots["work_root"], record)
         state = launch_job(job, request_path, sha256_file(request_path), request["tools_path"], request["tools_sha256"], MODULE)
         return job, frozen["plan"], state
 

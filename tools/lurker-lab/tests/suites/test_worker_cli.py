@@ -14,11 +14,16 @@ class NativeWorkerEntryTests(unittest.TestCase):
         self.fixture = fixtures.NativeWorkerControlTests()
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
-        self.plan = self.fixture.archive / "round.json"
+        from lurker_lab.suites.qa_planner import prepare_qa
+        from test_planner import tool_identity
+        packages = self.fixture.root / "packages"
+        packages.mkdir()
+        self.plan = prepare_qa(self.fixture.fixture.site, packages, version=tool_identity(),
+                               pilot="debian", suites=["smoke"]) / "round.json"
         self.host = self.fixture.fixture.site.hosts["debian"]
         self.identity = self.fixture.identity
         self.roots = self.host.resolved_roots(self.identity.home)
-        self.round = self.fixture.frozen["plan"]["round"]
+        self.round = self.plan.parent.name
         self.result = Path(self.roots["result_root"]) / self.round / "debian"
         self.job = Path(self.roots["work_root"]) / "qualification" / self.round
 
@@ -30,6 +35,11 @@ class NativeWorkerEntryTests(unittest.TestCase):
         atomic_json(job / "claim.json", {"token": request["token"], "request_sha256": request_sha,
                     "tools_sha256": tools_sha, "module": module})
         return {"status": "running"}
+
+    def test_archived_source_round_cannot_dispatch(self):
+        with patch("lurker_lab.suites.worker_cli.native_identity", side_effect=AssertionError("no host contact")):
+            with self.assertRaisesRegex(ValueError, "historical evidence"):
+                local_job(self.fixture.archive / "round.json", "debian", self.result)
 
     def test_new_launch_and_repeat_observe_use_one_immutable_job(self):
         with patch("lurker_lab.suites.worker_cli.native_identity", return_value=self.identity), \
@@ -76,7 +86,7 @@ class NativeWorkerEntryTests(unittest.TestCase):
 
     def test_expired_plan_cannot_start_a_new_native_job(self):
         with patch("lurker_lab.suites.worker_cli.native_identity", return_value=self.identity), \
-             patch("lurker_lab.suites.worker_cli.utc_now", return_value=timestamp(self.fixture.frozen["plan"]["deadline"])), \
+             patch("lurker_lab.suites.worker_cli.utc_now", return_value=timestamp(read_json(self.plan)["deadline"])), \
              patch("lurker_lab.suites.worker_cli.HostLock") as lock, \
              patch("lurker_lab.suites.worker_cli.launch_job") as launch:
             with self.assertRaisesRegex(ValueError, "deadline passed"):
