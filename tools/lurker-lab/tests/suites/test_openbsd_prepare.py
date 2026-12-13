@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.openbsd_guard import administrator_python
+from lurker_lab.common.openbsd_guard import administrator_python
 from lurker_lab.suites.openbsd_prepare import ROOT_PREPARE, namespace_state, prepare_openbsd
 
 

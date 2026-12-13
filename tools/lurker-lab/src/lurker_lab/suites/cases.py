@@ -204,7 +204,7 @@ class Case:
             if str(root_path(argv[0], single=True)) != argv[0]:
                 raise ValueError('NetBSD cleanup sudo differs from its administrator path')
         if host == 'openbsd':
-            from .openbsd_guard import root_path
+            from lurker_lab.common.openbsd_guard import root_path
             if str(root_path(argv[0], single=True)) != argv[0]:
                 raise ValueError('OpenBSD cleanup sudo differs from its administrator path')
         self.cleanup='unknown'

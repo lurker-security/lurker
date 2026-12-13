@@ -4,8 +4,8 @@ from pathlib import Path
 import platform
 
 from lurker_lab.common.records import sha256_file
-from .openbsd_guard import root_path
-from .openbsd_inputs import native_toolchain, relink_input
+from lurker_lab.common.openbsd_guard import root_path
+from lurker_lab.common.openbsd_inputs import native_toolchain, relink_input
 from lurker_lab.common.openbsd_metadata import validate_dependencies, validate_wantlibs
 from .schema import digest, fields
 

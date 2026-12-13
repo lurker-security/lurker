@@ -16,8 +16,9 @@ import zipfile
 
 from lurker_lab.common.records import reject_constant, unique_object
 from .bundles import load_json
-from . import openbsd_guard, pkg_guard
-from .openbsd_guard import guard_owner, root_directory, root_path
+from lurker_lab.common import openbsd_guard
+from . import pkg_guard
+from lurker_lab.common.openbsd_guard import guard_owner, root_directory, root_path
 from .reader_seeds import BUNDLE_BYTES, BUNDLE_SHA256
 
 

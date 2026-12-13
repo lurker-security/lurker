@@ -12,7 +12,7 @@ import tempfile
 
 from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 from .bsd_mounts import parse_native_mounts
-from .bsd_reboot_handoff import confirmed_bsd_handoff
+from lurker_lab.common.bsd_reboot_handoff import confirmed_bsd_handoff
 from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
 from .linux_exfat_identity import decode_exfat_boot_sector
@@ -27,7 +27,7 @@ from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, 
 from .openbsd_crypto_release import openbsd_crypto_released
 from .openbsd_exchange_filesystem import (OPENBSD_EXCHANGE_TOOLS, openbsd_exchange_extent, openbsd_exchange_filesystem,
                                           openbsd_exchange_writer)
-from .openbsd_guard import boot_identity, guard_owner, root_directory, root_path
+from lurker_lab.common.openbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .openbsd_mount import observe_openbsd_mount
 from .openbsd_storage import parse_disks, vnode_nodes
 

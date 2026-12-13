@@ -15,7 +15,7 @@ from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, 
                                      node_identity, raw_ffs1_identity, raw_ffs2_identity, raw_node, vnode_backing_identity)
 from .openbsd_exchange_filesystem import (OPENBSD_EXCHANGE_TOOLS, openbsd_exchange_extent, openbsd_exchange_filesystem,
                                          openbsd_exchange_writer)
-from .openbsd_guard import root_path
+from lurker_lab.common.openbsd_guard import root_path
 from .openbsd_mount import administrator_mount_source, is_openbsd_reboot_mountpoint, observe_openbsd_mount
 
 

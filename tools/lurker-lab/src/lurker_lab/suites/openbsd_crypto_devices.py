@@ -8,7 +8,7 @@ import re
 import stat
 import struct
 
-from .openbsd_guard import root_path
+from lurker_lab.common.openbsd_guard import root_path
 
 
 # OpenBSD amd64 <dev/vndioctl.h>, <sys/ioccom.h> and <ufs/ffs/fs.h>.

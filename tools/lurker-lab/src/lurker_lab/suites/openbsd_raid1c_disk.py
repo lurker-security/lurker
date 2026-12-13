@@ -13,7 +13,7 @@ from .openbsd_assigned_disk import OPENBSD_SD, inspect_openbsd_whole_disk, openb
 from .openbsd_crypto_devices import node_identity, raw_node
 from .openbsd_crypto_disk import (OPENBSD_CRYPTO_DISK_FILESYSTEMS, administrator_openbsd_crypto_disk_source,
                                   observe_physical_disk_filesystem)
-from .openbsd_guard import guard_owner, root_path
+from lurker_lab.common.openbsd_guard import guard_owner, root_path
 from .openbsd_mount import observe_openbsd_mount
 from .openbsd_raid1c_observer import raid1c_status
 from .openbsd_softraid_profile import decode_softraid_profile

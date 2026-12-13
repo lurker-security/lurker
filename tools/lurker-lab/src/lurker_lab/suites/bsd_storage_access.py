@@ -8,7 +8,7 @@ import pwd
 
 from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 from .bsd_reader_admin import bounded_regular_file
-from .bsd_reboot_handoff import confirmed_bsd_handoff
+from lurker_lab.common.bsd_reboot_handoff import confirmed_bsd_handoff
 from .bundles import load_json
 from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE

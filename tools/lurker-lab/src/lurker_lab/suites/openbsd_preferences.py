@@ -14,7 +14,7 @@ from .directory_preferences import (DirectoryPreferences, directory_destination_
                                     directory_wrong_credential_recipe)
 from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
-from .openbsd_guard import administrator_python, root_path
+from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from .openbsd_plain_ffs import (OPENBSD_NTFS_FORMAT, OPENBSD_NTFS_MOUNT, OPENBSD_PLAIN_BACKINGS,
                                 administrator_openbsd_plain_ffs_source)
 from .openbsd_preferences_observer import openbsd_preferences_observer, openbsd_preferences_paths

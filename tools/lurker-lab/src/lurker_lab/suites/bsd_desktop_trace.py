@@ -9,7 +9,8 @@ import subprocess
 
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import reject_constant, sha256_file, unique_object
-from . import netbsd_guard, openbsd_guard, pkg_guard
+from lurker_lab.common import openbsd_guard
+from . import netbsd_guard, pkg_guard
 from .bundles import load_json
 from .desktop_exec import DesktopAppendExecActivity, DesktopExecActivity
 from lurker_lab.common.pkg_inputs import administrator_file

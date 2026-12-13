@@ -1,7 +1,7 @@
 """Build a native OpenBSD candidate through the shared BSD package pipeline."""
 
 from .bsd_build import build_bsd
-from .openbsd_inputs import observe_inputs
+from lurker_lab.common.openbsd_inputs import observe_inputs
 
 
 def build_openbsd(case, inputs, identity, state):

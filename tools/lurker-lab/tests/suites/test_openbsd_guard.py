@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.openbsd_guard import administrator_python, boot_identity, guard_owner, root_directory, root_path
+from lurker_lab.common.openbsd_guard import administrator_python, boot_identity, guard_owner, root_directory, root_path
 
 
 class OpenbsdOwnerControls(unittest.TestCase):
@@ -21,7 +21,7 @@ class OpenbsdOwnerControls(unittest.TestCase):
                                     ('OpenBSD', 0, {'host_id': 'netbsd'}), ('OpenBSD', 0, {'boot': 'time=1234'}),
                                     ('OpenBSD', 0, {'token': 'a'*31}), ('OpenBSD', 0, {'operation': '../transaction'})]:
             with self.subTest(system=system, uid=uid, change=change), patch('platform.system', return_value=system), \
-                    patch('os.geteuid', return_value=uid), patch('lurker_lab.suites.openbsd_guard.root_path') as paths:
+                    patch('os.geteuid', return_value=uid), patch('lurker_lab.common.openbsd_guard.root_path') as paths:
                 with self.assertRaises(ValueError):
                     guard_owner(self.owner() | change)
                 paths.assert_not_called()
@@ -34,9 +34,9 @@ class OpenbsdOwnerControls(unittest.TestCase):
             (root/'owner.json').write_text(json.dumps(owner))
             (root/'token').write_text(owner['token'])
             with patch('platform.system', return_value='OpenBSD'), patch('os.geteuid', return_value=0), \
-                    patch('lurker_lab.suites.openbsd_guard.root_path', side_effect=lambda value, directory=False, single=False: root if directory else root/Path(value).name), \
+                    patch('lurker_lab.common.openbsd_guard.root_path', side_effect=lambda value, directory=False, single=False: root if directory else root/Path(value).name), \
                     patch.object(Path, 'is_file', return_value=True), patch('pwd.getpwuid'), \
-                    patch('lurker_lab.suites.openbsd_guard.boot_identity', return_value=owner['boot']):
+                    patch('lurker_lab.common.openbsd_guard.boot_identity', return_value=owner['boot']):
                 self.assertEqual(guard_owner(owner), owner)
                 for change in ({'token': 'c'*32}, {'boot': '1234567891'}, {'machine': 'd'*64}):
                     with self.subTest(change=change), self.assertRaises(ValueError):
@@ -68,9 +68,9 @@ class OpenbsdOwnerControls(unittest.TestCase):
 
             with (patch('platform.system', return_value='OpenBSD'), patch('os.geteuid', return_value=0),
                   patch('os.uname', return_value=SimpleNamespace(release='same-kernel')),
-                  patch('lurker_lab.suites.openbsd_guard.root_path', side_effect=native_path),
+                  patch('lurker_lab.common.openbsd_guard.root_path', side_effect=native_path),
                   patch.object(Path, 'is_file', return_value=True), patch('pwd.getpwuid'),
-                  patch('lurker_lab.suites.openbsd_guard.boot_identity', return_value=boot)):
+                  patch('lurker_lab.common.openbsd_guard.boot_identity', return_value=boot)):
                 with self.assertRaisesRegex(ValueError, 'boot identity changed'):
                     guard_owner(owner, allow_confirmed_reboot=True)
                 (marker / 'boot').write_text(boot)
@@ -80,7 +80,7 @@ class OpenbsdOwnerControls(unittest.TestCase):
 
     def test_user_controlled_native_python_is_refused(self):
         with patch.object(Path, 'exists', return_value=True), patch.object(Path, 'resolve', return_value=Path('/usr/local/bin/python3.15')), \
-                patch('lurker_lab.suites.openbsd_guard.root_path', side_effect=ValueError('unsafe interpreter')):
+                patch('lurker_lab.common.openbsd_guard.root_path', side_effect=ValueError('unsafe interpreter')):
             with self.assertRaisesRegex(ValueError, 'unsafe interpreter'):
                 administrator_python()
 

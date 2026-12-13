@@ -1,6 +1,6 @@
 """Check the root-owned handoff under the original BSD machine lock."""
 
-from .bundles import load_json
+from lurker_lab.common.records import load_json
 
 
 def confirmed_bsd_handoff(active, owner, boot, root_path):

@@ -7,7 +7,7 @@ from pathlib import Path
 from lurker_lab.common.records import json_bytes, sha256_file
 from .cases import CaseFailed
 from .openbsd_build import build_openbsd
-from .openbsd_guard import administrator_python, root_path
+from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from .openbsd_mutation import ROOT_MUTATE
 from .openbsd_prepare import ROOT_PREPARE
 from .package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain

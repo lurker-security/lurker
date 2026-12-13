@@ -4,7 +4,7 @@ import inspect
 
 from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_mounts import parse_native_mounts
-from .bsd_reboot_handoff import confirmed_bsd_handoff
+from lurker_lab.common.bsd_reboot_handoff import confirmed_bsd_handoff
 from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
 from .linux_guard import save_record
@@ -16,7 +16,7 @@ from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, 
                                      raw_ffs1_identity, raw_ffs2_identity, raw_node, vnode_backing_identity)
 from .openbsd_crypto_release import openbsd_crypto_released
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, openbsd_exchange_writer
-from .openbsd_guard import boot_identity, guard_owner, root_directory, root_path
+from lurker_lab.common.openbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .openbsd_mount import observe_openbsd_mount
 from .openbsd_storage import parse_disks, vnode_nodes
 from .openbsd_storage_fixture import openbsd_fixture_queries

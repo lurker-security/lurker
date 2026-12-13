@@ -9,7 +9,7 @@ import subprocess
 
 from .bsd_mounts import parse_native_mounts
 from .openbsd_crypto_devices import node_identity
-from .openbsd_guard import guard_owner, root_path
+from lurker_lab.common.openbsd_guard import guard_owner, root_path
 from .openbsd_mount import administrator_mount_source
 from .openbsd_storage import parse_disks
 

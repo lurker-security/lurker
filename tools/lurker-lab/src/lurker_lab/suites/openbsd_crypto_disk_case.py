@@ -23,7 +23,7 @@ from .mounted_payload import payload_actions
 from .openbsd_assigned_disk import administrator_openbsd_whole_disk_source, openbsd_whole_assignment
 from .openbsd_crypto_disk import OPENBSD_CRYPTO_DISK_FILESYSTEMS, administrator_openbsd_crypto_disk_source
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
-from .openbsd_guard import administrator_python, root_path
+from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from .openbsd_mount import administrator_mount_source
 from .openbsd_raid1c_disk import administrator_openbsd_raid1c_disk_source
 from .payload_inputs import load_payload_inputs

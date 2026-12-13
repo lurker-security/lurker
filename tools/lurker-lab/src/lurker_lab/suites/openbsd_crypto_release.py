@@ -3,7 +3,7 @@
 from .bsd_mounts import parse_native_mounts
 from .bsd_vnodes import bsd_active_references
 from .openbsd_crypto_devices import vnode_backing_identity
-from .openbsd_guard import root_path
+from lurker_lab.common.openbsd_guard import root_path
 from .openbsd_storage import parse_disks, vnode_nodes
 
 

@@ -5,15 +5,15 @@ import inspect
 from lurker_lab.common.records import reject_constant, sha256_file, unique_object
 from lurker_lab.common.bsd_archive import complete_tar_stream, payload_links
 from lurker_lab.common.bsd_payload import validate_bsd_files
-from .bsd_reboot_handoff import confirmed_bsd_handoff
+from lurker_lab.common.bsd_reboot_handoff import confirmed_bsd_handoff
 from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
 from .linux_guard import save_record
 from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .openbsd_context import verify_context
-from .openbsd_guard import administrator_python, boot_identity, guard_owner, root_directory, root_path
-from .openbsd_inputs import NATIVE_TOOLS, PERL_ROOTS, boot_relinked_path, native_toolchain, relink_input, stock_relink_archive
+from lurker_lab.common.openbsd_guard import administrator_python, boot_identity, guard_owner, root_directory, root_path
+from lurker_lab.common.openbsd_inputs import NATIVE_TOOLS, PERL_ROOTS, boot_relinked_path, native_toolchain, relink_input, stock_relink_archive
 from lurker_lab.common.openbsd_metadata import PREFIX, inspect_plist, validate_dependencies, validate_wantlibs
 from lurker_lab.common.openbsd_package import CONTROLS, archive_inventory, inspect_openbsd, raw_headers
 from lurker_lab.common.pkg_inputs import administrator_file

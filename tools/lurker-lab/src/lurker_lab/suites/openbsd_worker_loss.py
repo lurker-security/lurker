@@ -11,7 +11,7 @@ from .bsd_worker_loss import BSDWorkerLoss, bound_worker_session, private_sessio
 from .bundles import load_json
 from .directory_preferences import registered_native_mount_matches
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from .openbsd_guard import boot_identity, guard_owner, root_path
+from lurker_lab.common.openbsd_guard import boot_identity, guard_owner, root_path
 from .openbsd_mount import observe_openbsd_mount
 from .openbsd_plain_ffs import OPENBSD_PLAIN_FFS_BASE
 from .openbsd_preferences_observer import bsd_preferences_paths, openbsd_preferences_paths

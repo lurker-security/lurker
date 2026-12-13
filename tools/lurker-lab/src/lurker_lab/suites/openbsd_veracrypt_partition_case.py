@@ -9,7 +9,7 @@ from .bsd_veracrypt_lifecycle import BSDVeraCryptLifecycle, bsd_veracrypt_lifecy
 from .bundles import load_json
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
 from .openbsd_gpt_partition import administrator_openbsd_gpt_partition_source, openbsd_partition_assignment
-from .openbsd_guard import administrator_python
+from lurker_lab.common.openbsd_guard import administrator_python
 
 
 class OpenBSDVeraCryptPartition(BSDVeraCryptLifecycle):

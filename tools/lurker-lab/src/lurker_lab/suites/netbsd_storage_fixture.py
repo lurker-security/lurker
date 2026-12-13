@@ -29,7 +29,7 @@ from .netbsd_cgd_chain import (CGD_DISKLABEL_MOUNTS, CGD_EXTENT_CHECK_FILESYSTEM
                                cgd_source_chain, disklabel_mount_record, observe_mounted_cgd, vnode_backing_identity)
 from .netbsd_cgd_parameters import CGD_PARAMETERS, cgd_parameters, read_cgd_sidecar
 from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
-from .bsd_reboot_handoff import confirmed_bsd_handoff
+from lurker_lab.common.bsd_reboot_handoff import confirmed_bsd_handoff
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .netbsd_storage import device_units
 from .netbsd_storage_release import netbsd_storage_released

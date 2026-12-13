@@ -136,7 +136,7 @@ class PortableOpenBSD(unittest.TestCase):
             reader.inspect_package(self.package(), HOST, self.scratch)
 
     def test_native_observer_checks_exact_owner_and_records_relink_input(self):
-        from lurker_lab.suites import openbsd_inputs
+        from lurker_lab.common import openbsd_inputs
 
         self.observe.side_effect = openbsd_inputs.observe_inputs
         source = openbsd_inputs.administrator_relink_sources()

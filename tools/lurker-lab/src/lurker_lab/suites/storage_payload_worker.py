@@ -30,8 +30,8 @@ from .netbsd_guard import boot_identity as netbsd_boot_identity
 from .netbsd_storage_fixture import administrator_netbsd_fixture_source
 from .netbsd_storage_smoke import netbsd_chain_matches
 from .openbsd_crypto_chain import openbsd_chain_matches
-from .openbsd_guard import administrator_python as openbsd_administrator_python
-from .openbsd_guard import boot_identity as openbsd_boot_identity
+from lurker_lab.common.openbsd_guard import administrator_python as openbsd_administrator_python
+from lurker_lab.common.openbsd_guard import boot_identity as openbsd_boot_identity
 from .openbsd_mount import administrator_mount_source
 from .openbsd_storage_fixture import administrator_openbsd_fixture_source
 from .payload_inputs import load_payload_inputs

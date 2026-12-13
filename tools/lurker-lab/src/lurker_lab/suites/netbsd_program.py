@@ -10,7 +10,7 @@ from .bundles import load_json
 from .linux_guard import save_record
 from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .netbsd_context import NATIVE_TOOLS, verify_context
-from .bsd_reboot_handoff import confirmed_bsd_handoff
+from lurker_lab.common.bsd_reboot_handoff import confirmed_bsd_handoff
 from .netbsd_guard import administrator_python, boot_identity, guard_owner, root_directory, root_path
 from lurker_lab.common.netbsd_metadata import PREFIX, inspect_build_info, inspect_plist, validate_dependencies
 from lurker_lab.common.netbsd_package import CONTROLS, archive_inventory, inspect_netbsd

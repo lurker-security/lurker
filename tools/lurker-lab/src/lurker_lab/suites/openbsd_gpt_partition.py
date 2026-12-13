@@ -8,7 +8,7 @@ import re
 from .openbsd_assigned_disk import (administrator_openbsd_whole_disk_source, inspect_openbsd_whole_disk,
                                    openbsd_disk_node, openbsd_disk_query, openbsd_whole_assignment)
 from .openbsd_crypto_devices import node_identity
-from .openbsd_guard import guard_owner
+from lurker_lab.common.openbsd_guard import guard_owner
 from .storage_source_digest import VERACRYPT_HEADER_REGION
 
 

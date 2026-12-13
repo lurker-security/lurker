@@ -18,7 +18,7 @@ from .linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mount_probe import case_mount_probe
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
-from .openbsd_guard import administrator_python, root_path
+from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from .openbsd_mount import administrator_mount_source, create_openbsd_reboot_mountpoint
 from .openbsd_raid1c_observer import administrator_raid1c_observer_source
 from .openbsd_raid1c_recipe import (MIRROR_DUPLICATES, STORAGE_PHASES, SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe,

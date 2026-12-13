@@ -9,7 +9,7 @@ import stat
 from lurker_lab.common.records import atomic_json
 from .bsd_mounts import parse_native_mounts
 from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
-from .openbsd_guard import root_path
+from lurker_lab.common.openbsd_guard import root_path
 from lurker_lab.common.pkg_inputs import administrator_file
 
 

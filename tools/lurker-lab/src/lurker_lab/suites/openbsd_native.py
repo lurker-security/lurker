@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import stat
 
-from .openbsd_guard import root_path
+from lurker_lab.common.openbsd_guard import root_path
 from .bsd_directories import retire_private_directories
 
 

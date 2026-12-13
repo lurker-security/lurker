@@ -18,7 +18,7 @@ from .bundles import regular_bytes
 from .freebsd_reboot_case import RebootCasePending
 from .linux_reboot_case import begin_storage_reboot_case, confirmed_round_handoff
 from lurker_lab.common.mount_paths import mount_root_metadata
-from .openbsd_guard import administrator_python as openbsd_python
+from lurker_lab.common.openbsd_guard import administrator_python as openbsd_python
 from .openbsd_mount import create_openbsd_reboot_mountpoint, is_openbsd_reboot_mountpoint
 from .openbsd_storage import reboot_inventory_matches as openbsd_inventory_matches
 from .payload_inputs import load_payload_inputs

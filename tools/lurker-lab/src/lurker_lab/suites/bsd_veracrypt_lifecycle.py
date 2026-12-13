@@ -29,7 +29,7 @@ from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
 from .mount_probe import case_mount_probe
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
-from .openbsd_guard import administrator_python as openbsd_python
+from lurker_lab.common.openbsd_guard import administrator_python as openbsd_python
 from .openbsd_mount import administrator_mount_source as openbsd_mount_source
 from .payload_inputs import load_payload_inputs
 from .payload_spec import storage_sources

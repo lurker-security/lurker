@@ -6,7 +6,7 @@ import re
 from lurker_lab.common.records import sha256_file
 from .installed_files import observe_files
 from .openbsd_database import inspect_database
-from .openbsd_guard import root_path
+from lurker_lab.common.openbsd_guard import root_path
 
 
 def installed_state(candidate, audited, query, transaction):

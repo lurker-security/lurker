@@ -33,7 +33,7 @@ from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, CGD_REFUSE_FILESYSTEMS, requ
 from .netbsd_guard import root_path as netbsd_root_path
 from .openbsd_crypto_chain import openbsd_chain_matches
 from .openbsd_fixture_case import OpenBSDStorageFixture
-from .openbsd_guard import root_path as openbsd_root_path
+from lurker_lab.common.openbsd_guard import root_path as openbsd_root_path
 from .opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
 from .opensuse_ufs2_access import unrelated_account, verify_reopened_access
 from .pkg_guard import root_path as freebsd_root_path

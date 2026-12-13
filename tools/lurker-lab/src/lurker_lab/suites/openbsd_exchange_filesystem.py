@@ -8,7 +8,7 @@ import stat
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .openbsd_crypto_devices import node_identity, raw_node
-from .openbsd_guard import root_path
+from lurker_lab.common.openbsd_guard import root_path
 
 
 OPENBSD_EXCHANGE_TOOLS = {

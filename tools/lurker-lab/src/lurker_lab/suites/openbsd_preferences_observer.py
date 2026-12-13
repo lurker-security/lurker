@@ -4,10 +4,10 @@ import inspect
 
 from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_preferences_observer import bsd_preferences_paths, bsd_preferences_sessions, preferences_observer
-from .bsd_reboot_handoff import confirmed_bsd_handoff
+from lurker_lab.common.bsd_reboot_handoff import confirmed_bsd_handoff
 from .bundles import load_json
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from .openbsd_guard import administrator_python, boot_identity, guard_owner, root_path
+from lurker_lab.common.openbsd_guard import administrator_python, boot_identity, guard_owner, root_path
 from .openbsd_mount import observe_openbsd_mount
 from .openbsd_plain_ffs import OPENBSD_PLAIN_FFS_BASE
 

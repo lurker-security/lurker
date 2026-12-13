@@ -1,7 +1,7 @@
 """Check OpenBSD administrator paths, native boot identity and machine owner."""
 
-from .bsd_reboot_handoff import confirmed_bsd_handoff
-from .bundles import load_json
+from lurker_lab.common.bsd_reboot_handoff import confirmed_bsd_handoff
+from lurker_lab.common.records import load_json
 
 
 def root_path(value, directory=False, single=False):

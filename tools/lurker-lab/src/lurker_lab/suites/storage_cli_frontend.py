@@ -14,7 +14,7 @@ from .linux_guard import root_path as linux_root_path
 from .storage_keyfile_regression import keyfile_arguments
 from .netbsd_cgd_metadata_recipe import OPERATION as CGD_METADATA
 from .netbsd_guard import root_path as netbsd_root_path
-from .openbsd_guard import root_path as openbsd_root_path
+from lurker_lab.common.openbsd_guard import root_path as openbsd_root_path
 from .pkg_guard import root_path as freebsd_root_path
 from lurker_lab.common.pkg_inputs import administrator_file
 from .storage_commands import STORAGE_COMMANDS,storage_cli_command
