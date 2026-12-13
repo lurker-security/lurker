@@ -1,0 +1,128 @@
+"""Run one fixed native Build stage and retain its first failed check."""
+
+from pathlib import Path
+import re
+import time
+
+from lurker_lab.common.assertions import compare
+from lurker_lab.common.commands import execute
+from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, sha256_file
+from lurker_lab.common.source import private_directory
+from lurker_lab.common.validation import slug
+
+
+class BuildStopped(Exception):
+    def __init__(self, status, problem):
+        super().__init__(problem)
+        self.status = status
+
+
+def redact(value):
+    value = re.sub(r'(?i)(https?://)[^/\s@]+@', r'\1[redacted]@', value)
+    value = re.sub(r'(?i)(authorization\s*:\s*)[^\r\n]+', r'\1[redacted]', value)
+    return re.sub(r'(?i)((?:password|passphrase|token|secret|api[_-]?key)\s*[=:]\s*)[^\s&]+',
+                  r'\1[redacted]', value)
+
+
+class Stage:
+    def __init__(self, job, name, recipe, deadline):
+        self.prefix = slug(name.lower())
+        self.work = private_directory(Path(job) / "work" / self.prefix)
+        self.result_root = private_directory(Path(job) / "output")
+        self.recipe, self.deadline = recipe, deadline
+        self.original = json_bytes(recipe)
+        self.beginning = time.monotonic()
+        self.evidence, self.retained = [], []
+        self.cleanup, self.artifact_sha256 = "not-needed", None
+        self.record = {"stage": name, "commands": [], "checks": [], "logs": [], "status": "RUNNING"}
+        self.stop = None
+
+    def guard(self):
+        if self.stop:
+            raise self.stop
+        if json_bytes(self.recipe) != self.original:
+            raise ValueError("Build recipe changed during execution")
+
+    def block(self, reason, probe):
+        self.guard()
+        self.add_evidence("prerequisite", probe)
+        self.stop = BuildStopped("BLOCKED", str(probe.get("capability", reason)))
+        raise self.stop
+
+    def add_evidence(self, label, value):
+        path = self.work / "observations" / (slug(label) + ".json")
+        if path.exists():
+            raise ValueError("duplicate Build observation")
+        atomic_json(path, value)
+
+    def add_log(self, label, data):
+        name = "logs/" + self.prefix + "-" + slug(label) + ".txt"
+        path = self.result_root / name
+        if path.exists():
+            raise ValueError("duplicate Build log")
+        atomic_bytes(path, redact(data.decode("utf-8", errors="replace")).encode())
+        self.record["logs"].append({"path": name, "sha256": sha256_file(path), "bytes": path.stat().st_size})
+        return name
+
+    def operation(self, label, argv, cwd, environment, timeout_seconds=None, control_input=None):
+        self.guard()
+        if self.retained:
+            raise ValueError("cannot launch another command with an unresolved child")
+        remaining = int(self.recipe["timeout_seconds"] - (time.monotonic() - self.beginning))
+        if remaining < 1:
+            raise BuildStopped("ERROR", "Build stage deadline expired")
+        result = execute(argv, cwd, environment, self.work / slug(label), min(timeout_seconds or remaining, remaining),
+                         self.deadline, control_input)
+        if result["retained"]:
+            self.cleanup = "unknown"
+            self.retained.append({"kind": "process", **result["process"], "operation": label})
+        log = self.add_log(label, Path(result["log"]).read_bytes())
+        self.record["commands"].append({"label": label, "argv": [redact(arg) for arg in argv],
+                                        "exit": result["exit"], "duration_ms": result["duration_ms"], "log": log})
+        return result | {"published_log": log}
+
+    def command(self, identifier, argv, cwd, environment, *, observe=None, collect=None, control_input=None):
+        result = self.operation(identifier, argv, cwd, environment, control_input=control_input)
+        if collect:
+            collect(result)
+        observed = observe(result) if observe else result["exit"]
+        self.check(identifier, observed, exit_value=result["exit"], duration_ms=result["duration_ms"],
+                   log=result["published_log"], failure_reason="timeout" if result["retained"] else "assertion")
+        return result
+
+    def check(self, identifier, observed, *, argv=None, exit_value=None, duration_ms=0, log=None, failure_reason="assertion"):
+        self.guard()
+        checks = self.record["checks"]
+        expected = self.recipe["assertions"]
+        if len(checks) >= len(expected) or expected[len(checks)]["id"] != identifier:
+            raise ValueError("unexpected Build assertion " + identifier)
+        item = expected[len(checks)]
+        if failure_reason == "timeout" or self.retained:
+            status = "ERROR"
+        else:
+            status = "PASS" if compare(item["comparison"], item["expected"], observed) else "FAIL"
+        checks.append(item | {"observed": observed, "status": status, "exit": exit_value,
+                              "duration_ms": duration_ms, "log": log})
+        if status != "PASS":
+            self.stop = BuildStopped(status, identifier)
+            raise self.stop
+        return observed
+
+    def run(self, action):
+        try:
+            action(self)
+            self.guard()
+            if len(self.record["checks"]) != len(self.recipe["assertions"]):
+                raise BuildStopped("ERROR", "incomplete Build assertions")
+            if self.retained or self.cleanup in {"unknown", "retained"}:
+                raise BuildStopped("ERROR", "unresolved Build resources")
+            self.record["status"] = "PASS"
+        except BuildStopped as error:
+            self.record.update(status=error.status, problem=redact(str(error)))
+            raise
+        except Exception as error:
+            self.record.update(status="ERROR", problem=redact(str(error)))
+            raise
+        finally:
+            self.record.update(cleanup=self.cleanup, duration_ms=int((time.monotonic() - self.beginning) * 1000))
+            atomic_json(self.work / "stage.json", self.record)
