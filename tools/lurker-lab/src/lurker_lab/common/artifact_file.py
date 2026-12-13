@@ -6,7 +6,7 @@ from pathlib import Path
 import stat
 import tempfile
 
-from .schema import digest, integer
+from lurker_lab.common.validation import digest, integer
 
 
 def publish_artifact(source, destination, sha256, *, maximum_bytes=8 * 1024**3):

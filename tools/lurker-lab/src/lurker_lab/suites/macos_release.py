@@ -6,7 +6,7 @@ import time
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from .artifact_file import publish_artifact
+from lurker_lab.common.artifact_file import publish_artifact
 from .schema import digest
 from .workspace import source_clean
 

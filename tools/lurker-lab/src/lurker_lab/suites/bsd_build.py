@@ -3,7 +3,7 @@
 import stat
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from .artifact_file import publish_artifact
+from lurker_lab.common.artifact_file import publish_artifact
 from .pkg_build import payload_expectations
 
 

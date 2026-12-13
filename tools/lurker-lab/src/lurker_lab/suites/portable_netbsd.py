@@ -16,7 +16,7 @@ from lurker_lab.common.elf_libraries import dynamic_strings, elf_library_names
 from lurker_lab.common.native_probe import native_query
 from .netbsd_context import NATIVE_TOOLS
 from .netbsd_guard import root_path
-from .netbsd_inputs import dependency_paths
+from lurker_lab.common.netbsd_inputs import dependency_paths
 from lurker_lab.common.netbsd_metadata import PREFIX, inspect_build_info, inspect_plist
 from lurker_lab.common.netbsd_package import CONTROLS, archive_inventory
 from lurker_lab.common.pkg_inputs import DISPLAY

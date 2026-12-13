@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.artifact_file import publish_artifact
+from lurker_lab.common.artifact_file import publish_artifact
 
 
 class ArtifactPublicationControls(unittest.TestCase):
