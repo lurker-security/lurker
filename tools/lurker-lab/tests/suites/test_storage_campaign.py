@@ -93,3 +93,20 @@ class StorageCampaignTests(unittest.TestCase):
             with patch.object(Path, "read_text", return_value=changed):
                 self.assertFalse(release_backing(case, None, {}, {}, root, original))
             case.cleanup_operation.assert_not_called()
+
+    def test_missing_device_tool_blocks_only_injection(self):
+        from unittest.mock import Mock, patch
+        from lurker_lab.suites.campaign_worker import prerequisites
+        from lurker_lab.suites.storage_campaign import campaign_recipe
+        from lurker_lab.suites.worker import required_capabilities
+
+        case = Mock()
+        case.block.side_effect = RuntimeError("blocked")
+        with patch("shutil.which", side_effect=lambda name, path: None if name == "dmsetup" else name):
+            prerequisites(case, "full-storage", "a" * 40)
+            case.block.assert_not_called()
+            with self.assertRaisesRegex(RuntimeError, "blocked"):
+                prerequisites(case, "io-error", "a" * 40)
+            case.block.assert_called_once_with("setup", {"capability": "storage-fault-commands", "missing": ["dmsetup"]})
+        recipe = campaign_recipe("debian", "io-error", "cryfs", "io-error")
+        self.assertEqual(required_capabilities(recipe), {"fuse.device-access"})

@@ -119,7 +119,7 @@ def required_capabilities(recipe):
         return {'fuse.device-access', 'setting.dragonfly.stock-fuse'}
     if recipe['operation'] in {'freebsd-pefs-ufs2', 'freebsd-cryfs-backing'}:
         return set()
-    if recipe['operation'] in {FREEBSD_CRYPTOMATOR, 'linux-folder-recovery'}:
+    if recipe['operation'] in {FREEBSD_CRYPTOMATOR, 'linux-folder-recovery', 'full-storage', 'io-error'}:
         return {'fuse.device-access'}
     if recipe['operation'] in {FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE, FREEBSD_GUARDIAN_STORAGE}:
         return {'host.freebsd-guardian', 'fuse.device-access'}

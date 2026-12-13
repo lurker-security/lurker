@@ -88,6 +88,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work, reports, temporary = 512 * MIB, 128 * MIB, 256 * MIB
     elif operation == "package-install":
         work, reports, temporary = 2 * GIB, 256 * MIB, 256 * MIB
+    elif operation == "io-error":
+        allocations["io-error-fixture"] = ("/var/tmp", 64 * MIB)
     elif operation == "file-dependencies":
         work = 2 * GIB
     elif operation in {"desktop-smoke", "desktop-mismatch"}:
