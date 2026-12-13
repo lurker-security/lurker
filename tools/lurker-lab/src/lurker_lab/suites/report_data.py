@@ -142,6 +142,7 @@ def report_data(round_record, plan_sha256, snapshot, evidence, bundles, presenta
         hosts.append({"id": item.host, "platform": platform, "verdict": total["verdict"],
                       "executed": totals["PASS"] + totals["FAIL"], "planned": totals["planned"],
                       "outcomes": "; ".join(status + " " + str(totals[status]) for status in outcomes),
+                      "product_revision": item.product_revision,
                       "build": build, "digest": package, "cleanup": cleanup, "elapsed": elapsed,
                       "manifest": local_link(bundle, "manifest.json", view_root, archive_root) if bundle is not None else None})
         cases.extend(case_row(case, bundle, view_root, archive_root) for case in item.cases)

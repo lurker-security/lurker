@@ -8,7 +8,7 @@ from urllib.parse import quote
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from .bundles import VerifiedBundle, load_json, manifest_record, regular_bytes
-from .classification import CaseResult, HostEvidence, case_path, check_assignment
+from .classification import CaseResult, HostEvidence, case_path, check_assignment, package_revision
 from .publication import revisions
 from .receipts import host_record
 from .report_data import REASONS, presentation_record
@@ -73,11 +73,12 @@ def published_host(root, plan, plan_hash, source, rows, *, private_logs=False, a
         raise ValueError("published host manifest has changed")
     manifest = manifest_record(load_json(raw), plan["round"], host, plan_hash)
     bundle = VerifiedBundle(root / "hosts" / host / stamp, stamp, {r["path"]: r for r in manifest["files"]})
-    inventory = None
+    inventory = revision = None
     if any(c.reason not in ("integrity", "RESULT_INTEGRITY_ERROR") for c in cases):
         inventory = host_record(bundle.json("host.json"), plan, host, plan_hash)
         if plan["schema"] == 3:
             check_assignment(inventory, assignment)
+            revision = package_revision(bundle, assignment, host, plan["plan"])
     details = {}
     for case in cases:
         if case.status in ("MISSING", "INVALID") or case.reason in ("RESULT_ABSENT", "RESULT_INTEGRITY_ERROR"):
@@ -103,7 +104,7 @@ def published_host(root, plan, plan_hash, source, rows, *, private_logs=False, a
             details[case.key]["logs"] = case_logs(root, host, bundle, receipt)
         if case.status == "BLOCKED":
             details[case.key]["blocker"] = blocked_observation(bundle, receipt, Path(name).stem)
-    return HostEvidence(host, inventory, cases, stamp), details
+    return HostEvidence(host, inventory, cases, stamp, product_revision=revision), details
 
 
 def read_revision(root, plan, plan_hash, revision, *, private_logs=False):
@@ -133,7 +134,8 @@ def read_revision(root, plan, plan_hash, revision, *, private_logs=False):
     for item in evidence:
         if host_reports[item.host] != json_bytes(results_record(plan, plan_hash, snapshot, evidence, item.host)):
             raise ValueError("inconsistent published host report")
-    result["hosts"] = [row | host_summary(item.inventory) for row, item in zip(result["hosts"], evidence, strict=True)]
+    result["hosts"] = [row | host_summary(item.inventory) | {"product_revision": item.product_revision}
+                       for row, item in zip(result["hosts"], evidence, strict=True)]
     for row, planned in zip(result["cases"], plan["plan"], strict=True):
         row.update(details.get(row["key"], {}))
         if row.setdefault("recipe_sha256", planned["recipe_sha256"]) != planned["recipe_sha256"]:

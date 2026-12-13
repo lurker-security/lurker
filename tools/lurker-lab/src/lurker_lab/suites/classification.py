@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 import hashlib
 
 from .receipts import host_record, receipt
+from .schema import digest
 from .schema import QA_STATUSES, STATUSES, timestamp
 
 
@@ -38,6 +39,7 @@ class HostEvidence:
     cases: tuple
     manifest_sha256: str | None = None
     error: str | None = None
+    product_revision: str | None = None
 
 
 def unavailable(round_record, host, invalid=False, error=None):
@@ -105,6 +107,27 @@ def check_assignment(inventory, assignment):
         raise ValueError("native inventory differs from the frozen package assignment")
 
 
+def package_revision(bundle, assignment, host, rows):
+    """Never infer a common source commit across independently supplied packages."""
+    declared = assignment.get("product_commit")
+    for row in rows:
+        if row["host"] != host or row["id"] != "B05":
+            continue
+        path = "evidence/" + hashlib.sha256(row["key"].encode()).hexdigest() + "-package-inventory.json"
+        if path not in bundle.files:
+            continue
+        inspected = bundle.json(path)
+        embedded = inspected["embedded_commit"]
+        if embedded is not None:
+            digest(embedded, git=True)
+        if (inspected["host"] != host or any(inspected[k] != assignment[k] for k in ("path", "sha256", "bytes"))
+                or declared and embedded and declared != embedded
+                or inspected["product_commit"] != (embedded or declared)):
+            raise ValueError("native inspection differs from the assigned package")
+        return embedded or declared
+    return declared
+
+
 def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff, *, assignment=None):
     """A bundle must already pass whole-tree verification before this function."""
     cutoff_time = timestamp(cutoff)
@@ -112,11 +135,13 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff, *, a
     for row in rows:
         if row["recipe_sha256"] not in recipes:
             raise ValueError("frozen recipe is unavailable before evidence evaluation")
+    revision = None
     expected_files = {case_path(row["key"]): row for row in rows}
     try:
         inventory = host_record(bundle.json("host.json"), round_record, host, plan_sha256)
         if round_record["schema"] == 3:
             check_assignment(inventory, assignment)
+            revision = package_revision(bundle, assignment, host, rows)
         if any(name.startswith("cases/") and name not in expected_files for name in bundle.files):
             raise ValueError("host published an unplanned case key")
         loaded = {}
@@ -195,7 +220,7 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff, *, a
     ordered = tuple(resolved[case.key] for case in cases)
     if round_record["schema"] == 3:
         ordered = tuple(qa_outcome(case) for case in ordered)
-    return HostEvidence(host, inventory, ordered, bundle.manifest_sha256)
+    return HostEvidence(host, inventory, ordered, bundle.manifest_sha256, product_revision=revision)
 
 
 def qa_outcome(case):

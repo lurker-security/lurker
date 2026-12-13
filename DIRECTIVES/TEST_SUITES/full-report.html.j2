@@ -245,12 +245,13 @@ footer { padding: 1.5rem 0 3rem; border-top: 1px solid var(--rule) }
 <th scope="row">{{ "Development pilot" if run.kind == "pilot" else run.kind|capitalize }}<br>
 <code>{{ run.round }}</code><small>{{ run.created }} · {{ run["keys"]|length }} selected</small>
 <details><summary>Plan SHA-256</summary><code>{{ run.plan_sha256 }}</code></details></th>
-<td>Product <code>{{ run.product_commit }}</code><br>Suite <code>{{ run.suite_commit }}</code></td>
+<td>Product <code>{{ run.product_commit or "See host packages" }}</code><br>Suite <code>{{ run.suite_commit }}</code></td>
 <td>{% for r in run.revisions|reverse %}<div>r{{ r.revision }} &nbsp; {{ status(r.verdict) }}<small>{{ r.cutoff }}</small>
 {% for label in columns + ["MISSING", "INVALID"] if label in r.counts %}{{ label }} {{ r.counts[label] }} {% endfor %}</div>{% else %}{{ status("NOT RUN") }}{% endfor %}</td>
 <td>{% for r in run.revisions|reverse %}{% for h in r.hosts %}
 <details><summary>r{{ r.revision }} · {{ h.host }} · {{ h.verdict }}</summary>
 {{ h.platform or "No platform observation" }}<br>Cleanup {{ h.cleanup or "unavailable" }}
+{% if not run.product_commit %}<small>Product commit</small><code>{{ h.get("product_revision") or "unknown" }}</code>{% endif %}
 {% for sha in h.packages %}<small>Package SHA-256</small><code>{{ sha }}</code>{% endfor %}</details>
 {% endfor %}{% else %}{{ run.hosts|join(", ") }}{% endfor %}</td></tr>
 {% endfor %}</tbody></table></div>

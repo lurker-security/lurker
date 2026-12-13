@@ -37,7 +37,7 @@ progress { width: 6rem; accent-color: #1d686c; display: block }
 <nav aria-label="Report views"><a href="index.html">Summary</a> · <a href="detail.html">Detailed report</a></nav>
 <h1>Lurker test report</h1>
 <p><strong class="{{ verdict }}">{{ verdict }}</strong> · {{ scope }} · Revision {{ revision }}</p>
-<dl><dt>Round</dt><dd>{{ round_id }}</dd><dt>Product commit</dt><dd><code>{{ product_commit }}</code></dd>
+<dl><dt>Round</dt><dd>{{ round_id }}</dd><dt>Product commit</dt><dd><code>{{ product_commit or "See host packages" }}</code></dd>
 <dt>Suite commit</dt><dd><code>{{ suite_commit }}</code></dd><dt>Evidence cutoff</dt><dd>{{ cutoff }}</dd></dl>
 </header>
 {% if view == "summary" %}
@@ -49,7 +49,7 @@ progress { width: 6rem; accent-color: #1d686c; display: block }
 <tbody>{% for h in hosts %}<tr>
 <th scope="row">{{ h.id }}</th><td>{{ h.platform }}</td><td class="{{ h.verdict }}">{{ h.verdict }}</td>
 <td>{% if h.planned %}<progress value="{{ h.executed }}" max="{{ h.planned }}" aria-label="Cases executed on {{ h.id }}"></progress>{{ h.executed }} / {{ h.planned }}{% else %}No cases{% endif %}</td>
-<td>{{ h.outcomes }}</td><td>{{ h.build }}<br><code>{{ h.digest }}</code></td><td>{{ h.cleanup }}</td><td>{{ h.elapsed }}</td></tr>{% endfor %}</tbody></table></div>
+<td>{{ h.outcomes }}</td><td>{{ h.build }}<br><code>{{ h.digest }}</code>{% if not product_commit %}<br>Product commit <code>{{ h.product_revision or "unknown" }}</code>{% endif %}</td><td>{{ h.cleanup }}</td><td>{{ h.elapsed }}</td></tr>{% endfor %}</tbody></table></div>
 <h2>Exceptions</h2>
 {% if exceptions %}<div class="scroll"><table><thead><tr><th>Case</th><th>Status</th><th>Reason</th><th>First observation</th></tr></thead>
 <tbody>{% for c in exceptions %}<tr><td><a href="detail.html#{{ c.anchor }}"><code>{{ c.key }}</code></a></td><td class="{{ c.status }}">{{ c.status }}</td><td>{{ c.reason }}</td><td>{{ c.first }}</td></tr>{% endfor %}</tbody></table></div>

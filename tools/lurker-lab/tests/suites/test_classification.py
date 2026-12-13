@@ -37,6 +37,24 @@ class ClassificationTests(unittest.TestCase):
         value = value or self.value
         atomic_json(self.root / case_path(value["key"]), value)
 
+    def test_independent_packages_use_only_declared_or_embedded_revisions(self):
+        from lurker_lab.suites.classification import package_revision
+        from types import SimpleNamespace
+        key = "debian/B05/test"
+        path = "evidence/" + hashlib.sha256(key.encode()).hexdigest() + "-package-inventory.json"
+        rows = [dict(key=key, host="debian", id="B05")]
+        assignment = dict(path="debian/pkg.deb", sha256="b" * 64, bytes=42, product_commit=None)
+        inspected = dict(assignment, host="debian", embedded_commit=None)
+        bundle = SimpleNamespace(files={path: {}}, json=lambda _: inspected)
+        self.assertIsNone(package_revision(bundle, assignment, "debian", rows))
+        inspected.update(embedded_commit="c" * 40, product_commit="c" * 40)
+        self.assertEqual(package_revision(bundle, assignment, "debian", rows), "c" * 40)
+        assignment["product_commit"] = "d" * 40
+        with self.assertRaisesRegex(ValueError, "differs"):
+            package_revision(bundle, assignment, "debian", rows)
+        inspected.update(embedded_commit=None, product_commit="d" * 40)
+        self.assertEqual(package_revision(bundle, assignment, "debian", rows), "d" * 40)
+
     def test_package_receipt_and_inventory_cannot_substitute_another_package(self):
         self.plan.update(schema=3, product_commit=None)
         self.host.update(profile_sha256=None, product_commit=None)
