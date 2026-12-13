@@ -7,7 +7,7 @@ import stat
 import tarfile
 
 from .schema import evidence_path
-from .unix_stage import resolve_link
+from lurker_lab.common.unix_stage import resolve_link
 
 
 def inspect_newc(stream):

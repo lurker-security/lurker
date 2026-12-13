@@ -16,7 +16,7 @@ from .netbsd_metadata import PREFIX, inspect_build_info, inspect_plist, validate
 from .netbsd_package import CONTROLS, archive_inventory, inspect_netbsd
 from .pkg_inputs import administrator_file
 from .schema import digest, evidence_path, fields, text
-from .unix_stage import link_target, resolve_link
+from lurker_lab.common.unix_stage import link_target, resolve_link
 
 
 FUNCTIONS = (unique_object, reject_constant, load_json, sha256_file, fields, text, digest, evidence_path,

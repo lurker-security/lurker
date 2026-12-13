@@ -3,7 +3,7 @@
 from pathlib import PurePosixPath
 import tarfile
 
-from .unix_stage import resolve_link
+from lurker_lab.common.unix_stage import resolve_link
 
 
 def complete_tar_stream(source, encoded_end):

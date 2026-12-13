@@ -108,7 +108,7 @@ def build_unix(case, inputs, identity, cache_root, state):
         case.add_evidence("staging-checksum", {"valid": False})
         case.check("staged-manifest-valid", False)
     audit_path, audited = case.work / "stage-audit.json", {}
-    code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.unix_stage import main;raise SystemExit(main())"
+    code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.common.unix_stage import main;raise SystemExit(main())"
     verifier = [inputs.tools["python"], "-c", code, str(inputs.tools_archive), "--archive", str(archive),
                 "--sha256", announced, "--commit", inputs.product["commit"], "--system", identity.system,
                 "--architecture", identity.arch, "--output", str(audit_path)]

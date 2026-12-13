@@ -18,7 +18,7 @@ from .openbsd_metadata import PREFIX, inspect_plist, validate_dependencies, vali
 from .openbsd_package import CONTROLS, archive_inventory, inspect_openbsd, raw_headers
 from .pkg_inputs import administrator_file
 from .schema import digest, evidence_path, fields, text
-from .unix_stage import link_target, resolve_link
+from lurker_lab.common.unix_stage import link_target, resolve_link
 
 
 FUNCTIONS = (unique_object, reject_constant, load_json, sha256_file, fields, text, digest, evidence_path,

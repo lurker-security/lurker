@@ -15,7 +15,7 @@ from .linux_payload import PUBLIC, validate_files
 from .native_probe import NativeProbeTimeout, native_query
 from .pkg_inputs import administrator_file
 from .schema import digest, evidence_path, fields
-from .unix_stage import resolve_link
+from lurker_lab.common.unix_stage import resolve_link
 
 
 CONTROLS = {'.PKGINFO', '.BUILDINFO', '.MTREE'}

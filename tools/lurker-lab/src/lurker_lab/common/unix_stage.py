@@ -8,8 +8,8 @@ import tarfile
 from collections import deque
 
 from lurker_lab.common.records import atomic_json, sha256_file
-from .bundles import load_json
-from .schema import digest, evidence_path, fields, sequence, text
+from .records import load_json
+from .validation import digest, evidence_path, fields, sequence, text
 
 
 MANIFEST = "share/lurker/manifest.json"

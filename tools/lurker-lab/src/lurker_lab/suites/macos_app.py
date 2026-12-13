@@ -9,7 +9,7 @@ import stat
 
 from .mach_o import inspect_macho
 from .schema import digest, evidence_path
-from .unix_stage import HOST_FUSE, link_target
+from lurker_lab.common.unix_stage import HOST_FUSE, link_target
 
 
 PRODUCTS = ("lurker", "lurker-helper", "lurker-desktop")
