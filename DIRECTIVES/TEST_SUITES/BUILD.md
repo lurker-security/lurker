@@ -389,19 +389,30 @@ These development controls do not complete filesystem, device, desktop, recovery
 
 ## Proof for patched native components
 
-Two checks need the build inputs for a specific installed executable. Verify
-the administrator ownership of the files and match the executable SHA-256.
+The same developer can prepare the host and run the suite. Check the files
+on the host directly. Do not require a separate installer record.
+
+For the Linux userspace filesystem helper, follow Lurker's installed search
+order. Look for `lurker-fs` in `/usr/local/libexec`, `/usr/local/bin`,
+`/usr/libexec` and `/usr/bin`. Select the first trusted executable. Record its
+resolved path and SHA-256. If its protocol differs from `lurker-userspace-5`,
+block the dependent cases. Do not select a later copy to get a passing probe.
+
+Two checks need build inputs for a specific executable. Verify root ownership
+of the protected files and match the executable SHA-256.
 Read the proof beside the resolved executable or in the component directory
 under `/usr/local/share/lurker-lab/`. A packaged directory can use its manifest
 digest as a subdirectory name. Verify all files in a supplied package manifest.
 
-- For `linux-ufs2`, check `lab-inputs.json` for `binary_sha256` and the pinned
+- For `linux-ufs2`, verify the patched driver at `/usr/local/bin/fuse-ufs`.
+  Check `lab-inputs.json` for `binary_sha256` and the pinned
   upstream input. Verify both `retained-prerequisites.patch` and
   `fragment-boundary.patch` against the reviewed digests.
 - For the FreeBSD B03 guardian source checks, match `kernel-inputs.json` in
   `freebsd-guardian` to the executable and `host-tool.json`. Verify the source
-  and generated headers before use. The installed guardian cases check the
-  executable and its protocol directly.
+  and generated headers before use. The installed guardian cases check
+  `/usr/local/sbin/lklfuse-host-guardian` and its protocol directly. They
+  do not require the B03 source files.
 
 If the evidence is missing or mismatched, block only the dependent work.
 Do not build or install a replacement driver.
