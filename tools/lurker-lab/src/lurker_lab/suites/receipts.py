@@ -118,8 +118,12 @@ def host_record(value, round_record, host, plan_sha256):
     integer(value["login_uid"], 1)
     timestamp(value["started"])
     times(value["started"], value["ended"])
-    for name in ("profile_sha256", "setup_sha256"):
-        digest(value[name])
+    if round_record["schema"] == 3:
+        if value["profile_sha256"] is not None:
+            raise ValueError("package QA cannot claim an installer profile")
+    else:
+        digest(value["profile_sha256"])
+    digest(value["setup_sha256"])
     sequence(value["tools"], tool)
     sequence(value["packages"], artifact)
     for collection in (value["tools"], value["packages"]):

@@ -23,6 +23,10 @@ from .candidate_catalog import candidate_catalog
 from .candidate_installation import RESTORERS, admit_candidate, installation_check
 from .candidates import record_installed_package
 from .cases import Case
+from .classification import verified_in_place
+from .package_transfer import receive_package
+from .qa_catalog import qa_catalog
+from .qa_install import install_assignment
 from .build_cleanup import retire_build_target
 from .build_temporary import prepare_temporary, retire_temporary
 from .capacity import case_capacity, checkout_capacity
@@ -315,16 +319,17 @@ def prepare_workspace(host, profile, identity, roots, facts, job, checkout, sour
     required = set().union(*(required_capabilities(recipe) for recipe in recipes))
     building = any(recipe["operation"] == "release-build" for recipe in recipes)
     observed = observe_inputs(host, profile, identity, roots, owner, job, python, tools, required, building)
-    capacity = checkout_capacity(roots)
-    atomic_json(facts / "evidence/checkout-capacity.json", capacity)
-    if not capacity["ready"]:
-        observed["ready"] = False
-        observed["issues"].append({"id": "source.capacity", "problem": "insufficient or unverified checkout space",
-                                   "evidence": "evidence/checkout-capacity.json"})
-    missing = [name for name in ("git", "python") if not observed["tool_ready"].get(name)]
-    if missing:
-        observed["ready"] = False
-        observed["issues"].append({"id": "source.tools", "problem": "source checkout tools are unavailable", "missing": missing})
+    if profile is not None:
+        capacity = checkout_capacity(roots)
+        atomic_json(facts / "evidence/checkout-capacity.json", capacity)
+        if not capacity["ready"]:
+            observed["ready"] = False
+            observed["issues"].append({"id": "source.capacity", "problem": "insufficient or unverified checkout space",
+                                       "evidence": "evidence/checkout-capacity.json"})
+        missing = [name for name in ("git", "python") if not observed["tool_ready"].get(name)]
+        if missing:
+            observed["ready"] = False
+            observed["issues"].append({"id": "source.tools", "problem": "source checkout tools are unavailable", "missing": missing})
     temporary = None
     if observed["ready"]:
         try:
@@ -335,7 +340,7 @@ def prepare_workspace(host, profile, identity, roots, facts, job, checkout, sour
             observed["issues"].append({"id": "source.temporary", "problem": "short private native temporary storage is unavailable"})
     atomic_json(facts / "evidence/build-temporary.json", {"schema": 1, "temporary": temporary})
     atomic_json(facts / "evidence/preflight.json", observed)
-    if observed["ready"]:
+    if observed["ready"] and profile is not None:
         private_directory(checkout.parent)
         checkout_source(job / "inputs/source.bundle", checkout, source, git_path=observed["selected"]["git"])
         if sha256_file(checkout / "Cargo.lock") != lockfile_sha256:
@@ -398,8 +403,9 @@ def execute(request, job, *, resume=None):
     inventory = load_json(frozen["files"]["inventory.json"])
     if json_bytes(inventory["hosts"][host.id]) != json_bytes(request["host"]):
         raise ValueError("native host assignment differs from the frozen inventory")
-    profile = load_profile(host.id)
-    if load_json(frozen["files"]["profiles.json"])["hosts"][host.id] != profile:
+    qa = plan["schema"] == 3
+    profile = None if qa else load_profile(host.id)
+    if not qa and load_json(frozen["files"]["profiles.json"])["hosts"][host.id] != profile:
         raise ValueError("native host profile differs from the frozen plan")
     if (host.tools.get("python", request["python"]) != request["python"]
             or not Path(request["python"]).is_absolute()
@@ -410,43 +416,58 @@ def execute(request, job, *, resume=None):
                  if "candidate-inputs.json" in frozen["files"] else None)
     if (kind == "candidate") != (candidate is not None):
         raise ValueError("candidate catalog differs from the frozen candidate selection")
-    if kind not in {"qualification", "candidate"} and kind not in CATALOG_SUITES:
+    if not qa and kind not in {"qualification", "candidate"} and kind not in CATALOG_SUITES:
         raise ValueError("unsupported native case catalog")
-    lockfiles = {recipe["parameters"]["lockfile_sha256"] for recipe in frozen["catalog"]["recipes"].values()
-                 if "lockfile_sha256" in recipe["parameters"]}
-    if candidate is not None:
-        lockfile_sha256 = candidate["lockfile_sha256"]
-    elif len(lockfiles) == 1:
-        lockfile_sha256 = lockfiles.pop()
-    else:
-        raise ValueError("native catalog requires one frozen product lockfile")
-    if kind == "qualification":
+    if qa:
         if plan["hosts"] != sorted(HOST_IDS) or set(inventory["hosts"]) != set(HOST_IDS):
-            raise ValueError("native qualification requires the complete eleven-host assignment")
-        usb = any(device["kind"] == "physical-sample" for device in inventory["hosts"]["macos"]["devices"])
-        reboot_hosts = {name for name, entry in inventory['hosts'].items() if entry['reboot_guest']}
-        expected_catalog, expected_rows = qualification_catalog(lockfile_sha256, mac_usb_assigned=usb, reboot_hosts=reboot_hosts)
-        matrix = {name: filesystem_scope(name, mac_usb_assigned=usb and name == "macos") for name in plan["hosts"]}
-        if frozen["presentation"]["kind"] != "qualification" or frozen["presentation"]["matrix"] != matrix:
-            raise ValueError("native qualification filesystem scope differs from the fixed profile")
-    elif candidate is not None:
-        expected_catalog, expected_rows = candidate_catalog(
-            plan["hosts"], lockfile_sha256, {name: supported_operations(name) for name in HOST_IDS},
-            suites=candidate["suites"], cases=candidate["cases"],
-            reboot_hosts={name for name, entry in inventory["hosts"].items() if entry["reboot_guest"]})
+            raise ValueError("package QA requires all eleven targets")
+        reboot = {name for name, entry in inventory["hosts"].items() if entry["reboot_guest"] and name != "macos"}
+        expected_catalog, expected_rows = qa_catalog(reboot_hosts=reboot)
+        lockfile_sha256 = None
+        if frozen["presentation"]["matrix"] != {name: filesystem_scope(name) for name in HOST_IDS}:
+            raise ValueError("QA filesystem scope differs from the fixed catalog")
     else:
-        expected_catalog, expected_rows = development_catalog(
-            plan["hosts"], lockfile_sha256,
-            {name: supported_operations(name) for name in plan["hosts"]},
-            suite=CATALOG_SUITES[kind])
+        lockfiles = {recipe["parameters"]["lockfile_sha256"] for recipe in frozen["catalog"]["recipes"].values()
+                     if "lockfile_sha256" in recipe["parameters"]}
+        if candidate is not None:
+            lockfile_sha256 = candidate["lockfile_sha256"]
+        elif len(lockfiles) == 1:
+            lockfile_sha256 = lockfiles.pop()
+        else:
+            raise ValueError("native catalog requires one frozen product lockfile")
+        if kind == "qualification":
+            if plan["hosts"] != sorted(HOST_IDS) or set(inventory["hosts"]) != set(HOST_IDS):
+                raise ValueError("native qualification requires the complete eleven-host assignment")
+            usb = any(device["kind"] == "physical-sample" for device in inventory["hosts"]["macos"]["devices"])
+            reboot_hosts = {name for name, entry in inventory['hosts'].items() if entry['reboot_guest']}
+            expected_catalog, expected_rows = qualification_catalog(lockfile_sha256, mac_usb_assigned=usb, reboot_hosts=reboot_hosts)
+            matrix = {name: filesystem_scope(name, mac_usb_assigned=usb and name == "macos") for name in plan["hosts"]}
+            if frozen["presentation"]["kind"] != "qualification" or frozen["presentation"]["matrix"] != matrix:
+                raise ValueError("native qualification filesystem scope differs from the fixed profile")
+        elif candidate is not None:
+            expected_catalog, expected_rows = candidate_catalog(
+                plan["hosts"], lockfile_sha256, {name: supported_operations(name) for name in HOST_IDS},
+                suites=candidate["suites"], cases=candidate["cases"],
+                reboot_hosts={name for name, entry in inventory["hosts"].items() if entry["reboot_guest"]})
+        else:
+            expected_catalog, expected_rows = development_catalog(
+                plan["hosts"], lockfile_sha256,
+                {name: supported_operations(name) for name in plan["hosts"]},
+                suite=CATALOG_SUITES[kind])
     if expected_catalog != frozen["catalog"] or expected_rows != plan["plan"]:
         raise ValueError("native executable recipes differ from the suite's predefined catalog")
     rows = execution_order([row for row in plan["plan"] if row["host"] == host.id], frozen["catalog"]["recipes"])
     planned_count = len(rows)
     roots = host.resolved_roots(identity.home)
     facts = Path(roots["result_root"]) / plan["round"] / host.id / "facts"
-    source = load_json(frozen["files"]["source.json"])
-    checkout = Path(roots["source_root"]) / plan["round"]
+    if qa:
+        assignment = load_json(frozen["files"]["packages.json"])[host.id]
+        receive_package(roots["work_root"], job, assignment, resume=checkpoint is not None)
+        source = {"commit": assignment.get("product_commit")}
+        checkout = private_directory(job / "runtime")
+    else:
+        source = load_json(frozen["files"]["source.json"])
+        checkout = Path(roots["source_root"]) / plan["round"]
     if checkpoint is None:
         recipes = [frozen["catalog"]["recipes"][row["recipe_sha256"]] for row in rows]
         observed, temporary = prepare_workspace(host, profile, identity, roots, facts, job, checkout,
@@ -454,26 +475,38 @@ def execute(request, job, *, resume=None):
     else:
         observed = read_json(facts / "evidence/preflight.json")
         temporary = read_json(job / "temporary.json")
-        check = observe_checkout(checkout, requested_commit=source["commit"], git_path=observed["selected"]["git"])
-        if check["commit"] != source["commit"] or check["tree"] != source["tree"] or check["dirty"]:
-            raise ValueError("native reboot checkout changed")
-    environment = observed["environment"] | {"CARGO_TARGET_DIR": str(job / "cargo-target"),
-                                              "TMPDIR": temporary["path"] if temporary else str(job / "temporary-unavailable")}
+        if qa:
+            source["commit"] = checkpoint["state"].get("product_commit")
+        else:
+            check = observe_checkout(checkout, requested_commit=source["commit"], git_path=observed["selected"]["git"])
+            if check["commit"] != source["commit"] or check["tree"] != source["tree"] or check["dirty"]:
+                raise ValueError("native reboot checkout changed")
+    environment = observed["environment"] | {"TMPDIR": temporary["path"] if temporary else str(job / "temporary-unavailable")}
+    if not qa:
+        environment["CARGO_TARGET_DIR"] = str(job / "cargo-target")
     inputs = BuildInputs(checkout, source, observed["selected"], environment, host.build_jobs,
                          Path(request["tools_path"]), request["tools_sha256"],
                          native_providers={item['id']: item.get('observed', {}) for item in observed.get('capabilities', [])
                                            if item['id'] in {'file.cms-shared', 'host.linux-ufs2', 'kernel.module.ufs'} and item['status'] == 'ready'})
-    state = {"artifacts": [{"name": "product-source", "kind": "source", "sha256": source["sha256"], "bytes": source["bytes"]}],
-             "retained": [], "resources": [], "pending_cleanup": []}
-    assets = load_json(frozen["files"]["source-assets.json"])
-    if assets["commit"] != source["commit"]:
-        raise ValueError("native integration assets differ from the selected product")
-    selected_assets = MACOS_ASSETS if host.id == "macos" else LINUX_ASSETS
+    if qa:
+        artifacts = [] if "problem" in assignment else [
+            {"name": "assigned-package", "kind": "package", "sha256": assignment["sha256"], "bytes": assignment["bytes"]}]
+        state = {"artifacts": artifacts, "retained": [], "resources": [], "pending_cleanup": []}
+        assets, selected_assets = {}, ()
+    else:
+        state = {"artifacts": [{"name": "product-source", "kind": "source", "sha256": source["sha256"], "bytes": source["bytes"]}],
+                 "retained": [], "resources": [], "pending_cleanup": []}
+        assets = load_json(frozen["files"]["source-assets.json"])
+        if assets["commit"] != source["commit"]:
+            raise ValueError("native integration assets differ from the selected product")
+        selected_assets = MACOS_ASSETS if host.id == "macos" else LINUX_ASSETS
     context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
                "confirmed_boot_history": tuple(boot_ids),
                "assigned_devices": host.devices, "reboot_guest": host.reboot_guest,
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
+    if qa:
+        context.update(assignment=assignment, packages=job / "packages")
     admission, restoration = None, None
     outcomes = {}
     if checkpoint is not None:
@@ -495,6 +528,8 @@ def execute(request, job, *, resume=None):
     for row in rows:
         recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
         artifact = source["sha256"] if recipe["artifact_kind"] == "source" else None
+        if qa and recipe["artifact_kind"] == "package":
+            artifact = assignment.get("sha256")
         continuing = checkpoint is not None and row["key"] == checkpoint["case_key"]
         case = Case(plan, row, recipe, plan_sha, facts, job / "cases", artifact,
                     checkpoint=checkpoint["case"] if continuing else None)
@@ -504,10 +539,15 @@ def execute(request, job, *, resume=None):
                 execute_case(current, context | {"reboot_result": resume["result"],
                                                  "reboot_checkpoint": checkpoint["request"]})
                 return
+            if qa and "problem" in assignment:
+                current.block("setup", {"capability": "assigned-package", **assignment})
             if admission is not None:
                 if admission["status"] != "ready":
                     current.block("setup", {"capability": "verified-native-candidate", **admission})
-            if any(outcomes[required]["status"] != "PASS" for required in row["requires"]):
+            if any(outcomes[key]["status"] != "PASS" and not (
+                    qa and row["id"] != "B06" and verified_in_place(
+                        outcomes[key], state["artifacts"], lambda name: read_json(facts / name)))
+                   for key in row["requires"]):
                 current.block("dependency")
             if not observed["ready"]:
                 current.block("setup", {"issues": observed["issues"]})
@@ -543,6 +583,8 @@ def execute(request, job, *, resume=None):
                     private_directory(target)
                 except (OSError, ValueError):
                     current.block("setup", {"capability": "private-cargo-target", "path": str(target)})
+            if qa and recipe["operation"] == "package-install":
+                return install_assignment(current, context)
             execute_case(current, context)
             if recipe["operation"] == "package-install":
                 record_installed_package(current, identity, profile["sha256"], state)
@@ -585,10 +627,11 @@ def execute(request, job, *, resume=None):
         retained.append("package-" + state["package_transaction"]["id"])
     if state["retained"]:
         retained.append("native-process-ownership")
-    retirement = retire_build_target(job, eligible=not retained)
-    atomic_json(facts / "evidence/build-target-retirement.json", retirement)
-    if not retirement["clean"] and not retained:
-        retained.append("build-target")
+    if not qa:
+        retirement = retire_build_target(job, eligible=not retained)
+        atomic_json(facts / "evidence/build-target-retirement.json", retirement)
+        if not retirement["clean"] and not retained:
+            retained.append("build-target")
     temporary_retirement = retire_temporary(temporary, eligible=not retained, confirmed_reboot=len(boot_ids) > 1)
     atomic_json(facts / "evidence/build-temporary-retirement.json", temporary_retirement)
     if not temporary_retirement["clean"] and not retained:
@@ -598,7 +641,7 @@ def execute(request, job, *, resume=None):
              "os": identity.system, "release": identity.release, "arch": identity.arch,
              "kernel": " ".join((identity.system, identity.release, os.uname().version)),
              "boot_ids": boot_ids, "login_uid": identity.uid,
-             "started": started, "ended": utc_text(utc_now()), "profile_sha256": profile["sha256"], "setup_sha256": sha256_file(facts / "evidence/preflight.json"),
+             "started": started, "ended": utc_text(utc_now()), "profile_sha256": None if qa else profile["sha256"], "setup_sha256": sha256_file(facts / "evidence/preflight.json"),
              "product_commit": plan["product_commit"], "suite_commit": plan["suite_commit"], "tools": tools,
              "packages": state["artifacts"], "cleanup": "retained" if retained else "clean", "retained": retained}
     host_record(value, plan, host.id, plan_sha)

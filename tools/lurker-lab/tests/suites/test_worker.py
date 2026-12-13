@@ -57,6 +57,25 @@ class NativeWorkerControlTests(unittest.TestCase):
                 "archive": str(transfer), "archive_sha256": packed["sha256"], "tools_path": str(archive / "tools.zip"),
                 "tools_sha256": sha256_file(archive / "tools.zip"), "python": sys.executable}
 
+    def test_package_round_without_file_publishes_every_block_without_source(self):
+        from lurker_lab.suites.qa_planner import prepare_qa
+
+        packages = self.root / "packages"
+        packages.mkdir()
+        archive = prepare_qa(self.fixture.site, packages, version=fixtures.tool_identity())
+        request = self.packet(archive)
+        count = sum(row["host"] == "debian" for row in read_json(archive / "round.json")["plan"])
+        with (patch("lurker_lab.suites.worker.load_profile", side_effect=AssertionError("no setup profile")),
+              patch("lurker_lab.suites.worker.retire_build_target", side_effect=AssertionError("no build")),
+              patch("lurker_lab.suites.worker.case_capacity", side_effect=AssertionError("no case execution"))):
+            result = self.check_blocked_preflight(request, count, host_ready=True)
+        probes = list((Path(result["bundle"]) / "evidence").glob("*-blocked-probe.json"))
+        self.assertEqual(len(probes), count)
+        self.assertTrue(all(read_json(path)["capability"] == "assigned-package" for path in probes))
+        record = read_json(Path(result["bundle"]) / "host.json")
+        self.assertIsNone(record["profile_sha256"])
+        self.assertEqual(record["packages"], [])
+
     def test_blocked_preflight_produces_all_predefined_receipts_and_an_offline_incomplete_report(self):
         self.check_blocked_preflight(self.request, 8)
 
