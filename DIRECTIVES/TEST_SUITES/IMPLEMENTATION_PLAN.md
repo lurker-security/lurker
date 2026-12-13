@@ -1,4 +1,4 @@
-# Implementation plan for the qualification tool
+# Test Suites implementation plan
 
 ## Purpose
 
@@ -12,6 +12,28 @@ The coordinator selects the cases before it contacts the hosts. The operator sta
 Reuse the shared Python package, SSH transport and host lock. Check prerequisites directly on the assigned host. Do not require a Setup Apply receipt.
 Install the tool outside the product checkout. Accept the package directory and site file as inputs.
 Record the suite revision, the package SHA-256 and the product revision when known.
+
+## Start here
+
+The remaining work is to run the existing cases against supplied packages,
+collect the evidence and publish the reports from one unattended command.
+The current `run` command combines build and test. The saved-package pilot
+still needs the original archive and a product checkout. Neither command
+proves acceptance of the new interface.
+
+| Read first | Decision |
+| --- | --- |
+| [Fixed scope and assignments](COMPLETION_CHECKLIST.md#work-assignments) and [independent tools](SCOPE.md#independent-tools) | Keep the approved cases, expectations and previous failures. Leave application code and Setup behavior unchanged. Use one private brief per host for parallel development. |
+| [Deterministic execution](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution) | Scripts alone run the suite, classify observations, recover and report. No agent, model or manual result may take part. |
+| [Package interface](../ENVIRONMENT_SETUP/packaging/package-interface.md) and [ownership](BUILD.md#what-needs-a-build) | Accept files directly. Keep installation and restoration in QA. The [Build plan](../ENVIRONMENT_SETUP/BUILD_IMPLEMENTATION_PLAN.md) owns source and package creation. |
+| [Selection](PLAN.md), [recipes](RECIPES.md), [fixtures](FIXTURES.md) and [platform index](README.md) | Preserve exact keys, checks, fixture boundaries and platform restrictions. Defer OCR and optional physical USB. |
+| [Controls](CONTROL_TESTS.md), [evidence](EVIDENCE.md) and [report contract](REPORT.md) | Implement the controls and the checks on each result. Existing runs and templates remain readable. |
+
+Start with the [migration order](#migration-order). One developer owns shared
+utilities, the package format and integration. Build and QA can proceed in
+parallel against the same sample files. Assign one development subagent per
+host for native work, with no overlapping host use. End development work on
+each host before the unattended acceptance runs. Agents are never workers.
 
 ## Host administration boundary
 
@@ -39,13 +61,12 @@ or calls between the three operational modules, including worker entry points.
 | Reporter | One verified snapshot and the frozen plan | `results.json`, summary HTML, and detail HTML |
 | All-host report | Installed catalog, archived rounds and pilots, optional standalone records | `full-report/index.html` with one row for each case key |
 
-Target commands after migration. Each command has its own inputs. The operator
-can run any one of them on a suitable host. Current commands remain documented
-in the [round procedure](ROUND.md) until migration.
+The following commands are the QA interface after migration. Only the first
+command starts a full run. The remaining commands support collection and
+offline access. See the [current console](ROUND.md#current-console-before-migration)
+for the older interface.
 
 ```sh
-lurker-env apply --config site.toml --repo ./lurker --commit HEAD
-lurker-build all --config site.toml --repo ./lurker --commit PRODUCT_COMMIT --output ./packages
 lurker-test all --config site.toml --packages ./packages
 lurker-test collect --config site.toml --round ROUND_ID
 lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
@@ -58,7 +79,7 @@ must never select a build. Retire or redirect old combined entry points to the
 package-only interface. Reject old build requests with a clear usage error.
 Use `collect` to resume after the coordinator stops or to retrieve late evidence. Use `report` to read a local snapshot.
 Keep offline access to existing reports and safe recovery of open transactions.
-Implement its specified script path as a thin entry point to the installed package. Apply the same rule to the [worker interface](ADAPTERS.md).
+Use a thin entry point for the installed [worker interface](ADAPTERS.md).
 Keep the existing [SSH job runner](REMOTE.md) available for its current callers.
 
 ## Verify the all-host report
@@ -83,30 +104,106 @@ Commit `ef3a3423` added plans that use a saved package, and `92607db9` added wor
 
 ### Migration order
 
-1. Move shared identity, lock, transfer, SSH and capability observations to
-   `common/`. Keep setup mutations in `environment/`. Read only the inventory
-   fields needed by each tool. QA must work without build paths or job settings.
-2. Implement the [portable package contract](BUILD.md#candidate-reuse-across-runs).
-   Test the reader with files from an independent producer before connecting Build.
-3. Extract source validation, release compilation, package creation and the P10
-   checks from the suite into `build/`. Reuse the native builders. Publish the
-   verified packages without installing them. Give Build its own results, logs,
-   report and exit status. Never launch QA from Build.
-4. Replace the producing-round lookup in `candidates.py` for new runs. Keep
-   historical readers separate. In `planner.py` and `frozen.py`, freeze package
-   records, selected test inputs and suite assets. Remove product Git data,
-   lockfile checks and producing receipts from new plan requirements.
-5. In `worker.py`, `preflight.py` and native install adapters, remove checkout,
-   build capacity, source validation and package creation from QA. Remove
-   `source_clean()` from saved installs. Supply verified test assets directly.
-   Apply the same rules after reboot. Retain private scratch paths and locks.
-6. Separate the catalogs and dependency checks. Preserve the installation
-   assertions from B05 and the B06 cycle. Apply [QA selection](PLAN.md) in
-   the coordinator, worker, completeness checks, report scope and inventory.
-   Keep earlier schema readers and original verdicts. Never infer a Build
-   result from an installed package or a QA result from a build.
-7. Run the acceptance checks below. Keep the separate setup, build and QA
-   commands independently executable. Record each unverified target.
+Use [the existing suite code](../../tools/lurker-lab/src/lurker_lab/suites/)
+and [its tests](../../tools/lurker-lab/tests/suites/). Paths below refer to
+those directories unless specified. Commit each change with its direct
+controls. Test both the installed wheel and the transferred worker archive.
+
+#### 1. Separate the QA inputs
+
+- In `cli.py` and `planner.py`, add the package-only `all` command. Keep
+  the eleven-host inventory. Apply the same input rules to existing
+  selections, retries and campaigns. Reject a missing `--packages` option.
+  Never fall back to `run`, a fresh pilot or the last installed CLI.
+- Use the shared reader for the [package directory](../ENVIRONMENT_SETUP/packaging/package-interface.md).
+  Retain `candidates.py` for historical evidence only. Do not call
+  `publish_candidates()` when collecting a new QA round.
+- In `planner.py`, `frozen.py` and `schema.py`, version the [package-only
+  records](EVIDENCE.md#package-only-round-after-migration). Freeze one
+  assignment or specific input problem per host. Remove `source.bundle`,
+  `Cargo.lock`, product Git objects and producing receipts from required
+  inputs. Preserve the original validation rules for earlier schemas.
+- Inventory every script, probe, template and data file read from the
+  checkout. Use `common/assets.py` and [the wheel hook](../../tools/lurker-lab/hatch_build.py)
+  to ship them with the tool. Verify their digests. Keep the fixed PDFs
+  local and the sealed reader seeds explicit. Do not fetch replacement data.
+
+**Check.** Test direct files, relocated files with a manifest, an unknown
+revision and all invalid inputs in the [reuse controls](CONTROL_TESTS.md#planned-controls-for-candidate-reuse).
+Use `test_planner.py` and `test_candidate_catalog.py`. Supply no history.
+Prove that a missing package affects only its dependents. Reject invalid
+global input before SSH. Verify the frozen copy after the original file changes.
+
+#### 2. Separate selection from Build and fix case order
+
+- Use `qualification_candidates.py`, `candidate_catalog.py`, `catalog.py`,
+  `qualification_requirements.py` and `qualification_scope.py` to compare
+  the current keys with the [QA plan](PLAN.md). Update `operations.py` and
+  `report_scope.py` together with the planner and worker. Reject B01–B04,
+  R05, Y03 and the package creation part of B05 in every QA selection.
+- At `cb229b2e` the ordinary combined catalog without optional USB had
+  1,960 keys. The saved-package selection had 1,883 exercise keys. Its
+  exclusion of B05 and B06 makes it insufficient for full QA. Preserve the
+  installation checks from B05 and the real B06 cycle. Compare the exact
+  keys, dependencies and assertion IDs. Counts alone cannot establish coverage.
+- Apply the [execution order](PLAN.md#execution-order) in `execution_order.py`.
+  Preserve dependencies, including file before device, and stable ordering
+  within each phase. Keep reboot checkpoints and B06 at their specified
+  positions. Use the same frozen order after recovery.
+
+**Check.** Extend `test_qualification_scope.py`, `test_execution_order.py`
+and `test_report_scope.py`. Compare all eleven host plans with the declared
+scope. Reverse the input order and require the same schedule. On Debian
+require S03 before R03. Test a retained fixture, a blocked prerequisite
+and an independent case. No new product case or weaker assertion is allowed.
+
+#### 3. Make the worker independent
+
+- Replace checkout preparation in `worker.py` and `preflight.py` with
+  [direct host and case checks](SCOPE.md#check-readiness-without-changing-the-host-configuration).
+  Remove checkout capacity, product build tools, P10 header checks,
+  `source_clean()` and post-reboot Git checks. Do not require source paths
+  or build job settings in the QA inventory. Permit a compiler only where
+  a selected test must build an observation probe.
+- Extract shared observations from `environment/` into `common/`. Review
+  `host_capabilities.py`, `component_proof.py`, native adapters and reboot
+  helpers. Preserve [version rules](RECIPES.md#host-version-policy),
+  [patch proof](BUILD.md#proof-for-patched-native-components) and
+  [installed module rules](SCOPE.md#p11--load-installed-kernel-modules-when-required).
+  Keep the 60-second clock check, private workspace and host lock. Verify
+  capacity only on paths used by the selection.
+- Check the assigned physical Mac before mutation. Verify machine identity
+  and native hardware evidence. Block the Mac if it is virtual or its
+  physical identity cannot be verified. Darwin and arm64 alone are
+  insufficient. Test these branches with recorded observations. Do not
+  launch a VM. Keep approvals specific to the cases that require them.
+- Reuse `candidate_installation.py`, `installed_files.py`, the native
+  `*_install.py` modules and `package_lifecycle.py`. Validate the supplied
+  package and initial state before any change. Check a matching installation
+  in place or install verified bytes once. Never replace an unverified
+  installation. Record the actual mode. Verify the same installed files
+  after reboot. Use those bytes again for B06 and restore the original
+  state when safe. Follow the [native installation rules](BUILD.md#candidate-reuse-across-runs).
+
+**Check.** Extend `test_worker.py`, `test_preflight.py`, `test_host_capabilities.py`
+and `test_candidate_installation.py`. Exercise absent, matching and changed
+installations. Check a missing driver and an unrelated package change.
+Test safe restoration after a failure. Verify command traces without Git,
+Cargo, product sources, installers for prerequisites or Setup records.
+
+#### 4. Complete unattended coordination and reporting
+
+- Follow the [round sequence](#execute-a-package-test-round), [adaptive SSH
+  policy](#adaptive-ssh-polling) and [recovery after site changes](ROUND.md#recovery-after-site-changes).
+  Keep one detached worker per host. Reconnect to the original request.
+  Never rerun a case to fill a result.
+- Apply the [evidence and report acceptance checks](#evidence-and-report-acceptance)
+  to all paths, including preflight, interrupted transfers, late collection,
+  separate campaigns and old snapshots. Automate the comparisons below.
+- Complete [native acceptance](#implementation-and-native-acceptance).
+  Update CLI help, [operator instructions](ROUND.md), the [index](README.md)
+  and [checklist](COMPLETION_CHECKLIST.md) against the delivered commands.
+  Record unresolved work explicitly.
 
 ### Repeat runs
 
@@ -145,12 +242,12 @@ Commit `ef3a3423` added plans that use a saved package, and `92607db9` added wor
 2. Give each case a catalog ID, input dimensions, fixture type, privilege, ordered assertions, deadlines, and cleanup requirements.
 3. Implement the [selection rules](PLAN.md). Expand the OS profile once for each assigned host.
 4. Apply the [QA ownership rules](BUILD.md#what-needs-a-build) to B05, B06, S01–S08, E01–E11, V01–V10, regression and native cases.
-5. Add the native platform cases. For each Linux host, add its distribution case.
+5. Retain the native platform cases and each Linux distribution case. Verify their existing assignments.
 6. Generate the complete ordered keys and dependency graph before SSH. Reject missing recipes, duplicate keys, empty assertion lists, and cycles.
 7. Compare the scope table with the [filesystem](FILESYSTEMS.md) and [encryption](ENCRYPTION.md) specifications. Check all ten filesystem cells per host.
 8. Keep the expected result in the suite revision. A missing host capability can block a planned case.
 9. Require a complete QA catalog before full dispatch. Reject Build operations in every QA selection.
-10. Implement separate campaigns through explicit selection. Keep their results outside the ordinary round. See the [campaign specification](CAMPAIGNS.md).
+10. Integrate the existing campaigns through explicit selection. Keep their results outside the ordinary round. See the [campaign specification](CAMPAIGNS.md).
 
 Use three storage fixture types. Enforce the fixture type in the planner and in the native worker.
 
@@ -209,7 +306,7 @@ Use the same round ID to collect late evidence and publish a new snapshot.
 
 ## Execute the normal reboot cases
 
-Use the saved-package round procedures for [Linux vaults](ROUND.md#linux-vault-reboot-in-a-round), [NetBSD vaults](ROUND.md#netbsd-vault-reboot-in-a-round), [OpenBSD CRYPTO](ROUND.md#openbsd-crypto-reboot-in-a-round), [OpenBSD CryFS](ROUND.md#openbsd-cryfs-reboot-in-a-round), [DragonFly LUKS1](ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round), [FreeBSD GELI](ROUND.md#freebsd-geli-reboot-in-a-round), and [FreeBSD and DragonFly directory vaults](ROUND.md#freebsd-and-dragonfly-directory-vault-reboot). Use the [standalone FreeBSD procedure](ROUND.md#standalone-freebsd-reboot) for separate native checks. The coordinator stays on the original machine while the assigned guest restarts. Reuse the guest lock, native reboot request, and new-boot checks from the environment tool.
+Use the saved-package round procedures for [Linux vaults](ROUND.md#linux-vault-reboot-in-a-round), [NetBSD vaults](ROUND.md#netbsd-vault-reboot-in-a-round), [OpenBSD CRYPTO](ROUND.md#openbsd-crypto-reboot-in-a-round), [OpenBSD CryFS](ROUND.md#openbsd-cryfs-reboot-in-a-round), [DragonFly LUKS1](ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round), [FreeBSD GELI](ROUND.md#freebsd-geli-reboot-in-a-round), and [FreeBSD and DragonFly directory vaults](ROUND.md#freebsd-and-dragonfly-directory-vault-reboot). Use the [standalone FreeBSD procedure](ROUND.md#standalone-freebsd-reboot) for separate native checks. The coordinator stays on the original machine while the assigned guest restarts. Share the host lock, native reboot request and new-boot checks through `common/`. Never invoke Setup.
 
 1. Before dispatch, freeze the reboot assignment and the exact V10 or platform case. A host with no assignment gives a policy block. An assigned host requires an executable native case.
 2. On the old boot, verify the installed candidate, the shutdown configuration, and the assigned fixture. Write and append the fixed payload. Save the five expected hashes and the original mount and backing identities outside the vault.
