@@ -67,6 +67,12 @@ def collect(root, plan, host, remote, result, timeout):
             fetch(host, remote / path, root / "hosts" / name / path, item, timeout())
     if result["status"] != "PASS":
         return
+    verify_release(plan, name, result)
+    package = result["package"]
+    fetch(host, remote / result["artifact"], Path(plan["output"]) / package["path"], package, timeout())
+
+
+def verify_release(plan, name, result):
     expected = recipes(name, plan["version"])
     if (result["lock_retained"] or result["retained"]
             or [stage["stage"] for stage in result["stages"]] != list(expected)):
@@ -88,4 +94,3 @@ def collect(root, plan, host, remote, result, timeout):
             or package["version"] != plan["version"] or package["product_commit"] != plan["product"]["commit"]
             or result["artifact"] != "evidence/" + filename or package["bytes"] > 8 * 1024**3):
         raise ValueError("unexpected Build package identity")
-    fetch(host, remote / result["artifact"], Path(plan["output"]) / package["path"], package, timeout())

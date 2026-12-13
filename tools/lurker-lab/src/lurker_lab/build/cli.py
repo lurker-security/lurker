@@ -30,11 +30,20 @@ def main(argv=None):
     resume = commands.add_parser("collect", help="resume an existing operation by ID")
     resume.add_argument("--config", type=Path, required=True)
     resume.add_argument("--operation", required=True)
+    audit = commands.add_parser("verify", help="check receipts, replay HTML and verify relocated package bytes offline")
+    audit.add_argument("--operation-dir", type=Path, required=True)
+    audit.add_argument("--packages", type=Path, required=True)
     replay = commands.add_parser("report", help="render an existing operation offline")
     replay.add_argument("--results", type=Path, required=True)
     args = parser.parse_args(argv)
     code = 64
     try:
+        if args.command == "verify":
+            from lurker_lab.common.records import json_bytes
+            from .verify import verify
+            audit = verify(args.operation_dir, args.packages)
+            sys.stdout.write(json_bytes(audit).decode())
+            return audit["exit"]
         if args.command == "report":
             results = read_json(args.results)
             destination = args.results.with_name("report.html")
