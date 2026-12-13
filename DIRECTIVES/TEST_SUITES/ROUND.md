@@ -2,28 +2,30 @@
 
 Use the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements).
 The [approved interface](SCOPE.md#independent-tools) is
-`lurker-test all --config site.toml --packages ./packages`. It is pending implementation.
+`lurker-test all --config site.toml --packages ./packages`. Native acceptance is in progress.
 It accepts [portable native packages](BUILD.md#candidate-reuse-across-runs).
 For another run, repeat the command. For interrupted collection, use the original round ID.
 
 Start with [prepared hosts](SCOPE.md). Use the site output directory for this round. The runner checks the assigned hosts directly. It never installs missing prerequisites or requires a previous installer run.
 
-## Current console before migration
+## Package console
 
-The table and command examples below describe the existing implementation.
-The current `run` and fresh pilots include builds. Do not use them to test an
-existing release. Only the saved-candidate path skips release builds. It still
-requires the original checkout inputs and archive. An explicitly selected R05
-can still compile a source test. Retain old commands for reference during migration.
-Apply the [new plan](IMPLEMENTATION_PLAN.md#migration-order) to all new work.
+Use one site file with all eleven assignments. Supply a directory of
+[native packages](../ENVIRONMENT_SETUP/packaging/package-interface.md).
+The directory can contain a manifest. Keep the same packages for repeated runs.
+Each new test run creates a new round ID. Record this ID before you close the console.
 
-| Task | Command | Release builds per selected host |
-| --- | --- | ---: |
-| Run more vault cases, test recovery, or retry a case against a saved release | `pilot --candidate-manifest CANDIDATES_JSON` with the product case options, or the applicable [campaign procedure](CAMPAIGNS.md) | 0 |
-| Produce a new package | `pilot` with one named build-and-product selection, without `--candidate-manifest` | 1 scheduled |
-| Qualify the full build and product scope | `run` | 1 scheduled once the scope check permits dispatch |
-| Continue an interrupted round or read its report | `collect --round ROUND_ID` or `report --round ROUND_ID` | 0 new builds |
-| Show every case on every host | `full-report --output-root OUTPUT_ROOT` | 0 |
+```sh
+lurker-test all --config site.toml --packages ./packages
+lurker-test collect --config site.toml --round ROUND_ID
+lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
+```
+
+Use `collect` after a coordinator interruption. Use `report` for offline replay.
+For a pilot, set the report root to `OUTPUT_ROOT/pilots`.
+The former combined `run` command is retired. Use the
+[Build command](../ENVIRONMENT_SETUP/BUILD_IMPLEMENTATION_PLAN.md#outcome)
+to produce a new package. QA does not run B01–B04, R05 or Y03.
 
 ## Read the all-host report
 
@@ -44,69 +46,52 @@ The command runs offline. It needs no SSH configuration, source checkout or Lurk
 
 ## Test an existing candidate
 
-Pass `--candidate-manifest` to `pilot` for the first test of an existing release, for a different case list, and for a retry. Use the same manifest after a change to the test script. The manifest identifies the original package and the installed files. A version string or a path to an installed executable does not supply this evidence.
-
-1. Set `PRODUCT_COMMIT` to the recorded product commit and `CANDIDATES_JSON` to the path of the manifest inside its producing archive. Supply a repository that contains that exact commit. The worker still makes a detached checkout for verified case inputs and scripts. The installed test tool can use a later suite revision. If the verified producing archive has no manifest yet, use the [offline export](#export-the-candidate-manifest).
-2. Select one or more named suites, or use `--suite all` for the registered product cases. Repeat `--case` to select case IDs or full case keys. The worker includes the required product cases. Repeat `--candidate-manifest` for disjoint host groups.
-3. Start the selected case list with one console command. The worker verifies the existing installation or installs the saved package before the first case. It uses the same release throughout and restores any package changes after the last case. The default plan contains the product cases.
-4. Use a fresh fixture for each independent case. A registered worker-crash case such as R03 can run in a regression selection on a supported host. Use the [campaign procedures](CAMPAIGNS.md) for separate full-storage, I/O error, or power-loss tests of the same release. Verify the installation again after a host restart before checking the recovered data. Preserve the lock when cleanup is uncertain.
-5. For a retry, start a new pilot with the original manifest and keep the earlier report. To resume the original round, use `collect` with its round ID. A missing or mismatched package blocks the affected host's product tests. Other verified hosts can continue. If the package is missing or mismatched, recover the original verified archive before the retry.
-
-The first command runs the CLI and helper storage cases and the SQLite data test on Debian. The second repeats only S03. Both commands use the same DEB and run zero Lurker builds.
+Select one host or use `--host all`. Repeat `--suite` to combine named suites.
+Use `--suite all` alone for the complete product selection.
+Repeat `--case` to select IDs or exact keys. The planner adds required cases.
+A missing package blocks dependent work. The worker cannot use an unrelated local installation.
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host debian --candidate-manifest CANDIDATES_JSON \
-  --suite storage --suite regression --case S03 --case S04 --case R01
-lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host debian --candidate-manifest CANDIDATES_JSON --suite storage --case S03
+lurker-test pilot --config site.toml --packages ./packages --host debian --suite file --suite storage
+lurker-test pilot --config site.toml --packages ./packages --host debian --suite storage --case S03
 ```
 
-Select `--suite regression --case R05` to run the bounded-close source control with the same candidate manifest. The worker builds the CLI test binary and runs the specified source test. The release package comes from the manifest.
+Use one release throughout a pilot. Restore package changes after the last case.
+Use a fresh fixture for each independent case. R03 can run in a regression
+selection on supported hosts. Keep full storage, injected I/O errors and
+power loss in [separate campaigns](CAMPAIGNS.md). After a restart, verify
+the installed release before data recovery. Keep the lock if cleanup is uncertain.
+
+For a retry, start a new pilot with the same packages. Keep the previous report.
+After an unexpected restart on the same kernel, use `collect` to retrieve a
+terminal receipt from the original job. A restart without a terminal receipt
+does not authorize a new worker. For a planned FreeBSD reboot, use the
+[saved checkpoint procedure](#freebsd-geli-reboot-in-a-round).
 
 ### Export the candidate manifest
 
-Collection prints the manifest path as `qualification_candidates` when it can publish one. If you have a verified producing archive with sufficient package evidence, export the manifest offline. Keep the manifest in that archive. The test tool reads the producing receipts and the package bytes relative to the manifest's directory. Keep the complete archive when you move it to another coordinator.
+Use this command only for historical producing archives. Keep the old receipts
+and manifest together. New QA rounds use the package directory directly.
 
 ```sh
 lurker-test candidates --output-root OUTPUT_ROOT/pilots --round PRODUCING_ROUND
 ```
 
-## Full build qualification
-
-`run` checks the complete qualification scope before SSH. When the catalog is complete, the command resolves the committed revision, prints a round ID, and waits for the report. The CI entry point uses the same command, site file, and exit codes as an operator. A clean clone can use its local HEAD, including a commit absent from the remote repository.
-
-```sh
-lurker-test run --config site.toml --repo . --commit HEAD
-lurker-test collect --config site.toml --round ROUND_ID
-lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
-```
-
-`collect` resumes observation and evidence transfer for the original worker. `report` renders verified local evidence without SSH. These commands run without prompts, model services, or AI agents.
-
-If the same host boots the same kernel after a worker publishes its terminal receipt, `collect` can still transfer that worker's evidence. It checks the original launch request and observes the existing job. If an unexpected boot change leaves the original job without a terminal receipt, the collector records that it stopped at the boot change. For a planned FreeBSD reboot case, follow the [saved checkpoint procedure](#freebsd-geli-reboot-in-a-round).
-
 ## Development runs
 
-The full qualification catalog is not complete. Until it is complete, use an explicit development selection.
-Use a fresh build pilot only when you intend to create or qualify a new package. For suites that test the installed product, omitting `--candidate-manifest` selects this mode. Each fresh invocation schedules B01–B06 once per target, even when the product commit and suite match a previous run. The same B05 installation supplies all installed product cases on that host. Multiple `--suite` options, `--suite all`, and `--case` require a candidate manifest. The DragonFly `dragonfly-abi` source selection runs only Y03.
-
-Run this example to build one new DEB and test it with the storage selection. Keep its verified package and manifest for later selections and retries.
-
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host debian --suite storage
+lurker-test pilot --config site.toml --packages ./packages --host debian --suite storage
 ```
 
-Replace `debian` with the assigned host ID. Use `--suite file` to plan 23 cases on each host:
-B01–B06, S01, E01–E08, three backend variants each for E09 and E10, and two variants for E11.
-Use `--suite smoke`, or omit `--suite`, for the original eight-case development selection.
-Use `--suite frontend` for the original eight cases plus S02, S05, S08, and Linux and BSD S06 and S07.
-This gives thirteen cases on Linux and BSD, and twelve on macOS. The Mac count includes the S07 policy block.
+The default `smoke` selection has four cases per target. B05 checks installation,
+S01 and E01 exercise the installed product, and B06 checks the package cycle.
+The `file` selection has 19 cases per host. The `frontend` selection has nine.
+A policy block remains in the planned count.
 S05 checks the window lifecycle and verifies two readable X11 startup lines. The Mac `frontend` selection runs the window-only case. For full Mac S05, select the native text case with an approved graphical login and a reviewed reference.
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host macos --candidate-manifest CANDIDATES_JSON --suite macos-startup --case S05
+lurker-test pilot --config site.toml --packages ./packages \
+  --host macos --suite macos-startup --case S05
 ```
 
 The Mac startup case uses the saved DMG and runs zero Lurker builds. The native Swift probe captures one owned window. See the [startup text procedure](DESKTOP_WINDOW.md#native-macos-startup-text-acceptance) for the approvals, reference, and cleanup checks.
@@ -116,11 +101,11 @@ The shared Mac policy blocks S07 before the desktop starts. See [the mismatch co
 Linux and BSD S06 check the installed desktop storage lifecycle, mounted payloads, helper executions, and native release.
 Use `--suite regression` for R06 on those hosts. R06 prepares the vault with the CLI, appends data through the desktop, and verifies that data through the CLI.
 See [the desktop storage contract](DESKTOP_STORAGE.md) and [the regression profile](REGRESSION.md).
-Use `--suite storage` on any assigned host for the original eight cases plus S03 and S04.
+Use `--suite storage` on any assigned host for the four smoke cases plus S03 and S04.
 S03 runs the installed CLI create, write, close, append, reopen, and verify sequence.
 S04 runs the same sequence through private installed-helper JSON requests.
 On macOS, both cases use an encrypted Apple disk image with APFS. They use normal open and close operations on the assigned private files.
-Both cases require a verified installation and all four frozen storage inputs. B05 supplies the installation in a fresh pilot. Candidate admission supplies it when you pass `--candidate-manifest`. An unavailable input blocks its dependent cases before fixture preparation.
+Both cases require a verified installation and all four frozen storage inputs. B05 checks the supplied package and installation. An unavailable input blocks its dependent cases before fixture preparation.
 On NetBSD this selection also includes N01. It verifies refusal with the sidecar absent, restores the original sidecar, and checks the reopened file hashes.
 Use `--suite bsd-file-storage` for V01 on the default FreeBSD, NetBSD, OpenBSD, or DragonFly file vault. The script verifies the namespace actions and final hashes, checks access for the login user and an unrelated account, and records the optional filesystem features before the final close.
 On FreeBSD, use this selection for separate GELI and VeraCrypt files with UFS1, UFS2, ext4, HAMMER2, ZFS, exFAT, NTFS, XFS, or Btrfs. The test checks the original encryption provider and native filesystem identity on every open. The [ZFS cases](platforms/FREEBSD.md#v01-zfs-file-vaults) also check pool export after each close. The [XFS and Btrfs cases](platforms/FREEBSD.md#v01-xfs-and-btrfs-file-vaults) check release through the live guardian.
@@ -208,8 +193,8 @@ Use `--suite distribution` on one of the six Linux hosts for the original eight 
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
 On all six Linux hosts, this selection also runs V01 on LUKS1, LUKS2, and VeraCrypt with native UFS1. V02 uses plain UFS1 backing for gocryptfs, CryFS, and Cryptomator. The suite checks the loaded UFS module, both accounts, and optional filesystem features. Provide the UFS module for the running kernel and `makefs-freebsd`. When the verified build configuration disables UFS write support, the suite blocks the writable cases before they create a vault. The test records unknown build configuration separately and checks writable access on the owned fixture.
 Use `--suite implemented` to combine the file, frontend, and storage cases with all five Linux L08 cases.
-The fresh build selection plans 35 cases per Linux host, 31 on NetBSD, 30 on each other BSD host, and 29 on macOS. Each total includes B01–B06.
-For a fresh pilot, build and install once per target. If you supply a candidate manifest, use the original package and run zero build cases. Run each selected case once. Restore any package changes after the final case.
+The selection has 31 cases on each Linux host, 27 on NetBSD and 26 on each other target.
+Run each selected case once. Restore package changes after the final case.
 All selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
 On the physical Mac, the recipes permit happy paths only. E10 and E11 remain planned and blocked by that policy.
@@ -219,17 +204,17 @@ These selections do not complete filesystem, device, desktop, recovery, or nativ
 To run the implemented selection on all eleven hosts, start one command:
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host all --suite implemented
+lurker-test pilot --config site.toml --packages ./packages --host all --suite implemented
 ```
 
-The planner freezes the selected keys, host profiles, storage inputs and packaging inputs before SSH.
+The planner freezes the selected keys, host assignments, storage inputs and package digests before SSH.
 The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
-Each worker executes only its host's planned keys and selects its native packaging inputs.
+Each worker executes only its host's planned keys with its assigned package.
 The command waits for one round report with eleven individual host reports.
 An unavailable host remains in the report. An unrelated host failure does not cancel the other hosts.
-Check Python before dispatch. The worker checks Git, tools, permissions and selected capabilities under the host lock.
+Check Python before dispatch. The worker checks runtime tools, permissions and selected capabilities under the host lock.
 Record each unmet requirement. Keep the planned keys visible. Block dependent work and continue independent work where safe.
-The report remains a development report. The complete qualification catalog is still required for `run`.
+The report remains a development report. The complete qualification catalog is still required for `all`.
 
 Read `qualification_round` and `qualification_report` from the console output.
 The exit codes are 0 for PASS, 1 for FAIL, 2 for INCOMPLETE, and 64 for invalid input.
@@ -238,11 +223,11 @@ Use `lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/pilots` to re
 
 Use a UTC timestamp and a random 128-bit suffix for the round ID.
 Generate the suffix once. Reuse the recorded ID for collect and report.
-Keep the planned checkout across an SSH interruption. A new build gets a new round ID.
+Keep the frozen packages across an SSH interruption.
 
 ### Recover an unstarted Mac build
 
-Collect the original terminal evidence before recovery. Use the current site file and original round ID.
+Use this procedure only for historical build rounds. Collect the original terminal evidence before recovery. Use the current site file and original round ID.
 This command applies to a B04 failure caused by a nonprivate Cargo target directory before any native build child starts.
 
 ```sh
@@ -253,7 +238,7 @@ The command verifies the original dispatch, boot, lock owner, and collected repo
 It requires an empty build-command record and dependency blocks for installation and installed tests.
 It checks for original processes, open files, package resources, attached images, and mounts.
 The command keeps the lock if a check fails. If all checks pass, it releases the original lock and saves a recovery record in the private round directory.
-The original report keeps its original failed verdict. Use a new round to build again.
+The original report keeps its original failed verdict. Use the separate Build tool for a new release.
 
 ## Plan and dispatch
 
@@ -298,8 +283,8 @@ Monitor free space during the job. Stop new allocations at the recipe limit.
 The `linux-reboot` selection runs V10 on LUKS2, LUKS1, and VeraCrypt files with a Btrfs filesystem. It also runs V10 on CryFS, Cryptomator, and gocryptfs directory vaults on a plain Btrfs image. In the site file, set `reboot_guest = true` for the disposable Linux guest. The guest must have a normal shutdown command and must accept SSH connections again after it starts.
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host debian --candidate-manifest CANDIDATES_JSON --suite linux-reboot --case V10
+lurker-test pilot --config site.toml --packages ./packages \
+  --host debian --suite linux-reboot --case V10
 ```
 
 The worker installs the saved native package once. For each case, it writes and closes a new vault. Then it opens that vault, appends data, and requests a normal reboot with the vault open. It verifies the new boot of the same kernel and checks that the old storage resources are gone. For a directory vault, it mounts the original backing image and checks its Btrfs UUIDs and ciphertext directory. It opens the original vault and compares all five hashes. The worker closes the vault and removes the fixture before the next case. It restores the initial package state at the end of the round. The round runs zero Lurker builds.
@@ -317,8 +302,8 @@ The `netbsd-reboot` selection runs V10 on a CGD file with FFSv2 and a CryFS dire
 In the site file, set `hosts.netbsd.reboot_guest = true` for the assigned disposable NetBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host netbsd --candidate-manifest CANDIDATES_JSON --suite netbsd-reboot --case V10
+lurker-test pilot --config site.toml --packages ./packages \
+  --host netbsd --suite netbsd-reboot --case V10
 ```
 
 The script installs the saved package once. For each case, it writes and closes a new vault, opens it again, and appends data. It requests a normal reboot with the vault open. On the new boot, it checks the installed package and the release of the old mount and devices. For CGD it checks the original image and sidecar. For CryFS it mounts the original FFSv2 image and checks the original ciphertext directory. It opens the same vault, compares all five file hashes, closes the vault, and removes the fixture. After the last case, it restores the initial package state. The round runs zero Lurker builds.
@@ -332,8 +317,8 @@ If the coordinator stops after the reboot request, wait for SSH on the guest. Us
 Set `hosts.openbsd.reboot_guest = true` for the assigned disposable OpenBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host openbsd --candidate-manifest CANDIDATES_JSON --suite openbsd-reboot \
+lurker-test pilot --config site.toml --packages ./packages \
+  --host openbsd --suite openbsd-reboot \
   --case openbsd/V10/softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default
 ```
 
@@ -346,8 +331,8 @@ If the coordinator stops after the reboot request, wait for SSH on the guest. Co
 Set `hosts.openbsd.reboot_guest = true` for the assigned disposable OpenBSD guest. Use a verified TGZ with the guest's matching runtime inventory. Reserve space for two 512 MiB files in the case work directory.
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host openbsd --candidate-manifest CANDIDATES_JSON --suite openbsd-reboot \
+lurker-test pilot --config site.toml --packages ./packages \
+  --host openbsd --suite openbsd-reboot \
   --case openbsd/V10/raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default
 ```
 
@@ -362,8 +347,8 @@ If the coordinator stops after requesting the reboot, use `lurker-test collect` 
 Set `hosts.openbsd.reboot_guest = true` for the assigned disposable OpenBSD guest. Use a saved TGZ with a runtime inventory that matches this guest.
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host openbsd --candidate-manifest CANDIDATES_JSON --suite openbsd-reboot \
+lurker-test pilot --config site.toml --packages ./packages \
+  --host openbsd --suite openbsd-reboot \
   --case openbsd/V10/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default
 ```
 
@@ -376,8 +361,8 @@ To run CRYPTO and CryFS in the same package installation, give both case keys. E
 Set `hosts.dragonflybsd.reboot_guest = true` for the assigned disposable DragonFly guest. Make sure that the guest accepts SSH connections after a normal reboot.
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host dragonflybsd --candidate-manifest CANDIDATES_JSON --suite dragonfly-reboot \
+lurker-test pilot --config site.toml --packages ./packages \
+  --host dragonflybsd --suite dragonfly-reboot \
   --case dragonflybsd/V10/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default
 ```
 
@@ -397,8 +382,8 @@ Use an empty mountpoint and a parent without an existing `vault.img` file.
 Give the service a shutdown watchdog greater than 45 seconds. The case reserves 45 seconds for other shutdown services.
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host freebsd --candidate-manifest CANDIDATES_JSON --suite freebsd-reboot --case F06 \
+lurker-test pilot --config site.toml --packages ./packages \
+  --host freebsd --suite freebsd-reboot --case F06 \
   --case freebsd/V10/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default
 ```
 

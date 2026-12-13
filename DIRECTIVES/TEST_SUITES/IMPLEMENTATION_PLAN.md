@@ -17,9 +17,8 @@ Record the suite revision, the package SHA-256 and the product revision when kno
 
 The remaining work is to run the existing cases against supplied packages,
 collect the evidence and publish the reports from one unattended command.
-The current `run` command combines build and test. The saved-package pilot
-still needs the original archive and a product checkout. Neither command
-proves acceptance of the new interface.
+The package-only `all` and `pilot` commands replace the combined `run`
+command. Local controls do not establish native acceptance.
 
 | Read first | Decision |
 | --- | --- |
@@ -61,10 +60,8 @@ or calls between the three operational modules, including worker entry points.
 | Reporter | One verified snapshot and the frozen plan | `results.json`, summary HTML, and detail HTML |
 | All-host report | Installed catalog, archived rounds and pilots, optional standalone records | `full-report/index.html` with one row for each case key |
 
-The following commands are the QA interface after migration. Only the first
-command starts a full run. The remaining commands support collection and
-offline access. See the [current console](ROUND.md#current-console-before-migration)
-for the older interface.
+See the [package console](ROUND.md#package-console) for full runs, recovery
+and offline access. Only the first command starts a full run.
 
 ```sh
 lurker-test all --config site.toml --packages ./packages

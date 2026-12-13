@@ -5,15 +5,15 @@ Follow the [independent tools decision](SCOPE.md#independent-tools). QA takes
 hosts directly. Setup and Build have separate commands, outputs and reports.
 See the [migration order](IMPLEMENTATION_PLAN.md#migration-order) and
 [acceptance checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse).
-The package-only interface is approved and pending implementation.
+The package commands are available. Native acceptance is in progress.
 
 Open the [HTML test case inventory](TEST_CASES.html) to search procedures by host, inspect each variant’s checks, and find planned cases and separate campaigns.
 
 Open `OUTPUT_ROOT/full-report/index.html` for the [all-host report](ROUND.md#read-the-all-host-report). The coordinator updates it after collection. Before the first run, use `lurker-test full-report --destination ./preview` and open `preview/index.html`. The same template shows every case in both reports.
 
-**Current console.** The existing [saved-candidate pilot](ROUND.md#test-an-existing-candidate)
-skips release builds but still requires the producing archive and product checkout.
-The current `run` and fresh pilots include Build. The migration removes those dependencies.
+Use the [package console](ROUND.md#package-console) for full runs and
+[selected pilots](ROUND.md#test-an-existing-candidate) for development.
+Both commands require `--packages`.
 
 This directory specifies the full test runner. The case definitions, expected results and report rules are fixed.
 The runner uses no LLM or AI agent for preflight, execution, analysis or reporting.
