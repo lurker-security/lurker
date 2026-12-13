@@ -1188,8 +1188,10 @@ def worker_report(suite):
 
 
 def main(argv=None):
+    started = False
     try:
         suite = Suite(parse_args(argv))
+        started = True
         result = suite.run_full_storage() if suite.options.full_storage else suite.run()
         if suite.options.worker_report:
             print(json.dumps(worker_report(suite)))
@@ -1199,8 +1201,8 @@ def main(argv=None):
                           "result": str(suite.report_root / "result.json"), "diagnostic": result.get("diagnostic")}))
         return 0 if result["status"] == "passed" else 1
     except (OSError, ValueError) as error:
-        print(json.dumps({"schema": SCHEMA, "status": "blocked", "diagnostic": str(error)}))
-        return 2
+        print(json.dumps({"schema": SCHEMA, "status": "error" if started else "blocked", "diagnostic": str(error)}))
+        return 3 if started else 2
 
 
 if __name__ == "__main__":

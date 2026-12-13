@@ -32,6 +32,14 @@ class HarnessTests(unittest.TestCase):
         with mock.patch.object(harness.os, "geteuid", return_value=1000):
             return harness.parse_args(["--binary", str(self.binary), "--backend", "gocryptfs", "--root", str(self.root), *extras])
 
+    def test_log_read_error_after_execution_is_not_a_prerequisite(self):
+        args = ["--worker-report", "--binary", str(self.binary), "--backend", "gocryptfs", "--root", str(self.root)]
+        with mock.patch.object(harness.Suite, "run", return_value={"status": "failed"}), \
+             mock.patch.object(harness, "worker_report", side_effect=ValueError("damaged log")), \
+             mock.patch("builtins.print") as output:
+            self.assertEqual(harness.main(args), 3)
+        self.assertEqual(json.loads(output.call_args.args[0])["status"], "error")
+
     def test_worker_report_redacts_credentials_and_refuses_external_log_links(self):
         suite = harness.Suite(self.options("--worker-report"))
         log = suite.logs / "open.log"

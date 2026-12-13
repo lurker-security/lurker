@@ -669,11 +669,13 @@ def parse_args(argv=None):
 
 
 def main(argv=None):
+    started = False
     try:
         options = parse_args(argv)
         for name in ["LURKER_BACKEND_DIR", "LURKER_USERSPACE_DIR", "LD_PRELOAD", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES", "SUDO_UID", "SUDO_GID", "PKEXEC_UID", "DOAS_USER"]:
             os.environ.pop(name, None)
         suite = InvokingOwnerSuite(options) if options.owner_user else MirrorSuite(options)
+        started = True
         result = suite.run_full_storage() if options.full_storage else suite.run()
         if options.worker_report:
             print(json.dumps(BASE.worker_report(suite)))
@@ -684,8 +686,8 @@ def main(argv=None):
                           "diagnostic": result.get("diagnostic"), "cleanup_diagnostic": result.get("cleanup_diagnostic")}))
         return 0 if result["status"] == "passed" else 1
     except (OSError, ValueError) as error:
-        print(json.dumps({"schema": 1, "status": "blocked", "diagnostic": str(error)}))
-        return 2
+        print(json.dumps({"schema": 1, "status": "error" if started else "blocked", "diagnostic": str(error)}))
+        return 3 if started else 2
 
 
 if __name__ == "__main__":
