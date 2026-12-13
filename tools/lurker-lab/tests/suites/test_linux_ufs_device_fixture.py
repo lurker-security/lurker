@@ -1,19 +1,58 @@
 import hashlib
 import json
 import os
+from pathlib import Path
+import stat
 import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 from uuid import UUID
 
 from lurker_lab.suites.linux_hammer2_identity import decode_hammer2_superblock, hammer2_header_crc
 from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux_mapper_superblock import observe_mapper_superblock
 from lurker_lab.suites.linux_ufs_device_fixture import UFS_DEVICE_BYTES, administrator_ufs_device_source, ufs_device_profile
 
 
 class UfsDeviceFixtureControls(unittest.TestCase):
+    def test_hammer2_anonymous_mount_still_requires_the_original_mapper(self):
+        path = Path('/dev/dm-0')
+        source = '/dev/mapper/lurker_image_test'
+        mapper = {'path': str(path), 'name': 'lurker_image_test', 'device': '252:0',
+                  'block_device': os.makedev(252, 0), 'bytes': 536870912, 'readonly': False}
+        mount = {'filesystem': 'hammer2', 'mount_root': '/', 'readonly': False,
+                 'filesystem_device': '0:56', 'source': source}
+        block = SimpleNamespace(st_mode=stat.S_IFBLK | 0o600, st_uid=0, st_dev=17, st_ino=23,
+                                st_rdev=mapper['block_device'])
+        decode = Mock(return_value={'filesystem': 'hammer2'})
+        with (patch.object(Path, 'resolve', return_value=path) as resolve,
+              patch.object(os, 'geteuid', return_value=0),
+              patch.object(os, 'open', return_value=7) as opening,
+              patch.object(os, 'fstat', return_value=block),
+              patch.object(os, 'lstat', return_value=block),
+              patch.object(os, 'pread', return_value=b'header'),
+              patch.object(os, 'close')):
+            self.assertEqual(observe_mapper_superblock(mount, mapper, 'hammer2', decode, offset=0, size=512),
+                             {'filesystem': 'hammer2', 'device': '252:0'})
+            decode.assert_called_once_with(b'header', mapper['bytes'])
+            opening.reset_mock()
+            for wrong_mount in (mount | {'source': '/dev/mapper/other'},
+                                mount | {'filesystem_device': '0:0'},
+                                mount | {'filesystem_device': '252:1'}):
+                with self.assertRaises(ValueError):
+                    observe_mapper_superblock(wrong_mount, mapper, 'hammer2', decode, offset=0, size=512)
+            resolve.return_value = Path('/dev/dm-1')
+            with self.assertRaises(ValueError):
+                observe_mapper_superblock(mount, mapper, 'hammer2', decode, offset=0, size=512)
+            opening.assert_not_called()
+            resolve.side_effect = (path, Path('/dev/dm-1'))
+            with self.assertRaises(ValueError):
+                observe_mapper_superblock(mount, mapper, 'hammer2', decode, offset=0, size=512)
+
     def test_hammer2_header_matches_checksum_and_original_mapper_extent(self):
         data = bytearray(512)
         volume = 512 * 1024**2
