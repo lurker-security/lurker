@@ -5,7 +5,7 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.bundles import publish_manifest
-from lurker_lab.suites.classification import CaseResult, HostEvidence
+from lurker_lab.suites.classification import CaseResult, HostEvidence, qa_outcome
 from lurker_lab.suites.rendering import render_views, report_template
 from lurker_lab.suites.report_data import local_link, report_data
 from test_receipts import observations
@@ -139,6 +139,17 @@ class ReportDataTests(unittest.TestCase):
         self.assertIn(b"788 additional exceptions", views["index.html"])
         self.assertEqual(views["detail.html"].count(b'<article id="case-'), 1111)
         self.assertTrue(all(case.key.encode() in views["detail.html"] for host in evidence for case in host.cases))
+
+        migrated = [replace(item, cases=tuple(map(qa_outcome, item.cases))) for item in evidence]
+        current, display = report_data(plan | {"schema": 3}, "1" * 64, snapshot, migrated, {}, presentation,
+                                       self.root / "reports/1", self.root)
+        self.assertEqual(current["counts"], {"planned": 1111, "PASS": 303, "FAIL": 202, "BLOCKED": 202,
+                                             "ERROR": 404, "NOT RUN": 0, "RUNNING": 0})
+        self.assertEqual((len(display["exceptions"]), display["omitted"]), (20, 788))
+        pages = render_views(report_template(), display)
+        self.assertIn(b"788 additional exceptions", pages["index.html"])
+        self.assertEqual(pages["detail.html"].count(b'<article id="case-'), 1111)
+        self.assertEqual(pages, render_views(report_template(), display))
 
 
 if __name__ == "__main__":
