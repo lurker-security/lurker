@@ -4,7 +4,13 @@ from collections import defaultdict
 from heapq import heapify, heappop, heappush
 
 
-PHASES = {name: index for index, name in enumerate(("source", "build", "install", "exercise", "finalize"))}
+PHASES = {name: index for index, name in enumerate((
+    "source", "build", "install", "exercise", "negative", "recovery", "reboot", "finalize",
+))}
+NEGATIVE_CASES = {
+    "S07", "E09", "E10", "E11", "V04", "V05", "V06", "V07", "V08",
+    "R04", "R07", "R08", "L08", "F05", "N03", "N05", "O03", "O05", "Y05", "M06",
+}
 REBOOT_OPERATIONS = {"freebsd-geli-reboot", "linux-storage-reboot", "linux-directory-reboot",
                      "netbsd-storage-reboot", "netbsd-directory-reboot", "openbsd-storage-reboot",
                      "openbsd-directory-reboot", "openbsd-raid1c-reboot",
@@ -12,10 +18,32 @@ REBOOT_OPERATIONS = {"freebsd-geli-reboot", "linux-storage-reboot", "linux-direc
                      "freebsd-directory-reboot", "bsd-veracrypt-reboot"}
 
 
+def _execution_phase(row, recipe):
+    # Keep feature cases with embedded controls together. Some operations
+    # serve several IDs, and a single ID can include both kinds of fixture.
+    if recipe["phase"] != "exercise":
+        return PHASES[recipe["phase"]]
+    identifier = row.get("id", recipe.get("id"))
+    variant = row["key"].rsplit("/", 1)[-1]
+    if identifier in {"V10", "F06", "N06", "Y07"} or recipe.get("operation") in REBOOT_OPERATIONS:
+        return PHASES["reboot"]
+    if identifier in {"R03", "N01", "O02"} or (identifier == "Y06" and variant in {"worker-loss", "monitor-loss"}):
+        return PHASES["recovery"]
+    if variant == "negative-policy-blocked" or (identifier in NEGATIVE_CASES and variant != "happy-only"):
+        return PHASES["negative"]
+    return PHASES["exercise"]
+
+
 def execution_order(rows, recipes):
     """Place each prerequisite before its dependent on the same native host."""
-    cases = {row["key"]: row for row in rows}
-    phases = {key: PHASES[recipes[row["recipe_sha256"]]["phase"]] for key, row in cases.items()}
+    cases = {}
+    phases = {}
+    for row in rows:
+        key = row["key"]
+        if key in cases:
+            raise ValueError("duplicate native case key: " + key)
+        cases[key] = row
+        phases[key] = _execution_phase(row, recipes[row["recipe_sha256"]])
     remaining = {}
     dependents = defaultdict(list)
     for key, row in cases.items():
@@ -25,19 +53,16 @@ def execution_order(rows, recipes):
                 raise ValueError("case prerequisite is missing on its native host or belongs to a later phase: " + key)
             dependents[required].append(key)
 
-    def priority(key):
-        return (phases[key], recipes[cases[key]["recipe_sha256"]].get("operation") in REBOOT_OPERATIONS, key)
-
-    ready = [priority(key) for key, count in remaining.items() if count == 0]
+    ready = [(phases[key], key) for key, count in remaining.items() if count == 0]
     heapify(ready)
     ordered = []
     while ready:
-        _, _, key = heappop(ready)
+        _, key = heappop(ready)
         ordered.append(cases[key])
         for dependent in dependents[key]:
             remaining[dependent] -= 1
             if remaining[dependent] == 0:
-                heappush(ready, priority(dependent))
+                heappush(ready, (phases[dependent], dependent))
     if len(ordered) != len(cases):
         raise ValueError("native execution dependencies contain a cycle")
     return ordered
