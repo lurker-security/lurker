@@ -16,7 +16,8 @@ See the [stock setup results](ACCEPTANCE.md) for verified image and setup receip
 
 ## Build and packaging
 
-Use the native guides below for the separate Build operation. The dedicated
+Follow the [Build and Packaging implementation plan](BUILD_IMPLEMENTATION_PLAN.md)
+and the native guides below. The dedicated
 `lurker-build` command is pending implementation. For each requested target,
 a script checks build tools and packaging inputs, resolves the selected source,
 builds once and verifies the package. Publish the [portable package files](packaging/package-interface.md),
