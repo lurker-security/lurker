@@ -34,6 +34,7 @@ from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.evidence_transfer import pack_bundle
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.physical_mac import PROBE
 from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
 import test_planner as fixtures
 
@@ -119,14 +120,21 @@ class ConsoleCollectionControls(unittest.TestCase):
             atomic_bytes(remote, Path(path).read_bytes())
             return str(remote)
 
-        def clock(argv, *, timeout):
+        def clock(argv, *, timeout=None):
+            if argv == ['/bin/sh', '-c', PROBE]:
+                mac = identities['macos']
+                facts = dict(model='Mac14,2', hypervisor=0, system=mac.system, arch=mac.arch,
+                             release=mac.release, uid=mac.uid, home=mac.home, machine='macos',
+                             boot=mac.boot, sudo=mac.sudo, sudo_uid=0, VERSION_ID=mac.distribution_release)
+                return SimpleNamespace(stdout=''.join(f'{k}\t{v}\n' for k, v in facts.items()).encode())
             self.assertEqual(argv, ['/bin/date', '+%s'])
             self.assertEqual(timeout, 15)
             return SimpleNamespace(stdout=f'{int(now().timestamp())}\n'.encode())
 
         with ExitStack() as context:
             patchers = {
-                'lurker_lab.suites.cli.load_site': lambda _path: site,
+                'lurker_lab.suites.cli.load_site': lambda _path, **kwargs: site,
+                'lurker_lab.suites.worker.LocalTransport': lambda: SimpleNamespace(run=clock),
                 'lurker_lab.suites.planner.utc_now': lambda: started,
                 'lurker_lab.suites.coordinator.inspect_hosts': lambda _hosts: (identities, {}),
                 'lurker_lab.suites.coordinator.SSH': lambda host: SimpleNamespace(host=host, python=pack, run=clock),
