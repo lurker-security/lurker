@@ -2,14 +2,14 @@
 
 ## Purpose
 
-Use the [shared scope and completion rules](COMPLETION_CHECKLIST.md#scope-and-completion-rules) for host assignments, release reuse and final acceptance.
+Follow the [Test Suites scope](SCOPE.md). Use [Goal 2](COMPLETION_CHECKLIST.md#goal-2--test-suites) for test coverage and acceptance. Host provisioning and installer acceptance are separate work.
 
 Implement `lurker-test` to qualify one product revision on eleven native hosts.
 A round is one execution of a fixed test plan. A receipt records the result of one case on one host.
 Use the exact installed release for routine product tests. Build one native release per target when the operator needs a new package or requests build qualification.
 The coordinator selects the cases before it contacts the hosts. The operator starts the script from the console. The worker executes the selected cases, and the coordinator collects the receipts and publishes a report. An operator can reproduce the report without a network connection.
 
-Use the [host setup implementation plan](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md) for the Python package, SSH transport, host lock, and setup receipt.
+Reuse the shared Python package, SSH transport and host lock. Check prerequisites directly on the assigned host. Do not require a Setup Apply receipt.
 Install the tool outside the product checkout. Accept the product repository as an explicit input.
 Record the tools commit as the suite commit. Permit the product commit and the suite commit to differ.
 
@@ -17,9 +17,9 @@ Record the tools commit as the suite commit. Permit the product commit and the s
 
 Use the shared [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements). When a test needs a new capability on the coordinator, add it to that list. Identify the cases that need it and state what the administrator must provide. If it is missing, report the requirement and block the affected work.
 
-Apply the [host administration boundary](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md#host-administration-boundary) to every suite command and campaign. Use the eleven SSH hosts and the passwordless sudo accounts supplied by the site administrator. The coordinator plans runs and collects results. Native workers may change the target OS and assigned fixtures as specified by each case. Keep VM provisioning, hypervisor operations, and root disk resizing outside the suite.
+Use the eleven SSH hosts and passwordless sudo accounts supplied by the administrator. Use the physical Mac for macOS product tests. Workers may install the Lurker package under test, use assigned fixtures and restore the initial package state. Leave prerequisite installation, OS configuration, VM operations and disk resizing to the administrator.
 
-If a case needs more space, record the path, required space, and available space. Mark the affected case blocked. If a campaign needs an external event, such as a power cut, the administrator or an authorized lab agent supplies that event separately. Record the campaign as blocked if the event is unavailable.
+If a case needs more space, record the path, required space, and available space. Mark the affected case blocked. If a campaign needs an external event, such as a power cut, the administrator supplies the external control separately. Record the campaign as blocked if the event is unavailable.
 
 ## Code and command interfaces
 
@@ -30,7 +30,7 @@ Keep product unit tests with the product. Put tests for the qualification tool i
 | --- | --- | --- |
 | Catalog and planner | Versioned case definitions, host profiles, fixture lock, and site inventory | Ordered case keys, assertions, dependencies, and deadlines |
 | Coordinator | Valid plan, verified suite, and either build inputs or a candidate manifest with the selected case inputs | Round manifest, host launch tokens, and collection state |
-| Worker | Verified host plan and setup receipt, plus build inputs or a verified candidate | Native package for a build, installation evidence, case receipts, and cleanup record |
+| Worker | Verified host plan, current prerequisite checks and build inputs or a verified candidate | Native package for a build, installation evidence, case receipts, and cleanup record |
 | OS adapters | A typed operation and an assigned resource | Native observations of process, mount, device, boot, or display identity |
 | Collector | Host manifests and case receipts | Verified host bundles and an immutable round snapshot |
 | Reporter | One verified snapshot and the frozen plan | `results.json`, summary HTML, and detail HTML |
@@ -85,7 +85,7 @@ Commit `ef3a3423` added plans that use a saved package, and `92607db9` added wor
 
 ### Native acceptance for reuse
 
-1. On stock Debian, run one fresh pilot with S03 and S04. Require one B04 release build and one B05 DEB from that build. Verify both installed lifecycles and the data after reopen. Check that B06 reinstalls the same bytes. Retain the producing manifest and record the release digest.
+1. On a prepared Debian host, run one fresh build pilot with S03 and S04. Require one B04 release build and one B05 DEB from that build. Verify both installed lifecycles and the data after reopen. Check that B06 reinstalls the same bytes. Retain the producing manifest and record the release digest.
 2. Use the original manifest with a later suite revision. Run an ordered list of product cases in one invocation. Verify that the host shares one installation and gives each independent case its own fixture. Retry one case in a new round with a new fixture. Compare the product commit, package digest, and installed file digests with the producing run. Require zero B01–B06 cases in the frozen plans and zero Lurker builds, package creation commands, or source-test commands in the recorded operations. Record any source checkout, installation of the saved bytes, and native test-probe compilation separately. Record a separate result for each case and each run.
 3. Exercise both initial package states. With the matching package installed, verify it in place and preserve it. With no candidate installed, install the saved bytes and restore the prior state after the cases. Test refusal of a missing package, a changed digest, a wrong product or target, and an unsafe installation. Check that a failure blocks only dependent work. Reconnect to the original round and verify that collection does not execute a case again.
 4. On a disposable fixture, run an applicable full-storage or worker-crash test with the same release. Verify the fault, the recovered committed data and cleanup. If a case restarts the host, verify the installed release again before the recovery check. Lost fixtures and reboots do not require another build. Verify that Linux fault scripts enforce the checks or stop before injection when Python optimization is enabled.
@@ -119,11 +119,11 @@ Test the V02 guard with synthetic topology records. The guard test requires no s
 
 ## Execute a fresh build qualification round
 
-1. Resolve the product and suite commits. Save the inventory, recipe catalog, fixture lock, setup locks, and expected case list.
+1. Resolve the product and suite commits. Save the inventory, recipe catalog, fixture lock, required capabilities and expected case list.
 2. Write the round manifest before SSH. Use its digest to identify the plan in every host receipt.
-3. Use the common setup code to identify each host. Compare all reachable identities before setup changes.
-4. Have the operator complete setup before dispatch and use the site configuration with the current Apply receipt.
-5. Acquire the shared host lock for the round. Under that lock, verify the receipt and current prerequisites. If setup needs changes, report the block. Run the environment tool before a new attempt. Record the verified receipt digest in the `setup_sha256` field of `host.json`.
+3. Identify each reachable host. Check for duplicate identities and incorrect assignments before dispatch.
+4. Acquire the shared host lock. Check the actual host configuration, permissions, required versions and patches against the plan.
+5. Record the observed capabilities and unmet requirements. Block dependent work and continue independent cases where safe. Do not provision or repair the host.
 6. Transfer the verified suite and product sources. Use a separate detached product checkout under `source_root/ROUND_ID/`.
 7. Compare the commit, tree ID, and clean worktree with the manifest. Reserve the space specified by the recipe.
 8. Persist the launch token and worker identity before executing a case. Start one detached worker per host.
@@ -131,7 +131,7 @@ Test the V02 guard with synthetic topology records. The guard test requires no s
 10. For B04, invoke the product's native builders as the login user. Use a fresh Cargo target for this build identity.
 11. For B05, record the initial package state. Verify that the worker can restore it before installation.
 12. Install the verified native artifact. Record each installed executable path and digest. On macOS, detach the DMG before application checks.
-13. Run installed cases with the recorded paths. Clear development overrides. Run independent cases after an unrelated failure.
+13. Run installed cases with the recorded paths. Clear development overrides. Run normal use and functional regression before deliberate errors and recovery. Continue independent cases after an unrelated failure.
 14. Run one storage case at a time on each host. Check the device identity immediately before each device change.
 15. For a desktop case, verify the native graphical session and the installed binary. Use actual input events for S06.
 16. Write the ordered observations and redacted logs for each case. Use a private pipe or terminal for generated credentials.
@@ -215,7 +215,7 @@ Package the specified report template with the tool. Keep report contracts and c
 | Order | Work | Acceptance evidence |
 | --- | --- | --- |
 | 1 | Implement the shared inventory, planner, launch token, and collection state. | Pass T01–T07 with a fixed clock and a test SSH service. A repeated collection produces one terminal receipt. |
-| 2 | Run the Debian pilot on a stock disposable guest. | Build and install a full DEB. Pass S01 and E01 with its installed CLI. Restore the initial package state. |
+| 2 | Run the Debian pilot on an independently prepared host without an Apply receipt. | Build and install a full DEB. Pass S01 and E01 with its installed CLI. Restore the initial package state. |
 | 3 | Repeat the pilot on FreeBSD and arm64 macOS. | Verify the installed FreeBSD package and the copied Mac application. Record missing approvals or display access separately. |
 | 4 | Add the other eight host profiles from the setup plan. | Produce one native package and installed smoke result per host. Repeat with different SSH aliases and checkout paths. |
 | 5 | Implement candidate reuse and add file, filesystem, device, desktop, regression, and native cases in small groups. | Pass the [reuse acceptance checks](#native-acceptance-for-reuse). Run the groups against the same candidate on each target. Compare catalog coverage with the applicable specifications. |
@@ -226,8 +226,7 @@ Run tool tests on an assigned build host. Keep the workstation as the SSH coordi
 Use the private site file from the setup plan. Start each pilot with disposable fixtures.
 For device cases, verify the serial number, geometry, mount state, and assignment before use.
 Allow a reboot only on an assigned disposable guest. Never reboot the shared Mac.
-Verify a second setup run with zero configuration changes before accepting the Debian milestone.
+Verify that a missing driver blocks only dependent work and that the suite leaves prerequisites unchanged.
 Test installation of the tool outside the product tree against a different product revision.
-Use setup results from configured lab hosts only for capabilities actually observed.
 Accept full qualification only when every planned case and the required cleanup pass.
 Keep run output outside Git. Commit one case adapter, report rule, or shared operation with its required tests.
