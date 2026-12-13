@@ -15,4 +15,6 @@ The CLI embeds age. Install GnuPG and a compatible OpenSSL executable and libcry
 | DragonFly BSD | Use the native GnuPG and OpenSSL packages. If setup reports either CMS ML-KEM capability as blocked, provide a compatible OpenSSL 3.6 or later with its matching libcrypto in a separate installation directory. Set `hosts.dragonflybsd.tools.openssl` to its absolute executable path in the site file and run setup again. |
 | macOS | Use Homebrew GnuPG and OpenSSL. Select the executable in the installed openssl@3 or openssl@4 prefix and matching libcrypto. |
 
+On DragonFly BSD, inspect the final package plan after archive download and conflict checks. The `openssl41` 4.1.1 archive and the native `openssl` package both contain `/usr/local/bin/openssl`. If the package manager proposes removals, cancel the transaction. Keep the system installation and use a separate installation directory for the CMS provider.
+
 Verify the actual GnuPG recipient and passphrase modes and CMS provider operations with an isolated keyring and generated credentials. The [file cases](../TEST_SUITES/FILE_CRYPTO.md) define the expected results and per-backend prerequisite handling.
