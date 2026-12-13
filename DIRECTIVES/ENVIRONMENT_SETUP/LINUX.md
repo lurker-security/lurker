@@ -44,6 +44,13 @@ Repeat setup preserves this package list. Verification checks each frozen
 version and architecture. Apply setup to restore a missing managed package.
 An unavailable matching cohort remains blocked. Preserve a custom kernel.
 
+For native NTFS and UFS tests on Leap, check which modules the running kernel
+provides. If the installed kernel has no suitable module, the administrator
+can use the corresponding `kernel-source` and development package versions
+to build the required module. Use a compiler that matches the kernel build.
+Follow the site's module-loading policy. The tests verify the mounted file
+system and its data after reopen.
+
 For Leap release builds, keep the runtime license from the selected Go RPM.
 The RPM can put its license in `/usr/share/doc/packages/go/<version>`.
 The release command checks the RPM owner of the compiler and the license.
