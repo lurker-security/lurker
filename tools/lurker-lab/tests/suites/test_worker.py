@@ -597,3 +597,21 @@ class NativeToolScopeTests(unittest.TestCase):
         recipe = {"host": "openbsd", "operation": "release-build", "parameters": {"backends": ["softraid", "cryfs"]}}
         self.assertTrue({"uv", "pkg-config"} <= required_tools(recipe))
         self.assertNotIn("uv", required_tools(recipe | {"parameters": {"backends": ["softraid"]}}))
+
+
+class PackagePilotTests(unittest.TestCase):
+    def test_debian_smoke_validates_on_worker_with_no_checkout(self):
+        from lurker_lab.suites.qa_planner import prepare_qa
+        control = NativeWorkerControlTests()
+        control.setUp()
+        self.addCleanup(control.doCleanups)
+        packages = control.root / "packages"
+        packages.mkdir()
+        archive = prepare_qa(control.fixture.site, packages, version=fixtures.tool_identity(),
+                             pilot="debian", suites=["smoke"])
+        self.assertEqual(archive.parent.name, "pilots")
+        self.assertEqual(set(read_json(archive / "packages.json")), {"debian"})
+        self.assertFalse((archive / "source.bundle").exists())
+        rows = read_json(archive / "round.json")["plan"]
+        self.assertEqual({row["id"] for row in rows}, {"B05", "B06", "S01", "E01"})
+        control.check_blocked_preflight(control.packet(archive), 4, host_ready=True, package_round=True)

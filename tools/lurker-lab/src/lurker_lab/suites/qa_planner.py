@@ -22,23 +22,32 @@ from .qualification_scope import PLATFORMS, filesystem_scope
 from .worker_dependencies import include_renderer
 
 
-def prepare_qa(site, packages, *, version=None):
+def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cases=()):
     hosts = sorted(HOST_IDS)
     if sorted(site.hosts) != hosts:
         raise ValueError("package QA requires all eleven configured targets")
+    if pilot is None and (tuple(suites) != ("all",) or cases):
+        raise ValueError("partial selections require an explicit pilot")
+    if pilot is not None and pilot != "all":
+        if pilot not in hosts:
+            raise ValueError("unknown pilot host")
+        hosts = [pilot]
     reboot = {host.id for host in site.hosts.values() if host.reboot_guest and host.id != "macos"}
-    catalog, rows = qa_catalog(reboot_hosts=reboot)
+    catalog, rows = qa_catalog(reboot_hosts=reboot, hosts=hosts, suites=suites, cases=cases)
     version = version or tools_identity()
     root = private_directory(site.output_root)
     with tempfile.TemporaryDirectory(prefix=".qa-inputs-", dir=root) as temporary:
         work = Path(temporary)
-        assignments = freeze_packages(packages, work / "packages")
+        assignments = freeze_packages(packages, work / "packages", hosts)
         fixtures, inputs = qualification_fixtures()
         if any("reader_seed" in recipe["parameters"] for recipe in catalog["recipes"].values()):
             add_reader_bundle(fixtures, inputs, site.fixture_cache)
         inventory = {"schema": 1, "site_sha256": site.sha256,
                      "hosts": {name: asdict(site.hosts[name]) for name in hosts}}
-        presentation = {"schema": 1, "kind": "qualification", "platforms": PLATFORMS,
+        if pilot is not None:
+            inventory["selection"] = {"suites": list(suites), "cases": list(cases)}
+        kind = "pilot" if pilot is not None else "qualification"
+        presentation = {"schema": 1, "kind": kind, "platforms": {name: PLATFORMS[name] for name in hosts},
                         "matrix": {host: filesystem_scope(host) for host in hosts},
                         "limits": ["FAT32 exchange cases are listed separately in the case results.",
                                    "Physical Mac USB testing is deferred."]}
@@ -51,7 +60,7 @@ def prepare_qa(site, packages, *, version=None):
                        "renderer.json": json_bytes(renderer), "tools.zip": work / "tools.zip",
                        "tools.json": json_bytes(version)})
         now = utc_now()
-        identifier = now.strftime("round-%Y%m%dT%H%M%SZ-") + secrets.token_hex(16)
+        identifier = ("pilot-" if pilot is not None else "round-") + now.strftime("%Y%m%dT%H%M%SZ-") + secrets.token_hex(16)
         plan = {"schema": 3, "round": identifier, "created": utc_text(now),
                 "deadline": utc_text(now + timedelta(days=7)), "suite_commit": version["commit"],
                 "product_commit": None, "product_tree": None, "hosts": hosts, "plan": rows}
@@ -60,6 +69,6 @@ def prepare_qa(site, packages, *, version=None):
         if site.baseline_snapshot is not None:
             inputs["baseline.json"] = json_bytes(freeze_baseline(site.baseline_snapshot))
             plan["baseline_sha256"] = hashlib.sha256(inputs["baseline.json"]).hexdigest()
-        destination = root / "rounds" / identifier
+        destination = root / ("pilots" if pilot is not None else "rounds") / identifier
         freeze_archive(destination, plan, inputs, packages=work / "packages")
     return destination

@@ -419,12 +419,20 @@ def execute(request, job, *, resume=None):
     if not qa and kind not in {"qualification", "candidate"} and kind not in CATALOG_SUITES:
         raise ValueError("unsupported native case catalog")
     if qa:
-        if plan["hosts"] != sorted(HOST_IDS) or set(inventory["hosts"]) != set(HOST_IDS):
-            raise ValueError("package QA requires all eleven targets")
+        selection = inventory.get("selection")
+        if sorted(inventory["hosts"]) != plan["hosts"]:
+            raise ValueError("package QA assignments differ from the plan")
+        if selection is None:
+            if plan["hosts"] != sorted(HOST_IDS) or frozen["presentation"]["kind"] != "qualification":
+                raise ValueError("package QA requires all eleven targets")
+            selection = {}
+        elif (frozen["presentation"]["kind"] != "pilot" or set(selection) != {"suites", "cases"}
+              or any(not isinstance(items, list) for items in selection.values())):
+            raise ValueError("invalid package QA pilot selection")
         reboot = {name for name, entry in inventory["hosts"].items() if entry["reboot_guest"] and name != "macos"}
-        expected_catalog, expected_rows = qa_catalog(reboot_hosts=reboot)
+        expected_catalog, expected_rows = qa_catalog(reboot_hosts=reboot, hosts=plan["hosts"], **selection)
         lockfile_sha256 = None
-        if frozen["presentation"]["matrix"] != {name: filesystem_scope(name) for name in HOST_IDS}:
+        if frozen["presentation"]["matrix"] != {name: filesystem_scope(name) for name in plan["hosts"]}:
             raise ValueError("QA filesystem scope differs from the fixed catalog")
     else:
         lockfiles = {recipe["parameters"]["lockfile_sha256"] for recipe in frozen["catalog"]["recipes"].values()

@@ -46,8 +46,9 @@ def pilot_catalog(hosts, suites, reboot_hosts):
             if rows.setdefault(row["key"], row) != row:
                 raise ValueError("conflicting pilot recipes for " + row["key"])
         recipes.update(catalog["recipes"])
-    return apply_reboot_assignments({"schema": 1, "kind": "qa", "recipes": recipes},
+    catalog, assigned = apply_reboot_assignments({"schema": 1, "kind": "qa", "recipes": recipes},
                                     list(rows.values()), reboot_hosts)
+    return catalog, [row for row in assigned if row["key"] in rows]
 
 
 def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",)):
