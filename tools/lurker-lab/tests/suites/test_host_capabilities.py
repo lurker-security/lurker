@@ -20,6 +20,28 @@ class HostCapabilityTests(unittest.TestCase):
         self.assertEqual(statuses["host.linux-filesystem"], "blocked")
         self.assertEqual(statuses["kernel.module.fuse"], "ready")
 
+    def test_cms_version_and_capabilities_are_both_required(self):
+        names = ["file.cms-shared", "file.cms-mlkem-768", "file.cms-mlkem-1024"]
+        for version, expected in [
+            (None, ["blocked", "blocked", "blocked"]),
+            ("invalid", ["blocked", "blocked", "blocked"]),
+            ("2.9.9", ["blocked", "blocked", "blocked"]),
+            ("3.0.0", ["ready", "blocked", "blocked"]),
+            ("3.5.10", ["ready", "blocked", "blocked"]),
+            ("3.6.0", ["ready", "ready", "blocked"]),
+            ("3.10.2", ["ready", "ready", "blocked"]),
+            ("4.0.4", ["ready", "ready", "blocked"]),
+        ]:
+            library = {"version": version} if version else None
+            measured = [probes.capability(names[0], {}, {"library": library}, bool(library)),
+                        probes.capability(names[1], {}, {"round_trip": True}, True),
+                        probes.capability(names[2], {}, {"round_trip": False}, False)]
+            with self.subTest(version=version), patch.object(probes.cms_probe, "probe", return_value=measured):
+                rows = self.observe("OpenBSD", names)
+                self.assertEqual([row["status"] for row in rows], expected)
+                self.assertEqual([row["expected"]["minimum_openssl"] for row in rows], ["3.0", "3.6", "3.6"])
+                self.assertEqual(rows[1]["observed"]["openssl_version"], version or "")
+
     def test_patched_driver_must_match_both_reviewed_patches(self):
         from lurker_lab.environment.linux_ufs2 import SOURCE
         driver = {"path": "/usr/local/bin/fuse-ufs", "manifest": "/protected/manifest.json", "sha256": "a" * 64}

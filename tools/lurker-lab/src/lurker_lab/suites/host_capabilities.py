@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import re
 import subprocess
 
 from lurker_lab.common.records import read_json, sha256_file
@@ -48,6 +49,24 @@ def corrected_driver(environment):
     return capability("host.linux-ufs2", {"patches": expected, "upstream": SOURCE, "help_exit": 0}, observed, ready)
 
 
+def cms_capabilities(host, environment, journal):
+    """Apply Lurker's CMS minimums to the matching executable and library tested by the probe."""
+    shared, *recipients = cms_probe.probe(host, environment, journal)
+    library = shared["observed"].get("library") or {}
+    version = library.get("version", "")
+    match = re.match(r"^([0-9]+)\.([0-9]+)(?:\.|$)", version)
+    release = tuple(map(int, match.groups())) if match else ()
+    for row in [shared, *recipients]:
+        minimum = (3, 0) if row is shared else (3, 6)
+        required = ".".join(map(str, minimum))
+        row["expected"]["minimum_openssl"] = required
+        row["observed"]["openssl_version"] = version
+        if release < minimum:
+            row["status"] = "blocked"
+            row["action"] = f"OpenSSL {required} or later and a matching libcrypto are required."
+    return [shared, *recipients]
+
+
 def native_capabilities(host, identity, owner, environment, journal, required):
     records = []
 
@@ -66,7 +85,7 @@ def native_capabilities(host, identity, owner, environment, journal, required):
 
     measure(["file.age-pq"], lambda: age_probe.probe(host, environment, journal))
     measure(["file.gnupg-passphrase", "file.gnupg-pq"], lambda: gnupg_probe.probe(host, environment, journal))
-    measure(["file.cms-shared", "file.cms-mlkem-768", "file.cms-mlkem-1024"], lambda: cms_probe.probe(host, environment, journal))
+    measure(["file.cms-shared", "file.cms-mlkem-768", "file.cms-mlkem-1024"], lambda: cms_capabilities(host, environment, journal))
     if identity.system in {"Linux", "FreeBSD", "DragonFly"}:
         access = os.access("/dev/fuse", os.R_OK | os.W_OK)
         records.append(capability("fuse.device-access", {"accessible": True}, {"accessible": access}, access))
