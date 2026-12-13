@@ -48,7 +48,7 @@ from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
 from .freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
 from .freebsd_guardian_storage import GELI_PARTITION_OPERATION, OPERATION as FREEBSD_GUARDIAN_STORAGE, VERACRYPT_PARTITION_OPERATION
-from lurker_lab.build.deb_build import ASSETS as LINUX_ASSETS
+from lurker_lab.common.linux_assets import ASSETS as LINUX_ASSETS
 from lurker_lab.common.macos_inputs import ASSETS as MACOS_ASSETS
 from .macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
 from lurker_lab.common.commands import utc_now, utc_text
@@ -78,7 +78,7 @@ from .receipts import host_record
 from .round_reboot import reboot_stage_name
 from .schema import digest, fields, schema
 from .snapshots import exit_code
-from .workspace import BuildInputs
+from lurker_lab.common.native_inputs import NativeInputs
 
 
 def required_capabilities(recipe):
@@ -492,7 +492,7 @@ def execute(request, job, *, resume=None):
     environment = observed["environment"] | {"TMPDIR": temporary["path"] if temporary else str(job / "temporary-unavailable")}
     if not qa:
         environment["CARGO_TARGET_DIR"] = str(job / "cargo-target")
-    inputs = BuildInputs(checkout, source, observed["selected"], environment, host.build_jobs,
+    inputs = NativeInputs(checkout, source, observed["selected"], environment, host.build_jobs,
                          Path(request["tools_path"]), request["tools_sha256"],
                          native_providers={item['id']: item.get('observed', {}) for item in observed.get('capabilities', [])
                                            if item['id'] in {'file.cms-shared', 'host.linux-ufs2', 'kernel.module.ufs'} and item['status'] == 'ready'})

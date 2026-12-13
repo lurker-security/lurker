@@ -5,10 +5,7 @@ import re
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
 from lurker_lab.common.validation import digest
-
-
-ASSETS = {"extras/linux/io.lurker.desktop.desktop": "usr/share/applications/io.lurker.desktop.desktop",
-          "extras/assets/lurker.png": "usr/share/pixmaps/lurker.png"}
+from lurker_lab.common.linux_assets import ASSETS
 
 
 def payload_expectations(staged, assets):

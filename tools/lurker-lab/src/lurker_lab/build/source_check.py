@@ -1,20 +1,9 @@
 """Verify the exact detached source before any native build operation."""
 
-from dataclasses import dataclass
 import os
 from pathlib import Path
 
-
-@dataclass(frozen=True)
-class BuildInputs:
-    source: Path
-    product: dict
-    tools: dict
-    environment: dict
-    jobs: int
-    tools_archive: Path | None = None
-    tools_sha256: str | None = None
-    native_providers: dict | None = None
+from lurker_lab.common.native_inputs import NativeInputs as BuildInputs
 
 
 def source_clean(case, inputs):
