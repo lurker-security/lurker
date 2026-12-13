@@ -1,22 +1,65 @@
 # Coordinator and shared prerequisites
 
+## Deterministic execution
+
+This rule applies to Environment Setup, Build and Packaging, and Test Suites.
+Each tool must complete its own operation from one console command. The operator
+supplies the requested inputs and starts the command. Each tool must work
+without running either of the other two, even after an error.
+
+- Use versioned scripts and explicit rules for input validation, host selection,
+  prerequisite checks, execution, timeouts, retries, recovery and cleanup.
+  Use scripts to parse logs, classify results, collect evidence, generate the
+  tool's report and return its documented exit code. Require no prompts or
+  manual steps during the operation.
+- **LLM involvement is forbidden from start to finish.** No local or remote model
+  or AI agent may plan, direct, monitor, interpret, correct or complete a run.
+  No model may supply results, edit evidence, choose retries or generate reports.
+  This applies equally to workers, child processes, interrupted runs and replay.
+- Use fixed selection and comparison rules. Record the resolved inputs,
+  versions, digests and relevant host observations. The same inputs and
+  observations must give the same decisions, results and exit status.
+  Record run IDs, clocks and random values separately from acceptance rules.
+  Replay of identical frozen evidence with the same renderer must produce
+  identical report bytes. Never change a failed result to obtain a pass.
+- If a prerequisite or external approval is missing, record the exact reason,
+  affected target and required action. Stop dependent work, finish independent
+  work safely and exit with a report. Never wait indefinitely for a person or
+  agent. An operator can supply missing access outside the run and explicitly
+  resume a supported operation or start a new one. Preserve earlier evidence.
+
+For acceptance, run each tool on its own with standard input closed, no model
+service or credentials, and no records from either other tool. Check success,
+an unmet prerequisite, a deliberate failure and an interrupted connection.
+Verify bounded completion, cleanup or recorded retention, evidence, report and
+exit status without any intervention. Repeat the same recorded inputs to check
+the decisions. These checks are required before declaring the separation complete.
+
 ## Coordinator requirements
 
-The coordinator (mother host) is the machine where the operator runs `lurker-env` and `lurker-test`. The site administrator prepares this machine and manages the physical or virtual hardware of the eleven targets. Run both commands as an ordinary user. The commands may use the operator's files and start jobs over SSH. Changes to the coordinator OS, VM configuration, and disk capacity are administrator tasks.
+The coordinator (mother host) runs the selected tool as an ordinary user.
+The administrator supplies this machine and manages the hardware or virtual
+hardware of the eleven targets. Leave OS administration of the coordinator,
+VM configuration and storage capacity to the administrator.
 
 | Use | What the administrator must provide |
 | --- | --- |
-| Install the commands | Provide a Unix environment with Python 3.11 or later. Use uv to install the verified `lurker-lab` wheel and the versions of Jinja2 and MarkupSafe in its [package manifest](../../tools/lurker-lab/pyproject.toml). Make both commands available on the operator's `PATH`. Use direnv only if the checkout uses it. See the [installation procedure](TOOL.md#prepare-the-coordinator). |
-| Send a source revision | Install Git. Give the operator a clean local clone with the product commit to build. The coordinator sends that commit as a Git bundle. The operator can select a local commit before pushing it. |
+| Install the selected command | Provide Unix and Python 3.11 or later. Use uv to install the verified `lurker-lab` wheel and its [dependencies](../../tools/lurker-lab/pyproject.toml). See the [installation procedure](TOOL.md#prepare-the-coordinator). The separate Build command is pending implementation. |
+| Send a source revision | Supply Git and the selected local commit for Setup operations that provide a clone and for Build. The [approved QA interface](../TEST_SUITES/SCOPE.md#independent-tools) requires no product repository or Git. |
 | Connect to the targets | Install the OpenSSH client. Provide a network route, SSH alias, verified server key, and credentials for each of the eleven hosts. Login must work without a prompt. Each remote login must be a non-root account with passwordless sudo to root. |
 | Keep test times correct | Synchronize the clocks of the coordinator and targets. Before a new test run takes the host lock, it checks the target clock over SSH. If the difference is more than 60 seconds, correct the clocks and run the command again. |
 | Select hosts and paths | Provide a private site file outside Git. Map each of the eleven host IDs to its SSH alias. Set the remote paths, local `output_root`, and number of concurrent hosts. See the [inventory fields and example](INVENTORY.md#site-file). |
-| Save setup records and test results | Give the operator writable temporary space and a private output directory owned by that account (mode `0700`). Use a filesystem that supports Unix permissions, file locks, and atomic rename. Allow space for source bundles, test inputs, logs, and the rounds the site will keep. Use the same output root for setup and tests so the suite can find the setup records. |
-| Supply test inputs | For cases that use downloaded files, allow HTTPS access to the specified sources or put verified files in the local `fixture_cache`. To reproduce a published report offline, keep the complete round directory. |
+| Save operation results | Give the operator writable temporary space and a private output directory (mode `0700`). Require Unix permissions, locks and atomic rename. Allow space for the selected inputs, logs and retained results. Separate output roots are valid. |
+| Supply QA inputs | Provide the target packages and any assigned [reader fixtures](../TEST_SUITES/FIXTURES.md#reader-fixtures). The suite includes the PDFs. Retain the complete QA round for offline replay. |
 
-Before the first live run, execute `lurker-env inspect --config /path/to/site.toml` as the operator. Check each host's identity and any reported prerequisites. The command can report missing target packages on a stock installation.
+Use `lurker-env inspect --config /path/to/site.toml` to inspect hosts when requested. Build and QA check their own requirements directly.
 
 ## Build and test host requirements
+
+Apply each requirement only to the operations that use it. Build checks
+compilers, SDKs, development libraries and packaging tools. QA checks the
+[host and case prerequisites](../TEST_SUITES/SCOPE.md#check-readiness-without-changing-the-host-configuration).
+A missing build tool alone cannot block a product test.
 
 - **Build account.** Install Git, a native C/C++ compiler and build tools, Python and Rust/Cargo. Use the existing user-managed uv and rustup on supported targets. Select the repository Rust package on DragonFly and OpenBSD. BSD packages may provide Python where uv has no native distribution. Resolve actual shim paths through noninteractive SSH. Use nvm for tools that require Node.
 - **Native engines.** The selected Unix stages require GNU make, patch, pkg-config and readelf or llvm-readelf. Install Go for gocryptfs, CMake and uv for CryFS, and a compatible JDK with javac and jlink plus Maven for Cryptomator. Use the dependency pins, input hashes and tool checks in the target builders. Provide GnuPG with the required PQ recipient capability and OpenSSL CMS with the selected ML-KEM provider for the corresponding file cases.
