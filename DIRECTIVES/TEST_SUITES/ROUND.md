@@ -1,8 +1,21 @@
 # Round procedure
 
-Before a live run, have the site administrator provide the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements). Run the installed console commands from a clean clone as the operator. Use a product-only pilot to test an existing release. Use a fresh pilot to make a new package. Use `run` for full build qualification.
+Use the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements).
+The [approved interface](SCOPE.md#independent-tools) is
+`lurker-test all --config site.toml --packages ./packages`. It is pending implementation.
+It accepts [portable native packages](BUILD.md#candidate-reuse-across-runs).
+For another run, repeat the command. For interrupted collection, use the original round ID.
 
 Start with [prepared hosts](SCOPE.md). Use the site output directory for this round. The runner checks the assigned hosts directly. It never installs missing prerequisites or requires a previous installer run.
+
+## Current console before migration
+
+The table and command examples below describe the existing implementation.
+The current `run` and fresh pilots include builds. Do not use them to test an
+existing release. Only the saved-candidate path skips release builds. It still
+requires the original checkout inputs and archive. An explicitly selected R05
+can still compile a source test. Retain old commands for reference during migration.
+Apply the [new plan](IMPLEMENTATION_PLAN.md#migration-order) to all new work.
 
 | Task | Command | Release builds per selected host |
 | --- | --- | ---: |
@@ -244,24 +257,23 @@ The original report keeps its original failed verdict. Use a new round to build 
 
 ## Plan and dispatch
 
-Both run modes use the following checkout sequence. For an existing candidate, also freeze its manifest with the case selection before SSH. Verify the supplied package and the current installation before the first product case.
+Use this sequence after the [migration](IMPLEMENTATION_PLAN.md#migration-order).
+It replaces the checkout sequence for all QA selections.
 
-1. Resolve the product and suite revisions to full Git object IDs.
-2. Freeze the merged inventory, recipe digests, fixture manifest, and expected case list.
+1. Identify the suite revision. Verify and freeze each selected package and digest.
+2. Freeze the inventory, recipes, fixtures and expected case list.
 3. Write the round manifest locally before the first SSH connection.
-4. Create a Git bundle with a named reference to the product commit.
-5. Check the assigned identity and the worker interpreter. Acquire the host lock. Transfer the bundle and verify its SHA-256.
-6. Check current tools, versions, configuration, permissions and capacity before checkout.
-7. Clone the bundle under `source_root/ROUND_ID`. Check out the exact commit with a detached HEAD. Verify the tree ID and clean worktree.
-8. If the suite revision differs, deploy its verified tree separately.
-9. Save the preflight observations. Do not install, upgrade or repair prerequisites.
-10. For a fresh build, build one candidate on each selected host. For an existing candidate, use the saved package on each selected host.
+4. Check the assigned identity and worker interpreter. Acquire the host lock.
+5. Check the current tools, permissions and capacity needed for testing and installation.
+6. Transfer the assigned package, suite and test inputs. Verify each digest.
+7. Save the observations. Do not install, upgrade or repair prerequisites.
+8. Verify the existing installation or install the supplied package. Keep the same package for recovery and lifecycle tests.
 
 Probe native identities in a read-only first pass. Check for duplicate identities before installation on the reachable hosts.
 Check each late identity against the saved inventory before dispatch. Preserve any earlier terminal evidence.
-If Python or Git is missing, report which tool the host needs. Leave its installation to the administrator.
+If a required tool is missing, record it and block the affected work. Leave prerequisite installation to the administrator.
 After a reboot, verify the assigned machine, new boot and required capabilities before starting new work.
-Never reuse a historical checkout or fetch a moving branch during a round.
+Never access a product checkout or fetch a product revision during a QA round.
 Use an exclusive host lock across accounts, aliases, reboots, and dispatcher restarts.
 Bind the lock to the round, host identity, worker instance, and boot identity.
 A live or uncertain owner blocks a new job.
@@ -272,14 +284,12 @@ A live or uncertain owner blocks a new job.
 | --- | --- |
 | Preflight | Record OS, release, architecture, boot ID, UID, tools, mounts, devices, packages, and current sessions. Verify the host profile. |
 | Capacity | Measure the paths used by the selected stages. Record RAM and swap. Reserve the recipe peak plus its minimum free space on each affected filesystem. |
-| Build | For a fresh build, use the verified source and lockfiles. Compile once on the target as the login user. Record compiler paths, versions, flags, native dependency digests, and output hashes. |
-| Test | Run the planned cases in dependency order. In a saved-package run, execute only the selected product cases and their product-case dependencies. Use one storage case at a time on each host. |
+| Installation | Verify the selected package and installed files. Preserve the initial package state for restoration. |
+| Test | Run the planned QA cases in dependency order. Run one storage case at a time on each host. |
 | Cleanup | Close owned sessions normally. Compare the final inventory with preflight. Retain identified failed fixtures and any uncertain lease. |
 | Collect | Publish host evidence on the host. Copy it to the coordinator. Verify every listed file before report publication. |
 
-Use a fresh Cargo target directory for each product revision and build identity.
-A native build cache requires matching source, target, compiler, flags, upstream inputs, and patches.
-In a fresh build qualification, execute the required native build commands even when a dependency cache matches. An existing-candidate test run verifies the saved package without invoking these commands.
+Use the same verified package for B06. Restore any installation changes after safe cleanup.
 Keep results on a filesystem outside the mounted test fixture.
 Monitor free space during the job. Stop new allocations at the recipe limit.
 
