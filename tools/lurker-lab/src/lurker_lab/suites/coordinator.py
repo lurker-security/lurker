@@ -49,7 +49,7 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.suites.evidence_transfer import pack_bundle
 path=pathlib.Path(destination);private_directory(path.parent)
 with (path.parent/'guard').open('a+b') as guard:
- fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ fcntl.flock(guard,fcntl.LOCK_EX)
  record_path=path.with_suffix('.json')
  if path.exists() and record_path.exists():
   record=read_json(record_path)
@@ -277,7 +277,61 @@ def observe_host(root, frozen, host, identity, *, wait):
         return state
 
 
-def collect_host(root, frozen, host, identity, state, *, publication_lock=None):
+def receive_archive(transport, python, arguments, incoming, plan, wait):
+    """Retry only transport failures against the original sealed bundle."""
+    deadline = time.monotonic() + (timestamp(plan["deadline"]) - utc_now()).total_seconds()
+    retry = wait and deadline > time.monotonic()
+    progress = {"attempts": 0, "deadline": plan["deadline"], "last_contact": None}
+    raw = incoming / "transfer.tar.gz"
+
+    def timeout():
+        if not retry:
+            return 3600
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RemoteError("collection deadline reached")
+        return min(3600, remaining)
+
+    def attempt():
+        progress["attempts"] += 1
+        try:
+            metadata = transport.python(python, PACK_REMOTE, arguments, timeout=timeout()).stdout
+            progress["last_contact"] = utc_text(utc_now())
+            packed = load_json(metadata)
+            if packed["manifest_sha256"] != arguments[-1] or integer(packed["bytes"], 1) > 8 * 1024**3:
+                raise ValueError("native transfer archive has an invalid identity or length")
+            record = incoming / "native-transfer-response.json"
+            if record.exists() and read_json(record) != packed:
+                raise ValueError("native archive changed after interrupted transfer")
+            atomic_bytes(record, metadata)
+            with raw.open("xb") as output:
+                copied = subprocess.run([*ssh_options(), transport.host.ssh, shlex.join(["/bin/cat", arguments[3]])],
+                                        stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.PIPE, timeout=timeout())
+            if copied.returncode == 255:
+                raise RemoteError("SSH interrupted during evidence transfer")
+            if copied.returncode != 0 or raw.stat().st_size != packed["bytes"]:
+                raise ValueError("native bundle transfer is incomplete")
+            return True, packed
+        except (RemoteError, subprocess.TimeoutExpired) as error:
+            if raw.exists():
+                raw.rename(incoming / f"partial-{progress['attempts']}.tar.gz")
+            if isinstance(error, subprocess.TimeoutExpired):
+                raise RemoteError("evidence transfer timed out") from error
+            raise
+        except OSError as error:
+            raise RuntimeError("local evidence storage failed") from error
+        finally:
+            try:
+                atomic_json(incoming / "progress.json", progress)
+            except OSError as error:
+                raise RuntimeError("cannot persist transfer observation") from error
+
+    if retry:
+        return poll(attempt, deadline, now=time.monotonic, sleep=time.sleep)
+    return attempt()[1]
+
+
+def collect_host(root, frozen, host, identity, state, *, publication_lock=None, wait=False):
     root = Path(root)
     plan, plan_sha = frozen["plan"], frozen["plan_sha256"]
     missing = {"host": host.id, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
@@ -303,16 +357,9 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None):
     raw = incoming / "transfer.tar.gz"
     transport = SSH(host)
     try:
-        metadata = transport.python(envelope["bootstrap"], PACK_REMOTE,
-            [request["tools_path"], request["tools_sha256"], remote_bundle, remote_archive, plan["round"], host.id, plan_sha, expected_manifest], timeout=3600).stdout
-        atomic_bytes(incoming / "native-transfer-response.json", metadata)
-        packed = load_json(metadata)
-        if packed["manifest_sha256"] != expected_manifest or integer(packed["bytes"], 1) > 8 * 1024**3:
-            raise ValueError("native transfer archive has an invalid identity or length")
-        with raw.open("xb") as output:
-            copied = subprocess.run([*ssh_options(), host.ssh, shlex.join(["/bin/cat", remote_archive])], stdout=output, stderr=subprocess.PIPE, timeout=3600)
-        if copied.returncode != 0 or raw.stat().st_size != packed["bytes"]:
-            raise ValueError("native bundle transfer is incomplete")
+        arguments = [request["tools_path"], request["tools_sha256"], remote_bundle, remote_archive,
+                     plan["round"], host.id, plan_sha, expected_manifest]
+        packed = receive_archive(transport, envelope["bootstrap"], arguments, incoming, plan, wait)
         bundle = unpack_bundle(raw, packed["sha256"], incoming / "bundle", plan["round"], host.id, plan_sha, expected_manifest)
         with publication_lock if publication_lock is not None else nullcontext():
             accepted = ingest(root, plan, plan_sha, host.id, bundle.root)
@@ -339,7 +386,8 @@ def _collect_round(root, site, *, wait):
         # Use the current transport, but keep the original paths and worker inputs.
         target = replace(original, ssh=host.ssh, reboot_guest=original.reboot_guest and host.reboot_guest)
         state = observe_host(root, frozen, target, identities[host.id], wait=wait)
-        return collect_host(root, frozen, target, identities[host.id], state, publication_lock=publication_lock)
+        options = {"wait": wait} if frozen["plan"]["schema"] == 3 else {}
+        return collect_host(root, frozen, target, identities[host.id], state, publication_lock=publication_lock, **options)
 
     with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
         jobs = {pool.submit(one, site.hosts[name]): name for name in frozen["plan"]["hosts"]}
