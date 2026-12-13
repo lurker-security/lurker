@@ -181,10 +181,14 @@ def release(commit):
     vera.update({p: record(deb.BACKENDS + p) for p in helpers})
     vera["licenses/VeraCrypt.txt"] = record(notice)
     files[provenance + "artifact-manifest.json"] = encoded(platform | {"backend": "veracrypt-userspace", "files": vera})
-    deps = [{"name": name, "bundled": False, "sha256": "a"*64, "required_versions": versions}
+    deps = [{"name": name, "bundled": False, "sha256": "a" * 64, "required_versions": versions,
+             "path": name if name == LOADER else "/usr/lib/x86_64-linux-gnu/" + name}
             for name, versions in ((LOADER, []), ("libc.so.6", ["GLIBC_2.39"]))]
     files[deb.MANIFEST] = encoded(platform | {
         "selected_backends": ["cryfs", "gocryptfs", "cryptomator", "luks", "luks1", "veracrypt"],
+        "bundled_artifacts": ["cryfs", "gocryptfs", "cryptomator", "veracrypt-userspace"],
+        "userspace_filesystem": {"bundled": False, "helper": "lurker-fs", "protocol": 5,
+                                 "contract": "private-crypto-external-filesystem"},
         "desktop_runtime": {"system_fonts": "Fontconfig"}, "self_contained": False,
         "native_dependencies": [{"file": p, "bundled": True, "dependencies": deps}
                                 for p, v in files.items() if v.startswith(b"\x7fELF")],
@@ -249,7 +253,8 @@ class DebPayloadTests(unittest.TestCase):
         key = deb.PREFIX + deb.MANIFEST
         for old, new in ((b"GLIBC_2.39", b"GLIBC_2.38"), (b"x86_64", b"arm64"),
                          (b'"cryfs",', b'"other",'), (b'"executable": true', b'"executable": 1'),
-                         (b"a" * 40, b"b" * 40)):
+                         (b'"protocol": 5', b'"protocol": 4'), (b"/usr/lib/", b"/tmp/"),
+                         (b"veracrypt-userspace", b"veracrypt-create"), (b"a" * 40, b"b" * 40)):
             with self.subTest(old=old), patch.dict(self.files, {key: self.files[key].replace(old, new)}):
                 with self.assertRaises(ValueError):
                     self.inspect()

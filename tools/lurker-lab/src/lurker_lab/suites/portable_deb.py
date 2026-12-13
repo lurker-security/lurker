@@ -141,14 +141,14 @@ def inventory(archive, entries):
     for name, member in entries.items():
         if member.isdir():
             continue
+        leaf = PurePosixPath(name).name
+        if HOST_FUSE.fullmatch(leaf) or leaf in {"lurker-fs", "lklfuse"}:
+            raise ValueError("DEB bundles a host filesystem prerequisite")
         if member.issym():
             files[name] = {"symlink": member.linkname}
             continue
         executable = member.mode == 0o755
         relative = name.removeprefix(PREFIX)
-        leaf = PurePosixPath(name).name
-        if HOST_FUSE.fullmatch(leaf) or leaf in {"lurker-fs", "lklfuse"}:
-            raise ValueError("DEB bundles a host filesystem prerequisite")
         with archive.extractfile(member) as stream:
             magic = stream.read(4)
             stream.seek(0)
@@ -202,6 +202,10 @@ def verify_dependencies(manifest, binaries, private, dirs, floor):
                         or binaries[target][0] != library or not abi <= binaries[target][2]):
                     raise ValueError("invalid private DEB dependency: " + library)
             elif dependency["bundled"] is False:
+                source = PurePosixPath(text(dependency["path"]))
+                if ".." in source.parts or not any(source.is_relative_to(root) for root in
+                                                   ("/usr/lib", "/usr/lib64", "/lib", "/lib64")):
+                    raise ValueError("invalid DEB system library path: " + library)
                 required.setdefault(library, set()).update(abi)
             else:
                 raise ValueError("invalid DEB dependency origin")
@@ -231,7 +235,12 @@ def verify_provenance(read, files, private, dirs):
     if len(commits) > 1:
         raise ValueError("conflicting embedded DEB source revisions")
     selected = {"luks", "luks1", "veracrypt", "cryfs", "cryptomator", "gocryptfs"}
+    artifacts = {"cryfs", "cryptomator", "gocryptfs", "veracrypt-userspace"}
+    filesystem = {"bundled": False, "helper": "lurker-fs", "protocol": 5,
+                  "contract": "private-crypto-external-filesystem"}
     if (set(sequence(manifest["selected_backends"], text, unique=True)) != selected
+            or set(sequence(manifest["bundled_artifacts"], text, unique=True)) != artifacts
+            or manifest["userspace_filesystem"] != filesystem or manifest["userspace_filesystem"]["bundled"] is not False
             or not manifest["desktop_runtime"]["system_fonts"] or manifest["self_contained"] is not False):
         raise ValueError("DEB lacks the full Linux release profile")
     if (rust["backend"] != "binaries" or sorted(notices["products"]) != sorted(PRODUCTS)
