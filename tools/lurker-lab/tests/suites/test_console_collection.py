@@ -68,9 +68,16 @@ class ConsoleCollectionControls(unittest.TestCase):
         launches, downloads, terminal, destinations = Counter(), Counter(), {}, {}
         packed, prepared, lock = {}, {}, Lock()
 
-        def prepare(*args, **kwargs):
-            planner_entry = prepare_qualification if qualification else prepare_pilot
-            actual = planner_entry(*args, **kwargs, version=fixtures.tool_identity(), identifier=round_id)
+        # Replay the archived schema using the original test fixture planner.
+        def prepare(selected_site, packages, **selection):
+            self.assertEqual(packages, planner.source.parent / "packages")
+            options = dict(version=fixtures.tool_identity(), identifier=round_id)
+            if qualification:
+                self.assertEqual(selection, {})
+                actual = prepare_qualification(selected_site, planner.source, "HEAD", **options)
+            else:
+                self.assertEqual(selection, {"pilot": "all", "suites": ["smoke"], "cases": []})
+                actual = prepare_pilot(selected_site, planner.source, "HEAD", "all", **options)
             prepared.update(verify_archive(actual))
             return actual
 
@@ -150,16 +157,16 @@ class ConsoleCollectionControls(unittest.TestCase):
             }
             if qualification:
                 patchers.update({'lurker_lab.suites.planner.qualification_catalog': catalog,
-                                 'lurker_lab.suites.coordinator.prepare_qualification': prepare})
+                                 'lurker_lab.suites.cli.prepare_qa': prepare})
             else:
                 patchers.update({'lurker_lab.suites.planner.development_catalog': catalog,
-                                 'lurker_lab.suites.coordinator.prepare_pilot': prepare})
+                                 'lurker_lab.suites.coordinator.prepare_qa': prepare})
             for target, value in patchers.items():
                 context.enter_context(patch(target, value))
             context.enter_context(patch('lurker_lab.suites.fixtures.bundled_pdf', side_effect=OSError('missing bundled fixture')))
             context.enter_context(redirect_stdout(StringIO()))
-            pilot = ['pilot', '--config', 'site.toml', '--repo', str(planner.source), '--host', 'all']
-            command = ['run', '--config', 'site.toml', '--repo', str(planner.source)] if qualification else pilot
+            pilot = ['pilot', '--config', 'site.toml', '--packages', str(planner.source.parent / 'packages'), '--host', 'all']
+            command = ['all', '--config', 'site.toml', '--packages', str(planner.source.parent / 'packages')] if qualification else pilot
             yield SimpleNamespace(pilot=pilot, command=command, root=root, identities=identities, launches=launches, downloads=downloads,
                                   destinations=destinations, site=site, git=planner.fixture.git)
 

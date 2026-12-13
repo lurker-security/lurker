@@ -34,15 +34,15 @@ class ReportCommandTests(unittest.TestCase):
             main(["report"])
         self.assertEqual(error.exception.code, 64)
 
-    def test_pilot_uses_an_explicit_product_checkout_and_prints_only_the_fixed_summary(self):
+    def test_pilot_uses_an_explicit_package_directory_and_prints_only_the_fixed_summary(self):
         result = {"round": "pilot-control", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 8},
                   "cases": [{"key": "must-remain-in-the-report"}]}
         site = object()
         with patch("lurker_lab.suites.cli.load_site", return_value=site), \
              patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()) as output:
-            code = main(["pilot", "--config", "/private/site.toml", "--repo", "/private/product", "--commit", "candidate", "--host", "debian"])
+            code = main(["pilot", "--config", "/private/site.toml", "--packages", "/private/product", "--host", "debian"])
         self.assertEqual(code, 2)
-        run.assert_called_once_with(site, Path("/private/product"), "candidate", "debian", suite="smoke")
+        run.assert_called_once_with(site, Path("/private/product"), "debian", suites=["smoke"], cases=[])
         self.assertIn("INCOMPLETE", output.getvalue())
         self.assertNotIn("must-remain-in-the-report", output.getvalue())
 
@@ -53,16 +53,24 @@ class ReportCommandTests(unittest.TestCase):
             with self.subTest(verdict=verdict), \
                  patch("lurker_lab.suites.cli.load_site", return_value=site), \
                  patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()):
-                code = main(["pilot", "--config", "/private/site.toml", "--repo", "/private/product",
+                code = main(["pilot", "--config", "/private/site.toml", "--packages", "/private/product",
                              "--host", "debian", "--suite", "file"])
             self.assertEqual(code, expected_exit)
-            run.assert_called_once_with(site, Path("/private/product"), "HEAD", "debian", suite="file")
+            run.assert_called_once_with(site, Path("/private/product"), "debian", suites=["file"], cases=[])
+
+    def test_checkout_arguments_cannot_start_a_qa_worker(self):
+        for command in ("all", "run", "pilot"):
+            with self.subTest(command=command), patch("lurker_lab.suites.cli.load_site") as load, \
+                    redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                main([command, "--config", "site.toml", "--repo", "/product", "--commit", "HEAD"])
+            self.assertEqual(error.exception.code, 64)
+            load.assert_not_called()
 
     def test_unknown_suite_is_rejected_before_configuration_or_dispatch(self):
         with patch("lurker_lab.suites.cli.load_site") as load, \
              patch("lurker_lab.suites.cli.run_pilot") as run, redirect_stderr(io.StringIO()), \
              self.assertRaises(SystemExit) as error:
-            main(["pilot", "--config", "/private/site.toml", "--repo", "/private/product",
+            main(["pilot", "--config", "/private/site.toml", "--packages", "/private/product",
                   "--host", "debian", "--suite", "unknown"])
         self.assertEqual(error.exception.code, 64)
         load.assert_not_called()
@@ -72,33 +80,33 @@ class ReportCommandTests(unittest.TestCase):
         result = {"round": "pilot-frontend", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 11}}
         with patch("lurker_lab.suites.cli.load_site", return_value="site"), \
              patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()):
-            self.assertEqual(main(["pilot", "--config", "/site.toml", "--repo", "/product",
+            self.assertEqual(main(["pilot", "--config", "/site.toml", "--packages", "/product",
                                    "--host", "debian", "--suite", "frontend"]), 2)
-        run.assert_called_once_with("site", Path("/product"), "HEAD", "debian", suite="frontend")
+        run.assert_called_once_with("site", Path("/product"), "debian", suites=["frontend"], cases=[])
 
     def test_combined_selection_reaches_the_console_runner_without_a_second_build(self):
         result = {"round": "pilot-implemented", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 32}}
         with patch("lurker_lab.suites.cli.load_site", return_value="site"), \
              patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()):
-            self.assertEqual(main(["pilot", "--config", "/site.toml", "--repo", "/product",
+            self.assertEqual(main(["pilot", "--config", "/site.toml", "--packages", "/product",
                                    "--host", "debian", "--suite", "implemented"]), 2)
-        run.assert_called_once_with("site", Path("/product"), "HEAD", "debian", suite="implemented")
+        run.assert_called_once_with("site", Path("/product"), "debian", suites=["implemented"], cases=[])
 
     def test_all_host_console_command_starts_one_combined_development_round(self):
         result = {"round": "pilot-all", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 321}}
         with patch("lurker_lab.suites.cli.load_site", return_value="site"), \
              patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()):
-            self.assertEqual(main(["pilot", "--config", "/site.toml", "--repo", "/product",
+            self.assertEqual(main(["pilot", "--config", "/site.toml", "--packages", "/product",
                                    "--host", "all", "--suite", "implemented"]), 2)
-        run.assert_called_once_with("site", Path("/product"), "HEAD", "all", suite="implemented")
+        run.assert_called_once_with("site", Path("/product"), "all", suites=["implemented"], cases=[])
 
     def test_storage_selection_reaches_the_console_runner(self):
         result = {"round": "pilot-storage", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 9}}
         with patch("lurker_lab.suites.cli.load_site", return_value="site"), \
              patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()):
-            self.assertEqual(main(["pilot", "--config", "/site.toml", "--repo", "/product",
+            self.assertEqual(main(["pilot", "--config", "/site.toml", "--packages", "/product",
                                    "--host", "debian", "--suite", "storage"]), 2)
-        run.assert_called_once_with("site", Path("/product"), "HEAD", "debian", suite="storage")
+        run.assert_called_once_with("site", Path("/product"), "debian", suites=["storage"], cases=[])
 
     def test_freebsd_console_dispatches_the_selected_reboot_case(self):
         output = SimpleNamespace(buffer=io.BytesIO())
@@ -136,7 +144,7 @@ class ReportCommandTests(unittest.TestCase):
              patch("lurker_lab.suites.qualification_candidates.qualification_candidates", side_effect=incomplete_candidates), \
              patch("lurker_lab.suites.coordinator.inspect_hosts", side_effect=AssertionError("must reject before SSH")), \
              redirect_stderr(io.StringIO()) as output:
-            code = main(["run", "--config", "/private/site.toml", "--repo", "/private/product"])
+            code = main(["all", "--config", "/private/site.toml", "--packages", "/private/product"])
         self.assertEqual(code, 64)
         self.assertIn("not complete", output.getvalue())
         self.assertIn("1 V01–V03 recipes, starting with " + absent, output.getvalue())
@@ -145,9 +153,9 @@ class ReportCommandTests(unittest.TestCase):
         result = {"round": "pilot-policy", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 13}}
         with patch("lurker_lab.suites.cli.load_site", return_value="site"), \
              patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()):
-            self.assertEqual(main(["pilot", "--config", "/site.toml", "--repo", "/product",
+            self.assertEqual(main(["pilot", "--config", "/site.toml", "--packages", "/product",
                                    "--host", "debian", "--suite", "policy"]), 2)
-        run.assert_called_once_with("site", Path("/product"), "HEAD", "debian", suite="policy")
+        run.assert_called_once_with("site", Path("/product"), "debian", suites=["policy"], cases=[])
 
 
 if __name__ == "__main__":

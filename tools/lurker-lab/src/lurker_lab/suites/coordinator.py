@@ -34,7 +34,7 @@ from .full_report import publish_full_report
 from .inputs_transfer import pack_inputs
 from .package_transfer import transfer_package
 from lurker_lab.common.physical_mac import hardware_problem
-from .planner import prepare_pilot, prepare_qualification
+from .qa_planner import prepare_qa
 from .publication import publish_snapshot
 from .round_reboot import continue_reboot_case
 from .schema import digest, integer, timestamp
@@ -446,13 +446,8 @@ def collect_round(root, site, *, wait):
         return result
 
 
-def run_pilot(site, repo, commit, host, *, suite="smoke", candidate_manifest=None, case_keys=()):
-    return start_round(prepare_pilot(site, repo, commit, host, suite=suite,
-                                     candidate_manifest=candidate_manifest, case_keys=case_keys), site)
-
-
-def run_qualification(site, repo, commit):
-    return start_round(prepare_qualification(site, repo, commit), site)
+def run_pilot(site, packages, host, *, suites, cases):
+    return start_round(prepare_qa(site, packages, pilot=host, suites=suites, cases=cases), site)
 
 
 def start_round(root, site):

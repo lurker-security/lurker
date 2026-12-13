@@ -51,10 +51,10 @@ class DurableCoordinatorTests(unittest.TestCase):
         cases = (
             ('[hosts.debian]\nssh = "qa-debian"\n', '', 'hosts must contain exactly'),
             ('qa-debian', 'qa-arch', 'duplicate SSH alias qa-arch'),
-            ('cache_root = "~/lurker-lab/cache"', 'cache_root = "~/lurker-lab/source/cache"', 'overlaps'),
+            ('cache_root = "~/lurker-lab/cache"', 'cache_root = "~/lurker-lab/work/cache"', 'overlaps'),
             ('build_jobs = 2', 'unknown = true\nbuild_jobs = 2', 'unknown defaults field unknown'),
         )
-        argv = ['pilot', '--config', str(path), '--repo', str(self.fixture.fixture.source), '--host', 'all']
+        argv = ['pilot', '--config', str(path), '--packages', str(self.fixture.root / 'packages'), '--host', 'all']
         with patch('subprocess.Popen', side_effect=AssertionError('invalid inventory started a process')), \
              patch('lurker_lab.suites.cli.run_pilot', side_effect=AssertionError('invalid inventory reached the planner')):
             for before, after, diagnostic in cases:
@@ -65,13 +65,13 @@ class DurableCoordinatorTests(unittest.TestCase):
                     self.assertFalse((path.parent / 'results').exists())
 
     def test_file_command_freezes_once_then_waits_for_the_same_round_report(self):
-        with patch("lurker_lab.suites.coordinator.prepare_pilot", return_value=self.root) as prepare, \
+        with patch("lurker_lab.suites.coordinator.prepare_qa", return_value=self.root) as prepare, \
              patch("lurker_lab.suites.coordinator.prepare_transfer") as transfer, \
              patch("lurker_lab.suites.coordinator.collect_round", return_value={"revision": 1}) as collect, \
              redirect_stdout(StringIO()) as output:
-            result = run_pilot(self.site, self.fixture.fixture.source, "candidate", "debian", suite="file")
-        prepare.assert_called_once_with(self.site, self.fixture.fixture.source, "candidate", "debian",
-                                        suite="file", candidate_manifest=None, case_keys=())
+            result = run_pilot(self.site, self.fixture.root / "packages", "debian", suites=["file"], cases=[])
+        prepare.assert_called_once_with(self.site, self.fixture.root / "packages", pilot="debian",
+                                        suites=["file"], cases=[])
         transfer.assert_called_once_with(self.root)
         collect.assert_called_once_with(self.root, self.site, wait=True)
         self.assertEqual(result, {"revision": 1})

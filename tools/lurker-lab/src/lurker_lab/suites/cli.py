@@ -10,7 +10,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.common.inventory import load_site
 from .candidates import publish_candidates
 from .development_catalog import DEVELOPMENT_SUITES
-from .coordinator import collect_round, run_pilot, run_qualification, start_round
+from .coordinator import collect_round, run_pilot, start_round
 from .qa_planner import prepare_qa
 from .freebsd_shutdown import resume_shutdown, run_shutdown
 from .freebsd_shutdown_payload import SHUTDOWN_CASES
@@ -32,7 +32,7 @@ def round_id(value):
     return value
 
 
-def main(argv=None, default_repo=None):
+def main(argv=None):
     parser = UsageParser(prog="lurker-test")
     commands = parser.add_subparsers(dest="action", required=True)
     report = commands.add_parser("report")
@@ -64,17 +64,12 @@ def main(argv=None, default_repo=None):
     packages = commands.add_parser("all", help="run all installed-product cases against supplied packages")
     packages.add_argument("--config", type=Path, required=True)
     packages.add_argument("--packages", type=Path, required=True)
-    for name in ("pilot", "run"):
-        command = commands.add_parser(name)
-        command.add_argument("--config", type=Path, required=True)
-        command.add_argument("--repo", type=Path, default=default_repo, required=default_repo is None)
-        command.add_argument("--commit", default="HEAD")
-        if name == "pilot":
-            command.add_argument("--host", required=True, help="one configured host ID, or all eleven hosts")
-            command.add_argument("--suite", action="append", choices=(*DEVELOPMENT_SUITES, "all"))
-            command.add_argument("--candidate-manifest", type=Path, action="append",
-                                 help="candidate manifest from a verified producing round")
-            command.add_argument("--case", action="append", dest="case_keys", default=[], help="case ID or full case key")
+    pilot = commands.add_parser("pilot", help="run selected cases against supplied packages")
+    pilot.add_argument("--config", type=Path, required=True)
+    pilot.add_argument("--packages", type=Path, required=True)
+    pilot.add_argument("--host", required=True, help="one configured host ID or all")
+    pilot.add_argument("--suite", action="append", choices=(*DEVELOPMENT_SUITES, "all"))
+    pilot.add_argument("--case", action="append", dest="case_keys", default=[], help="case ID or full case key")
     collect = commands.add_parser("collect")
     collect.add_argument("--config", type=Path, required=True)
     collect.add_argument("--round", required=True)
@@ -107,7 +102,7 @@ def main(argv=None, default_repo=None):
             result = replay_snapshot(directory, args.revision, args.host or "round")
             sys.stdout.write(json_bytes(result).decode())
             return exit_code(result["verdict"])
-        site = (load_site(args.config, package_qa=True) if args.action in {"all", "collect", "recover"}
+        site = (load_site(args.config, package_qa=True) if args.action in {"all", "pilot", "collect", "recover"}
                 else load_site(args.config))
         if args.action == "prepare-reader-seeds":
             sys.stdout.write(json_bytes(prepare_reader_seeds(args.bundle, site.fixture_cache)).decode())
@@ -126,17 +121,8 @@ def main(argv=None, default_repo=None):
             return exit_code("INCOMPLETE" if result["status"] == "BLOCKED" else result["status"])
         if args.action == "all":
             result = start_round(prepare_qa(site, args.packages), site)
-        elif args.action == "run":
-            result = run_qualification(site, args.repo, args.commit)
         elif args.action == "pilot":
-            suites = args.suite or ["smoke"]
-            if args.candidate_manifest is None:
-                if len(suites) != 1 or "all" in suites or args.case_keys:
-                    raise ValueError("multiple suites, all product cases and case filters require a candidate manifest")
-                result = run_pilot(site, args.repo, args.commit, args.host, suite=suites[0])
-            else:
-                result = run_pilot(site, args.repo, args.commit, args.host, suite=suites,
-                                   candidate_manifest=args.candidate_manifest, case_keys=args.case_keys)
+            result = run_pilot(site, args.packages, args.host, suites=args.suite or ["smoke"], cases=args.case_keys)
         else:
             identifier = round_id(args.round)
             roots = [site.output_root / name / identifier for name in ("pilots", "rounds")]
