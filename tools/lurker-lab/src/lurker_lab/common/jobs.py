@@ -130,6 +130,7 @@ print(json.dumps(result))
 '''
 
 
-def remote_job(transport, python, tools_path, tools_digest, action, root, *args):
-    result = transport.python(python, REMOTE, [tools_path, tools_digest, action, root, *args])
+def remote_job(transport, python, tools_path, tools_digest, action, root, *args, timeout=None):
+    options = {} if timeout is None else {"timeout": timeout}
+    result = transport.python(python, REMOTE, [tools_path, tools_digest, action, root, *args], **options)
     return json.loads(result.stdout)

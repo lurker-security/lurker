@@ -17,10 +17,11 @@ import uuid
 
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.jobs import remote_job
+from lurker_lab.common.polling import poll
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory, transfer_file
-from lurker_lab.common.ssh import Identity, RemoteTimeout, SSH, inspect_hosts, ssh_options
+from lurker_lab.common.ssh import Identity, RemoteCommandError, RemoteError, SSH, inspect_hosts, ssh_options
 from lurker_lab.environment.bootstrap import resolve
 from lurker_lab.environment.guest_reboot import same_machine
 from .bundles import load_json
@@ -121,6 +122,50 @@ def prepare_transfer(root):
             return record
 
 
+WAITING = {"running": "running", "process-check-pending": "waiting for process observation",
+           "ssh-observation-pending": "waiting for SSH observation"}
+
+
+def wait_worker(transport, request, envelope, local, plan, initial):
+    remaining = (timestamp(plan["deadline"]) - utc_now()).total_seconds()
+    if remaining <= 0:
+        return initial
+    deadline = time.monotonic() + remaining
+    progress = {"attempts": 0, "deadline": plan["deadline"], "last_contact": None}
+    state = initial
+
+    def attempt():
+        nonlocal state
+        progress["attempts"] += 1
+        try:
+            if progress["attempts"] == 1:
+                if state["status"] == "ssh-observation-pending":
+                    raise RemoteError(state["reason"])
+            else:
+                state = remote_job(transport, envelope["bootstrap"], request["tools_path"],
+                                   request["tools_sha256"], "observe", envelope["job_root"],
+                                   timeout=min(30, max(0, deadline - time.monotonic())))
+        except RemoteCommandError:
+            raise
+        except RemoteError as error:
+            progress.update(connected=False, reason=str(error))
+            print(transport.host.id + " qualification waiting for SSH observation", flush=True)
+            raise
+        else:
+            progress.update(connected=True, reason=None, last_contact=utc_text(utc_now()))
+            if state["status"] in WAITING:
+                print(transport.host.id + " qualification " + WAITING[state["status"]], flush=True)
+            return state["status"] not in WAITING, state
+        finally:
+            try:
+                atomic_json(local / "state.json", state)
+                atomic_json(local / "observation.json", progress)
+            except OSError as error:
+                raise RuntimeError("cannot persist host observation") from error
+
+    return poll(attempt, deadline, now=time.monotonic, sleep=time.sleep)
+
+
 def observe_host(root, frozen, host, identity, *, wait):
     root = Path(root)
     plan = frozen["plan"]
@@ -194,19 +239,15 @@ def observe_host(root, frozen, host, identity, *, wait):
             atomic_json(local / "state.json", state)
             return state
         if state["status"] == "absent":
-            state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "launch", envelope["job_root"],
-                               envelope["remote_request"], envelope["request_sha256"], "lurker_lab.suites.worker")
-        waiting = {"running": "running", "process-check-pending": "waiting for process observation",
-                   "ssh-observation-pending": "waiting for SSH observation"}
-        while wait and state["status"] in waiting and utc_now() < timestamp(plan["deadline"]):
-            atomic_json(local / "state.json", state)
-            print(host.id + " qualification " + waiting[state["status"]], flush=True)
-            time.sleep(10)
             try:
-                state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"],
-                                   "observe", envelope["job_root"])
-            except RemoteTimeout as error:
-                state = state | {"status": "ssh-observation-pending", "reason": str(error), "lock_retained": True}
+                state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "launch", envelope["job_root"],
+                                   envelope["remote_request"], envelope["request_sha256"], "lurker_lab.suites.worker")
+            except RemoteCommandError:
+                raise
+            except RemoteError as error:
+                state = {"status": "ssh-observation-pending", "reason": str(error), "lock_retained": True}
+        if wait and state["status"] in WAITING:
+            state = wait_worker(transport, request, envelope, local, plan, state)
         resumed = set()
         while state.get("result", {}).get("status") == "reboot-pending":
             key = state["result"]["case_key"]

@@ -189,14 +189,34 @@ class DurableCoordinatorTests(unittest.TestCase):
               patch(prefix + "resolve", return_value={"python": sys.executable}),
               patch(prefix + "transfer_file", side_effect=self.transfer) as transfer,
               patch(prefix + "remote_job", side_effect=observed) as job,
-              patch(prefix + "time.sleep"), redirect_stdout(StringIO()) as output):
+              patch(prefix + "time.sleep") as sleep, redirect_stdout(StringIO()) as output):
             result = observe_host(self.root, self.frozen, self.host, self.identity, wait=True)
         self.assertEqual(result, {"status": "terminal", "result": {"worker": "original"}})
         self.assertEqual([call.args[4] for call in job.call_args_list], ["observe", "launch", "observe", "observe", "observe"])
+        self.assertEqual([item.args[0] for item in sleep.call_args_list], [60, 30, 60])
         self.assertIn("waiting for SSH observation", output.getvalue())
         self.assertIn("waiting for process observation", output.getvalue())
         self.assertEqual(transfer.call_count, 3)
         lock.return_value.acquire.assert_called_once()
+
+    def test_lost_launch_reply_reconnects_to_original_job(self):
+        from lurker_lab.common.ssh import RemoteError
+
+        terminal = {"status": "terminal", "result": {"worker": "original"}}
+        prefix = "lurker_lab.suites.coordinator."
+        with (patch(prefix + "HostLock"),
+              patch(prefix + "resolve", return_value={"python": sys.executable}),
+              patch(prefix + "transfer_file", side_effect=self.transfer),
+              patch(prefix + "remote_job", side_effect=[{"status": "absent"}, RemoteError("lost"), terminal]) as job,
+              patch(prefix + "time.sleep") as sleep, redirect_stdout(StringIO())):
+            result = observe_host(self.root, self.frozen, self.host, self.identity, wait=True)
+        self.assertEqual(result, terminal)
+        self.assertEqual([item.args[4] for item in job.call_args_list], ["observe", "launch", "observe"])
+        self.assertLessEqual(job.call_args.kwargs["timeout"], 30)
+        sleep.assert_called_once_with(30)
+        record = read_json(self.root / "launch/debian/observation.json")
+        self.assertTrue(record["connected"])
+        self.assertEqual(record["attempts"], 2)
 
     def test_prepared_transfer_cannot_silently_change_between_dispatch_attempts(self):
         record = prepare_transfer(self.root)
