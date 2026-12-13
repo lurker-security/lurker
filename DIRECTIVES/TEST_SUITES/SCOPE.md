@@ -1,10 +1,38 @@
 # Test Suites scope
 
-**Start with eleven prepared hosts. Check readiness, then test Lurker.**
-Environment Setup is a separate task. A host may use an existing OS installation
-and independently installed prerequisites. The planner, coordinator and native
-worker do not require an installer record. The [round procedure](ROUND.md)
-starts with the operator's site inventory and selected product revision.
+**Start with eleven prepared hosts and the native packages to test.**
+The operator can repeat the suite against the same package files any number of times.
+
+## Independent tools
+
+This decision controls implementation. It supersedes the combined build and
+test procedure, including P06 and older examples in the platform guides.
+The current console still has the [combined workflow](ROUND.md). The new
+commands below are the required interface. Implementation and acceptance are open.
+
+| Tool | Operator supplies | Tool does | Output |
+| --- | --- | --- | --- |
+| Environment Setup (`lurker-env`) | Site inventory and requested setup inputs | Prepare or verify hosts. Provide an editable clone when requested. | Readiness report |
+| Build (`lurker-build`) | Prepared hosts, product source and revision | Compile and package once per requested target. Run source checks only on request. | Portable native packages, manifest and build report |
+| Test Suites (`lurker-test`) | Prepared hosts and existing native packages | Verify, install as necessary, exercise and restore | QA report, case results and raw logs |
+
+Each tool must run without a previous run of either other tool. Never start
+another tool automatically, including after an error, retry or reboot.
+The tools can share an inventory, SSH transport, host identity checks, locks,
+file transfer and read-only probes. They must work with separate output roots.
+No tool may require another tool's report, setup receipt or run archive.
+
+The operator can use an existing OS and install prerequisites independently.
+Build can use any suitable source checkout. Tests must accept [native packages](BUILD.md#candidate-reuse-across-runs)
+from Build or another producer. Record the package SHA-256 and suite revision
+separately. Record an unknown product revision when the producer did not supply one.
+
+**P06 superseded.** Remove the product checkout requirement for every QA round.
+The installed test tool must run without Git, product source, a source bundle,
+`Cargo.lock` or a build directory on the coordinator or workers. Ship test scripts,
+probes and fixed test data with the suite. Keep a private workspace per round.
+A case can compile its own observer if necessary. Never compile Lurker, a
+product component or a source test in a QA round.
 
 ## Host selection for this phase
 
@@ -50,8 +78,9 @@ hosts and accounts with passwordless sudo. Use the assigned physical Mac for
 macOS product tests. Never substitute a VM or another host.
 
 1. Verify the host identity, OS, architecture, account and permissions.
-2. Check the configuration, tools, compilers, SDKs, libraries, plugins, drivers,
-   kernel modules and patches required for development, build and testing.
+2. Check only the configuration, tools, libraries, plugins, drivers, kernel
+   modules, patches and probe dependencies needed by the selected work.
+   Build owns the development library checks in P10.
    Verify required versions and capabilities on the host. A package name or
    an old inventory alone cannot establish readiness.
 3. Check the required storage, devices, graphical session and approvals.
@@ -70,10 +99,10 @@ to the administrator. Do not run Environment Setup as part of a test.
 - Use the central [case plan](PLAN.md). Share procedures across hosts and OS
   families. Select specific variants by platform, encryption method,
   filesystem and assigned resource.
-- Build one native release per host when needed. Otherwise verify and reuse
-  the saved release. The suite may install the Lurker package under test,
-  create disposable fixtures, clean up owned resources and restore the
-  original package state. Leave Lurker application code unchanged.
+- Verify the supplied package. Reuse a matching installation or install
+  those bytes once for the selected product cases. Use fresh fixtures.
+  Restore any package changes after safe cleanup. Use the same bytes for
+  lifecycle checks, repeats and recovery. Leave Lurker application code unchanged.
 - Run ordinary use, feature and functional regression cases first. Then run
   rejection, crash and recovery cases. Keep full storage, injected I/O errors
   and abrupt power loss in [separate campaigns](CAMPAIGNS.md). Use only
