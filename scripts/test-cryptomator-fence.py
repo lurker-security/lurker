@@ -77,6 +77,13 @@ def run(args):
     require(len(args.commit) == 40 and all(c in "0123456789abcdef" for c in args.commit), "Invalid package revision")
     binary, backend = args.binary.resolve(strict=True), args.backend.resolve(strict=True)
     require(hashlib.sha256(binary.read_bytes()).hexdigest() == args.binary_sha256, "Installed CLI digest changed")
+    # folder::private_program resolves Contents/Helpers before LURKER_BACKEND_DIR.
+    # A bundle launch would mount a vault without giving this test its own child.
+    if binary.parent.parts[-2:] == ("Contents", "MacOS"):
+        print(json.dumps({"status": "blocked", "capability": "owned-cryptomator-child",
+                          "source_commit": args.commit, "binary_sha256": args.binary_sha256,
+                          "diagnostic": "The app bundle selects Contents/Helpers before the crash wrapper."}))
+        return 2
     root = Path(tempfile.mkdtemp(prefix="lurker-cryptomator-fence-", dir="/private/tmp"))
     root.chmod(0o700)
     result = {"status": "failed", "source_commit": args.commit, "fixture": str(root),
