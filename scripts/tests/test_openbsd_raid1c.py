@@ -167,6 +167,9 @@ class Raid1cHarnessTests(unittest.TestCase):
             suite = object.__new__(SUITE.MirrorSuite)
             suite.descriptor, suite.peer, suite.mountpoint = (root / name for name in ("descriptor", "peer", "mnt"))
             suite.descriptor.write_bytes(b"original descriptor")
+            suite.mountpoint.mkdir()
+            (suite.mountpoint / "profile 密碼.bin").write_bytes(b"committed")
+            suite.result = {}
             suite.password = b"fixture passphrase"
             suite.footprint = lambda: {"vnconfig": "vnd0: not in use\n", "bioctl": "", "sessions": {}}
             suite.records = lambda: {}
@@ -187,6 +190,8 @@ class Raid1cHarnessTests(unittest.TestCase):
             suite.mount.assert_called_once_with(kind="raid1c", peer=suite.peer)
             self.assertEqual(calls, ["auto refused", "explicit open", "both members", "payload", "normal close"])
             self.assertEqual(suite.descriptor.read_bytes(), b"original descriptor")
+            self.assertEqual(suite.result["restored_descriptor_sha256"], SUITE.BASE.file_hash(suite.descriptor))
+            self.assertEqual(suite.result["explicit_sha256"], SUITE.BASE.file_hash(suite.mountpoint / "profile 密碼.bin"))
 
     def test_failure_preservation_does_not_launch_cleanup_commands(self):
         suite = object.__new__(SUITE.MirrorSuite)

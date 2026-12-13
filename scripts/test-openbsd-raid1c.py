@@ -233,6 +233,7 @@ class MirrorSuite(BASE.Suite):
         require_idle(self.footprint())
         if os.path.ismount(self.mountpoint) or os.path.lexists(held):
             raise AssertionError("Descriptor recovery requires the original closed fixture and a vacant hold path")
+        original = BASE.file_hash(self.descriptor)
         self.descriptor.rename(held)
         before = BASE.snapshot(held)
         try:
@@ -241,6 +242,7 @@ class MirrorSuite(BASE.Suite):
             self.mount(kind="raid1c", peer=self.peer)
             self.healthy_status()
             self.verify()
+            self.result["explicit_sha256"] = BASE.file_hash(self.mountpoint / "profile 密碼.bin")
             self.close()
         finally:
             if os.path.lexists(self.descriptor) or BASE.snapshot(held) != before:
@@ -248,6 +250,9 @@ class MirrorSuite(BASE.Suite):
             if os.path.ismount(self.mountpoint) or self.records():
                 raise AssertionError("Descriptor recovery left a live array; the original descriptor is held")
             held.rename(self.descriptor)
+            if BASE.file_hash(self.descriptor) != original:
+                raise AssertionError("Restored RAID1C descriptor bytes differ")
+            self.result["restored_descriptor_sha256"] = original
 
     def active_aliases(self):
         aliases = [self.root / "primary hardlink.img", self.root / "peer hardlink.img"]
@@ -397,6 +402,8 @@ class MirrorSuite(BASE.Suite):
             self.case("no-overwrite", lambda: self.guarded_rejection(self.create_args(), password=self.password))
         self.case("auto-descriptor-mount", self.mount)
         self.case("file-fsync-atomic-sqlite-wal", self.write_workload)
+        if descriptor_only:
+            self.result["original_sha256"] = BASE.file_hash(self.mountpoint / "profile 密碼.bin")
         if not descriptor_only:
             self.case("active-members-and-hardlink-aliases-refused", self.active_aliases)
             self.case("busy-close-preserves-array-and-journal", self.busy_session)
@@ -413,6 +420,8 @@ class MirrorSuite(BASE.Suite):
             self.case("explicit-peer-close", self.close)
         self.case("auto-reopen", self.mount)
         self.case("auto-reopen-persistence", self.verify)
+        if descriptor_only:
+            self.result["auto_sha256"] = BASE.file_hash(self.mountpoint / "profile 密碼.bin")
         self.case("auto-reclose", self.close)
         if not descriptor_only:
             self.case("missing-primary-explicit-survivor-and-offline-return", self.degraded_survivor)
