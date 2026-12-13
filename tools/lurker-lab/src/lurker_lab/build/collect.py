@@ -1,0 +1,91 @@
+"""Collect verified files from a terminal Build without replaying the build."""
+
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import tempfile
+
+from lurker_lab.common.assertions import compare
+from lurker_lab.common.capacity import allocation_capacity
+from lurker_lab.common.packages import SUFFIX, target, validate_manifest
+from lurker_lab.common.records import sha256_file, sync_directory
+from lurker_lab.common.source import private_directory
+from lurker_lab.common.ssh import RemoteError, ssh_options
+from lurker_lab.common.validation import digest, integer
+from .pipeline import package_name, recipes
+from .stage import BuildStopped
+
+
+def matches(path, size, sha):
+    return (not path.is_symlink() and path.is_file() and path.stat().st_nlink == 1
+            and path.stat().st_size == size and sha256_file(path) == sha)
+
+
+def fetch(host, remote, destination, record, timeout):
+    size, sha = integer(record["bytes"]), digest(record["sha256"])
+    parent = private_directory(destination.parent)
+    if destination.exists() or destination.is_symlink():
+        if matches(destination, size, sha):
+            return
+        raise ValueError("refusing to replace previously collected bytes")
+    capacity = allocation_capacity({"transfer": (parent, size)})
+    if not capacity["ready"]:
+        raise BuildStopped("BLOCKED", "Insufficient storage for collection " + str(capacity))
+    with tempfile.TemporaryDirectory(dir=parent, prefix=".receive-") as directory:
+        staged = Path(directory) / "partial"
+        with staged.open("xb") as stream:
+            try:
+                result = subprocess.run([*ssh_options(), host.ssh, shlex.join(["/bin/cat", str(remote)])],
+                                        stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.PIPE, timeout=timeout)
+            except subprocess.TimeoutExpired as error:
+                raise RemoteError("Build file transfer timed out") from error
+            if result.returncode == 255:
+                raise RemoteError("Build file transfer interrupted")
+            if result.returncode:
+                raise ValueError("remote Build file unavailable")
+            stream.flush()
+            os.fsync(stream.fileno())
+        if not matches(staged, size, sha):
+            raise ValueError("received Build file differs from its native digest")
+        os.link(staged, destination)
+        staged.unlink()
+        sync_directory(parent)
+
+
+def collect(root, plan, host, remote, result, timeout):
+    name = host.id
+    if (result["operation"] != plan["operation"] or result["host"] != name
+            or result["status"] not in {"PASS", "FAIL", "ERROR", "BLOCKED"}):
+        raise ValueError("terminal Build result differs from the requested operation")
+    for stage in result["stages"]:
+        for item in stage["logs"]:
+            path = item["path"]
+            if not re.fullmatch(r"logs/[a-z0-9-]+\.txt", path):
+                raise ValueError("invalid native log path")
+            fetch(host, remote / path, root / "hosts" / name / path, item, timeout())
+    if result["status"] != "PASS":
+        return
+    expected = recipes(name, plan["version"])
+    if (result["lock_retained"] or result["retained"]
+            or [stage["stage"] for stage in result["stages"]] != list(expected)):
+        raise ValueError("incomplete or unresolved native release")
+    for stage in result["stages"]:
+        checks = stage["checks"]
+        required = expected[stage["stage"]]["assertions"]
+        if stage["status"] != "PASS" or len(checks) != len(required):
+            raise ValueError("native release lacks required checks")
+        for check, assertion in zip(checks, required, strict=True):
+            if not assertion.items() <= check.items() or check["status"] != "PASS":
+                raise ValueError("native release differs from its required checks")
+            if not compare(assertion["comparison"], assertion["expected"], check["observed"]):
+                raise ValueError("native release failed a required check")
+    package = result["package"]
+    filename = "b04-staged.dmg" if name == "macos" else "b05-candidate" + SUFFIX[name]
+    validate_manifest({"schema": 1, "packages": {name: package}})
+    if (not target(name).items() <= package.items() or package["path"] != package_name(name)
+            or package["version"] != plan["version"] or package["product_commit"] != plan["product"]["commit"]
+            or result["artifact"] != "evidence/" + filename or package["bytes"] > 8 * 1024**3):
+        raise ValueError("unexpected Build package identity")
+    fetch(host, remote / result["artifact"], Path(plan["output"]) / package["path"], package, timeout())
