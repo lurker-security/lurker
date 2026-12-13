@@ -4,14 +4,14 @@
 
 Follow the [Test Suites scope](SCOPE.md). Use the [completion checklist](COMPLETION_CHECKLIST.md#test-suites-acceptance) for test coverage and acceptance. Host provisioning and installer acceptance are separate work.
 
-Implement `lurker-test` to qualify one product revision on eleven native hosts.
+Implement `lurker-test` to test supplied packages on eleven native hosts.
 A round is one execution of a fixed test plan. A receipt records the result of one case on one host.
-Use the exact installed release for routine product tests. Build one native release per target when the operator needs a new package or requests build qualification.
+Apply the [independent tools decision](SCOPE.md#independent-tools) to all entry points, including pilots, retries and campaigns.
 The coordinator selects the cases before it contacts the hosts. The operator starts the script from the console. The worker executes the selected cases, and the coordinator collects the receipts and publishes a report. An operator can reproduce the report without a network connection.
 
 Reuse the shared Python package, SSH transport and host lock. Check prerequisites directly on the assigned host. Do not require a Setup Apply receipt.
-Install the tool outside the product checkout. Accept the product repository as an explicit input.
-Record the tools commit as the suite commit. Permit the product commit and the suite commit to differ.
+Install the tool outside the product checkout. Accept the package directory and site file as inputs.
+Record the suite revision, the package SHA-256 and the product revision when known.
 
 ## Host administration boundary
 
@@ -23,35 +23,41 @@ If a case needs more space, record the path, required space, and available space
 
 ## Code and command interfaces
 
-Put the implementation under `tools/lurker-lab/src/lurker_lab/suites/`.
-Keep product unit tests with the product. Put tests for the qualification tool in `tools/lurker-lab/tests/suites/`.
+Keep one Python distribution under `tools/lurker-lab/`. Use sibling modules
+`environment/`, `build/`, `suites/` and `common/` under `src/lurker_lab/`.
+Mirror them under `tests/`. Keep product unit tests with the product.
+Each operational module can import common utilities. Prohibit direct imports
+or calls between the three operational modules, including worker entry points.
 
 | Component | Input | Output |
 | --- | --- | --- |
 | Catalog and planner | Versioned case definitions, host profiles, fixture lock, and site inventory | Ordered case keys, assertions, dependencies, and deadlines |
-| Coordinator | Valid plan, verified suite, and either build inputs or a candidate manifest with the selected case inputs | Round manifest, host launch tokens, and collection state |
-| Worker | Verified host plan, current prerequisite checks and build inputs or a verified candidate | Native package for a build, installation evidence, case receipts, and cleanup record |
+| Coordinator | Verified suite, fixed plan, target packages and selected case inputs | Round manifest, launch tokens and collection state |
+| Worker | Verified host plan, assigned package, fixtures and current observations | Installation evidence, case receipts, logs and cleanup record |
 | OS adapters | A typed operation and an assigned resource | Native observations of process, mount, device, boot, or display identity |
 | Collector | Host manifests and case receipts | Verified host bundles and an immutable round snapshot |
 | Reporter | One verified snapshot and the frozen plan | `results.json`, summary HTML, and detail HTML |
 | All-host report | Installed catalog, archived rounds and pilots, optional standalone records | `full-report/index.html` with one row for each case key |
 
-Use these console commands. The first command tests a saved release on one host. The second starts a fresh build pilot on that host.
+Target commands after migration. Each command has its own inputs. The operator
+can run any one of them on a suitable host. Current commands remain documented
+in the [round procedure](ROUND.md) until migration.
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host debian --candidate-manifest CANDIDATES_JSON --suite storage
-lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host debian --suite storage
-lurker-test run --config site.toml --repo ./lurker --commit HEAD
+lurker-env apply --config site.toml --repo ./lurker --commit HEAD
+lurker-build all --config site.toml --repo ./lurker --commit PRODUCT_COMMIT --output ./packages
+lurker-test all --config site.toml --packages ./packages
 lurker-test collect --config site.toml --round ROUND_ID
 lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
 lurker-test full-report --output-root OUTPUT_ROOT
 ```
 
-Label every pilot report as a development result. Store it separately from qualification results.
-Use all eleven host IDs for `run`. Print the round ID before dispatch. Wait for the round report.
+Use all eleven host IDs for `all`. Print the round ID before dispatch and wait
+for the final report. Label partial runs separately. An omitted package input
+must never select a build. Retire or redirect old combined entry points to the
+package-only interface. Reject old build requests with a clear usage error.
 Use `collect` to resume after the coordinator stops or to retrieve late evidence. Use `report` to read a local snapshot.
-Preserve the command behavior in the [round procedure](ROUND.md).
+Keep offline access to existing reports and safe recovery of open transactions.
 Implement its specified script path as a thin entry point to the installed package. Apply the same rule to the [worker interface](ADAPTERS.md).
 Keep the existing [SSH job runner](REMOTE.md) available for its current callers.
 
@@ -64,7 +70,8 @@ Keep the existing [SSH job runner](REMOTE.md) available for its current callers.
 
 ## Reuse an existing candidate
 
-The console implements the saved-candidate procedure below. Complete its native acceptance checks on each target. Keep the build qualification command available when the operator needs a new candidate or needs to test source, build, or packaging.
+The current saved-candidate path is a migration starting point. Its archive
+and checkout requirements do not apply to the target interface.
 
 ### Why earlier pilots compiled again
 
@@ -74,34 +81,75 @@ The first console (`1ced9df0`) accepted a source revision and host. It had no in
 
 Commit `ef3a3423` added plans that use a saved package, and `92607db9` added worker execution against it. Commits `4292213e` and `2e2d2254` added manifest export from verified reports and support for historical installation receipts. Verification of the original package and installed files now supplies the installation proof before the cases start. See the [build decision](BUILD.md#what-needs-a-build).
 
-### Operating rules
+### Migration order
 
-1. **Save the build output.** After B04 and B05 succeed for a target, retain the package, installed file manifest and verified producing records outside the directories retired by cleanup. Publish a candidate manifest in the producing archive for the successful targets. Keep that archive available for later runs. An unrelated product-case failure does not change the package identity. Respect any active host or fixture lock.
-2. **Accept a candidate as input.** Use `--candidate-manifest FILE` as described in the [round procedure](ROUND.md#test-an-existing-candidate). Bind each selected target to its original package and product commit. Accept a newer suite revision. Plan one case, a group, or a repeat against that package. Apply the [case dependencies](PLAN.md#dependencies-and-limits) and preserve full qualification coverage checks. If the manifest is valid but the package for a selected host is missing or fails verification, block the affected cases. Recover the original package to resume testing that release. If the operator separately requests a build, give the resulting package its own producing record and use it for a new qualification.
-3. **Verify on the host.** Verify the detached product checkout for pinned case inputs. Reuse the native package and installed-file checks. Pass the verified installation to the same product-case executor used by a fresh build. On a matching pre-installed host, verify in place. When installing the saved package, record the initial package state, install once before the first case, and restore the initial state after the final case. Run zero B01–B06 cases. A case can require a compiler for its own native probe.
-4. **Keep results independent.** Archive the [candidate evidence](EVIDENCE.md#evidence-for-a-saved-candidate) with the current plan. Issue fresh case receipts under a new round ID. Recover interrupted collection by the existing launch token. Display the producing run, digest and current verdict under the [report contract](REPORT.md#summary-view).
-5. **Repeat the product tests.** Start each run from the console as the operator. The script prepares a new fixture for each independent case, runs the cases, verifies cleanup, and writes the report. Use the same fixture across the steps of one fault and recovery case. Keep the original package and report when you correct a test script. Run the corrected test with a new suite revision and a new fixture. Record application failures against the tested release.
-6. **Compare repeat runs.** Use the same release, suite, hardware, runtime prerequisites, and fixture definitions. Compare the verdict, ordered assertions, expected payload hashes, and cleanup state. For a fault case, verify that the script caused the specified fault before checking the recovered data. Separate changing evidence such as timestamps, process IDs, and elapsed time from the expected result.
+1. Move shared identity, lock, transfer, SSH and capability observations to
+   `common/`. Keep setup mutations in `environment/`. Read only the inventory
+   fields needed by each tool. QA must work without build paths or job settings.
+2. Implement the [portable package contract](BUILD.md#candidate-reuse-across-runs).
+   Test the reader with files from an independent producer before connecting Build.
+3. Extract source validation, release compilation, package creation and the P10
+   checks from the suite into `build/`. Reuse the native builders. Publish the
+   verified packages without installing them. Give Build its own results, logs,
+   report and exit status. Never launch QA from Build.
+4. Replace the producing-round lookup in `candidates.py` for new runs. Keep
+   historical readers separate. In `planner.py` and `frozen.py`, freeze package
+   records, selected test inputs and suite assets. Remove product Git data,
+   lockfile checks and producing receipts from new plan requirements.
+5. In `worker.py`, `preflight.py` and native install adapters, remove checkout,
+   build capacity, source validation and package creation from QA. Remove
+   `source_clean()` from saved installs. Supply verified test assets directly.
+   Apply the same rules after reboot. Retain private scratch paths and locks.
+6. Separate the catalogs and dependency checks. Preserve the installation
+   assertions from B05 and the B06 cycle. Apply [QA selection](PLAN.md) in
+   the coordinator, worker, completeness checks, report scope and inventory.
+   Keep earlier schema readers and original verdicts. Never infer a Build
+   result from an installed package or a QA result from a build.
+7. Run the acceptance checks below. Keep the separate setup, build and QA
+   commands independently executable. Record each unverified target.
+
+### Repeat runs
+
+1. Start a new round with the same package for each repeat. Give independent cases fresh fixtures. Retain the original fixture through fault injection and recovery. Preserve previous reports after a script change. Record the new suite revision.
+2. Compare verdicts, ordered assertions, expected payload hashes and cleanup on the same hardware with the same inputs. Prove that an injected fault occurred. Keep timestamps, process IDs and durations separate from expected values.
 
 ### Native acceptance for reuse
 
-1. On a prepared Debian host, run one fresh build pilot with S03 and S04. Require one B04 release build and one B05 DEB from that build. Verify both installed lifecycles and the data after reopen. Check that B06 reinstalls the same bytes. Retain the producing manifest and record the release digest.
-2. Use the original manifest with a later suite revision. Run an ordered list of product cases in one invocation. Verify that the host shares one installation and gives each independent case its own fixture. Retry one case in a new round with a new fixture. Compare the product commit, package digest, and installed file digests with the producing run. Require zero B01–B06 cases in the frozen plans and zero Lurker builds, package creation commands, or source-test commands in the recorded operations. Record any source checkout, installation of the saved bytes, and native test-probe compilation separately. Record a separate result for each case and each run.
-3. Exercise both initial package states. With the matching package installed, verify it in place and preserve it. With no candidate installed, install the saved bytes and restore the prior state after the cases. Test refusal of a missing package, a changed digest, a wrong product or target, and an unsafe installation. Check that a failure blocks only dependent work. Reconnect to the original round and verify that collection does not execute a case again.
-4. On a disposable fixture, run an applicable full-storage or worker-crash test with the same release. Verify the fault, the recovered committed data and cleanup. If a case restarts the host, verify the installed release again before the recovery check. Lost fixtures and reboots do not require another build. Verify that Linux fault scripts enforce the checks or stop before injection when Python optimization is enabled.
-5. Repeat the handoff and reuse checks on the other ten native targets. Reuse a verified producing record if one exists. If the original package is unavailable, record the block. A separately requested fresh build starts qualification of a new candidate. Record site restrictions. Verify both HTML views, the case counts, and offline replay, including a prior version 1 report. Record passes, failures, and blocks separately for each target in the [completion checklist](COMPLETION_CHECKLIST.md#build-install-and-restore). Keep native qualification open while a required check has no passing evidence.
+1. Demonstrate that Setup can finish without a product build or QA run.
+   Run Build independently without setup receipts or prior test output.
+   Verify one native package per requested target and no automatic test launch.
+2. Copy only the package files and their portable manifest to a coordinator
+   with the installed suite and private inventory. Use prepared hosts without
+   a product checkout. Make Git, product compilers and package builders
+   unavailable to QA. Permit only case-specific test tools. Supply no setup,
+   build or test history. Run the complete applicable suite three times
+   against the same files on all eleven hosts, including the physical Mac.
+3. Require three distinct round IDs and reports with identical package digests
+   per host. Verify zero product checkouts, source tests, builds, package creation
+   and prerequisite installations. Verify fresh fixtures, original assertions,
+   cleanup, raw log links and deterministic offline replay for each run.
+4. Repeat package admission with independently supplied files and no manifest.
+   Verify unknown revisions, matching installations and clean installations.
+   Check missing, damaged, ambiguous and wrong-target packages. Distinguish
+   an unavailable prerequisite from a failed product installation. Continue
+   independent hosts. Verify actual removal, reinstall and restoration in B06.
+5. Repeat a selection with a newer suite. Resume an interrupted collection
+   without executing a case twice. Run selected fault campaigns separately.
+   Verify the same installed release after a reboot and before data recovery.
+   Check fault controls with Python optimization enabled. Replay an older
+   snapshot unchanged. Record the results in the [checklist](COMPLETION_CHECKLIST.md#build-install-and-restore).
 
 ## Prepare the catalog
 
 1. Implement the types and fields in the [recipe contract](RECIPES.md). Store executable recipes in the tool package.
 2. Give each case a catalog ID, input dimensions, fixture type, privilege, ordered assertions, deadlines, and cleanup requirements.
 3. Implement the [selection rules](PLAN.md). Expand the OS profile once for each assigned host.
-4. Include B01–B06, S01–S08, E01–E11, V01–V10, and R01–R08 where the selection rules apply.
+4. Apply the [QA ownership rules](BUILD.md#what-needs-a-build) to B05, B06, S01–S08, E01–E11, V01–V10, regression and native cases.
 5. Add the native platform cases. For each Linux host, add its distribution case.
 6. Generate the complete ordered keys and dependency graph before SSH. Reject missing recipes, duplicate keys, empty assertion lists, and cycles.
 7. Compare the scope table with the [filesystem](FILESYSTEMS.md) and [encryption](ENCRYPTION.md) specifications. Check all ten filesystem cells per host.
 8. Keep the expected result in the suite revision. A missing host capability can block a planned case.
-9. Give the pilot a fixed development catalog. Require a complete qualification catalog before `run` can start.
+9. Require a complete QA catalog before full dispatch. Reject Build operations in every QA selection.
 10. Implement separate campaigns through explicit selection. Keep their results outside the ordinary round. See the [campaign specification](CAMPAIGNS.md).
 
 Use three storage fixture types. Enforce the fixture type in the planner and in the native worker.
@@ -117,27 +165,23 @@ Implement a reproducible native procedure for each reader seed. Record its forma
 Verify the inputs before dispatch. If an input is unavailable, block only its dependent cases.
 Test the V02 guard with synthetic topology records. The guard test requires no second encryption layer.
 
-## Execute a fresh build qualification round
+## Execute a package test round
 
-1. Resolve the product and suite commits. Save the inventory, recipe catalog, fixture lock, required capabilities and expected case list.
+1. Verify and freeze the supplied files and suite revision. Save the inventory, recipes, fixture lock, required capabilities and expected case list.
 2. Write the round manifest before SSH. Use its digest to identify the plan in every host receipt.
 3. Identify each reachable host. Check for duplicate identities and incorrect assignments before dispatch.
 4. Acquire the shared host lock. Check the actual host configuration, permissions, required versions and patches against the plan.
 5. Record the observed capabilities and unmet requirements. Block dependent work and continue independent cases where safe. Do not provision or repair the host.
-6. Transfer the verified suite and product sources. Use a separate detached product checkout under `source_root/ROUND_ID/`.
-7. Compare the commit, tree ID, and clean worktree with the manifest. Reserve the space specified by the recipe.
-8. Persist the launch token and worker identity before executing a case. Start one detached worker per host.
-9. Execute B01–B03 against the selected source. Record unexpected skips and empty selections as failed assertions.
-10. For B04, invoke the product's native builders as the login user. Use a fresh Cargo target for this build identity.
-11. For B05, record the initial package state. Verify that the worker can restore it before installation.
-12. Install the verified native artifact. Record each installed executable path and digest. On macOS, detach the DMG before application checks.
-13. Run installed cases with the recorded paths. Clear development overrides. Run normal use and functional regression before deliberate errors and recovery. Continue independent cases after an unrelated failure.
-14. Run one storage case at a time on each host. Check the device identity immediately before each device change.
-15. For a desktop case, verify the native graphical session and the installed binary. Use actual input events for S06.
-16. Write the ordered observations and redacted logs for each case. Use a private pipe or terminal for generated credentials.
-17. After the final storage case, compare the live resource inventory with the initial inventory.
-18. Run B06 after the worker closes its live test resources. Restore the initial package state.
-19. Publish the host manifest by atomic rename. Collect the verified bundle. Release the lock after verified cleanup.
+6. Transfer the verified suite, assigned package and selected test inputs. Verify their digests and reserve space only for selected operations.
+7. Persist the launch token and worker identity. Start one detached worker per host.
+8. Check the initial package state and verify that restoration is possible.
+9. Verify a matching installation or install the supplied bytes. Record each installed path and digest. Detach the DMG before Mac application checks.
+10. Use the recorded paths and clear development overrides. Run normal use and functional regression before deliberate errors and recovery. Continue independent cases after unrelated failures.
+11. Run one storage case at a time on each host. Check device identity before each device change.
+12. For desktop cases, verify the graphical session and installed binary. Use actual input events for S06.
+13. Record ordered observations and redacted logs. Use a private pipe or terminal for generated credentials.
+14. Compare live resources with the initial inventory. Run B06 when selected after all live test resources close. Restore the original package state when safe.
+15. Publish the host manifest by atomic rename. Collect the verified bundle. Release the lock after verified cleanup.
 
 Use the six [native OS adapters](ADAPTERS.md) to inspect resources. Select the native package format from the assigned host profile.
 Apply the deadlines in the [case plan](PLAN.md). If a storage operation times out, record the timeout and retain its lock.
@@ -204,15 +248,14 @@ Verify a normal reboot and an interruption of the coordinator after the reboot r
 | Existing component | Implementation task |
 | --- | --- |
 | `scripts/remote-test.py` and its worker | Reuse tested process observation and digest checks. Replace archive deployment and per-account locks with the shared SSH transport and host lock. |
-| `scripts/build-unix.py` and `scripts/stage-unix.py` | Invoke the selected revision's native builders. Verify source, engine manifests, and staged artifacts. |
-| `scripts/build-linux-package.py`, `scripts/build-bsd-package.py`, and `scripts/build-macos-dmg.py` | Select the wrapper for that target. Verify the package digest and the installed payload for B05. |
+| `scripts/build-unix.py`, `scripts/stage-unix.py` and native package builders | Use only in Build. QA receives the completed package. |
 | `scripts/test-file-encryption-cli.py` | Map each observation to its E-series case. Add the missing recipient, output preservation, and damaged input assertions. |
 | Mounted payload and filesystem import scripts | Supply pinned fixtures and explicit binary paths. Compare observed hashes with the fixture lock. |
 | Desktop and recovery scripts | Record the actual frontend, native worker, and resource identities. Keep callback and installed desktop results distinct. |
 
 Use the [harness map](HARNESS_MAP.md) to assign the remaining scripts.
 For each retained assertion, record its original entry point, expected value, installed artifact, and native privilege.
-Remove dependencies on lab usernames, fixed UIDs, dated caches and implicit previous runs. Accept a verified producing run only through the explicit candidate input.
+Remove dependencies on lab usernames, fixed UIDs, dated caches and previous runs.
 Test each adapter with a passing fixture and a deliberately failed assertion. A script exit alone cannot prove a case.
 
 ## Evidence and report acceptance
@@ -236,12 +279,12 @@ Package the specified report template with the tool. Keep report contracts and c
 | Order | Work | Acceptance evidence |
 | --- | --- | --- |
 | 1 | Implement the shared inventory, planner, launch token, and collection state. | Pass T01–T07 with a fixed clock and a test SSH service. A repeated collection produces one terminal receipt. |
-| 2 | Run the Debian pilot on an independently prepared host without an Apply receipt. | Build and install a full DEB. Pass S01 and E01 with its installed CLI. Restore the initial package state. |
+| 2 | Run the Debian pilot without an Apply receipt. | Supply a DEB and pass S01 and E01 with its installed CLI. Restore the initial package state. |
 | 3 | Repeat the pilot on FreeBSD and arm64 macOS. | Verify the installed FreeBSD package and the copied Mac application. Record missing approvals or display access separately. |
-| 4 | Test the other eight host profiles in the site inventory. | Produce one native package and installed smoke result per host. Repeat with different SSH aliases and checkout paths. |
+| 4 | Test the other eight host profiles. | Verify supplied packages and installed smoke results. Repeat with different SSH aliases and package paths. |
 | 5 | Implement candidate reuse and add file, filesystem, device, desktop, regression, and native cases in small groups. | Pass the [reuse acceptance checks](#native-acceptance-for-reuse). Run the groups against the same candidate on each target. Compare catalog coverage with the applicable specifications. |
 | 6 | Complete the [coordinator acceptance tests](CONTROL_TESTS.md). | Pass T01–T19. Verify detection of corrupt evidence, timeout retention, report counts, offline replay, and operation without a model. |
-| 7 | Run the complete suite on the project build hosts. | Publish the eleven-host snapshot, both HTML views, and the verdict for the exact product and suite commits. |
+| 7 | Verify the full eleven-host suite and repeat runs. | Publish each snapshot, both HTML views and the verdict for each package digest and suite revision. |
 
 Run tool tests on an assigned build host. Keep the workstation as the SSH coordinator.
 Use the private [site inventory](../ENVIRONMENT_SETUP/INVENTORY.md). Start each pilot with disposable fixtures.
