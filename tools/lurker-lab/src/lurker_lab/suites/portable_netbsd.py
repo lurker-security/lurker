@@ -21,7 +21,7 @@ from .netbsd_metadata import PREFIX, inspect_build_info, inspect_plist
 from .netbsd_package import CONTROLS, archive_inventory
 from .pkg_inputs import DISPLAY
 from .schema import digest, evidence_path, fields
-from .unix_stage import MANIFEST, PRODUCTS
+from lurker_lab.common.unix_stage import MANIFEST, PRODUCTS
 
 
 LOADER = '/usr/libexec/ld.elf_so'

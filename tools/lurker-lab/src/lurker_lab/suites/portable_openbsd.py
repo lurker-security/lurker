@@ -17,7 +17,7 @@ from .openbsd_inputs import observe_inputs
 from .openbsd_metadata import PREFIX, inspect_plist
 from .openbsd_package import archive_inventory, raw_headers
 from .schema import digest, fields
-from .unix_stage import MANIFEST, PRODUCTS
+from lurker_lab.common.unix_stage import MANIFEST, PRODUCTS
 
 
 RUST = 'share/lurker/provenance/rust-binaries.json'
