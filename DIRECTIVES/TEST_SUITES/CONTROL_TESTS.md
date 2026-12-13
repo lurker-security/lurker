@@ -34,6 +34,19 @@ Open the output with the network disabled. Check local links and fragment target
 Check a 375-pixel viewport and a desktop viewport. Keep wide tables inside their scroll area.
 A renderer check provides report evidence only. It supplies no native build or product result.
 
+## Module and recovery controls
+
+- For [P11](SCOPE.md#p11--load-installed-kernel-modules-when-required),
+  simulate an active module, an installed inactive module and an unavailable
+  module. Check the native load when needed, including after an authorized
+  reboot. Require zero installs and zero persistent configuration changes.
+  Missing modules must block only the cases that need them.
+- For [recovery after site changes](ROUND.md#recovery-after-site-changes),
+  change another host's SSH alias before collection. Verify the original
+  worker and receipt. Then change the connection alias for the recovering
+  host. Verify the same machine, paths and request with no second launch.
+  Refuse a different machine and reject damaged round evidence.
+
 ## Planned controls for candidate reuse
 
 Use a recorded command trace and a distinct ID for each run. Start with supplied
