@@ -75,14 +75,20 @@ Campaign `freebsd-abrupt-poweroff.ygA6WH` used an isolated FreeBSD 15.1 guest co
 
 ## Release signature console procedure
 
-Supply at least two original release artifacts with different file names. Select the file name for the single-download check. Set the output path to a new directory on a filesystem that can hold the input copies and one extra copy of the selected artifact. Provide Python, `gpg`, `gpgv`, and `gpgconf`.
+Install `gpg`, `gpgv` and `gpgconf` on the coordinator.
+Select at least two package hosts. The file names must be different.
+The first host supplies the file for the single download test.
 
 ```sh
-python3 scripts/test-release-signatures.py --output "$output" \
-  --artifact "$(basename "$package")" "$package" "$source_archive"
+lurker-test signatures --config site.toml --packages ./packages --host freebsd --host debian
 ```
 
-The command creates and removes a disposable signing key. It verifies the full inventory and the single download. It changes the download and the inventory in separate checks. It verifies the original signed files again. Read `result.json` and the command logs in the output directory.
+The command needs space for two copies of each package and an extra copy of the first package.
+It uses a disposable signing key. It checks the complete inventory and the single download.
+It changes a copy of the download and a copy of the signed inventory in separate checks.
+It verifies the originals again and stops the disposable key agent.
+The command saves the logs under `signature-evidence/<run-id>/` and updates the full report.
+The OpenBSD native signature check is a separate procedure.
 
 Campaign `release-signature-console.YU4TR8` passed with the native FreeBSD package from pilot `pilot-20261210T140613Z-46cc5ca4` and the source archive for product `ff6bfb9f`. The package hash matched the pilot's install receipt. Full verification, single-download verification, and final verification returned zero. The altered artifact failed its checksum check. The altered inventory failed its signature check.
 

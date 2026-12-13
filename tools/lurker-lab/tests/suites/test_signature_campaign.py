@@ -46,3 +46,18 @@ class SignatureTests(unittest.TestCase):
         self.assertIn("gpgv", result["report_note"])
         with self.assertRaises(ValueError):
             run_signatures(self.root, self.packages, ["freebsd", "freebsd"])
+
+    def test_command_publishes_blocked_report_without_ssh(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from lurker_lab.suites.cli import main
+
+        config = self.root / "site.toml"
+        config.write_bytes((Path(__file__).resolve().parents[2] / "examples/site.toml").read_bytes())
+        args = ["signatures", "--config", str(config), "--packages", str(self.packages),
+                "--host", "freebsd", "--host", "debian"]
+        with (patch("shutil.which", return_value=None), redirect_stdout(StringIO()),
+              patch("subprocess.Popen", side_effect=AssertionError("unexpected subprocess"))):
+            self.assertEqual(main(args), 2)
+        page = (self.root / "results/full-report/index.html").read_text()
+        self.assertIn("Missing commands: gpg, gpgv, gpgconf", page)

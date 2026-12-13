@@ -66,6 +66,10 @@ def main(argv=None):
     packages = commands.add_parser("all", help="run all installed-product cases against supplied packages")
     packages.add_argument("--config", type=Path, required=True)
     packages.add_argument("--packages", type=Path, required=True)
+    signatures = commands.add_parser("signatures", help="verify release signatures with a disposable coordinator key")
+    signatures.add_argument("--config", type=Path, required=True)
+    signatures.add_argument("--packages", type=Path, required=True)
+    signatures.add_argument("--host", action="append", required=True, help="select at least two hosts, first for single download")
     from .storage_campaign import FAULTS
     campaign = commands.add_parser("campaign", help="run one Linux storage fault campaign on a disposable host")
     campaign.add_argument("--config", type=Path, required=True)
@@ -121,8 +125,14 @@ def main(argv=None):
             result = replay_snapshot(directory, args.revision, args.host or "round")
             sys.stdout.write(json_bytes(result).decode())
             return exit_code(result["verdict"])
-        site = (load_site(args.config, package_qa=True) if args.action in {"all", "pilot", "campaign", "collect", "recover"}
+        site = (load_site(args.config, package_qa=True) if args.action in {"all", "pilot", "campaign", "signatures", "collect", "recover"}
                 else load_site(args.config))
+        if args.action == "signatures":
+            from .signature_campaign import run_signatures
+            result = run_signatures(site.output_root, args.packages, args.host)
+            page = publish_full_report([site.output_root])
+            sys.stdout.write(json_bytes(result | {"full_report": str(page)}).decode())
+            return {"PASS": 0, "FAIL": 1, "BLOCKED": 2, "ERROR": 2}[result["status"]]
         if args.action == "prepare-reader-seeds":
             sys.stdout.write(json_bytes(prepare_reader_seeds(args.bundle, site.fixture_cache)).decode())
             return 0
