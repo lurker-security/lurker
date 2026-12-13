@@ -232,7 +232,9 @@ footer { padding: 1.5rem 0 3rem; border-top: 1px solid var(--rule) }
 {% if r.note %}<small>{{ r.note }}</small>{% endif %}
 <details><summary>Source{% if r.details %} and {{ r.details|length }} observations{% endif %}</summary>
 <code>{{ r.file }}</code><small>SHA-256</small><code>{{ r.sha256 }}</code>
-{% for detail in r.details %}<div>{{ status(detail.status) }} &nbsp; {{ detail.name }}</div>{% endfor %}
+{% for detail in r.details %}<div>{{ status(detail.status) }} &nbsp; {{ detail.name }}
+{% for log in detail.get("logs", []) %}<small><a href="{{ log.url }}">Full log · {{ log.name }}</a> · {{ log.bytes }} bytes</small>{% endfor %}
+</div>{% endfor %}
 </details></div>{% else %}{{ status("NO RESULT") }}{% endfor %}</td></tr>
 {% endfor %}</tbody></table>{% endfor %}
 </section>

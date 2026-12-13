@@ -167,7 +167,17 @@ def read_round(root, *, private_logs=False):
     if (root / "reports").is_symlink():
         raise ValueError("linked report directory")
     records = [read_revision(root, plan, plan_hash, n, private_logs=private_logs) for n in revisions(root)]
-    return {name: plan[name] for name in ("round", "created", "product_commit", "suite_commit")} | {
+    campaign = {}
+    if root.parent.name == "campaigns":
+        from .storage_campaign import FAULTS
+        raw_inventory = regular_bytes(root, "inventory.json")
+        if kind != "campaign" or sha256(raw_inventory).hexdigest() != plan["inventory_sha256"]:
+            raise ValueError("invalid campaign inventory")
+        selection = load_json(raw_inventory)["selection"]
+        if selection.get("disposable") is not True or selection["campaign"] not in FAULTS or len(plan["hosts"]) != 1:
+            raise ValueError("invalid campaign assignment")
+        campaign["campaign"] = selection["campaign"]
+    return campaign | {name: plan[name] for name in ("round", "created", "product_commit", "suite_commit")} | {
         "plan_sha256": plan_hash, "kind": kind, "hosts": plan["hosts"], "keys": [r["key"] for r in plan["plan"]],
         "revisions": records}
 
@@ -177,7 +187,7 @@ def read_rounds(output_roots, selected=(), *, private_logs=False):
     for output in sorted(set(map(Path, output_roots))):
         if not output.is_dir():
             raise ValueError(f"missing site output directory: {output}")
-        for group in ("pilots", "rounds"):
+        for group in ("pilots", "rounds", "campaigns"):
             parent = output / group
             if parent.is_symlink():
                 raise ValueError(f"linked archive directory: {parent}")

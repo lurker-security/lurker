@@ -52,7 +52,21 @@ def case_row(key, category, history, labels):
 
 
 def full_report_data(scope, labels, rounds, supplements):
-    history = history_by_key(rounds)
+    history = history_by_key(run for run in rounds if "campaign" not in run)
+    supplements = {key: list(records) for key, records in supplements.items()}
+    for run in rounds:
+        if "campaign" not in run:
+            continue
+        for revision in run["revisions"]:
+            cases = revision["cases"]
+            statuses = {case["status"] for case in cases}
+            status = next(name for name in ("FAIL", "ERROR", "BLOCKED", "RUNNING", "NOT RUN", "PASS") if name in statuses)
+            details = [{"name": case["key"] + " · " + (case.get("blocker") or case.get("detail") or case["reason"]),
+                        "status": case["status"], "logs": case.get("logs", [])} for case in cases]
+            supplements.setdefault(run["campaign"], []).append({
+                "host": run["hosts"][0], "scope": run["round"] + " · revision " + str(revision["revision"]),
+                "status": status, "details": details, "note": revision["cutoff"],
+                "file": "campaigns/" + run["round"] + "/round.json", "sha256": run["plan_sha256"]})
     cases = [case_row(key, scope.get(key, "Historical"), history.get(key, []), labels)
              for key in sorted(scope.keys() | history.keys())]
     registered = [row for row in cases if row["category"] == "Registered"]

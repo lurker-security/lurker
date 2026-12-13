@@ -69,3 +69,31 @@ class PackageCommandTests(unittest.TestCase):
             self.assertEqual(repeat["revisions"], [1, 2])
             self.assertIsNone(repeat["hosts"]["debian"]["machine"])
             self.assertEqual(sum(len(entry["cases"]) for entry in repeat["hosts"].values()), 1905)
+
+    def test_campaign_error_replays_outside_ordinary_results(self):
+        from lurker_lab.common.ssh import RemoteError
+        from lurker_lab.suites.full_report import full_report
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            packages = root / "packages"
+            packages.mkdir()
+            config = root / "site.toml"
+            config.write_bytes((Path(__file__).resolve().parents[2] / "examples/site.toml").read_bytes())
+            with (patch("lurker_lab.suites.qa_planner.tools_identity", return_value=tool_identity()),
+                  patch("lurker_lab.suites.coordinator.SSH", side_effect=RemoteError("offline")),
+                  patch("lurker_lab.common.contact.poll", side_effect=TimeoutError("deadline")),
+                  patch("subprocess.Popen", side_effect=AssertionError("unexpected process")),
+                  redirect_stdout(StringIO())):
+                self.assertEqual(main(["campaign", "--config", str(config), "--packages", str(packages),
+                                       "--host", "debian", "--campaign", "io-error", "--disposable"]), 2)
+            output = root / "results"
+            archive, = (output / "campaigns").iterdir()
+            result = replay_snapshot(archive, 1)
+            self.assertEqual(result["counts"]["ERROR"], 5)
+            page = (output / "full-report/index.html").read_bytes()
+            self.assertEqual(page, full_report([output], private_logs=True))
+            ordinary, extra = page.split(b'<section id="supplements">')
+            self.assertNotIn(b"debian/C02/", ordinary)
+            self.assertIn(b"debian/C02/cryfs", extra)
+            self.assertIn(b"SSH_UNREACHABLE", extra)
