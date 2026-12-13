@@ -46,7 +46,6 @@ from .dragonfly_luks1_case import dragonfly_luks1_profile_case
 from .dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION, dragonfly_luks1_partition_case
 from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .linux_smoke import cli_smoke
-from lurker_lab.build.macos_release import build_macos
 from .macos_install import cycle_macos, install_macos
 from .macos_smoke import cli_smoke as macos_cli_smoke
 from .macos_desktop_smoke import desktop_smoke as macos_desktop_smoke
@@ -116,7 +115,6 @@ from .openbsd_smoke import cli_smoke as openbsd_cli_smoke
 from .pkg_install import cycle_pkg, install_pkg
 from .reboot_policy import OPERATION as GUEST_REBOOT_POLICY, guest_reboot_policy
 from .rpm_install import cycle_rpm, install_rpm
-from lurker_lab.build.release import build_unix
 from .workspace import script_tests, workspace_check, workspace_tests
 from .catalog import LINUX
 from .storage_smoke import installed_storage_smoke, linux_storage_smoke
@@ -212,6 +210,8 @@ def execute_case(case, context):
     inputs, identity, state = context["inputs"], context["identity"], context["state"]
     if operation not in supported_operations(identity.host_id):
         raise ValueError("native case adapter is not implemented for this host")
+    if "assignment" in context and operation in {*SOURCE, DRAGONFLY_GO_ABI, "release-build", "package-install"}:
+        raise ValueError("package QA cannot dispatch a source or package creation operation")
     if operation in SOURCE:
         return SOURCE[operation](case, inputs)
     if operation == GUEST_REBOOT_POLICY:
@@ -413,6 +413,8 @@ def execute_case(case, context):
     if operation == 'wayland-desktop':
         return run_wayland_desktop(case, inputs, identity, state, context['lock'])
     if operation == "release-build":
+        from lurker_lab.build.macos_release import build_macos
+        from lurker_lab.build.release import build_unix
         if identity.host_id == "macos":
             return build_macos(case, inputs, identity, Path(context["roots"]["cache_root"]) / "product-builds", state,
                                context["assets"], context["build_runtimes"])
