@@ -53,3 +53,15 @@ class PackageOnlyCatalog(unittest.TestCase):
         for identifier in ("B01", "B02", "B03", "B04", "R05", "Y03"):
             with self.assertRaisesRegex(ValueError, "unavailable QA"):
                 qa_catalog(reboot_hosts=set(), cases=[identifier])
+
+    def test_named_package_pilots_preserve_exercises_and_filter_build_steps(self):
+        for selection in (["smoke"], ["file", "storage"], ["policy"], ["frontend"], ["implemented"]):
+            with self.subTest(selection=selection):
+                catalog, rows = qa_catalog(hosts=["debian"], suites=selection, reboot_hosts=set())
+                self.assertEqual({row["host"] for row in rows}, {"debian"})
+                self.assertEqual(len({row["key"] for row in rows}), len(rows))
+                self.assertTrue({"B05", "B06", "E01", "S01"} <= {row["id"] for row in rows})
+                self.assertTrue(all(recipe["phase"] not in {"source", "build"}
+                                    for recipe in catalog["recipes"].values()))
+        with self.assertRaisesRegex(ValueError, "unavailable QA"):
+            qa_catalog(hosts=["debian"], suites=["file"], cases=["B04"], reboot_hosts=set())

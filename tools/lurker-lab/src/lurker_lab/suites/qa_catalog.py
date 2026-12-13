@@ -31,12 +31,34 @@ def qa_recipe(recipe):
     return recipe
 
 
-def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=()):
+def pilot_catalog(hosts, suites, reboot_hosts):
+    from .development_catalog import development_catalog
+    from .operations import supported_operations
+    from .reboot_policy import apply_reboot_assignments
+
+    if "all" in suites:
+        raise ValueError("select all cases or named suites")
+    registered = {name: supported_operations(name) for name in hosts}
+    rows, recipes = {}, {}
+    for suite in suites:
+        catalog, selection = development_catalog(sorted(hosts), "0" * 64, registered, suite=suite)
+        for row in selection:
+            if rows.setdefault(row["key"], row) != row:
+                raise ValueError("conflicting pilot recipes for " + row["key"])
+        recipes.update(catalog["recipes"])
+    return apply_reboot_assignments({"schema": 1, "kind": "qa", "recipes": recipes},
+                                    list(rows.values()), reboot_hosts)
+
+
+def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",)):
     """Resolve prerequisites from the complete inventory before narrowing a selection."""
-    catalog, rows = qualification_catalog(reboot_hosts=reboot_hosts)
     hosts = set(hosts)
     if not hosts or not hosts.issubset(HOST_IDS):
         raise ValueError("invalid QA host selection")
+    if tuple(suites) == ("all",):
+        catalog, rows = qualification_catalog(reboot_hosts=reboot_hosts)
+    else:
+        catalog, rows = pilot_catalog(hosts, suites, reboot_hosts)
     available = {}
     for row in rows:
         if row["host"] not in hosts or row["id"] in SOURCE_IDS:
