@@ -9,7 +9,7 @@ Record the exit, ordered event trace, case counts and digest of each output.
 | T01 | Parse the inventory example. Change every SSH alias and all four Mac tool paths. | Produce eleven host plans with the same case keys. Dispatch to the new aliases. Invoke the configured tool paths. |
 | T02 | Remove one host, repeat an alias, overlap two roots or give an unknown key. Test each separately. | Exit 64 before SSH. Report the invalid field. No host changes. |
 | T03 | Resolve two aliases to one native host identity. Then supply a Linux host with the wrong distribution. | Refuse work on the conflicting hosts before installation. Preserve the other hosts' evidence. |
-| T04 | Omit remote Git and Python on one host. Start with the declared shell and native package manager. | Bootstrap before clone. Verify the bundle and exact tree. Repeat setup with zero changes. |
+| T04-preflight | Check a prepared host without installer records. Then simulate missing Python and missing Git separately. | Verify the bundle and exact tree on the ready host. Stop before checkout if a tool is absent. Identify the missing tool. Never install it. Continue the other hosts. |
 | T05 | Disconnect after the host accepts a launch token but before the coordinator reads the reply. | Reconnect to the same worker. Count one launch, one build and one terminal receipt per case key. |
 | T06 | Withhold one host at the collection deadline. Give the other ten one passing case each. | Show all eleven rows. Count 10 PASS and 1 MISSING. Return INCOMPLETE and exit 2. |
 | T07 | Deliver the eleventh passing receipt later. Repeat the same transfer twice. | The new snapshot has 11 PASS and exit 0. Preserve the first snapshot. Count the new case once. |
@@ -44,19 +44,19 @@ Use a recorded command trace and a distinct ID for each run. The first run build
 | Run an ordinary vault case and an applicable fault and recovery case with one saved candidate. | Both cases use the original installation. Each verifies the committed data on its own fixture. Recovery or retirement applies to the affected fixture. There are no Lurker build commands. |
 | Provide enough space for the installation and fixtures but less than the release-build estimate. | The product cases can run. A shortage on a path actually used stops its dependent work and reports required and available bytes. |
 | Remove the saved package file, alter its bytes, change an installed helper, or select the wrong target. | Test each condition separately. The affected host reports the cause and starts no product case or fallback build. A valid second host can continue. A malformed manifest is invalid input before dispatch. |
-| Plan with an older coordinator Apply receipt for the same remote results directory. | The worker records a setup block before it runs an installed case. Use the site configuration with the current receipt and repeat the selection with the original package digest. The new report verifies the current receipt. Neither selection starts a Lurker build. |
+| Select a saved candidate on an independently prepared host. Repeat with an unrelated package change and with a missing driver. | Reuse the same package with zero builds. The unrelated change has no effect. The missing driver blocks only the cases that need it. |
 | Interrupt collection after a product case finishes. Replay the closed report offline. | Collection recovers the original receipt. Offline replay identifies the candidate and reproduces the report bytes. The later report counts only its own planned cases. |
 
 ## Existing automated checks
 
-Find the modules in [suite tests](../../tools/lurker-lab/tests/suites/) and [setup tests](../../tools/lurker-lab/tests/environment/). Use the full observations above for acceptance.
+Find the modules in [suite tests](../../tools/lurker-lab/tests/suites/). Use the full observations above for acceptance. Only `T04-preflight` and `prepared-host` apply to the new readiness checks. The historical controls `T04` and `stale-setup` cannot supply their results.
 
 | IDs | Existing checks | Acceptance work open |
 | --- | --- | --- |
 | T01 | `test_console_collection.py` compares case keys from the default and alternate site files. The console collects through all eleven changed aliases. The tool probe invokes four local fixtures at the configured Mac paths. | — |
 | T02 | `test_coordinator.py` checks the four invalid inputs through the console. Each exits 64 with the invalid field and leaves no output directory. | — |
 | T03 | `test_console_collection.py` probes a duplicate native identity on two aliases and the wrong distribution on a third. These hosts get no launch. The console collects eight passing receipts from the other hosts. | — |
-| T04 | `test_bootstrap.py`, `test_source.py` and `test_bootstrap_jobs.py` cover bootstrap and bundle validation. The stock FreeBSD sequence started without Git or Python. Apply `20261207T032003Z-8e00aa39` recorded the verified checkout. Repeat Apply `20261207T032911Z-f1c39b93` recorded the same commit and tree with zero changes. | — |
+| T04-preflight | `test_coordinator.py` checks missing Python. `test_preflight.py` and `test_worker.py` check tools and checkout without an installer record. | Verify the full SSH sequence, including missing Git, on the assigned hosts. |
 | T05 | `test_console_collection.py` drops the accepted launch reply for one worker. The second collection reuses the request. The round has one launch, one fixture command and one terminal receipt per planned key. `test_coordinator.py` verifies that parallel collection packs one input archive and that recovery preserves the original host request after interrupted archive preparation. | — |
 | T06–T07 | `test_console_collection.py` uses the console planner and collector with one case per host and a local SSH substitute. It verifies the deadline exit, late transfer, duplicate receipt count, first report bytes, and offline replay on eleven hosts. `test_publication.py` checks the same report rules directly. | — |
 | T08–T10 | `test_console_collection.py` sends each damaged input through collection. Separate rounds distinguish a partial pass claim from a valid first failure. In the failure round, one host reports a missing driver and nine pass. | — |

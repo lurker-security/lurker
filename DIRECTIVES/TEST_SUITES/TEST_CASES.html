@@ -4469,12 +4469,12 @@ body:has(dialog[open]) { overflow:hidden; }
 </tbody></table>
 </section>
 <section id="controls"><h2>Test infrastructure</h2>
-<p class="intro">T01–T19 check setup, dispatch, collection and reporting with controlled inputs. Their results describe the test tools. See the <a href="CONTROL_TESTS.md">control specifications</a>.</p>
+<p class="intro">T01–T19 check readiness, dispatch, collection and reporting with controlled inputs. Use T04-preflight for the current readiness test. See the <a href="CONTROL_TESTS.md">control specifications</a>.</p>
 <table><thead><tr><th scope="col">ID</th><th scope="col">Input or event</th><th scope="col">Expected observation</th></tr></thead><tbody>
 <tr><td>T01</td><td>Parse the inventory example. Change every SSH alias and all four Mac tool paths.</td><td>Produce eleven host plans with the same case keys. Dispatch to the new aliases. Invoke the configured tool paths.</td></tr>
 <tr><td>T02</td><td>Remove one host, repeat an alias, overlap two roots or give an unknown key. Test each separately.</td><td>Exit 64 before SSH. Report the invalid field. No host changes.</td></tr>
 <tr><td>T03</td><td>Resolve two aliases to one native host identity. Then supply a Linux host with the wrong distribution.</td><td>Refuse work on the conflicting hosts before installation. Preserve the other hosts&#x27; evidence.</td></tr>
-<tr><td>T04</td><td>Omit remote Git and Python on one host. Start with the declared shell and native package manager.</td><td>Bootstrap before clone. Verify the bundle and exact tree. Repeat setup with zero changes.</td></tr>
+<tr><td>T04-preflight</td><td>Check a prepared host without installer records. Then simulate missing Python and missing Git separately.</td><td>Verify the bundle and exact tree on the ready host. Stop before checkout if a tool is absent. Identify the missing tool. Never install it. Continue the other hosts.</td></tr>
 <tr><td>T05</td><td>Disconnect after the host accepts a launch token but before the coordinator reads the reply.</td><td>Reconnect to the same worker. Count one launch, one build and one terminal receipt per case key.</td></tr>
 <tr><td>T06</td><td>Withhold one host at the collection deadline. Give the other ten one passing case each.</td><td>Show all eleven rows. Count 10 PASS and 1 MISSING. Return INCOMPLETE and exit 2.</td></tr>
 <tr><td>T07</td><td>Deliver the eleventh passing receipt later. Repeat the same transfer twice.</td><td>The new snapshot has 11 PASS and exit 0. Preserve the first snapshot. Count the new case once.</td></tr>
@@ -4497,7 +4497,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <tr><td>Run an ordinary vault case and an applicable fault and recovery case with one saved candidate.</td><td>Both cases use the original installation. Each verifies the committed data on its own fixture. Recovery or retirement applies to the affected fixture. There are no Lurker build commands.</td></tr>
 <tr><td>Provide enough space for the installation and fixtures but less than the release-build estimate.</td><td>The product cases can run. A shortage on a path actually used stops its dependent work and reports required and available bytes.</td></tr>
 <tr><td>Remove the saved package file, alter its bytes, change an installed helper, or select the wrong target.</td><td>Test each condition separately. The affected host reports the cause and starts no product case or fallback build. A valid second host can continue. A malformed manifest is invalid input before dispatch.</td></tr>
-<tr><td>Plan with an older coordinator Apply receipt for the same remote results directory.</td><td>The worker records a setup block before it runs an installed case. Use the site configuration with the current receipt and repeat the selection with the original package digest. The new report verifies the current receipt. Neither selection starts a Lurker build.</td></tr>
+<tr><td>Select a saved candidate on an independently prepared host. Repeat with an unrelated package change and with a missing driver.</td><td>Reuse the same package with zero builds. The unrelated change has no effect. The missing driver blocks only the cases that need it.</td></tr>
 <tr><td>Interrupt collection after a product case finishes. Replay the closed report offline.</td><td>Collection recovers the original receipt. Offline replay identifies the candidate and reproduces the report bytes. The later report counts only its own planned cases.</td></tr>
 </tbody></table></div></details>
 </section>
@@ -4507,7 +4507,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <tr><td>Workspace</td><td>B01–B03 include the Rust workspace and Python script checks. The <a href="WORKSPACE.md">targeted verification list</a> adds opt-in native keyslot, credential, userspace, and Mac CLI and helper checks.</td></tr>
 <tr><td>Native guardian</td><td>The <a href="GUARDIAN.md">guardian controls</a> check protocol bytes and supervised lifecycle behavior.</td></tr>
 <tr><td>Existing test programs</td><td>The <a href="HARNESS_MAP.md">script map</a> connects standalone filesystem, credential, desktop, backend, package and recovery programs to their procedures.</td></tr>
-<tr><td>Lab tooling</td><td>The <a href="../../tools/lurker-lab/tests/suites/">suite tests</a> and <a href="../../tools/lurker-lab/tests/environment/">setup tests</a> exercise the coordinator and setup tools.</td></tr>
+<tr><td>Lab tooling</td><td>The <a href="../../tools/lurker-lab/tests/suites/">suite tests</a> check preflight, execution, collection and reporting.</td></tr>
 </tbody></table>
 </section>
 </main>
