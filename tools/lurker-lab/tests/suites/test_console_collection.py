@@ -49,13 +49,18 @@ class ConsoleCollectionControls(unittest.TestCase):
 
     @contextmanager
     def console_round(self, started, now, withhold, run_host, catalog, *, configure_site=None, drop_launch_reply=None,
-                      qualification=False):
+                      qualification=False, package=False):
         planner = fixtures.FrozenPilotPlannerTests()
         planner.setUp()
         self.addCleanup(planner.doCleanups)
         site = planner.site if configure_site is None else configure_site(planner.site)
         site.output_root.mkdir(mode=0o700)
         round_id = 'eleven-host-console-control'
+        if package:
+            from lurker_lab.common.packages import SUFFIX
+            round_id = started.strftime("round-%Y%m%dT%H%M%SZ-") + "a" * 32
+            for name in HOST_IDS:
+                atomic_bytes(planner.source.parent / "packages" / name / ("fixture" + SUFFIX[name]), name.encode())
         root = site.output_root / ('rounds' if qualification else 'pilots') / round_id
         identities = {}
         for host in site.hosts:
@@ -81,7 +86,7 @@ class ConsoleCollectionControls(unittest.TestCase):
             prepared.update(verify_archive(actual))
             return actual
 
-        def job(transport, _python, _tools, _hash, action, job_root, *arguments):
+        def job(transport, _python, _tools, _hash, action, job_root, *arguments, timeout=None):
             identity = identities[transport.host.id]
             with lock:
                 current = terminal.get(identity.host_id)
@@ -95,6 +100,9 @@ class ConsoleCollectionControls(unittest.TestCase):
                 with lock:
                     terminal[identity.host_id] = current
                 if identity.host_id == drop_launch_reply:
+                    if package:
+                        from lurker_lab.common.ssh import RemoteError
+                        raise RemoteError('controlled SSH interruption after launch acceptance')
                     raise RuntimeError('controlled SSH interruption after launch acceptance')
             if current is None:
                 return {'status': 'absent'}
@@ -155,7 +163,18 @@ class ConsoleCollectionControls(unittest.TestCase):
                     run=copy, PIPE=subprocess.PIPE, DEVNULL=subprocess.DEVNULL,
                     SubprocessError=subprocess.SubprocessError, TimeoutExpired=subprocess.TimeoutExpired),
             }
-            if qualification:
+            if package:
+                patchers.update({
+                    'lurker_lab.suites.qa_planner.tools_identity': fixtures.tool_identity,
+                    'lurker_lab.suites.qa_planner.utc_now': lambda: started,
+                    'lurker_lab.suites.qa_planner.secrets': SimpleNamespace(token_hex=lambda _: 'a' * 32),
+                    'lurker_lab.suites.qa_planner.qa_catalog': catalog,
+                    'lurker_lab.suites.package_transfer.transfer_file': transfer,
+                    'lurker_lab.suites.coordinator.contacts': lambda *_: (sorted(identities),
+                        lambda name, **kwargs: (identities[name], None)),
+                    'lurker_lab.suites.coordinator.time': SimpleNamespace(monotonic=__import__("time").monotonic, sleep=lambda _: None),
+                })
+            elif qualification:
                 patchers.update({'lurker_lab.suites.planner.qualification_catalog': catalog,
                                  'lurker_lab.suites.cli.prepare_qa': prepare})
             else:
@@ -378,6 +397,105 @@ class ConsoleCollectionControls(unittest.TestCase):
             published = control.root / 'reports/2'
             results = read_json(published / 'results.json')
             self.assertEqual(results['counts'], {'PASS': 11, 'FAIL': 0, 'BLOCKED': 0, 'INVALID': 0, 'MISSING': 0, 'planned': 11})
+            by_host = Counter({host: 1 for host in control.identities})
+            self.assertEqual(control.launches, by_host)
+            self.assertEqual(released, by_host)
+            self.assertEqual(trace, Counter({(host, tuple(command)): 1 for host in control.identities}))
+            before = {path: path.read_bytes() for path in published.rglob('*') if path.is_file()}
+            with patch.object(subprocess, 'Popen', side_effect=AssertionError('replay launched a process')):
+                self.assertEqual(main(['report', '--round', control.root.name, '--output-root', str(control.root.parent)]), 0)
+            self.assertEqual({path: path.read_bytes() for path in published.rglob('*') if path.is_file()}, before)
+            for call in network:
+                call.assert_not_called()
+
+    def test_package_workers_recover_lost_launch_reply_in_the_same_command(self):
+        program = [sys.executable, '-I', '-S', '-B', '-c', 'print("fixture ready")']
+        identifier = 'fixture-output'
+        expected = {'exit': 0, 'output': 'fixture ready\n'}
+        started = datetime.now(timezone.utc)
+        trace, released = Counter(), Counter()
+        guard = Lock()
+        popen = subprocess.Popen
+
+        from lurker_lab.suites.qa_catalog import qa_catalog
+        base, rows = qa_catalog(reboot_hosts=set(), cases=["B05"])
+        recipes, selected = {}, []
+        for row in rows:
+            if row['id'] != 'B05':
+                continue
+            recipe = base['recipes'][row['recipe_sha256']] | {
+                'assertions': [{'id': identifier, 'comparison': 'exact', 'expected': expected}]}
+            digest = hashlib.sha256(json_bytes(recipe)).hexdigest()
+            recipes[digest] = recipe
+            selected.append(row | {'recipe_sha256': digest, 'assertions': [identifier]})
+
+        def catalog(**kwargs):
+            return base | {'recipes': recipes}, selected
+
+        def run_host(_frozen, _host, _identity, job, request):
+            path, digest = request
+            self.assertEqual(sha256_file(path), digest)
+            result = worker.execute(read_json(path), private_directory(job))
+            self.assertFalse(result['lock_retained'])
+            return {'status': 'terminal', 'result': result}
+
+        def run_case(case, context):
+            inputs = context['inputs']
+            case.command(identifier, program, inputs.source, inputs.environment,
+                         observe=lambda result: {'exit': result['exit'], 'output': Path(result['log']).read_text()})
+
+        with self.console_round(started, lambda: started + timedelta(hours=1), lambda _host: False,
+                                run_host, catalog, drop_launch_reply='debian', qualification=True, package=True) as control, ExitStack() as context:
+            def observe(_host, _profile, identity, _roots, *_args):
+                tools = {'python': sys.executable}
+                return {'ready': True, 'issues': [], 'capabilities': [{'id': k, 'status': 'ready'} for k in _args[-2]], 'tools': [], 'selected': tools,
+                        'environment': {'HOME': identity.home, 'PATH': '/usr/bin:/bin'},
+                        'tool_ready': dict.fromkeys(_args[-3], True)}
+
+            def release(host):
+                with guard:
+                    released[host] += 1
+
+            def host_lock(_transport, identity, token, _round):
+                return SimpleNamespace(acquire=lambda: {'token': token}, release=lambda: release(identity.host_id))
+
+            command = program if platform.system() != 'OpenBSD' else [*program[:5], OPENBSD_COMMAND_START, *program]
+            home_to_host = {identity.home: host for host, identity in control.identities.items()}
+
+            def local_process(argv, *args, **kwargs):
+                if argv == command:
+                    env = kwargs['env']
+                    host = home_to_host[env['HOME']]
+                    self.assertEqual(set(env), {'HOME', 'PATH', 'TMPDIR', 'LC_ALL', 'LANG', 'TZ', 'TERM'})
+                    self.assertEqual(kwargs['stdin'], subprocess.DEVNULL)
+                    with guard:
+                        trace[(host, tuple(argv))] += 1
+                else:
+                    self.assertIn(argv[0], {'/bin/ps'}, argv)
+                return popen(argv, *args, **kwargs)
+
+            context.enter_context(patch.dict(os.environ, {'PATH': '/usr/bin:/bin', 'HOME': str(control.root.parents[2]),
+                                                          'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null',
+                                                          'GIT_ALLOW_PROTOCOL': 'file'}, clear=True))
+            network = [context.enter_context(patch.object(socket.socket, name, side_effect=AssertionError('unexpected network call')))
+                       for name in ('connect', 'connect_ex', 'sendto')]
+            native = {'native_identity': lambda host: control.identities[host.id], 'HostLock': host_lock,
+                      'tools_identity': fixtures.tool_identity, 'qa_catalog': catalog, 'observe_inputs': observe,
+                      'checkout_source': unittest.mock.Mock(side_effect=AssertionError('QA checkout')), 'install_assignment': run_case,
+                      'case_capacity': lambda *_args: {'ready': True, 'admission_enforced': True}}
+            for name, value in native.items():
+                context.enter_context(patch.object(worker, name, value))
+            context.enter_context(patch.object(subprocess, 'Popen', local_process))
+            status = main(control.command)
+            states = {host: read_json(control.root / 'launch' / host / 'state.json') for host in control.identities}
+            self.assertEqual(status, 0, states)
+            published = control.root / 'reports/1'
+            results = read_json(published / 'results.json')
+            self.assertEqual(results['counts']['PASS'], 11)
+            self.assertEqual(results['counts']['planned'], 11)
+            self.assertEqual(len({case["key"] for case in results["cases"]}), 11)
+            self.assertEqual(read_json(control.root / 'launch/debian/observation.json')['attempts'], 2)
+            native['checkout_source'].assert_not_called()
             by_host = Counter({host: 1 for host in control.identities})
             self.assertEqual(control.launches, by_host)
             self.assertEqual(released, by_host)
