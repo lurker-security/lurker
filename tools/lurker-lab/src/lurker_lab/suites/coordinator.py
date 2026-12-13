@@ -15,6 +15,7 @@ import time
 from threading import Lock
 import uuid
 
+from lurker_lab.common.contact import contacts
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.jobs import remote_job
 from lurker_lab.common.polling import poll
@@ -387,23 +388,43 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None, 
 
 def _collect_round(root, site, *, wait):
     frozen = verify_archive(root)
-    identities, errors = inspect_hosts(site.selected())
     inputs = {}
     publication_lock = Lock()
+    plan = frozen["plan"]
+    package_round = plan["schema"] == 3
 
     def one(host):
-        if host.id in errors:
-            previous = Path(root) / "collection" / (host.id + ".json")
-            return read_json(previous) if previous.exists() else {"host": host.id, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
+        previous = Path(root) / "collection" / (host.id + ".json")
+        missing = {"host": host.id, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
+        if package_round:
+            try:
+                identity, problem = contact(host.id, wait=wait)
+            except (RemoteError, TimeoutError):
+                return read_json(previous) if previous.exists() else missing
+            if problem:
+                if previous.exists():
+                    return read_json(previous)
+                detail = " ".join(problem.replace(host.ssh, "[host]").split())
+                return dict(missing, transfer="blocked", reason=detail[:512] or "Host identity check failed")
+        elif host.id in errors:
+            return read_json(previous) if previous.exists() else missing
+        else:
+            identity = identities[host.id]
         original = round_host(frozen, host.id)
         # Use the current transport, but keep the original paths and worker inputs.
         target = replace(original, ssh=host.ssh, reboot_guest=original.reboot_guest and host.reboot_guest)
-        state = observe_host(root, frozen, target, identities[host.id], wait=wait)
-        options = {"wait": wait} if frozen["plan"]["schema"] == 3 else {}
-        return collect_host(root, frozen, target, identities[host.id], state, publication_lock=publication_lock, **options)
+        state = observe_host(root, frozen, target, identity, wait=wait)
+        options = {"wait": wait} if package_round else {}
+        return collect_host(root, frozen, target, identity, state, publication_lock=publication_lock, **options)
 
     with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
-        jobs = {pool.submit(one, site.hosts[name]): name for name in frozen["plan"]["hosts"]}
+        order = plan["hosts"]
+        if package_round:
+            targets = {name: site.hosts[name] for name in order}
+            order, contact = contacts(pool, targets, plan["deadline"], SSH)
+        else:
+            identities, errors = inspect_hosts(site.selected())
+        jobs = {pool.submit(one, site.hosts[name]): name for name in order}
         for job in as_completed(jobs):
             host = jobs[job]
             inputs[host] = job.result()
