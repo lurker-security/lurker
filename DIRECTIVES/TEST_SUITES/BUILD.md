@@ -25,25 +25,18 @@ For a normal vault case, create a vault, mount it, write data, close it, reopen 
 
 ## Candidate reuse across runs
 
-Use a portable package directory. For example, put the Debian package under
-`debian/` and the Mac DMG under `macos/`. One target directory identifies
-one operator-selected file. Do not pick the newest file or guess between files.
+Use the [portable package directory](../ENVIRONMENT_SETUP/packaging/package-interface.md)
+for all new runs. It defines the eleven target paths, optional manifest, file
+selection, validation and failure rules. Keep the [old archive format](EVIDENCE.md#evidence-for-a-saved-candidate)
+for historical runs.
 
-1. Build writes `manifest.json` with one entry per published target. Include
-   the relative file path, target ID, OS, distribution if applicable, architecture,
-   version, byte length, SHA-256 and source revision when known. Keep build logs
-   and the build report separate. Moving the directory must preserve its use.
-2. Accept either the manifest and its package files or independently supplied
-   native files assigned to targets. Inspect each package and check its native
-   format, contents and target. Compare all supplied identities and digests.
-   Without a manifest, calculate the digest of the selected file and record
-   the product revision as unknown if unavailable. A calculated digest identifies
-   bytes. It does not authenticate the producer. Apply the native trust checks
-   in both modes. Freeze the selected bytes and digest before dispatch. Verify
-   them again on the worker. Derive the installed file inventory from the package
-   and verify it against the fixed package rules. Never derive test expectations
-   from the program under test. Require no build archive or prior installation.
-3. Under the host lock, verify an existing installation against the recorded package manifest. Include the CLI, helper, private backends and any other files required by the package profile. Apply the native ownership, permissions and signature checks that protect execution. If installation is needed, use the verified package and the existing native install and restore procedure. Preserve a matching pre-existing installation. Restore any package state changed by the run after the cases release their resources.
+1. Freeze the assigned file and SHA-256 for each available target. Admit
+   independently supplied files with no build archive or prior installation.
+2. Verify the transferred bytes and native package before changing the host.
+   Derive the installed file inventory from the package and verify it against
+   the fixed package rules. Never derive test expectations from the program
+   under test.
+3. Under the host lock, verify an existing installation against the verified package file inventory. Include the CLI, helper, private backends and any other files required by the package profile. Apply the native ownership, permissions and signature checks that protect execution. If installation is needed, use the verified package and the existing native install and restore procedure. Preserve a matching pre-existing installation. Restore any package state changed by the run after the cases release their resources.
 4. Verify the target OS, distribution where applicable, architecture and
    native runtime requirements, including Arch metadata and dependencies.
    Record the current kernel release and the producer's release when known.

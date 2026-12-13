@@ -19,7 +19,7 @@ See the [stock setup results](ACCEPTANCE.md) for verified image and setup receip
 Use the native guides below for the separate Build operation. The dedicated
 `lurker-build` command is pending implementation. For each requested target,
 a script checks build tools and packaging inputs, resolves the selected source,
-builds once and verifies the package. Publish the [portable package files](../TEST_SUITES/BUILD.md#candidate-reuse-across-runs),
+builds once and verifies the package. Publish the [portable package files](packaging/package-interface.md),
 build log, manifest and result for each target. Report a build failure here.
 Never start Setup, install the resulting product or invoke QA as part of Build.
 
