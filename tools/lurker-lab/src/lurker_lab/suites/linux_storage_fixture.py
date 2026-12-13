@@ -96,6 +96,16 @@ def storage_fixture_source(claim):
     finally:os.close(descriptor)
 
 
+def storage_fixture_reboot_filesystems(claim):
+    import os
+    from pathlib import Path
+
+    # The append mount covers its leaf. Read the persistent filesystem from its parent.
+    return {'source': os.statvfs(claim['image']).f_fsid,
+            'source_parent': os.statvfs(claim['source_parent']).f_fsid,
+            'mount_underlay': os.statvfs(Path(claim['mountpoint']).parent).f_fsid}
+
+
 def storage_fixture_reboot(action, claim, state, boot):
     import os
     from pathlib import Path
@@ -108,18 +118,34 @@ def storage_fixture_reboot(action, claim, state, boot):
             raise ValueError('the reboot requires a new request on the current mounted boot')
         storage_fixture_directories(claim, mounted=True)
         storage_fixture_source(claim)
+        filesystems = storage_fixture_reboot_filesystems(claim)
+        if not all(filesystems.values()):
+            raise ValueError('installed storage could not verify its original fixture filesystems')
         state['reboot_from'] = boot
-        return
+        state['reboot_filesystems'] = filesystems
+        return claim
 
     previous = root_path('/var/db/lurker-lab/active/reboot-handoff/from').read_text().strip()
     if state.get('reboot_from') != previous or chain['boot'] != previous or previous == boot:
         raise ValueError('the confirmed reboot differs from the original open append phase')
+    filesystems = state.get('reboot_filesystems')
+    if filesystems is not None:
+        if storage_fixture_reboot_filesystems(claim) != filesystems:
+            raise ValueError('installed storage reboot changed its original fixture filesystems')
+        claim = claim | {
+            'source': claim['source'] | {'device': os.lstat(claim['image']).st_dev},
+            'source_parent_identity': claim['source_parent_identity'] | {'device': os.lstat(claim['source_parent']).st_dev},
+            'mountpoint_identity': claim['mountpoint_identity'] | {'device': os.lstat(claim['mountpoint']).st_dev},
+        }
     storage_fixture_directories(claim)
     storage_fixture_source(claim)
+    if filesystems is not None and storage_fixture_reboot_filesystems(claim) != filesystems:
+        raise ValueError('installed storage reboot changed its original fixture filesystems during observation')
     if os.path.lexists(Path('/dev/mapper') / chain['mapper']['name']):
         raise ValueError('the original encrypted mapper remains after reboot')
     released = encrypted_control_unreferenced(claim)
     state.update(status='closed', next_phase=2, current_chain=None, release=released, reboot_after=boot, boot=boot)
+    return claim
 
 
 def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False, native_filesystem=None,
@@ -234,7 +260,9 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
             storage_fixture_directories(claim);storage_fixture_source(claim)
             state['release']=encrypted_control_unreferenced(claim)
         elif action in reboot_actions:
-            storage_fixture_reboot(action, claim, state, boot)
+            claim = storage_fixture_reboot(action, claim, state, boot)
+            if action == 'observe-reboot':
+                save_record(journal/'claim.json',claim)
         elif action.startswith('observe-open-'):
             phases=('write','append','verify');index=state['next_phase']
             if state['status']!='closed' or not 0<=index<3 or action!='observe-open-'+phases[index]:
@@ -313,7 +341,8 @@ def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=Fals
     source+='\nSTORAGE_FIXTURE_BASE='+repr(STORAGE_FIXTURE_BASE)+'\n'
     functions = [root_directory, save_record, encrypted_control_unreferenced, storage_fixture_directories,
                  protect_configured_close_directory,
-                 linux_create_cipher, storage_fixture_source, storage_fixture_reboot, storage_fixture_operation]
+                 linux_create_cipher, storage_fixture_source, storage_fixture_reboot_filesystems,
+                 storage_fixture_reboot, storage_fixture_operation]
     if allow_metadata and luks_format == 'tcrypt':
         functions.append(linux_veracrypt_create_cipher)
     elif allow_metadata:

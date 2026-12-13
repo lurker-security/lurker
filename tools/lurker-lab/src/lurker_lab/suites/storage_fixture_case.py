@@ -33,6 +33,13 @@ class StorageFixture:
     def validate_response(self, action, value):
         pass
 
+    def validate_claim_binding(self, action, claim, state):
+        immutable = {key: item for key, item in self.claim.items() if key not in {'source', 'profile'}}
+        if any(claim.get(key) != item for key, item in immutable.items()):
+            raise ValueError('original fixture claim changed')
+        if self.claim['source'] is not None and any(claim.get(key) != self.claim[key] for key in ('source', 'profile')):
+            raise ValueError('original fixture source binding changed')
+
     def call(self,action,*,cleanup=False):
         self.case.guard()
         actions={'prepare','inspect','bind-source','verify-closed','observe-open-write','observe-close-write','observe-open-append',
@@ -73,10 +80,7 @@ class StorageFixture:
                              else 'retired' if action=='retire' else state['status'])
             if state['status']!=expected_status:raise ValueError('fixture observation differs from its requested transition')
             if self.claim is not None:
-                immutable={key:item for key,item in self.claim.items() if key not in {'source','profile'}}
-                if any(claim.get(key)!=item for key,item in immutable.items()):raise ValueError('original fixture claim changed')
-                if self.claim['source'] is not None and any(claim.get(key)!=self.claim[key] for key in ('source','profile')):
-                    raise ValueError('original fixture source binding changed')
+                self.validate_claim_binding(action, claim, state)
             self.validate_response(action,value)
         except (OSError,ValueError,TypeError,KeyError,RecursionError):
             raise StorageFixtureFailure(result) from None
@@ -162,6 +166,18 @@ class LinuxStorageFixture(StorageFixture):
         if self.metadata_profile is not None:
             return {'metadata_profile': self.metadata_profile}
         return {} if self.filesystem_route is None else {'filesystem':self.filesystem_route}
+
+    def validate_claim_binding(self, action, claim, state):
+        if action == 'observe-reboot' and self.allow_reboot and self.state.get('reboot_filesystems') is not None:
+            devices = ('source', 'source_parent_identity', 'mountpoint_identity')
+            if (state.get('reboot_filesystems') != self.state['reboot_filesystems']
+                    or state.get('reboot_from') != self.state.get('reboot_from')
+                    or state.get('reboot_after') != self.identity.boot
+                    or state['reboot_after'] == state['reboot_from']
+                    or any(type(claim[key].get('device')) is not int or claim[key]['device'] <= 0 for key in devices)):
+                raise ValueError('installed Linux storage changed its original reboot or filesystem evidence')
+            claim = claim | {key: claim[key] | {'device': self.claim[key]['device']} for key in devices}
+        super().validate_claim_binding(action, claim, state)
 
     def validate_response(self, action, value):
         if (value['claim'].get('filesystem') != self.filesystem_route

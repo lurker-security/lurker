@@ -10,6 +10,7 @@ from unittest.mock import Mock,patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
 from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.linux_reboot_recipe import linux_reboot_recipe
 from lurker_lab.suites.sqlite_recipe import sqlite_profile_recipe
 
 
@@ -71,6 +72,30 @@ class StorageFixtureCaseControls(unittest.TestCase):
         self.claim['source']={'inode':73};self.fixture.call('inspect')
         self.assertTrue(self.fixture.uncertain)
         with self.assertRaises(ValueError):self.fixture.call('retire')
+
+    def test_confirmed_linux_reboot_accepts_only_device_numbers_on_the_original_filesystems(self):
+        recipe = linux_reboot_recipe('debian', backend='luks1')
+        self.case.recipe = recipe
+        self.case.planned = {'key': recipe['key']}
+        self.identity.boot = 'next'
+        fixture = LinuxStorageFixture(self.case, SimpleNamespace(), self.identity, {}, self.owner, after_reboot=True)
+        root = fixture.base + '/' + fixture.transaction
+        self.claim.update(transaction=fixture.transaction, image=root+'/source/image', source_parent=root+'/source',
+                          mountpoint=root+'/mnt', reboot=True, luks_format='luks1', profile={'uuid': 'original'})
+        binding = {'source': {'inode': 42, 'device': 10}, 'source_parent_identity': {'inode': 43, 'device': 10},
+                   'mountpoint_identity': {'inode': 44, 'device': 10}}
+        self.claim.update(binding)
+        filesystems = {'source': 123, 'source_parent': 123, 'mount_underlay': 123}
+        self.state.update(status='open', next_phase=1, reboot_from='original', reboot_filesystems=filesystems)
+        fixture.sequence = 1
+        fixture.call('inspect')
+        self.state.update(status='closed', next_phase=2, reboot_after='next')
+        self.claim.update({key: record | {'device': 11} for key, record in binding.items()})
+        result = fixture.call('observe-reboot')
+        self.assertEqual(result['claim']['source'], {'inode': 42, 'device': 11})
+        self.claim['source'] = {'inode': 43, 'device': 11}
+        with self.assertRaises(StorageFixtureFailure):
+            fixture.call('verify-closed')
 
     def test_cleanup_is_restricted_to_observation_and_retirement_without_any_create(self):
         self.fixture.call('prepare');self.case.status='FAIL'
