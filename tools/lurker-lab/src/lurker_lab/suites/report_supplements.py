@@ -41,7 +41,9 @@ def read_supplements(output_roots, labels):
                 if parts[1] != "coordinator":
                     raise ValueError("unexpected control host")
                 source = observation(Path(output), parts[0], Path(name).stem, source)
-            elif parts[0] in CONTROLS:
+            elif "format" in source:
+                raise ValueError("unsupported supplemental evidence format")
+            else:
                 source["report_scope"] = "Historical observation · " + text(source.get("report_scope", Path(name).stem))
             details = []
             for step in source.get("cases", source.get("steps", [])):

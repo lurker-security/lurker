@@ -22,6 +22,11 @@ class StandaloneResultsTests(unittest.TestCase):
         self.assertEqual((first["status"], second["status"]), ("FAIL", "PASS"))
         self.assertEqual(second["details"], [{"name": "profile", "status": "PASS"}])
         self.assertNotIn("omit", str(first))
+        self.assertEqual(first["scope"], "Historical observation · first attempt")
+        self.assertEqual(second["scope"], "Historical observation · second")
+        atomic_json(path / "third.json", {"format": "unknown", "status": "PASS"})
+        with self.assertRaisesRegex(ValueError, "unsupported supplemental"):
+            read_supplements([self.root], self.labels)
 
     def test_coordinator_observations_require_exact_tests_and_verified_traces(self):
         from lurker_lab.common.records import sha256_file

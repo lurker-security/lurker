@@ -28,19 +28,19 @@ Use one copy of each identical input. Reject conflicting copies, unknown round I
 
 ### Separate campaigns and controls
 
-Keep each observation under `OUTPUT_ROOT/supplemental/CHECK/HOST/RUN.json`. Use a check ID from [report-labels.json](report-labels.json), a host ID or `coordinator`, and a different file name for each attempt. Supply the script result when it has a supported status. For a separate observation, use a record like this example for `supplemental/full-storage/debian/attempt-01.json`.
+Use the [campaign commands](CAMPAIGNS.md) and the coordinator control runner.
+The scripts must save the evidence and generate the report. Do not create status files by hand.
 
-```json
-{
-  "status": "BLOCKED",
-  "report_scope": "Installed package, gocryptfs, full backing store",
-  "report_note": "The test fixture had less than the required free space."
-}
-```
+For a package campaign, keep each plan and its immutable report revisions in
+`OUTPUT_ROOT/campaigns/<round-id>/`. Show these results separately from the ordinary cases.
+For a standalone control, the runner writes `OUTPUT_ROOT/supplemental/CHECK/HOST/RUN.json`.
+Use a check ID from [report-labels.json](report-labels.json) and a unique run ID.
+Verify the referenced evidence before the report uses the result.
 
-Use the same six statuses for new observations. For each unsuccessful outcome, include the reason.
-Keep original labels on historical observations. Keep the optional `cases` or `steps` list, source name and SHA-256 digest.
-Exclude secrets and raw logs from display fields. A separate observation cannot supply or replace a native case result.
+Show old status files without a verified evidence format as historical observations only.
+Keep their original labels, steps, source names and SHA-256 digests.
+Reject unknown evidence formats. Exclude secrets and raw logs from display fields.
+A separate observation cannot supply or replace a native case result.
 
 ## Classify each planned key
 
