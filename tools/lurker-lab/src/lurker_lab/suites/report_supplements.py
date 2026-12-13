@@ -6,6 +6,7 @@ from pathlib import Path
 
 from lurker_lab.common.inventory import HOST_IDS
 from .bundles import load_json, regular_bytes, tree_files
+from .control_evidence import CONTROLS, observation
 from .schema import STATUSES, text
 
 
@@ -36,6 +37,12 @@ def read_supplements(output_roots, labels):
             source = load_json(raw)
             if not isinstance(source, dict):
                 raise ValueError(f"expected a standalone result object in {name}")
+            if "format" in source and parts[0] in CONTROLS:
+                if parts[1] != "coordinator":
+                    raise ValueError("unexpected control host")
+                source = observation(Path(output), parts[0], Path(name).stem, source)
+            elif parts[0] in CONTROLS:
+                source["report_scope"] = "Historical observation · " + text(source.get("report_scope", Path(name).stem))
             details = []
             for step in source.get("cases", source.get("steps", [])):
                 if isinstance(step, dict) and "name" in step and "status" in step:

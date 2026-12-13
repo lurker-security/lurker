@@ -23,6 +23,32 @@ class StandaloneResultsTests(unittest.TestCase):
         self.assertEqual(second["details"], [{"name": "profile", "status": "PASS"}])
         self.assertNotIn("omit", str(first))
 
+    def test_coordinator_observations_require_exact_tests_and_verified_traces(self):
+        from lurker_lab.common.records import sha256_file
+        from lurker_lab.suites.control_evidence import CONTROLS
+        name, = CONTROLS["T01"]
+        path = self.root / "supplemental/T01/coordinator/one.json"
+        raw = self.root / "trace.json"
+        trace = dict(name=name, executed=1, failures=1, errors=0, skipped=0,
+                     source_sha256="a" * 64, output="private failure diagnosis")
+        atomic_json(raw, trace)
+        stamp = sha256_file(raw)
+        saved = self.root / "control-evidence/one" / (stamp + ".json")
+        atomic_json(saved, trace)
+        packet = dict(format="coordinator-v1", check="T01", observations=[dict(name=name, sha256=stamp)])
+        atomic_json(path, packet)
+        row, = read_supplements([self.root], self.labels)["T01"]
+        self.assertEqual(row["status"], "FAIL")
+        self.assertNotIn("private failure", str(row))
+        for invalid in (dict(packet, status="PASS"), dict(packet, observations=[])):
+            atomic_json(path, invalid)
+            with self.assertRaises(ValueError):
+                read_supplements([self.root], self.labels)
+        atomic_json(path, packet)
+        atomic_json(saved, dict(trace, failures=0))
+        with self.assertRaisesRegex(ValueError, "digest"):
+            read_supplements([self.root], self.labels)
+
     def test_cannot_override_product_cases_or_guess_terminal_results(self):
         for check, status in (("V01", "PASS"), ("T11", "unknown")):
             path = self.root / "supplemental" / check / "coordinator/run.json"
