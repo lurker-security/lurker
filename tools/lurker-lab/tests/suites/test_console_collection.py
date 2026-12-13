@@ -145,7 +145,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                                  'lurker_lab.suites.coordinator.prepare_pilot': prepare})
             for target, value in patchers.items():
                 context.enter_context(patch(target, value))
-            context.enter_context(patch('lurker_lab.suites.fixtures.fetch_pinned', side_effect=OSError('offline control')))
+            context.enter_context(patch('lurker_lab.suites.fixtures.bundled_pdf', side_effect=OSError('missing bundled fixture')))
             context.enter_context(redirect_stdout(StringIO()))
             pilot = ['pilot', '--config', 'site.toml', '--repo', str(planner.source), '--host', 'all']
             command = ['run', '--config', 'site.toml', '--repo', str(planner.source)] if qualification else pilot

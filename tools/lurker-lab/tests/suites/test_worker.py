@@ -28,7 +28,7 @@ TEST_TOOLS = "python git cargo rustc go java cc c++ cmake maven jextract make pa
 
 class NativeWorkerControlTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("lurker_lab.suites.fixtures.fetch_pinned", side_effect=OSError("offline control fixture")))
+        self.enterContext(patch("lurker_lab.suites.fixtures.bundled_pdf", side_effect=OSError("missing bundled fixture")))
         self.fixture = fixtures.FrozenPilotPlannerTests()
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
@@ -93,7 +93,7 @@ class NativeWorkerControlTests(unittest.TestCase):
             return catalog | {"kind": "qualification"}, rows
 
         with (patch("lurker_lab.suites.planner.qualification_catalog", side_effect=control_catalog),
-              patch("lurker_lab.suites.fixtures.fetch_pinned", side_effect=OSError("offline control fixture"))):
+              patch("lurker_lab.suites.fixtures.bundled_pdf", side_effect=OSError("missing bundled fixture"))):
             archive = prepare_qualification(self.fixture.site, self.fixture.source, "HEAD", version=fixtures.tool_identity())
         request = self.packet(archive)
         with patch("lurker_lab.suites.worker.qualification_catalog", side_effect=control_catalog) as admission:

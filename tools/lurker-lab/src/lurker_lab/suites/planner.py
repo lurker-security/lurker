@@ -83,7 +83,7 @@ def prepare_qualification(site, repo, revision, *, version=None, identifier=None
 def prepare_round(site, repo, revision, hosts, select, *, version=None, identifier=None, suite=None,
                   mac_usb_assigned=False, candidate=None):
     qualification = suite is None
-    # Adapter coverage is checked before source transfers, downloads or SSH.
+    # Adapter coverage is checked before source transfers or SSH.
     select("0" * 64)
     version = version or tools_identity()
     profiles = {host: load_profile(host) for host in hosts}
@@ -105,7 +105,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
         if suite == "dragonfly-abi" or (candidate is not None and not needs_storage_inputs and not needs_public_payload):
             fixtures, payloads = {"schema": 1, "kind": "pilot", "payloads": {}}, {}
         else:
-            fixtures, payloads = fixture_loader(site.fixture_cache)
+            fixtures, payloads = fixture_loader()
         if any("reader_seed" in recipe["parameters"] for recipe in catalog["recipes"].values()):
             add_reader_bundle(fixtures, payloads, site.fixture_cache)
         inventory = {"schema": 1, "site_sha256": site.sha256,

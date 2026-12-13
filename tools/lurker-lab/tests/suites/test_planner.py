@@ -48,7 +48,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
 
     def prepare(self, identifier="pilot-native-control", host="debian", suite="smoke"):
         with patch("lurker_lab.common.ssh.SSH.run", side_effect=AssertionError("planning must precede SSH")), \
-             patch("lurker_lab.suites.fixtures.fetch_pinned", side_effect=OSError("offline control fixture")):
+             patch("lurker_lab.suites.fixtures.bundled_pdf", side_effect=OSError("missing bundled fixture")):
             return prepare_pilot(self.site, self.source, "HEAD", host, version=tool_identity(), identifier=identifier, suite=suite)
 
     def test_file_suite_freezes_all_file_variants_and_its_scope_before_ssh(self):
@@ -103,7 +103,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             return catalog | {"kind": "qualification"}, rows
 
         with (patch("lurker_lab.suites.planner.qualification_catalog", side_effect=control_catalog) as admission,
-              patch("lurker_lab.suites.fixtures.fetch_pinned", side_effect=OSError("offline control fixture")),
+              patch("lurker_lab.suites.fixtures.bundled_pdf", side_effect=OSError("missing bundled fixture")),
               patch("lurker_lab.common.ssh.SSH.run", side_effect=AssertionError("planning must precede SSH"))):
             root = prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
         lockfile_sha = sha256_file(self.source / "Cargo.lock")

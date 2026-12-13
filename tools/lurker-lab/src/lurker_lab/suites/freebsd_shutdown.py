@@ -299,9 +299,9 @@ def _run_shutdown(site, host, target, candidate, product_commit, shutdown_reserv
         identity = tools_identity()
         archive = local / 'tools.zip'
         package_tools(archive, identity)
-        lock, payloads = qualification_fixtures(site.fixture_cache)
+        lock, payloads = qualification_fixtures()
         if not all(item['available'] for item in lock['payloads'].values()):
-            raise ValueError(f'{case_id} requires all four pinned input files in the site fixture cache')
+            raise ValueError(f'{case_id} requires all four verified storage inputs')
         inputs = private_directory(local / 'inputs')
         for name, item in lock['payloads'].items():
             atomic_bytes(inputs / name, payloads[item['path']])

@@ -1,20 +1,18 @@
 import copy
 import hashlib
-from pathlib import Path
-import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.fixtures import qualification_fixtures, validate_lock
+from lurker_lab.suites.fixtures import bundled_pdf, qualification_fixtures, validate_lock
 from lurker_lab.suites.payload_spec import generated_page, storage_sources
 
 
 class StorageFixtureControls(unittest.TestCase):
     def unavailable(self):
-        with patch('lurker_lab.suites.fixtures.fetch_pinned',side_effect=OSError('unavailable')):
-            return qualification_fixtures('/unused/cache')
+        with patch('lurker_lab.suites.fixtures.bundled_pdf',side_effect=OSError('unavailable')):
+            return qualification_fixtures()
 
-    def test_unavailable_downloads_keep_all_fixed_expectations_and_the_generated_page(self):
+    def test_unavailable_pdfs_keep_all_fixed_expectations_and_the_generated_page(self):
         lock,files=self.unavailable()
         self.assertEqual(lock['kind'],'qualification')
         self.assertEqual(set(lock['payloads']),set(storage_sources()))
@@ -52,24 +50,30 @@ class StorageFixtureControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'predefined identity'):
             validate_lock(altered,files)
 
-    def test_each_download_is_revalidated_and_a_changed_cache_blocks_only_that_input(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root=Path(temporary)
-            sources=storage_sources()
-            data={}
-            for name in ('bitcoin.pdf','ethereum.pdf','transformer.pdf'):
-                data[name]=('public protocol fixture '+name+'\n').encode()
-                sources[name].update(bytes=len(data[name]),sha256=hashlib.sha256(data[name]).hexdigest())
-                (root/name).write_bytes(data[name]+(b'changed' if name=='ethereum.pdf' else b''))
-            with patch('lurker_lab.suites.fixtures.storage_sources',return_value=sources), \
-                 patch('lurker_lab.suites.fixtures.fetch_pinned',side_effect=lambda source,cache:root/source['name']) as fetch:
-                lock,files=qualification_fixtures(root)
-                validate_lock(lock,files)
-            self.assertEqual(fetch.call_count,3)
-            self.assertTrue(lock['payloads']['bitcoin.pdf']['available'])
-            self.assertFalse(lock['payloads']['ethereum.pdf']['available'])
-            self.assertTrue(lock['payloads']['transformer.pdf']['available'])
-            self.assertEqual(len(files),3)
+    def test_all_four_inputs_are_available_offline(self):
+        with patch("socket.socket.connect", side_effect=AssertionError("unexpected network access")):
+            lock, files = qualification_fixtures()
+        self.assertEqual(len(files), 4)
+        for name, source in storage_sources().items():
+            with self.subTest(name=name):
+                record = lock["payloads"][name]
+                self.assertTrue(record["available"])
+                data = files[record["path"]]
+                self.assertEqual(len(data), source["bytes"])
+                self.assertEqual(hashlib.sha256(data).hexdigest(), source["sha256"])
+
+    def test_changed_pdf_blocks_only_that_input(self):
+        def read_pdf(name):
+            data = bundled_pdf(name)
+            return data[::-1] if name == "ethereum.pdf" else data
+
+        with patch("lurker_lab.suites.fixtures.bundled_pdf", side_effect=read_pdf):
+            lock, files = qualification_fixtures()
+        validate_lock(lock, files)
+        self.assertTrue(lock["payloads"]["bitcoin.pdf"]["available"])
+        self.assertFalse(lock["payloads"]["ethereum.pdf"]["available"])
+        self.assertTrue(lock["payloads"]["transformer.pdf"]["available"])
+        self.assertEqual(len(files), 3)
 
     def test_changed_generated_bytes_or_an_unplanned_payload_refuse_the_archive(self):
         lock,files=self.unavailable()

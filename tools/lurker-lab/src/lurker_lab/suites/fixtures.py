@@ -1,10 +1,9 @@
 """Freeze verified public payload bytes, including an unavailable input state."""
 
 import hashlib
-from http.client import HTTPException
+from importlib.resources import files
 from pathlib import Path
 
-from lurker_lab.common.downloads import fetch_pinned
 from .catalog import BITCOIN
 from .payload_spec import PAGE_SOURCE, generated_page, storage_sources
 from .reader_seeds import BUNDLE_BYTES, BUNDLE_NAME, BUNDLE_SHA256, read_sealed_bundle
@@ -82,43 +81,35 @@ def add_reader_bundle(lock, payloads, cache):
     validate_lock(lock, payloads)
 
 
-def pilot_fixtures(cache):
-    source = BITCOIN
-    lock = {"schema": 1, "kind": "pilot", "payloads": {}}
-    payloads = {}
-    record = {name: source[name] for name in ("url", "bytes", "sha256")}
-    try:
-        path = fetch_pinned(source, cache)
-        data = path.read_bytes()
-        if len(data) != source["bytes"] or hashlib.sha256(data).hexdigest() != source["sha256"]:
-            raise ValueError("cached public fixture changed")
-        relative = "fixtures/" + source["sha256"]
-        record.update(available=True, path=relative, problem=None)
-        payloads[relative] = data
-    except (OSError, ValueError, HTTPException):
-        record.update(available=False, path=None, problem="pinned-input-unavailable")
-    lock["payloads"][source["name"]] = record
-    validate_lock(lock, payloads)
-    return lock, payloads
+def bundled_pdf(name):
+    """Read the exact test input shipped in the checkout or installed wheel."""
+    return files("lurker_lab.suites").joinpath("payloads", name).read_bytes()
 
 
-def qualification_fixtures(cache):
-    """Resolve each pinned storage input independently before native dispatch."""
-    lock = {'schema':1, 'kind':'qualification', 'payloads':{}}
+def _freeze_payloads(kind, sources):
+    lock = {"schema": 1, "kind": kind, "payloads": {}}
     payloads = {}
-    for name,source in storage_sources().items():
-        record = {key:source[key] for key in ('url','bytes','sha256')}
+    for name, source in sources.items():
+        record = {key: source[key] for key in ("url", "bytes", "sha256")}
         try:
-            data = generated_page() if name == 'page.txt' else fetch_pinned(source, cache).read_bytes()
-            if len(data) != source['bytes'] or hashlib.sha256(data).hexdigest() != source['sha256']:
-                raise ValueError('cached storage input changed')
-            relative = 'fixtures/'+source['sha256']
+            data = generated_page() if name == "page.txt" else bundled_pdf(name)
+            if len(data) != source["bytes"] or hashlib.sha256(data).hexdigest() != source["sha256"]:
+                raise ValueError("bundled storage input changed")
+            relative = "fixtures/" + source["sha256"]
             record.update(available=True, path=relative, problem=None)
             payloads[relative] = data
-        except (OSError, ValueError, HTTPException):
-            if name == 'page.txt':
+        except (OSError, ValueError):
+            if name == "page.txt":
                 raise
-            record.update(available=False, path=None, problem='pinned-input-unavailable')
-        lock['payloads'][name] = record
+            record.update(available=False, path=None, problem="pinned-input-unavailable")
+        lock["payloads"][name] = record
     validate_lock(lock, payloads)
     return lock, payloads
+
+
+def pilot_fixtures():
+    return _freeze_payloads("pilot", {BITCOIN["name"]: BITCOIN})
+
+
+def qualification_fixtures():
+    return _freeze_payloads("qualification", storage_sources())
