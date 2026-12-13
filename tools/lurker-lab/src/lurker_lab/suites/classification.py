@@ -42,6 +42,26 @@ def unavailable(round_record, host, invalid=False, error=None):
                         for row in round_record["plan"] if row["host"] == host), error=error)
 
 
+def verified_in_place(value, artifacts, read):
+    """Admit a product prerequisite without awarding any installer assertion."""
+    if (value["status"] != "BLOCKED" or value["reason"] != "setup" or value["steps"]
+            or value["key"].split("/")[1] != "B05" or value["cleanup"] != "not-needed"):
+        return False
+    prefix = "evidence/" + hashlib.sha256(value["key"].encode()).hexdigest()
+    names = [prefix + suffix for suffix in ("-blocked-probe.json", "-existing-installation.json", "-package-inventory.json")]
+    if not set(names).issubset(value["evidence"]):
+        return False
+    try:
+        probe, files, package = map(read, names)
+        sha = value["artifact_sha256"]
+        return (probe == {"capability": "isolated-installation", "mode": "verified-in-place", "sha256": sha}
+                and files["admin_owned"] is True and files["bytes_match"] is True
+                and package["sha256"] == sha and package["files"]
+                and {"kind": "installed", "name": "verified-in-place", "sha256": sha, "bytes": package["bytes"]} in artifacts)
+    except INVALID_EVIDENCE:
+        return False
+
+
 def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff):
     """A bundle must already pass whole-tree verification before this function."""
     cutoff_time = timestamp(cutoff)
@@ -107,6 +127,8 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff):
             cases.append(CaseResult(row["key"], "INVALID", "integrity", receipt_sha256))
     # Validate dependency claims after classifying every receipt, independent of order.
     dependencies = {row["key"]: row["requires"] for row in rows}
+    reused = {case.key for case in cases if round_record["schema"] == 3 and case.status == "BLOCKED"
+              and verified_in_place(case.observation, inventory["packages"], bundle.json)}
     resolved, pending = {}, list(cases)
     while pending:
         remaining = []
@@ -115,9 +137,11 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff):
             if any(key not in resolved for key in required):
                 remaining.append(case)
                 continue
-            if case.status in {"PASS", "FAIL"} and any(resolved[key].status != "PASS" for key in required):
+            satisfied = all(resolved[key].status == "PASS" or (key in reused and case.key.split("/")[1] != "B06")
+                            for key in required)
+            if case.status in {"PASS", "FAIL"} and not satisfied:
                 case = replace(case, status="INVALID", reason="integrity", observation=None)
-            elif case.status == "BLOCKED" and case.reason == "dependency" and all(resolved[key].status == "PASS" for key in required):
+            elif case.status == "BLOCKED" and case.reason == "dependency" and satisfied:
                 case = replace(case, status="INVALID", reason="integrity", observation=None)
             resolved[case.key] = case
         if len(remaining) == len(pending):

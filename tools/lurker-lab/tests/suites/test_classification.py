@@ -1,4 +1,5 @@
 import copy
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
@@ -6,7 +7,7 @@ import unittest
 from lurker_lab.common.records import atomic_json
 from lurker_lab.suites.bundles import publish_manifest
 from lurker_lab.suites.classification import (case_path, classify_host, counts,
-                                              unavailable, verdict)
+                                              unavailable, verdict, verified_in_place)
 from test_receipts import observations
 from test_schema import key
 
@@ -35,6 +36,23 @@ class ClassificationTests(unittest.TestCase):
     def write(self, value=None):
         value = value or self.value
         atomic_json(self.root / case_path(value["key"]), value)
+
+    def test_in_place_proof_requires_verified_bytes_and_no_installer_attempt(self):
+        case = "debian/B05/fixture"
+        sha = "b" * 64
+        prefix = "evidence/" + hashlib.sha256(case.encode()).hexdigest()
+        probe = {"capability": "isolated-installation", "mode": "verified-in-place", "sha256": sha}
+        files = {"admin_owned": True, "bytes_match": True}
+        evidence = {prefix + "-blocked-probe.json": probe, prefix + "-existing-installation.json": files,
+                    prefix + "-package-inventory.json": {"sha256": sha, "files": {"bin": {}}, "bytes": 10}}
+        receipt = {"key": case, "status": "BLOCKED", "reason": "setup", "artifact_sha256": sha, "steps": [],
+                   "cleanup": "not-needed", "evidence": list(evidence)}
+        inventory = [{"kind": "installed", "name": "verified-in-place", "sha256": sha, "bytes": 10}]
+        self.assertTrue(verified_in_place(receipt, inventory, evidence.__getitem__))
+        for change in ({"steps": [{}]}, {"status": "FAIL"}, {"artifact_sha256": "c" * 64}, {"cleanup": "unknown"}):
+            self.assertFalse(verified_in_place(receipt | change, inventory, evidence.__getitem__))
+        files["admin_owned"] = False
+        self.assertFalse(verified_in_place(receipt, inventory, evidence.__getitem__))
 
     def test_status_counts_and_failure_priority(self):
         self.write()
