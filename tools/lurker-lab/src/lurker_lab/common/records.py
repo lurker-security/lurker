@@ -24,6 +24,11 @@ def reject_constant(value):
     raise ValueError(f"invalid JSON constant {value}")
 
 
+def load_json(data):
+    return json.loads(data.decode("utf-8", errors="strict"), object_pairs_hook=unique_object,
+                      parse_constant=reject_constant)
+
+
 def read_json(path):
     return json.loads(Path(path).read_bytes(), object_pairs_hook=unique_object, parse_constant=reject_constant)
 

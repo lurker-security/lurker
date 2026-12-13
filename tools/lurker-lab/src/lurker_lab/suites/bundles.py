@@ -2,22 +2,16 @@
 
 from dataclasses import dataclass
 import hashlib
-import json
 import os
 from pathlib import Path
 import stat
 
-from lurker_lab.common.records import atomic_json, reject_constant, unique_object
+from lurker_lab.common.records import atomic_json, load_json
 from .schema import digest, evidence_path, fields, integer, schema, sequence
 
 
 class EvidenceTimestampChanged(ValueError):
     """The held file's change time advanced during the read."""
-
-
-def load_json(data):
-    return json.loads(data.decode("utf-8", errors="strict"), object_pairs_hook=unique_object,
-                      parse_constant=reject_constant)
 
 
 def regular_bytes(root, name, sync=False):
