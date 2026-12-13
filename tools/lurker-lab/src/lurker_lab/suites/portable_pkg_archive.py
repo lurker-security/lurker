@@ -4,6 +4,7 @@ import hashlib
 import lzma
 from pathlib import PurePosixPath
 import stat
+import struct
 import tarfile
 
 from .bundles import load_json
@@ -66,6 +67,28 @@ class _Member(tarfile.TarInfo):
         return member._proc_member(archive)
 
 
+def elf_inputs(data):
+    """Include PT_INTERP alongside DT_NEEDED for the dependency comparison."""
+    names = elf_library_names(data)["needed"]
+    if data[16:18] not in (b"\x02\0", b"\x03\0"):
+        raise ValueError("PKG ELF is not executable or shared")
+    offset = struct.unpack_from("<Q", data, 32)[0]
+    count = struct.unpack_from("<H", data, 56)[0]
+    # elf_library_names already checked the program header size and bounds.
+    loader = None
+    for index in range(count):
+        kind, start, size = struct.unpack_from("<I4xQ16xQ", data, offset + 56 * index)
+        if kind != 3:
+            continue
+        value = data[start:start + size]
+        if (loader or len(value) != size
+                or value not in (b"/libexec/ld-elf.so.1\0", b"/libexec/ld-elf.so.2\0")):
+            raise ValueError("invalid native PKG ELF interpreter")
+        loader = value[:-1].decode()
+        names.append(loader)
+    return names
+
+
 def read_payload(path):
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not 0 < info.st_size <= 8 * 1024**3:
@@ -114,10 +137,7 @@ def read_payload(path):
                     if magic == b"\x7fELF":
                         if member.size > 512 * 1024**2:
                             raise ValueError("oversized PKG ELF file")
-                        data = magic + stream.read()
-                        needed[name] = elf_library_names(data)["needed"]
-                        if data[16:18] not in (b"\x02\0", b"\x03\0"):
-                            raise ValueError("PKG ELF is not executable or shared")
+                        needed[name] = elf_inputs(magic + stream.read())
         # tarfile stops at the first zero block or invalid subsequent header.
         # Require both end blocks and consume the compressed footer explicitly.
         tail = archive.fileobj.read(10241)

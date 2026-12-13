@@ -3,11 +3,13 @@ import io
 import json
 import lzma
 from pathlib import Path
+import struct
 import tarfile
 import tempfile
 import unittest
 
-from lurker_lab.suites.portable_pkg_archive import read_payload
+from lurker_lab.suites.portable_pkg_archive import elf_inputs, read_payload
+from test_elf_libraries import elf_fixture
 
 
 def encode(value):
@@ -77,3 +79,17 @@ class ArchiveTests(unittest.TestCase):
             self.path.write_bytes(lzma.compress(self.raw(links={path: target})))
             with self.subTest(target=target), self.assertRaises(ValueError):
                 read_payload(self.path)
+
+
+class InterpreterTests(unittest.TestCase):
+    def test_only_bsd_interpreters_can_be_declared(self):
+        for name in (b"/libexec/ld-elf.so.1", b"/libexec/ld-elf.so.2", b"/tmp/loader"):
+            data = bytearray(elf_fixture())
+            struct.pack_into("<H", data, 56, 3)
+            struct.pack_into("<I4xQ16xQ", data, 64 + 2 * 56, 3, len(data), len(name) + 1)
+            data.extend(name + b"\0")
+            if name.startswith(b"/tmp"):
+                with self.assertRaisesRegex(ValueError, "interpreter"):
+                    elf_inputs(bytes(data))
+            else:
+                self.assertEqual(elf_inputs(bytes(data)), ["libbase.so.1", name.decode()])
