@@ -14,7 +14,8 @@ from .snapshots import results_record
 
 
 OUTCOMES = ("PASS", "FAIL", "BLOCKED", "MISSING", "INVALID")
-REASONS = {"RESULT_ABSENT": "The completed worker did not supply a required case receipt.",
+REASONS = {"PREFLIGHT_BLOCKED": "A required host check prevented launch.",
+           "RESULT_ABSENT": "The completed worker did not supply a required case receipt.",
            "RESULT_INTEGRITY_ERROR": "The evidence failed validation. The product outcome is unknown.",
            "SSH_UNREACHABLE": "SSH was unavailable. The product outcome is unknown.",
            "ok": "All mandatory assertions and cleanup conditions match.",
@@ -84,7 +85,7 @@ def case_row(case, bundle, view_root, archive_root):
     value = case.observation
     row = {"anchor": "case-" + hashlib.sha256(case.key.encode()).hexdigest(),
            "key": case.key, "status": case.status, "reason": case.reason,
-           "first": case.first_step or REASONS[case.reason], "artifact": UNAVAILABLE,
+           "first": case.first_step or case.detail or REASONS[case.reason], "artifact": UNAVAILABLE,
            "started": UNAVAILABLE, "ended": UNAVAILABLE, "duration": UNAVAILABLE,
            "cleanup": UNAVAILABLE, "steps": [], "evidence": []}
     if value is not None:

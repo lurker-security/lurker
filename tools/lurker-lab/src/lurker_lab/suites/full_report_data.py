@@ -37,7 +37,7 @@ def case_row(key, category, history, labels):
     latest = next((r for r in reversed(history) if "revision" in r), None)
     if latest:
         status = "ERROR" if latest["status"] in {"MISSING", "INVALID"} else latest["status"]
-        observation = latest["first_step"] or latest.get("blocker") or REASONS[latest["reason"]]
+        observation = latest["first_step"] or latest.get("blocker") or latest.get("detail") or REASONS[latest["reason"]]
     elif history:
         status, observation = "NOT RUN", "Selected in a plan with no published snapshot."
     else:

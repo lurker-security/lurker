@@ -22,9 +22,13 @@ class CaseResult:
     receipt_sha256: str | None = None
     first_step: str | None = None
     observation: dict | None = None
+    detail: str | None = None
 
     def public(self):
-        return {name: getattr(self, name) for name in ("key", "status", "reason", "receipt_sha256", "first_step")}
+        row = {name: getattr(self, name) for name in ("key", "status", "reason", "receipt_sha256", "first_step")}
+        if self.detail is not None:
+            row["detail"] = self.detail
+        return row
 
 
 @dataclass(frozen=True)
@@ -42,6 +46,12 @@ def unavailable(round_record, host, invalid=False, error=None):
         status, reason = "ERROR", "RESULT_INTEGRITY_ERROR" if invalid else "SSH_UNREACHABLE"
     return HostEvidence(host, None, tuple(CaseResult(row["key"], status, reason)
                         for row in round_record["plan"] if row["host"] == host), error=error)
+
+
+def preflight_block(round_record, host, detail):
+    cases = tuple(CaseResult(row["key"], "BLOCKED", "PREFLIGHT_BLOCKED", detail=detail)
+                  for row in round_record["plan"] if row["host"] == host)
+    return HostEvidence(host, None, cases)
 
 
 def verified_in_place(value, artifacts, read):

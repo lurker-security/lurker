@@ -283,7 +283,11 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None):
     missing = {"host": host.id, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
     if state.get("status") != "terminal" or state.get("result", {}).get("status") not in {"PASS", "FAIL", "INCOMPLETE"}:
         previous = root / "collection" / (host.id + ".json")
-        return read_json(previous) if previous.exists() else missing
+        if previous.exists():
+            return read_json(previous)
+        if plan["schema"] == 3 and state.get("status") == "blocked":
+            return dict(missing, transfer="blocked", reason=state["reason"])
+        return missing
     result = state["result"]
     if result["round"] != plan["round"] or result["host"] != host.id:
         return {"host": host.id, "manifest_sha256": None, "transfer": "invalid", "reason": "integrity"}

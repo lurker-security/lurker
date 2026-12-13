@@ -9,7 +9,7 @@ from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import read_json
 from lurker_lab.suites.baseline import freeze_baseline
 from lurker_lab.suites.cli import main
-from lurker_lab.suites.publication import replay_snapshot
+from lurker_lab.suites.publication import publish_snapshot, replay_snapshot
 from test_planner import tool_identity
 
 
@@ -41,3 +41,23 @@ class PackageCommandTests(unittest.TestCase):
             self.assertEqual(result["counts"]["ERROR"], 1905)
             self.assertEqual({case["reason"] for case in result["cases"]}, {"SSH_UNREACHABLE"})
             self.assertTrue((root / "results/full-report/index.html").is_file())
+
+            from lurker_lab.suites.coordinator import collect_host
+            from lurker_lab.suites.frozen import verify_archive
+            from lurker_lab.suites.report_archive import read_revision
+            from lurker_lab.common.inventory import load_site
+
+            host = load_site(config, package_qa=True).hosts["debian"]
+            frozen = verify_archive(archive)
+            detail = "Python 3.11 or later is unavailable on the assigned host"
+            blocked = collect_host(archive, frozen, host, None, {"status": "blocked", "reason": detail})
+            snapshot = read_json(archive / "reports/1/snapshot.json")
+            inputs = [blocked if row["host"] == host.id else row for row in snapshot["inputs"]]
+            updated = publish_snapshot(archive, inputs, snapshot["cutoff"])
+            self.assertEqual(updated, replay_snapshot(archive, 2))
+            self.assertEqual(result, replay_snapshot(archive, 1))
+            indexed = read_revision(archive, frozen["plan"], frozen["plan_sha256"], 2)
+            cases = [case for case in indexed["cases"] if case["key"].startswith("debian/")]
+            self.assertTrue(cases)
+            self.assertEqual({(case["status"], case["detail"]) for case in cases}, {("BLOCKED", detail)})
+            self.assertIn(detail, (archive / "reports/2/hosts/debian/index.html").read_text())

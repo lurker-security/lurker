@@ -18,6 +18,10 @@ def snapshot_record(value, round_record, plan_sha256):
         fields(item, "host manifest_sha256 transfer reason")
         text(item["host"])
         text(item["reason"])
+        if round_record.get("schema") == 3 and item["transfer"] == "blocked":
+            if item["manifest_sha256"] is not None or not item["reason"].isprintable():
+                raise ValueError("invalid preflight observation")
+            return
         choice(item["transfer"], {"verified", "missing", "invalid"})
         if item["manifest_sha256"] is not None:
             digest(item["manifest_sha256"])
@@ -47,6 +51,10 @@ def results_record(round_record, plan_sha256, snapshot, evidence, scope="round")
         if source["transfer"] == "verified":
             if item.manifest_sha256 != source["manifest_sha256"]:
                 raise ValueError("classified evidence differs from the snapshot manifest")
+        elif source["transfer"] == "blocked":
+            if any((case.status, case.reason, case.detail) != ("BLOCKED", "PREFLIGHT_BLOCKED", source["reason"])
+                   or case.receipt_sha256 is not None or case.first_step is not None for case in item.cases):
+                raise ValueError("published block differs from the preflight observation")
         else:
             expected_status = "MISSING" if source["transfer"] == "missing" else "INVALID"
             if round_record.get("schema") == 3:
