@@ -115,3 +115,30 @@ class CandidateTargetTests(unittest.TestCase):
                     self.assertEqual(commands[1:], [['-Q', 'lurker'], ['-Qql', 'lurker']])
                 else:
                     case.block.assert_called_once_with('setup', {'capability': 'saved-arch-registration'})
+
+
+class PackageOnlyInstallTests(unittest.TestCase):
+    def test_saved_deb_uses_verified_file_and_preserves_install_assertions(self):
+        from lurker_lab.suites.candidate_installation import native_install
+        from lurker_lab.common.records import json_bytes
+
+        case = Mock(plan={"schema": 3}, retained=[])
+        candidate = {"path": "/private/lurker.deb", "bytes": 42, "sha256": "d" * 64, "files": {}}
+        context = {"identity": SimpleNamespace(host_id="debian", sudo="/usr/bin/sudo"),
+                   "state": {"candidate": candidate, "artifacts": []}, "lock": {}, "assets": {},
+                   "inputs": SimpleNamespace(source="/private", environment={})}
+        case.operation.return_value = {"exit": 0}
+        result = {"exit": 0, "argv": ["dpkg"], "duration_ms": 10, "published_log": "install", "status": "completed"}
+        prefix = "lurker_lab.suites.deb_install."
+        with (patch(prefix + "source_clean", side_effect=AssertionError("no Git")),
+              patch(prefix + "build_deb", side_effect=AssertionError("no package creation")),
+              patch(prefix + "initial_installation") as initial,
+              patch(prefix + "decode_operation", return_value={"transaction": "txn", "ready": True}),
+              patch(prefix + "native_action", return_value=(result, {"files": {"bytes_match": True, "admin_owned": True}}, 0))):
+            native_install(case, context, "txn")
+        initial.assert_called_once_with(case, context["inputs"])
+        self.assertEqual(case.operation.call_args.kwargs["control_input"], json_bytes({
+            "schema": 1, "action": "prepare", "transaction": "txn", "lock": {},
+            "package": candidate["path"], "bytes": 42, "sha256": candidate["sha256"]}))
+        self.assertEqual([call.args for call in case.check.call_args_list],
+                         [("candidate-install-exit", 0), ("installed-bytes-match", True), ("installed-admin-owned", True)])

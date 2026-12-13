@@ -79,7 +79,8 @@ def install_openbsd(case, inputs, identity, state, transaction_id, lock, *, save
     if identity.system != 'OpenBSD' or identity.host_id != 'openbsd':
         raise ValueError('OpenBSD package installation requires its native host')
     frozen_tools(inputs)
-    source_clean(case, inputs)
+    if not saved or case.plan["schema"] != 3:
+        source_clean(case, inputs)
     try:
         python = administrator_python()
     except (OSError, ValueError) as error:

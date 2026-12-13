@@ -48,14 +48,16 @@ def cycle_macos(case, inputs, identity, state):
 def install_macos(case, inputs, identity, state, transaction_id, lock, *, saved=False):
     if identity.system != 'Darwin' or identity.host_id != 'macos':
         raise ValueError('Mac installation requires the native Mac host profile')
-    source_clean(case, inputs)
+    if not saved or case.plan["schema"] != 3:
+        source_clean(case, inputs)
     frozen_tools(inputs)
     staged = state['staged']
     if (staged.get('kind') != 'macos-dmg' or staged['observation'].get('valid') is not True
             or staged['observation'].get('detached') is not True or staged['observation'].get('retained') is not False
             or staged['observation'].get('source_commit') != inputs.product['commit']
             or staged['observation'].get('sha256') != staged['sha256']
-            or staged['version'] != case.recipe['parameters']['version']):
+            or staged['version'] != (state['candidate']['version'] if saved and case.plan["schema"] == 3
+                                     else case.recipe['parameters']['version'])):
         raise ValueError('Mac installation lacks its verified detached B04 distribution')
     try:
         python = administrator_python()

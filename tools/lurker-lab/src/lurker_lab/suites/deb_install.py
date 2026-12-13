@@ -46,7 +46,8 @@ def native_action(case, inputs, identity, state, action, *, cleanup=False):
 
 
 def install_deb(case, inputs, identity, state, assets, transaction_id, lock, *, saved=False):
-    source_clean(case, inputs)
+    if not saved or case.plan["schema"] != 3:
+        source_clean(case, inputs)
     initial_installation(case, inputs)
     candidate = state["candidate"] if saved else build_deb(case, inputs, identity, state, assets)
     request = {"schema": 1, "action": "prepare", "transaction": transaction_id, "lock": lock,

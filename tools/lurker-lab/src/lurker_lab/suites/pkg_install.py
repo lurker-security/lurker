@@ -56,7 +56,8 @@ def cycle_pkg(case, inputs, identity, state):
 def install_pkg(case, inputs, identity, state, transaction_id, lock, *, saved=False):
     if identity.system not in {"FreeBSD", "DragonFly"}:
         raise ValueError("native PKG installation requires its BSD platform")
-    source_clean(case, inputs)
+    if not saved or case.plan["schema"] != 3:
+        source_clean(case, inputs)
     try:
         python = administrator_python()
     except (OSError, ValueError) as error:

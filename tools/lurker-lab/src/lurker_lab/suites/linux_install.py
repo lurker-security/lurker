@@ -106,7 +106,8 @@ def install_linux(case, inputs, identity, state, assets, transaction_id, lock, k
     if identity.system != 'Linux' or identity.host_id not in HOSTS.get(kind, set()):
         raise ValueError('native Linux package installation differs from its admitted host format')
     preparation, _ = native_programs(kind)
-    source_clean(case, inputs)
+    if not saved or case.plan["schema"] != 3:
+        source_clean(case, inputs)
     frozen_tools(inputs)
     try:
         python = administrator_python()

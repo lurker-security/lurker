@@ -42,7 +42,8 @@ def native_install(case, context, transaction):
     inputs, identity, state = (context[name] for name in ("inputs", "identity", "state"))
     host, lock, assets = identity.host_id, context["lock"], context["assets"]
     if host == "macos":
-        audit_saved_dmg(case, inputs, state, assets)
+        if case.plan["schema"] != 3:
+            audit_saved_dmg(case, inputs, state, assets)
         install_macos(case, inputs, identity, state, transaction, lock, saved=True)
     elif host in {"debian", "ubuntu"}:
         install_deb(case, inputs, identity, state, assets, transaction, lock, saved=True)
