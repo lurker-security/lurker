@@ -29,20 +29,25 @@ Use suite values `build`, `smoke`, `file`, `storage`, `regression` and `platform
 Use cleanup values `clean`, `retained`, `unknown` or `not-needed`.
 Record the artifact digest for the case. For a saved-candidate product case, use the package digest. Record the exact installed executable digests in the installed file evidence. Use null only before a relevant artifact exists.
 Use ordered step IDs from the plan. A successful receipt requires every assertion, in order.
-For setup or dependency failure, use a blocked receipt with the measured reason and dependency key or probe evidence.
+For a missing prerequisite or failed dependency, use a blocked receipt with the measured reason and dependency key or probe evidence.
 A failed action keeps its measured steps, even if later steps cannot start.
 
 ### Evidence for a saved candidate
 
 For an [existing-candidate run](ROUND.md#test-an-existing-candidate), use schema 2 for `round.json`. Include `candidate_sha256`, the digest of the frozen `candidate-inputs.json` before dispatch. For each target, identify the producing host and run, product commit and tree, target profile, package digest, and verified producing manifest and installation receipt digests. Keep the selected records and package bytes in the new round archive so offline replay works without the producing host. A target with unavailable evidence has a recorded problem in place of its package.
 
-Record whether this run verified an existing installation or installed the saved package. Bind each executed product case to the package SHA-256. Keep the exact executable and private component digests in the verified installed file inventory. Preserve the distinction between a package digest and an executable digest. Use the current host, setup, suite revision, case observations and cleanup for the new result. Use the producing run only to establish where the package came from.
+Record whether this run verified an existing installation or installed the saved package. Bind each executed product case to the package SHA-256. Keep the exact executable and private component digests in the verified installed file inventory. Preserve the distinction between a package digest and an executable digest. Use the current host, preflight evidence, suite revision, case observations and cleanup for the new result. Use the producing run only to establish where the package came from.
 
 Keep archived version 1 records readable. Version any record whose fields change and validate it by its declared version. A version 1 report remains valid evidence for its original scope. Use it for reuse only if the verified records and retained package establish the required identities.
 
 ## Round archive
 
-Store `round.json`, the canonical merged inventory, setup locks, fixture lock and recipe catalog under the local round directory.
+Keep the worker's current observations in `evidence/preflight.json`.
+In the version 1 host record, `setup_sha256` now contains the digest of that file.
+Keep the field so the collector can read older archives. A digest in a previous
+report cannot establish current readiness.
+
+Store `round.json`, the canonical merged inventory, host profiles, fixture lock and recipe catalog under the local round directory.
 Verify their digests before dispatch and before replay. Give each host its own plan inputs before native execution.
 Keep secret SSH credentials outside the archive. A public report can identify a host by its inventory ID.
 Store `snapshot.json` beside each revision's HTML files. Resolve every host input by its recorded manifest digest.

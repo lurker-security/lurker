@@ -18,7 +18,7 @@ An expired plan cannot start a new job. An existing job can still be observed.
 The worker accepts a plan stored on that host. It writes the launch token and worker identity before starting a phase.
 Return 0 for a terminal passing host, 1 for failure and 2 for incomplete execution.
 SSH disconnection has no worker exit status. Read the host receipt after reconnect.
-Use the recipe Python after bootstrap. Run preflight with the initial POSIX shell.
+Use a POSIX shell to find an existing Python 3.11 or later. Check the required Git and native tools before checkout. Stop dependent work if a prerequisite is absent.
 
 | Adapter under `scripts/test-round/os/` | Host IDs | Required native observations |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ Use the recipe Python after bootstrap. Run preflight with the initial POSIX shel
 | `dragonflybsd.py` | dragonflybsd | vnode, native mapper, HAMMER2 label, FUSE FSID, engine UID, worker identity and terminal native close result |
 
 The table defines the required adapter scope. It does not declare implementation coverage.
-Each completed adapter must supply preflight, setup, build, install, fixture, observe, close and inventory operations.
+Each completed adapter must supply preflight, build, Lurker installation, fixture, observe, close and inventory operations.
 Use shared test steps for CLI, helper, UI, payload, comparison and HTML output.
 The Linux adapter selects one package profile by the frozen distribution ID.
 Each adapter emits the same evidence records. A host can render its report from local files after SSH loss.

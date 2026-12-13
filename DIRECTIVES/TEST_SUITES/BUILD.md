@@ -149,7 +149,7 @@ Embed the same reader in the administrator verifier. Run `test_elf_libraries.py`
 
 Use the native Mac adapter in `tools/lurker-lab/src/lurker_lab/suites/macos_release.py` for B04.
 Freeze the license, icon source, DMG background, and native launcher source before SSH dispatch.
-Use the private Python site from the setup receipt.
+Check the installed `ds-store` and `mac-alias` versions and imports with the selected Python. Verify their file digests again before packaging. Missing DMG tools block the build only.
 Keep Cargo output and backend caches outside the detached product checkout.
 
 Record each native build command, child identity, exit status, and log digest.
@@ -365,7 +365,7 @@ Check each request, stage, action result, and replay against its immutable trans
 Preserve the original manual package selection. Retain ownership when a native action is unresolved.
 Use native `procmap` device and inode values to find mapped files, including files with no open descriptor.
 Use native `fstat` to find open descriptors and working directories.
-Apply the memory-map prerequisite in the [host setup specification](../ENVIRONMENT_SETUP/HOSTS.md).
+Verify the current memory-map settings against the [host requirements](../ENVIRONMENT_SETUP/HOSTS.md).
 Refuse removal while a candidate file or directory is in use.
 After native removal, retire only recorded empty private directories with matching inode identities.
 Restore the initial namespace before releasing the machine lock.

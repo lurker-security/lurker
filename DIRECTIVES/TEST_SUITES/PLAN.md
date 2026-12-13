@@ -50,7 +50,7 @@ Use the [published capability scores](CAPABILITIES.md) when reporting capability
 
 ## Dependencies and limits
 
-For a fresh build, add one B04 and one B05 per target in the round. B04 requires a verified checkout and native setup. B05 requires B04. Make all installed cases on the host share the verified installation from this one B05. Adding a product case, case variant, or fixture adds zero build or package creation steps.
+For a fresh build, add one B04 and one B05 per target in the round. B04 requires a verified checkout and the native build prerequisites. B05 requires B04. Make all installed cases on the host share the verified installation from this one B05. Adding a product case, case variant, or fixture adds zero build or package creation steps.
 
 For an [existing-candidate run](ROUND.md#test-an-existing-candidate), freeze the selected product cases and their product-case dependencies. Verify the installation against the operator's candidate manifest before the first dependent case. Use this verification to satisfy the installed-package prerequisite wherever a recipe names B05. Resolve this dependency in the execution plan. Preserve the canonical recipe bytes, case key, assertions, fixtures and required observations. A test that specifically exercises the build, packaging or installation procedure belongs in build qualification.
 
@@ -68,7 +68,7 @@ Use these upper time limits per operation. Measure elapsed time with the monoton
 | Operation | Limit |
 | --- | ---: |
 | SSH connection or native inventory probe | 30 s |
-| Package setup or a workspace test stage | 2 h |
+| Lurker installation or a workspace test stage | 2 h |
 | Full native build and packaging per target | 24 h |
 | CLI action, payload phase or ordinary close | 10 min |
 | Reboot and reconnect on an assigned guest | 15 min |
