@@ -2,7 +2,7 @@
 
 Before a live run, have the site administrator provide the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements). Run the installed console commands from a clean clone as the operator. Use a product-only pilot to test an existing release. Use a fresh pilot to make a new package. Use `run` for full build qualification.
 
-Use the same site `output_root` for Setup Apply and the test round. The coordinator reads the Apply receipt from the `setup` directory in that results root. The worker verifies the receipt against the host before it starts the cases.
+Start with [prepared hosts](SCOPE.md). Use the site output directory for this round. The runner checks the assigned hosts directly. It never installs missing prerequisites or requires a previous installer run.
 
 | Task | Command | Release builds per selected host |
 | --- | --- | ---: |
@@ -160,7 +160,7 @@ Use `--suite linux-veracrypt-metadata` to run twelve Linux V09 cases. The instal
 Use `--suite bsd-veracrypt-metadata` for six VeraCrypt V09 cases per host on FreeBSD, OpenBSD, or DragonFly BSD. The installed CLI creates and opens a vault for each combination of AES, Serpent, or Twofish and a passphrase or binary keyfile. FreeBSD and OpenBSD use UFS2. Their installed VeraCrypt helper reports the cipher, XTS key sizes, key derivation function, and format. DragonFly BSD uses HAMMER2. Provide the native `libgcrypt.so.20` for the DragonFly BSD test, which authenticates both headers and records the public format, cipher, key derivation, and payload extent. The suite verifies the original native device and filesystem. It closes the vault normally, checks that both header regions stayed the same, and releases the fixture.
 Use `--suite openbsd-softraid-metadata` for the CRYPTO and RAID1C V09 cases. The suite reads the native format, cipher, key sizes, and bcrypt profile from each private file. For RAID1C, it checks the descriptor and both native member identities. It opens the original FFSv2 volume through the installed CLI and checks the native vnodes and mount. After normal close, it checks that the recorded fields stayed the same and that the native resources are gone.
 Use `--suite linux-userspace-veracrypt` for the login-user VeraCrypt V01 lifecycle on Btrfs, ext4, XFS, exFAT, NTFS, and FAT32. Provide the host filesystem helper, FUSE, and the formatter for the inner filesystem. Each case verifies the original decrypted filesystem, the file and namespace actions, both account checks, and normal close. The selection also runs V04–V06 on Btrfs. It verifies refusal of a wrong passphrase, refusal of duplicate opens on the original path and a hard link, and refusal of a busy close. It verifies that the protected data remains intact and that the original vault can reopen and close normally.
-Use `--suite directory-metadata` for the gocryptfs and Cryptomator V09 cases on Linux, FreeBSD, DragonFly BSD, and macOS. It also runs CryFS V09 on all eleven hosts and PEFS V09 on FreeBSD. It creates a vault on the default native backing and reads the public format and key wrapping parameters. Cryptomator also checks the key file and signature encoding. On OpenBSD and DragonFly BSD, the test uses the native OpenSSL library from setup and the disposable vault's passphrase to authenticate both CryFS configuration layers directly. It records the format, cipher, and block size, then verifies that the configuration hash stayed the same. On the other hosts, CryFS opens the original vault with the installed engine. NetBSD uses the normal PUFFS mount and makes no payload writes. Linux, FreeBSD, and macOS request a read-only mount. The Mac case uses local FSKit. The test checks the cipher and block size, waits for the engine to close, and verifies that the configuration bytes stayed the same. PEFS checks the cipher, declared password iteration count, and verifier file with each credential type. The report excludes key material. The suite verifies that no vault is open, then releases the backing.
+Use `--suite directory-metadata` for the gocryptfs and Cryptomator V09 cases on Linux, FreeBSD, DragonFly BSD, and macOS. It also runs CryFS V09 on all eleven hosts and PEFS V09 on FreeBSD. It creates a vault on the default native backing and reads the public format and key wrapping parameters. Cryptomator also checks the key file and signature encoding. On OpenBSD and DragonFly BSD, the test uses the native OpenSSL library verified during preflight and the disposable vault's passphrase to authenticate both CryFS configuration layers directly. It records the format, cipher, and block size, then verifies that the configuration hash stayed the same. On the other hosts, CryFS opens the original vault with the installed engine. NetBSD uses the normal PUFFS mount and makes no payload writes. Linux, FreeBSD, and macOS request a read-only mount. The Mac case uses local FSKit. The test checks the cipher and block size, waits for the engine to close, and verifies that the configuration bytes stayed the same. PEFS checks the cipher, declared password iteration count, and verifier file with each credential type. The report excludes key material. The suite verifies that no vault is open, then releases the backing.
 
 Use `--suite macos-images` for the Apple disk image, native APFS, and VeraCrypt V09 cases. The Apple case reads the public AES-256 image header and checks the inner APFS volume through a normal open. The native APFS case verifies that the plain disk image contains a locked, encrypted APFS data volume. It records the native encryption and migration fields, then detaches the original test image. With macFUSE available, the VeraCrypt cases authenticate AES, Serpent, and Twofish images with passphrases and binary keyfiles. They read the native cipher, XTS key sizes, key derivation function, and format fields. They close each vault normally and verify that its two header regions stayed the same.
 Use `--suite macos-storage` for V01 on Apple images with APFS, exFAT, ext4, or FAT32, native encrypted APFS images, and VeraCrypt files with Btrfs, XFS, UFS2, exFAT, ext4, or FAT32. For ext4, provide `mkfs.ext4`, `fuse-ext2`, and local FUSE-T FSKit. The VeraCrypt case also uses native macFUSE. This selection also runs V02 on APFS, ext4, exFAT, UFS2, NTFS, and ZFS backing images. Each case checks its original storage, the namespace operations, all five final hashes, login and unrelated-account access, and release after normal close. See the [macOS procedures](platforms/MACOS.md#v02-directory-storage-pilot).
@@ -185,7 +185,7 @@ Use `--suite linux-force` on a Linux host for the original eight cases plus the 
 Use `--suite linux-ufs2-namespace` on a Linux host for the eight base cases, L05 with LUKS2 and the three directory engines, and V01 with LUKS1, LUKS2, and kernel-backed VeraCrypt on separate files and devices.
 For each directory case, format a private UFS2 image. Bind the native FUSE process and superblock to that image. Verify each namespace action and all five final digests. Close the vault and release the original UFS2 image and driver.
 The file cases use the installed CLI and the corrected UFS2 driver. They check namespace changes, five hashes after the last reopen, and driver exit after normal close. V01 also verifies access for the owner and an unrelated account and records the optional filesystem features.
-Each device case uses a loop with a separate 512 MiB backing file. Provide `makefs-freebsd`, dm-crypt, FUSE, and the corrected UFS2 driver recorded during setup. The device cases check the original UFS2 filesystem, stop the driver with normal close, and release the loop. They give coverage for the owned block device path. For a physical sample, use its assigned physical device case.
+Each device case uses a loop with a separate 512 MiB backing file. Provide `makefs-freebsd`, dm-crypt, FUSE, and the verified, corrected UFS2 driver. The device cases check the original UFS2 filesystem, stop the driver with normal close, and release the loop. They give coverage for the owned block device path. For a physical sample, use its assigned physical device case.
 Use `--suite linux-tagged-mount` on a Linux host for the original eight cases plus L06.
 L06 opens two disposable LUKS2 files with separate tags. It closes the selected file by source and tag, reads the control file through its original mount, then closes the control.
 Provide native loop and dm-crypt support, `cryptsetup`, `losetup`, writable ext4 support, and passwordless sudo for the login user.
@@ -209,14 +209,13 @@ To run the implemented selection on all eleven hosts, start one command:
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host all --suite implemented
 ```
 
-The planner freezes all 360 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
+The planner freezes the selected keys, host profiles, storage inputs and packaging inputs before SSH.
 The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
 Each worker executes only its host's planned keys and selects its native packaging inputs.
 The command waits for one round report with eleven individual host reports.
 An unavailable host remains in the report. An unrelated host failure does not cancel the other hosts.
-Do not dispatch a host with an unavailable or invalid setup apply receipt.
-Record its setup problem in the frozen report limits. Keep its planned keys visible and continue the other hosts.
-Never substitute an older apply receipt for an invalid newer one.
+Check Python before dispatch. The worker checks Git, tools, permissions and selected capabilities under the host lock.
+Record each unmet requirement. Keep the planned keys visible. Block dependent work and continue independent work where safe.
 The report remains a development report. The complete qualification catalog is still required for `run`.
 
 Read `qualification_round` and `qualification_report` from the console output.
@@ -251,17 +250,17 @@ Both run modes use the following checkout sequence. For an existing candidate, a
 2. Freeze the merged inventory, recipe digests, fixture manifest, and expected case list.
 3. Write the round manifest locally before the first SSH connection.
 4. Create a Git bundle with a named reference to the product commit.
-5. Transfer the bundle to each host. Verify its SHA-256.
-6. Clone the bundle into a new directory under `source_root/ROUND_ID`.
-7. Check out the exact commit with a detached HEAD. Verify the tree ID and clean worktree.
+5. Check the assigned identity and the worker interpreter. Acquire the host lock. Transfer the bundle and verify its SHA-256.
+6. Check current tools, versions, configuration, permissions and capacity before checkout.
+7. Clone the bundle under `source_root/ROUND_ID`. Check out the exact commit with a detached HEAD. Verify the tree ID and clean worktree.
 8. If the suite revision differs, deploy its verified tree separately.
-9. Verify the current Apply receipt and the prerequisites needed by the selected work.
+9. Save the preflight observations. Do not install, upgrade or repair prerequisites.
 10. For a fresh build, build one candidate on each selected host. For an existing candidate, use the saved package on each selected host.
 
 Probe native identities in a read-only first pass. Check for duplicate identities before installation on the reachable hosts.
-Check each late identity against the saved inventory before setup. Preserve any earlier terminal evidence.
-Acquire the host lock before changing its setup. Bootstrap shell-level prerequisites before clone.
-Freeze all remaining dependencies before build. Verify setup again after a reboot into a selected kernel cohort.
+Check each late identity against the saved inventory before dispatch. Preserve any earlier terminal evidence.
+If Python or Git is missing, report which tool the host needs. Leave its installation to the administrator.
+After a reboot, verify the assigned machine, new boot and required capabilities before starting new work.
 Never reuse a historical checkout or fetch a moving branch during a round.
 Use an exclusive host lock across accounts, aliases, reboots, and dispatcher restarts.
 Bind the lock to the round, host identity, worker instance, and boot identity.
@@ -299,7 +298,7 @@ To run one format, give its full case key. For example, use `--case debian/V10/l
 
 If the coordinator stops after the reboot request, use `lurker-test collect --config site.toml --round ROUND_ID` with the original site file. Collection uses the original request. If readback started and its result is uncertain, preserve the lock and fixture for reconciliation.
 
-Before you start a new pilot after a reboot, use `lurker-env apply --config site.toml --host debian --repo ./lurker --commit PRODUCT_COMMIT` to publish the setup receipt for the current boot. `lurker-env verify` reads the setup state. The test command uses the receipt from Apply. Collection of the original pilot uses its saved reboot request.
+Collect the original pilot with its saved reboot request. A new pilot checks the current boot and its prerequisites directly.
 
 ### NetBSD vault reboot in a round
 
@@ -314,9 +313,9 @@ lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
 
 The script installs the saved package once. For each case, it writes and closes a new vault, opens it again, and appends data. It requests a normal reboot with the vault open. On the new boot, it checks the installed package and the release of the old mount and devices. For CGD it checks the original image and sidecar. For CryFS it mounts the original FFSv2 image and checks the original ciphertext directory. It opens the same vault, compares all five file hashes, closes the vault, and removes the fixture. After the last case, it restores the initial package state. The round runs zero Lurker builds.
 
-For N06, set up the [NetBSD ZFS shutdown hook](../ENVIRONMENT_SETUP/native/netbsd/README.md#zfs-shutdown-hook-for-n06). Use the same command with `--case N06`. This case uses one CGD file with a ZFS data slice. After the append, the test records the original pool GUID and requests a normal reboot with the vault open. During shutdown the hook exports that pool. After reboot the test checks the export record and the original CGD recovery file. It requires the original pool GUID, a normal import in the ZFS history, and all five file hashes. A forced import fails the case.
+For N06, verify the existing [NetBSD ZFS shutdown hook](../ENVIRONMENT_SETUP/native/netbsd/README.md#zfs-shutdown-hook-for-n06). Use the same command with `--case N06`. This case uses one CGD file with a ZFS data slice. After the append, the test records the original pool GUID and requests a normal reboot with the vault open. During shutdown the hook exports that pool. After reboot the test checks the export record and the original CGD recovery file. It requires the original pool GUID, a normal import in the ZFS history, and all five file hashes. A forced import fails the case.
 
-If the coordinator stops after the reboot request, wait for SSH on the guest. Use the original site file and round ID with `lurker-test collect`. If collection gives a missing result while the guest restarts, collect the same round after SSH returns. Keep the original lock and fixture if the readback result is uncertain. Before starting a new pilot after reboot, run `lurker-env apply` on the same host to publish a setup receipt for the current boot.
+If the coordinator stops after the reboot request, wait for SSH on the guest. Use the original site file and round ID with `lurker-test collect`. If collection gives a missing result while the guest restarts, collect the same round after SSH returns. Keep the original lock and fixture if the readback result is uncertain. A new pilot checks the current host and boot directly.
 
 ### OpenBSD CRYPTO reboot in a round
 
@@ -330,7 +329,7 @@ lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
 
 This selection uses a saved TGZ and one CRYPTO file with FFSv2. The test writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the new boot it checks the installed package and the release of the original CRYPTO disk, vnode, and mount. It opens the same vault, checks the original FFSv2 identity and all five hashes, then closes and retires the fixture. At the end, the script restores the initial package state. The round runs zero Lurker builds.
 
-If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the original site file. Before a new pilot, run `lurker-env apply` to publish the receipt for the current boot.
+If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the original site file. A new pilot checks the current host and boot directly.
 
 ### OpenBSD RAID1C reboot in a round
 
@@ -372,9 +371,9 @@ lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
   --case dragonflybsd/V10/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default
 ```
 
-This selection uses a saved PKG and one LUKS1 file with UFS1. The test writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the new boot it loads the stock device mapper with the same procedure as setup. It checks the installed package and the release of the original mappings and vnodes. It opens the original vault, verifies five file hashes, and closes and retires the fixture. At the end, the script restores the initial package state. The round runs zero Lurker builds.
+This selection uses a saved PKG and one LUKS1 file with UFS1. The test writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. The stock device mapper must be available on the new boot. It checks the installed package and the release of the original mappings and vnodes. It opens the original vault, verifies five file hashes, and closes and retires the fixture. At the end, the script restores the initial package state. The round runs zero Lurker builds.
 
-If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the original site file. Before a new pilot, run `lurker-env apply` to publish the receipt for the current boot.
+If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the original site file. A new pilot checks the current host and boot directly.
 
 ### FreeBSD GELI reboot in a round
 
