@@ -113,7 +113,10 @@ class BSDVeraCryptKeyfile:
     def observe(self, label, *, cleanup=False, alias=None):
         links = 1 if alias is None else 2
         current_source = self.source_record(links=links)
-        if (self.original is None or current_source != (self.original | {'links': links})
+        expected_source = self.original
+        if alias is not None and expected_source is not None:
+            expected_source = expected_source | {'links': links}
+        if (expected_source is None or current_source != expected_source
                 or alias is not None and storage_source_record(alias.lstat()) != current_source):
             raise ValueError('The original VeraCrypt source changed')
         current = self.inventory(label + '-inventory', cleanup=cleanup)

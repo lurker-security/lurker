@@ -1,9 +1,12 @@
+from pathlib import Path
 import subprocess
 import sys
 import unittest
+from unittest.mock import Mock
 
 from lurker_lab.suites.openbsd_gpt_partition import (administrator_openbsd_gpt_partition_source,
                                                      openbsd_gpt_disklabel, openbsd_gpt_extent)
+from lurker_lab.suites.openbsd_veracrypt_partition_case import OpenBSDVeraCryptPartition
 
 
 DATA_UUID = '10203040-5060-4708-8090-a0b0c0d0e0f0'
@@ -28,6 +31,21 @@ def listing(primary=GPT, secondary=GPT):
 
 
 class OpenBSDGPTPartitionTests(unittest.TestCase):
+    def test_veracrypt_admits_the_original_gpt_partition_without_file_link_metadata(self):
+        lifecycle = OpenBSDVeraCryptPartition.__new__(OpenBSDVeraCryptPartition)
+        lifecycle.source = Path('/dev/sd3i')
+        original = {'source': str(lifecycle.source), 'partition_uuid': DATA_UUID, 'offset': 131072}
+        lifecycle.original = original
+        lifecycle.partition = original
+        lifecycle.observe_partition = Mock(return_value={'partition': original})
+        lifecycle.inventory = Mock(side_effect=RuntimeError('native mount inventory reached'))
+        with self.assertRaisesRegex(RuntimeError, 'native mount inventory reached'):
+            lifecycle.observe('write-mounted')
+        lifecycle.partition = original | {'offset': 131073}
+        with self.assertRaisesRegex(ValueError, 'original VeraCrypt source changed'):
+            lifecycle.observe('write-mounted')
+        lifecycle.inventory.assert_called_once_with('write-mounted-inventory', cleanup=False)
+
     def test_both_gpt_copies_must_identify_the_assigned_basic_data_extent(self):
         extent = openbsd_gpt_extent(listing(), 'sd3', 2097152, DATA_UUID)
         self.assertEqual((extent['offset'], extent['sectors']), (131072, 1945600))
