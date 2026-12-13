@@ -7,6 +7,12 @@ development interface or the Wayland client interface is available.
 On Fedora, Arch Linux, and openSUSE Leap, install `ntfsprogs` for `mkntfs` and `ntfs-3g` for the userspace driver. The native NTFS test cases also need the writable kernel driver.
 For the installed L07 Wayland case, provide `sway`, `swaymsg`, and `wtype`. Setup installs `sway` and `wtype` on Arch Linux, Debian, Fedora, openSUSE Leap, and Ubuntu. On openSUSE Leap, setup uses `sway-branding-upstream` for the private compositor. The case starts a private display under the test account.
 
+On Gentoo, review the Portage plan for `gui-wm/sway`. The plan can require
+the `harfbuzz` USE flag for FreeType. If the configured repository has no
+`wtype` package, supply a native build from verified source. Put all three
+executables in directories that the administrator controls and the test
+account can find on its command path.
+
 | Host | Install and configure | Ready when |
 | --- | --- | --- |
 | Arch Linux | Install base-devel including makepkg, cryptsetup, btrfs-progs, fuse2/fuse3, util-linux and fonts. Select headers matching the booted kernel. | The login user can run makepkg and access FUSE. The loaded UFS module supports writes. |
