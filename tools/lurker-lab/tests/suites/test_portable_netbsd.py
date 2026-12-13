@@ -4,6 +4,9 @@ from pathlib import Path
 import struct
 import tarfile
 import unittest
+from unittest.mock import patch
+
+from lurker_lab.common.ssh import Identity
 
 import test_netbsd_package as fixtures
 from lurker_lab.suites import portable_netbsd as reader
@@ -121,3 +124,64 @@ class ArchiveTests(unittest.TestCase):
         self.data[reader.LICENSES + 'unplanned'] = b'extra'
         with self.assertRaisesRegex(ValueError, 'notice set'):
             reader.inspect_archive(self.package())
+
+    identity = Identity('netbsd', 'NetBSD', 'amd64', '11.2', '', '', 1000, '/home/test', 'machine', 'boot', '/usr/pkg/bin/sudo')
+
+    def test_admission_observes_native_runtime_and_keeps_both_releases(self):
+        sudo = self.identity.sudo
+        paths = {sudo: {'path': sudo, 'privileged_hash': True}}
+        calls = []
+
+        def query(directory, label, argv, **kwargs):
+            calls.append(argv)
+            answers = {'PKG_DBDIR': '/var/db/pkg', 'PKG_REFCOUNT_DBDIR': '/var/db/refcount', '-p': 'x86_64',
+                       'sudo-1.9.17p1': 'sudo-1.9.17p1', sudo: 'sudo-1.9.17p1'}
+            output = directory / label
+            output.write_text('SHA256 (/usr/pkg/bin/sudo) = ' + 'a' * 64 if argv[0] == sudo else answers[argv[-1]])
+            return {'exit': 0, 'stdout': {'path': str(output)}, 'stderr': {'bytes': 0}}
+
+        with (patch.object(reader, 'native_query', query), patch.object(reader, 'verify_libraries'),
+              patch.object(reader, 'root_path', lambda path, *args: path),
+              patch.object(reader, 'dependency_paths', return_value=paths),
+              patch.object(reader, 'sha256_file', return_value='d' * 64)):
+            result = reader.inspect_package(self.package(), self.identity, self.fixture.root)
+            native = result['native']
+            self.assertEqual(native['source_commit'], self.rev)
+            self.assertEqual(native['native']['paths'][sudo]['sha256'], 'a' * 64)
+            self.assertEqual((native['release'], native['native']['release']), ('11.1', '11.2'))
+            self.assertNotIn('/usr/sbin/pkg_create', [argv[0] for argv in calls])
+            paths.clear()
+            with self.assertRaisesRegex(ValueError, 'owner'):
+                reader.inspect_package(self.package(), self.identity, self.fixture.root)
+
+    def test_revision_absence_is_not_filled_from_the_assignment(self):
+        self.rev = None
+        with patch.object(reader, 'observe_context', return_value={}):
+            result = reader.inspect_package(self.package(), self.identity, self.fixture.root, product_commit='f' * 40)
+        self.assertIsNone(result['product_commit'])
+        self.assertIsNone(result['native']['source_commit'])
+
+    def test_bad_inputs_never_reach_native_probes(self):
+        with patch.object(reader, 'observe_context') as observe:
+            with self.assertRaisesRegex(ValueError, 'revision'):
+                reader.inspect_package(self.package(), self.identity, self.fixture.root, product_commit='d' * 40)
+            with self.assertRaises(ValueError):
+                reader.inspect_package(self.package(mutate=lambda m: m.pop('files')), self.identity, self.fixture.root)
+            path = self.package()
+            path.write_bytes(path.read_bytes()[:-100])
+            with self.assertRaises(ValueError):
+                reader.inspect_package(path, self.identity, self.fixture.root)
+            observe.assert_not_called()
+
+    def test_external_library_contents_are_checked_without_execution(self):
+        path = self.fixture.root / 'libtest.so.1'
+        path.write_bytes(elf_fixture(('libc.so.12',)))
+        manifest = {'native_dependencies': [
+            {'file': 'bin/lurker', 'bundled': True, 'dependencies': [{'name': path.name, 'path': str(path)}]},
+            {'file': str(path), 'bundled': False, 'dependencies': [{'name': 'libc.so.12', 'path': '/lib/libc.so.12'}]},
+        ]}
+        with patch.object(reader, 'root_path', Path):
+            reader.verify_libraries(manifest)
+            path.write_bytes(elf_fixture(('libother.so.0',)))
+            with self.assertRaisesRegex(ValueError, 'dependency mismatch'):
+                reader.verify_libraries(manifest)

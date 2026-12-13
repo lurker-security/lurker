@@ -3,12 +3,20 @@
 import hashlib
 from pathlib import Path
 import re
+import stat
 import struct
 import tarfile
+import zlib
+
+from lurker_lab.common.records import sha256_file
 
 from .bundles import load_json
 
 from .elf_libraries import dynamic_strings, elf_library_names
+from .native_probe import native_query
+from .netbsd_context import NATIVE_TOOLS
+from .netbsd_guard import root_path
+from .netbsd_inputs import dependency_paths
 from .netbsd_metadata import PREFIX, inspect_build_info, inspect_plist
 from .netbsd_package import CONTROLS, archive_inventory
 from .pkg_inputs import DISPLAY
@@ -189,3 +197,92 @@ def inspect_archive(path):
     check_runtime(manifest, programs)
     commit = check_provenance(manifest, metadata[RUST], metadata[ENGINE], metadata[NOTICES], inventory)
     return version, files, commit, manifest, build, dependencies
+
+
+def verify_libraries(manifest):
+    """Check the actual library aliases and transitive dependencies without ldd."""
+    targets = {dep['name']: dep['path'] for item in manifest['native_dependencies'] for dep in item['dependencies']}
+    for item in manifest['native_dependencies']:
+        if item['bundled']:
+            continue
+        name = item['file']
+        library = LOADER if name == LOADER else Path(name).name
+        path = root_path(targets[library])
+        if Path(name).resolve(strict=True) != path or path.stat().st_size > 512 * 1024**2:
+            raise ValueError('NetBSD library alias changed or file is oversized: ' + name)
+        info = elf_library_names(path.read_bytes())
+        if not info or set(info['needed']) != {dep['name'] for dep in item['dependencies']}:
+            raise ValueError('NetBSD library dependency mismatch: ' + name)
+
+
+def observe_context(identity, scratch, manifest, build, dependencies):
+    counter = 0
+
+    def query(*argv):
+        nonlocal counter
+        counter += 1
+        root_path(argv[0])
+        result = native_query(scratch, 'netbsd-input-' + str(counter), list(argv), timeout=30, limit=1024**2)
+        if result['exit'] != 0 or result['stderr']['bytes']:
+            raise ValueError('NetBSD runtime observation failed: ' + ' '.join(argv))
+        return Path(result['stdout']['path']).read_text(encoding='utf-8').strip()
+
+    tools = {name: sha256_file(root_path(name)) for name in NATIVE_TOOLS}
+    database = str(root_path(query('/usr/sbin/pkg_admin', 'config-var', 'PKG_DBDIR'), True))
+    refcount = str(root_path(query('/usr/sbin/pkg_admin', 'config-var', 'PKG_REFCOUNT_DBDIR'), True))
+    if query('/usr/bin/uname', '-p') != build['architecture']:
+        raise ValueError('NetBSD processor differs from the package architecture')
+    paths = dependency_paths(manifest)
+    verify_libraries(manifest)
+    owners = set()
+    for name, record in sorted(paths.items()):
+        root_path(record['path'])
+        if record['privileged_hash']:
+            if name != '/usr/pkg/bin/sudo' or record['path'] != name or identity.sudo != name:
+                raise ValueError('NetBSD privileged checksum requires the fixed native sudo path')
+            value = query(name, '-n', '/usr/bin/cksum', '-a', 'sha256', name)
+            match = re.fullmatch(r'SHA256 \(/usr/pkg/bin/sudo\) = ([0-9a-f]{64})', value)
+            if not match:
+                raise ValueError('invalid NetBSD sudo checksum output')
+            record['sha256'] = match[1]
+        record['owner'] = None
+        if name.startswith('/usr/pkg/'):
+            owner = query('/usr/sbin/pkg_info', '-K', database, '-Fe', name)
+            if owner not in dependencies:
+                raise ValueError('NetBSD dependency owner differs for ' + name)
+            record['owner'] = owner
+            owners.add(owner)
+    if sorted(owners) != dependencies:
+        raise ValueError('NetBSD package has undeclared or unverified dependency owners')
+    for owner in dependencies:
+        if query('/usr/sbin/pkg_info', '-K', database, '-e', owner) != owner:
+            raise ValueError('NetBSD runtime dependency is not registered: ' + owner)
+    if any(sha256_file(root_path(name)) != value for name, value in tools.items()):
+        raise ValueError('NetBSD package tools changed during inspection')
+    return {'schema': 1, 'system': 'NetBSD', 'release': identity.release, 'architecture': build['architecture'],
+            'pkgtools_version': build['pkgtools_version'], 'database': database, 'refcount_database': refcount,
+            'dependencies': dependencies, 'paths': paths, 'native_tools': tools}
+
+
+def inspect_package(path, identity, scratch, *, product_commit=None):
+    """Inspect the assigned TGZ and bind its verified inventory to this worker."""
+    if (identity.host_id, identity.system, identity.arch) != ('netbsd', 'NetBSD', 'amd64'):
+        raise ValueError('NetBSD package requires its assigned NetBSD amd64 target')
+    try:
+        before = path.lstat()
+        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or not 0 < before.st_size <= 8 * 1024**3:
+            raise ValueError('expected a single bounded regular NetBSD package')
+        version, files, commit, manifest, build, dependencies = inspect_archive(path)
+        if product_commit is not None and commit is not None and commit != product_commit:
+            raise ValueError('NetBSD embedded revision differs from the assignment')
+        context = observe_context(identity, scratch, manifest, build, dependencies)
+        after = path.lstat()
+        if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+                after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+            raise ValueError('NetBSD package changed during inspection')
+    except (AttributeError, KeyError, TypeError, IndexError, OSError, EOFError, tarfile.TarError, zlib.error,
+            RecursionError, OverflowError, struct.error) as error:
+        raise ValueError(f'NetBSD package inspection failed ({type(error).__name__}): {error}') from error
+    native = {key: build[key] for key in ('architecture', 'release', 'pkgtools_version')}
+    native.update(dependencies=dependencies, source_commit=commit, native=context)
+    return {'version': version, 'files': files, 'native': native, 'product_commit': commit}
