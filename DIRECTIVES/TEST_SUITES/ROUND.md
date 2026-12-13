@@ -315,7 +315,7 @@ The script installs the saved package once. For each case, it writes and closes 
 
 For N06, verify the existing [NetBSD ZFS shutdown hook](../ENVIRONMENT_SETUP/native/netbsd/README.md#zfs-shutdown-hook-for-n06). Use the same command with `--case N06`. This case uses one CGD file with a ZFS data slice. After the append, the test records the original pool GUID and requests a normal reboot with the vault open. During shutdown the hook exports that pool. After reboot the test checks the export record and the original CGD recovery file. It requires the original pool GUID, a normal import in the ZFS history, and all five file hashes. A forced import fails the case.
 
-If the coordinator stops after the reboot request, wait for SSH on the guest. Use the original site file and round ID with `lurker-test collect`. If collection gives a missing result while the guest restarts, collect the same round after SSH returns. Keep the original lock and fixture if the readback result is uncertain. A new pilot checks the current host and boot directly.
+If the coordinator stops after the reboot request, wait for SSH on the guest. Use the original site file and round ID with `lurker-test collect`. Keep the original lock and fixture if the readback result is uncertain. A new pilot checks the current host and boot directly.
 
 ### OpenBSD CRYPTO reboot in a round
 
@@ -443,7 +443,9 @@ Use private pipes or the tested terminal prompt for credentials.
 
 Commit the job identity on the host before launch. Use one launch token per host and round.
 On reconnect, read the persisted token and worker state before any dispatch decision.
-Poll a live worker. A failed SSH probe leaves its state unknown.
+Follow the [adaptive polling plan](IMPLEMENTATION_PLAN.md#adaptive-ssh-polling). Keep the last observed case state while SSH is unavailable.
+The planned automatic retries and [six case statuses](REPORT.md#classify-each-planned-key) require a runner update.
+For an older runner that exits after an interruption, use `collect` with the same round ID.
 Collect terminal receipts without rerunning tests. Preserve the first failed observation.
 Use a new round ID for a new test attempt.
 
@@ -451,5 +453,6 @@ For a timeout during storage I/O, stop observation at the deadline.
 Keep the lock, process identity, fixture, and native resource state.
 Do not force an unmount, detach a provider, or reboot to obtain a terminal result.
 Stop dependent cases. Continue work on independent hosts.
-At the fixed collection deadline, publish the partial report with all planned hosts.
+At the fixed collection deadline, publish all planned hosts. Preserve each verified outcome and each known prerequisite block.
+Under the new contract, mark each unresolved selected key ERROR and identify the cause. A temporary disconnect alone does not change the result.
 A later collection can publish a new report revision from the same round.

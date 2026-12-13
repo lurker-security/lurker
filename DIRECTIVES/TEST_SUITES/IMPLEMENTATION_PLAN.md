@@ -50,7 +50,7 @@ lurker-test full-report --output-root OUTPUT_ROOT
 
 Label every pilot report as a development result. Store it separately from qualification results.
 Use all eleven host IDs for `run`. Print the round ID before dispatch. Wait for the round report.
-Use `collect` to continue observation after an interruption. Use `report` to read a local snapshot.
+Use `collect` to resume after the coordinator stops or to retrieve late evidence. Use `report` to read a local snapshot.
 Preserve the command behavior in the [round procedure](ROUND.md).
 Implement its specified script path as a thin entry point to the installed package. Apply the same rule to the [worker interface](ADAPTERS.md).
 Keep the existing [SSH job runner](REMOTE.md) available for its current callers.
@@ -222,7 +222,10 @@ Verify the host ID, plan digest, recipe digest, artifact digest, and ordered ass
 Reject unsafe paths and inconsistent terminal receipts. Store each verified bundle by its manifest digest.
 Keep earlier snapshots available after a late transfer.
 
-Use the [report contract](REPORT.md) to distinguish PASS, FAIL, BLOCKED, MISSING, and INVALID.
+Implement the [six case statuses](REPORT.md#classify-each-planned-key) in the worker, collector and both report views.
+Use NOT RUN and RUNNING for progress. Close each selected key with PASS, FAIL, BLOCKED or ERROR.
+Keep a known preflight block when no worker starts. Preserve a verified failure if a later automation error occurs.
+Verify that the coordinator records the cause of each unresolved result at the deadline. Test offline replay of older snapshots.
 Return 0 for PASS, 1 for FAIL, 2 for INCOMPLETE, and 64 for invalid input.
 Show the host counts and all planned cases. Preserve incomplete counts when another case fails.
 Render host and round views from the same verified data. Repeated offline renders must produce identical bytes.
