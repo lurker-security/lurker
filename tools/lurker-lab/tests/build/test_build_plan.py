@@ -1,0 +1,55 @@
+from dataclasses import replace
+import hashlib
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+
+from lurker_lab.build.deb_build import ASSETS
+from lurker_lab.build.plan import prepare, read_plan
+from lurker_lab.common.inventory import load_site
+from lurker_lab.common.macos_inputs import ASSETS as MAC_ASSETS
+from lurker_lab.common.source import checkout_source
+from test_planner import tool_identity
+
+
+class BuildPlanTests(unittest.TestCase):
+    def test_local_committed_bytes_and_build_only_worker(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = root / "repo"
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            for name in [*ASSETS, *MAC_ASSETS, "Cargo.lock"]:
+                path = repo / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"committed")
+            (repo / "Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@invalid",
+                            "commit", "-qm", "local only"], check=True)
+            (repo / "Cargo.lock").write_text("dirty")
+            site = replace(load_site(Path(__file__).resolve().parents[2] / "examples/site.toml"),
+                           output_root=root / "results")
+            output = root / "packages"
+            operation = prepare(site, repo, "HEAD", output, version=tool_identity())
+            plan = read_plan(operation)
+            self.assertEqual(plan["lockfile_sha256"], hashlib.sha256(b"committed").hexdigest())
+            self.assertEqual(plan["version"], "1.2.3")
+            self.assertEqual(plan["controls"], [])
+            self.assertEqual(len(plan["hosts"]), 11)
+            with zipfile.ZipFile(operation / "tools.zip") as tools:
+                self.assertFalse(any(name.startswith(("lurker_lab/environment/", "lurker_lab/suites/"))
+                                     for name in tools.namelist()))
+            subprocess.run([sys.executable, "-IB", "-c",
+                            "import sys;sys.path.insert(0,sys.argv[1]);import lurker_lab.build.pipeline",
+                            str(operation / "tools.zip")], check=True, cwd=root)
+            checkout_source(operation / "source.bundle", root / "private", plan["product"])
+            self.assertEqual((root / "private/Cargo.lock").read_text(), "committed")
+            self.assertEqual((repo / "Cargo.lock").read_text(), "dirty")
+            with self.assertRaisesRegex(ValueError, "fresh"):
+                prepare(site, repo, "HEAD", output)
+            (operation / "source.bundle").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "input changed"):
+                read_plan(operation)

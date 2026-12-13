@@ -1,0 +1,89 @@
+"""Freeze an independent native Build before making any SSH connection."""
+
+from dataclasses import asdict
+from datetime import timedelta
+import hashlib
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import tempfile
+import tomllib
+
+from lurker_lab.common.commands import utc_now, utc_text
+from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.common.macos_inputs import ASSETS as MAC_ASSETS
+from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
+from lurker_lab.common.source import bundle_source, package_tools, private_directory
+from lurker_lab.common.version import tools_identity
+from .deb_build import ASSETS as LINUX_ASSETS
+
+
+def build_tools(identity):
+    selected = {name: stamp for name, stamp in identity["files"].items()
+                if name == "__init__.py" or name.startswith(("build/", "common/"))}
+    return identity | {"files": selected}
+
+
+def prepare(site, repo, revision, output, *, version=None):
+    if set(site.hosts) != set(HOST_IDS):
+        raise ValueError("Build requires all eleven targets")
+    output = Path(output).absolute()
+    if output.is_symlink() or (output.exists() and (not output.is_dir() or any(output.iterdir()))):
+        raise ValueError("Build requires a fresh package directory")
+    if site.output_root.resolve().is_relative_to(output.resolve()) or output.resolve().is_relative_to(
+            (site.output_root / "builds").resolve()):
+        raise ValueError("package output would overlap Build records")
+    version = build_tools(version or tools_identity())
+    root = private_directory(site.output_root / "builds")
+    with tempfile.TemporaryDirectory(dir=root, prefix=".prepare-") as folder:
+        work = Path(folder)
+        product = bundle_source(repo, revision, work / "source.bundle")
+
+        def content(name):
+            return subprocess.check_output(["git", "--no-optional-locks", "-C", str(repo),
+                                            "show", product["commit"] + ":" + name])
+
+        release = tomllib.loads(content("Cargo.toml").decode())["workspace"]["package"]["version"]
+        if not isinstance(release, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", release):
+            raise ValueError("invalid native package version")
+        assets = {name: hashlib.sha256(content(name)).hexdigest()
+                  for name in sorted(set(MAC_ASSETS) | set(LINUX_ASSETS))}
+        tools = package_tools(work / "tools.zip", version)
+        now = utc_now()
+        identifier = now.strftime("build-%Y%m%dT%H%M%SZ-") + secrets.token_hex(16)
+        hosts = {name: asdict(site.hosts[name]) | {"devices": [], "reboot_guest": False}
+                 for name in sorted(HOST_IDS)}
+        value = {"schema": 1, "operation": identifier, "created": utc_text(now),
+                 "deadline": utc_text(now + timedelta(days=7)), "product": product, "version": release,
+                 "tools": tools | {"commit": version["commit"]}, "hosts": hosts, "assets": assets,
+                 "lockfile_sha256": hashlib.sha256(content("Cargo.lock")).hexdigest(),
+                 "controls": [], "output": str(output.resolve())}
+        atomic_json(work / "plan.json", value)
+        atomic_json(work / "plan-sha256.json", {"sha256": sha256_file(work / "plan.json")})
+        output.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if output.is_symlink() or any(output.iterdir()):
+            raise ValueError("package destination changed during preparation")
+        # Reserve the output for this operation, including while the coordinator is offline.
+        with (output / "manifest.json").open("xb") as stream:
+            stream.write(json_bytes({"schema": 1, "packages": {}}))
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.rename(work, root / identifier)
+    return root / identifier
+
+
+def read_plan(root):
+    root = Path(root)
+    if sha256_file(root / "plan.json") != read_json(root / "plan-sha256.json")["sha256"]:
+        raise ValueError("Build request changed after dispatch")
+    plan = read_json(root / "plan.json")
+    if plan["operation"] != root.name or plan["schema"] != 1 or sorted(plan["hosts"]) != sorted(HOST_IDS):
+        raise ValueError("invalid Build request")
+    for name, field in (("tools.zip", "tools"), ("source.bundle", "product")):
+        path = root / name
+        if (path.is_symlink() or not path.is_file() or path.stat().st_size != plan[field]["bytes"]
+                or sha256_file(path) != plan[field]["sha256"]):
+            raise ValueError("Build input changed: " + name)
+    return plan
