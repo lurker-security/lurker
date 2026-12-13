@@ -422,7 +422,10 @@ class ConsoleCollectionControls(unittest.TestCase):
     def test_package_deadline_then_late_and_duplicate_delivery(self):
         self.package_workers(late=True)
 
-    def package_workers(self, *, late):
+    def test_package_prerequisites_capacity_and_product_failure_remain_independent(self):
+        self.package_workers(late=False, mixed=True)
+
+    def package_workers(self, *, late, mixed=False):
         program = [sys.executable, '-I', '-S', '-B', '-c', 'print("fixture ready")']
         identifier = 'fixture-output'
         expected = {'exit': 0, 'output': 'fixture ready\n'}
@@ -455,6 +458,9 @@ class ConsoleCollectionControls(unittest.TestCase):
 
         def run_case(case, context):
             inputs = context['inputs']
+            if mixed and context["identity"].host_id == "fedora":
+                case.check(identifier, {"exit": 1, "output": "failed fixture"})
+                return
             case.command(identifier, program, inputs.source, inputs.environment,
                          observe=lambda result: {'exit': result['exit'], 'output': Path(result['log']).read_text()})
 
@@ -462,11 +468,29 @@ class ConsoleCollectionControls(unittest.TestCase):
         cutoff = started + timedelta(days=7, seconds=-60)
         with self.console_round(started, lambda: cutoff, withheld.__contains__,
                                 run_host, catalog, drop_launch_reply='debian', qualification=True, package=True) as control, ExitStack() as context:
+            if mixed:
+                context.enter_context(patch("lurker_lab.suites.coordinator.resolve",
+                    lambda ssh: {"python": None if ssh.host.id == "ubuntu" else sys.executable}))
+                context.enter_context(patch.object(worker, "required_capabilities", lambda _: {"fixture-driver"}))
+                context.enter_context(patch.object(worker, "required_tools", lambda _: {"fixture-reader"}))
+
+            def capacity(_roots, job, _environment, host, _recipe):
+                if mixed and host == "openbsd":
+                    from lurker_lab.common.capacity import allocation_capacity, RESERVE
+                    with patch("lurker_lab.common.capacity.volume", return_value={
+                            "filesystem_device": 5, "free_bytes": RESERVE}):
+                        return allocation_capacity({"scratch": (job, 1)}) | {"admission_enforced": True}
+                return {"ready": True, "admission_enforced": True}
+
             def observe(_host, _profile, identity, _roots, *_args):
+                self.assertIsNone(_profile)
+                self.assertFalse(_args[-1])
+                self.assertFalse({"git", "cargo", "rustc"}.intersection(_args[-3]))
+                driver = "missing" if mixed and _host.id == "gentoo" else "ready"
                 tools = {'python': sys.executable}
-                return {'ready': True, 'issues': [], 'capabilities': [{'id': k, 'status': 'ready'} for k in _args[-2]], 'tools': [], 'selected': tools,
+                return {'ready': True, 'issues': [], 'capabilities': [{'id': k, 'status': driver} for k in _args[-2]], 'tools': [], 'selected': tools,
                         'environment': {'HOME': identity.home, 'PATH': '/usr/bin:/bin'},
-                        'tool_ready': dict.fromkeys(_args[-3], True)}
+                        'tool_ready': dict.fromkeys(_args[-3], not (mixed and _host.id == 'opensuse'))}
 
             def release(host):
                 with guard:
@@ -498,13 +522,35 @@ class ConsoleCollectionControls(unittest.TestCase):
             native = {'native_identity': lambda host: control.identities[host.id], 'HostLock': host_lock,
                       'tools_identity': fixtures.tool_identity, 'qa_catalog': catalog, 'observe_inputs': observe,
                       'checkout_source': unittest.mock.Mock(side_effect=AssertionError('QA checkout')), 'install_assignment': run_case,
-                      'case_capacity': lambda *_args: {'ready': True, 'admission_enforced': True}}
+                      'case_capacity': capacity}
             for name, value in native.items():
                 context.enter_context(patch.object(worker, name, value))
             context.enter_context(patch.object(subprocess, 'Popen', local_process))
             status = main(control.command)
             states = {host: read_json(control.root / 'launch' / host / 'state.json') for host in control.identities}
             published = control.root / 'reports/1'
+            if mixed:
+                self.assertEqual(status, 1, states)
+                results = read_json(published / 'results.json')
+                self.assertEqual(results["counts"], {"planned": 11, "PASS": 6, "FAIL": 1, "BLOCKED": 4,
+                                                      "NOT RUN": 0, "RUNNING": 0, "ERROR": 0})
+                by_name = {case["key"].split("/")[0]: case for case in results["cases"]}
+                self.assertIn("Python", by_name["ubuntu"]["detail"])
+                self.assertEqual(by_name["fedora"]["first_step"], identifier)
+                page = (control.site.output_root / "full-report/index.html").read_text()
+                for cause in ("fixture-reader", "fixture-driver", "case-storage-capacity"):
+                    self.assertIn(cause, page)
+                record, = (control.root / "hosts/openbsd").glob("*/evidence/*-capacity.json")
+                space = read_json(record)["filesystems"]["5"]
+                self.assertEqual(space["required_bytes"], space["free_bytes"] + 1)
+                self.assertEqual(space["reserve_bytes"], space["free_bytes"])
+                self.assertEqual(set(control.launches), set(HOST_IDS) - {"ubuntu"})
+                self.assertEqual(set(host for host, _ in trace), set(HOST_IDS) - {
+                    "ubuntu", "fedora", "gentoo", "opensuse", "openbsd"})
+                native['checkout_source'].assert_not_called()
+                self.assertEqual(main(["report", "--round", control.root.name,
+                                       "--output-root", str(control.root.parent)]), 1)
+                return
             if late:
                 self.assertEqual(status, 2, states)
                 first = read_json(published / 'results.json')
