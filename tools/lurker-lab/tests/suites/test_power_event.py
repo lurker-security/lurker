@@ -7,7 +7,7 @@ from lurker_lab.common.ssh import Identity
 from lurker_lab.suites.power_event import power_ticket, verify_cut
 
 
-class PowerEventTests(unittest.TestCase):
+class PowerFixture:
     def setUp(self):
         self.before = Identity("debian", "Linux", "x86_64", "6", "debian", "13", 1000, "/home/test",
                                "assigned", "old", "/usr/bin/sudo")
@@ -20,6 +20,8 @@ class PowerEventTests(unittest.TestCase):
         digest = hashlib.sha256(json_bytes(power_ticket(self.checkpoint))).hexdigest()
         self.event = {"ticket_sha256": digest, "event": "abrupt-power-off", "workload_alive": True, "cut_ns": 101}
 
+
+class PowerEventTests(PowerFixture, unittest.TestCase):
     def test_requires_matching_event_and_new_boot(self):
         verify_cut(self.checkpoint, self.event, self.before, self.after)
         for after in (self.before, replace(self.after, machine="other"), replace(self.after, release="7")):
