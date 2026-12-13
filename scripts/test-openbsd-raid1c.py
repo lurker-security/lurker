@@ -616,6 +616,7 @@ class InvokingOwnerSuite(MirrorSuite):
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--worker-report", action="store_true", help="Return the result and private logs as JSON")
     parser.add_argument("--commit", required=True, help="Exact full source Git SHA of the supplied CLI artifact")
     parser.add_argument("--root", type=Path, default=Path("/tmp"))
     parser.add_argument("--size-gb", default="0.125", help="Size per member, at least 0.0625 GiB")
@@ -665,6 +666,9 @@ def main(argv=None):
             os.environ.pop(name, None)
         suite = InvokingOwnerSuite(options) if options.owner_user else MirrorSuite(options)
         result = suite.run_full_storage() if options.full_storage else suite.run()
+        if options.worker_report:
+            print(json.dumps(BASE.worker_report(suite)))
+            return 0 if result["status"] == "passed" else 1
         print(json.dumps({"schema": 1, "suite": result["suite"], "status": result["status"],
                           "source_commit": result["source_commit"], "counts": result["counts"],
                           "duration_seconds": result["duration_seconds"], "result": str(suite.root / "result.json"),

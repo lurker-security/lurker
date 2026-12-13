@@ -32,6 +32,17 @@ class HarnessTests(unittest.TestCase):
         with mock.patch.object(harness.os, "geteuid", return_value=1000):
             return harness.parse_args(["--binary", str(self.binary), "--backend", "gocryptfs", "--root", str(self.root), *extras])
 
+    def test_worker_report_redacts_credentials_and_refuses_external_log_links(self):
+        suite = harness.Suite(self.options("--worker-report"))
+        log = suite.logs / "open.log"
+        log.write_text(suite.password + " " + suite.wrong)
+        report = harness.worker_report(suite)
+        self.assertEqual(report["logs"], {"open.log": "[REDACTED] [REDACTED]"})
+        self.assertNotIn("logs", suite.result)
+        (suite.logs / "other.log").symlink_to(self.binary)
+        with self.assertRaises(OSError):
+            harness.worker_report(suite)
+
     def test_busy_timeout_cannot_pass_even_with_a_live_mount(self):
         suite = harness.Suite(self.options())
         with mock.patch.object(suite, "cli", return_value={"exit_code": 124}), \

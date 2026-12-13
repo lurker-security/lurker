@@ -338,6 +338,8 @@ request.send();
         if self.received[before:] != [self.token]:
             raise AssertionError(f"Firefox did not return the expected profile data during {phase}; {log}")
 
+        suite.result["firefox"][phase + "_sha256"] = hashlib.sha256(self.received[before].encode()).hexdigest()
+
     def close(self):
         self.server.shutdown()
         self.thread.join()
@@ -1074,6 +1076,7 @@ class Suite:
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True, help="Exact CLI artifact; never search PATH")
+    parser.add_argument("--worker-report", action="store_true", help="Return the result and private logs as JSON")
     parser.add_argument("--backend", choices=sorted(BACKENDS), required=True)
     parser.add_argument("--cipher", choices=["aes", "serpent", "twofish"])
     parser.add_argument("--filesystem", choices=["hammer2", "fat32"],
@@ -1169,10 +1172,28 @@ def parse_args(argv=None):
     return options
 
 
+def worker_report(suite):
+    """Keep private fixture logs accessible to the original worker after sudo."""
+    logs = {}
+    for path in sorted(suite.logs.glob("*.log")):
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.geteuid():
+                raise ValueError("Unexpected campaign log file")
+            data = stream.read(MAX_TRANSCRIPT + 1)
+            if len(data) > MAX_TRANSCRIPT:
+                raise ValueError("Campaign log exceeds the terminal limit")
+            logs[path.name] = redact(data, [suite.password, suite.wrong])
+    return suite.result | {"logs": logs}
+
+
 def main(argv=None):
     try:
         suite = Suite(parse_args(argv))
         result = suite.run_full_storage() if suite.options.full_storage else suite.run()
+        if suite.options.worker_report:
+            print(json.dumps(worker_report(suite)))
+            return 0 if result["status"] == "passed" else 1
         print(json.dumps({"schema": SCHEMA, "status": result["status"], "backend": result["backend"],
                           "counts": result["counts"], "duration_seconds": result["duration_seconds"],
                           "result": str(suite.report_root / "result.json"), "diagnostic": result.get("diagnostic")}))
