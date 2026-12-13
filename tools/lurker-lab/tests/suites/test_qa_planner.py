@@ -1,6 +1,9 @@
 from dataclasses import replace
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
+import zipfile
 import unittest
 from unittest.mock import patch
 
@@ -25,6 +28,17 @@ class PackagePlannerTests(unittest.TestCase):
                  patch("lurker_lab.common.ssh.SSH.run", side_effect=AssertionError("unexpected SSH")):
                 archive = prepare_qa(site, root / "input", version=version)
             package.unlink()
+            with zipfile.ZipFile(archive / "tools.zip") as tools:
+                self.assertFalse(any(name.startswith("lurker_lab/build/") for name in tools.namelist()))
+                self.assertNotIn("lurker_lab/environment/worker.py", tools.namelist())
+            command = ("import sys;sys.path.insert(0,sys.argv[1]);"
+                       "from lurker_lab.suites import worker;"
+                       "from lurker_lab.common.version import tools_identity;"
+                       "from lurker_lab.suites.qa_catalog import qa_catalog;"
+                       "import jinja2;assert tools_identity()['commit']==sys.argv[2];"
+                       "assert len(qa_catalog(reboot_hosts=set())[1])==1905")
+            subprocess.run([sys.executable, "-ISB", "-c", command, str(archive / "tools.zip"), version["commit"]],
+                           cwd=root, check=True)
             assignments = read_json(archive / "packages.json")
             self.assertEqual(set(assignments), set(HOST_IDS))
             self.assertIn("problem", assignments["ubuntu"])

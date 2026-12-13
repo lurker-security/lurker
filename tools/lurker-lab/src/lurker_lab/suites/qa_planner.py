@@ -22,6 +22,14 @@ from .qualification_scope import PLATFORMS, filesystem_scope
 from .worker_dependencies import include_renderer
 
 
+def qa_tools(version):
+    # Setup probes remain available to the native readers. Never transfer
+    # the provisioning entry points or release builders with a QA plan.
+    excluded = {"environment/cli.py", "environment/worker.py", "environment/coordinator.py"}
+    return version | {"files": {path: stamp for path, stamp in version["files"].items()
+                                if not path.startswith("build/") and path not in excluded}}
+
+
 def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cases=()):
     hosts = sorted(HOST_IDS)
     if sorted(site.hosts) != hosts:
@@ -34,7 +42,7 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
         hosts = [pilot]
     reboot = {host.id for host in site.hosts.values() if host.reboot_guest and host.id != "macos"}
     catalog, rows = qa_catalog(reboot_hosts=reboot, hosts=hosts, suites=suites, cases=cases)
-    version = version or tools_identity()
+    version = qa_tools(version or tools_identity())
     root = private_directory(site.output_root)
     with tempfile.TemporaryDirectory(prefix=".qa-inputs-", dir=root) as temporary:
         work = Path(temporary)
