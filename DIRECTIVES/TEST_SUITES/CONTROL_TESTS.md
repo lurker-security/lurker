@@ -1,6 +1,6 @@
 # Coordinator and report acceptance cases
 
-Run these tests against the future coordinator with a fixed clock, local SSH substitute and read-only fixture bundles.
+Run these tests against the coordinator with a fixed clock, local SSH substitute and read-only fixture bundles.
 Use the same planner, collector and renderer as a real round. Use no product storage, actual reboot or model service.
 Record the exit, ordered event trace, case counts and digest of each output.
 
@@ -64,6 +64,29 @@ Apply these checks in addition to T01–T19. See [native acceptance for reuse](I
 | Select a saved candidate on an independently prepared host. Repeat with an unrelated package change and with a missing driver. | Reuse the same package with zero builds. The unrelated change has no effect. The missing driver blocks only the cases that need it. |
 | Interrupt collection after a product case finishes. Replay the closed report offline. | Collection recovers the original receipt. Offline replay identifies the candidate and reproduces the report bytes. The later report counts only its own planned cases. |
 
+## Run the local controls
+
+Use the tool development environment with Python 3.11 or later, the
+[tool dependencies](../../tools/lurker-lab/pyproject.toml) and Git for
+the historical test fixtures. From the repository root, run the following
+command with a private output directory.
+
+```sh
+PYTHONPATH=tools/lurker-lab/src python -B tools/lurker-lab/tests/suites/run_controls.py --output-root ./control-results </dev/null
+```
+
+The [selection](../../tools/lurker-lab/src/lurker_lab/suites/control_evidence.py)
+maps each ID to specific checks. The command runs each unique check once.
+It records the test source digest, counts and output under `control-evidence`.
+Keep this directory with `supplemental`. The report reader checks the trace
+digests and derives the outcomes. An earlier record without this evidence
+is a historical observation. The command writes `full-report/index.html`,
+renders it a second time and compares the bytes.
+
+A PASS applies to the listed fixtures. These are local automation results.
+They cannot establish native package or product acceptance. The historical
+fixtures in the table still need the indicated package-round checks.
+
 ## Existing automated checks
 
 Find the modules in [suite tests](../../tools/lurker-lab/tests/suites/). Use the full observations above for acceptance. Only `T04-preflight` and `prepared-host` apply to the new readiness checks. The historical controls `T04` and `stale-setup` cannot supply their results.
@@ -73,16 +96,16 @@ Find the modules in [suite tests](../../tools/lurker-lab/tests/suites/). Use the
 | T01 | `test_console_collection.py` compares case keys from the default and alternate site files. The console collects through all eleven changed aliases. The tool probe invokes four local fixtures at the configured Mac paths. | — |
 | T02 | `test_coordinator.py` checks the four invalid inputs through the console. Each exits 64 with the invalid field and leaves no output directory. | — |
 | T03 | `test_console_collection.py` probes a duplicate native identity on two aliases and the wrong distribution on a third. These hosts get no launch. The console collects eight passing receipts from the other hosts. | — |
-| T04-preflight | `test_coordinator.py` checks missing Python. Earlier worker tests required a checkout without an installer record. | Verify package-only QA without Git. Separately verify host and case blocks for missing required tools. |
-| T05 | `test_console_collection.py` drops the accepted launch reply for one worker. The second collection reuses the request. The round has one launch, one fixture command and one terminal receipt per planned key. `test_coordinator.py` verifies that parallel collection packs one input archive and that recovery preserves the original host request after interrupted archive preparation. | Use a fixed clock to verify [adaptive SSH polling](IMPLEMENTATION_PLAN.md#adaptive-ssh-polling). Recover a lost launch reply and an interrupted transfer within the original command. Check the retry delays, reset after reconnection, and independent polling of a second host. Stop after verified collection or at the round deadline. |
-| T06–T07 | `test_console_collection.py` uses the console planner and collector with one case per host and a local SSH substitute. It verifies the deadline exit, late transfer, duplicate receipt count, first report bytes, and offline replay on eleven hosts. `test_publication.py` checks the same report rules directly. | Verify the deadline ERROR and the immutable earlier revision after late collection. |
+| T04-preflight | The package simulation uses Python without Git, Cargo or installer records. One host lacks Python. Another lacks a case tool. Independent fixtures finish. | Confirm the same behavior during native package acceptance. |
+| T05 | The package command loses an accepted launch reply. It recovers the original job with one launch and one command per host. Separate controls test backoff, independent progress and interrupted transfer. | Combine interrupted evidence transfer and lost launch reply in the same package command. |
+| T06–T07 | The package command records ten PASS and one collection timeout ERROR. Late and duplicate deliveries yield eleven PASS. The original snapshot stays unchanged. | — |
 | T08–T10 | `test_console_collection.py` sends each damaged input through collection. Separate rounds distinguish a partial pass claim from a valid first failure. In the failure round, one host reports a missing driver and nine pass. | Verify ERROR for damaged input. Inject a worker crash, a script exception and an absent receipt separately. Preserve a verified FAIL if later cleanup also fails. |
 | T11 | `test_storage_smoke.py` checks the storage timeout path. `test_coordinator.py` runs a live fixture command past its deadline. The worker reports FAIL with reason timeout, keeps the lock, and provides the same receipt on recollection with one launch. | Distinguish a verified action timeout from an observation timeout. |
 | T12 | `test_publication.py` collects a changed terminal receipt and verifies quarantine. The original accepted pointer, receipt bytes, and replayed snapshot stay intact. | — |
 | T13 | `test_report_data.py` checks the long key, escaped markup, Unicode, log excerpt boundary, byte count and full log link. The host and round views passed offline Chromium checks at 375 and 1,440 pixels. | — |
 | T14 | `test_bundles.py` rejects traversal, absolute paths, symbolic links and external URLs. `test_report_data.py` requires evidence links to stay inside the archive. | — |
-| T15 | `test_report_data.py` renders 1,111 case rows and verifies the totals, 20 exceptions, and remaining 788. The round views passed offline Chromium checks at 375 and 1,440 pixels. | Verify all six counts and the mapping of historical statuses. |
+| T15 | Both report formats retain 1,111 detail rows and show 20 exceptions with 788 omitted. The package view maps the legacy inputs to 404 ERROR and verifies all six counts and both rendered views. | — |
 | T16 | `test_publication.py` verifies that a changed recipe is incomparable and offline replay uses the frozen baseline. It also verifies one compatible regression and one recovery, with each change visible in the applicable host report. | — |
-| T17 | `test_stage_capacity.py` checks space admission. `test_worker.py` uses one frozen round, measures two hosts, and publishes both receipts. The shortfall blocks the first host's build. The second host starts its control process. | — |
+| T17 | The package fixture allocates one byte more than available after the reserve. It verifies the recorded free and required bytes. Independent hosts continue. | — |
 | T18 | `test_report_data.py` checks the empty scope, missing log, and blocked result link. The empty and blocked host and round views passed offline Chromium checks at 375 and 1,440 pixels. | — |
-| T19 | `test_console_collection.py` starts `lurker-test run` with a reduced qualification catalog. Each of the eleven simulated hosts executes one fixed command. The console recovers a lost launch reply, collects all eleven passing receipts once, and reproduces the report bytes offline. The test rejects network calls. | — |
+| T19 | The package fixture invokes `lurker-test all` with a local SSH substitute. It restricts child commands and environment variables, rejects network calls and checks one fixture command per host. All eleven receipts replay offline. | Retain the command trace and output digests with the control record. |

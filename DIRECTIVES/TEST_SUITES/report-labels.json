@@ -116,7 +116,7 @@
     "T01": "Parse the inventory example. Change every SSH alias and all four Mac tool paths.",
     "T02": "Remove one host, repeat an alias, overlap two roots or give an unknown key. Test each separately.",
     "T03": "Resolve two aliases to one native host identity. Then supply a Linux host with the wrong distribution.",
-    "T04-preflight": "Check a prepared host without installer records. Then simulate missing Python and missing Git separately.",
+    "T04-preflight": "Check package QA without Git or installer records. Simulate missing Python and a missing case tool separately.",
     "T05": "Disconnect after the host accepts a launch token but before the coordinator reads the reply.",
     "T06": "Withhold one host at the collection deadline. Give the other ten one passing case each.",
     "T07": "Deliver the eleventh passing receipt later. Repeat the same transfer twice.",
