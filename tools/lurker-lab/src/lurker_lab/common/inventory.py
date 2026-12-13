@@ -14,7 +14,7 @@ HOST_IDS = (
 )
 ROOT_NAMES = ("source_root", "cache_root", "work_root", "result_root")
 TOOL_NAMES = {
-    "git", "python", "uv", "rustup", "cargo", "rustc", "go", "java", "maven", "cmake", "gpg",
+    "git", "python", "uv", "rustup", "cargo", "rustc", "go", "java", "maven", "cmake", "gpg", "openssl",
 }
 HOST_FIELDS = {*ROOT_NAMES, "ssh", "build_jobs", "tools", "devices", "reboot_guest"}
 

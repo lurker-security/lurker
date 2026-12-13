@@ -66,6 +66,7 @@ go = "/opt/homebrew/bin/go"
 
 Use host values in preference to defaults. Merge tool paths by tool name.
 To select a GnuPG installation for a host, set `hosts.ID.tools.gpg` to its executable.
+To select an OpenSSL installation for a host, set `hosts.ID.tools.openssl` to its absolute executable path. Setup verifies the matching libcrypto.
 Supply `gpg-agent`, `gpgconf`, and `gpg-connect-agent` in the same installation directory.
 Setup verifies the configured GnuPG with isolated encryption and decryption probes.
 Reject unknown keys, missing hosts, invalid types, and unresolved paths before dispatch.

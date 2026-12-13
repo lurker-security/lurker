@@ -45,6 +45,17 @@ class InventoryTests(unittest.TestCase):
             with self.subTest(new=new), self.assertRaises(ValueError):
                 self.parse(text.replace(old, new))
 
+    def test_openssl_override_uses_an_absolute_host_path(self):
+        path = "/opt/cms/bin/openssl"
+        text = EXAMPLE.read_text().replace(
+            "[hosts.dragonflybsd]\n", f'[hosts.dragonflybsd]\ntools.openssl = "{path}"\n'
+        )
+        site = self.parse(text)
+        self.assertEqual(site.hosts["dragonflybsd"].tools["openssl"], path)
+        self.assertNotIn("openssl", site.hosts["debian"].tools)
+        with self.assertRaisesRegex(ValueError, "tools.openssl must be an absolute"):
+            self.parse(text.replace(path, "openssl"))
+
     def test_overlap_after_home_expansion(self):
         site = self.parse(EXAMPLE.read_text().replace('cache_root = "~/lurker-lab/cache"', 'cache_root = "/home/other/lurker-lab/source/sub"'))
         with self.assertRaisesRegex(ValueError, "overlaps"):
