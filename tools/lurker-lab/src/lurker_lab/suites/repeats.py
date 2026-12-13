@@ -1,0 +1,102 @@
+"""Compare three closed package rounds without combining their verdicts."""
+
+from itertools import zip_longest
+from pathlib import Path
+
+from lurker_lab.common.assertions import canonical
+from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.common.records import load_json
+from .bundles import regular_bytes
+from .frozen import verify_archive
+from .publication import evidence_for, replay_snapshot, revisions
+from .qa_catalog import qa_catalog
+from .schema import digest
+
+
+def first_difference(left, right):
+    """Ignore launch metadata, paths and durations. Preserve the assertion prefix."""
+    for a, b in zip_longest(left, right):
+        if a is None or b is None:
+            return (a or b)["id"]
+        if any(canonical(a[field]) != canonical(b[field]) for field in ("id", "status", "expected", "observed", "exit")):
+            return a["id"]
+    return None
+
+
+def read_repeat(root):
+    root = Path(root)
+    frozen = verify_archive(root)
+    plan = frozen["plan"]
+    if (plan["schema"] != 3 or plan["round"] != root.name or plan["hosts"] != sorted(HOST_IDS)
+            or frozen["presentation"]["kind"] != "qualification"):
+        raise ValueError("comparison requires complete package rounds on eleven targets")
+    inventory = load_json(frozen["files"]["inventory.json"])
+    reboot = {name for name, row in inventory["hosts"].items() if row["reboot_guest"]}
+    catalog, rows = qa_catalog(reboot_hosts=reboot)
+    if ("selection" in inventory or set(inventory["hosts"]) != set(HOST_IDS)
+            or catalog != frozen["catalog"] or rows != plan["plan"]):
+        raise ValueError("repeat selection differs from the complete QA catalog")
+    packages = load_json(frozen["files"]["packages.json"])
+    numbers = revisions(root)
+    if not numbers:
+        raise ValueError("round has no published snapshot")
+    for number in numbers:
+        result = replay_snapshot(root, number)
+    snapshot = load_json(regular_bytes(root, f"reports/{numbers[-1]}/snapshot.json"))
+    evidence, bundles = evidence_for(root, frozen, snapshot)
+    hosts = {}
+    for item in evidence:
+        name = item.host
+        package = packages[name].get("sha256")
+        machine = cleanup = None
+        if item.inventory is not None:
+            bundle = bundles[name]
+            path = "evidence/preflight.json"
+            if bundle.files[path]["sha256"] != item.inventory["setup_sha256"]:
+                raise ValueError("native readiness evidence differs from host inventory")
+            identity = bundle.json(path)["identity"]
+            if identity["host_id"] != name:
+                raise ValueError("native identity differs from assignment")
+            machine = digest(identity["machine"])
+            cleanup = item.inventory["cleanup"]
+            assigned = [record["sha256"] for record in item.inventory["packages"]
+                        if record["name"] == "assigned-package" and record["kind"] == "package"]
+            if assigned != ([package] if package else []):
+                raise ValueError("native package differs from the frozen assignment")
+        hosts[name] = {"machine": machine, "package": package, "cleanup": cleanup,
+                       "cases": {case.key: case for case in item.cases}}
+    return {"round": plan["round"], "revisions": numbers, "verdict": result["verdict"],
+            "suite": plan["suite_commit"], "fixtures": plan["fixtures_sha256"],
+            "recipes": {row["key"]: row["recipe_sha256"] for row in rows}, "hosts": hosts}
+
+
+def compare_repeats(runs):
+    if len(runs) != 3 or len({run["round"] for run in runs}) != 3:
+        raise ValueError("require three distinct rounds")
+    report = {"schema": 1, "rounds": [{key: run[key] for key in ("round", "revisions", "verdict")} for run in runs],
+              "hosts": {}, "differences": [], "incomparable": []}
+    reference = runs[0]
+    for name in HOST_IDS:
+        inputs = [run["hosts"][name] for run in runs]
+        facts = {field: [host[field] for host in inputs] for field in ("package", "machine", "cleanup")}
+        report["hosts"][name] = facts
+        issues = [key for key in ("machine", "package") if not all(facts[key]) or len(set(facts[key])) != 1]
+        issues.extend(key for key in ("suite", "fixtures") if any(run[key] != reference[key] for run in runs))
+        if issues:
+            report["incomparable"].append({"host": name, "inputs": issues})
+            continue
+        if len(set(facts["cleanup"])) != 1:
+            report["differences"].append({"host": name, "cleanup": facts["cleanup"]})
+        for key in sorted(set.union(*(set(host["cases"]) for host in inputs))):
+            if any(key not in host["cases"] or run["recipes"].get(key) != reference["recipes"].get(key)
+                   for run, host in zip(runs, inputs, strict=True)):
+                report["incomparable"].append({"key": key, "inputs": ["recipe"]})
+                continue
+            cases = [host["cases"][key] for host in inputs]
+            values = [(case.status, case.reason, case.detail, (case.observation or {}).get("cleanup")) for case in cases]
+            steps = [(case.observation or {}).get("steps", []) for case in cases]
+            different = [first_difference(steps[0], other) for other in steps[1:]]
+            if len(set(values)) != 1 or any(different):
+                report["differences"].append({"key": key, "outcomes": values,
+                                              "first_difference_from_initial": different})
+    return report
