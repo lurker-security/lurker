@@ -1,8 +1,10 @@
 import gzip
+import tarfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
-from lurker_lab.suites.portable_gentoo import _entries, _repository
+from lurker_lab.suites.portable_gentoo import _dependencies, _entries, _repository
 import test_gentoo_package as fixtures
 
 
@@ -52,3 +54,31 @@ class PortableGentooArchive(unittest.TestCase):
             package.write_bytes(data)
             with self.assertRaises(ValueError):
                 self.inspect(package)
+
+
+class PortableGentooDependencies(unittest.TestCase):
+    def setUp(self):
+        self.library = dict(name="libc.so.6", path="/usr/lib64/libc.so.6", sha256="a" * 64,
+                            bundled=False, required_versions=["GLIBC_2.9", "GLIBC_2.39"])
+        self.records = [dict(file="lurker", bundled=True, dependencies=[self.library])]
+        self.members = {"lurker": tarfile.TarInfo("lurker")}
+
+    def inspect(self):
+        return _dependencies(self.records, self.members, {}, {"lurker": ["libc.so.6"]})
+
+    @patch("lurker_lab.suites.portable_gentoo._verify_library")
+    def test_numeric_glibc_floor_and_host_library_digest(self, verify):
+        self.assertEqual(self.inspect(), "2.39")
+        self.assertEqual(verify.call_args.args[1], "a" * 64)
+        self.library["name"] = "libother.so"
+        with self.assertRaisesRegex(ValueError, "ELF runtime dependencies"):
+            self.inspect()
+
+    def test_unsafe_runtime_dependency(self):
+        for path in ("/tmp/libc.so", "/usr/lib64/../../tmp/libc.so", "libc.so"):
+            self.library["path"] = path
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Unsafe"):
+                self.inspect()
+        self.library.update(path="../outside", bundled=True)
+        with self.assertRaisesRegex(ValueError, "leaves"):
+            self.inspect()
