@@ -423,6 +423,8 @@ Resume verifies the saved reboot request, guest, kernel, and host lock. It uses 
 
 During full qualification, the plan and the worker use the saved `reboot_guest` assignment for each host. If the value is absent or false, the V10 cases for that guest report a site policy block before the worker opens a vault. F06, N06, and Y07 use the same rule. An assigned guest requires the native case for that platform.
 
+Configure the guest to mount the work and results filesystems at their assigned paths before it accepts SSH after reboot. If a mount is missing, restore the original filesystem at its assigned path. Use `lurker-test collect` with the original site file and round ID to continue from the saved checkpoint.
+
 ## Failure and interruption
 
 Give every recipe an argv list, expected exit, assertions, deadline, log destination, and dependency list.
