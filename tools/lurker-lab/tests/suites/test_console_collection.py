@@ -103,7 +103,8 @@ class ConsoleCollectionControls(unittest.TestCase):
                     packed[remote] = archive, record
                 return SimpleNamespace(stdout=json_bytes(packed[remote][1]))
 
-        def copy(argv, *, stdout, stderr, timeout):
+        def copy(argv, *, stdin, stdout, stderr, timeout):
+            self.assertEqual(stdin, subprocess.DEVNULL)
             command, remote = shlex.split(argv[-1])
             self.assertEqual(command, '/bin/cat')
             self.assertIn(argv[-2], {host.ssh for host in site.hosts.values()})
@@ -143,7 +144,9 @@ class ConsoleCollectionControls(unittest.TestCase):
                 'lurker_lab.suites.coordinator.transfer_file': transfer,
                 'lurker_lab.suites.coordinator.remote_job': job,
                 'lurker_lab.suites.coordinator.utc_now': now,
-                'lurker_lab.suites.coordinator.subprocess': SimpleNamespace(run=copy, PIPE=subprocess.PIPE, SubprocessError=subprocess.SubprocessError),
+                'lurker_lab.suites.coordinator.subprocess': SimpleNamespace(
+                    run=copy, PIPE=subprocess.PIPE, DEVNULL=subprocess.DEVNULL,
+                    SubprocessError=subprocess.SubprocessError, TimeoutExpired=subprocess.TimeoutExpired),
             }
             if qualification:
                 patchers.update({'lurker_lab.suites.planner.qualification_catalog': catalog,
@@ -173,7 +176,7 @@ class ConsoleCollectionControls(unittest.TestCase):
             first = read_json(root / 'reports/1/results.json')
             self.assertEqual(first['counts'], {'PASS': 10, 'MISSING': 1, 'FAIL': 0, 'BLOCKED': 0, 'INVALID': 0, 'planned': 11})
             full = control.site.output_root / 'full-report/index.html'
-            self.assertEqual(full.read_bytes().count(b'data-outcome="MISSING"'), 1)
+            self.assertEqual(full.read_bytes().count(b'data-outcome="ERROR"'), 1)
             self.assertEqual(first['verdict'], 'INCOMPLETE')
             self.assertEqual({row['host'] for row in first['hosts']}, set(identities))
             self.assertTrue(all((root / 'reports/1/hosts' / host / 'index.html').is_file() for host in identities))
@@ -188,6 +191,7 @@ class ConsoleCollectionControls(unittest.TestCase):
             refreshed = full.read_bytes()
             self.assertEqual(refreshed.count(b'data-outcome="PASS"'), 11)
             self.assertNotIn(b'data-outcome="MISSING"', refreshed)
+            self.assertNotIn(b'data-outcome="ERROR"', refreshed)
             self.assertIn(b'data-outcome="NOT RUN"', refreshed)
             with patch.object(subprocess, 'Popen', side_effect=AssertionError('offline report launched a process')):
                 self.assertEqual(main(['full-report', '--output-root', str(control.site.output_root)]), 0)
