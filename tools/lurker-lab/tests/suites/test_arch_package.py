@@ -11,7 +11,7 @@ import unittest
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.arch_metadata import DEPENDENCIES
 from lurker_lab.common.arch_package import archive_inventory, inspect_arch
-from lurker_lab.build.macos_pipeline import native_command
+from lurker_lab.common.commands import native_command
 import test_arch_metadata as metadata_fixtures
 import test_rpm_headers as fixtures
 import test_rpm_package as native_fixtures

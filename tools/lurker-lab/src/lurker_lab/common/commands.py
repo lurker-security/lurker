@@ -1,5 +1,6 @@
 """Native noninteractive commands with durable launch intent and fixed deadlines."""
 
+from contextlib import ExitStack
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
@@ -9,7 +10,7 @@ import sys
 import time
 
 from lurker_lab.common.jobs import process_identity
-from lurker_lab.common.records import atomic_bytes, atomic_json
+from lurker_lab.common.records import atomic_bytes, atomic_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.validation import integer, sequence, text, timestamp
 
@@ -111,3 +112,31 @@ def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, contr
               "retained": status == "timeout"}
     atomic_json(root / "result.json", result)
     return result
+
+
+def native_command(journal, label, argv, source, environment, *, capture=False):
+    """Wait for this exact child; the enclosing qualification job owns its limit."""
+    root = Path(journal) / label
+    root.mkdir(mode=0o700)
+    atomic_json(root / 'intent.json', {'schema': 1, 'argv': argv, 'cwd': str(source), 'environment': environment})
+    with ExitStack() as handles:
+        log = handles.enter_context((root / 'native.log').open('xb'))
+        errors = handles.enter_context((root / 'stderr.log').open('xb')) if capture else subprocess.STDOUT
+        child = subprocess.Popen(argv, cwd=source, env=environment, stdin=subprocess.DEVNULL, stdout=log, stderr=errors, close_fds=True)
+        try:
+            atomic_json(root / 'process.json', {'pid': child.pid, 'signature': process_identity(child.pid)})
+        finally:
+            # Do not orphan or kill a child if recording its identity fails.
+            exit_value = child.wait()
+    output = root / 'native.log'
+    result = {'schema': 1, 'exit': exit_value, 'log_sha256': sha256_file(output), 'log_bytes': output.stat().st_size}
+    if capture:
+        result.update(stderr_sha256=sha256_file(root / 'stderr.log'), stderr_bytes=(root / 'stderr.log').stat().st_size)
+    atomic_json(root / 'result.json', result)
+    if exit_value:
+        raise subprocess.CalledProcessError(exit_value, argv)
+    if capture:
+        if output.stat().st_size > 16 * 1024**2:
+            raise ValueError('native metadata output exceeds its capture limit')
+        return output.read_bytes()
+    return None

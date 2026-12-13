@@ -14,7 +14,7 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.common.macos_app import inspect_app, tree_files
 from lurker_lab.common.macos_images import attachment, image_inventory, readonly_volume
 from lurker_lab.common.macos_inputs import ASSETS
-from lurker_lab.build.macos_pipeline import native_command
+from lurker_lab.common.commands import native_command
 from lurker_lab.common.validation import digest, fields
 
 

@@ -9,7 +9,7 @@ import uuid
 
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.macos_images import image_inventory, native_plist, string
-from lurker_lab.build.macos_pipeline import native_command
+from lurker_lab.common.commands import native_command
 
 
 DISK = re.compile(r'disk[0-9]+(?:s[0-9]+)*')
