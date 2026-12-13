@@ -155,6 +155,7 @@ def main():
         phase = "mount"
         CLI_TEST.terminal([cli, "mount", "--type", kind, str(vault), str(mountpoint)], [secret])
         phase = "commit-baseline"
+        require(os.path.ismount(mountpoint), "Baseline requires an open vault")
         payload = b"committed-before-storage-fault\x00" * 256
         result["original_sha256"] = hashlib.sha256(payload).hexdigest()
         write_synced(mountpoint / "committed-file", payload)
@@ -193,6 +194,7 @@ def main():
         if args.leave_one_block:
             require(space.f_bavail == 1, "The append must start with exactly one backing block free")
         phase = "mounted-write-fault"
+        require(os.path.ismount(mountpoint), "Fault requires an open vault")
         try:
             if args.fault in ("rename", "close"):
                 (mountpoint / "scratch").rename(mountpoint / "renamed-scratch")
@@ -236,6 +238,7 @@ def main():
         resumed = b"committed-after-releasing-space\x00" * 256
         if args.backend is None and args.fault != "close":
             phase = "commit-after-restoring-space"
+            require(os.path.ismount(mountpoint), "Resumed write requires an open vault")
             write_synced(mountpoint / "resumed-file", resumed)
             with closing(sqlite3.connect((mountpoint / "committed.sqlite").as_uri() + "?mode=rw", uri=True)) as db:
                 db.execute("PRAGMA synchronous=FULL")
@@ -249,6 +252,7 @@ def main():
         result["close_diagnostic"] = (close.stdout + close.stderr).replace(secret, "<redacted>")[-4096:]
         phase = "reopen-committed-baseline"
         CLI_TEST.terminal([cli, "mount", "--type", kind, str(vault), str(mountpoint)], [secret])
+        require(os.path.ismount(mountpoint), "Recovery requires a reopened vault")
         if append:
             result["append_prefix_after_reopen"] = check_prefix(scratch, scratch_payload)
         committed = (mountpoint / "committed-file").read_bytes()
