@@ -18,7 +18,7 @@ from lurker_lab.common.commands import utc_now, utc_text
 from .fixtures import add_reader_bundle, qualification_fixtures
 from .frozen import freeze_archive
 from .qa_catalog import qa_catalog
-from .storage_campaign import campaign_catalog
+from .campaign_catalog import campaign_catalog
 from .qualification_scope import PLATFORMS, filesystem_scope
 from .worker_dependencies import include_renderer
 
@@ -69,7 +69,7 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
                         "limits": ["FAT32 exchange cases are listed separately in the case results.",
                                    "Physical Mac USB testing is deferred."]}
         if campaign is not None:
-            presentation["limits"] = [campaign + " on one disposable Linux host. Separate from ordinary QA."]
+            presentation["limits"] = [campaign + " on one disposable host. Separate from ordinary QA."]
         package_tools(work / "tools.zip", version)
         renderer = include_renderer(work / "tools.zip")
         template = source_path(Path(__file__).resolve().parents[1], "_assets/report.html.j2")

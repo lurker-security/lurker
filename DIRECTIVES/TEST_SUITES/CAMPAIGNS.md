@@ -94,10 +94,10 @@ Campaign `release-signature-console.YU4TR8` passed with the native FreeBSD packa
 
 ### OpenBSD native package signatures
 
-Use a disposable OpenBSD guest with the build dependencies installed. Supply the verified native package and a new output directory. Run the command as root on that guest.
+Assign a disposable OpenBSD host with `signify`, `pkg_sign`, `pkg_add` and `pkg_info`. Run C03 from the coordinator. The worker inspects the supplied package before the native checks.
 
 ```sh
-python3 scripts/test-openbsd-package-signatures.py --disposable --output "$output" "$package"
+lurker-test campaign --config site.toml --packages ./packages --host openbsd --campaign signatures --disposable
 ```
 
 The command runs the native package installer in dry-run mode. It verifies refusal before enrollment, acceptance after enrollment, and signature mismatch after one change to a copy. It checks the package database and removes the temporary public key.

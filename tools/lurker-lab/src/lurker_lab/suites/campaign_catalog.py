@@ -1,0 +1,34 @@
+"""Select a separate campaign without changing ordinary qualification totals."""
+
+import hashlib
+
+from lurker_lab.common.records import json_bytes
+from .catalog import LINUX
+from .qa_catalog import qa_catalog
+from .schema import plan_row
+from .storage_campaign import BACKENDS, FAULTS, campaign_recipe
+
+
+CAMPAIGNS = (*FAULTS, "signatures")
+
+
+def campaign_catalog(hosts, campaign):
+    if len(hosts) != 1:
+        raise ValueError("select one campaign host")
+    host = hosts[0]
+    if host == "openbsd" and campaign == "signatures":
+        from .openbsd_signature_campaign import signature_recipe
+        catalog, rows = {"schema": 1, "kind": "qa", "recipes": {}}, []
+        recipes = [signature_recipe()]
+    elif host in LINUX and campaign in FAULTS:
+        catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
+        recipes = [campaign_recipe(host, campaign, backend, fault)
+                   for backend in BACKENDS for fault in FAULTS[campaign]]
+    else:
+        raise ValueError("campaign unavailable on selected host")
+    for recipe in recipes:
+        stamp = hashlib.sha256(json_bytes(recipe)).hexdigest()
+        catalog["recipes"][stamp] = recipe
+        row = {name: recipe[name] for name in ("key", "id", "host", "suite", "requires")}
+        rows.append(plan_row(row | {"recipe_sha256": stamp, "assertions": [step["id"] for step in recipe["assertions"]]}))
+    return catalog, sorted(rows, key=lambda row: row["key"])

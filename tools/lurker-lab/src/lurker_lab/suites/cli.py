@@ -70,12 +70,12 @@ def main(argv=None):
     signatures.add_argument("--config", type=Path, required=True)
     signatures.add_argument("--packages", type=Path, required=True)
     signatures.add_argument("--host", action="append", required=True, help="select at least two hosts, first for single download")
-    from .storage_campaign import FAULTS
-    campaign = commands.add_parser("campaign", help="run one Linux storage fault campaign on a disposable host")
+    from .campaign_catalog import CAMPAIGNS
+    campaign = commands.add_parser("campaign", help="run one native campaign on a disposable host")
     campaign.add_argument("--config", type=Path, required=True)
     campaign.add_argument("--packages", type=Path, required=True)
     campaign.add_argument("--host", required=True)
-    campaign.add_argument("--campaign", choices=tuple(FAULTS), required=True)
+    campaign.add_argument("--campaign", choices=CAMPAIGNS, required=True)
     campaign.add_argument("--disposable", action="store_true", required=True)
     pilot = commands.add_parser("pilot", help="run selected cases against supplied packages")
     pilot.add_argument("--config", type=Path, required=True)

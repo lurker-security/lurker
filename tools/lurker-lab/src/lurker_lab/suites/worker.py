@@ -435,7 +435,7 @@ def execute(request, job, *, resume=None):
             raise ValueError("invalid package QA pilot selection")
         reboot = {name for name, entry in inventory["hosts"].items() if entry["reboot_guest"] and name != "macos"}
         if "campaign" in selection:
-            from .storage_campaign import campaign_catalog
+            from .campaign_catalog import campaign_catalog
             expected_catalog, expected_rows = campaign_catalog(plan["hosts"], selection["campaign"])
         else:
             expected_catalog, expected_rows = qa_catalog(reboot_hosts=reboot, hosts=plan["hosts"], **selection)
@@ -602,6 +602,9 @@ def execute(request, job, *, resume=None):
             if qa and recipe["operation"] == "package-install":
                 return install_assignment(current, context)
             if qa and "campaign" in selection and recipe["operation"] == selection["campaign"]:
+                if selection["campaign"] == "signatures":
+                    from .openbsd_signature_campaign import run_signature
+                    return run_signature(current, context)
                 from .campaign_worker import run_campaign
                 return run_campaign(current, context)
             execute_case(current, context)

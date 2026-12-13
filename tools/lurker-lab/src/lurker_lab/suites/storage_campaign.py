@@ -3,10 +3,7 @@
 import errno
 import hashlib
 
-from lurker_lab.common.records import json_bytes
 from .catalog import LINUX, assertion, key_for
-from .qa_catalog import qa_catalog
-from .schema import plan_row
 
 
 FAULTS = {"full-storage": ("create", "append"), "io-error": ("io-error",)}
@@ -26,21 +23,6 @@ def campaign_recipe(host, campaign, backend, fault):
             "assertions": [assertion(name) for name in (
                 "installed-artifact-match", "storage-inventory-readable", "fault-observed",
                 "commits-preserved", "installed-source-unchanged", "native-inventory-restored", "cleanup-complete")]}
-
-
-def campaign_catalog(hosts, campaign):
-    if len(hosts) != 1 or hosts[0] not in LINUX or campaign not in FAULTS:
-        raise ValueError("select one Linux target and one storage campaign")
-    catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
-    for backend in BACKENDS:
-        for fault in FAULTS[campaign]:
-            recipe = campaign_recipe(hosts[0], campaign, backend, fault)
-            stamp = hashlib.sha256(json_bytes(recipe)).hexdigest()
-            catalog["recipes"][stamp] = recipe
-            row = {name: recipe[name] for name in ("key", "id", "host", "suite", "requires")}
-            rows.append(plan_row(row | {"recipe_sha256": stamp,
-                                        "assertions": [step["id"] for step in recipe["assertions"]]}))
-    return catalog, sorted(rows, key=lambda row: row["key"])
 
 
 def stage_campaign(inputs, directory, campaign):

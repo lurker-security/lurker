@@ -111,7 +111,7 @@ def package_revision(bundle, assignment, host, rows):
     """Never infer a common source commit across independently supplied packages."""
     declared = assignment.get("product_commit")
     for row in rows:
-        if row["host"] != host or row["id"] != "B05":
+        if row["host"] != host or row["id"] not in {"B05", "C03"}:
             continue
         path = "evidence/" + hashlib.sha256(row["key"].encode()).hexdigest() + "-package-inventory.json"
         if path not in bundle.files:

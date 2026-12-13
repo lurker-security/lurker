@@ -21,3 +21,16 @@ class NativeSignatureTests(unittest.TestCase):
             changed = report | {"commands": commands | {name: "0\n"}}
             self.assertFalse(verify_signature_result(changed, package)[0])
         self.assertEqual(signature_recipe()["requires"], [])
+
+    def test_only_openbsd_package_dry_run_is_selected(self):
+        from lurker_lab.suites.campaign_catalog import campaign_catalog
+        from lurker_lab.suites.worker import required_tools
+
+        catalog, rows = campaign_catalog(["openbsd"], "signatures")
+        row, = rows
+        recipe = catalog["recipes"][row["recipe_sha256"]]
+        self.assertEqual(recipe, signature_recipe())
+        self.assertEqual(recipe["artifact_kind"], "package")
+        self.assertEqual(required_tools(recipe), {"python"})
+        with self.assertRaises(ValueError):
+            campaign_catalog(["freebsd"], "signatures")

@@ -169,12 +169,12 @@ def read_round(root, *, private_logs=False):
     records = [read_revision(root, plan, plan_hash, n, private_logs=private_logs) for n in revisions(root)]
     campaign = {}
     if root.parent.name == "campaigns":
-        from .storage_campaign import FAULTS
+        from .campaign_catalog import CAMPAIGNS
         raw_inventory = regular_bytes(root, "inventory.json")
         if kind != "campaign" or sha256(raw_inventory).hexdigest() != plan["inventory_sha256"]:
             raise ValueError("invalid campaign inventory")
         selection = load_json(raw_inventory)["selection"]
-        if selection.get("disposable") is not True or selection["campaign"] not in FAULTS or len(plan["hosts"]) != 1:
+        if selection.get("disposable") is not True or selection["campaign"] not in CAMPAIGNS or len(plan["hosts"]) != 1:
             raise ValueError("invalid campaign assignment")
         campaign["campaign"] = selection["campaign"]
     return campaign | {name: plan[name] for name in ("round", "created", "product_commit", "suite_commit")} | {
