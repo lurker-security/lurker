@@ -4,12 +4,13 @@ import hashlib
 
 from lurker_lab.common.records import json_bytes
 from .catalog import LINUX
+from .conformance_campaign import DESCRIPTOR, conformance_recipe
 from .qa_catalog import qa_catalog
 from .schema import plan_row
 from .storage_campaign import BACKENDS, FAULTS, campaign_recipe
 
 
-CAMPAIGNS = (*FAULTS, "signatures")
+CAMPAIGNS = (*FAULTS, "signatures", DESCRIPTOR, "firefox")
 
 
 def campaign_catalog(hosts, campaign):
@@ -20,6 +21,9 @@ def campaign_catalog(hosts, campaign):
         from .openbsd_signature_campaign import signature_recipe
         catalog, rows = {"schema": 1, "kind": "qa", "recipes": {}}, []
         recipes = [signature_recipe()]
+    elif campaign in {DESCRIPTOR, "firefox"}:
+        recipes = [conformance_recipe(host, campaign)]
+        catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
     elif host in LINUX and campaign in FAULTS:
         catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
         recipes = [campaign_recipe(host, campaign, backend, fault)

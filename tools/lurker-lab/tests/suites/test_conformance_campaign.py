@@ -70,3 +70,18 @@ class ConformanceProofTests(unittest.TestCase):
         case.reset_mock()
         check_steps(case, {"cases": steps}, {})
         self.assertEqual(case.check.call_count, 10)
+
+    def test_package_cycle_and_capabilities_are_host_specific(self):
+        from lurker_lab.suites.campaign_catalog import campaign_catalog
+        from lurker_lab.suites.execution_order import execution_order
+        from lurker_lab.suites.worker import required_capabilities
+
+        for host, operation, identifier in (("openbsd", DESCRIPTOR, "C04"), ("openbsd", "firefox", "C05"),
+                                            ("debian", "firefox", "C05")):
+            catalog, rows = campaign_catalog([host], operation)
+            ordered = execution_order(rows, catalog["recipes"])
+            self.assertEqual([row["id"] for row in ordered], ["B05", identifier, "B06"])
+            recipe = catalog["recipes"][ordered[1]["recipe_sha256"]]
+            self.assertEqual(required_capabilities(recipe), {"fuse.device-access"} if host == "debian" else set())
+        with self.assertRaises(ValueError):
+            campaign_catalog(["debian"], DESCRIPTOR)

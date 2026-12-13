@@ -119,6 +119,8 @@ def required_capabilities(recipe):
         return {'fuse.device-access', 'setting.dragonfly.stock-fuse'}
     if recipe['operation'] in {'freebsd-pefs-ufs2', 'freebsd-cryfs-backing'}:
         return set()
+    if recipe["operation"] == "firefox" and recipe["host"] in LINUX:
+        return {"fuse.device-access"}
     if recipe['operation'] in {FREEBSD_CRYPTOMATOR, 'linux-folder-recovery', 'full-storage', 'io-error'}:
         return {'fuse.device-access'}
     if recipe['operation'] in {FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE, FREEBSD_GUARDIAN_STORAGE}:
@@ -605,6 +607,9 @@ def execute(request, job, *, resume=None):
                 if selection["campaign"] == "signatures":
                     from .openbsd_signature_campaign import run_signature
                     return run_signature(current, context)
+                if selection["campaign"] in {"raid1c-descriptor", "firefox"}:
+                    from .conformance_worker import run_conformance
+                    return run_conformance(current, context)
                 from .campaign_worker import run_campaign
                 return run_campaign(current, context)
             execute_case(current, context)

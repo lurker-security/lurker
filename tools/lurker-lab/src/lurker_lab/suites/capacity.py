@@ -88,6 +88,9 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work, reports, temporary = 512 * MIB, 128 * MIB, 256 * MIB
     elif operation == "package-install":
         work, reports, temporary = 2 * GIB, 256 * MIB, 256 * MIB
+    elif operation in {"raid1c-descriptor", "firefox"}:
+        # Two 128 MiB mirror members or one 256 MiB image, plus the profile and logs.
+        allocations["campaign-fixture"] = ("/tmp", (512 if operation == "firefox" else 320) * MIB)
     elif operation == "io-error":
         allocations["io-error-fixture"] = ("/var/tmp", 64 * MIB)
     elif operation == "file-dependencies":
