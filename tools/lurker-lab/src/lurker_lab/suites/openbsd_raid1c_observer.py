@@ -16,7 +16,7 @@ from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, 
 from .openbsd_exchange_filesystem import (OPENBSD_EXCHANGE_TOOLS, openbsd_exchange_extent, openbsd_exchange_filesystem,
                                          openbsd_exchange_writer)
 from .openbsd_guard import root_path
-from .openbsd_mount import administrator_mount_source, observe_openbsd_mount
+from .openbsd_mount import administrator_mount_source, is_openbsd_reboot_mountpoint, observe_openbsd_mount
 
 
 def raid1c_status(output, disk, *, degraded=False, member_type='vnd'):
@@ -76,17 +76,18 @@ def observe_raid1c(request, *, filesystem='ufs2', allow_confirmed_reboot=False):
         raise ValueError('RAID1C observation requires an exact native fixture')
     members = request['members']
     path = request['path']
+    owner = request['lock']
     scope = re.fullmatch(r'/tmp/lurker-(o0[12]|v0[14569])-[a-z0-9_]{8}/mnt', path) if isinstance(path, str) else None
-    if scope is None and isinstance(path, str):
-        scope = re.fullmatch(r'/var/tmp/lurker-(v10)-[a-z0-9_]{8}/mnt', path)
-    if (scope is None or (filesystem != 'ufs2' and scope[1] != 'v01')
-            or (allow_confirmed_reboot and scope[1] != 'v10') or not isinstance(members, dict)):
+    case_id = scope[1] if scope is not None else None
+    if case_id is None and isinstance(owner, dict) and is_openbsd_reboot_mountpoint(path, owner.get('uid')):
+        case_id = 'v10'
+    if (case_id is None or (filesystem != 'ufs2' and case_id != 'v01')
+            or (allow_confirmed_reboot and case_id != 'v10') or not isinstance(members, dict)):
         raise ValueError('RAID1C observation requires its private test mount and member pair')
-    degraded = scope[1] == 'o02' and len(members) == 1
+    degraded = case_id == 'o02' and len(members) == 1
     if (degraded and set(members) not in ({'0'}, {'1'})) or (not degraded and set(members) != {'0', '1'}):
         raise ValueError('RAID1C observation requires its original member identities')
     mount_request = {key: request[key] for key in ('schema', 'lock', 'path')}
-    owner = request['lock']
     guard_options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot else {}
     mount = observe_openbsd_mount(mount_request, **guard_options)
     if (mount['filesystem'] != ('fuse' if exchange else 'ffs') or mount['readonly'] is not False

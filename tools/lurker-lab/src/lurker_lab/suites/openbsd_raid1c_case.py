@@ -19,7 +19,7 @@ from .mount_paths import mount_root_metadata, open_mount_directory
 from .mount_probe import case_mount_probe
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
 from .openbsd_guard import administrator_python, root_path
-from .openbsd_mount import administrator_mount_source
+from .openbsd_mount import administrator_mount_source, create_openbsd_reboot_mountpoint
 from .openbsd_raid1c_observer import administrator_raid1c_observer_source
 from .openbsd_raid1c_recipe import (MIRROR_DUPLICATES, STORAGE_PHASES, SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe,
                                      openbsd_raid1c_duplicate_recipe, openbsd_raid1c_input_refusal_recipe,
@@ -530,11 +530,13 @@ class OpenBSDRaid1c:
         case.check('session-baseline-readable', True)
 
     def prepare_mountpoint(self):
-        directory = '/var/tmp' if self.case.recipe['id'] == 'V10' else '/tmp'
-        parent = Path(tempfile.mkdtemp(prefix='lurker-' + self.case.recipe['id'].lower() + '-',
-                                       dir=Path(directory).resolve(strict=True)))
-        self.target = parent / 'mnt'
-        self.target.mkdir(mode=0o700)
+        if self.case.recipe['id'] == 'V10':
+            self.target = create_openbsd_reboot_mountpoint(self.identity.uid)
+        else:
+            parent = Path(tempfile.mkdtemp(prefix='lurker-' + self.case.recipe['id'].lower() + '-',
+                                           dir=Path('/tmp').resolve(strict=True)))
+            self.target = parent / 'mnt'
+            self.target.mkdir(mode=0o700)
         self.underlay = mount_root_metadata(self.target.lstat())
         self.case.cleanup = 'unknown'
 

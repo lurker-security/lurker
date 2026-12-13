@@ -2,7 +2,6 @@
 
 import hashlib
 from pathlib import Path
-import re
 import secrets
 
 from lurker_lab.common.records import atomic_bytes
@@ -12,6 +11,7 @@ from .bundles import regular_bytes
 from .freebsd_reboot_case import RebootCasePending
 from .linux_reboot_case import begin_storage_reboot_case
 from .mount_paths import mount_root_metadata
+from .openbsd_mount import is_openbsd_reboot_mountpoint
 from .openbsd_raid1c_case import OpenBSDRaid1c
 from .openbsd_raid1c_recipe import openbsd_raid1c_reboot_recipe
 from .openbsd_storage import reboot_inventory_matches
@@ -65,7 +65,7 @@ def verify_after_reboot(mirror, checkpoint):
     case = mirror.case
     case.cleanup = 'retained'
     path = checkpoint['mountpoint']
-    if re.fullmatch(r'/var/tmp/lurker-v10-[a-z0-9_]{8}/mnt', path) is None or str(Path(path).resolve(strict=True)) != path:
+    if not is_openbsd_reboot_mountpoint(path, mirror.identity.uid):
         raise ValueError('RAID1C checkpoint requires the original private reboot mountpoint')
     mirror.target, mirror.underlay = Path(path), checkpoint['underlay']
     mirror.original = checkpoint['sources']

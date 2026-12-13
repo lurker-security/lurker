@@ -1,7 +1,9 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -38,10 +40,16 @@ class OpenBSDRaid1cRebootTests(unittest.TestCase):
 
     def checkpoint(self):
         work = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        point = Path(self.enterContext(tempfile.TemporaryDirectory(prefix='lurker-v10-', dir='/var/tmp'))) / 'mnt'
-        point.mkdir(mode=0o700)
+        self.enterContext(patch('pwd.getpwuid', return_value=SimpleNamespace(pw_dir=str(work))))
+        fixture = Mock()
+        fixture.case.recipe = {'id': 'V10'}
+        fixture.identity.uid = os.getuid()
+        OpenBSDRaid1c.prepare_mountpoint(fixture)
+        point = fixture.target
+        self.assertEqual(point.parent.parent, work)
         mirror = Mock(work=work, mountpoint=str(point), underlay=mount_root_metadata(point.lstat()), filesystem='ufs2')
         mirror.identity.boot = '100'
+        mirror.identity.uid = os.getuid()
         mirror.case.work = work
         mirror.case.check.side_effect = self.check_observation
         mirror.baseline = {'valid': True, 'mounts': [], 'disks': [], 'vnodes': [], 'softraid': {}}

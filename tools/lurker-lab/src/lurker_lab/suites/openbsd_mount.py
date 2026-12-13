@@ -9,6 +9,49 @@ from .mount_paths import mount_root_metadata, open_mount_directory
 from .openbsd_guard import boot_identity, guard_owner, root_path
 
 
+def is_openbsd_reboot_mountpoint(value, uid):
+    import os
+    from pathlib import Path
+    import pwd
+    import re
+    import stat
+
+    # OpenBSD statfs stores the mount name in a 90-byte field.
+    if type(uid) is not int or uid <= 0 or not isinstance(value, str) or len(os.fsencode(value)) >= 90:
+        return False
+    path = Path(value)
+    if not path.is_absolute() or str(path) != value or path.name != 'mnt' or not re.fullmatch(
+            r'lurker-v10-[a-z0-9_]{8}', path.parent.name):
+        return False
+    try:
+        home = Path(pwd.getpwuid(uid).pw_dir).resolve(strict=True)
+        parent = path.parent.lstat()
+        return (home != Path('/') and path.parent.parent == home and path.resolve(strict=True) == path and path.is_dir()
+                and stat.S_ISDIR(parent.st_mode) and parent.st_uid == uid and stat.S_IMODE(parent.st_mode) == 0o700)
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def create_openbsd_reboot_mountpoint(uid):
+    from pathlib import Path
+    import pwd
+    import tempfile
+
+    home = Path(pwd.getpwuid(uid).pw_dir).resolve(strict=True)
+    parent = Path(tempfile.mkdtemp(prefix='lurker-v10-', dir=home))
+    point = parent / 'mnt'
+    try:
+        point.mkdir(mode=0o700)
+        if not is_openbsd_reboot_mountpoint(str(point), uid):
+            raise ValueError('OpenBSD reboot mountpoint requires a short private path in the login home')
+    except (OSError, ValueError):
+        if point.is_dir():
+            point.rmdir()
+        parent.rmdir()
+        raise
+    return point
+
+
 def observe_openbsd_mount(request, *, allow_confirmed_reboot=False):
     import ctypes
     import os
@@ -56,7 +99,7 @@ def observe_openbsd_mount(request, *, allow_confirmed_reboot=False):
 
 def administrator_mount_source(*, allow_confirmed_reboot=False):
     functions = [unique_object,reject_constant,load_json,root_path,boot_identity,confirmed_bsd_handoff,guard_owner,
-                 open_mount_directory,mount_root_metadata,observe_openbsd_mount]
+                 open_mount_directory,mount_root_metadata,is_openbsd_reboot_mountpoint,observe_openbsd_mount]
     source = '\n'.join(inspect.getsource(function) for function in functions)
     return 'import json,sys\n' + f'ALLOW_CONFIRMED_REBOOT={allow_confirmed_reboot!r}\n' + source + '''
 try:

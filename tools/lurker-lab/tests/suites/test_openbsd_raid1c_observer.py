@@ -1,6 +1,10 @@
+import os
+import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.suites.openbsd_mount import create_openbsd_reboot_mountpoint
 from lurker_lab.suites.openbsd_raid1c_observer import (administrator_raid1c_observer_source, observe_raid1c,
                                                       raid1c_exchange_disk, raid1c_status)
 
@@ -51,11 +55,20 @@ class OpenBSDRaid1cObserverTests(unittest.TestCase):
         compile(source, 'OpenBSD RAID1C FFSv1 authority', 'exec')
 
     def test_reboot_handoff_is_limited_to_a_complete_v10_pair(self):
-        request = {'schema': 1, 'lock': {}, 'path': '/var/tmp/lurker-v10-abcdefgh/mnt', 'members': {'0': {}, '1': {}}}
+        home = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch('pwd.getpwuid', return_value=SimpleNamespace(pw_dir=home)))
+        point = create_openbsd_reboot_mountpoint(os.getuid())
+        request = {'schema': 1, 'lock': {'uid': os.getuid()}, 'path': str(point), 'members': {'0': {}, '1': {}}}
         with patch('lurker_lab.suites.openbsd_raid1c_observer.observe_openbsd_mount',
                    side_effect=RuntimeError('native mount check reached')) as mount:
             with self.assertRaisesRegex(ValueError, 'private test mount'):
                 observe_raid1c(request | {'path': '/tmp/lurker-v01-abcdefgh/mnt'}, allow_confirmed_reboot=True)
+            with self.assertRaisesRegex(ValueError, 'private test mount'):
+                observe_raid1c(request | {'path': '/var/tmp/lurker-v10-abcdefgh/mnt'}, allow_confirmed_reboot=True)
+            point.parent.chmod(0o755)
+            with self.assertRaisesRegex(ValueError, 'private test mount'):
+                observe_raid1c(request, allow_confirmed_reboot=True)
+            point.parent.chmod(0o700)
             with self.assertRaisesRegex(ValueError, 'private test mount'):
                 observe_raid1c(request, filesystem='ufs1', allow_confirmed_reboot=True)
             with self.assertRaisesRegex(ValueError, 'member identities'):
