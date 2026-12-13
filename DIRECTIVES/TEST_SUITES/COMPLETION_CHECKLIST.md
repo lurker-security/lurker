@@ -1,8 +1,9 @@
 # Test Suites completion checklist
 
-Follow the [Test Suites scope](SCOPE.md). Start with the eleven assigned hosts.
-Use the [saved-package procedure](ROUND.md#test-an-existing-candidate) when a
-verified package already exists. Do not provision hosts or require installer records.
+Follow the [independent tools decision](SCOPE.md#independent-tools).
+Require [deterministic execution](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution)
+for Setup, Build and Packaging, and QA. Keep every operation free of LLM and
+agent involvement. Historical combined runs do not establish independence.
 
 ## Scope and completion rules
 
@@ -27,10 +28,10 @@ prerequisites for a new test. Keep logs and private site files outside Git.
 
 ### Execution order
 
-1. **Freeze the inputs.** Record the product and suite commits separately. Fix the inventory, assignments, case keys, recipes, expected values and fixture inputs. Check the catalog before dispatch.
+1. **Freeze the inputs.** Record the package SHA-256, product revision when available and suite revision. Fix the inventory, assignments, case keys, recipes, expectations and fixtures before dispatch.
 2. **Check readiness.** Verify the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements), SSH identity and passwordless sudo. Check the tools, versions, configuration, permissions, drivers, patches and capacity on the assigned host. Report the path and the required and available bytes for low space. Stop dependent work. Leave repairs to the administrator.
-3. **Build once per host.** For a new build qualification, use [one full round](ROUND.md#full-build-qualification). Schedule one B04 release build and one B05 installation per target. Share the verified installation across all applicable product cases. B06 uses the same package. Retain its SHA-256, installed file manifest, producing archive and candidate manifest. Follow the [build rules](BUILD.md#what-needs-a-build) for source checks and test probes.
-4. **Reuse the package.** For an existing release, additional selections, script fixes and repeats, use [the saved candidate](ROUND.md#test-an-existing-candidate). Run zero release builds. A new fixture or reboot does not require a new package. Verify the installation again after a restart. If the package cannot be verified, recover the original archive or record the block. A replacement build starts a distinct candidate. Resume interrupted collection with `collect` and the original round ID.
+3. **Verify the selected package.** Use the [package contract](BUILD.md#candidate-reuse-across-runs). Reuse a matching installation or install the verified package once for product cases. Verify the actual removal and reinstallation in B06. Restore the initial state when safe.
+4. **Repeat without building.** Require zero checkouts, source tests, builds and package creation in every QA run. Keep the same bytes for retries, recovery and subsequent selections. Verify the installation again after a restart. Block affected work if verification fails. Use `collect` with the original ID for interrupted collection.
 5. **Verify repeatability.** Repeat ordinary installed-product cases on the same hardware with the same package, suite, tools, settings and fixture inputs. Use a fresh fixture per independent case. Compare exact keys, verdicts, required observations and cleanup. Explain any differences. Run full storage, injected I/O error and abrupt power loss as separate campaigns on assigned disposable resources. Preserve the other campaign requirements below.
 
 ### Definition of done
@@ -80,9 +81,11 @@ Stock DragonFly pilot `pilot-20261211T020113Z-93f19311` passed fourteen of fifte
 
 ### Build, install, and restore
 
+- [ ] Complete the [migration](IMPLEMENTATION_PLAN.md#migration-order). Verify that each tool runs independently with its own inputs and output root, standard input closed and model access disabled. Require scripted execution through final reports and exit codes.
+- [ ] Run QA without any source checkout, Git, setup receipt or previous round. Test both manifest and direct package inputs. Verify that an absent build prerequisite leaves unrelated cases eligible. Test missing runtime capabilities separately.
 - [x] Implement the [saved-candidate command](ROUND.md#test-an-existing-candidate). Freeze the producing package separately from the current suite, keep the original recipe bytes, and report each later run separately. Stock FreeBSD accepted its saved PKG in two console runs. Each run contained zero build cases, restored the initially absent package, and reproduced its report offline. Stock Gentoo exercised both installed storage frontends with a saved Portage package and zero build cases.
 - [x] Verify the stock Debian build and reuse sequence below. Build one DEB. Use it for a different selection, a single-case repeat, and verification of a matching installation in place.
-- [ ] Complete the [native reuse checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse) across all targets. Reuse one verified native package per target. Check the package digest, separate reports, and final installation state. Verify zero product builds for later selections, fault cases, and retries. The Debian evidence below verifies reuse. For each target, record the checks that passed and any missing results. Give the cause for a block, such as a missing prerequisite, an unverifiable package, or a site restriction.
+- [ ] Complete the [native reuse checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse) on all eleven hosts. Verify three complete QA rounds using the same package digests, independent reports, fresh fixtures, zero builds and safe cleanup. Keep missing checks open. Prior saved-candidate pilots cover only the earlier interface.
 - [x] Complete B01–B06 on stock Debian. Pilot `pilot-20261209T185605Z-42ee8e5d` passed all nine cases, including the Rust workspace and source-script checks, the full DEB build and install, S01, E01, D02, and package restoration. It used product `782f51a6` and suite `6bdb63d1`.
 - [x] Complete B01–B06, S01, and E01 on stock FreeBSD. Pilot `pilot-20261209T200317Z-a789c455` passed all twelve cases, including the three F01 profiles and the sealed APFS V03 reader. It restored the initial package state. It used product `ff6bfb9f` and suite `247db819`.
 - [x] Complete B01–B06, S01, and E01 on the standing arm64 Mac. Pilot `pilot-20261209T173440Z-bdbb9edc` passed all eight cases. It detached the DMG, checked the installed copy, and restored the initial package state. It used product `ff6bfb9f` and suite `d32aa923`.
@@ -767,7 +770,7 @@ The fixed checkout of `6ca76d8c` passed 2,973 suite checks in eight groups. It s
 
 1. Complete the [qualification catalog](PLAN.md) before SSH dispatch. Expand the required case keys and dependencies. Check ten filesystem cells on each host. Show writable, reader-only, and out-of-scope combinations. Distinguish FAT32 exchange and optional hardware results.
 2. Run the mapped [T01–T19 controls](CONTROL_TESTS.md) against the qualification revision. Verify alternate inventory, SSH interruption, duplicate launch, late or missing results, damaged evidence, timeouts, capacity checks, cleanup, and report counts. Verify unattended execution without a model or agent.
-3. Execute ordinary cases more than once on the same hardware with the same product, suite, tools, fixtures, and settings. Compare each verdict and its required observations. Timestamps and process IDs can differ. Separately verify that an offline replay of the same snapshot reproduces the report bytes.
+3. Repeat the complete QA selection three times on the same hardware with the same packages, suite, tools, fixtures and settings. Compare each verdict and its required observations. Timestamps and process IDs can differ. Verify identical report bytes on offline replay.
 4. Finish the [separate campaigns](CAMPAIGNS.md) for full storage and injected I/O errors, abrupt power loss, a browser profile, release signatures, OpenBSD RAID1C descriptor recovery, and macOS Cryptomator mountpoint recovery. Run destructive cases only on assigned disposable fixtures.
 5. Run the committed [R01 SQLite workload](REGRESSION.md) in the clean qualification revision. The workload and its native controls are in Git. Use the registered default file vault on each host. Record the product revision and suite revision separately. Verify both committed rows and clean release on each host.
 6. Run the full eleven-host console command. Verify that independent hosts continue after a host failure. Resume collection without repeating cases. Publish machine-readable results, summary HTML, and detailed HTML. Show every failed, blocked, missing, and invalid case, its cause, and the final cleanup state. Apply the [report contract](REPORT.md).
