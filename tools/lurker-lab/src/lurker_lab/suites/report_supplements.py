@@ -41,6 +41,9 @@ def read_supplements(output_roots, labels):
                 if parts[1] != "coordinator":
                     raise ValueError("unexpected control host")
                 source = observation(Path(output), parts[0], Path(name).stem, source)
+            elif "format" in source and parts[:2] == ["signatures", "coordinator"]:
+                from .signature_campaign import observation as signature_observation
+                source = signature_observation(Path(output), Path(name).stem, source)
             elif "format" in source:
                 raise ValueError("unsupported supplemental evidence format")
             else:
