@@ -31,13 +31,8 @@ from .fixtures import add_reader_bundle, pilot_fixtures, qualification_fixtures
 from .frozen import freeze_archive
 from .operations import supported_operations
 from .payload_spec import storage_sources
-from .qualification_scope import filesystem_scope
+from .qualification_scope import PLATFORMS, filesystem_scope
 from .worker_dependencies import include_renderer
-
-
-PLATFORMS = {"archlinux": "Arch Linux", "debian": "Debian", "ubuntu": "Ubuntu", "fedora": "Fedora",
-             "opensuse": "openSUSE", "gentoo": "Gentoo", "freebsd": "FreeBSD", "netbsd": "NetBSD",
-             "openbsd": "OpenBSD", "dragonflybsd": "DragonFly BSD", "macos": "macOS"}
 
 
 def source_bytes(repo, commit, name):

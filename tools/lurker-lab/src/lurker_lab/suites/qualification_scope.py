@@ -101,6 +101,11 @@ def storage_scope_keys(host, *, mac_usb_assigned=False):
     return tuple(sorted(keys))
 
 
+PLATFORMS = {"archlinux": "Arch Linux", "debian": "Debian", "ubuntu": "Ubuntu", "fedora": "Fedora",
+             "opensuse": "openSUSE", "gentoo": "Gentoo", "freebsd": "FreeBSD", "netbsd": "NetBSD",
+             "openbsd": "OpenBSD", "dragonflybsd": "DragonFly BSD", "macos": "macOS"}
+
+
 def filesystem_scope(host, *, mac_usb_assigned=False):
     routes = [key.split("/") for key in storage_scope_keys(host, mac_usb_assigned=mac_usb_assigned)]
     cells = []

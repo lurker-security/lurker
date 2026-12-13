@@ -1,0 +1,65 @@
+"""Prepare a complete installed-product round from local package files."""
+
+from dataclasses import asdict
+from datetime import timedelta
+import hashlib
+from pathlib import Path
+import secrets
+import tempfile
+
+from lurker_lab.common.assets import source_path
+from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.common.packages import freeze_packages
+from lurker_lab.common.records import json_bytes
+from lurker_lab.common.source import package_tools, private_directory
+from lurker_lab.common.version import tools_identity
+from .baseline import freeze_baseline
+from .commands import utc_now, utc_text
+from .fixtures import add_reader_bundle, qualification_fixtures
+from .frozen import freeze_archive
+from .qa_catalog import qa_catalog
+from .qualification_scope import PLATFORMS, filesystem_scope
+from .worker_dependencies import include_renderer
+
+
+def prepare_qa(site, packages, *, version=None):
+    hosts = sorted(HOST_IDS)
+    if sorted(site.hosts) != hosts:
+        raise ValueError("package QA requires all eleven configured targets")
+    reboot = {host.id for host in site.hosts.values() if host.reboot_guest and host.id != "macos"}
+    catalog, rows = qa_catalog(reboot_hosts=reboot)
+    version = version or tools_identity()
+    root = private_directory(site.output_root)
+    with tempfile.TemporaryDirectory(prefix=".qa-inputs-", dir=root) as temporary:
+        work = Path(temporary)
+        assignments = freeze_packages(packages, work / "packages")
+        fixtures, inputs = qualification_fixtures()
+        if any("reader_seed" in recipe["parameters"] for recipe in catalog["recipes"].values()):
+            add_reader_bundle(fixtures, inputs, site.fixture_cache)
+        inventory = {"schema": 1, "site_sha256": site.sha256,
+                     "hosts": {name: asdict(site.hosts[name]) for name in hosts}}
+        presentation = {"schema": 1, "kind": "qualification", "platforms": PLATFORMS,
+                        "matrix": {host: filesystem_scope(host) for host in hosts},
+                        "limits": ["FAT32 exchange cases are listed separately in the case results.",
+                                   "Physical Mac USB testing is deferred."]}
+        package_tools(work / "tools.zip", version)
+        renderer = include_renderer(work / "tools.zip")
+        template = source_path(Path(__file__).resolve().parents[1], "_assets/report.html.j2")
+        inputs.update({"catalog.json": json_bytes(catalog), "fixtures.json": json_bytes(fixtures),
+                       "inventory.json": json_bytes(inventory), "packages.json": json_bytes(assignments),
+                       "presentation.json": json_bytes(presentation), "report.html.j2": template.read_bytes(),
+                       "renderer.json": json_bytes(renderer), "tools.zip": work / "tools.zip",
+                       "tools.json": json_bytes(version)})
+        now = utc_now()
+        identifier = now.strftime("round-%Y%m%dT%H%M%SZ-") + secrets.token_hex(16)
+        plan = {"schema": 3, "round": identifier, "created": utc_text(now),
+                "deadline": utc_text(now + timedelta(days=7)), "suite_commit": version["commit"],
+                "product_commit": None, "product_tree": None, "hosts": hosts, "plan": rows}
+        for name in ("inventory", "fixtures", "packages"):
+            plan[name + "_sha256"] = hashlib.sha256(inputs[name + ".json"]).hexdigest()
+        if site.baseline_snapshot is not None:
+            inputs["baseline.json"] = json_bytes(freeze_baseline(site.baseline_snapshot))
+            plan["baseline_sha256"] = hashlib.sha256(inputs["baseline.json"]).hexdigest()
+        destination = root / "rounds" / identifier
+        freeze_archive(destination, plan, inputs, packages=work / "packages")
+    return destination
