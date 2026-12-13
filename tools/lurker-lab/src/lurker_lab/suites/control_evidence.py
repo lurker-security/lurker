@@ -14,7 +14,7 @@ TRANSFER = "test_receive_archive.EvidenceRecoveryTests.test_"
 RECOVERY = CONSOLE + "package_workers_recover_lost_launch_reply_in_the_same_command"
 LATE = CONSOLE + "package_deadline_then_late_and_duplicate_delivery"
 MIXED = CONSOLE + "package_prerequisites_capacity_and_product_failure_remain_independent"
-CONTROLS = {
+ORIGINAL = {
     "T01": [CONSOLE + "alternate_aliases_and_mac_tools_keep_the_same_case_keys"],
     "T02": [COORDINATOR + "invalid_site_exits_before_dispatch_or_preparation"],
     "T03": [CONSOLE + "conflicting_host_identities_leave_the_other_hosts_eligible"],
@@ -44,12 +44,17 @@ CONTROLS = {
 }
 
 
+DAMAGED = CONSOLE + "package_integrity_worker_crash_and_script_error_are_distinct"
+CONTROLS = ORIGINAL | {key: [*ORIGINAL[key], DAMAGED] for key in ("T08", "T09")}
+SELECTIONS = {"coordinator-v1": ORIGINAL, "coordinator-v2": CONTROLS}
+
+
 def observation(output, check, run, packet):
     fields(packet, "format check observations")
-    if packet["format"] != "coordinator-v1" or packet["check"] != check or check not in CONTROLS:
+    if packet["format"] not in SELECTIONS or packet["check"] != check or check not in CONTROLS:
         raise ValueError("unexpected coordinator observation")
     items = packet["observations"]
-    if not isinstance(items, list) or [item["name"] for item in items] != CONTROLS[check]:
+    if not isinstance(items, list) or [item["name"] for item in items] != SELECTIONS[packet["format"]][check]:
         raise ValueError("incomplete coordinator control")
     details = []
     for item in items:
@@ -68,7 +73,7 @@ def observation(output, check, run, packet):
         details.append({"name": item["name"], "status": status})
     statuses = {item["status"] for item in details}
     status = next(value for value in ("FAIL", "ERROR", "BLOCKED", "PASS") if value in statuses)
-    result = {"status": status, "cases": details, "report_scope": "Coordinator fixtures"}
+    result = {"status": status, "cases": details, "report_scope": "Coordinator fixtures " + packet["format"]}
     if status != "PASS":
         result["report_note"] = "See the recorded control trace for the unsuccessful check."
     return result
