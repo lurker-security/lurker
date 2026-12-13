@@ -4,6 +4,7 @@ import hashlib
 import os
 import secrets
 import sqlite3
+import stat
 import time
 
 
@@ -62,6 +63,36 @@ def application_workload(mountpoint, run_id, acknowledge):
         dirty.write(secrets.token_bytes(4096))
         dirty.seek(0)
         time.sleep(0.05)
+
+
+def preserve_database(mountpoint, evidence):
+    """Save the database and WAL before SQLite can replay or checkpoint them."""
+    evidence.mkdir(mode=0o700)
+    records = {}
+    for name in ("profile.sqlite", "profile.sqlite-wal", "profile.sqlite-shm"):
+        path = mountpoint / name
+        try:
+            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except FileNotFoundError:
+            records[name] = None
+            continue
+        with os.fdopen(descriptor, "rb") as source:
+            before = os.fstat(descriptor)
+            require(stat.S_ISREG(before.st_mode), "Unexpected recovery evidence type")
+            digest = hashlib.sha256()
+            with (evidence / name).open("xb") as output:
+                while chunk := source.read(65536):
+                    digest.update(chunk)
+                    output.write(chunk)
+                output.flush()
+                os.fsync(output.fileno())
+                require(output.tell() == before.st_size, "Recovery evidence size changed")
+            after = os.fstat(descriptor)
+            require(before.st_ctime_ns == after.st_ctime_ns and os.path.samestat(after, path.lstat()),
+                    "Recovery evidence changed during capture")
+            records[name] = {"bytes": before.st_size, "sha256": digest.hexdigest()}
+    fsync_path(evidence)
+    return records
 
 
 def application_recovery(mountpoint, expected_digest):

@@ -1072,11 +1072,7 @@ def guest_verify(run_id):
         else:
             phase = "capture-raw-WAL-evidence"
             evidence = directory / "recovered-evidence"
-            evidence.mkdir(mode=0o700)
-            for name in ("profile.sqlite", "profile.sqlite-wal", "profile.sqlite-shm"):
-                path = mountpoint / name
-                if path.exists():
-                    shutil.copyfile(path, evidence / name)
+            result["raw_database"] = _workload.preserve_database(mountpoint, evidence)
             phase = "durable-record-and-SQLite-recovery"
             recovery = result["application_recovery"] = application_recovery(mountpoint, ready["sha256"])
             if "uncommitted_row_visible" in recovery["sqlite"]:
