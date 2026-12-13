@@ -112,6 +112,20 @@ Do not install or repair prerequisites, change OS settings, grant permissions,
 upgrade the OS, create VMs, resize disks or manage hardware. Leave remediation
 to the administrator. Do not run Environment Setup as part of a test.
 
+### P11 — Load installed kernel modules when required
+
+Keep the readiness check read-only. During case preparation or recovery after
+an authorized reboot, the worker may load an installed kernel module that
+the case needs. Use the native loader for the current boot. Do not require
+the operator to preload modules. Examples include HAMMER2 on FreeBSD,
+ZFS on NetBSD and the device mapper on DragonFly BSD.
+
+Never install, build, patch or replace a missing module in QA. Do not change
+boot files or other persistent system settings. If the required module is
+absent or the host cannot load it, report the reason and mark the dependent
+work `BLOCKED`. Continue independent cases when safe. Preserve any observed
+product failure. Leave prerequisite installation to Setup or the administrator.
+
 ## Execute and report
 
 - Use the central [case plan](PLAN.md). Share procedures across hosts and OS
