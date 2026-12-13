@@ -31,6 +31,7 @@ from .evidence_transfer import unpack_bundle
 from .frozen import verify_archive
 from .full_report import publish_full_report
 from .inputs_transfer import pack_inputs
+from .package_transfer import transfer_package
 from .planner import prepare_pilot, prepare_qualification
 from .publication import publish_snapshot
 from .round_reboot import continue_reboot_case
@@ -227,6 +228,9 @@ def observe_host(root, frozen, host, identity, *, wait):
             for path, expected in ((root / "tools.zip", request["tools_path"]), (root / "launch/inputs.tar.gz", request["archive"])):
                 if transfer_file(transport, bootstrap, path, roots["work_root"]) != expected:
                     raise ValueError("native input transfer has an unexpected identity")
+            if plan["schema"] == 3:
+                assignment = load_json(frozen["files"]["packages.json"])[host.id]
+                transfer_package(transport, bootstrap, root / "packages", roots["work_root"], assignment)
             remote_request = transfer_file(transport, bootstrap, request_path, roots["work_root"])
             envelope = {"schema": 1, "bootstrap": bootstrap, "remote_request": remote_request,
                         "request_sha256": sha256_file(request_path), "job_root": str(Path(roots["work_root"]) / "qualification" / plan["round"])}
