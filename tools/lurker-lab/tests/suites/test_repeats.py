@@ -9,17 +9,39 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.classification import CaseResult
 from lurker_lab.suites.cli import main
-from lurker_lab.suites.repeats import compare_repeats, read_repeat
+from lurker_lab.suites.repeats import compare_repeats, read_repeat, runtime_inputs
 
 
 class RepeatTests(unittest.TestCase):
     def setUp(self):
         step = dict(id="readback", expected=True, observed=True, status="PASS", exit=0, duration_ms=3)
         case = CaseResult("debian/S01", "PASS", "ok", observation={"steps": [step], "cleanup": "clean"})
-        hosts = {key: dict(machine=key, package="original", cleanup="clean", cases={}) for key in HOST_IDS}
+        hosts = {key: dict(machine=key, package="original", cleanup="clean", cases={},
+                           runtime={"platform": "same", "tools": "same", "settings": "same"}) for key in HOST_IDS}
         hosts["debian"]["cases"][case.key] = case
         self.runs = [dict(round=name, revisions=[1], verdict="PASS", suite="same", fixtures="same",
                           hosts=deepcopy(hosts), recipes={case.key: "receipt"}) for name in ("one", "two", "three")]
+
+    def test_compare_settings_and_tools_without_round_specific_paths(self):
+        host = {"kernel": "OpenBSD 8", "tools": [{"name": "python", "version": "3", "sha256": "a" * 64,
+                                                 "path": "/run/one/bin/python"}]}
+        probe = {"identity": dict(system="OpenBSD", arch="amd64", distribution="", distribution_release="",
+                                  uid=501, boot="first"), "tool_ready": {"python": True},
+                 "capabilities": [dict(id="setting.openbsd.memory-maps", status="ready",
+                                       expected={"allowkmem": "1"}, observed={"allowkmem": "1"})]}
+        site = {"devices": [], "reboot_guest": False, "ssh": "alias-one"}
+        initial = runtime_inputs(host, probe, site)
+        for run in self.runs:
+            run["hosts"]["openbsd"]["runtime"] = initial
+        host["tools"][0]["path"] = "/run/two/bin/python"
+        probe["identity"]["boot"] = "second"
+        site["ssh"] = "new-alias"
+        self.assertEqual(runtime_inputs(host, probe, site), initial)
+        host["tools"][0]["sha256"] = "b" * 64
+        probe["capabilities"][0]["observed"]["allowkmem"] = "0"
+        self.runs[2]["hosts"]["openbsd"]["runtime"] = runtime_inputs(host, probe, site)
+        self.assertEqual(compare_repeats(self.runs)["incomparable"],
+                         [{"host": "openbsd", "inputs": ["tools", "settings"]}])
 
     def test_timings_are_not_product_assertions(self):
         case = self.runs[2]["hosts"]["debian"]["cases"]["debian/S01"]

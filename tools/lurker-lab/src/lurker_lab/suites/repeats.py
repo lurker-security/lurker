@@ -1,11 +1,12 @@
 """Compare three closed package rounds without combining their verdicts."""
 
+from hashlib import sha256
 from itertools import zip_longest
 from pathlib import Path
 
 from lurker_lab.common.assertions import canonical
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.common.records import load_json
+from lurker_lab.common.records import json_bytes, load_json
 from .bundles import regular_bytes
 from .frozen import verify_archive
 from .publication import evidence_for, replay_snapshot, revisions
@@ -21,6 +22,24 @@ def first_difference(left, right):
         if any(canonical(a[field]) != canonical(b[field]) for field in ("id", "status", "expected", "observed", "exit")):
             return a["id"]
     return None
+
+
+def runtime_inputs(host, preflight, assignment):
+    """Compare stable execution inputs without conflating SSH names, boot IDs or scratch paths."""
+    identity = preflight["identity"]
+    platform = {field: identity[field] for field in ("system", "arch", "distribution", "distribution_release", "uid")}
+    platform["kernel"] = host["kernel"]
+    tools = sorted((tool["name"], tool["version"], tool["sha256"]) for tool in host["tools"])
+    settings = {"devices": assignment["devices"], "reboot_guest": assignment["reboot_guest"],
+                "tool_ready": preflight["tool_ready"], "capabilities": {}}
+    for record in preflight["capabilities"]:
+        name = record["id"]
+        value = {"status": record["status"]}
+        if name.startswith("setting."):
+            value["settings"] = {key: record["observed"].get(key) for key in record["expected"]}
+        settings["capabilities"][name] = value
+    return {name: sha256(json_bytes(data)).hexdigest()
+            for name, data in (("platform", platform), ("tools", tools), ("settings", settings))}
 
 
 def read_repeat(root):
@@ -49,12 +68,15 @@ def read_repeat(root):
         name = item.host
         package = packages[name].get("sha256")
         machine = cleanup = None
+        runtime = {}
         if item.inventory is not None:
             bundle = bundles[name]
             path = "evidence/preflight.json"
             if bundle.files[path]["sha256"] != item.inventory["setup_sha256"]:
                 raise ValueError("native readiness evidence differs from host inventory")
-            identity = bundle.json(path)["identity"]
+            preflight = bundle.json(path)
+            identity = preflight["identity"]
+            runtime = runtime_inputs(item.inventory, preflight, inventory["hosts"][name])
             if identity["host_id"] != name:
                 raise ValueError("native identity differs from assignment")
             machine = digest(identity["machine"])
@@ -63,7 +85,7 @@ def read_repeat(root):
                         if record["name"] == "assigned-package" and record["kind"] == "package"]
             if assigned != ([package] if package else []):
                 raise ValueError("native package differs from the frozen assignment")
-        hosts[name] = {"machine": machine, "package": package, "cleanup": cleanup,
+        hosts[name] = {"runtime": runtime, "machine": machine, "package": package, "cleanup": cleanup,
                        "cases": {case.key: case for case in item.cases}}
     return {"round": plan["round"], "revisions": numbers, "verdict": result["verdict"],
             "suite": plan["suite_commit"], "fixtures": plan["fixtures_sha256"],
@@ -79,8 +101,13 @@ def compare_repeats(runs):
     for name in HOST_IDS:
         inputs = [run["hosts"][name] for run in runs]
         facts = {field: [host[field] for host in inputs] for field in ("package", "machine", "cleanup")}
+        for key in ("platform", "tools", "settings"):
+            facts[key] = [host["runtime"].get(key) for host in inputs]
         report["hosts"][name] = facts
         issues = [key for key in ("machine", "package") if not all(facts[key]) or len(set(facts[key])) != 1]
+        if all(facts["machine"]):
+            issues.extend(key for key in ("platform", "tools", "settings")
+                          if not all(facts[key]) or len(set(facts[key])) != 1)
         issues.extend(key for key in ("suite", "fixtures") if any(run[key] != reference[key] for run in runs))
         if issues:
             report["incomparable"].append({"host": name, "inputs": issues})
