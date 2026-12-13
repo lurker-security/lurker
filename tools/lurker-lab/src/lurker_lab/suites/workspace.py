@@ -4,13 +4,18 @@ from pathlib import Path
 import re
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from lurker_lab.build.source_check import BuildInputs, source_clean
+from lurker_lab.common.native_inputs import NativeInputs as BuildInputs
 from . import cargo_observations
 from .dragonfly_workspace import dragonfly_test_argv
 from .freebsd_script_inputs import freebsd_script_inputs
 from .openbsd_script_inputs import openbsd_script_inputs
 from .schema import fields
 from .script_test_tools import script_test_environment
+
+
+def source_clean(case, inputs):
+    from lurker_lab.build.source_check import source_clean as verify_source
+    verify_source(case, inputs)
 
 
 def cargo_argv(inputs, action, selection=('--workspace',)):
