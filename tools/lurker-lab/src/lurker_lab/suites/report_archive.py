@@ -3,6 +3,7 @@
 from hashlib import sha256
 from pathlib import Path
 import re
+from urllib.parse import quote
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
@@ -37,7 +38,27 @@ def blocked_observation(bundle, receipt, stem):
     return f"{capability} ({', '.join(names)})" if names else capability
 
 
-def published_host(root, plan, plan_hash, source, rows):
+def case_logs(root, host, bundle, receipt):
+    """Link only verified private text logs inside this site's original archive."""
+    prefix = "logs/" + sha256(receipt["key"].encode()).hexdigest() + "-"
+    names = {step["log"] for step in receipt["steps"] if step["log"] is not None}
+    names.update(name for name in bundle.files if name.startswith(prefix) and name.endswith(".txt"))
+    links = []
+    for name in sorted(names):
+        if not re.fullmatch(r"logs/[a-zA-Z0-9_.-]+[.]txt", name):
+            raise ValueError("unexpected case log path")
+        path = f"hosts/{host}/{bundle.manifest_sha256}/{name}"
+        data = regular_bytes(root, path)
+        entry = bundle.files[name]
+        if len(data) != entry["bytes"] or sha256(data).hexdigest() != entry["sha256"]:
+            raise ValueError("case log differs from the verified manifest")
+        data.decode("utf-8")
+        links.append({"name": name.removeprefix(prefix).removeprefix("logs/"), "bytes": len(data),
+                      "url": "../" + quote(f"{root.parent.name}/{root.name}/{path}", safe="/")})
+    return links
+
+
+def published_host(root, plan, plan_hash, source, rows, *, private_logs=False):
     """Cross-check published facts against the specific manifest and receipts they cite."""
     host = source["host"]
     cases = tuple(CaseResult(**row) for row in rows)
@@ -76,12 +97,14 @@ def published_host(root, plan, plan_hash, source, rows):
                 receipt["status"], receipt["reason"])):
             raise ValueError("published outcome differs from its receipt")
         details[case.key] = {k: receipt[k] for k in ("artifact_sha256", "cleanup", "duration_ms", "recipe_sha256")}
+        if private_logs:
+            details[case.key]["logs"] = case_logs(root, host, bundle, receipt)
         if case.status == "BLOCKED":
             details[case.key]["blocker"] = blocked_observation(bundle, receipt, Path(name).stem)
     return HostEvidence(host, inventory, cases, stamp), details
 
 
-def read_revision(root, plan, plan_hash, revision):
+def read_revision(root, plan, plan_hash, revision, *, private_logs=False):
     prefix = f"reports/{revision}/"
     snapshot = snapshot_record(load_json(regular_bytes(root, prefix + "snapshot.json")), plan, plan_hash)
     if snapshot["revision"] != revision:
@@ -92,7 +115,7 @@ def read_revision(root, plan, plan_hash, revision):
         host = source["host"]
         data = regular_bytes(root, prefix + f"hosts/{host}/results.json")
         host_reports[host] = data
-        item, observations = published_host(root, plan, plan_hash, source, load_json(data)["cases"])
+        item, observations = published_host(root, plan, plan_hash, source, load_json(data)["cases"], private_logs=private_logs)
         evidence.append(item)
         details.update(observations)
     result = results_record(plan, plan_hash, snapshot, evidence)
@@ -117,7 +140,7 @@ def host_summary(inventory):
             "packages": sorted(p["sha256"] for p in inventory["packages"] if p["kind"] == "package")}
 
 
-def read_round(root):
+def read_round(root, *, private_logs=False):
     raw = regular_bytes(root, "round.json")
     plan = round_plan(load_json(raw))
     if plan["round"] != root.name or not set(plan["hosts"]) <= set(HOST_IDS):
@@ -132,13 +155,13 @@ def read_round(root):
     kind = presentation_record(load_json(presentation), plan["hosts"])["kind"]
     if (root / "reports").is_symlink():
         raise ValueError("linked report directory")
-    records = [read_revision(root, plan, plan_hash, n) for n in revisions(root)]
+    records = [read_revision(root, plan, plan_hash, n, private_logs=private_logs) for n in revisions(root)]
     return {name: plan[name] for name in ("round", "created", "product_commit", "suite_commit")} | {
         "plan_sha256": plan_hash, "kind": kind, "hosts": plan["hosts"], "keys": [r["key"] for r in plan["plan"]],
         "revisions": records}
 
 
-def read_rounds(output_roots, selected=()):
+def read_rounds(output_roots, selected=(), *, private_logs=False):
     rounds = {}
     for output in sorted(set(map(Path, output_roots))):
         if not output.is_dir():
@@ -161,7 +184,7 @@ def read_rounds(output_roots, selected=()):
                         raise ValueError(f"missing round plan for {root.name}")
                     continue
                 try:
-                    record = read_round(root)
+                    record = read_round(root, private_logs=private_logs)
                 except (ValueError, OSError, KeyError, TypeError) as error:
                     raise ValueError(f"cannot read report for {root.name}: {error}") from error
                 if rounds.setdefault(root.name, record) != record:

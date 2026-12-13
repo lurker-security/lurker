@@ -5,7 +5,7 @@ import unittest
 import test_publication
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.suites.classification import case_path
-from lurker_lab.suites.full_report import full_report
+from lurker_lab.suites.full_report import full_report, publish_full_report
 from lurker_lab.suites.publication import publish_snapshot
 from lurker_lab.suites.report_archive import read_rounds
 
@@ -36,6 +36,22 @@ class ReportArchiveTests(unittest.TestCase):
         publish_snapshot(self.root, [received], self.fixture.plan["deadline"])
         with self.assertRaisesRegex(ValueError, "conflicting copies"):
             read_rounds([other, self.output])
+
+    def test_private_links_verify_bytes_and_stay_out_of_portable_exports(self):
+        received = self.fixture.native_input()
+        publish_snapshot(self.root, [received], self.fixture.plan["deadline"])
+        page = publish_full_report([self.output])
+        original = page.read_bytes()
+        path = self.root / "hosts/debian" / received["manifest_sha256"] / "logs/compile.txt"
+        link = ('href="../' + str(path.relative_to(self.output)) + '"').encode()
+        self.assertIn(link, original)
+        self.assertNotIn(b"native observation", original)
+        self.assertNotIn(link, publish_full_report([self.output], self.output / "export").read_bytes())
+        self.assertEqual(publish_full_report([self.output]).read_bytes(), original)
+        path.write_bytes(b"corrupted")
+        with self.assertRaisesRegex(ValueError, "case log differs"):
+            publish_full_report([self.output])
+        self.assertEqual(page.read_bytes(), original)
 
     def test_scope_comes_from_the_frozen_presentation(self):
         self.assertEqual(read_rounds([self.output])[0]["kind"], "pilot")

@@ -11,9 +11,9 @@ from .report_scope import report_labels, report_scope
 from .report_supplements import read_supplements
 
 
-def full_report(output_roots, selected=()):
+def full_report(output_roots, selected=(), *, private_logs=False):
     labels = report_labels()
-    rounds = read_rounds(output_roots, selected)
+    rounds = read_rounds(output_roots, selected, private_logs=private_logs)
     # Standalone evidence has no round identity. Exclude it from round-specific exports.
     supplements = {} if selected else read_supplements(output_roots, labels)
     context = full_report_data(report_scope(), labels, rounds, supplements)
@@ -22,6 +22,7 @@ def full_report(output_roots, selected=()):
 
 
 def publish_full_report(output_roots, destination=None, selected=()):
+    private_logs = destination is None
     if destination is None:
         if len(output_roots) != 1 or selected:
             raise ValueError("specify --destination for an empty, combined or filtered report")
@@ -35,5 +36,5 @@ def publish_full_report(output_roots, destination=None, selected=()):
             raise ValueError("report destination overlaps an input archive")
     with collection_lock(destination, wait=True):
         page = destination / "index.html"
-        atomic_bytes(page, full_report(output_roots, selected))
+        atomic_bytes(page, full_report(output_roots, selected, private_logs=private_logs))
         return page
