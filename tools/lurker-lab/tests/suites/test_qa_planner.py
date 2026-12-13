@@ -48,3 +48,29 @@ class PackagePlannerTests(unittest.TestCase):
             self.assertEqual(frozen["catalog"]["kind"], "qa")
             self.assertEqual(len(frozen["plan"]["plan"]), 1905)
             self.assertFalse(any(name.startswith(("packages/", "source", "profiles")) for name in frozen["files"]))
+
+    def test_campaign_separate_archive_with_explicit_package_and_disposable_target(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from lurker_lab.suites.cli import main
+        from lurker_lab.suites.frozen import verify_archive
+
+        args = ["campaign", "--config", "site.toml", "--host", "debian", "--campaign", "full-storage"]
+        for missing in (["--packages", "input"], ["--disposable"]):
+            with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as stop:
+                main(args + missing)
+            self.assertEqual(stop.exception.code, 64)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml")
+            site = replace(site, output_root=root / "output")
+            package = root / "input/debian/example.deb"
+            package.parent.mkdir(parents=True)
+            package.write_bytes(b"supplied artifact")
+            archive = prepare_qa(site, root / "input", version=tool_identity(), pilot="debian", campaign="full-storage")
+            self.assertEqual(archive.parent, site.output_root / "campaigns")
+            frozen = verify_archive(archive)
+            self.assertEqual(frozen["presentation"]["kind"], "campaign")
+            self.assertEqual(read_json(archive / "inventory.json")["selection"], {"campaign": "full-storage", "disposable": True})
+            self.assertEqual(len(frozen["plan"]["plan"]), 8)
+            self.assertEqual(read_json(archive / "packages.json")["debian"]["sha256"], sha256_file(package))

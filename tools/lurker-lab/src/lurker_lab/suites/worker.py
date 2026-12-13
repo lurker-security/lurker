@@ -426,11 +426,19 @@ def execute(request, job, *, resume=None):
             if plan["hosts"] != sorted(HOST_IDS) or frozen["presentation"]["kind"] != "qualification":
                 raise ValueError("package QA requires all eleven targets")
             selection = {}
+        elif frozen["presentation"]["kind"] == "campaign":
+            if (set(selection) != {"campaign", "disposable"} or selection["disposable"] is not True
+                    or not plan["round"].startswith("campaign-")):
+                raise ValueError("campaign requires a disposable host assignment")
         elif (frozen["presentation"]["kind"] != "pilot" or set(selection) != {"suites", "cases"}
               or any(not isinstance(items, list) for items in selection.values())):
             raise ValueError("invalid package QA pilot selection")
         reboot = {name for name, entry in inventory["hosts"].items() if entry["reboot_guest"] and name != "macos"}
-        expected_catalog, expected_rows = qa_catalog(reboot_hosts=reboot, hosts=plan["hosts"], **selection)
+        if "campaign" in selection:
+            from .storage_campaign import campaign_catalog
+            expected_catalog, expected_rows = campaign_catalog(plan["hosts"], selection["campaign"])
+        else:
+            expected_catalog, expected_rows = qa_catalog(reboot_hosts=reboot, hosts=plan["hosts"], **selection)
         lockfile_sha256 = None
         if frozen["presentation"]["matrix"] != {name: filesystem_scope(name) for name in plan["hosts"]}:
             raise ValueError("QA filesystem scope differs from the fixed catalog")
@@ -593,6 +601,9 @@ def execute(request, job, *, resume=None):
                     current.block("setup", {"capability": "private-cargo-target", "path": str(target)})
             if qa and recipe["operation"] == "package-install":
                 return install_assignment(current, context)
+            if qa and "campaign" in selection and recipe["operation"] == selection["campaign"]:
+                from .campaign_worker import run_campaign
+                return run_campaign(current, context)
             execute_case(current, context)
             if recipe["operation"] == "package-install":
                 record_installed_package(current, identity, profile["sha256"], state)

@@ -18,6 +18,7 @@ from lurker_lab.common.commands import utc_now, utc_text
 from .fixtures import add_reader_bundle, qualification_fixtures
 from .frozen import freeze_archive
 from .qa_catalog import qa_catalog
+from .storage_campaign import campaign_catalog
 from .qualification_scope import PLATFORMS, filesystem_scope
 from .worker_dependencies import include_renderer
 
@@ -30,7 +31,7 @@ def qa_tools(version):
                                 if not path.startswith("build/") and path not in excluded}}
 
 
-def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cases=()):
+def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cases=(), campaign=None):
     hosts = sorted(HOST_IDS)
     if sorted(site.hosts) != hosts:
         raise ValueError("package QA requires all eleven configured targets")
@@ -41,7 +42,12 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
             raise ValueError("unknown pilot host")
         hosts = [pilot]
     reboot = {host.id for host in site.hosts.values() if host.reboot_guest and host.id != "macos"}
-    catalog, rows = qa_catalog(reboot_hosts=reboot, hosts=hosts, suites=suites, cases=cases)
+    if campaign is not None:
+        if cases or tuple(suites) != ("all",):
+            raise ValueError("campaigns cannot include pilot cases")
+        catalog, rows = campaign_catalog(hosts, campaign)
+    else:
+        catalog, rows = qa_catalog(reboot_hosts=reboot, hosts=hosts, suites=suites, cases=cases)
     version = qa_tools(version or tools_identity())
     root = private_directory(site.output_root)
     with tempfile.TemporaryDirectory(prefix=".qa-inputs-", dir=root) as temporary:
@@ -55,10 +61,15 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
         if pilot is not None:
             inventory["selection"] = {"suites": list(suites), "cases": list(cases)}
         kind = "pilot" if pilot is not None else "qualification"
+        if campaign is not None:
+            inventory["selection"] = {"campaign": campaign, "disposable": True}
+            kind = "campaign"
         presentation = {"schema": 1, "kind": kind, "platforms": {name: PLATFORMS[name] for name in hosts},
                         "matrix": {host: filesystem_scope(host) for host in hosts},
                         "limits": ["FAT32 exchange cases are listed separately in the case results.",
                                    "Physical Mac USB testing is deferred."]}
+        if campaign is not None:
+            presentation["limits"] = [campaign + " on one disposable Linux host. Separate from ordinary QA."]
         package_tools(work / "tools.zip", version)
         renderer = include_renderer(work / "tools.zip")
         template = source_path(Path(__file__).resolve().parents[1], "_assets/report.html.j2")
@@ -68,7 +79,8 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
                        "renderer.json": json_bytes(renderer), "tools.zip": work / "tools.zip",
                        "tools.json": json_bytes(version)})
         now = utc_now()
-        identifier = ("pilot-" if pilot is not None else "round-") + now.strftime("%Y%m%dT%H%M%SZ-") + secrets.token_hex(16)
+        prefix = "round" if kind == "qualification" else kind
+        identifier = prefix + "-" + now.strftime("%Y%m%dT%H%M%SZ-") + secrets.token_hex(16)
         plan = {"schema": 3, "round": identifier, "created": utc_text(now),
                 "deadline": utc_text(now + timedelta(days=7)), "suite_commit": version["commit"],
                 "product_commit": None, "product_tree": None, "hosts": hosts, "plan": rows}
@@ -77,6 +89,6 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
         if site.baseline_snapshot is not None:
             inputs["baseline.json"] = json_bytes(freeze_baseline(site.baseline_snapshot))
             plan["baseline_sha256"] = hashlib.sha256(inputs["baseline.json"]).hexdigest()
-        destination = root / ("pilots" if pilot is not None else "rounds") / identifier
+        destination = root / (prefix + "s") / identifier
         freeze_archive(destination, plan, inputs, packages=work / "packages")
     return destination

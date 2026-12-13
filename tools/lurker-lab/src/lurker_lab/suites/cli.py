@@ -66,6 +66,13 @@ def main(argv=None):
     packages = commands.add_parser("all", help="run all installed-product cases against supplied packages")
     packages.add_argument("--config", type=Path, required=True)
     packages.add_argument("--packages", type=Path, required=True)
+    from .storage_campaign import FAULTS
+    campaign = commands.add_parser("campaign", help="run one Linux storage fault campaign on a disposable host")
+    campaign.add_argument("--config", type=Path, required=True)
+    campaign.add_argument("--packages", type=Path, required=True)
+    campaign.add_argument("--host", required=True)
+    campaign.add_argument("--campaign", choices=tuple(FAULTS), required=True)
+    campaign.add_argument("--disposable", action="store_true", required=True)
     pilot = commands.add_parser("pilot", help="run selected cases against supplied packages")
     pilot.add_argument("--config", type=Path, required=True)
     pilot.add_argument("--packages", type=Path, required=True)
@@ -114,7 +121,7 @@ def main(argv=None):
             result = replay_snapshot(directory, args.revision, args.host or "round")
             sys.stdout.write(json_bytes(result).decode())
             return exit_code(result["verdict"])
-        site = (load_site(args.config, package_qa=True) if args.action in {"all", "pilot", "collect", "recover"}
+        site = (load_site(args.config, package_qa=True) if args.action in {"all", "pilot", "campaign", "collect", "recover"}
                 else load_site(args.config))
         if args.action == "prepare-reader-seeds":
             sys.stdout.write(json_bytes(prepare_reader_seeds(args.bundle, site.fixture_cache)).decode())
@@ -133,11 +140,13 @@ def main(argv=None):
             return exit_code("INCOMPLETE" if result["status"] == "BLOCKED" else result["status"])
         if args.action == "all":
             result = start_round(prepare_qa(site, args.packages), site)
+        elif args.action == "campaign":
+            result = start_round(prepare_qa(site, args.packages, pilot=args.host, campaign=args.campaign), site)
         elif args.action == "pilot":
             result = run_pilot(site, args.packages, args.host, suites=args.suite or ["smoke"], cases=args.case_keys)
         else:
             identifier = round_id(args.round)
-            roots = [site.output_root / name / identifier for name in ("pilots", "rounds")]
+            roots = [site.output_root / name / identifier for name in ("pilots", "rounds", "campaigns")]
             available = [path for path in roots if path.is_dir() and not path.is_symlink()]
             if len(available) != 1:
                 raise ValueError("round archive is missing or ambiguous")
