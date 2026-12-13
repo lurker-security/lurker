@@ -199,6 +199,20 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.assertEqual(transfer.call_count, 3)
         lock.return_value.acquire.assert_called_once()
 
+    def test_qa_transfer_retry_rechecks_boot_and_never_replays_launch(self):
+        from lurker_lab.common.ssh import RemoteError
+        from lurker_lab.suites.coordinator import prepare_call
+        plan = {"schema": 3, "deadline": "2099-01-01T00:00:00Z"}
+        prefix = "lurker_lab.suites.coordinator."
+        action = Mock(side_effect=[RemoteError("disconnect"), "verified", RemoteError("disconnect")])
+        with (patch(prefix + "parse_identity", side_effect=[self.identity, replace(self.identity, boot="new")]),
+              patch(prefix + "time.sleep") as sleep):
+            self.assertEqual(prepare_call(Mock(), self.identity, plan, True, action), "verified")
+            with self.assertRaisesRegex(ValueError, "identity changed"):
+                prepare_call(Mock(), self.identity, plan, True, action)
+        self.assertEqual(action.call_count, 3)
+        self.assertEqual([item.args[0] for item in sleep.call_args_list], [30, 30])
+
     def test_lost_launch_reply_reconnects_to_original_job(self):
         from lurker_lab.common.ssh import RemoteError
 

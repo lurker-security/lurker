@@ -22,6 +22,7 @@ from lurker_lab.common.polling import poll
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory, transfer_file
+from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
 from lurker_lab.common.ssh import Identity, RemoteCommandError, RemoteError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.interpreter import resolve
 from lurker_lab.environment.guest_reboot import same_machine
@@ -66,11 +67,38 @@ with (path.parent/'guard').open('a+b') as guard:
 '''
 
 
-def host_clock_problem(transport):
+def prepare_call(transport, identity, plan, wait, action, *args):
+    """Retry only idempotent preparation and observation, never a worker launch."""
+    if not wait or plan["schema"] != 3:
+        return action(*args)
+    deadline = time.monotonic() + (timestamp(plan["deadline"]) - utc_now()).total_seconds()
+    try:
+        return action(*args)
+    except RemoteCommandError:
+        raise
+    except RemoteError as error:
+        first = [error]
+
+    def retry():
+        if first:
+            raise first.pop()
+        if parse_identity(transport.host, transport.shell(IDENTITY_PROBE).stdout) != identity:
+            raise ValueError("host identity changed during SSH recovery")
+        try:
+            return True, action(*args)
+        except OSError as error:
+            raise RuntimeError("local QA input unavailable during recovery") from error
+
+    return poll(retry, deadline, now=time.monotonic, sleep=time.sleep)
+
+
+def host_clock_problem(transport, *, retry=False):
     before = utc_now().timestamp()
     try:
         observed = transport.run(["/bin/date", "+%s"], timeout=15).stdout.strip()
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError) as error:
+        if retry and isinstance(error, RemoteError):
+            raise
         return "Cannot read the target clock over SSH. Check the SSH connection and /bin/date."
     after = utc_now().timestamp()
     if re.fullmatch(rb"[0-9]{1,11}", observed) is None or after < before:
@@ -182,11 +210,15 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
     envelope_path, request_path = local / "dispatch.json", local / "request.json"
     transport = SSH(host)
     roots = host.resolved_roots(identity.home)
+
+    def prepare(action, *args):
+        return prepare_call(transport, identity, plan, wait, action, *args)
+
     try:
         if observe_only and not envelope_path.exists():
             return {"status": "unavailable", "reason": "historical round has no dispatched worker"}
         if not envelope_path.exists():
-            problem = hardware_problem(transport, host, identity)
+            problem = prepare(hardware_problem, transport, host, identity)
             if problem:
                 record = {"status": "blocked", "reason": problem, "lock_retained": (local / "owner.json").exists()}
                 atomic_json(local / "state.json", record)
@@ -216,7 +248,7 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
                     token = claim["token"]
                 else:
                     problem = ("changed SSH alias has no recorded machine identity"
-                               if host.ssh != round_host(frozen, host.id).ssh else host_clock_problem(transport))
+                               if host.ssh != round_host(frozen, host.id).ssh else prepare(lambda: host_clock_problem(transport, retry=wait and plan["schema"] == 3)))
                     if problem:
                         record = {"status": "blocked", "reason": problem, "lock_retained": False}
                         atomic_json(local / "state.json", record)
@@ -224,7 +256,7 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
                         return record
                     token = uuid.uuid4().hex
                     atomic_json(claim_path, {"schema": 1, "token": token, "round": plan["round"], "identity": identity.record()})
-                bootstrap = resolve(transport)["python"]
+                bootstrap = prepare(resolve, transport)["python"]
                 if not bootstrap:
                     problem = "Python 3.11 or later is unavailable on the assigned host"
                     record = {"status": "blocked", "reason": problem, "lock_retained": False}
@@ -242,16 +274,16 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
                 atomic_json(request_path, request)
             bootstrap = request["python"]
             for path, expected in ((root / "tools.zip", request["tools_path"]), (root / "launch/inputs.tar.gz", request["archive"])):
-                if transfer_file(transport, bootstrap, path, roots["work_root"]) != expected:
+                if prepare(transfer_file, transport, bootstrap, path, roots["work_root"]) != expected:
                     raise ValueError("native input transfer has an unexpected identity")
             if plan["schema"] == 3:
                 assignment = load_json(frozen["files"]["packages.json"])[host.id]
-                transfer_package(transport, bootstrap, root / "packages", roots["work_root"], assignment)
-            remote_request = transfer_file(transport, bootstrap, request_path, roots["work_root"])
+                prepare(transfer_package, transport, bootstrap, root / "packages", roots["work_root"], assignment)
+            remote_request = prepare(transfer_file, transport, bootstrap, request_path, roots["work_root"])
             envelope = {"schema": 1, "bootstrap": bootstrap, "remote_request": remote_request,
                         "request_sha256": sha256_file(request_path), "job_root": str(Path(roots["work_root"]) / "qualification" / plan["round"])}
             atomic_json(envelope_path, envelope)
-        state = observe_original(transport, request, envelope, plan)
+        state = prepare(observe_original, transport, request, envelope, plan)
         if observe_only:
             atomic_json(local / "state.json", state)
             return state
