@@ -34,7 +34,7 @@ from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.evidence_transfer import pack_bundle
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.physical_mac import PROBE
+from lurker_lab.common.physical_mac import PROBE
 from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
 import test_planner as fixtures
 

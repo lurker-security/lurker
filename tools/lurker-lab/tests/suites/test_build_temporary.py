@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.build_temporary import prepare_temporary, retire_temporary
+from lurker_lab.common.build_temporary import prepare_temporary, retire_temporary
 
 
 class NativeTemporaryTests(unittest.TestCase):
@@ -74,7 +74,7 @@ class NativeTemporaryTests(unittest.TestCase):
 
     def test_removal_must_verify_absence_before_claiming_clean(self):
         record = self.allocate()
-        with patch("lurker_lab.suites.build_temporary.shutil.rmtree"):
+        with patch("lurker_lab.common.build_temporary.shutil.rmtree"):
             self.assertFalse(retire_temporary(record, eligible=True)["clean"])
         self.assertTrue(Path(record["path"]).is_dir())
 

@@ -14,7 +14,7 @@ from lurker_lab.common.ssh import Identity
 from lurker_lab.suites.frozen import freeze_archive, verify_archive
 from lurker_lab.suites.inputs_transfer import pack_inputs
 from lurker_lab.suites.worker import execute, main, required_tools
-from lurker_lab.suites.build_temporary import prepare_temporary
+from lurker_lab.common.build_temporary import prepare_temporary
 from lurker_lab.suites.catalog import pilot_catalog
 from lurker_lab.suites.candidates import candidate_bytes, load_candidates, publish_candidates
 from lurker_lab.build.deb_build import ASSETS as LINUX_ASSETS

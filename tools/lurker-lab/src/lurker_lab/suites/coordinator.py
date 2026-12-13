@@ -32,7 +32,7 @@ from .frozen import verify_archive
 from .full_report import publish_full_report
 from .inputs_transfer import pack_inputs
 from .package_transfer import transfer_package
-from .physical_mac import hardware_problem
+from lurker_lab.common.physical_mac import hardware_problem
 from .planner import prepare_pilot, prepare_qualification
 from .publication import publish_snapshot
 from .round_reboot import continue_reboot_case

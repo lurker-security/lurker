@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.build_cleanup import retire_build_target
+from lurker_lab.common.build_cleanup import retire_build_target
 
 
 class BuildCleanupTests(unittest.TestCase):
@@ -54,7 +54,7 @@ class BuildCleanupTests(unittest.TestCase):
         self.assertTrue(self.target.exists())
 
     def test_missing_target_is_clean_and_a_removal_error_retains_the_worker(self):
-        with patch("lurker_lab.suites.build_cleanup.shutil.rmtree", side_effect=OSError("private filename omitted")) as remove:
+        with patch("lurker_lab.common.build_cleanup.shutil.rmtree", side_effect=OSError("private filename omitted")) as remove:
             remove.avoids_symlink_attacks = True
             result = retire_build_target(self.job, eligible=True)
         self.assertEqual(result, {"schema": 1, "clean": False, "status": "retained", "reason": "cleanup-unavailable"})

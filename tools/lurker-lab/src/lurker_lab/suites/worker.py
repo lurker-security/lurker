@@ -27,8 +27,8 @@ from .classification import verified_in_place
 from .package_transfer import receive_package
 from .qa_catalog import qa_catalog
 from .qa_install import install_assignment
-from .build_cleanup import retire_build_target
-from .build_temporary import prepare_temporary, retire_temporary
+from lurker_lab.common.build_cleanup import retire_build_target
+from lurker_lab.common.build_temporary import prepare_temporary, retire_temporary
 from .capacity import case_capacity, checkout_capacity
 from .capacity_settling import capacity_after_retirement
 from .catalog import LINUX, qualification_catalog
@@ -56,7 +56,7 @@ from .execution_order import REBOOT_OPERATIONS, execution_order
 from .bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT
 from .netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT
 from .inputs_transfer import unpack_inputs
-from .physical_mac import hardware_problem
+from lurker_lab.common.physical_mac import hardware_problem
 from .preflight import observe_inputs
 from .native_report import publish_host_report
 from .netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
