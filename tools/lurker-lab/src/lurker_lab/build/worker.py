@@ -12,6 +12,7 @@ from lurker_lab.common.build_temporary import prepare_temporary, retire_temporar
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.jobs import start_worker
+from lurker_lab.common.local import LocalTransport
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_lab.common.physical_mac import hardware_problem
@@ -24,11 +25,6 @@ from .pipeline import produce
 from .prerequisites import ProbeTimeout
 from .stage import BuildStopped, redact
 from .workspace import check_space, checkout, observe
-
-
-class Local:
-    def run(self, argv):
-        return subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=60)
 
 
 def validate(request, job, local):
@@ -69,7 +65,7 @@ def validate(request, job, local):
 
 
 def execute(request, job):
-    local = Local()
+    local = LocalTransport()
     report = {"schema": 1, "operation": request["operation"], "host": request["host"]["id"],
               "status": "ERROR", "started": utc_text(utc_now()), "stages": [], "retained": [],
               "lock_retained": True, "package": None}

@@ -56,6 +56,15 @@ class NativeWorkerEntryTests(unittest.TestCase):
         self.assertEqual(lock.call_args_list[0].args[2], lock.call_args_list[1].args[2])
         self.assertFalse(self.job.exists())
 
+    def test_unverified_hardware_stops_before_local_mutation(self):
+        prefix = "lurker_lab.suites.worker_cli."
+        with (patch(prefix + "native_identity", return_value=self.identity),
+              patch(prefix + "hardware_problem", return_value="Physical Mac required"),
+              patch(prefix + "collection_lock", side_effect=AssertionError("premature preparation")),
+              patch(prefix + "HostLock", side_effect=AssertionError("premature host lock"))):
+            with self.assertRaisesRegex(ValueError, "Physical Mac"):
+                local_job(self.plan, "debian", self.result)
+
     def test_wrong_result_directory_and_wrong_adapter_cannot_acquire_a_host_lock(self):
         with patch("lurker_lab.suites.worker_cli.native_identity", return_value=self.identity), \
              patch("lurker_lab.suites.worker_cli.HostLock") as lock:

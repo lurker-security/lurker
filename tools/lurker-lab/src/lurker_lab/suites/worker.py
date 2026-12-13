@@ -17,7 +17,7 @@ from lurker_lab.common.ssh import IDENTITY_PROBE, Identity, parse_identity
 from lurker_lab.common.version import tools_identity
 from lurker_lab.environment.profiles import load_profile
 from lurker_lab.environment.guest_reboot import confirm_locked_handoff, owner_record, same_machine
-from lurker_lab.environment.worker import LocalTransport
+from lurker_lab.common.local import LocalTransport
 from .bundles import load_json, publish_manifest
 from .candidate_catalog import candidate_catalog
 from .candidate_installation import RESTORERS, admit_candidate, installation_check

@@ -12,7 +12,8 @@ from lurker_lab.common.jobs import launch_job, observe_job
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.environment.worker import LocalTransport
+from lurker_lab.common.local import LocalTransport
+from lurker_lab.common.physical_mac import hardware_problem
 from .bundles import load_json
 from .collection import collection_lock
 from lurker_lab.common.commands import utc_now
@@ -45,6 +46,9 @@ def local_job(plan_path, host_id, result_dir, *, allowed_hosts=None):
         raise ValueError("host is outside this frozen plan or native adapter")
     host = Host(**load_json(frozen["files"]["inventory.json"])["hosts"][host_id])
     identity = native_identity(host)
+    problem = hardware_problem(LocalTransport(), host, identity)
+    if problem:
+        raise ValueError(problem)
     roots = host.resolved_roots(identity.home)
     round_id = frozen["plan"]["round"]
     expected_result = Path(roots["result_root"]) / round_id / host_id
