@@ -5,13 +5,13 @@ Never derive an expectation from the candidate, a tool probe, a previous pass or
 
 ## Selection rules
 
-1. For full build qualification, add B01–B06, S01–S08 and E01–E11 for each host.
+1. For full QA, include the B05 installation checks, B06 lifecycle, S01–S08 and E01–E11 for each applicable host. Apply the [ownership rules](BUILD.md#what-needs-a-build).
 2. Add V01 and V02 from every row in that host's storage table.
 3. Expand each listed backend, source kind and filesystem. Keep one case per resulting tuple.
 4. Add V03 only for the four reader tuples in the FreeBSD and OpenBSD profiles.
 5. Add V04–V10 according to the selection in STORAGE.md. Omit V10 on macOS.
-6. Add R01–R08 using the selection in REGRESSION.md. Omit R04 and R05 on macOS.
-7. Add every numbered case in the host's OS profile. On Linux, add only the distribution row for that host.
+6. Add R01–R04 and R06–R08 using the selection in REGRESSION.md. Omit R04 on macOS.
+7. Add the native platform cases. On Linux, add only the distribution row for that host. Reserve R05 and DragonFly Y03 for Build source validation.
 8. Add the Mac USB sample as a distinct hardware extension when the site assigns a device. Always show the sample assignment status.
 9. Sort the hosts by ID. Sort their cases by case ID and then by the ordered dimension values below.
 
@@ -50,26 +50,31 @@ Use the [published capability scores](CAPABILITIES.md) when reporting capability
 
 ## Dependencies and limits
 
-For a fresh build, add one B04 and one B05 per target in the round. B04 requires a verified checkout and the native build prerequisites. B05 requires B04. Make all installed cases on the host share the verified installation from this one B05. Adding a product case, case variant, or fixture adds zero build or package creation steps.
+Verify the [supplied package](BUILD.md#candidate-reuse-across-runs) once per host.
+Use the verified installation for all dependent cases. Resolve an old B05
+dependency to this check. Keep the installation assertions and their evidence.
+A matching installation permits product tests. An in-place check cannot prove
+that removal or installation succeeded. Test the actual cycle separately in B06.
 
-For an [existing-candidate run](ROUND.md#test-an-existing-candidate), freeze the selected product cases and their product-case dependencies. Verify the installation against the operator's candidate manifest before the first dependent case. Use this verification to satisfy the installed-package prerequisite wherever a recipe names B05. Resolve this dependency in the execution plan. Preserve the canonical recipe bytes, case key, assertions, fixtures and required observations. A test that specifically exercises the build, packaging or installation procedure belongs in build qualification.
-
-Allow one case, several groups or the complete applicable product-case list against the same candidate on each selected host. Merge shared prerequisites by case key. Reject an explicit request for a build or source-only case in this mode. Run source controls such as R05 in a source or build selection. Keep separately selected fault campaigns in their own reports.
-
-Exclude B01–B06 from the existing-candidate plan. Run zero source-test, Lurker build, or package creation commands. An install from saved bytes and restoration of the initial host state earn zero build-case credit. A product-only selection cannot satisfy the full build qualification gate.
+Merge shared prerequisites by case key. Preserve product case keys, assertions,
+fixtures, dependencies and required observations. Reject B01–B04, package
+creation, R05 and Y03 in the QA planner and worker. Apply the same rules to
+full runs, selections, repeats and campaigns. Check QA completeness against
+the QA catalog. Keep the Build checks in their own catalog and report.
 Run file containers before the corresponding devices. Require a successful file lifecycle before its device case.
 For RAID1C, require both assigned members before create. For V02, require proof of a live backing mount.
-Use a fresh fixture for each independent case. In a fault and recovery case, keep the original fixture through readback so the case can check its committed data. In build qualification, run B06 after all live test resources have closed. In a product-only run, verify fixture cleanup and restore any installation changes made by that run.
+Use a fresh fixture for each independent case. Keep the original fixture through recovery and readback. Run B06 after closing the live test resources. On every run, verify cleanup and restore the initial package state even if B06 was outside the selection.
 An earlier failure blocks only a case that needs its result or the same retained resource.
-A workspace test failure still permits an independent release build and installed checks.
+Build results cannot block an independently supplied compatible package.
 
 Use these upper time limits per operation. Measure elapsed time with the monotonic clock.
 
 | Operation | Limit |
 | --- | ---: |
 | SSH connection or native inventory probe | 30 s |
-| Lurker installation or a workspace test stage | 2 h |
-| Full native build and packaging per target | 24 h |
+| Lurker installation | 2 h |
+| Source validation stage (Build only) | 2 h |
+| Native build and packaging per target (Build only) | 24 h |
 | CLI action, payload phase or ordinary close | 10 min |
 | Reboot and reconnect on an assigned guest | 15 min |
 | Evidence copy per host | 1 h |
