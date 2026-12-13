@@ -6,7 +6,6 @@ from pathlib import Path
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from .cases import CaseFailed
-from lurker_lab.build.openbsd_build import build_openbsd
 from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from .openbsd_mutation import ROOT_MUTATE
 from .openbsd_prepare import ROOT_PREPARE
@@ -86,7 +85,11 @@ def install_openbsd(case, inputs, identity, state, transaction_id, lock, *, save
     except (OSError, ValueError) as error:
         case.block('setup', {'capability': 'native-administrator-python', 'error': str(error)})
     initial_installation(case, inputs)
-    candidate = state['candidate'] if saved else build_openbsd(case, inputs, identity, state)
+    if saved:
+        candidate = state["candidate"]
+    else:
+        from lurker_lab.build.openbsd_build import build_openbsd
+        candidate = build_openbsd(case, inputs, identity, state)
     packet = {name: candidate[name] for name in ('sha256', 'bytes', 'files', 'version', 'release', 'architecture',
                                                 'dependencies', 'wantlibs', 'source_commit', 'native')}
     packet['package'] = str(candidate['path'])

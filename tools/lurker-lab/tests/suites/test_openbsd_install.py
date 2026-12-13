@@ -77,7 +77,7 @@ class OpenbsdLifecycleReceiptControls(unittest.TestCase):
         with patch.object(case, '_operation', side_effect=lambda *args, **kwargs: self.operation(case, original, *args, **kwargs)), \
                 patch('lurker_lab.suites.openbsd_install.administrator_python', return_value='/usr/local/bin/python3.14'), \
                 patch('lurker_lab.suites.openbsd_install.root_path', return_value=self.fixture.root), \
-                patch('lurker_lab.suites.openbsd_install.build_openbsd', side_effect=self.builder):
+                patch('lurker_lab.build.openbsd_build.build_openbsd', side_effect=self.builder):
             result = case.run(lambda current: install_openbsd(current, self.inputs, self.identity, self.state, self.transaction, {'token': 'inert-control'})
                               if identifier == 'B05' else cycle_openbsd(current, self.inputs, self.identity, self.state))
         return case, result
