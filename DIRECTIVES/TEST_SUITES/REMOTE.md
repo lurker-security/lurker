@@ -39,7 +39,7 @@ operation, storage and lock explicitly before starting another job. Ordinary
 process-group termination also has bounded waits; a child surviving termination
 is reported and retains the lock instead of blocking the runner indefinitely.
 
-The harness does not replace absent-backend/clean-machine packaging qualification. It does not yet provide automatic bootstrap, release signing, retention pruning, automatic stale-resource reconciliation, or every backend's native test recipe. These remain explicit implementation work.
+This build-only command does not qualify installed packages. Use the [round procedure](ROUND.md) for installed-product tests. Both commands start on prepared hosts. The administrator supplies any missing host prerequisites.
 
 Harness verification (no SSH or encryption operations):
 
