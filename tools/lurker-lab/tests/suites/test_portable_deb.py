@@ -1,6 +1,8 @@
 """Inert controls for independent DEB inspection."""
 
+import hashlib
 import io
+import json
 from pathlib import Path
 import struct
 import subprocess
@@ -9,13 +11,14 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.common.ssh import Identity
 from lurker_lab.suites import portable_deb as deb
 from lurker_lab.suites.deb_package import DEPENDENCIES
 from lurker_lab.suites.portable_deb_elf import LOADER, check_libraries, elf_info
 from test_elf_libraries import elf_fixture
 
 
-def archive(path, files):
+def archive(path, files, executables=()):
     with tarfile.open(path, "w", format=tarfile.GNU_FORMAT) as output:
         for name, value in files.items():
             item = tarfile.TarInfo("./" + name)
@@ -24,6 +27,7 @@ def archive(path, files):
                 output.addfile(item)
             else:
                 item.size = len(value)
+                item.mode = 0o755 if name in executables else 0o644
                 output.addfile(item, io.BytesIO(value))
     return path
 
@@ -127,3 +131,128 @@ class DebElfTests(unittest.TestCase):
     def test_untrusted_paths_never_select_host_files(self):
         with self.assertRaisesRegex(ValueError, "library name"):
             check_libraries({"../../unexpected": set()})
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def encoded(record):
+    return json.dumps(record).encode()
+
+
+def release(commit):
+    """Construct inert native streams and their independent nested inventories."""
+    platform = {"schema": 1, "architecture": "x86_64", "os": "Linux", "source_commit": commit}
+    files = {p: versioned_elf() for p in deb.EXECUTABLES}
+    files[deb.JAVA + "lurker-cryptomator"] = b"#!/bin/sh\n"
+    files[deb.JAVA + "runtime/lib/server/libjvm.so"] = versioned_elf()
+    for name in ("runtime/lib/modules", "mods/lurker-cryptomator-1.0.0.jar", "licenses/CRYPTOMATOR-NOTICES.md"):
+        files[deb.JAVA + name] = b"data"
+    files[deb.JAVA + "manifest.json"] = encoded(platform | {
+        "backend": "cryptomator", "mount": {"runtime": "libfuse3"},
+        "files": {k.removeprefix(deb.JAVA): sha(v) for k, v in files.items() if k.startswith(deb.JAVA)}})
+
+    def record(name):
+        return {"sha256": sha(files[name]), "executable": name in deb.EXECUTABLES}
+
+    for name in ("LURKER-LICENSE", "fonts/InterTight-OFL.txt", "fonts/JetBrainsMono-OFL.txt", "fonts/README.md"):
+        files[deb.LICENSES + name] = b"notice"
+    notices = deb.LICENSES + "rust/packages.json"
+    files[notices] = encoded({"source_commit": commit, "products": deb.PRODUCTS, "packages": ["crate"]})
+    files[deb.PROVENANCE + "rust-binaries.json"] = encoded(platform | {
+        "backend": "binaries", "files": {p: {"sha256": sha(files["bin/" + p])} for p in deb.PRODUCTS},
+        "rust_notices": {"files": {"packages.json": record(notices)}}})
+    for name in ("cryfs", "gocryptfs"):
+        files[deb.LICENSES + name + "/LICENSE"] = b"license"
+        files[deb.PROVENANCE + name + ".json"] = encoded({
+            "backend": name, "sha256": sha(files[deb.BACKENDS + name]), "license_files": {"LICENSE": sha(b"license")}})
+    provenance = deb.PROVENANCE + deb.VERA
+    helpers = {p: {"sha256": sha(files[deb.BACKENDS + p])} for p in ("lurker-veracrypt", "lurker-veracrypt-create")}
+    libraries = encoded({"helpers": helpers})
+    files[deb.BACKENDS + "private-libraries.json"] = files[provenance + "private-libraries.json"] = libraries
+    for name, helper in (("creator-source.json", "lurker-veracrypt-create"),
+                         ("userspace-crypto-source.json", "lurker-veracrypt")):
+        files[provenance + name] = encoded({"binary_sha256": helpers[helper]["sha256"],
+                                            "private_libraries_sha256": sha(libraries)})
+    notice = deb.LICENSES + deb.VERA + "VeraCrypt.txt"
+    files[notice] = b"license"
+    vera = {p.removeprefix(provenance): record(p) for p in files if p.startswith(provenance)}
+    vera.update({p: record(deb.BACKENDS + p) for p in helpers})
+    vera["licenses/VeraCrypt.txt"] = record(notice)
+    files[provenance + "artifact-manifest.json"] = encoded(platform | {"backend": "veracrypt-userspace", "files": vera})
+    deps = [{"name": name, "bundled": False, "sha256": "a"*64, "required_versions": versions}
+            for name, versions in ((LOADER, []), ("libc.so.6", ["GLIBC_2.39"]))]
+    files[deb.MANIFEST] = encoded(platform | {
+        "selected_backends": ["cryfs", "gocryptfs", "cryptomator", "luks", "luks1", "veracrypt"],
+        "desktop_runtime": {"system_fonts": "Fontconfig"}, "self_contained": False,
+        "native_dependencies": [{"file": p, "bundled": True, "dependencies": deps}
+                                for p, v in files.items() if v.startswith(b"\x7fELF")],
+        "files": {p: record(p) for p in files}})
+    result = {deb.PREFIX + p: v for p, v in files.items()}
+    result.update({p: b"integration" for p in deb.ASSETS})
+    result.update({"usr/bin/" + n: "../lib/lurker/bin/" + n for n in ("lurker", "lurker-desktop")})
+    return result
+
+
+class DebPayloadTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.control = archive(self.root / "control.tar", {"control": CONTROL})
+        self.package = container(self.root / "input")
+        self.files = release("a" * 40)
+        self.executables = {deb.PREFIX + name for name in deb.EXECUTABLES}
+
+    def inspect(self, host="debian", commit=None):
+        identity = Identity(host, "Linux", "x86_64", "kernel", host, "release", 1000, "/", "host", "boot", "sudo")
+        data = archive(self.root / "data.tar", self.files, self.executables)
+        with (patch.object(deb, "native_tar", side_effect=[self.control, data]),
+              patch.object(deb, "ASSETS", {p: sha(b"integration") for p in deb.ASSETS}),
+              patch.object(deb, "check_runtime") as runtime, patch.object(deb, "check_libraries") as libraries):
+            result = deb.inspect_package(self.package, identity, self.root, product_commit=commit)
+        runtime.assert_called_once_with("2.39")
+        libraries.assert_called_once_with({LOADER: set(), "libc.so.6": {"GLIBC_2.39"}})
+        return result
+
+    def test_direct_input_and_unknown_revision(self):
+        for host in ("debian", "ubuntu"):
+            result = self.inspect(host)
+            self.assertEqual(result["version"], "0.1.0")
+            self.assertEqual(result["product_commit"], "a" * 40)
+            self.assertEqual(result["native"], {"architecture": "amd64"})
+            self.assertEqual(result["files"].keys(), self.files.keys())
+        self.files = release(None)
+        self.assertIsNone(self.inspect(commit="b" * 40)["product_commit"])
+
+    def test_mismatched_host_and_source(self):
+        with self.assertRaisesRegex(ValueError, "worker"):
+            self.inspect("fedora")
+        with self.assertRaisesRegex(ValueError, "source revision"):
+            self.inspect(commit="b" * 40)
+
+    def test_changes_to_files_links_permissions_and_layout(self):
+        for name, bad in (("usr/bin/lurker", "../lib/lurker/bin/lurker-helper"),
+                          ("usr/share/pixmaps/lurker.png", b"different"),
+                          (deb.PREFIX + deb.JAVA + "runtime/alias", "../../../../../../escape"),
+                          (deb.PREFIX + "bin/lurker", b"script"),
+                          (deb.PREFIX + deb.LICENSES + "LURKER-LICENSE", b"changed"),
+                          ("usr/../etc/file", b"extra"), ("etc/file", b"extra")):
+            with self.subTest(name=name), patch.dict(self.files, {name: bad}), self.assertRaises(ValueError):
+                self.inspect()
+        self.executables.remove(deb.PREFIX + deb.BACKENDS + "cryfs")
+        with self.assertRaisesRegex(ValueError, "missing DEB executable"):
+            self.inspect()
+
+    def test_false_nested_identity_and_abi_claims(self):
+        key = deb.PREFIX + deb.MANIFEST
+        for old, new in ((b"GLIBC_2.39", b"GLIBC_2.38"), (b"x86_64", b"arm64"),
+                         (b'"cryfs",', b'"other",'), (b'"executable": true', b'"executable": 1'),
+                         (b"a" * 40, b"b" * 40)):
+            with self.subTest(old=old), patch.dict(self.files, {key: self.files[key].replace(old, new)}):
+                with self.assertRaises(ValueError):
+                    self.inspect()
+        self.control = archive(self.control, {"control": CONTROL.replace(b"2.39", b"2.38")})
+        with self.assertRaisesRegex(ValueError, "libc floor"):
+            self.inspect()
