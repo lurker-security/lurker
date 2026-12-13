@@ -8,10 +8,10 @@ import struct
 import tarfile
 
 from .bundles import load_json
-from .elf_libraries import elf_library_names
-from .pkg_package import PREFIX, validate_files
+from lurker_lab.common.elf_libraries import elf_library_names
+from lurker_lab.common.pkg_package import PREFIX, validate_files
 from .schema import evidence_path
-from .unix_stage import HOST_FUSE, MANIFEST, resolve_bundled_dependency
+from lurker_lab.common.unix_stage import HOST_FUSE, MANIFEST, resolve_bundled_dependency
 
 
 BACKENDS = "libexec/lurker/backends/"
