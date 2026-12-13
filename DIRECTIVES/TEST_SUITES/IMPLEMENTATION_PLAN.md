@@ -142,8 +142,26 @@ Test the V02 guard with synthetic topology records. The guard test requires no s
 Use the six [native OS adapters](ADAPTERS.md) to inspect resources. Select the native package format from the assigned host profile.
 Apply the deadlines in the [case plan](PLAN.md). If a storage operation times out, record the timeout and retain its lock.
 If ownership is uncertain, preserve the worker and its fixture. Continue work on independent hosts.
-After an SSH interruption, read the saved launch token and worker state. Collect a terminal receipt without repeating the case.
-At the round deadline, publish a snapshot that includes every planned host. Publish late evidence in a new snapshot.
+
+## Adaptive SSH polling
+
+Use this policy for qualification rounds and pilots. Each detached worker runs its tests and saves results and logs locally.
+The worker must be able to continue ordinary tests without an SSH connection. Keep the separate checkpoint rules for planned reboots.
+
+The coordinator uses short SSH connections. Schedule each host independently.
+
+| Condition | Coordinator action |
+| --- | --- |
+| The worker is running. | Check its status again in 60 seconds. Use the same interval for builds and tests. |
+| The SSH connection fails temporarily. | Retry automatically after 30, 60, 120, then 240 seconds. Wait 300 seconds for each subsequent retry. Reset the delay after a successful connection. |
+| The worker has finished. | Collect and verify the results and logs. Stop polling that host after verification. |
+
+Keep the last known worker state separate from the connection status. A lost reply does not change a test verdict.
+If the launch reply is lost, check the saved launch token and worker state on reconnect. If a transfer stops, retry collection.
+Do not repeat a build or test because SSH failed. A temporary interruption must not require a separate `collect` command.
+
+Keep the original round deadline. At that deadline, stop automatic retries and publish a snapshot that includes every planned host.
+Use the same round ID to collect late evidence and publish a new snapshot.
 
 ## Execute the normal reboot cases
 
