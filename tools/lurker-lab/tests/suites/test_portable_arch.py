@@ -130,6 +130,14 @@ class PortableArchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'payload differs'):
             self.inspect()
 
+    def test_truncated_frame_discards_expanded_bytes_and_preserves_diagnostics(self):
+        path = self.root / 'invalid.pkg.tar.zst'
+        path.write_bytes(subprocess.check_output(['/usr/bin/zstd', '-c'], input=b'incomplete')[:-1])
+        with self.assertRaisesRegex(ValueError, 'decompression failed'):
+            inspect_package(path, self.identity, self.root)
+        self.assertFalse((self.root / 'archive/stdout').exists())
+        self.assertTrue((self.root / 'archive/stderr').read_bytes())
+
     def test_rejects_other_hosts_links_and_non_zstd_files(self):
         path = self.root / 'invalid.pkg.tar.zst'
         path.write_bytes(b'not compressed')

@@ -191,13 +191,13 @@ def inspect_package(path, identity, scratch, *, product_commit=None):
                 raise ValueError('Arch input changed or lacks the zstd frame header')
             argv = ['/usr/bin/prlimit', '--fsize=8589934592', '--', ZSTD, '--force', '--decompress', '--stdout', f'/proc/self/fd/{fd}']
             result = native_query(scratch, 'archive', argv, pass_fds=(fd,))
-        if result['exit'] != 0 or result['stderr']['bytes']:
-            raise ValueError('Arch zstd decompression failed or produced diagnostics')
-        after = path.lstat()
-        if not os.path.samestat(before, after) or before.st_ctime_ns != after.st_ctime_ns:
-            raise ValueError('Arch package changed during decompression')
         archive = Path(result['stdout']['path'])
         try:
+            if result['exit'] != 0 or result['stderr']['bytes']:
+                raise ValueError('Arch zstd decompression failed or produced diagnostics')
+            after = path.lstat()
+            if not os.path.samestat(before, after) or before.st_ctime_ns != after.st_ctime_ns:
+                raise ValueError('Arch package changed during decompression')
             return _inspect(archive, product_commit)
         finally:
             archive.unlink()
