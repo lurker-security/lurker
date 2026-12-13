@@ -12,7 +12,8 @@ from .bundles import load_json, regular_bytes, verify_bundle
 from .classification import case_path, classify_host
 from .collection import collection_lock
 from .commands import utc_now, utc_text
-from .coordinator import frozen_for_site
+from .coordinator import round_host
+from .frozen import verify_archive
 from .macos_recovery_probe import NATIVE_PROBE
 from .schema import digest
 
@@ -77,10 +78,10 @@ def recover_macos(root, site):
 
 
 def _recover_macos(root, site):
-    frozen = frozen_for_site(root, site)
-    host = site.hosts['macos']
+    frozen = verify_archive(root)
+    host = round_host(frozen, 'macos')
     request, request_sha, terminal, inventory, job, prefix, transaction, build_process = original_round(root, frozen, host)
-    transport = SSH(host)
+    transport = SSH(site.hosts['macos'])
     identity = identify(transport)
     round_id = request['round']
     roots = host.resolved_roots(identity.home)

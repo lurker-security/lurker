@@ -37,7 +37,8 @@ class MacRecoveryTests(unittest.TestCase):
         self.ssh.run.side_effect = run
         self.lock = Mock()
         self.lock.inspect.side_effect = [self.owner, self.owner, None]
-        self.enterContext(patch.object(recovery, 'frozen_for_site'))
+        self.enterContext(patch.object(recovery, 'verify_archive'))
+        self.enterContext(patch.object(recovery, 'round_host', return_value=host))
         self.enterContext(patch.object(recovery, 'original_round', return_value=self.original))
         self.enterContext(patch.object(recovery, 'SSH', return_value=self.ssh))
         self.enterContext(patch.object(recovery, 'identify', return_value=self.identity))

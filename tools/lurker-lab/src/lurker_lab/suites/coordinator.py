@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import nullcontext
+from dataclasses import replace
 import hashlib
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ import time
 from threading import Lock
 import uuid
 
+from lurker_lab.common.inventory import Host
 from lurker_lab.common.jobs import remote_job
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
@@ -75,12 +77,12 @@ def host_clock_problem(transport):
     return None
 
 
-def frozen_for_site(root, site):
-    frozen = verify_archive(root)
-    inventory = load_json(frozen["files"]["inventory.json"])
-    if inventory["site_sha256"] != site.sha256:
-        raise ValueError("site configuration differs from the frozen round")
-    return frozen
+def round_host(frozen, name):
+    """Read the assignment bound to the verified round, independent of later site edits."""
+    record = load_json(frozen["files"]["inventory.json"])["hosts"][name]
+    if record["id"] != name or name not in frozen["plan"]["hosts"]:
+        raise ValueError("host differs from the frozen round assignment")
+    return Host(**(record | {"devices": tuple(record["devices"])}))
 
 
 def prepare_transfer(root):
@@ -119,9 +121,8 @@ def prepare_transfer(root):
             return record
 
 
-def observe_host(root, site, host, identity, *, wait):
+def observe_host(root, frozen, host, identity, *, wait):
     root = Path(root)
-    frozen = frozen_for_site(root, site)
     plan = frozen["plan"]
     local = private_directory(root / "launch" / host.id)
     envelope_path, request_path = local / "dispatch.json", local / "request.json"
@@ -152,7 +153,8 @@ def observe_host(root, site, host, identity, *, wait):
                         raise ValueError("qualification lock claim has a different identity")
                     token = claim["token"]
                 else:
-                    problem = host_clock_problem(transport)
+                    problem = ("changed SSH alias has no recorded machine identity"
+                               if host.ssh != round_host(frozen, host.id).ssh else host_clock_problem(transport))
                     if problem:
                         record = {"status": "blocked", "reason": problem, "lock_retained": False}
                         atomic_json(local / "state.json", record)
@@ -223,9 +225,8 @@ def observe_host(root, site, host, identity, *, wait):
         return state
 
 
-def collect_host(root, site, host, identity, state, *, publication_lock=None):
+def collect_host(root, frozen, host, identity, state, *, publication_lock=None):
     root = Path(root)
-    frozen = frozen_for_site(root, site)
     plan, plan_sha = frozen["plan"], frozen["plan_sha256"]
     missing = {"host": host.id, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
     if state.get("status") != "terminal" or state.get("result", {}).get("status") not in {"PASS", "FAIL", "INCOMPLETE"}:
@@ -269,7 +270,7 @@ def collect_host(root, site, host, identity, state, *, publication_lock=None):
 
 
 def _collect_round(root, site, *, wait):
-    frozen = frozen_for_site(root, site)
+    frozen = verify_archive(root)
     identities, errors = inspect_hosts(site.selected())
     inputs = {}
     publication_lock = Lock()
@@ -278,8 +279,11 @@ def _collect_round(root, site, *, wait):
         if host.id in errors:
             previous = Path(root) / "collection" / (host.id + ".json")
             return read_json(previous) if previous.exists() else {"host": host.id, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
-        state = observe_host(root, site, host, identities[host.id], wait=wait)
-        return collect_host(root, site, host, identities[host.id], state, publication_lock=publication_lock)
+        original = round_host(frozen, host.id)
+        # Use the current transport, but keep the original paths and worker inputs.
+        target = replace(original, ssh=host.ssh, reboot_guest=original.reboot_guest and host.reboot_guest)
+        state = observe_host(root, frozen, target, identities[host.id], wait=wait)
+        return collect_host(root, frozen, target, identities[host.id], state, publication_lock=publication_lock)
 
     with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
         jobs = {pool.submit(one, site.hosts[name]): name for name in frozen["plan"]["hosts"]}

@@ -89,7 +89,7 @@ class DurableCoordinatorTests(unittest.TestCase):
     def test_unsynchronized_target_clock_blocks_before_the_host_lock(self):
         self.clock.return_value = "Synchronize both clocks."
         with patch("lurker_lab.suites.coordinator.HostLock") as lock, redirect_stdout(StringIO()) as output:
-            result = observe_host(self.root, self.site, self.host, self.identity, wait=False)
+            result = observe_host(self.root, self.frozen, self.host, self.identity, wait=False)
         self.assertEqual(result, {"status": "blocked", "reason": "Synchronize both clocks.", "lock_retained": False})
         self.assertIn("Synchronize both clocks.", output.getvalue())
         self.assertFalse((self.root / "launch/debian/owner.json").exists())
@@ -112,7 +112,7 @@ class DurableCoordinatorTests(unittest.TestCase):
              patch("lurker_lab.suites.coordinator.resolve", return_value={"python": sys.executable}), \
              patch("lurker_lab.suites.coordinator.transfer_file", side_effect=self.transfer), \
              patch("lurker_lab.suites.coordinator.remote_job", side_effect=observation):
-            return observe_host(self.root, self.site, self.host, self.identity, wait=False)
+            return observe_host(self.root, self.frozen, self.host, self.identity, wait=False)
 
     def test_reconnection_reuses_the_original_request_without_a_second_launch(self):
         observations = [{"status": "absent"}, {"status": "running"}, RuntimeError("controlled SSH loss"), {"status": "running"}]
@@ -120,16 +120,46 @@ class DurableCoordinatorTests(unittest.TestCase):
              patch("lurker_lab.suites.coordinator.resolve", return_value={"python": sys.executable}), \
              patch("lurker_lab.suites.coordinator.transfer_file", side_effect=self.transfer) as transfer, \
              patch("lurker_lab.suites.coordinator.remote_job", side_effect=observations) as job:
-            first = observe_host(self.root, self.site, self.host, self.identity, wait=False)
+            first = observe_host(self.root, self.frozen, self.host, self.identity, wait=False)
             request = (self.root / "launch/debian/request.json").read_bytes()
-            interrupted = observe_host(self.root, self.site, self.host, self.identity, wait=False)
-            resumed = observe_host(self.root, self.site, self.host, self.identity, wait=False)
+            interrupted = observe_host(self.root, self.frozen, self.host, self.identity, wait=False)
+            resumed = observe_host(self.root, self.frozen, self.host, self.identity, wait=False)
         self.assertEqual((first["status"], interrupted["status"], resumed["status"]), ("running", "unavailable", "running"))
         self.assertTrue(interrupted["lock_retained"])
         self.assertEqual((self.root / "launch/debian/request.json").read_bytes(), request)
         self.assertEqual(sum(call.args[4] == "launch" for call in job.call_args_list), 1)
         self.assertEqual(transfer.call_count, 3)
         lock.return_value.acquire.assert_called_once()
+
+    def test_recovery_uses_current_ssh_and_original_paths_after_site_edits(self):
+        self.assertEqual(self.start()["status"], "running")
+        request = self.root / "launch/debian/request.json"
+        original = request.read_bytes()
+        edited = replace(self.host, ssh="new-debian", roots=self.host.roots | {"work_root": "/new/work"})
+        fedora = replace(self.site.hosts["fedora"], ssh="new-fedora")
+        site = replace(self.site, hosts=self.site.hosts | {"debian": edited, "fedora": fedora}, sha256="d" * 64)
+        with (patch("lurker_lab.suites.coordinator.inspect_hosts", return_value=({"debian": self.identity}, {})),
+              patch("lurker_lab.suites.coordinator.remote_job", return_value={"status": "running"}) as job,
+              patch("lurker_lab.suites.coordinator.publish_snapshot") as publish,
+              patch("lurker_lab.suites.coordinator.publish_full_report"),
+              patch("lurker_lab.suites.candidates.publish_candidates", return_value=None)):
+            collect_round(self.root, site, wait=False)
+        job.assert_called_once()
+        transport, _, _, _, action, _ = job.call_args.args
+        self.assertEqual(action, "observe")
+        self.assertEqual(transport.host.ssh, edited.ssh)
+        self.assertEqual(transport.host.roots, self.host.roots)
+        self.assertEqual(request.read_bytes(), original)
+        publish.assert_called_once()
+
+    def test_unclaimed_host_cannot_be_redirected_by_an_alias_change(self):
+        host = replace(self.host, ssh="other-machine")
+        with patch("lurker_lab.suites.coordinator.HostLock") as lock:
+            state = observe_host(self.root, self.frozen, host, self.identity, wait=False)
+        self.assertEqual(state["status"], "blocked")
+        self.assertFalse(state["lock_retained"])
+        self.assertIn("no recorded machine identity", state["reason"])
+        lock.assert_not_called()
 
     def test_new_boot_can_collect_terminal_evidence_and_cannot_launch_a_worker(self):
         self.assertEqual(self.start()["status"], "running")
@@ -139,12 +169,12 @@ class DurableCoordinatorTests(unittest.TestCase):
         terminal = {"status": "terminal", "result": {"worker": "original"}}
         with patch("lurker_lab.suites.coordinator.remote_job", side_effect=[terminal, {"status": "absent"}]) as job, \
              patch("lurker_lab.suites.coordinator.HostLock") as lock:
-            self.assertEqual(observe_host(self.root, self.site, self.host, new_boot, wait=True), terminal)
-            self.assertEqual(observe_host(self.root, self.site, self.host, new_boot, wait=True),
+            self.assertEqual(observe_host(self.root, self.frozen, self.host, new_boot, wait=True), terminal)
+            self.assertEqual(observe_host(self.root, self.frozen, self.host, new_boot, wait=True),
                              {"status": "stopped", "reason": "new boot with no original terminal receipt",
                               "lock_retained": True})
             foreign = replace(new_boot, machine="different machine")
-            self.assertEqual(observe_host(self.root, self.site, self.host, foreign, wait=True)["status"], "unavailable")
+            self.assertEqual(observe_host(self.root, self.frozen, self.host, foreign, wait=True)["status"], "unavailable")
         self.assertEqual(request_path.read_bytes(), original)
         self.assertEqual([call.args[4] for call in job.call_args_list], ["observe", "observe"])
         lock.assert_not_called()
@@ -160,7 +190,7 @@ class DurableCoordinatorTests(unittest.TestCase):
               patch(prefix + "transfer_file", side_effect=self.transfer) as transfer,
               patch(prefix + "remote_job", side_effect=observed) as job,
               patch(prefix + "time.sleep"), redirect_stdout(StringIO()) as output):
-            result = observe_host(self.root, self.site, self.host, self.identity, wait=True)
+            result = observe_host(self.root, self.frozen, self.host, self.identity, wait=True)
         self.assertEqual(result, {"status": "terminal", "result": {"worker": "original"}})
         self.assertEqual([call.args[4] for call in job.call_args_list], ["observe", "launch", "observe", "observe", "observe"])
         self.assertIn("waiting for SSH observation", output.getvalue())
@@ -233,10 +263,10 @@ class DurableCoordinatorTests(unittest.TestCase):
              patch(prefix + "resolve", return_value={"python": sys.executable}), \
              patch(prefix + "transfer_file", side_effect=self.transfer) as transfer, \
              patch(prefix + "remote_job", side_effect=native_job) as job:
-            interrupted = observe_host(self.root, self.site, self.host, self.identity, wait=False)
+            interrupted = observe_host(self.root, self.frozen, self.host, self.identity, wait=False)
             request = self.root / "launch/debian/request.json"
             checksum = sha256_file(request)
-            resumed = observe_host(self.root, self.site, self.host, self.identity, wait=False)
+            resumed = observe_host(self.root, self.frozen, self.host, self.identity, wait=False)
         self.assertTrue(interrupted["lock_retained"])
         self.assertEqual(interrupted["status"], "unavailable")
         self.assertEqual(resumed, {"status": "terminal", "result": {"worker": "original"}})
@@ -250,9 +280,9 @@ class DurableCoordinatorTests(unittest.TestCase):
         with (patch("lurker_lab.suites.coordinator.HostLock") as lock,
               patch("lurker_lab.suites.coordinator.resolve", return_value={"python": sys.executable}),
               patch("lurker_lab.suites.coordinator.prepare_transfer", side_effect=ValueError("controlled input failure"))):
-            first = observe_host(self.root, self.site, self.host, self.identity, wait=False)
+            first = observe_host(self.root, self.frozen, self.host, self.identity, wait=False)
             owner = (self.root / "launch/debian/owner.json").read_bytes()
-            second = observe_host(self.root, self.site, self.host, self.identity, wait=False)
+            second = observe_host(self.root, self.frozen, self.host, self.identity, wait=False)
         self.assertEqual((first["status"], second["status"]), ("unavailable", "unavailable"))
         self.assertEqual((self.root / "launch/debian/owner.json").read_bytes(), owner)
         self.assertEqual(lock.call_args_list[0].args[2], lock.call_args_list[1].args[2])
@@ -364,7 +394,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         with patch("lurker_lab.suites.coordinator.SSH") as transport, \
              patch("lurker_lab.suites.coordinator.subprocess.run", side_effect=copy):
             transport.return_value.python.return_value = SimpleNamespace(stdout=json_bytes(metadata))
-            accepted = collect_host(self.root, self.site, self.host, self.identity, state)
+            accepted = collect_host(self.root, self.frozen, self.host, self.identity, state)
         self.assertEqual((accepted["transfer"], accepted["reason"]), ("invalid", "integrity"))
         quarantined = list((self.root / "quarantine/debian").iterdir())
         self.assertEqual(len(quarantined), 1)
@@ -399,7 +429,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         with (patch(prefix + "resolve", return_value={"python": None}),
               patch(prefix + "HostLock", side_effect=AssertionError("must not acquire a lock")),
               patch(prefix + "transfer_file", side_effect=AssertionError("must not transfer"))):
-            state = observe_host(self.root, self.site, self.host, self.identity, wait=False)
+            state = observe_host(self.root, self.frozen, self.host, self.identity, wait=False)
         self.assertEqual(state["status"], "blocked")
         self.assertIn("Python 3.11", state["reason"])
         self.assertFalse(state["lock_retained"])
@@ -438,7 +468,7 @@ class DurableCoordinatorTests(unittest.TestCase):
              patch("lurker_lab.suites.coordinator.unpack_bundle", side_effect=unpack), \
              patch("lurker_lab.suites.coordinator.ingest", side_effect=publish), ThreadPoolExecutor(2) as pool:
             transport.return_value.python.return_value = SimpleNamespace(stdout=json_bytes(metadata))
-            jobs = [pool.submit(collect_host, self.root, self.site, self.host, self.identity, state,
+            jobs = [pool.submit(collect_host, self.root, self.frozen, self.host, self.identity, state,
                                 publication_lock=guard) for _ in range(2)]
             results = [job.result(timeout=20) for job in jobs]
         self.assertEqual(results[0], results[1])
@@ -449,7 +479,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         root = self.fixture.fixture.prepare(identifier="pilot-publication-guard", host="all", suite="implemented")
         guards = []
 
-        def collected(root, site, host, identity, state, *, publication_lock):
+        def collected(root, frozen, host, identity, state, *, publication_lock):
             guards.append(publication_lock)
             return {"host": host.id, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
 
