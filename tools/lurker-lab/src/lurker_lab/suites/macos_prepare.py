@@ -24,7 +24,8 @@ def prepare_mac(data):
     fields(candidate, 'artifact sha256 bytes app files version architecture source_commit')
     if (not isinstance(candidate['sha256'], str) or re.fullmatch('[a-f0-9]{64}', candidate['sha256']) is None
             or type(candidate['bytes']) is not int or not 0 < candidate['bytes'] <= 8 * 1024**3
-            or not isinstance(candidate['source_commit'], str) or re.fullmatch('[a-f0-9]{40}|[a-f0-9]{64}', candidate['source_commit']) is None
+            or (candidate['source_commit'] is not None and (not isinstance(candidate['source_commit'], str)
+                or re.fullmatch('[a-f0-9]{40}|[a-f0-9]{64}', candidate['source_commit']) is None))
             or not isinstance(candidate['version'], str) or re.fullmatch(r'[0-9]+(?:\.[0-9]+){2}', candidate['version']) is None
             or candidate['architecture'] not in {'arm64', 'x86_64'} or candidate['architecture'] != os.uname().machine):
         raise ValueError('Mac app preparation differs from its native artifact identity')

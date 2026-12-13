@@ -18,7 +18,8 @@ def prepare_arch(data):
         raise ValueError('invalid native Arch transaction identity')
     fields(candidate, 'package sha256 bytes files version architecture distribution glibc_floor source_commit')
     digest(candidate['sha256'])
-    digest(candidate['source_commit'], git=True)
+    if candidate['source_commit'] is not None:
+        digest(candidate['source_commit'], git=True)
     validate_files(candidate['files'])
     if type(candidate['bytes']) is not int or not 0 < candidate['bytes'] <= 8 * 1024**3:
         raise ValueError('native Arch candidate length is outside its bounds')

@@ -29,7 +29,8 @@ def prepare_netbsd(data):
         raise ValueError('invalid native NetBSD transaction identity')
     fields(candidate, 'package sha256 bytes files version release architecture pkgtools_version dependencies source_commit native')
     digest(candidate['sha256'])
-    digest(candidate['source_commit'], git=True)
+    if candidate['source_commit'] is not None:
+        digest(candidate['source_commit'], git=True)
     validate_bsd_files(candidate['files'], PREFIX)
     validate_dependencies(candidate['dependencies'])
     if (type(candidate['bytes']) is not int or not 0 < candidate['bytes'] <= 8 * 1024**3
