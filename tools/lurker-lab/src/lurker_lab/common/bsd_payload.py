@@ -1,6 +1,6 @@
 """Validate a complete BSD candidate inventory under its native package prefix."""
 
-from .schema import digest, evidence_path, fields
+from .validation import digest, evidence_path, fields
 
 
 def validate_bsd_files(files, prefix):

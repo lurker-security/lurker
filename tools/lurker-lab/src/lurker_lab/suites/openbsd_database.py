@@ -3,7 +3,7 @@
 import hashlib
 import re
 
-from .openbsd_metadata import inspect_plist, validate_dependencies
+from lurker_lab.common.openbsd_metadata import inspect_plist, validate_dependencies
 from .schema import digest
 
 

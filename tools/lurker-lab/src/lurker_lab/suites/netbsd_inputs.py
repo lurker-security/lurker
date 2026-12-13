@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 
-from .netbsd_metadata import validate_dependencies
+from lurker_lab.common.netbsd_metadata import validate_dependencies
 from .pkg_inputs import DISPLAY, administrator_file
 
 

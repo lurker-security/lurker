@@ -17,8 +17,8 @@ from .native_probe import native_query
 from .netbsd_context import NATIVE_TOOLS
 from .netbsd_guard import root_path
 from .netbsd_inputs import dependency_paths
-from .netbsd_metadata import PREFIX, inspect_build_info, inspect_plist
-from .netbsd_package import CONTROLS, archive_inventory
+from lurker_lab.common.netbsd_metadata import PREFIX, inspect_build_info, inspect_plist
+from lurker_lab.common.netbsd_package import CONTROLS, archive_inventory
 from .pkg_inputs import DISPLAY
 from .schema import digest, evidence_path, fields
 from lurker_lab.common.unix_stage import MANIFEST, PRODUCTS

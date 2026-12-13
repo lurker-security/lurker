@@ -1,7 +1,7 @@
 from copy import deepcopy
 import unittest
 
-from lurker_lab.suites.bsd_payload import validate_bsd_files
+from lurker_lab.common.bsd_payload import validate_bsd_files
 from test_pkg_package import expected_payload
 
 

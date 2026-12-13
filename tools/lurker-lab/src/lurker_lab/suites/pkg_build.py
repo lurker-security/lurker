@@ -3,7 +3,7 @@
 import hashlib
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
-from .bsd_payload import validate_bsd_files
+from lurker_lab.common.bsd_payload import validate_bsd_files
 from .pkg_inputs import observe_inputs
 from .pkg_package import validate_files
 from .schema import digest

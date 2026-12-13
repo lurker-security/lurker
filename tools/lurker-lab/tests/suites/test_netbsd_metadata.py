@@ -1,7 +1,7 @@
 import hashlib
 import unittest
 
-from lurker_lab.suites.netbsd_metadata import inspect_build_info, inspect_plist, validate_dependencies
+from lurker_lab.common.netbsd_metadata import inspect_build_info, inspect_plist, validate_dependencies
 from test_pkg_package import expected_payload
 
 

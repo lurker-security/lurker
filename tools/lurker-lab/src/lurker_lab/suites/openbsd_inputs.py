@@ -9,7 +9,7 @@ from lurker_lab.common.records import sha256_file
 from .bundles import load_json
 from .mount_paths import open_mount_directory
 from .openbsd_guard import administrator_python, root_path
-from .openbsd_metadata import validate_dependencies, validate_wantlibs
+from lurker_lab.common.openbsd_metadata import validate_dependencies, validate_wantlibs
 from .pkg_inputs import DISPLAY, administrator_file
 
 

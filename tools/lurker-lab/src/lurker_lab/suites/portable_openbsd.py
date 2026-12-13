@@ -14,8 +14,8 @@ from .elf_libraries import elf_library_names
 from .native_probe import native_query
 from .openbsd_guard import root_path
 from .openbsd_inputs import observe_inputs
-from .openbsd_metadata import PREFIX, inspect_plist
-from .openbsd_package import archive_inventory, raw_headers
+from lurker_lab.common.openbsd_metadata import PREFIX, inspect_plist
+from lurker_lab.common.openbsd_package import archive_inventory, raw_headers
 from .schema import digest, fields
 from lurker_lab.common.unix_stage import MANIFEST, PRODUCTS
 

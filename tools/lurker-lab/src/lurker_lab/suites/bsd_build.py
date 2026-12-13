@@ -45,7 +45,7 @@ def build_bsd(case, inputs, identity, state, observe_inputs):
     request, output, observed = case.work/'package-request.json', case.work/'package-audit.json', {}
     context = {name: native[name] for name in selected['context']}
     atomic_json(request, {'package': str(package), 'sha256': package_sha, 'files': files, 'version': version, **context})
-    code = ('import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.'+selected['host']
+    code = ('import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.common.'+selected['host']
             +'_package import main;raise SystemExit(main())')
     verifier = [inputs.tools['python'], '-I', '-B', '-c', code, str(inputs.tools_archive), '--request', str(request), '--output', str(output)]
 

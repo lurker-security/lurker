@@ -4,7 +4,7 @@ import base64
 import re
 
 from .bsd_payload import validate_bsd_files
-from .schema import digest
+from .validation import digest
 
 
 PREFIX = 'usr/local/'

@@ -11,9 +11,9 @@ import tarfile
 from lurker_lab.common.records import atomic_json, sha256_file
 from .bsd_archive import complete_tar_stream, payload_links
 from .bsd_payload import validate_bsd_files
-from .bundles import load_json
+from .records import load_json
 from .netbsd_metadata import PREFIX, inspect_build_info, inspect_plist, validate_dependencies
-from .schema import digest, evidence_path, fields
+from .validation import digest, evidence_path, fields
 
 
 CONTROLS = {'+CONTENTS': 0o644, '+BUILD_INFO': 0o644, '+COMMENT': 0o444, '+DESC': 0o444}
