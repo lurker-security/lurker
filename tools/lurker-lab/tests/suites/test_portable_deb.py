@@ -2,6 +2,7 @@
 
 import io
 from pathlib import Path
+import struct
 import subprocess
 import tarfile
 import tempfile
@@ -10,6 +11,8 @@ from unittest.mock import patch
 
 from lurker_lab.suites import portable_deb as deb
 from lurker_lab.suites.deb_package import DEPENDENCIES
+from lurker_lab.suites.portable_deb_elf import LOADER, check_libraries, elf_info
+from test_elf_libraries import elf_fixture
 
 
 def archive(path, files):
@@ -92,3 +95,35 @@ class DebControls(unittest.TestCase):
         run.side_effect = [query]
         with self.assertRaisesRegex(ValueError, "mount, sudo"):
             deb.check_runtime("2.39")
+
+
+def versioned_elf():
+    data = bytearray(elf_fixture(("libc.so.6",), None))
+    data.extend(b"GLIBC_2.39\0")
+    struct.pack_into("<QQ", data, 96, len(data), len(data))
+    struct.pack_into("<Q", data, 0x118, len(data) - 0x300)
+    struct.pack_into("<QQ", data, 152, 96, 96)
+    struct.pack_into("<QQQQQQ", data, 0x130, 0x6ffffffe, 0x400200, 0x6fffffff, 1, 0, 0)
+    struct.pack_into("<HHIII", data, 0x200, 1, 1, 1, 16, 0)
+    struct.pack_into("<IHHII", data, 0x210, 0, 0, 2, 11, 0)
+    struct.pack_into("<H", data, 56, 3)
+    interpreter = LOADER.encode() + b"\0"
+    struct.pack_into("<IIQQQQQQ", data, 176, 3, 4, 0x240, 0x400240, 0, len(interpreter), len(interpreter), 1)
+    data[0x240:0x240+len(interpreter)] = interpreter
+    return bytes(data)
+
+
+class DebElfTests(unittest.TestCase):
+    def test_read_abi_and_interpreter_from_executable(self):
+        self.assertEqual(elf_info(versioned_elf()), (None, {"libc.so.6": {"GLIBC_2.39"}, LOADER: set()}, set()))
+
+    def test_invalid_version_chain_loader_or_developer_search_path(self):
+        for offset, value in ((0x21c, 16), (0x240, 0), (0x130, 29), (0x138, 0x500000)):
+            data = bytearray(versioned_elf())
+            struct.pack_into("<Q", data, offset, value)
+            with self.subTest(offset=offset), self.assertRaises(ValueError):
+                elf_info(bytes(data))
+
+    def test_untrusted_paths_never_select_host_files(self):
+        with self.assertRaisesRegex(ValueError, "library name"):
+            check_libraries({"../../unexpected": set()})
