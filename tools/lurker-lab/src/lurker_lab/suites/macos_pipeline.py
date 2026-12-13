@@ -15,7 +15,7 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.environment.report_runtime import inputs as runtime_inputs
 from .macos_dmg_probe import inventory as runtime_inventory
 from lurker_lab.common.commands import BUILD_ENVIRONMENT
-from .macos_inputs import ASSETS, snapshot_inputs
+from lurker_lab.common.macos_inputs import ASSETS, snapshot_inputs
 from .schema import digest, fields, integer
 
 

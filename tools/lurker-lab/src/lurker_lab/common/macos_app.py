@@ -7,8 +7,8 @@ import plistlib
 import re
 import stat
 
-from .mach_o import inspect_macho
-from .schema import digest, evidence_path
+from lurker_lab.common.mach_o import inspect_macho
+from lurker_lab.common.validation import digest, evidence_path
 from lurker_lab.common.unix_stage import HOST_FUSE, link_target
 
 

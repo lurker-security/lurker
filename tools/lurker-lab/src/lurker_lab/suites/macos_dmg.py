@@ -11,9 +11,9 @@ from xml.parsers.expat import ExpatError
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from .macos_app import inspect_app, tree_files
-from .macos_images import attachment, image_inventory, readonly_volume
-from .macos_inputs import ASSETS
+from lurker_lab.common.macos_app import inspect_app, tree_files
+from lurker_lab.common.macos_images import attachment, image_inventory, readonly_volume
+from lurker_lab.common.macos_inputs import ASSETS
 from .macos_pipeline import native_command
 from .schema import digest, fields
 

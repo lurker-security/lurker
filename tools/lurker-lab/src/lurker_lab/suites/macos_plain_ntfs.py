@@ -11,7 +11,7 @@ from .macos_backing import IMAGE_BYTES, exact_transport
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import DISKUTIL, HDIUTIL, image_identity
 from .macos_image_evidence import owned_whole_image_device
-from .macos_images import WHOLE, entities, native_plist
+from lurker_lab.common.macos_images import WHOLE, entities, native_plist
 from .macos_state import uuid_identity
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 

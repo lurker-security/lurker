@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import stat
 
-from .macos_images import native_plist
+from lurker_lab.common.macos_images import native_plist
 from .macos_state import uuid_identity
 from .storage_source_digest import VERACRYPT_HEADER_REGION
 

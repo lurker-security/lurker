@@ -1,7 +1,7 @@
 """Bind a regular-file VeraCrypt session to its native Mac exFAT or FAT32 mount."""
 
 from .macos_image_evidence import native_dos_type_matches, native_dos_volume_attributes
-from .macos_images import DEVICE, native_plist
+from lurker_lab.common.macos_images import DEVICE, native_plist
 from .veracrypt_listing import veracrypt_listing
 
 

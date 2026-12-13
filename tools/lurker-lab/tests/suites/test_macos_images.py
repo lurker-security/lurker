@@ -2,7 +2,7 @@ from copy import deepcopy
 import plistlib
 import unittest
 
-from lurker_lab.suites.macos_images import attachment, image_inventory, native_plist, readonly_volume
+from lurker_lab.common.macos_images import attachment, image_inventory, native_plist, readonly_volume
 
 
 class NativeAppleImageIdentityTests(unittest.TestCase):

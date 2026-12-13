@@ -4,8 +4,8 @@ import plistlib
 import tempfile
 import unittest
 
-from lurker_lab.suites.mach_o import inspect_macho
-from lurker_lab.suites.macos_app import inspect_app, linkage_targets, tree_files
+from lurker_lab.common.mach_o import inspect_macho
+from lurker_lab.common.macos_app import inspect_app, linkage_targets, tree_files
 from test_mach_o import image, linkage
 
 

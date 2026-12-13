@@ -4,10 +4,10 @@ import ast
 from pathlib import Path, PurePosixPath
 
 from lurker_lab.common.records import sha256_file
-from .bundles import load_json
-from .mach_o import inspect_macho
-from .macos_app import MACHO_MAGIC, resolve_member, tree_files
-from .schema import digest, evidence_path
+from lurker_lab.common.records import load_json
+from lurker_lab.common.mach_o import inspect_macho
+from lurker_lab.common.macos_app import MACHO_MAGIC, resolve_member, tree_files
+from lurker_lab.common.validation import digest, evidence_path
 
 
 ASSETS = ('LICENSE', 'extras/macos/lurker-circle.png', 'extras/macos/dmg-background.tiff', 'native/macos/cryptomator-launcher.c')

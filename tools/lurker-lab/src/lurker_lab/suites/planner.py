@@ -26,7 +26,7 @@ from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.build.deb_build import ASSETS
 from .development_catalog import development_catalog
 from .execution_order import execution_order
-from .macos_inputs import ASSETS as MACOS_ASSETS
+from lurker_lab.common.macos_inputs import ASSETS as MACOS_ASSETS
 from .fixtures import add_reader_bundle, pilot_fixtures, qualification_fixtures
 from .frozen import freeze_archive
 from .operations import supported_operations

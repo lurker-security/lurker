@@ -8,7 +8,7 @@ import subprocess
 import uuid
 
 from lurker_lab.common.records import atomic_json
-from .macos_images import image_inventory, native_plist, string
+from lurker_lab.common.macos_images import image_inventory, native_plist, string
 from .macos_pipeline import native_command
 
 
