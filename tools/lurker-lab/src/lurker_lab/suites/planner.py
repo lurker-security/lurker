@@ -33,6 +33,7 @@ from .handoff import planned_handoff
 from .operations import supported_operations
 from .payload_spec import storage_sources
 from .qualification_scope import filesystem_scope
+from .worker_dependencies import include_renderer
 
 
 PLATFORMS = {"archlinux": "Arch Linux", "debian": "Debian", "ubuntu": "Ubuntu", "fedora": "Fedora",
@@ -113,6 +114,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "hosts": {name: asdict(host) for name, host in sorted(site.hosts.items())}}
         inventory_data, fixture_data = json_bytes(inventory), json_bytes(fixtures)
         package_tools(temporary / "tools.zip", version)
+        include_renderer(temporary / "tools.zip")
         now = utc_now()
         prefix = "round-" if qualification else "pilot-"
         if identifier is None:
