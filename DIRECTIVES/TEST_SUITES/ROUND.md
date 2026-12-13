@@ -242,7 +242,7 @@ Keep the planned checkout across an SSH interruption. A new build gets a new rou
 
 ### Recover an unstarted Mac build
 
-Collect the original terminal evidence before recovery. Use the same site file and round ID.
+Collect the original terminal evidence before recovery. Use the current site file and original round ID.
 This command applies to a B04 failure caused by a nonprivate Cargo target directory before any native build child starts.
 
 ```sh
@@ -306,7 +306,7 @@ The worker installs the saved native package once. For each case, it writes and 
 
 To run one format, give its full case key. For example, use `--case debian/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default` for LUKS1 on Debian.
 
-If the coordinator stops after the reboot request, use `lurker-test collect --config site.toml --round ROUND_ID` with the original site file. Collection uses the original request. If readback started and its result is uncertain, preserve the lock and fixture for reconciliation.
+If the coordinator stops after the reboot request, use `lurker-test collect --config site.toml --round ROUND_ID` with the current site file. Collection uses the original request. If readback started and its result is uncertain, preserve the lock and fixture for reconciliation.
 
 Collect the original pilot with its saved reboot request. A new pilot checks the current boot and its prerequisites directly.
 
@@ -325,7 +325,7 @@ The script installs the saved package once. For each case, it writes and closes 
 
 For N06, verify the existing [NetBSD ZFS shutdown hook](../ENVIRONMENT_SETUP/native/netbsd/README.md#zfs-shutdown-hook-for-n06). Use the same command with `--case N06`. This case uses one CGD file with a ZFS data slice. After the append, the test records the original pool GUID and requests a normal reboot with the vault open. During shutdown the hook exports that pool. After reboot the test checks the export record and the original CGD recovery file. It requires the original pool GUID, a normal import in the ZFS history, and all five file hashes. A forced import fails the case.
 
-If the coordinator stops after the reboot request, wait for SSH on the guest. Use the original site file and round ID with `lurker-test collect`. Keep the original lock and fixture if the readback result is uncertain. A new pilot checks the current host and boot directly.
+If the coordinator stops after the reboot request, wait for SSH on the guest. Use the current site file and original round ID with `lurker-test collect`. Keep the original lock and fixture if the readback result is uncertain. A new pilot checks the current host and boot directly.
 
 ### OpenBSD CRYPTO reboot in a round
 
@@ -339,7 +339,7 @@ lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
 
 This selection uses a saved TGZ and one CRYPTO file with FFSv2. The test writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the new boot it checks the installed package and the release of the original CRYPTO disk, vnode, and mount. It opens the same vault, checks the original FFSv2 identity and all five hashes, then closes and retires the fixture. At the end, the script restores the initial package state. The round runs zero Lurker builds.
 
-If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the original site file. A new pilot checks the current host and boot directly.
+If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the current site file. A new pilot checks the current host and boot directly.
 
 ### OpenBSD RAID1C reboot in a round
 
@@ -369,7 +369,7 @@ lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
 
 The script creates a CryFS vault on a plain FFSv2 image. It writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the confirmed new boot, it verifies release of the old plaintext mount, session, and vnode. It attaches the original image and checks the original FFSv2 identity before it mounts the backing. It opens the original CryFS vault, verifies all five hashes, closes the vault, and retires the fixture. The script restores the initial package state. It runs zero Lurker builds.
 
-To run CRYPTO and CryFS in the same package installation, give both case keys. Each case runs one reboot with its own fixture. Use `lurker-test collect` with the original site file and round ID after a coordinator interruption.
+To run CRYPTO and CryFS in the same package installation, give both case keys. Each case runs one reboot with its own fixture. Use `lurker-test collect` with the current site file and original round ID after a coordinator interruption.
 
 ### DragonFly BSD LUKS1 reboot in a round
 
@@ -383,7 +383,7 @@ lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
 
 This selection uses a saved PKG and one LUKS1 file with UFS1. The test writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the new boot the recovery script loads the stock DragonFly device mapper modules if they are absent. It checks the installed package and the release of the original mappings and vnodes. It opens the original vault, verifies five file hashes, and closes and retires the fixture. At the end, the script restores the initial package state. The round runs zero Lurker builds.
 
-If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the original site file. A new pilot checks the current host and boot directly.
+If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the current site file. A new pilot checks the current host and boot directly.
 
 ### FreeBSD GELI reboot in a round
 
@@ -418,13 +418,13 @@ Use the saved package and an assigned disposable guest with `reboot_guest = true
 
 Pass the full key with `--case`. The test creates a private VeraCrypt file, writes and closes it, then opens it again and appends data. It keeps the append mount open when it requests the reboot. On the new boot, the test verifies the installed package, the original image, and release of the old mount, native providers, and session. It opens the same vault, verifies the native filesystem identity and all five file hashes, and closes and retires the fixture. The worker restores the initial package state. The pilot runs zero Lurker builds.
 
-After an interruption, use `lurker-test collect` with the original site file and round ID. Keep the original report and any fixture with uncertain ownership.
+After an interruption, use `lurker-test collect` with the current site file and original round ID. Keep the original report and any fixture with uncertain ownership.
 
 ### FreeBSD and DragonFly directory vault reboot
 
 Set `reboot_guest = true` for the assigned FreeBSD or DragonFly BSD guest. Select each directory route by its full V10 key. On FreeBSD, use `--suite freebsd-reboot` and replace `ENGINE` in `freebsd/V10/ENGINE/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default` with `cryfs`, `cryptomator`, `gocryptfs`, or `pefs`. On DragonFly BSD, use `--suite dragonfly-reboot` and replace `ENGINE` in `dragonflybsd/V10/ENGINE/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default` with `cryfs`, `cryptomator`, or `gocryptfs`.
 
-The test writes the payload to a directory vault on a plain filesystem image. After a normal reboot, the test verifies release of the old mounts and devices. It remounts the original image, checks the original UFS2 or HAMMER2 identity, opens the original vault, and compares the five hashes. The tests share one saved package installation. Use the original site file and round ID to collect after an interruption.
+The test writes the payload to a directory vault on a plain filesystem image. After a normal reboot, the test verifies release of the old mounts and devices. It remounts the original image, checks the original UFS2 or HAMMER2 identity, opens the original vault, and compares the five hashes. The tests share one saved package installation. Use the current site file and original round ID to collect after an interruption.
 
 For the [DragonFly Y07 combined reboot](platforms/DRAGONFLYBSD.md#y07-combined-directory-reboot), select `--suite dragonfly-reboot --case Y07` with a saved candidate. This case requires reboot authority and formats the assigned plain HAMMER2 partition. All three directory engines stay open through one reboot.
 
@@ -432,7 +432,7 @@ For the [DragonFly Y07 combined reboot](platforms/DRAGONFLYBSD.md#y07-combined-d
 
 Use `lurker-test freebsd-shutdown --case V10` for the standalone GELI and UFS2 reboot pilot. Set `hosts.freebsd.reboot_guest = true` for the assigned disposable guest. Supply the private mountpoint, the exact product commit and installed CLI digest, and the seconds necessary for other shutdown services. The guest administrator must enable the installed FreeBSD shutdown service for that mountpoint. The pilot checks that the configured service can close the vault. It starts a normal reboot with the vault open, verifies the new boot, and compares all five hashes after reopen. The existing F06 selection uses GELI and XFS.
 
-If the coordinator exits after it requests the reboot, keep the original operation directory and use the original site file. Read the operation ID from the directory printed by the command.
+If the coordinator exits after it requests the reboot, keep the original operation directory and use the current site file. Read the operation ID from the directory printed by the command.
 
 ```sh
 lurker-test freebsd-shutdown --config site.toml --resume OPERATION_ID
@@ -442,7 +442,26 @@ Resume verifies the saved reboot request, guest, kernel, and host lock. It uses 
 
 During full qualification, the plan and the worker use the saved `reboot_guest` assignment for each host. If the value is absent or false, the V10 cases for that guest report a site policy block before the worker opens a vault. F06, N06, and Y07 use the same rule. An assigned guest requires the native case for that platform.
 
-Configure the guest to mount the work and results filesystems at their assigned paths before it accepts SSH after reboot. If a mount is missing, restore the original filesystem at its assigned path. Use `lurker-test collect` with the original site file and round ID to continue from the saved checkpoint.
+Configure the guest to mount the work and results filesystems at their assigned paths before it accepts SSH after reboot. If a mount is missing, restore the original filesystem at its assigned path. Use `lurker-test collect` with the current site file and original round ID to continue from the saved checkpoint.
+
+## Recovery after site changes
+
+Use a valid current site file. Its output root must point to the archive
+for the original round or operation. Collection does not require the site
+file to have the same digest as at launch. For example, changing the Fedora
+SSH alias does not prevent collection of a Debian result.
+
+Keep the verified plan, assignments, paths, requests and evidence from the
+original round. Use the current SSH alias to reconnect. Verify the recorded
+machine and account before continuing. A changed alias cannot start work on
+a host whose identity the coordinator has never recorded for this round.
+Retain the lock and boot checks. A reboot still requires permission in both
+the original assignment and the current site file.
+
+For standalone FreeBSD shutdown recovery, keep the operation directory
+and use the work root recorded in its manifest. Older manifests omit
+this path. For those operations, supply the original FreeBSD work root
+in the current site file.
 
 ## Failure and interruption
 
