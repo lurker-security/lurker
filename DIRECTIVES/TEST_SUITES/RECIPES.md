@@ -9,7 +9,7 @@ Use SSH only for transport. All test actions and assertions execute on the selec
 
 | Record | Required fields and behavior |
 | --- | --- |
-| Host requirements | Host ID, accepted release, architecture, kernel cohort, repository snapshot, package names and versions, tool locations, checksums and probes. Associate each capability with its dependent cases. |
+| Host requirements | Host ID, observed OS release, architecture, running kernel, repository snapshot, package names and versions, tool locations, checksums and probes. Associate each capability with its dependent cases. |
 | Input | Named file, origin, exact bytes or generation procedure, length and SHA-256. For private credentials, specify generation and transport only. |
 | Build | Case ID, native target, ordered argv lists, login identity, working directory, allowlisted environment, dependency lock and output manifest. |
 | Test | Catalog ID, dimensions, expected source and artifact, fixture setup, ordered assertions, deadlines, dependencies and cleanup inventory. |
@@ -23,7 +23,25 @@ Support exact equality, byte equality, digest equality, set equality, integer ra
 Freeze the expected diagnostic class for each rejected request. Exit status alone cannot prove correct refusal.
 Use the suite revision to supply all comparison rules. Case results cannot select new commands or change expected values.
 
-Use the [native host profiles](../ENVIRONMENT_SETUP/HOSTS.md) for version requirements and packaging inputs.
+## Host version policy
+
+Use the [upstream test machines](SCOPE.md#upstream-test-machines) as references.
+Record the actual OS and tool versions. Keep the assigned OS, distribution and architecture checks.
+The [native host profiles](../ENVIRONMENT_SETUP/HOSTS.md) describe packaging inputs.
+An installer package pin does not set a test requirement.
+
+Use a minimum compatible version when the operation has a known minimum.
+Check the required capabilities on the selected executable and its libraries.
+Block only dependent work if a check fails.
+
+- For a NetBSD release build, check Bash 5 or later.
+- For CMS passphrases and shared keys, check OpenSSL 3.0 or later. For
+  ML-KEM recipients, check OpenSSL 3.6 or later. Verify the matching
+  libcrypto and the required round trips. Apply these checks to the
+  [CMS cases](FILE_CRYPTO.md), independently of the OpenBSD build.
+- Keep exact identities for the package under test, locked test dependencies,
+  verified fixtures and required patches. Verify kernel modules against the
+  running kernel. A higher version alone cannot prove compatibility.
 
 ## Invocation and evidence
 
