@@ -6,7 +6,6 @@ from pathlib import Path
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from .cases import CaseFailed
-from lurker_lab.build.netbsd_build import build_netbsd
 from .netbsd_guard import administrator_python, root_path
 from .netbsd_mutation import ROOT_MUTATE
 from .netbsd_prepare import ROOT_PREPARE
@@ -86,7 +85,11 @@ def install_netbsd(case, inputs, identity, state, transaction_id, lock, *, saved
     except (OSError, ValueError) as error:
         case.block('setup', {'capability': 'native-administrator-python', 'error': str(error)})
     initial_installation(case, inputs)
-    candidate = state['candidate'] if saved else build_netbsd(case, inputs, identity, state)
+    if saved:
+        candidate = state["candidate"]
+    else:
+        from lurker_lab.build.netbsd_build import build_netbsd
+        candidate = build_netbsd(case, inputs, identity, state)
     packet = {name: candidate[name] for name in ('sha256', 'bytes', 'files', 'version', 'release', 'architecture',
                                                 'pkgtools_version', 'dependencies', 'source_commit', 'native')}
     packet['package'] = str(candidate['path'])

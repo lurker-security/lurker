@@ -76,7 +76,7 @@ class NetbsdLifecycleReceiptControls(unittest.TestCase):
         with patch.object(case, '_operation', side_effect=lambda *args, **kwargs: self.operation(case, original, *args, **kwargs)), \
                 patch('lurker_lab.suites.netbsd_install.administrator_python', return_value='/usr/pkg/bin/python3.14'), \
                 patch('lurker_lab.suites.netbsd_install.root_path', return_value=self.fixture.root), \
-                patch('lurker_lab.suites.netbsd_install.build_netbsd', side_effect=self.builder):
+                patch('lurker_lab.build.netbsd_build.build_netbsd', side_effect=self.builder):
             result = case.run(lambda current: install_netbsd(current, self.inputs, self.identity, self.state, self.transaction, {'token': 'inert-control'})
                               if identifier == 'B05' else cycle_netbsd(current, self.inputs, self.identity, self.state))
         return case, result
