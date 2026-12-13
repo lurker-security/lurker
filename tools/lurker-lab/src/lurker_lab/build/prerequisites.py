@@ -139,14 +139,19 @@ def _tool(name, path, environment):
     return observed, True
 
 
-def check(host, identity, tools, environment):
+def check(host, identity, tools, environment, *, source=False):
     """Return ordered observations for the release worker, without provisioning the host."""
     target = host if isinstance(host, str) else host.id
     env = environment | {"LC_ALL": "C", "GOTOOLCHAIN": "local", "RUSTUP_AUTO_INSTALL": "0",
                          "PYTHONDONTWRITEBYTECODE": "1"}
     rows = []
     config = None
-    for name in sorted(required_tools(target)):
+    names = required_tools(target)
+    if source:
+        names = {"python", "git", "rustc", "cargo", "cc", "make"}
+        if target == "dragonflybsd":
+            names.add("go")
+    for name in sorted(names):
         path = _resolve(name, tools, env)
         observed, ready = _tool(name, path, env)
         if ready and name == "java":
@@ -167,7 +172,7 @@ def check(host, identity, tools, environment):
             observed = _probe(config, ["--exists", *libraries], env)
             rows.append(_record("bsd-build-libraries", observed, observed.get("exit") == 0,
                                 f"Provide the native development files for {' and '.join(libraries)}."))
-    if identity.system == "Darwin":
+    if identity.system == "Darwin" and not source:
         python = next(row for row in rows if row["id"] == "tool.python")
         cache = getattr(host, "roots", {}).get("cache_root")
         if isinstance(cache, str) and cache.startswith("~/"):

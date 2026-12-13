@@ -24,13 +24,14 @@ from .deb_build import ASSETS as LINUX_ASSETS
 from .pipeline import produce
 from .prerequisites import ProbeTimeout
 from .stage import BuildStopped, redact
+from .validation import CONTROLS, validate_sources
 from .workspace import check_space, checkout, observe
 
 
 def validate(request, job, local):
     fields(request, "schema operation host identity token python product bundle tools_path tools_sha256 "
                     "tools_commit lockfile_sha256 assets version deadline controls")
-    if (type(request["schema"]) is not int or request["schema"] != 1 or request["controls"] != []
+    if (type(request["schema"]) is not int or request["schema"] != 1 or request["controls"] not in ([], list(CONTROLS))
             or not re.fullmatch(r"build-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}", request["operation"])
             or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", request["version"])
             or Path(request["python"]).resolve() != Path(sys.executable).resolve()):
@@ -79,15 +80,20 @@ def execute(request, job):
         lock = owner
         temporary = prepare_temporary()
         atomic_json(job / "temporary.json", temporary)
-        selected, env, runtimes = observe(job, host, identity, roots, request["python"], temporary["path"], report)
+        source = bool(request.get("controls"))
+        selected, env, runtimes = observe(job, host, identity, roots, request["python"], temporary["path"], report,
+                                         source=source)
         space = partial(check_space, job, roots, temporary["path"], env, report=report)
         space("checkout")
         inputs = checkout(job, request, roots, selected, env)
-        names = MAC_ASSETS if host.id == "macos" else LINUX_ASSETS if identity.system == "Linux" else ()
-        assets = {name: request["assets"][name] for name in names}
-        path, record = produce(job, inputs, identity, Path(roots["cache_root"]) / "product-builds",
-                               assets, runtimes, request["version"], request["deadline"], report, space)
-        report.update(status="PASS", package=record, artifact=str(path.relative_to(job / "output")))
+        if source:
+            validate_sources(job, inputs, identity, roots, request, report, space)
+        else:
+            names = MAC_ASSETS if host.id == "macos" else LINUX_ASSETS if identity.system == "Linux" else ()
+            assets = {name: request["assets"][name] for name in names}
+            path, record = produce(job, inputs, identity, Path(roots["cache_root"]) / "product-builds",
+                                   assets, runtimes, request["version"], request["deadline"], report, space)
+            report.update(status="PASS", package=record, artifact=str(path.relative_to(job / "output")))
     except BuildStopped as error:
         report.update(status=error.status, problem=redact(str(error)))
     except ProbeTimeout as error:

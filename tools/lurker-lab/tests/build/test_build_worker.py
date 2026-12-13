@@ -31,6 +31,16 @@ class BuildWorkerControls(unittest.TestCase):
         self.checkout = self.enterContext(patch.object(worker, "checkout"))
         self.produce = self.enterContext(patch.object(worker, "produce"))
 
+    def test_source_operation_cannot_produce_a_release(self):
+        self.request["controls"] = list(worker.CONTROLS)
+        with patch.object(worker, "validate_sources", side_effect=BuildStopped("FAIL", "B01")) as run:
+            result = worker.execute(self.request, self.job)
+        self.assertEqual(result["status"], "FAIL")
+        self.assertIsNone(result["package"])
+        run.assert_called_once()
+        self.produce.assert_not_called()
+        self.lock.release.assert_called_once()
+
     def test_blocked_before_checkout(self):
         self.space.side_effect = BuildStopped("BLOCKED", "insufficient storage")
         result = worker.execute(self.request, self.job)

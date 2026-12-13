@@ -15,6 +15,13 @@ from .stage import BuildStopped
 def check_space(job, roots, temporary, environment, stage, report):
     if stage == "checkout":
         allocations = {"source": (roots["source_root"], GIB), "logs": (job, 128 * MIB)}
+    elif stage in {"B01", "B02", "R05"}:
+        allocations = {"target": (job, 8 * GIB), "work": (job, 256 * MIB), "logs": (job, 64 * MIB),
+                       "cargo": (environment["CARGO_HOME"], GIB), "temporary": (temporary, 64 * MIB)}
+    elif stage == "B03":
+        allocations = {"work": (job, 512 * MIB), "logs": (job, 128 * MIB), "temporary": (temporary, 256 * MIB)}
+    elif stage == "Y03":
+        allocations = {"work": (job, GIB), "temporary": (temporary, 64 * MIB)}
     elif stage == "B04":
         allocations = {"target": (job, 4 * GIB), "work": (job, GIB), "logs": (job, 512 * MIB),
                        "cargo": (environment["CARGO_HOME"], GIB), "cache": (roots["cache_root"], 6 * GIB),
@@ -29,7 +36,7 @@ def check_space(job, roots, temporary, environment, stage, report):
         raise BuildStopped("BLOCKED", "Insufficient or unverified storage for " + stage)
 
 
-def observe(job, host, identity, roots, python, temporary, report):
+def observe(job, host, identity, roots, python, temporary, report, *, source=False):
     home = Path(identity.home)
     cache = Path(roots["cache_root"])
     configured = host.tools | {"python": python}
@@ -51,16 +58,20 @@ def observe(job, host, identity, roots, python, temporary, report):
     for name in ("CARGO_HOME", "RUSTUP_HOME", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR", "LURKER_GO_LICENSE_DIR"):
         if os.environ.get(name):
             env[name] = os.environ[name]
-    rows = check(host, identity, configured, env)
+    rows = check(host, identity, configured, env, source=source)
     atomic_json(job / "prerequisites.json", rows)
     report["tools"] = {item["id"]: {key: item["observed"][key] for key in ("version", "sha256", "minimum")
                                    if key in item["observed"]} for item in rows}
     issues = [row["action"] for row in rows if row["status"] != "ready"]
+    if source:
+        issues = [row["action"] for row in rows if row["status"] != "ready" and row["id"] in {"tool.git", "tool.python"}]
     if issues:
         raise BuildStopped("BLOCKED", " ".join(issues))
     selected, runtimes = {}, {}
     aliases = private_directory(job / "bin")
     for row in rows:
+        if row["status"] != "ready":
+            continue
         value = row["observed"]
         if row["id"] == "build.macos-dmg-runtime":
             runtimes["macos-dmg"] = value

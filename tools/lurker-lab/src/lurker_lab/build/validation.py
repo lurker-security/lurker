@@ -36,6 +36,11 @@ def validate_sources(job, inputs, identity, roots, request, report, space):
         def run(current):
             if report["retained"]:
                 raise BuildStopped("BLOCKED", "Unresolved resources from an earlier source check")
+            needed = {"B01": {"cargo", "rustc"}, "B02": {"cargo", "rustc", "cc"},
+                      "R05": {"cargo", "rustc"}, "Y03": {"go"}, "B03": {"cc", "make"}}
+            missing = sorted(needed[name] - inputs.tools.keys())
+            if missing:
+                raise BuildStopped("BLOCKED", "Unavailable source tools " + ", ".join(missing))
             space(name)
             actions[name](current, inputs)
 
