@@ -46,3 +46,33 @@ class StorageCampaignTests(unittest.TestCase):
             inputs.tools_sha256 = "0" * 64
             with self.assertRaises(ValueError):
                 stage_campaign(inputs, root, "full-storage")
+
+    def test_fault_and_recovery_are_independent_of_the_reported_status(self):
+        import errno
+        import hashlib
+        from lurker_lab.suites.storage_campaign import verify_fault
+
+        commit, cli = "1" * 40, "2" * 64
+        parameters = {"backend": "cryfs", "fault": "io-error"}
+        report = {"schema": 1, "backend": "cryfs", "source_commit": commit, "cli_sha256": cli, "status": "passed",
+                  "bytes": 64 * 1024**2, "device_errno_observed": True, "fault": {"errno": errno.EIO, "operation": "open"},
+                  "recovery": {"sqlite_integrity": "ok",
+                               "committed_sha256": hashlib.sha256(b"Committed before the device I/O error.\n").hexdigest(),
+                               "resumed_sha256": hashlib.sha256(b"Committed after normal recovery.\n").hexdigest()}}
+        self.assertEqual(verify_fault(report, parameters, commit, cli), (True, True))
+        self.assertEqual(verify_fault(report | {"recovery": {}}, parameters, commit, cli), (True, False))
+        self.assertEqual(verify_fault(report | {"device_errno_observed": False}, parameters, commit, cli), (False, True))
+        with self.assertRaises(ValueError):
+            verify_fault(report, parameters, commit, "3" * 64)
+        parameters["fault"] = "append"
+        original = hashlib.sha256(b"committed-before-storage-fault\x00" * 256).hexdigest()
+        full = report | {"fault": "append", "installed_package": True, "capacity_bytes": 16777216,
+                         "fill_errno": errno.ENOSPC, "write_errno": errno.ENOSPC, "write_error_operation": "fsync",
+                         "repair": False, "close_exit": 0, "original_sha256": original, "committed_sha256": original,
+                         "committed_baseline_preserved": True, "resumed_commits_preserved": True,
+                         "resumed_sha256": hashlib.sha256(b"committed-after-releasing-space\x00" * 256).hexdigest(),
+                         "append_prefix_after_reopen": {"matches": True}, "full_close_exit": 1}
+        self.assertEqual(verify_fault(full, parameters, commit, cli), (True, False))
+        full.update(failure_evidence="archive", full_close_diagnostic="backend close failed")
+        self.assertEqual(verify_fault(full, parameters, commit, cli), (True, True))
+        self.assertEqual(verify_fault(full | {"write_errno": errno.EIO}, parameters, commit, cli), (False, True))
