@@ -2,7 +2,9 @@
 
 ## Purpose
 
-Use the [shared scope and completion rules](../TEST_SUITES/COMPLETION_CHECKLIST.md#scope-and-completion-rules) for host assignments, setup evidence and the handoff to qualification.
+Follow the [deterministic execution rules](COMMON.md#deterministic-execution).
+Require unattended scripts for every step, including verification, recovery and
+reporting. Never use an LLM or an agent during an operation.
 
 Implement `lurker-env` to prepare the eleven hosts in the [site inventory](INVENTORY.md).
 A stock host has a supported OS, a POSIX shell, verified SSH access, and a login account with passwordless sudo.
@@ -11,13 +13,19 @@ The site administrator supplies the [coordinator requirements](COMMON.md#coordin
 
 Setup gives the developer an editable Lurker clone. It also records which build and test operations the host can perform.
 A capability is one such operation. Examples include the creation of a DEB package and access to FUSE.
-The setup tool prepares the host and writes a receipt. The qualification tool reads that receipt and uses a separate clean checkout. Setup can install compilers and prepare host tools. A fresh qualification build produces one Lurker release per selected target. When the operator supplies a verified package, the qualification tool uses its installation for the whole selection and uses the clean checkout for required test inputs. See the [test suite implementation plan](../TEST_SUITES/IMPLEMENTATION_PLAN.md#reuse-an-existing-candidate).
+Setup may install compilers and prepare host prerequisites. It ends with a
+readiness report. Never build a Lurker release or run QA as a setup step.
 
 ## Host administration boundary
 
-The site administrator supplies eleven running hosts, one per target profile, with verified SSH access and passwordless sudo to root. A host can be physical or virtual. Setup and test commands may install packages, configure the OS, and use assigned test resources inside those hosts as their procedures require.
+The administrator supplies eleven running hosts with verified SSH and passwordless sudo.
+Setup can install prerequisites and configure the OS within its assigned scope.
+Use the physical Mac for macOS product testing. A clean setup guest cannot replace it.
 
-The administrator controls the infrastructure that provides the hosts. Neither tool may require hypervisor or cloud credentials, create or resize a build VM, or enlarge its root disk, partition, or filesystem. This rule also applies when a resize command is available inside the host. If space is insufficient, report the affected path, required space, and available space. Stop the affected operation and leave the remedy to the administrator.
+Leave infrastructure to the administrator. None of the three tools may require
+hypervisor or cloud credentials, create or resize VMs or enlarge a root disk,
+partition or filesystem. This includes commands inside a host. Report the path
+and required and available space. Stop the affected operation.
 
 During development, an authorized agent may create disposable VMs, add disk space, or otherwise prepare the project lab. Perform that work as a separate lab administration operation. Keep lab-specific commands and assumptions out of the shipped setup and test workflows.
 
@@ -102,14 +110,14 @@ Use the packaging guides in the [environment index](README.md) for each candidat
 
 Measure the required OS release and inputs on each target before publishing its profile.
 For macOS, implement the bootstrap path for missing Xcode tools and Homebrew.
-If a step needs console approval, record the exact action and dependent capability. Resume from that step after approval.
+If a step needs console approval, record the exact action and affected capability. Return a blocked result without prompting. After approval outside the operation, the operator can start a scripted resume.
 Never reboot the shared Mac. Use guest reboots only with the site assignment.
 For DragonFly, reproduce the pinned native inputs in an empty cache. Record their origin and verification procedure.
 
 ## Setup receipt and qualification interface
 
 Write versioned UTF-8 JSON under the host result root. Publish the receipt by atomic rename.
-Copy a verified receipt to the coordinator. Save its SHA-256 digest for the qualification round.
+Copy the verified receipt to the coordinator. Keep its digest with the setup operation.
 
 | Record | Required data |
 | --- | --- |
@@ -121,22 +129,14 @@ Copy a verified receipt to the coordinator. Save its SHA-256 digest for the qual
 | Packages and tools | Installed version, resolved path, source identity, and digest where specified by the profile |
 
 For each required capability, report `ready` or `blocked`. Record an unreachable host separately on the coordinator.
-Use the setup receipt for the same host identity, boot identity, and profile digest.
-Before a round, verify the current state again. If it changed, run the affected checks again.
-Give the suite worker the verified receipt and dependency lock. The suite worker records the receipt digest in `host.json`.
-A missing device or display blocks its dependent cases. Other capabilities can remain ready.
+Use the receipt within Setup for verification and recovery of the same
+operation. Record capability changes. Never require a setup receipt, matching
+output root, package list or setup dependency lock for Build or Test Suites.
 
-The environment tool prepares and verifies the host. Apply writes a receipt for the current host and boot. Apply can install or build host prerequisites under the selected profile. Only a separate native build and packaging run produces a Lurker release. Keep the Apply receipt and the archive that contains the verified Lurker package as separate inputs to the suite.
-
-For [tests on a saved candidate](../TEST_SUITES/BUILD.md#candidate-reuse-across-runs), finish setup before the operator starts the test round. Require a current Apply receipt for the host and boot. Check the private report runtime, Git for the detached source checkout, and Python for the worker. Check the tools and capabilities the selected cases need. Also check native installation prerequisites if the host must install the saved package. Verify that the package is compatible with the current target.
-
-For a fresh build, compare the recorded package versions and tool digests with the live host. On Arch Linux this includes the full recorded package list when the receipt supplies it. Keep those records with the producing run.
-
-For a saved-package run, retain the producing record to identify the release. Use the current setup receipt and live checks for runtime decisions. Record the observed package versions and check the tools and capabilities required by each selected case. A missing required tool or driver blocks the cases that need it. A change to an unrelated package or unused build tool does not block a runtime case by itself.
-
-The worker compares the current Apply receipt with the copy frozen in the plan. If the receipt or host identity changes, the worker blocks the planned cases on that host. Keep the blocked report. Use the site configuration with the current receipt. Run Apply first if the host or its boot identity requires new setup evidence. Check that the original package is compatible with the current target. Start a new product-only run with the original candidate manifest. The new run records the new setup evidence, keeps the package digest, and runs zero Lurker builds.
-
-Measure the space for checkout, results, the selected fixtures and any necessary package installation. Use the release-build estimate only for a fresh build. If a check finds too little space, stop the affected work and give the administrator the required and available space. The administrator supplies any additional storage. If the operator repeats a product case after the administrator frees space, use the original candidate manifest. A planned full-storage test fills its disposable fixture. The host still needs sufficient space for the worker and its evidence.
+The [independent tools](../TEST_SUITES/SCOPE.md#independent-tools) inspect
+the assigned host directly. Build checks the requested build and packaging
+inputs. QA verifies only the package and the prerequisites of the selected
+operations. A missing device or display blocks only dependent work.
 
 ## Implementation and native acceptance
 
@@ -148,7 +148,7 @@ Measure the space for checkout, results, the selected fixtures and any necessary
 6. Repeat setup with the same inputs. Require zero configuration changes and preservation of the edit.
 7. Remove one managed prerequisite on the disposable guest. Require `verify` to identify it. Require `apply` to restore it.
 8. Interrupt SSH after a package operation. Require one completed installation after reconnection.
-9. Use the test tool to run one Debian release build from a separate clean checkout. Verify the installed package and retain the producing archive and candidate manifest. Use that package for a later product-only run. Verify the current setup receipt, selected runtime prerequisites, unchanged package digest, and zero product builds in that run. When setup needs a new Apply receipt, repeat the product-only selection with the same candidate and verify that the report identifies the new receipt and original package.
+9. Complete setup with no previous Build or Test Suites output. Verify that the command reports readiness and exits without starting either tool. Test missing approval with standard input closed.
 10. Review the [stock setup records](ACCEPTANCE.md). Complete stock setup for arm64 macOS on a clean eligible host. Verify Xcode tools, Homebrew, the applicable native prerequisites, and repeat Apply with zero changes. Record graphical approvals for the cases that need them. Keep the standing Mac's package-cycle result as separate evidence.
 11. Repeat the inventory checks with different account names, SSH aliases, tool paths, and remote roots.
 12. For release acceptance, verify all eleven host receipts. Attach the stock image identity and both setup runs to each result.
