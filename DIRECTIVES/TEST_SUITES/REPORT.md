@@ -1,5 +1,10 @@
 # Report contract
 
+Apply the [deterministic execution rules](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution).
+Only scripts may classify results and generate the report. Never use an LLM,
+agent, manual result or Build verdict to fill a QA row. Apply the [QA catalog](PLAN.md)
+to new reports. Retain original scopes and outcomes for older snapshots.
+
 Produce one report per round snapshot. Use two offline HTML views, `index.html` and `detail.html`.
 Produce the same two views on each host for its own cases. Set the scope to the host ID or `round`.
 Use the immutable snapshot cutoff as the report time. Repeated rendering from identical inputs must produce identical bytes.
@@ -13,7 +18,7 @@ Use [full-report.html.j2](full-report.html.j2) for the complete catalog. The ins
 3. Show NOT RUN for an untested catalog key. A plan alone proves neither launch nor completion. An empty report has no test verdict.
 4. Show planned, optional and pilot-only keys separately. Keep keys from older catalogs in the history section for cases outside the catalog. Exclude these four groups from registered totals.
 5. For each key, use the latest numeric revision of the most recently started run that published a result. Compare the frozen creation times in UTC. For equal times, use the greater round ID in text order. A later plan without a snapshot cannot replace a published result.
-6. Retain every revision and earlier failure. Show the product and suite commits, the run type, the cutoff and the verdict for each published run. Review the recipe and package digests before comparing attempts. Results from different products or pilots cannot establish a release verdict.
+6. Retain every revision and earlier failure. Show the package digests, product revision when known, suite revision, run type, cutoff and verdict. Compare recipe and package digests before comparing attempts. Results from different products or pilots cannot establish a release verdict.
 
 Read the plan and the presentation from the frozen input lock. Check the round and host results against the snapshot. Verify the cited host receipts and coordinator records for each decision. Use `lurker-test report` to replay a single snapshot with the complete evidence checks and its original template.
 
@@ -82,9 +87,14 @@ Keep publication and transfer metadata separate from the six case statuses.
 
 ## Summary view
 
-Show the round ID, product and suite commits, report revision, cutoff and verdict.
-Show each host, OS release, architecture, build/package state, native package digest, cleanup and elapsed time.
-For a run that uses a saved candidate, identify the producing run and package digest for each host. State whether this run verified the installed copy or installed the saved package. Count only the current plan's cases. A passing product-only report establishes the result of that selection. Build qualification requires its own B01–B06 results.
+Show the round ID, suite revision, report revision, cutoff and verdict.
+Show each host, OS release, architecture, package digest, installation state,
+cleanup and elapsed time. Show the source revision as unknown if unavailable.
+Do not require the producing run, a setup receipt or a build report.
+Distinguish verification of an existing installation from installation of the
+supplied package. Count only the current QA plan. Show an unmet prerequisite
+as BLOCKED for affected cases. Record a failed product installation assertion
+as FAIL. Record an automation fault as ERROR. Preserve earlier verified failures.
 For a retry, keep the earlier report and publish the new attempt under its own round ID. Show whether the compared attempts used the same package digest.
 For an absent host, show its ID, expected OS and planned count. Use an em dash for unavailable observations.
 Show the planned total and all six status counts on each host row. Count each key once. Use a labeled bar for executed cases.
