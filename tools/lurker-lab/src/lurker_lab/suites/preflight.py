@@ -9,7 +9,6 @@ from lurker_lab.environment.probes import capability, jdk_tool, resolve_tool, to
 from lurker_lab.environment.profiles import select_tools
 from lurker_lab.environment.sdk_steps import observe
 from .host_capabilities import native_capabilities
-from lurker_lab.build.prerequisites import packaging_runtime
 
 
 ARGUMENTS = {"java": ["-version"], "openssl": ["version", "-a"]}
@@ -117,6 +116,7 @@ def observe_inputs(host, profile, identity, roots, owner, journal, python, tools
                                   {"blocked": [row["id"] for row in checks if row["status"] != "ready"]},
                                   all(row["status"] == "ready" for row in checks)))
         if identity.system == "Darwin":
+            from lurker_lab.build.prerequisites import packaging_runtime
             runtime = packaging_runtime(python, probes, cache)
             if runtime:
                 runtimes["macos-dmg"] = runtime
