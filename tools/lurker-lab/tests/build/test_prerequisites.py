@@ -1,0 +1,118 @@
+import hashlib
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.build import prerequisites
+from lurker_lab.common.inventory import HOST_IDS
+
+
+class ReleasePrerequisitesTests(unittest.TestCase):
+    def setUp(self):
+        location = TemporaryDirectory()
+        self.addCleanup(location.cleanup)
+        self.root = Path(location.name)
+        self.env = {"PATH": "", "HOME": str(self.root)}
+        self.tools = {}
+        for target in HOST_IDS:
+            for name in sorted(prerequisites.required_tools(target) - self.tools.keys()):
+                self.install(name, 'echo "tool 1"')
+        self.install("java", f'echo "java.home = {self.root}" >&2\necho \'openjdk version "25.0.1"\' >&2')
+        self.install("jlink", 'if [ "$1" = --help ]; then echo "Linking from run-time image enabled"; else echo 25; fi')
+        self.install("javac", "echo javac 25")
+        self.install("bash", "echo 5.0")
+        self.install("go", 'test "$GOTOOLCHAIN" = local && test "$1" = version && echo go version go1.26.1')
+
+    def install(self, name, script):
+        path = self.root / name
+        path.write_text("#!/bin/sh\n" + script + "\n")
+        path.chmod(0o700)
+        self.tools[name] = str(path)
+
+    def observe(self, target):
+        system = {"freebsd": "FreeBSD", "dragonflybsd": "DragonFly", "netbsd": "NetBSD",
+                  "openbsd": "OpenBSD", "macos": "Darwin"}.get(target, "Linux")
+        rows = prerequisites.check(SimpleNamespace(id=target), SimpleNamespace(system=system),
+                                   self.tools, self.env)
+        indexed = {row["id"]: row for row in rows}
+        self.assertEqual(len(rows), len(indexed))
+        for row in rows:
+            self.assertEqual(set(row), {"id", "observed", "status", "action"})
+            self.assertEqual(bool(row["action"]), row["status"] == "blocked")
+        return indexed
+
+    def test_each_package_format_without_install_or_qa_tools(self):
+        packagers = ["makepkg", "dpkg-deb", "dpkg-deb", "rpmbuild", "rpmbuild", "emerge",
+                     "pkg", "pkg_create", "pkg_create", "pkg", "hdiutil"]
+        for target, command in zip(HOST_IDS, packagers, strict=True):
+            with self.subTest(target=target):
+                self.install(command, 'echo unexpected > "$HOME/mutated"')
+                rows = self.observe(target)
+                self.assertEqual(rows["build.packager"]["observed"]["path"], self.tools[command])
+                self.assertFalse((self.root / "mutated").exists())
+                self.assertEqual([name for name, row in rows.items() if row["status"] != "ready"], [])
+
+    def test_linux_checks_all_six_headers_individually(self):
+        self.install("pkg-config", 'if [ "$2" = xkbcommon-x11 ]; then echo unavailable >&2; exit 1; fi\necho 1.2')
+        rows = self.observe("debian")
+        headers = ["fuse", "fuse3", "xkbcommon", "xkbcommon-x11", "wayland-client", "fontconfig"]
+        self.assertEqual([key for key in rows if key.startswith("headers.")], ["headers." + name for name in headers])
+        for library in headers:
+            row = rows["headers." + library]
+            self.assertEqual(row["observed"]["argv"][1:], ["--modversion", library])
+            self.assertEqual(row["status"], "blocked" if library == "xkbcommon-x11" else "ready")
+        self.assertEqual(rows["headers.xkbcommon-x11"]["observed"]["version"], "unavailable")
+
+    def test_missing_or_stale_tool_never_falls_back_to_another_installation(self):
+        self.env["PATH"] = str(self.root)
+        self.tools["dpkg-deb"] = str(self.root / "missing")
+        self.install("go", "echo go version go1.25.9")
+        self.install("javac", "echo javac 24")
+        self.install("jlink", "echo 25")
+        rows = self.observe("ubuntu")
+        for name in ("tool.go", "tool.javac", "tool.jlink", "build.packager"):
+            self.assertEqual(rows[name]["status"], "blocked")
+        self.assertNotIn("JAVA_HOME", self.env)
+
+    def test_bsd_veracrypt_tools_and_library_log(self):
+        self.install("pkg-config", 'if [ "$1" = --exists ]; then echo missing >&2; exit 1; fi')
+        for target in ("freebsd", "openbsd"):
+            with self.subTest(target=target):
+                self.tools["yasm"] = None
+                rows = self.observe(target)
+                self.assertEqual(rows["tool.yasm"]["status"], "blocked")
+                self.assertEqual(rows["tool.gmake"]["observed"]["sha256"],
+                                 hashlib.sha256(Path(self.tools["gmake"]).read_bytes()).hexdigest())
+                libs = rows["bsd-build-libraries"]
+                self.assertEqual(libs["observed"]["argv"][1:], ["--exists", "fuse", "libpcsclite"])
+                self.assertEqual(libs["observed"]["version"], "missing")
+                self.assertEqual(libs["status"], "blocked")
+
+    def test_dragonfly_requires_jextract_and_fuse_only(self):
+        del self.tools["jextract"]
+        rows = self.observe("dragonflybsd")
+        self.assertEqual(rows["tool.jextract"]["status"], "blocked")
+        self.assertNotIn("tool.yasm", rows)
+        self.assertEqual(rows["bsd-build-libraries"]["observed"]["argv"][1:], ["--exists", "fuse"])
+
+    def test_netbsd_only_needs_cryfs_and_bash_five(self):
+        self.install("bash", "echo 4.4")
+        rows = self.observe("netbsd")
+        self.assertEqual(rows["tool.bash"]["status"], "blocked")
+        for key in ("tool.go", "tool.java", "tool.maven", "bsd-build-libraries"):
+            self.assertNotIn(key, rows)
+
+    def test_timeout_preserves_child_for_worker_and_never_reports_missing_library(self):
+        with patch.object(subprocess, "Popen") as launch, patch.object(prerequisites, "birth_signature", return_value="fixed"):
+            child = launch.return_value
+            child.pid = 42
+            child.communicate.side_effect = subprocess.TimeoutExpired(["pkg-config"], 30, output=b"partial")
+            with self.assertRaises(prerequisites.ProbeTimeout) as caught:
+                prerequisites._probe("/bin/pkg-config", ["--exists", "fuse", "libpcsclite"], self.env)
+            child.communicate.assert_called_once_with(timeout=30)
+            child.kill.assert_not_called()
+            self.assertEqual(caught.exception.retained["signature"], "fixed")
+            self.assertEqual(caught.exception.output, "partial")
