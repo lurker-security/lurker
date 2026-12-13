@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.ssh import Identity
 from lurker_lab.suites import portable_deb as deb
-from lurker_lab.suites.deb_package import DEPENDENCIES
+from lurker_lab.common.deb_package import DEPENDENCIES
 from lurker_lab.suites.portable_deb_elf import LOADER, check_libraries, elf_info
 from test_elf_libraries import elf_fixture
 
