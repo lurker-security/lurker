@@ -6,7 +6,7 @@ from pathlib import Path
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from .cases import CaseFailed
-from .netbsd_build import build_netbsd
+from lurker_lab.build.netbsd_build import build_netbsd
 from .netbsd_guard import administrator_python, root_path
 from .netbsd_mutation import ROOT_MUTATE
 from .netbsd_prepare import ROOT_PREPARE

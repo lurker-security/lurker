@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.openbsd_build import build_openbsd
-from lurker_lab.suites.pkg_build import build_pkg, payload_expectations
+from lurker_lab.build.openbsd_build import build_openbsd
+from lurker_lab.build.pkg_build import build_pkg, payload_expectations
 import test_openbsd_metadata as native_fixtures
 import test_workspace as fixtures
 from test_unix_stage import payload
@@ -74,7 +74,7 @@ class NativeOpenbsdBuilderControls(unittest.TestCase):
             recipe['assertions'] = [item for item in recipe['assertions'] if item['id'] in {'native-package-exit', 'native-package-valid'}]
         case = self.fixture.case('B05', configure, host='openbsd')
         state = {'staged': self.stage}
-        with patch('lurker_lab.suites.openbsd_build.observe_inputs', return_value=self.native):
+        with patch('lurker_lab.build.openbsd_build.observe_inputs', return_value=self.native):
             result = case.run(lambda current: build_openbsd(current, self.inputs, self.identity, state))
         return result, state
 

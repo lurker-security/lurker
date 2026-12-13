@@ -1,6 +1,6 @@
 """Build a native NetBSD candidate through the shared BSD package pipeline."""
 
-from .bsd_build import build_bsd
+from lurker_lab.build.bsd_build import build_bsd
 from lurker_lab.common.netbsd_inputs import observe_inputs
 
 

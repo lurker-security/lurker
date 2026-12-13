@@ -6,7 +6,7 @@ from pathlib import Path
 from lurker_lab.common.records import json_bytes
 from .cases import CaseFailed
 from .package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
-from .pkg_build import build_pkg
+from lurker_lab.build.pkg_build import build_pkg
 from .pkg_mutation import ROOT_MUTATE
 from .pkg_program import administrator_python
 from .pkg_transaction import ROOT_PREPARE

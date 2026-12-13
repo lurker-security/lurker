@@ -6,7 +6,7 @@ from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha2
 from lurker_lab.common.bsd_payload import validate_bsd_files
 from lurker_lab.common.pkg_inputs import observe_inputs
 from lurker_lab.common.pkg_package import validate_files
-from .schema import digest
+from lurker_lab.common.validation import digest
 
 
 def payload_expectations(staged, product, identity):
