@@ -93,6 +93,12 @@ Each native pilot below records the SHA-256 digest of its Apply receipt. The arc
 
 The OpenBSD package handoff passed B04, B05, and B06. The [suite results](../TEST_SUITES/COMPLETION_CHECKLIST.md#build-install-and-restore) record the earlier packaging failure and the separate source-test failures in the later round.
 
+## Restore a missing package after an SSH reply is lost
+
+On the stock Debian guest, the lab removed `dosfstools` and ran Verify with tool revision `784e9337`. Verify `20261213T055526Z-a866a7ea` exited 2 and identified `dosfstools` as the only missing package.
+
+Apply `20261213T055540Z-1abeb439` installed `dosfstools` version `4.2-1.2`. The lab control dropped the terminal SSH reply after the native worker finished. Resume collected the original receipt with the same digest. The native package log showed one installation. The package inventory, manual package selections, and FAT tool digests matched their initial values. The host lock was clear. The receipt still reported missing HAMMER2 support and an existing `.envrc` that needs operator review.
+
 ## Retain the host lock during a BSD reboot
 
 Native reboot handoff controls passed on stock NetBSD (`native-handoff-d9601f26de22`), OpenBSD (`native-handoff-44c0a4052a1e`), and DragonFly BSD (`native-handoff-7d95995be835`). Each guest booted the same kernel and kept the original host lock. The administrator handoff recorded the old and new boot identities. A second confirmation returned the same handoff. The control then released the lock.
