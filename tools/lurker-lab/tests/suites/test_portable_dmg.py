@@ -1,8 +1,13 @@
 import hashlib
+import os
+import plistlib
+import shutil
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
+from lurker_lab.suites import portable_dmg as dmg
 from lurker_lab.suites import portable_dmg_profile as profile
 from test_mach_o import image, linkage
 import test_macos_app
@@ -110,3 +115,92 @@ class DistributionTests(unittest.TestCase):
         self.write_metadata()
         with self.assertRaisesRegex(ValueError, "module, launcher or source"):
             profile.audit_app(self.root, None)
+
+    def prepare_image(self):
+        self.scratch = self.root.parent / "private"
+        self.scratch.mkdir(mode=0o700)
+        self.image = self.root.parent / "candidate"
+        self.image.write_bytes(b"inert test input")
+        self.identity = SimpleNamespace(uid=os.getuid())
+        self.calls = {}
+        self.devices = [{"dev-entry": "/dev/disk23"},
+                        {"dev-entry": "/dev/disk23s1", "mount-point": str(self.scratch / "mounted")}]
+        self.system = b"27.1"
+        self.signer = "Signature=adhoc"
+        self.changed_uuid = False
+        self.enterContext(patch.object(dmg, "check_host"))
+        self.enterContext(patch.object(dmg, "command", self.command))
+        self.enterContext(patch.dict(profile.ASSETS, {"extras/macos/dmg-background.tiff": sha(b"picture")}))
+
+    def command(self, scratch, label, argv):
+        self.calls[label] = argv
+        if label == "system-version":
+            return self.system
+        if label == "attach":
+            mount = scratch / "mounted"
+            shutil.copytree(self.root, mount / "Lurker.app", symlinks=True)
+            (mount / "Applications").symlink_to("/Applications")
+            (mount / ".background").mkdir()
+            for name in (".DS_Store", ".background/background.tiff", ".background/Install Lurker.txt"):
+                (mount / name).write_bytes(b"picture")
+                (mount / name).chmod(0o644)
+            return plistlib.dumps({"system-entities": self.devices})
+        if label.startswith("images-"):
+            images = [] if label in ("images-before", "images-after") else [
+                {"image-path": str(self.image), "system-entities": self.devices}]
+            return plistlib.dumps({"images": images})
+        if label.startswith("volume-"):
+            changed = self.changed_uuid and label == "volume-before-detach"
+            return plistlib.dumps({"MountPoint": str(scratch / "mounted"), "DeviceNode": "/dev/disk23s1",
+                                   "ParentWholeDisk": "disk23", "FilesystemType": "hfs", "Writable": False,
+                                   "WritableMedia": False, "WritableVolume": False,
+                                   "DiskUUID": "11111111-1111-1111-1111-111111111111",
+                                   "VolumeUUID": ("3" if changed else "2") + "2222222-2222-2222-2222-222222222222"})
+        if label == "signing-identity":
+            (scratch / label).mkdir()
+            (scratch / label / "stderr.log").write_text(self.signer + "\nIdentifier=org.lurker.desktop\n")
+        return b""
+
+    def test_manifest_revision_is_producer_information_only(self):
+        self.prepare_image()
+        result = dmg.inspect_package(self.image, self.identity, self.scratch, product_commit="b" * 40)
+        self.assertEqual(result["native"]["dmg_inputs"]["source_commit"], "b" * 40)
+        self.assertIsNone(result["product_commit"])
+        self.assertIn("-readonly", self.calls["attach"])
+        self.assertEqual(self.calls["detach"], ["/usr/bin/hdiutil", "detach", "/dev/disk23"])
+        self.assertEqual(list(self.calls)[-2:], ["images-after", "verify-detached-copy"])
+        self.assertEqual(result["files"], profile.tree_files(self.scratch / "Lurker.app"))
+
+    def test_unknown_revision_does_not_require_a_checkout(self):
+        self.prepare_image()
+        result = dmg.inspect_package(self.image, self.identity, self.scratch)
+        self.assertIsNone(result["native"]["source_commit"])
+        self.assertIsNone(result["native"]["dmg_inputs"]["source_commit"])
+        self.assertIsNone(result["product_commit"])
+
+    def test_bad_signature_still_detaches(self):
+        self.prepare_image()
+        self.signer = "Signature=other"
+        with self.assertRaisesRegex(ValueError, "signing identity"):
+            dmg.inspect_package(self.image, self.identity, self.scratch)
+        self.assertEqual(list(self.calls)[-1], "images-after")
+        self.assertFalse((self.scratch / "result.json").exists())
+
+    def test_changed_uuid_preserves_original_failure_and_attachment(self):
+        self.prepare_image()
+        self.system = b"25.3"
+        self.changed_uuid = True
+        with self.assertRaisesRegex(dmg.RetainedAttachment, "requires macOS 26.0.*identity changed"):
+            dmg.inspect_package(self.image, self.identity, self.scratch)
+        self.assertNotIn("detach", self.calls)
+        self.assertTrue((self.scratch / "attachment.json").is_file())
+
+    def test_non_native_host_and_input_links_are_rejected_before_attach(self):
+        with self.assertRaisesRegex(ValueError, "assigned native"):
+            dmg.check_host(SimpleNamespace(host_id="debian", system="Linux", arch="x86_64"))
+        self.prepare_image()
+        link = self.root.parent / "alias"
+        link.symlink_to(self.image)
+        with self.assertRaisesRegex(ValueError, "regular file"):
+            dmg.inspect_package(link, self.identity, self.scratch)
+        self.assertEqual(self.calls, {})
