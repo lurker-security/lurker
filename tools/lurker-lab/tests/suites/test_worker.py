@@ -68,7 +68,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         with (patch("lurker_lab.suites.worker.load_profile", side_effect=AssertionError("no setup profile")),
               patch("lurker_lab.suites.worker.retire_build_target", side_effect=AssertionError("no build")),
               patch("lurker_lab.suites.worker.case_capacity", side_effect=AssertionError("no case execution"))):
-            result = self.check_blocked_preflight(request, count, host_ready=True)
+            result = self.check_blocked_preflight(request, count, host_ready=True, package_round=True)
         probes = list((Path(result["bundle"]) / "evidence").glob("*-blocked-probe.json"))
         self.assertEqual(len(probes), count)
         self.assertTrue(all(read_json(path)["capability"] == "assigned-package" for path in probes))
@@ -150,7 +150,7 @@ class NativeWorkerControlTests(unittest.TestCase):
             result = self.check_blocked_preflight(self.request, 8, expected_retained=True)
         self.assertEqual(read_json(Path(result["bundle"]) / "host.json")["retained"], ["build-target"])
 
-    def check_blocked_preflight(self, request, planned, *, capacity_ready=True, host_ready=False, expected_retained=False):
+    def check_blocked_preflight(self, request, planned, *, package_round=False, capacity_ready=True, host_ready=False, expected_retained=False):
         observed = {"ready": host_ready, "issues": [] if host_ready else [{"id": "test.preflight", "problem": "controlled blocked preflight"}],
                     "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
                     "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
@@ -173,7 +173,8 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.assertEqual((result["status"], result["lock_retained"]), ("INCOMPLETE", expected_retained))
         bundle = Path(result["bundle"])
         results = read_json(bundle / "native" / result["round"] / "reports/1/hosts" / self.identity.host_id / "results.json")
-        self.assertEqual(results["counts"], {"planned": planned, "PASS": 0, "FAIL": 0, "BLOCKED": planned, "MISSING": 0, "INVALID": 0})
+        other = {"NOT RUN": 0, "RUNNING": 0, "ERROR": 0} if package_round else {"MISSING": 0, "INVALID": 0}
+        self.assertEqual(results["counts"], {"planned": planned, "PASS": 0, "FAIL": 0, "BLOCKED": planned, **other})
         self.assertTrue(Path(result["report"]).is_file())
         self.assertEqual(read_json(bundle / "host.json")["cleanup"], "retained" if expected_retained else "clean")
         return result

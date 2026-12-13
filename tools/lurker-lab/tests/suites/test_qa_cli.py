@@ -38,4 +38,6 @@ class PackageCommandTests(unittest.TestCase):
             self.assertEqual(set(baseline["cases"]), {row["key"] for row in result["cases"]})
             self.assertEqual(len(result["hosts"]), 11)
             self.assertEqual(result["counts"]["PASS"], 0)
+            self.assertEqual(result["counts"]["ERROR"], 1905)
+            self.assertEqual({case["reason"] for case in result["cases"]}, {"SSH_UNREACHABLE"})
             self.assertTrue((root / "results/full-report/index.html").is_file())

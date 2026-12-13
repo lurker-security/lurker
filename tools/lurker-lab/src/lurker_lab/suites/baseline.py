@@ -5,7 +5,7 @@ import hashlib
 
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
-from .schema import STATUSES, case_key, digest, fields, integer, schema
+from .schema import QA_STATUSES, STATUSES, case_key, digest, fields, integer, schema
 
 
 def comparison_profiles(frozen):
@@ -38,7 +38,7 @@ def baseline_record(value):
         fields(row, "recipe profile status")
         digest(row["recipe"])
         digest(row["profile"])
-        if row["status"] not in STATUSES:
+        if row["status"] not in (*STATUSES, *QA_STATUSES):
             raise ValueError("invalid baseline case status")
     return value
 

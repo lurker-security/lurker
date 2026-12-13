@@ -2,7 +2,7 @@
 
 from .classification import counts, verdict
 from .receipts import choice
-from .schema import digest, fields, integer, schema, sequence, text, timestamp
+from .schema import QA_STATUSES, STATUSES, digest, fields, integer, schema, sequence, text, timestamp
 
 
 def snapshot_record(value, round_record, plan_sha256):
@@ -38,6 +38,7 @@ def results_record(round_record, plan_sha256, snapshot, evidence, scope="round")
         raise ValueError("classified inputs differ from the planned hosts")
     if scope != "round" and scope not in round_record["hosts"]:
         raise ValueError("unknown report scope")
+    statuses = QA_STATUSES if round_record.get("schema") == 3 else STATUSES
     hosts, cases = [], []
     for item, source in zip(evidence, snapshot["inputs"]):
         expected = [row["key"] for row in round_record["plan"] if row["host"] == item.host]
@@ -48,18 +49,20 @@ def results_record(round_record, plan_sha256, snapshot, evidence, scope="round")
                 raise ValueError("classified evidence differs from the snapshot manifest")
         else:
             expected_status = "MISSING" if source["transfer"] == "missing" else "INVALID"
+            if round_record.get("schema") == 3:
+                expected_status = "ERROR"
             if any(case.status != expected_status for case in item.cases):
                 raise ValueError("unverified snapshot input contributed executed results")
         if scope != "round" and scope != item.host:
             continue
         unresolved = item.inventory is not None and item.inventory["cleanup"] in {"unknown", "retained"}
-        hosts.append({"host": item.host, "verdict": verdict(item.cases, unresolved), "counts": counts(item.cases)})
+        hosts.append({"host": item.host, "verdict": verdict(item.cases, unresolved), "counts": counts(item.cases, statuses)})
         cases.extend(item.cases)
     result = {"schema": 1, "round": round_record["round"], "scope": scope,
               "revision": snapshot["revision"], "plan_sha256": plan_sha256, "cutoff": snapshot["cutoff"],
               "verdict": verdict(cases, any(host["verdict"] == "INCOMPLETE" for host in hosts)),
-              "counts": counts(cases), "hosts": hosts, "cases": [case.public() for case in cases]}
-    if sum(result["counts"][name] for name in ("PASS", "FAIL", "BLOCKED", "MISSING", "INVALID")) != result["counts"]["planned"]:
+              "counts": counts(cases, statuses), "hosts": hosts, "cases": [case.public() for case in cases]}
+    if sum(result["counts"][name] for name in statuses) != result["counts"]["planned"]:
         raise ValueError("classified aggregate count mismatch")
     return result
 

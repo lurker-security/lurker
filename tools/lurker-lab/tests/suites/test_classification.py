@@ -151,3 +151,17 @@ class ClassificationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PackageOutcomeTests(unittest.TestCase):
+    def test_automation_errors_preserve_product_failures(self):
+        from lurker_lab.suites.classification import CaseResult, qa_outcome
+
+        failure = CaseResult("product", "FAIL", "assertion")
+        for status, reason, expected in (("MISSING", "no-receipt", "RESULT_ABSENT"),
+                                         ("INVALID", "integrity", "RESULT_INTEGRITY_ERROR"),
+                                         ("FAIL", "script-error", "script-error")):
+            error = qa_outcome(CaseResult("automation", status, reason))
+            self.assertEqual((error.status, error.reason), ("ERROR", expected))
+            self.assertEqual(verdict([error]), "INCOMPLETE")
+            self.assertEqual(verdict([error, qa_outcome(failure)]), "FAIL")

@@ -11,7 +11,7 @@ from .classification import CaseResult, HostEvidence, case_path
 from .publication import revisions
 from .receipts import host_record
 from .report_data import REASONS, presentation_record
-from .schema import STATUSES, digest, round_plan, timestamp
+from .schema import QA_STATUSES, STATUSES, digest, round_plan, timestamp
 from .snapshots import results_record, snapshot_record
 
 
@@ -41,7 +41,8 @@ def published_host(root, plan, plan_hash, source, rows):
     """Cross-check published facts against the specific manifest and receipts they cite."""
     host = source["host"]
     cases = tuple(CaseResult(**row) for row in rows)
-    if any(case.status not in STATUSES or case.reason not in REASONS for case in cases):
+    statuses = QA_STATUSES if plan.get("schema") == 3 else STATUSES
+    if any(case.status not in statuses or case.reason not in REASONS for case in cases):
         raise ValueError("unknown published outcome")
     if source["transfer"] != "verified":
         return HostEvidence(host, None, cases), {}
@@ -52,11 +53,11 @@ def published_host(root, plan, plan_hash, source, rows):
     manifest = manifest_record(load_json(raw), plan["round"], host, plan_hash)
     bundle = VerifiedBundle(root / "hosts" / host / stamp, stamp, {r["path"]: r for r in manifest["files"]})
     inventory = None
-    if any(c.reason != "integrity" for c in cases):
+    if any(c.reason not in ("integrity", "RESULT_INTEGRITY_ERROR") for c in cases):
         inventory = host_record(bundle.json("host.json"), plan, host, plan_hash)
     details = {}
     for case in cases:
-        if case.status in ("MISSING", "INVALID"):
+        if case.status in ("MISSING", "INVALID") or case.reason in ("RESULT_ABSENT", "RESULT_INTEGRITY_ERROR"):
             continue
         name = case_path(case.key)
         if bundle.files.get(name, {}).get("sha256") != digest(case.receipt_sha256):
@@ -68,6 +69,8 @@ def published_host(root, plan, plan_hash, source, rows):
         # A collector can escalate a nominal pass to FAIL for unresolved cleanup.
         escalated = (case.status == "FAIL" and case.reason == "cleanup"
                      and receipt["cleanup"] in ("retained", "unknown"))
+        if plan.get("schema") == 3 and case.reason == "script-error":
+            escalated = case.status == "ERROR" and (receipt["status"], receipt["reason"]) == ("FAIL", "script-error")
         first = next((step["id"] for step in receipt["steps"] if step["status"] == "FAIL"), None)
         if first != case.first_step or (not escalated and (case.status, case.reason) != (
                 receipt["status"], receipt["reason"])):

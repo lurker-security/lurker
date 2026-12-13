@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 import hashlib
 
 from .receipts import host_record, receipt
-from .schema import STATUSES, timestamp
+from .schema import QA_STATUSES, STATUSES, timestamp
 
 
 INVALID_EVIDENCE = (ValueError, OSError, KeyError, TypeError, RecursionError)
@@ -38,6 +38,8 @@ class HostEvidence:
 
 def unavailable(round_record, host, invalid=False, error=None):
     status, reason = ("INVALID", "integrity") if invalid else ("MISSING", "no-host")
+    if round_record.get("schema") == 3:
+        status, reason = "ERROR", "RESULT_INTEGRITY_ERROR" if invalid else "SSH_UNREACHABLE"
     return HostEvidence(host, None, tuple(CaseResult(row["key"], status, reason)
                         for row in round_record["plan"] if row["host"] == host), error=error)
 
@@ -119,7 +121,7 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff):
             status, reason = value["status"], value["reason"]
             if value["cleanup"] in {"retained", "unknown"} and status != "BLOCKED":
                 status = "FAIL"
-                if reason != "timeout":
+                if reason != "timeout" and not (round_record["schema"] == 3 and reason in {"assertion", "script-error"}):
                     reason = "cleanup"
             first = next((step["id"] for step in value["steps"] if step["status"] == "FAIL"), None)
             cases.append(CaseResult(row["key"], status, reason, receipt_sha256, first, value))
@@ -147,20 +149,32 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff):
         if len(remaining) == len(pending):
             raise ValueError("unresolved frozen dependency graph")
         pending = remaining
-    return HostEvidence(host, inventory, tuple(resolved[case.key] for case in cases), bundle.manifest_sha256)
+    ordered = tuple(resolved[case.key] for case in cases)
+    if round_record["schema"] == 3:
+        ordered = tuple(qa_outcome(case) for case in ordered)
+    return HostEvidence(host, inventory, ordered, bundle.manifest_sha256)
 
 
-def counts(cases):
-    result = {"planned": len(cases), **{status: 0 for status in STATUSES}}
+def qa_outcome(case):
+    if case.status in {"MISSING", "INVALID"}:
+        reason = "RESULT_ABSENT" if case.status == "MISSING" else "RESULT_INTEGRITY_ERROR"
+        return replace(case, status="ERROR", reason=reason)
+    if case.reason == "script-error":
+        return replace(case, status="ERROR")
+    return case
+
+
+def counts(cases, statuses=STATUSES):
+    result = {"planned": len(cases), **{status: 0 for status in statuses}}
     for case in cases:
         result[case.status] += 1
     return result
 
 
 def verdict(cases, unresolved=False):
-    totals = counts(cases)
+    totals = counts(cases, set(STATUSES) | set(QA_STATUSES))
     if totals["FAIL"]:
         return "FAIL"
-    if unresolved or not cases or any(totals[status] for status in ("INVALID", "MISSING", "BLOCKED")):
+    if unresolved or not cases or any(totals[status] for status in ("INVALID", "MISSING", "BLOCKED", "NOT RUN", "RUNNING", "ERROR")):
         return "INCOMPLETE"
     return "PASS"

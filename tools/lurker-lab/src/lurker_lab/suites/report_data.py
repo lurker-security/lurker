@@ -9,12 +9,15 @@ from lurker_lab.common.assertions import canonical
 from .bundles import regular_bytes
 from .qualification_scope import FILESYSTEMS
 from .receipts import choice
-from .schema import fields, schema, sequence, text, timestamp
+from .schema import QA_STATUSES, fields, schema, sequence, text, timestamp
 from .snapshots import results_record
 
 
 OUTCOMES = ("PASS", "FAIL", "BLOCKED", "MISSING", "INVALID")
-REASONS = {"ok": "All mandatory assertions and cleanup conditions match.",
+REASONS = {"RESULT_ABSENT": "The completed worker did not supply a required case receipt.",
+           "RESULT_INTEGRITY_ERROR": "The evidence failed validation. The product outcome is unknown.",
+           "SSH_UNREACHABLE": "SSH was unavailable. The product outcome is unknown.",
+           "ok": "All mandatory assertions and cleanup conditions match.",
            "integrity": "The evidence identity, schema, hash or assertion set is invalid.",
            "no-host": "No verified host input is available at the cutoff.",
            "no-receipt": "No terminal receipt is available at the cutoff.",
@@ -97,6 +100,7 @@ def report_data(round_record, plan_sha256, snapshot, evidence, bundles, presenta
                 view_root, archive_root, scope="round"):
     presentation_record(presentation, round_record["hosts"])
     results = results_record(round_record, plan_sha256, snapshot, evidence, scope)
+    outcomes = QA_STATUSES if round_record.get("schema") == 3 else OUTCOMES
     selected = [item for item in evidence if scope == "round" or item.host == scope]
     host_totals = {host["host"]: host for host in results["hosts"]}
     hosts, cases = [], []
@@ -130,11 +134,11 @@ def report_data(round_record, plan_sha256, snapshot, evidence, bundles, presenta
         totals = total["counts"]
         hosts.append({"id": item.host, "platform": platform, "verdict": total["verdict"],
                       "executed": totals["PASS"] + totals["FAIL"], "planned": totals["planned"],
-                      "outcomes": "; ".join(status + " " + str(totals[status]) for status in OUTCOMES),
+                      "outcomes": "; ".join(status + " " + str(totals[status]) for status in outcomes),
                       "build": build, "digest": package, "cleanup": cleanup, "elapsed": elapsed,
                       "manifest": local_link(bundle, "manifest.json", view_root, archive_root) if bundle is not None else None})
         cases.extend(case_row(case, bundle, view_root, archive_root) for case in item.cases)
-    priority = {status: index for index, status in enumerate(("FAIL", "INVALID", "BLOCKED", "MISSING"))}
+    priority = {status: index for index, status in enumerate(("FAIL", "ERROR", "INVALID", "BLOCKED", "MISSING", "RUNNING", "NOT RUN"))}
     exceptions = sorted((case for case in cases if case["status"] != "PASS"), key=lambda case: (priority[case["status"]], case["key"]))
     limits = list(presentation["limits"])
     if presentation["kind"] == "pilot":
@@ -142,7 +146,7 @@ def report_data(round_record, plan_sha256, snapshot, evidence, bundles, presenta
     context = {"scope": scope, "round_id": round_record["round"], "verdict": results["verdict"],
                "revision": snapshot["revision"], "cutoff": snapshot["cutoff"],
                "product_commit": round_record["product_commit"], "suite_commit": round_record["suite_commit"],
-               "totals": [("Planned", results["counts"]["planned"])] + [(status, results["counts"][status]) for status in OUTCOMES],
+               "totals": [("Planned", results["counts"]["planned"])] + [(status, results["counts"][status]) for status in outcomes],
                "hosts": hosts, "cases": cases, "exceptions": exceptions[:20], "omitted": max(0, len(exceptions) - 20),
                "filesystems": list(FILESYSTEMS), "matrix": [{"host": item.host, "cells": presentation["matrix"][item.host]} for item in selected],
                "limits": limits, "comparison": ["No comparable baseline"]}
