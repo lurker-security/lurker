@@ -128,6 +128,9 @@ class ConsoleCollectionControls(unittest.TestCase):
                 downloads[archive.name] += 1
                 destinations[archive.name] = argv[-2]
                 self.assertEqual(sha256_file(archive), record['sha256'])
+                if package and archive.name == 'transfer-debian.tar.gz' and downloads[archive.name] == 1:
+                    stdout.write(archive.read_bytes()[:32])
+                    return SimpleNamespace(returncode=255, stderr=b'controlled transfer interruption')
                 stdout.write(archive.read_bytes())
             return SimpleNamespace(returncode=0, stderr=b'')
 
@@ -529,6 +532,18 @@ class ConsoleCollectionControls(unittest.TestCase):
             status = main(control.command)
             states = {host: read_json(control.root / 'launch' / host / 'state.json') for host in control.identities}
             published = control.root / 'reports/1'
+            self.assertEqual(control.downloads['transfer-debian.tar.gz'], 2)
+            transfer, = (control.root / 'incoming/debian').iterdir()
+            self.assertEqual(read_json(transfer / 'progress.json')['attempts'], 2)
+            self.assertEqual((transfer / 'partial-1.tar.gz').read_bytes(), (transfer / 'transfer.tar.gz').read_bytes()[:32])
+            self.control_trace = {
+                "input_sha256": sha256_file(control.root / "inputs.json"),
+                "exit": status, "counts": read_json(published / "results.json")["counts"],
+                "launches": dict(control.launches), "downloads": dict(control.downloads),
+                "commands": [{"host": host, "argv": list(argv), "count": count}
+                             for (host, argv), count in sorted(trace.items())],
+                "outputs": {str(path.relative_to(published)): sha256_file(path)
+                            for path in published.rglob("*") if path.is_file()}}
             if mixed:
                 self.assertEqual(status, 1, states)
                 results = read_json(published / 'results.json')
@@ -567,6 +582,9 @@ class ConsoleCollectionControls(unittest.TestCase):
                 self.assertEqual({path: sha256_file(path) for path in published.rglob('*') if path.is_file()}, original)
                 self.assertEqual(read_json(control.root / 'reports/2/results.json')['counts']['PASS'], 11)
                 published = control.root / 'reports/3'
+                self.control_trace["late_outputs"] = {
+                    str(path.relative_to(control.root)): sha256_file(path) for index in ("2", "3")
+                    for path in (control.root / "reports" / index).rglob("*") if path.is_file()}
             else:
                 self.assertEqual(status, 0, states)
             results = read_json(published / 'results.json')

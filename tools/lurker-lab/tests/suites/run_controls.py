@@ -21,9 +21,12 @@ def execute(name):
     suite = unittest.TestLoader().loadTestsFromName(name)
     if [case.id() for case in suite] != [name]:
         raise ValueError("unknown coordinator check " + name)
+    case, = suite
     output = StringIO()
     with redirect_stdout(output), redirect_stderr(output):
         result = unittest.TextTestRunner(stream=output, verbosity=2).run(suite)
+    if hasattr(case, "control_trace"):
+        output.write(json_bytes(case.control_trace).decode("utf-8"))
     if stamp != sha256_file(source):
         raise ValueError("coordinator check changed during execution")
     return json_bytes({"name": name, "source_sha256": stamp, "executed": result.testsRun,
