@@ -1,9 +1,9 @@
 # Storage fixtures
 
-Use these bytes for the mounted storage cases. Stage the files before dispatch.
-If you create the configured output directory before the run, give the coordinator login ownership and set mode `0700`. Put its fixture cache in the `fixtures/` subdirectory.
-Supply a verified offline copy or obtain the exact files from the listed sources.
-Reject a changed download. Never set the expected digest from a test output.
+The test package includes the three PDFs in [the payload directory](../../tools/lurker-lab/src/lurker_lab/suites/payloads/).
+The coordinator reads them locally and creates `page.txt` before dispatch. The URLs below identify the original sources only.
+Do not download the PDFs or put them in a cache. Check each file against its fixed length and SHA-256 digest.
+Never set an expected digest from test output. The [reader seed images](#reader-fixtures) have separate requirements.
 Use [the mounted payload contract](MOUNTED_PAYLOAD.md) for the fixed input lock and native mount guard.
 
 | File | Bytes | SHA-256 before use | Source |
@@ -13,7 +13,7 @@ Use [the mounted payload contract](MOUNTED_PAYLOAD.md) for the fixed input lock 
 | transformer.pdf | 2215244 | `bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697` | https://arxiv.org/pdf/1706.03762 |
 | page.txt | 1674 | `3dd28fcbabe78fd1a6e5e0a2d5a71761328ad9680cd07eaddfce4167b07db861` | Text below |
 
-Repeat this five-line block six times. Use UTF-8 and one LF after each line.
+The following block is literal test data. Repeat the five lines six times. Use UTF-8 and one LF after each line.
 
 ```text
 Lurker native filesystem qualification round.
@@ -32,6 +32,9 @@ Select `--third-paper transformer.pdf`. After append, require these two digests 
 | second.txt | 54 | `762925d808ef8158e2ed9a3a059558dc9aa51a43bd03bc813301de17ff4bbb6f` |
 
 ## Reader fixtures
+
+If you create the output directory before the run, give the coordinator login ownership and set mode `0700`.
+Use the `fixtures/` subdirectory for the sealed reader bundle.
 
 Supply versioned raw seed images with the suite fixture bundle.
 Use one APFS seed for FreeBSD and OpenBSD, one XFS seed for OpenBSD and one compatible ext4 seed for OpenBSD.

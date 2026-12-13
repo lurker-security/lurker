@@ -9,19 +9,19 @@ An input check or a mount observation does not complete a storage case.
 Use `payload_spec.py` for the four input identities and five final identities.
 Generate `page.txt` from the fixed UTF-8 block and six repetitions in FIXTURES.md.
 Require its fixed length and digest before use. Use the fixed append bytes and `second.txt` bytes.
-Do not derive an expected digest from a download or a mounted output.
+Do not derive an expected digest from the input files or the mounted output.
 
-Use `qualification_fixtures()` before dispatch to obtain the three PDFs independently.
-Accept a verified offline cache entry with the same pinned digest.
+Use `qualification_fixtures()` before dispatch to read and verify each PDF in the test package.
+Do not use a network request or a cache as a fallback.
 A changed or unavailable PDF keeps its original expectation and the `pinned-input-unavailable` state.
 Do not block unrelated cases or replace the pin with the bytes received.
 The generated page is always required. A generator mismatch invalidates the fixture preparation.
 
 Use a schema-1 qualification fixture lock with exactly these four input records.
-Use the existing `url` field for the fixed HTTPS origins.
+Keep each HTTPS source in the `url` field for identification only.
 For the generated page only, use `builtin:storage-page-v1` as that field's generation identifier.
 This identifier does not authorize a network request. Do not accept it for a pilot or another file.
-Store available bytes at `fixtures/SHA256`. Reject missing, additional, or changed fixture metadata and archive entries.
+Store available bytes at `fixtures/SHA256` in the round archive. Reject missing, additional, or changed fixture metadata and archive entries.
 Verify the complete input set again before a mounted write.
 
 ## Held mount identity
