@@ -187,7 +187,7 @@ def worker(phase, binary, backend, source, target):
     return {'committed_sha256': hashlib.sha256(content).hexdigest(), 'sqlite_integrity': 'ok'}
 
 
-def campaign(binary, backend, commit, account):
+def campaign(binary, backend, commit, account, *, json_output=False):
     package = load_sibling('test-linux-package')
     manifest = package.verified_package(Path(binary).parent.parent, commit)
     require(backend in manifest['selected_backends'], 'Installed package does not contain the requested backend')
@@ -196,7 +196,8 @@ def campaign(binary, backend, commit, account):
     require(available >= BYTES, f'/var/tmp needs {BYTES} available bytes. It has {available}.')
     root = Path(tempfile.mkdtemp(prefix='lurker-folder-io-error-', dir='/var/tmp'))
     root.chmod(0o711)
-    print(str(root), flush=True)
+    if not json_output:
+        print(str(root), flush=True)
     backing = Backing(root)
     data, target, home = backing.mount / 'data', root / 'vault-open', root / 'home'
     source = data / 'vault'
@@ -249,6 +250,8 @@ def campaign(binary, backend, commit, account):
     with (root / 'result.json').open('x') as report:
         json.dump(result, report, indent=2)
         report.write('\n')
+    if json_output:
+        print(json.dumps(dict(result, fixture=str(root))), flush=True)
     return 0 if result['status'] == 'passed' else 1
 
 
@@ -258,6 +261,7 @@ def main():
         return 0
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--disposable', action='store_true', required=True)
+    parser.add_argument('--json-output', action='store_true', help='Print the result with its fixture path')
     parser.add_argument('--login', required=True)
     parser.add_argument('--binary', type=Path, required=True)
     parser.add_argument('--commit', required=True)
@@ -273,7 +277,7 @@ def main():
         require(args.binary == binary and all(path.stat().st_uid == 0 and not path.stat().st_mode & 0o022
                                               for path in (binary, *binary.parents)), 'Installed CLI is outside its protected path')
         os.umask(0o077)
-        return campaign(str(binary), args.backend, args.commit, account)
+        return campaign(str(binary), args.backend, args.commit, account, json_output=args.json_output)
     except (OSError, KeyError, ValueError) as error:
         parser.error(str(error))
 

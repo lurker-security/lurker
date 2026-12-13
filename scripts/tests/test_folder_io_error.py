@@ -42,3 +42,25 @@ class FolderIOErrorTests(unittest.TestCase):
                     self.backing.mounted()
         with patch.object(Path, 'read_text', return_value=row):
             self.assertEqual(self.backing.mounted()[0], '20')
+
+    def test_worker_receives_retained_failure_without_reading_root_files(self):
+        import io
+        import json
+        import tempfile
+        from contextlib import redirect_stdout
+
+        with tempfile.TemporaryDirectory() as directory:
+            package = Mock()
+            package.verified_package.return_value = {'selected_backends': ['cryfs']}
+            package.digest.return_value = 'b' * 64
+            output = io.StringIO()
+            with patch.object(FAULT, 'load_sibling', return_value=package), \
+                    patch.object(FAULT.tempfile, 'mkdtemp', return_value=directory), \
+                    patch.object(FAULT.Backing, 'prepare', side_effect=ValueError('failed preparation')), \
+                    redirect_stdout(output):
+                code = FAULT.campaign('/example/bin/lurker', 'cryfs', 'a' * 40, Mock(), json_output=True)
+            self.assertEqual(code, 1)
+            result = json.loads(output.getvalue())
+            self.assertEqual(result.pop('fixture'), directory)
+            self.assertEqual(result, json.loads((Path(directory) / 'result.json').read_text()))
+            self.assertEqual((result['cleanup'], result['problem']), ('retained', 'failed preparation'))
