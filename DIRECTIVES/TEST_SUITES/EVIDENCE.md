@@ -24,12 +24,12 @@ Use JSON strings unless a field has an explicit type. `id` in a plan row names i
 | `snapshot.json` | `schema`, `round`, `revision` (positive integer), `plan_sha256`, `cutoff`, `inputs` [Input]. Include one Input per planned host. |
 | Input | `host`, `manifest_sha256`?, `transfer`, `reason`. Use transfer values `verified`, `missing` or `invalid`. |
 
-Use schema 1 for the other records in this table. `plan_sha256` is the digest of the exact published bytes of `round.json`.
+These are the original record layouts. Use schema 1 for unchanged records other than `round.json`. `plan_sha256` is the digest of the exact published bytes of `round.json`.
 Use suite values `build`, `smoke`, `file`, `storage`, `regression` and `platform`.
 Use cleanup values `clean`, `retained`, `unknown` or `not-needed`.
 Record the artifact digest for the case. For a saved-candidate product case, use the package digest. Record the exact installed executable digests in the installed file evidence. Use null only before a relevant artifact exists.
 Use ordered step IDs from the plan. A successful receipt requires every assertion, in order.
-For a missing prerequisite or failed dependency, use a blocked receipt with the measured reason and dependency key or probe evidence.
+If the worker detects a missing prerequisite or failed dependency, write a BLOCKED receipt with the measured reason and dependency key or probe evidence.
 A failed action keeps its measured steps, even if later steps cannot start.
 
 ### Evidence for a saved candidate
@@ -53,19 +53,28 @@ Keep secret SSH credentials outside the archive. A public report can identify a 
 Store `snapshot.json` beside each revision's HTML files. Resolve every host input by its recorded manifest digest.
 
 Write `results.json` next to both HTML views on each host and on the coordinator.
-Use the following fixed fields. The two views use the same data.
+Use the following fields for the [six case statuses](REPORT.md#classify-each-planned-key). The two views use the same data.
+Version the changed results, receipt and snapshot records separately from the round plan. Retain the original readers for offline replay.
+Keep transfer states such as `missing` and `invalid` internal. They do not determine a case status on their own.
+
+For a decision without a worker receipt, save the coordinator observation with the snapshot.
+Bind it to the round, host, plan digest and affected keys. Include the reason code, diagnostic, observation time and relevant probe.
+For connection failures, also record the attempt count, last successful contact if known and deadline.
+Verify the observation against the frozen plan before use. Replay it without a new probe.
 
 | Field | Type and meaning |
 | --- | --- |
-| `schema`, `round`, `scope`, `revision` | Version 1, round ID, host ID or `round`, and positive integer revision |
+| `schema`, `round`, `scope`, `revision` | Version 2, round ID, host ID or `round`, and positive integer revision |
 | `plan_sha256`, `cutoff`, `verdict` | Plan digest, evidence time and verdict from REPORT.md |
-| `counts` | Object with integer fields `planned`, `PASS`, `FAIL`, `BLOCKED`, `MISSING` and `INVALID` |
+| `counts` | Object with integer fields `planned`, `NOT RUN`, `RUNNING`, `PASS`, `FAIL`, `BLOCKED` and `ERROR` |
 | `hosts` | Ordered array of host ID, verdict and counts objects. Use fields `host`, `verdict` and `counts`. |
 | `cases` | Ordered array with one object per planned key. Use `key`, `status`, `reason`, `receipt_sha256`? and `first_step`?. |
 
 Compute aggregates from verified evidence. The host's rendered totals cannot override a receipt.
 For a missing receipt, use null for its digest. For a blocked dependency without an executed step, use null for its first step.
-Verify that the sum of the five status counts equals the planned count in each scope.
+Verify that the six status counts sum to the planned count in each scope.
+At final publication require zero NOT RUN and zero RUNNING for selected cases.
+Require a reason and supporting evidence for every FAIL, BLOCKED and ERROR.
 
 ## Validate the observations
 
@@ -91,8 +100,8 @@ For V03, compare the reader's inner access flags. The encrypted outer provider c
 For an unavailable native observation, record the failed probe. Never fill a field from an earlier round.
 
 Verify the bundle manifest before validating individual receipts.
-An invalid bundle marks every key for that input INVALID.
-A receipt error in an otherwise verified bundle marks its case INVALID.
+Reject an invalid bundle. Record ERROR with `RESULT_INTEGRITY_ERROR` for each affected key without an earlier verified outcome.
+A receipt error in an otherwise verified bundle affects only that case.
 A changed terminal identity or an unplanned key invalidates the affected host input.
 
 ## Publication and collection
@@ -110,7 +119,7 @@ Use an authenticated SSH transfer. Keep files private to the assigned accounts.
 A repeated identical bundle is one input. A later host manifest can add receipts. It cannot replace terminal case facts.
 Allow a later snapshot to replace a missing transfer with newly verified evidence.
 Quarantine a changed terminal receipt or an unexpected case key. Preserve earlier snapshots.
-On a first unusable bundle, mark its input invalid. Never import partial files as verified case results.
+Retry an interrupted copy of the same bundle. Quarantine a complete bundle that fails verification. Never import partial files as verified case results.
 
 Record safe argv tokens, stdout, stderr, exit status, signal, deadline and native identifiers for each executed operation.
 Replace sensitive input tokens with a fixed redaction marker before persistence. Disable terminal input echo during secret capture.

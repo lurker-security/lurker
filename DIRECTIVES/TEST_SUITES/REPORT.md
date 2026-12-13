@@ -9,15 +9,15 @@ Use the immutable snapshot cutoff as the report time. Repeated rendering from id
 Use [full-report.html.j2](full-report.html.j2) for the complete catalog. The installed tool includes the template and [report labels](report-labels.json). Use the same template before the first test, during collection, and after the last result. See the [console commands](ROUND.md#read-the-all-host-report).
 
 1. Start with all eleven host profiles. Expand the registered cases from the suite catalog. Show each exact case key once. Keep the same host order and sort the keys within each host.
-2. Show totals for all registered cases, each host and each suite. Count PASS and FAIL as executed. Keep BLOCKED, MISSING and INVALID separate. Use the definitions below.
-3. For a case with no published result, show UNPUBLISHED if a supplied plan selected it. Otherwise show NOT RUN. An empty report has no test verdict.
+2. Show all six [case statuses](#classify-each-planned-key) for the catalog, each host and each suite. Count PASS and FAIL as executed.
+3. Show NOT RUN for an untested catalog key. A plan alone proves neither launch nor completion. An empty report has no test verdict.
 4. Show planned, optional and pilot-only keys separately. Keep keys from older catalogs in the history section for cases outside the catalog. Exclude these four groups from registered totals.
 5. For each key, use the latest numeric revision of the most recently started run that published a result. Compare the frozen creation times in UTC. For equal times, use the greater round ID in text order. A later plan without a snapshot cannot replace a published result.
 6. Retain every revision and earlier failure. Show the product and suite commits, the run type, the cutoff and the verdict for each published run. Review the recipe and package digests before comparing attempts. Results from different products or pilots cannot establish a release verdict.
 
-Read the plan and the presentation from the frozen input lock. Check the round and host results against the snapshot. Check the cited manifests and the receipts for PASS, FAIL and BLOCKED. Use `lurker-test report` to replay a single snapshot with the complete evidence checks and its original template.
+Read the plan and the presentation from the frozen input lock. Check the round and host results against the snapshot. Verify the cited host receipts and coordinator records for each decision. Use `lurker-test report` to replay a single snapshot with the complete evidence checks and its original template.
 
-For BLOCKED, show the capability and any missing check IDs from the verified probe. Use the general reason when the archive does not contain a probe.
+For BLOCKED, show the capability and any missing check IDs from the verified probe. For a blocked dependency, show the required case key. For an older archive without a probe, show its recorded reason.
 
 Use one copy of each identical input. Reject conflicting copies, unknown round IDs and missing source directories. If rendering fails, keep the previous page. For a fixed suite version and the same input records, the output bytes must be identical. Do not use the current time, directory names of the site, file times, host discovery, network services or generated prose to make the page.
 
@@ -33,36 +33,52 @@ Keep each observation under `OUTPUT_ROOT/supplemental/CHECK/HOST/RUN.json`. Use 
 }
 ```
 
-Use PASS, FAIL, BLOCKED, MISSING, INVALID, PARTIAL, SKIPPED, ERROR or NOT RUN. The reader also accepts passed and failed. The optional `cases` or `steps` list can contain observations with `name` and `status`. Keep secrets and raw logs out of display fields. The report shows the source name and SHA-256 digest. Each status applies only to that observation. No record gives NO RESULT. These records cannot supply or replace a native case result.
+Use the same six statuses for new observations. For each unsuccessful outcome, include the reason.
+Keep original labels on historical observations. Keep the optional `cases` or `steps` list, source name and SHA-256 digest.
+Exclude secrets and raw logs from display fields. A separate observation cannot supply or replace a native case result.
 
 ## Classify each planned key
 
-Use only one terminal status per planned key. Apply these rules in order.
+This is the approved contract for the next report version. The current runner still uses the earlier format.
+Use exactly one status per key at each snapshot. Only NOT RUN and RUNNING are temporary for a selected key.
 
-| Input | Status | Reason code |
+| Status | Meaning | Required evidence |
 | --- | --- | --- |
-| Invalid transfer or invalid receipt identity, schema, hash or assertion set | INVALID | integrity |
-| No verified host input or no terminal receipt at cutoff | MISSING | no-host or no-receipt |
-| A required prerequisite, device assignment, display or preceding case prevented execution | BLOCKED | setup, device, display or dependency |
-| A product or build assertion failed | FAIL | assertion |
-| An operation that started exceeded its deadline | FAIL | timeout |
-| The test script stopped with an execution error | FAIL | script-error |
-| Required cleanup failed or its ownership is uncertain after execution | FAIL | cleanup |
-| All mandatory assertions and cleanup conditions match | PASS | ok |
+| NOT RUN | The case has not started. | Catalog or plan with no recorded start. |
+| RUNNING | The worker started the case. | Recorded case start without a terminal result. |
+| PASS | All required assertions and cleanup checks passed. | Verified complete receipt. |
+| FAIL | A product or build assertion failed. | First failed assertion, expected value and actual observation. |
+| BLOCKED | A known prerequisite, device, display or dependency prevented execution. | Failed check or dependency, with the specific reason. |
+| ERROR | The automation could not execute the test or establish its outcome. | Script, worker, transfer or verification error with the specific reason. |
 
-The host writes PASS, FAIL or BLOCKED. The collector can also assign INVALID or MISSING.
-Use PASS or FAIL for executed step assertions. A negative test passes only when the expected rejection and its preservation checks succeed.
-An expected recovery case can retain its declared failed-session evidence and still pass.
-An undeclared retained live resource fails cleanup. If a timeout caused retention, keep timeout as the primary reason.
-A valid short FAIL receipt can end at its first failed step. A valid BLOCKED receipt can have zero steps.
-For a script error, keep the observations already made and identify the code location and next assertion. Record any unresolved cleanup. If a script error occurs during cleanup after an assertion fails, keep that assertion as the primary failure.
-A PASS with missing assertions is INVALID. An empty plan is invalid before launch. A displayed empty scope is INCOMPLETE. Record unexpected skips and zero discovered tests as failed build assertions.
+### Recovery and final results
 
-A host with any FAIL is FAIL. Otherwise a host with INVALID, MISSING, BLOCKED or unresolved host cleanup is INCOMPLETE.
+- Track connectivity separately. Show the last observed progress and its time during [automatic SSH recovery](IMPLEMENTATION_PLAN.md#adaptive-ssh-polling).
+  A lost reply does not prove that a case started, stopped or failed. Retry an interrupted transfer before classifying it.
+- Preserve verified outcomes. If preflight identified a missing prerequisite before worker launch, keep BLOCKED and the measured reason for affected keys even without a host receipt.
+- For a completed worker with no required receipt, use ERROR with `RESULT_ABSENT`. For an invalid receipt, use ERROR with `RESULT_INTEGRITY_ERROR`.
+  Reject a PASS with missing assertions. Reject an unverified bundle as a whole. Limit a bad receipt in a verified bundle to that key.
+- At the collection deadline, give every unresolved selected key an ERROR with the recorded cause, such as `SSH_UNREACHABLE` or `COLLECTION_TIMEOUT`.
+  Show the last successful contact if known, number of attempts and deadline. State that the product outcome is unknown.
+  Keep unselected catalog keys outside round totals. Publish late verified results in a new revision. Preserve the earlier revision.
+- Require a reason code and a clear explanation for every FAIL, BLOCKED and ERROR. Link available evidence.
+  A worker crash or script exception is ERROR. A verified violation of a product time limit is FAIL. A monitor timeout alone is ERROR.
+- Preserve the measured prefix of an interrupted test. A BLOCKED case can have zero steps.
+  A negative case passes only if the expected rejection and preservation checks succeed. Allow only resources that the recovery case explicitly retains.
+  A verified product cleanup failure is FAIL. A script cleanup failure or uncertain cleanup is ERROR. Record secondary errors without replacing an established FAIL.
+- Reject an empty plan before launch. An empty presentation scope is INCOMPLETE. Keep unexpected skips and zero discovered tests as failed build assertions.
+
+### Verdict and compatibility
+
+A host with any FAIL is FAIL. Otherwise a host with any ERROR, BLOCKED, unfinished key or unresolved cleanup is INCOMPLETE.
 A host passes only when all its planned cases pass and its final inventory meets its declared cleanup contract.
 Apply the same priority to the eleven host verdicts. Preserve incomplete counts on a failed round.
 Use exit 0 for PASS, 1 for FAIL and 2 for INCOMPLETE. Use 64 for invalid invocation or an invalid site file.
 An offline report command returns the verdict of its selected snapshot.
+
+Replay archived reports with their original schema and template. In a new consolidated view, map legacy MISSING and INVALID to ERROR.
+Show the original label, source and reason. Do not infer a cause that the archive does not record. Preserve every recorded FAIL.
+Keep publication and transfer metadata separate from the six case statuses.
 
 ## Summary view
 
@@ -71,14 +87,13 @@ Show each host, OS release, architecture, build/package state, native package di
 For a run that uses a saved candidate, identify the producing run and package digest for each host. State whether this run verified the installed copy or installed the saved package. Count only the current plan's cases. A passing product-only report establishes the result of that selection. Build qualification requires its own B01–B06 results.
 For a retry, keep the earlier report and publish the new attempt under its own round ID. Show whether the compared attempts used the same package digest.
 For an absent host, show its ID, expected OS and planned count. Use an em dash for unavailable observations.
-Show planned, PASS, FAIL, BLOCKED, MISSING and INVALID totals. Count case keys once.
-Show all five outcome counts on each host row. Use a labeled bar for executed cases.
+Show the planned total and all six status counts on each host row. Count each key once. Use a labeled bar for executed cases.
 The numerator is PASS plus FAIL. The denominator is all planned keys. Label the bar “Cases executed”.
 Show both counts as text. For a zero denominator show “No cases” and omit the bar.
 Show at most the first 20 exceptions across the selected scope. Include the case key, status, reason and first failed assertion or dependency.
 Give the omitted count and a link to the detailed report. Keep every exception in that view.
-Use fixed text from the reason table for a missing input.
-Sort exceptions by FAIL, INVALID, BLOCKED, MISSING, then by host and case key.
+Use fixed text for each reason code. Include the recorded diagnostic.
+Sort exceptions by FAIL, ERROR, BLOCKED, then by host and case key. Show progress separately.
 Include the ten-filesystem scope table with the source and role available in the detail view.
 Display approved exclusions and known limits separately. Exclude them from execution counts.
 
@@ -113,10 +128,10 @@ Build the view data with these rules.
 
 | Input | Mapping |
 | --- | --- |
-| `totals` | Ordered label/count pairs. Use Planned, PASS, FAIL, BLOCKED, MISSING and INVALID. |
+| `totals` | Ordered label/count pairs. Use Planned, NOT RUN, RUNNING, PASS, FAIL, BLOCKED and ERROR. |
 | `hosts` | One row per selected host. Set ID, platform, verdict, executed, planned, build, digest, outcomes, cleanup, elapsed and manifest link. Format durations as integer milliseconds with the unit. |
 | `cases` | Sort by host and case key. Use the key, status, reason, artifact, first observation, times, duration, cleanup and evidence links. Set the anchor to `case-` plus SHA-256 of the UTF-8 key. |
-| `exceptions`, `omitted` | Take the first 20 sorted nonpass rows. Subtract the displayed count from the total nonpass count. |
+| `exceptions`, `omitted` | Take the first 20 sorted exceptions. Subtract the displayed count from the total exception count. |
 | `steps` on each case | Show argv as a JSON array. Show expected and observed as compact JSON with sorted object keys. Include exit, duration, excerpt, log byte count and full log link. |
 | `filesystems`, `matrix` | Use ext4, btrfs, xfs, apfs, ufs1, ufs2, hammer2, ntfs, exfat, zfs in this order. Each host row has ten scope cells. |
 | `limits`, `comparison` | Use fixed profile limits and sorted baseline transition counts. Use the specified no-baseline text when applicable. |
