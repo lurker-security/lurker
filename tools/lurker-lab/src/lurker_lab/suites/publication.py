@@ -7,7 +7,7 @@ import shutil
 import tempfile
 
 from lurker_lab.common.records import atomic_bytes, json_bytes
-from .baseline import compare_baseline
+from .baseline import compare_baseline, comparison_profiles
 from lurker_lab.common.source import private_directory
 from .bundles import load_json, regular_bytes, tree_files, verify_bundle
 from .classification import classify_host, unavailable
@@ -42,7 +42,7 @@ def snapshot_files(root, frozen, snapshot):
     contents = {"snapshot.json": json_bytes(snapshot)}
     results = {}
     previous = load_json(frozen["files"]["baseline.json"]) if "baseline.json" in frozen["files"] else None
-    profiles = load_json(frozen["files"]["profiles.json"]) if previous is not None else None
+    profiles = comparison_profiles(frozen) if previous is not None else None
     for scope in ["round", *frozen["plan"]["hosts"]]:
         prefix = "" if scope == "round" else "hosts/" + scope + "/"
         result, context = report_data(frozen["plan"], frozen["plan_sha256"], snapshot, evidence, bundles,

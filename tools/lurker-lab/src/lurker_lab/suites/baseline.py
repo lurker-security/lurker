@@ -8,6 +8,16 @@ from .bundles import load_json
 from .schema import STATUSES, case_key, digest, fields, integer, schema
 
 
+def comparison_profiles(frozen):
+    if frozen["plan"]["schema"] != 3:
+        return load_json(frozen["files"]["profiles.json"])
+    # Compare like targets across releases. The filename, SSH alias and product
+    # revision can change without changing a case's runtime target.
+    packages = load_json(frozen["files"]["packages.json"])
+    return {"hosts": {host: {name: record.get(name) for name in ("os", "arch", "distribution")}
+                      for host, record in packages.items()}}
+
+
 def case_identities(plan, profiles):
     host_digests = {host: hashlib.sha256(json_bytes(profiles["hosts"][host])).hexdigest()
                     for host in plan["hosts"]}
@@ -46,7 +56,7 @@ def freeze_baseline(path):
     root = path.parents[2]
     previous = replay_snapshot(root, revision)
     frozen = verify_archive(root)
-    profiles = load_json(frozen["files"]["profiles.json"])
+    profiles = comparison_profiles(frozen)
     identities = case_identities(frozen["plan"], profiles)
     return baseline_record({
         "schema": 1, "revision": revision, "plan_sha256": frozen["plan_sha256"],

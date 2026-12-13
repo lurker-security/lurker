@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import read_json
+from lurker_lab.suites.baseline import freeze_baseline
 from lurker_lab.suites.cli import main
 from lurker_lab.suites.publication import replay_snapshot
 from test_planner import tool_identity
@@ -33,6 +34,8 @@ class PackageCommandTests(unittest.TestCase):
             result = read_json(archive / "reports/1/results.json")
             self.assertEqual(result, replay_snapshot(archive, 1))
             self.assertEqual(len(result["cases"]), 1905)
+            baseline = freeze_baseline(archive / "reports/1/snapshot.json")
+            self.assertEqual(set(baseline["cases"]), {row["key"] for row in result["cases"]})
             self.assertEqual(len(result["hosts"]), 11)
             self.assertEqual(result["counts"]["PASS"], 0)
             self.assertTrue((root / "results/full-report/index.html").is_file())
