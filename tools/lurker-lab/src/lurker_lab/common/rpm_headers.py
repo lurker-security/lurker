@@ -4,9 +4,9 @@ from pathlib import PurePosixPath
 import re
 import stat
 
-from .bundles import load_json
+from .records import load_json
 from .linux_payload import validate_files
-from .schema import evidence_path
+from .validation import evidence_path
 
 
 IDENTITY = ('NAME', 'VERSION', 'RELEASE', 'ARCH', 'EPOCHNUM', 'OS', 'LICENSE', 'PAYLOADFORMAT', 'FILEDIGESTALGO')

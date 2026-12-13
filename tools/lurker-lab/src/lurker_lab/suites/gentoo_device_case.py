@@ -12,7 +12,7 @@ from lurker_lab.environment.linux_kernel import ufs_boot_configuration
 from .bundles import load_json
 from .capacity import allocation_capacity
 from .gentoo_device_recipe import gentoo_device_recipe
-from .gentoo_package import inspect_gentoo
+from lurker_lab.common.gentoo_package import inspect_gentoo
 from .gentoo_ufs_module import gentoo_ufs_write_support
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged

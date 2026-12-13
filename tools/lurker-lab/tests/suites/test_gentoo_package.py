@@ -7,9 +7,9 @@ import tarfile
 import tempfile
 import unittest
 
-from lurker_lab.suites.gentoo_metadata import repository_files
+from lurker_lab.common.gentoo_metadata import repository_files
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.gentoo_package import archive_inventory, inspect_gentoo
+from lurker_lab.common.gentoo_package import archive_inventory, inspect_gentoo
 import test_arch_package as payload_fixtures
 from test_gentoo_metadata import COMMIT
 

@@ -2,8 +2,8 @@
 
 import re
 
-from .gentoo_metadata import DEPENDENCIES, repository_files
-from .linux_payload import validate_files
+from lurker_lab.common.gentoo_metadata import DEPENDENCIES, repository_files
+from lurker_lab.common.linux_payload import validate_files
 from .schema import evidence_path
 
 

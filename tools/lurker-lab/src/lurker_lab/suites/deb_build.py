@@ -66,7 +66,7 @@ def build_deb(case, inputs, identity, state, assets):
     atomic_json(request, {"package": str(package), "sha256": package_sha, "files": files, "version": version,
                           "architecture": architecture, "scratch": str(case.work / "package-audit"),
                           "glibc_floor": glibc_floor(staged["observation"]["manifest"])})
-    code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.deb_package import main;raise SystemExit(main())"
+    code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.common.deb_package import main;raise SystemExit(main())"
     verifier = [inputs.tools["python"], "-c", code, str(inputs.tools_archive), "--request", str(request), "--output", str(output)]
 
     def observe(result):

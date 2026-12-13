@@ -9,7 +9,7 @@ import tarfile
 
 from lurker_lab.common.records import sha256_file
 from .gentoo_cache import check_distdir, portage_account
-from .gentoo_metadata import repository_files
+from lurker_lab.common.gentoo_metadata import repository_files
 from .linux_guard import administrator_python, root_path
 from lurker_lab.common.pkg_inputs import administrator_file
 

@@ -12,9 +12,9 @@ import zlib
 
 from .bundles import load_json
 from lurker_lab.common.elf_libraries import elf_library_names
-from .gentoo_metadata import REPOSITORY, inspect_metadata
-from .gentoo_package import DistfileReader, REPOSITORY_DIRECTORIES, member_identity
-from .linux_payload import validate_files
+from lurker_lab.common.gentoo_metadata import REPOSITORY, inspect_metadata
+from lurker_lab.common.gentoo_package import DistfileReader, REPOSITORY_DIRECTORIES, member_identity
+from lurker_lab.common.linux_payload import validate_files
 from .schema import digest, fields, schema, sequence, text
 from lurker_lab.common.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, resolve_bundled_dependency
 

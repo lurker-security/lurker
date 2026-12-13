@@ -3,7 +3,7 @@ import json
 import stat
 import unittest
 
-from lurker_lab.suites.rpm_headers import DEPENDENCIES, HOOKS, IDENTITY, dependency_inventory, header_inventory
+from lurker_lab.common.rpm_headers import DEPENDENCIES, HOOKS, IDENTITY, dependency_inventory, header_inventory
 
 
 def files():

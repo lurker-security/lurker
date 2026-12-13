@@ -8,7 +8,7 @@ from subprocess import SubprocessError
 from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
 from lurker_lab.common.ssh import NATIVE_IDENTITIES
 from .arch_install import verify_arch_registration
-from .arch_metadata import DEPENDENCIES as ARCH_DEPENDENCIES
+from lurker_lab.common.arch_metadata import DEPENDENCIES as ARCH_DEPENDENCIES
 from .arch_program import PACMAN
 from .candidates import candidate_input_path
 from .cases import Case, CaseBlocked, CaseFailed

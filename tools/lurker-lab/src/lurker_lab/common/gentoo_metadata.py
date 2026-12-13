@@ -3,7 +3,7 @@
 import hashlib
 import re
 
-from .schema import digest
+from .validation import digest
 
 
 REPOSITORY = {'repository/profiles/repo_name': b'lurker-local\n',

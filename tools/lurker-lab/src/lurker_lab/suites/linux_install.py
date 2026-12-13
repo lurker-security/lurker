@@ -7,7 +7,7 @@ from pathlib import Path
 from lurker_lab.common.records import json_bytes, sha256_file
 from .cases import CaseFailed
 from .linux_guard import administrator_python
-from .linux_payload import PUBLIC
+from lurker_lab.common.linux_payload import PUBLIC
 from .package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
 from .rpm_build import build_rpm
 from .arch_build import build_arch

@@ -2,11 +2,11 @@
 
 import inspect
 
-from .cpio import inspect_newc
+from lurker_lab.common.cpio import inspect_newc
 from .linux_program import BASE_SOURCE
-from .rpm_headers import (DEPENDENCIES, FILE_TAGS, HEADER_QUERY, HOOKS, IDENTITY, REQUIRES_QUERY, RPMLIB,
+from lurker_lab.common.rpm_headers import (DEPENDENCIES, FILE_TAGS, HEADER_QUERY, HOOKS, IDENTITY, REQUIRES_QUERY, RPMLIB,
                           dependency_inventory, header_inventory, scalar)
-from .rpm_package import RPM, RPM2CPIO, RPM_MACROS, RPM_RC, inspect_rpm
+from lurker_lab.common.rpm_package import RPM, RPM2CPIO, RPM_MACROS, RPM_RC, inspect_rpm
 
 
 RPM_DB = '/usr/lib/sysimage/rpm'

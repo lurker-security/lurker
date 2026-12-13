@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.gentoo_database import EMPTY_FIELDS, contents_records, inspect_database
-from lurker_lab.suites.gentoo_metadata import DEPENDENCIES, repository_files
+from lurker_lab.common.gentoo_metadata import DEPENDENCIES, repository_files
 from lurker_lab.suites.gentoo_state import installation_evidence
 import test_arch_package as payload_fixtures
 from test_gentoo_metadata import COMMIT

@@ -2,7 +2,7 @@
 
 import re
 
-from .linux_payload import validate_files
+from lurker_lab.common.linux_payload import validate_files
 
 
 def retained_gentoo_package(bundle, installation_receipt, inventory, product_tree):

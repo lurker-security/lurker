@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from lurker_lab.suites.deb_package import DEPENDENCIES, PackageProbeTimeout, inspect_deb, main
+from lurker_lab.common.deb_package import DEPENDENCIES, PackageProbeTimeout, inspect_deb, main
 
 
 @unittest.skipUnless(Path("/usr/bin/dpkg-deb").is_file(), "native Debian package tooling is required")
@@ -104,7 +104,7 @@ class InspectionCommandTests(unittest.TestCase):
             atomic_json(request, dict(package="candidate.deb", sha256="a" * 64, files={}, version="0.1.0",
                                       architecture="amd64", scratch=str(root / "scratch"), glibc_floor="2.17"))
             activity = {"pid": 12345, "signature": "fixed native start", "retained": True, "argv": ["/usr/bin/dpkg-deb"]}
-            with patch("lurker_lab.suites.deb_package.inspect_deb", side_effect=PackageProbeTimeout(activity)):
+            with patch("lurker_lab.common.deb_package.inspect_deb", side_effect=PackageProbeTimeout(activity)):
                 self.assertEqual(main(["--request", str(request), "--output", str(root / "output.json")]), 124)
             self.assertEqual(read_json(root / "output.json"),
                              {"schema": 1, "valid": False, "timed_out": True, "retained": activity})

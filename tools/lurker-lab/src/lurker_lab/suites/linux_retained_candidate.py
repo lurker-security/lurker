@@ -2,7 +2,7 @@
 
 import re
 
-from .linux_payload import validate_files
+from lurker_lab.common.linux_payload import validate_files
 
 
 SUFFIXES = {"debian": ".deb", "ubuntu": ".deb", "archlinux": ".pkg.tar.zst", "fedora": ".rpm", "opensuse": ".rpm"}

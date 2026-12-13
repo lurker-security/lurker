@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 
 from lurker_lab.suites.gentoo_retained_candidate import retained_gentoo_package
-from lurker_lab.suites.linux_payload import PUBLIC
+from lurker_lab.common.linux_payload import PUBLIC
 
 
 class RetainedGentooPackageTests(unittest.TestCase):

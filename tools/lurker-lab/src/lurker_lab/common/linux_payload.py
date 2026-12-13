@@ -1,6 +1,6 @@
 """Validate the fixed Linux installed payload before native package inspection."""
 
-from .schema import digest, evidence_path, fields
+from .validation import digest, evidence_path, fields
 
 
 PUBLIC = {"usr/bin/lurker", "usr/bin/lurker-desktop", "usr/share/applications/io.lurker.desktop.desktop", "usr/share/pixmaps/lurker.png"}

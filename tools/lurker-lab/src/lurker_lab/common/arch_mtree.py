@@ -4,7 +4,7 @@ import gzip
 import io
 import re
 
-from .schema import evidence_path
+from .validation import evidence_path
 
 
 def mtree_word(value):

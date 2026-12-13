@@ -6,7 +6,7 @@ import re
 import stat
 import tarfile
 
-from .schema import evidence_path
+from .validation import evidence_path
 from lurker_lab.common.unix_stage import resolve_link
 
 

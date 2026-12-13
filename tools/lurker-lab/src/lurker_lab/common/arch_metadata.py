@@ -2,7 +2,7 @@
 
 import re
 
-from .schema import digest
+from .validation import digest
 
 
 DEPENDENCIES = {'cryptsetup', 'btrfs-progs', 'util-linux', 'fuse2', 'fuse3', 'gcc-libs', 'fontconfig', 'ttf-dejavu',

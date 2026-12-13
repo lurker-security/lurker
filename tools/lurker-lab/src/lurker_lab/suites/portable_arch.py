@@ -7,10 +7,10 @@ import stat
 import tarfile
 import zlib
 
-from .arch_metadata import PKG_FIELDS, inspect_metadata, parse_metadata
-from .arch_package import ZSTD, archive_inventory
+from lurker_lab.common.arch_metadata import PKG_FIELDS, inspect_metadata, parse_metadata
+from lurker_lab.common.arch_package import ZSTD, archive_inventory
 from .bundles import load_json
-from .linux_payload import validate_files
+from lurker_lab.common.linux_payload import validate_files
 from lurker_lab.common.native_probe import native_query
 from lurker_lab.common.pkg_inputs import administrator_file
 from .portable_arch_runtime import BACKENDS, CRYPTO, inspect_runtime
