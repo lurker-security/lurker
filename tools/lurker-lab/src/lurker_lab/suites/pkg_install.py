@@ -6,7 +6,6 @@ from pathlib import Path
 from lurker_lab.common.records import json_bytes
 from .cases import CaseFailed
 from .package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
-from lurker_lab.build.pkg_build import build_pkg
 from .pkg_mutation import ROOT_MUTATE
 from .pkg_program import administrator_python
 from .pkg_transaction import ROOT_PREPARE
@@ -63,7 +62,11 @@ def install_pkg(case, inputs, identity, state, transaction_id, lock, *, saved=Fa
     except (OSError, ValueError) as error:
         case.block("setup", {"capability": "native-administrator-python", "error": str(error)})
     initial_installation(case, inputs)
-    candidate = state["candidate"] if saved else build_pkg(case, inputs, identity, state)
+    if saved:
+        candidate = state["candidate"]
+    else:
+        from lurker_lab.build.pkg_build import build_pkg
+        candidate = build_pkg(case, inputs, identity, state)
     packet = {name: candidate[name] for name in ("sha256", "bytes", "files", "version", "abi", "altabi", "system", "osreldate", "dependencies")}
     packet["package"] = str(candidate["path"])
     request = {"schema": 1, "action": "prepare", "transaction": transaction_id, "lock": lock, "candidate": packet}

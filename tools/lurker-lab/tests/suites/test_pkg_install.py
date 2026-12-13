@@ -55,7 +55,7 @@ class NativePkgInstallProtocolTests(unittest.TestCase):
         with patch("lurker_lab.suites.pkg_install.source_clean", side_effect=lambda current, inputs: current.check("source-clean", True)), \
              patch("lurker_lab.suites.pkg_install.initial_installation", side_effect=lambda current, inputs: current.check("initial-installation-restorable", True)), \
              patch("lurker_lab.suites.pkg_install.administrator_python", return_value="/usr/local/bin/python3.12"), \
-             patch("lurker_lab.suites.pkg_install.build_pkg", side_effect=self.fake_builder), \
+             patch("lurker_lab.build.pkg_build.build_pkg", side_effect=self.fake_builder), \
              patch.object(case, "operation", side_effect=control), patch.object(case, "cleanup_operation", side_effect=control):
             result = case.run(lambda current: install_pkg(current, self.fixture.inputs, self.identity, self.state, self.transaction, {"token": "private control"}))
         return case, result
