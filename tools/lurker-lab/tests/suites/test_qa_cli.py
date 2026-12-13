@@ -64,3 +64,8 @@ class PackageCommandTests(unittest.TestCase):
             self.assertTrue(cases)
             self.assertEqual({(case["status"], case["detail"]) for case in cases}, {("BLOCKED", detail)})
             self.assertIn(detail, (archive / "reports/2/hosts/debian/index.html").read_text())
+            from lurker_lab.suites.repeats import read_repeat
+            repeat = read_repeat(archive)
+            self.assertEqual(repeat["revisions"], [1, 2])
+            self.assertIsNone(repeat["hosts"]["debian"]["machine"])
+            self.assertEqual(sum(len(entry["cases"]) for entry in repeat["hosts"].values()), 1905)

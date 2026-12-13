@@ -35,6 +35,8 @@ def round_id(value):
 def main(argv=None):
     parser = UsageParser(prog="lurker-test")
     commands = parser.add_subparsers(dest="action", required=True)
+    comparison = commands.add_parser("compare", help="replay and compare three complete package rounds offline")
+    comparison.add_argument("archives", nargs=3, type=Path, metavar="ROUND_DIRECTORY")
     report = commands.add_parser("report")
     report.add_argument("--round", required=True)
     report.add_argument("--output-root", type=Path, required=True)
@@ -80,6 +82,16 @@ def main(argv=None):
     recover.add_argument("--host", choices=("macos",), required=True)
     args = parser.parse_args(argv)
     try:
+        if args.action == "compare":
+            from .repeats import compare_repeats, read_repeat
+            if len({path.resolve() for path in args.archives}) != 3:
+                raise ValueError("require three distinct round directories")
+            comparison = compare_repeats([read_repeat(path) for path in args.archives])
+            sys.stdout.write(json_bytes(comparison).decode())
+            verdicts = {row["verdict"] for row in comparison["rounds"]}
+            if "FAIL" in verdicts:
+                return 1
+            return 2 if comparison["differences"] or comparison["incomparable"] or verdicts != {"PASS"} else 0
         if args.action == "full-report":
             path = publish_full_report(args.output_root, args.destination, [round_id(r) for r in args.round])
             print("full_report=" + str(path))
