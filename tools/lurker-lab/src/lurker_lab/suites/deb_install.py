@@ -5,7 +5,6 @@ from pathlib import Path
 
 from lurker_lab.common.records import json_bytes
 from .cases import CaseFailed
-from lurker_lab.build.deb_build import build_deb
 from .deb_transaction import ROOT_MUTATE, ROOT_PREPARE
 from .package_lifecycle import check_command, cycle_package, decode_operation, restore_package
 from .workspace import source_clean
@@ -49,7 +48,11 @@ def install_deb(case, inputs, identity, state, assets, transaction_id, lock, *, 
     if not saved or case.plan["schema"] != 3:
         source_clean(case, inputs)
     initial_installation(case, inputs)
-    candidate = state["candidate"] if saved else build_deb(case, inputs, identity, state, assets)
+    if saved:
+        candidate = state["candidate"]
+    else:
+        from lurker_lab.build.deb_build import build_deb
+        candidate = build_deb(case, inputs, identity, state, assets)
     request = {"schema": 1, "action": "prepare", "transaction": transaction_id, "lock": lock,
                "package": str(candidate["path"]), "sha256": candidate["sha256"], "bytes": candidate["bytes"]}
     result = case.operation("package-prepare", [identity.sudo, "-n", "/usr/bin/python3", "-I", "-S", "-c", ROOT_PREPARE],

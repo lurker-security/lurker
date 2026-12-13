@@ -131,7 +131,7 @@ class PackageOnlyInstallTests(unittest.TestCase):
         result = {"exit": 0, "argv": ["dpkg"], "duration_ms": 10, "published_log": "install", "status": "completed"}
         prefix = "lurker_lab.suites.deb_install."
         with (patch(prefix + "source_clean", side_effect=AssertionError("no Git")),
-              patch(prefix + "build_deb", side_effect=AssertionError("no package creation")),
+              patch("lurker_lab.build.deb_build.build_deb", side_effect=AssertionError("no package creation")),
               patch(prefix + "initial_installation") as initial,
               patch(prefix + "decode_operation", return_value={"transaction": "txn", "ready": True}),
               patch(prefix + "native_action", return_value=(result, {"files": {"bytes_match": True, "admin_owned": True}}, 0))):
