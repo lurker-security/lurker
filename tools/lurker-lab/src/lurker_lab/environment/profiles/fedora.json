@@ -19,7 +19,7 @@
     "xz-devel", "libzstd-devel", "lzo-devel", "json-c-devel", "rpm-build", "cryptsetup",
     "btrfs-progs", "xfsprogs", "e2fsprogs", "dosfstools", "exfatprogs", "ntfs-3g", "ntfsprogs",
     "gnupg2", "openssl", "pinentry", "fuse", "fuse3", "xorg-x11-server-Xvfb",
-    "xorg-x11-xauth", "xdotool", "dejavu-sans-fonts", "autoconf", "automake", "libtool",
+    "xorg-x11-xauth", "xdotool", "sway", "wtype", "dejavu-sans-fonts", "autoconf", "automake", "libtool",
     "bison", "flex", "patch", "binutils", "unzip", "zip"
   ]
 }
