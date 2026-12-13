@@ -1,43 +1,67 @@
-# Native build and installation cases
+# Native package and installation contract
 
-Select the work by its objective. A **release** under test is the exact native package and the verified files that it installs. Record the package SHA-256. Use one verified installation per target for the selected product cases.
+Follow the [independent tools decision](SCOPE.md#independent-tools).
+The table assigns the existing procedures to their new owners. Keep all
+original assertions and historical receipts. Separate the B05 responsibilities
+when creating new records. Never use an old combined B05 result as a new result.
 
 ## What needs a build
 
-| Objective | Required work per target |
-| --- | --- |
-| Test an existing release, add cases, or repeat a test | Use the original verified native package. Verify a matching installation in place. If installation is necessary, install the saved bytes once before the first case. Run zero B01–B06 cases and zero Lurker builds. |
-| Produce a new candidate or qualify the native build and installation process | Run B01–B03 for the source checks. Schedule one B04 release build and one B05 packaging and installation case per target in this build run. On macOS, B04 also makes the DMG. B05 verifies the DMG and installs the app. Use the verified installation for all selected product cases. After the cases, run B06 once to test removal and reinstallation with the same package bytes. Give each B-case its own receipt. |
-
-Count B04 separately from other compilation. B01 and B02 can compile product source for tests. A product case can compile a native test probe to observe the host. The probe is a test tool.
+| Procedure | Owner | Rule |
+| --- | --- | --- |
+| B01–B03, R05, DragonFly Y03 | Build, explicit source validation | Run source and component checks separately. They require product sources. |
+| B04 and package creation from B05 | Build | Build once per requested target. Verify the package contents. On macOS B04 creates the DMG. Publish the package before any installation. |
+| Installation checks from B05 | Test Suites | Verify the supplied file and the initial host state. When installation is required, test it with those bytes. Record an in-place check separately from an actual installation. |
+| B06 | Test Suites | Test removal and reinstallation with the same package after closing live resources. Verify restoration. |
 
 ### Test workspace
 
-The developer who prepares the host can run the tests on that same host.
-Require Git for each new test round, including a repeat with a saved package.
-On each selected host, make one detached checkout of the recorded product commit
-for the whole round. Use it for the verified scripts and other inputs.
-Reuse the checkout across cases and when resuming the same round.
-A saved-package run skips source tests and builds no Lurker executable or package.
-Installing the saved bytes adds zero release builds.
+Use one short private workspace per host and round. Ship test utilities with the
+suite. Run no product checkout, source checks, compilation of Lurker or package
+creation in QA. A case may compile a native observation probe. Check the compiler
+only for cases that need it.
 
 For a normal vault case, create a vault, mount it, write data, close it, reopen it, and verify the data. For a full-storage or worker-crash case, start with a separate disposable fixture. Commit known data, apply the fault to that fixture, and verify the committed data after recovery. Keep the release fixed across these cases. Recover or retire a damaged fixture before reusing its resources. If a fault damages the installation, restore it from the same verified package. Stop affected cases when safe recovery or the installed file check fails.
 
 ## Candidate reuse across runs
 
-Use one verified native package per candidate and target profile. Share its installation among all selected cases on that host. For later runs, keep the same package and use fresh fixtures for independent cases. A crash or a full fixture can require recovery of that fixture. A new case, a retry, or a change to a test script alone requires zero new Lurker builds.
+Use a portable package directory. For example, put the Debian package under
+`debian/` and the Mac DMG under `macos/`. One target directory identifies
+one operator-selected file. Do not pick the newest file or guess between files.
 
-Use the same package digest for all installed product cases in the producing run and all later runs of that release on a compatible target. A new suite revision, case selection, fixture, or test report leaves the package identity the same. Use the [saved-candidate command](ROUND.md#test-an-existing-candidate) for these later runs and the [native reuse acceptance checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse) to qualify the workflow on each target.
-
-1. Keep the candidate manifest in the verified producing archive with the native package (or Mac DMG) and its build and installation records. Keep this archive outside temporary build and test directories. Record the product commit and tree, target OS release and architecture, build profile and inputs, package SHA-256, and the installed file manifest. Identify the producing run and host. Retain the package when B06 restores the initial installation.
-2. For a later test run, select that package explicitly. Check its bytes against the trusted producing record and the requested product and target. Check the current host and the runtime prerequisites for the selected cases. Record the current suite revision independently. A version string, Git commit or matching CLI alone cannot identify the complete installed release.
+1. Build writes `manifest.json` with one entry per published target. Include
+   the relative file path, target ID, OS, distribution if applicable, architecture,
+   version, byte length, SHA-256 and source revision when known. Keep build logs
+   and the build report separate. Moving the directory must preserve its use.
+2. Accept either the manifest and its package files or independently supplied
+   native files assigned to targets. Inspect each package and check its native
+   format, contents and target. Compare all supplied identities and digests.
+   Without a manifest, calculate the digest of the selected file and record
+   the product revision as unknown if unavailable. A calculated digest identifies
+   bytes. It does not authenticate the producer. Apply the native trust checks
+   in both modes. Freeze the selected bytes and digest before dispatch. Verify
+   them again on the worker. Derive the installed file inventory from the package
+   and verify it against the fixed package rules. Never derive test expectations
+   from the program under test. Require no build archive or prior installation.
 3. Under the host lock, verify an existing installation against the recorded package manifest. Include the CLI, helper, private backends and any other files required by the package profile. Apply the native ownership, permissions and signature checks that protect execution. If installation is needed, use the verified package and the existing native install and restore procedure. Preserve a matching pre-existing installation. Restore any package state changed by the run after the cases release their resources.
-4. If package identity, installed state or target compatibility cannot be verified, stop the affected cases and record the reason. Match the assigned platform, OS, Linux distribution where applicable, and architecture. Record the producing and current kernel releases. A release change between runs alone does not prevent package reuse. Keep the native package checks, including Arch metadata and runtime dependencies. Check the current boot and the kernel capabilities needed by each case. Never substitute a local executable, select a different package, or silently rebuild. Reserve disk space for the operations actually selected. Apply the release-build space estimate only when a release build will run.
-5. Request a fresh build when you need a candidate for a new product revision, target or build configuration, or when you need to test the build process itself. If the original package is unavailable, stop the test of that release and recover the verified package. If you choose to build a replacement, record it as a new candidate. A rebuild of the same source can produce different files.
+4. Verify the target OS, distribution where applicable, architecture and
+   native runtime requirements, including Arch metadata and dependencies.
+   Record the current kernel release and the producer's release when known.
+   A different kernel release alone does not prevent reuse. Verify the current
+   boot and the capabilities required by each case. Stop dependent work if
+   identity, compatibility or safe restoration cannot be verified.
+5. Reuse the same bytes for any number of new rounds, case selections, script
+   changes, retries and recovery checks. Record the package digest, suite
+   revision and round ID separately. If the file is missing or changed, record
+   the block. Never select a replacement, build a package or substitute a CLI.
+   A different digest identifies a different release even at the same commit.
+   See [native acceptance for reuse](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse).
 
 ## Build stages and capacity
 
-Measure free space before checkout and before each case. Use the paths for that stage.
+Apply checkout, Cargo, packaging and release estimates only to Build.
+In QA, measure the selected transfer, installation, test and cleanup operations.
+Use the paths for each stage. Do not require a source or build volume for QA.
 Add the additional allocations for paths on the same filesystem. Add one 256 MiB reserve per filesystem.
 Do not reserve the full round before an independent case can run.
 
@@ -60,8 +84,8 @@ Use the selected Cargo cache path and the native installation prefix.
 Use one short, private `TMPDIR` per host and round, including saved-package runs.
 Resolve `/var/tmp` before allocation. Accept `/var/tmp`, `/tmp` or `/private/var/tmp` as the resolved parent.
 Create `ll-*` there as the test account with mode `0700`. Record its real path.
-If the worker cannot allocate or verify the directory, block the host before checkout.
-Keep this path short. A long round path can exceed the native Unix socket address limit in source tests.
+If the worker cannot allocate or verify the directory, block the affected work before execution.
+Keep this path short to stay within the native Unix socket address limit.
 Record its path, device, inode, and owner in the worker journal and host evidence.
 Measure the temporary directory's actual filesystem before each case.
 After all owned native resources close, remove only that same private directory and record the result.
@@ -108,7 +132,7 @@ be verified. This procedure does not apply to the macOS release adapter.
 | B02 | Run `cargo test --locked --workspace`. | Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit. |
 | B03 | Run `python -m unittest discover -s scripts/tests` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
 | B04 | Build the full release with all applicable private backends. | Record the CLI, helper, desktop, private engines, native dependencies, notices and source digests. Match each file against the build manifest. |
-| B05 | Make the native distribution artifact from B04, or use the DMG that B04 made on macOS. Install it through the target profile. | Record the package identity, digest, installation prefix and file owners. Match the installed executable bytes to the candidate. |
+| B05 | Build verifies and publishes the distribution artifact or DMG. QA verifies and installs the selected package as required. | Build records the package identity and digest. QA records the digest, installation prefix, owners and installed file checks. |
 | B06 | Remove the candidate after product tests. Install the same artifact again. | Verify that owned package files disappear on removal. Verify the reinstalled digests. Restore the initial installation state after the check. |
 
 For B03, record each test affected by a `setUpClass` or `setUpModule` error or skip.
