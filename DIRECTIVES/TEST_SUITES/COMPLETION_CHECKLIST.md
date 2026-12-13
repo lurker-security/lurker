@@ -141,6 +141,14 @@ The table identifies the producing records for product `f96e815c8e6d1152e9641531
 
 The full round ID is `round-20261212T174045Z-d9a9eab851d6d2c3c96ac3f9f27bc451`. The Arch Linux and NetBSD B06 records failed at `all-live-resources-closed`. Later saved-package tests preserve those two verdicts. Use the all-host report for the installed case results and the [native reuse checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse) for the remaining acceptance work.
 
+Debian `pilot-20261213T040729Z-bcc86946` and Ubuntu
+`pilot-20261213T033939Z-75968025` executed the V01 VeraCrypt UFS1 device
+case with the saved DEBs. Both create commands exited 1 before the first
+passphrase prompt. Both DEBs include a private creator manifest with an empty
+dynamic library list. The CLI rejected the manifest. The device case failed
+at `create-terminal-protocol` on both hosts. The file cases passed. Both
+rounds restored the initial package state and released the host lock.
+
 #### Earlier package and reuse checks
 
 Stock Ubuntu built one DEB in pilot `pilot-20261211T183922Z-f8fce6fc` with product `1eed894b` and suite `22138b3e`. Suite `e21cd339` used that DEB to pass S03, S04 and L04 in `pilot-20261211T185515Z-e6dd3253`. It passed S03 again in `pilot-20261211T185941Z-c1c0f1dd`. Both later runs used the same package digest, recorded zero build cases, and reproduced their offline reports.
