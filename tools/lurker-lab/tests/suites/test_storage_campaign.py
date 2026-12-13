@@ -76,3 +76,20 @@ class StorageCampaignTests(unittest.TestCase):
         full.update(failure_evidence="archive", full_close_diagnostic="backend close failed")
         self.assertEqual(verify_fault(full, parameters, commit, cli), (True, True))
         self.assertEqual(verify_fault(full | {"write_errno": errno.EIO}, parameters, commit, cli), (False, True))
+
+    def test_cleanup_refuses_open_vault_stacked_or_replaced_backing(self):
+        from pathlib import Path
+        from unittest.mock import Mock, patch
+        from lurker_lab.suites.campaign_backing import backing_id, release_backing
+
+        root = Path("/tmp/lurker-folder-fault-example")
+        row = f"25 11 0:7 / {root}/backing rw,nosuid,nodev,noexec - tmpfs tmpfs rw\n"
+        with patch.object(Path, "read_text", return_value=row):
+            original = backing_id(root)
+        self.assertEqual(original, ("25", "0:7"))
+        for changed in (row + row, row + row.replace("/backing", "/mount"), row.replace("25 ", "30 "),
+                        row.replace("tmpfs", "ext4"), row.replace("nodev", "dev")):
+            case = Mock(retained=[])
+            with patch.object(Path, "read_text", return_value=changed):
+                self.assertFalse(release_backing(case, None, {}, {}, root, original))
+            case.cleanup_operation.assert_not_called()
