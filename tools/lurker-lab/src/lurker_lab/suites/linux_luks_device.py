@@ -220,8 +220,9 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
             open_type = backend if phase == 'write' else 'auto'
             terminal('open-' + phase, ['mount', '--type', open_type, loop, point], [passphrase_prompt])
             mounted = fixture.observe('mounted')
+            # The current mount is verified separately at each open.
             current_fs = {name: value for name, value in (mounted or {}).get(filesystem, {}).items()
-                          if name not in {'device', 'device_path', 'mount_id', 'mapper', 'driver'}}
+                          if name not in {'device', 'device_path', 'mount', 'mount_id', 'mapper', 'driver'}}
             case.check('open-' + phase + '-mounted-chain-match', mounted is not None and mounted['profile'] == profile
                        and mounted['mount']['filesystem'] in drivers and bool(current_fs) and first_fs in (None, current_fs))
             if filesystem == 'ufs1':

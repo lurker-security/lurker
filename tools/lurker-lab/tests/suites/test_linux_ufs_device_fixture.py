@@ -16,16 +16,49 @@ from lurker_lab.suites.linux_hammer2_identity import decode_hammer2_superblock, 
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux_mapper_superblock import observe_mapper_superblock
 from lurker_lab.suites.linux_ufs_device_fixture import UFS_DEVICE_BYTES, administrator_ufs_device_source, ufs_device_profile
+from lurker_lab.suites.storage_smoke import storage_open_chain_matches
+from lurker_lab.suites import linux_btrfs_features
 
 
 class UfsDeviceFixtureControls(unittest.TestCase):
+    def test_hammer2_case_and_features_bind_the_anonymous_mount_to_native_proof(self):
+        size = 520093696
+        profile = {'format': 'luks2', 'cipher': 'aes-xts-plain64', 'key_bits': 512, 'kdf': 'argon2id',
+                   'metadata_copies': 2, 'metadata_checksums_valid': True, 'payload_bytes': size}
+        mount = {'filesystem': 'hammer2', 'filesystem_device': '0:56', 'source': '/dev/mapper/lurker_image_test',
+                 'mount_id': '143', 'mountpoint': '/fixture/mnt', 'root': {'device': os.makedev(0, 56)}}
+        mapper = {'device': '252:0', 'bytes': size, 'loop': '/dev/loop1', 'readonly': False,
+                  'target': {'target': 'crypt', 'status_payload_empty': True, 'length_sectors': size // 512}}
+        mount_proof = {name: mount[name] for name in ('mount_id', 'source', 'filesystem_device')}
+        native = {'filesystem': 'hammer2', 'device': mapper['device'], 'filesystem_bytes': size,
+                  'filesystem_id': 'original-volume', 'mount': mount_proof}
+        claim = {'filesystem': {'type': 'hammer2'}, 'image': '/fixture/image', 'source': {'inode': 1},
+                 'mountpoint': mount['mountpoint'], 'profile': profile}
+        chain = {'system': 'Linux', 'boot': 'original-boot', 'image': claim['image'], 'source': claim['source'],
+                 'profile': profile, 'hammer2': native, 'mount': mount, 'mapper': mapper,
+                 'loop': {'loop': '/dev/loop1', 'autoclear': True, 'readonly': False}}
+        identity = SimpleNamespace(system='Linux', boot='original-boot')
+        self.assertTrue(storage_open_chain_matches(chain, claim, identity))
+        with patch.object(linux_btrfs_features, 'observe_file_features', return_value={'acl': {}, 'copy-on-write': {}}) as features:
+            guard = SimpleNamespace(check=Mock(return_value=mount))
+            unrelated = os.getuid() + 1
+            result = linux_btrfs_features.observe_hammer2_features(guard, native, unrelated)
+            self.assertEqual(result['journal']['filesystem_uuid'], 'original-volume')
+            features.reset_mock()
+            for difference in ({'mount_id': '144'}, {'source': '/dev/mapper/other'}, {'filesystem_device': '0:57'}):
+                changed = native | {'mount': mount_proof | difference}
+                self.assertFalse(storage_open_chain_matches(chain | {'hammer2': changed}, claim, identity))
+                with self.assertRaises(ValueError):
+                    linux_btrfs_features.observe_hammer2_features(guard, changed, unrelated)
+            features.assert_not_called()
+
     def test_hammer2_anonymous_mount_still_requires_the_original_mapper(self):
         path = Path('/dev/dm-0')
         source = '/dev/mapper/lurker_image_test'
         mapper = {'path': str(path), 'name': 'lurker_image_test', 'device': '252:0',
                   'block_device': os.makedev(252, 0), 'bytes': 536870912, 'readonly': False}
         mount = {'filesystem': 'hammer2', 'mount_root': '/', 'readonly': False,
-                 'filesystem_device': '0:56', 'source': source}
+                 'filesystem_device': '0:56', 'source': source, 'mount_id': '143'}
         block = SimpleNamespace(st_mode=stat.S_IFBLK | 0o600, st_uid=0, st_dev=17, st_ino=23,
                                 st_rdev=mapper['block_device'])
         decode = Mock(return_value={'filesystem': 'hammer2'})
@@ -37,7 +70,8 @@ class UfsDeviceFixtureControls(unittest.TestCase):
               patch.object(os, 'pread', return_value=b'header'),
               patch.object(os, 'close')):
             self.assertEqual(observe_mapper_superblock(mount, mapper, 'hammer2', decode, offset=0, size=512),
-                             {'filesystem': 'hammer2', 'device': '252:0'})
+                             {'filesystem': 'hammer2', 'device': '252:0',
+                              'mount': {'filesystem_device': '0:56', 'source': source, 'mount_id': '143'}})
             decode.assert_called_once_with(b'header', mapper['bytes'])
             opening.reset_mock()
             for wrong_mount in (mount | {'source': '/dev/mapper/other'},

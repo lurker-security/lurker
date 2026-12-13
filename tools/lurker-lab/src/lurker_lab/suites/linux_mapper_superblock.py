@@ -36,4 +36,7 @@ def observe_mapper_superblock(mount, mapper, filesystem, decode, *, offset, size
             raise ValueError("native HAMMER2 mount source changed during observation")
     finally:
         os.close(descriptor)
-    return observed | {"device": mapper["device"]}
+    observed["device"] = mapper["device"]
+    if anonymous_hammer2:
+        observed["mount"] = {name: mount[name] for name in ("mount_id", "source", "filesystem_device")}
+    return observed

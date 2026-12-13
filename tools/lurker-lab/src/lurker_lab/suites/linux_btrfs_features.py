@@ -6,6 +6,7 @@ import fcntl
 import os
 import struct
 
+from .linux_hammer2_identity import hammer2_mount_matches
 
 FICLONE = 0x40049409
 UNSUPPORTED = {errno.ENOTTY, errno.ENOSYS, errno.EOPNOTSUPP}
@@ -91,8 +92,10 @@ def observe_btrfs_features(guard, native_btrfs, unrelated_uid):
 
 def observe_block_features(guard, native, unrelated_uid, filesystem, journal):
     mount = guard.check(writable=True)
+    mounted_device = (hammer2_mount_matches(mount, native) if filesystem == "hammer2"
+                      else native["device"] == mount["filesystem_device"])
     if (mount["filesystem"] != filesystem or native["filesystem"] != filesystem
-            or native["device"] != mount["filesystem_device"] or unrelated_uid in {0, os.getuid()}):
+            or not mounted_device or unrelated_uid in {0, os.getuid()}):
         raise ValueError(f"{filesystem} features require its original filesystem proof and an unrelated caller")
     return {
         "journal": journal | {"filesystem_uuid": native["filesystem_id"]},

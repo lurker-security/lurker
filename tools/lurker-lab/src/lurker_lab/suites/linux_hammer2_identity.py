@@ -1,5 +1,7 @@
 """Read the original single-volume HAMMER2 header on an admitted Linux mapper."""
 
+import os
+
 from .linux_mapper_superblock import observe_mapper_superblock
 
 
@@ -43,3 +45,12 @@ def decode_hammer2_superblock(data, mapper_bytes):
 
 def linux_hammer2_identity(mount, mapper):
     return observe_mapper_superblock(mount, mapper, 'hammer2', decode_hammer2_superblock, offset=0, size=512)
+
+
+def hammer2_mount_matches(mount, native):
+    if mount['filesystem_device'] == native['device']:
+        return True
+    held_device = mount['root']['device']
+    return (os.major(held_device) == 0 and os.minor(held_device) > 0
+            and mount['filesystem_device'] == f'0:{os.minor(held_device)}'
+            and native.get('mount') == {name: mount[name] for name in ('mount_id', 'source', 'filesystem_device')})

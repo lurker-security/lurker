@@ -20,6 +20,7 @@ from .linux_block_file_recipe import require_apfs_formatter, require_exfat_forma
 from .linux_btrfs_features import (observe_apfs_features, observe_btrfs_features, observe_exfat_features, observe_ext4_features, observe_hammer2_features,
                                    observe_ntfs_features, observe_ufs1_features, observe_ufs2_features, observe_xfs_features,
                                    observe_zfs_features)
+from .linux_hammer2_identity import hammer2_mount_matches
 from .linux_zfs_identity import require_zfs_tools
 from .storage_duplicate import observe_file_duplicate_opens
 from .linux_guard import root_path as linux_root_path
@@ -129,9 +130,11 @@ def storage_open_chain_matches(chain,claim,identity):
         if kind=='btrfs':
             matched=mount['filesystem']=='btrfs' and filesystem['device_bytes']==mapper['bytes']
         elif kind in ('ext4', 'xfs', 'exfat', 'hammer2', 'apfs'):
-            matched=(mount['filesystem']==kind and mount['filesystem_device']==mapper['device']
-                     and filesystem['filesystem']==kind and filesystem['device']==mapper['device']
-                     and 0<filesystem['filesystem_bytes']<=mapper['bytes'])
+            mounted_device = (hammer2_mount_matches(mount, filesystem) if kind == 'hammer2'
+                              else mount['filesystem_device'] == mapper['device'])
+            matched = (mount['filesystem'] == kind and mounted_device
+                       and filesystem['filesystem'] == kind and filesystem['device'] == mapper['device']
+                       and 0 < filesystem['filesystem_bytes'] <= mapper['bytes'])
         elif kind == 'zfs':
             matched = (mount['filesystem'] == kind and mount['source'] == mapper['name']
                        and filesystem['filesystem'] == kind and filesystem['device'] == mapper['device']
