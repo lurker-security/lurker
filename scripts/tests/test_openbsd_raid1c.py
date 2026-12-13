@@ -212,6 +212,10 @@ class Raid1cHarnessTests(unittest.TestCase):
         self.assertEqual(result["cleanup_policy"], "preserved-on-failure")
         self.assertEqual(result["status"], "failed")
 
+    def test_optimized_owner_workload_stops_before_touching_the_mount(self):
+        with self.assertRaisesRegex(RuntimeError, "active assertions"):
+            exec(compile(SUITE.USER_WORKLOAD, "owner-workload", "exec", optimize=1), {})
+
     def test_invoking_owner_context_is_explicit_only_on_create(self):
         suite = object.__new__(SUITE.InvokingOwnerSuite)
         suite.options = SimpleNamespace(binary=Path("/owned/lurker"), size_gb="0.125")

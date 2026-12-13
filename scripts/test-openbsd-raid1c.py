@@ -461,6 +461,8 @@ class MirrorSuite(BASE.Suite):
 
 USER_WORKLOAD = r'''import json, os, sqlite3, stat, sys
 from pathlib import Path
+if not __debug__:
+    raise RuntimeError("The owner workload requires active assertions")
 action, stage, mounted, expected, uid, gid = sys.argv[1:]
 uid, gid = int(uid), int(gid)
 assert os.geteuid() == uid and uid != 0, "workload must run as the invoking normal user"
@@ -543,7 +545,7 @@ class InvokingOwnerSuite(MirrorSuite):
 
     def user(self, action, stage):
         import shlex
-        command = shlex.join(["/usr/local/bin/python3", str(self.workload), action, stage,
+        command = shlex.join([sys.executable, "-ISB", str(self.workload), action, stage,
                               str(self.mountpoint), str(self.expected), str(self.owner.pw_uid), str(self.owner.pw_gid)])
         argv = ["/usr/bin/su", "-m", self.options.owner_user, "-c", command]
         process = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, timeout=45)
