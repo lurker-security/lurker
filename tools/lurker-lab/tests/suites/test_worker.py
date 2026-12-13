@@ -11,7 +11,6 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.ssh import Identity
-from lurker_lab.environment.profiles import load_profile
 from lurker_lab.suites.frozen import freeze_archive, verify_archive
 from lurker_lab.suites.inputs_transfer import pack_inputs
 from lurker_lab.suites.worker import execute, main, required_tools
@@ -21,8 +20,10 @@ from lurker_lab.suites.candidates import candidate_bytes, load_candidates, publi
 from lurker_lab.suites.deb_build import ASSETS as LINUX_ASSETS
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
-from test_handoff import setup_receipt
 import test_planner as fixtures
+
+
+TEST_TOOLS = "python git cargo rustc go java cc c++ cmake maven jextract make patch gpg openssl age age-keygen readelf pkg-config uv".split()
 
 
 class NativeWorkerControlTests(unittest.TestCase):
@@ -33,13 +34,6 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.root = self.fixture.fixture.root
         self.identity = Identity("debian", "Linux", "x86_64", "6.12", "debian", "13", os.getuid(),
                                  str(self.root / "home"), "e" * 64, "native-control-boot", "/usr/bin/sudo")
-        self.runtime = {"python": sys.executable, "site": str(self.root / "runtime"), "files": {},
-                        "context": {"python": {"sha256": sha256_file(Path(sys.executable).resolve())}}}
-        receipt = setup_receipt()
-        receipt.update(identity=self.identity.record(), profile_sha256=load_profile("debian")["sha256"],
-                       prerequisites={"report-runtime": self.runtime})
-        self.fixture.site.output_root.mkdir(mode=0o700)
-        atomic_json(self.fixture.site.output_root / "setup/001/hosts/debian/receipt.json", receipt)
         self.archive = self.fixture.prepare()
         self.frozen = verify_archive(self.archive)
         self.job = self.root / "worker-job"
@@ -60,37 +54,33 @@ class NativeWorkerControlTests(unittest.TestCase):
         return {"schema": 1, "round": frozen["plan"]["round"], "host": read_json(archive / "inventory.json")["hosts"][self.identity.host_id],
                 "identity": self.identity.record(), "token": "1" * 32, "plan_sha256": frozen["plan_sha256"],
                 "archive": str(transfer), "archive_sha256": packed["sha256"], "tools_path": str(archive / "tools.zip"),
-                "tools_sha256": sha256_file(archive / "tools.zip"), "python": sys.executable, "report_runtime": self.runtime}
+                "tools_sha256": sha256_file(archive / "tools.zip"), "python": sys.executable}
 
-    def test_stale_setup_produces_all_predefined_receipts_and_an_offline_incomplete_report(self):
-        self.check_stale_setup(self.request, 8)
+    def test_blocked_preflight_produces_all_predefined_receipts_and_an_offline_incomplete_report(self):
+        self.check_blocked_preflight(self.request, 8)
 
     def test_dragonfly_abi_worker_accepts_a_round_without_a_workspace_check(self):
         self.identity = Identity('dragonflybsd', 'DragonFly', 'x86_64', '6.5-DEVELOPMENT', 'dragonfly', '6.5',
                                  os.getuid(), str(self.root / 'dragonfly-home'), 'e' * 64, 'native-control-boot',
                                  '/usr/local/bin/sudo')
-        receipt = setup_receipt() | {'host_id': self.identity.host_id, 'identity': self.identity.record(),
-                                     'profile_sha256': load_profile('dragonflybsd')['sha256'],
-                                     'prerequisites': {'report-runtime': self.runtime}}
-        atomic_json(self.fixture.site.output_root / 'setup/001/hosts/dragonflybsd/receipt.json', receipt)
         archive = self.fixture.prepare(identifier='pilot-dragonfly-abi-control', host='dragonflybsd', suite='dragonfly-abi')
-        self.check_stale_setup(self.packet(archive), 1)
+        self.check_blocked_preflight(self.packet(archive), 1)
 
     def test_file_selection_produces_every_receipt_and_both_reports_without_a_model(self):
         archive = self.fixture.prepare(identifier="pilot-file-control", suite="file")
-        self.check_stale_setup(self.packet(archive), 23)
+        self.check_blocked_preflight(self.packet(archive), 23)
 
     def test_frontend_selection_produces_helper_and_credential_receipts_without_a_model(self):
         archive = self.fixture.prepare(identifier="pilot-frontend-control", suite="frontend")
-        self.check_stale_setup(self.packet(archive), 13)
+        self.check_blocked_preflight(self.packet(archive), 13)
 
     def test_combined_selection_keeps_all_thirty_five_linux_receipts_and_reports(self):
         archive = self.fixture.prepare(identifier="pilot-implemented-control", suite="implemented")
-        self.check_stale_setup(self.packet(archive), 35)
+        self.check_blocked_preflight(self.packet(archive), 35)
 
     def test_worker_executes_only_its_thirty_five_linux_keys_from_an_eleven_host_plan(self):
         archive = self.fixture.prepare(identifier="pilot-all-hosts-control", host="all", suite="implemented")
-        self.check_stale_setup(self.packet(archive), 35)
+        self.check_blocked_preflight(self.packet(archive), 35)
 
     def test_worker_revalidates_an_admitted_full_round_before_native_phases(self):
         registered = {host: supported_operations(host) for host in HOST_IDS}
@@ -106,29 +96,29 @@ class NativeWorkerControlTests(unittest.TestCase):
             archive = prepare_qualification(self.fixture.site, self.fixture.source, "HEAD", version=fixtures.tool_identity())
         request = self.packet(archive)
         with patch("lurker_lab.suites.worker.qualification_catalog", side_effect=control_catalog) as admission:
-            self.check_stale_setup(request, 8)
+            self.check_blocked_preflight(request, 8)
             admission.assert_called_once_with(sha256_file(self.fixture.source / "Cargo.lock"), mac_usb_assigned=False,
                                               reboot_hosts=set())
 
-    def test_storage_selection_reports_every_linux_case_when_setup_is_unavailable(self):
+    def test_storage_selection_reports_every_linux_case_when_preflight_blocks(self):
         archive = self.fixture.prepare(identifier="pilot-storage-control", suite="storage")
-        self.check_stale_setup(self.packet(archive), 10)
+        self.check_blocked_preflight(self.packet(archive), 10)
 
-    def test_policy_selection_reports_all_five_refusals_when_setup_is_unavailable(self):
+    def test_policy_selection_reports_all_five_refusals_when_preflight_blocks(self):
         archive = self.fixture.prepare(identifier="pilot-policy-control", suite="policy")
-        self.check_stale_setup(self.packet(archive), 13)
+        self.check_blocked_preflight(self.packet(archive), 13)
 
     def test_insufficient_checkout_space_reports_every_case_without_cloning(self):
-        self.check_stale_setup(self.request, 8, capacity_ready=False, setup_ready=True)
+        self.check_blocked_preflight(self.request, 8, capacity_ready=False, host_ready=True)
 
     def test_unavailable_short_temporary_storage_blocks_before_source_checkout(self):
         with patch("lurker_lab.suites.worker.prepare_temporary", side_effect=OSError("unavailable native temporary storage")):
-            self.check_stale_setup(self.request, 8, setup_ready=True)
+            self.check_blocked_preflight(self.request, 8, host_ready=True)
 
     def test_native_evidence_is_private_with_a_group_writable_login_umask(self):
         previous = os.umask(0o002)
         self.addCleanup(os.umask, previous)
-        self.check_stale_setup(self.request, 8)
+        self.check_blocked_preflight(self.request, 8)
         roots = self.fixture.site.hosts["debian"].resolved_roots(self.identity.home)
         evidence = Path(roots["result_root"]) / self.request["round"] / "debian/facts/evidence"
         self.assertTrue((evidence / "checkout-capacity.json").is_file())
@@ -137,11 +127,11 @@ class NativeWorkerControlTests(unittest.TestCase):
     def test_failed_build_retirement_publishes_the_report_and_retains_the_lock(self):
         with patch("lurker_lab.suites.worker.retire_build_target", return_value={
                 "schema": 1, "clean": False, "status": "retained", "reason": "cleanup-unavailable"}):
-            result = self.check_stale_setup(self.request, 8, expected_retained=True)
+            result = self.check_blocked_preflight(self.request, 8, expected_retained=True)
         self.assertEqual(read_json(Path(result["bundle"]) / "host.json")["retained"], ["build-target"])
 
-    def check_stale_setup(self, request, planned, *, capacity_ready=True, setup_ready=False, expected_retained=False):
-        observed = {"ready": setup_ready, "issues": [] if setup_ready else [{"id": "setup.receipt", "problem": "controlled stale setup"}],
+    def check_blocked_preflight(self, request, planned, *, capacity_ready=True, host_ready=False, expected_retained=False):
+        observed = {"ready": host_ready, "issues": [] if host_ready else [{"id": "host.release", "problem": "controlled blocked preflight"}],
                     "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
                     "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
                     "tool_ready": {"git": True, "python": True},
@@ -151,9 +141,9 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": capacity_ready}), \
              patch("lurker_lab.suites.worker.HostLock") as lock, \
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
-             patch("lurker_lab.suites.worker.observe_setup", return_value=observed), \
-             patch("lurker_lab.suites.worker.checkout_source", side_effect=AssertionError("stale setup must not clone")), \
-             patch("lurker_lab.suites.worker.execute_case", side_effect=AssertionError("stale setup must not execute")):
+             patch("lurker_lab.suites.worker.observe_inputs", return_value=observed), \
+             patch("lurker_lab.suites.worker.checkout_source", side_effect=AssertionError("blocked preflight must not clone")), \
+             patch("lurker_lab.suites.worker.execute_case", side_effect=AssertionError("blocked preflight must not execute")):
             lock.return_value.acquire.return_value = {"token": "1" * 32}
             result = execute(request, self.job)
             if expected_retained:
@@ -183,13 +173,33 @@ class NativeWorkerControlTests(unittest.TestCase):
         with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
              patch("lurker_lab.suites.worker.HostLock") as lock, \
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
-             patch("lurker_lab.suites.worker.observe_setup", side_effect=AssertionError("must reject before native phases")):
+             patch("lurker_lab.suites.worker.observe_inputs", side_effect=AssertionError("must reject before native phases")):
             with self.assertRaisesRegex(ValueError, "predefined catalog"):
                 execute(request, self.job)
             lock.return_value.release.assert_not_called()
 
+    def test_real_preflight_reaches_checkout_without_an_installer_record(self):
+        from lurker_lab.suites.worker import prepare_workspace
+        from lurker_lab.common.inventory import Host
+        from lurker_lab.environment.profiles import load_profile
+
+        host = Host(**self.request["host"])
+        roots = host.resolved_roots(self.identity.home)
+        facts = self.job / "facts"
+        checkout = self.job / "checkout"
+        with (patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}),
+              patch("lurker_lab.suites.worker.checkout_source") as clone):
+            checkout.mkdir()
+            (checkout / "Cargo.lock").write_text("lock")
+            observed, _ = prepare_workspace(host, load_profile(host.id), self.identity, roots, facts, self.job,
+                                            checkout, {}, sha256_file(checkout / "Cargo.lock"), {},
+                                            sys.executable, [{"operation": "age-passphrase", "host": host.id}])
+        self.assertTrue(observed["ready"])
+        clone.assert_called_once()
+        self.assertEqual(read_json(facts / "evidence/preflight.json")["identity"], self.identity.record())
+        self.assertFalse((self.fixture.site.output_root / "setup").exists())
+
     def test_native_failures_stop_dependencies_but_keep_independent_cases_and_reports(self):
-        from lurker_lab.suites.native_inputs import ARGUMENTS
         archive = self.fixture.prepare(identifier="pilot-all-native-failure", host="all", suite="implemented")
         request = self.packet(archive)
         target = self.job / "cargo-target"
@@ -198,8 +208,9 @@ class NativeWorkerControlTests(unittest.TestCase):
         provider = {'executable': '/native/openssl', 'library': {'path': '/native/libcrypto', 'sha256': '1' * 64, 'version': '3.5.4'}}
         observed = {"ready": True, "issues": [], "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
                     "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
-                    "tool_ready": dict.fromkeys(ARGUMENTS, True),
-                    'capabilities': [{'id': 'file.cms-shared', 'status': 'ready', 'observed': provider},
+                    "tool_ready": dict.fromkeys(TEST_TOOLS, True),
+                    'capabilities': [{'id': 'build.prerequisites', 'status': 'ready'},
+                                     {'id': 'file.cms-shared', 'status': 'ready', 'observed': provider},
                                      {'id': 'file.cms-mlkem-768', 'status': 'blocked'}],
                     "tools": [{"name": "python", "path": sys.executable, "version": sys.version.splitlines()[0],
                                "sha256": sha256_file(Path(sys.executable).resolve())}]}
@@ -217,7 +228,7 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.case_capacity", return_value={"ready": True, "admission_enforced": True}), \
              patch("lurker_lab.suites.worker.HostLock") as lock, \
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
-             patch("lurker_lab.suites.worker.observe_setup", return_value=observed), \
+             patch("lurker_lab.suites.worker.observe_inputs", return_value=observed), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=native_failure):
             lock.return_value.acquire.return_value = {"token": "1" * 32}
             result = execute(request, self.job)
@@ -253,10 +264,9 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.assertTrue(result["lock_retained"])
 
     def test_a_blocked_case_capability_keeps_independent_native_actions_and_both_report_causes(self):
-        from lurker_lab.suites.native_inputs import ARGUMENTS
         observed = {'ready': True, 'issues': [], 'environment': {'HOME': self.identity.home, 'PATH': '/usr/bin:/bin'},
                     'selected': {'git': self.fixture.fixture.git, 'python': sys.executable},
-                    'tool_ready': dict.fromkeys(ARGUMENTS, True), 'tools': [],
+                    'tool_ready': dict.fromkeys(TEST_TOOLS, True), 'tools': [],
                     'capabilities': [{'id': 'fixture.provider', 'status': 'blocked'}]}
         executed = []
 
@@ -270,7 +280,7 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch('lurker_lab.suites.worker.case_capacity', return_value={'ready': True, 'admission_enforced': True}), \
              patch('lurker_lab.suites.worker.HostLock') as lock, \
              patch('lurker_lab.suites.worker.tools_identity', return_value=fixtures.tool_identity()), \
-             patch('lurker_lab.suites.worker.observe_setup', return_value=observed), \
+             patch('lurker_lab.suites.worker.observe_inputs', return_value=observed), \
              patch('lurker_lab.suites.worker.required_capabilities', side_effect=lambda recipe: {'fixture.provider'} if recipe['id'] == 'B01' else set()), \
              patch('lurker_lab.suites.worker.execute_case', side_effect=native_failure):
             lock.return_value.acquire.return_value = {'token': '1' * 32}
@@ -283,10 +293,9 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.assertEqual((blocked['status'], blocked['reason'], blocked['first_step']), ('BLOCKED', 'setup', None))
 
     def ready_observation(self):
-        from lurker_lab.suites.native_inputs import ARGUMENTS
         return {"ready": True, "issues": [], "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
                 "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
-                "tool_ready": dict.fromkeys(ARGUMENTS, True), "tools": [], "capabilities": []}
+                "tool_ready": dict.fromkeys(TEST_TOOLS, True), "tools": [], "capabilities": [{"id": "build.prerequisites", "status": "ready"}]}
 
     def test_build_capacity_blocks_only_large_cases_and_keeps_independent_script_tests(self):
         from lurker_lab.suites.capacity import GIB
@@ -310,7 +319,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
              patch("lurker_lab.suites.worker.HostLock"), \
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
-             patch("lurker_lab.suites.worker.observe_setup", return_value=self.ready_observation()), \
+             patch("lurker_lab.suites.worker.observe_inputs", return_value=self.ready_observation()), \
              patch("lurker_lab.suites.capacity.volume", side_effect=volume), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=script_failure):
             result = execute(self.request, self.job)
@@ -337,10 +346,6 @@ class NativeWorkerControlTests(unittest.TestCase):
 
         ubuntu = replace(self.identity, host_id="ubuntu", distribution="ubuntu", distribution_release="26.04",
                          home=str(self.root / "ubuntu-home"), machine="f" * 64)
-        setup = setup_receipt() | {"host_id": "ubuntu", "identity": ubuntu.record(),
-                                  "profile_sha256": load_profile("ubuntu")["sha256"],
-                                  "prerequisites": {"report-runtime": self.runtime}}
-        atomic_json(self.fixture.site.output_root / "setup/001/hosts/ubuntu/receipt.json", setup)
         archive = self.fixture.prepare(identifier="pilot-capacity-isolation", host="all")
         request = self.packet(archive)
         request2 = request | {"host": read_json(archive / "inventory.json")["hosts"]["ubuntu"],
@@ -381,7 +386,7 @@ class NativeWorkerControlTests(unittest.TestCase):
             module = "lurker_lab.suites.worker."
             with patch(module + "native_identity", return_value=identity), patch(module + "HostLock") as lock, \
                  patch(module + "tools_identity", return_value=fixtures.tool_identity()), \
-                 patch(module + "observe_setup", return_value=observed), \
+                 patch(module + "observe_inputs", return_value=observed), \
                  patch("lurker_lab.suites.capacity.volume", side_effect=volume), \
                  patch(module + "execute_case", side_effect=run_control):
                 result = execute(request, job)
@@ -451,7 +456,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
              patch("lurker_lab.suites.worker.HostLock") as lock, \
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
-             patch("lurker_lab.suites.worker.observe_setup", return_value=self.ready_observation()), \
+             patch("lurker_lab.suites.worker.observe_inputs", return_value=self.ready_observation()), \
              patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}), \
              patch("lurker_lab.suites.worker.case_capacity", side_effect=admission), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=scripted_control):
@@ -489,7 +494,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         with (patch("lurker_lab.suites.worker.native_identity", return_value=self.identity),
               patch("lurker_lab.suites.worker.HostLock"),
               patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()),
-              patch("lurker_lab.suites.worker.observe_setup", return_value=self.ready_observation()),
+              patch("lurker_lab.suites.worker.observe_inputs", return_value=self.ready_observation()),
               patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}),
               patch("lurker_lab.suites.worker.case_capacity", side_effect=admission),
               patch("lurker_lab.suites.candidate_installation.observe_files",
@@ -520,7 +525,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
              patch("lurker_lab.suites.worker.HostLock") as lock, \
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
-             patch("lurker_lab.suites.worker.observe_setup", return_value=self.ready_observation()), \
+             patch("lurker_lab.suites.worker.observe_inputs", return_value=self.ready_observation()), \
              patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}), \
              patch("lurker_lab.suites.worker.case_capacity", return_value={"ready": True, "admission_enforced": True}), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=script_failure) as dispatched, \

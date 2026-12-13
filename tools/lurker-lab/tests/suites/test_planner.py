@@ -354,7 +354,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         assets = read_json(self.site.output_root / "pilots/pilot-native-control/source-assets.json")
         self.assertEqual(set(assets["files"]), set(MACOS_ASSETS) | set(LINUX_ASSETS))
         for host in HOST_IDS:
-            self.assertIn("setup/" + host + ".json", frozen["files"])
+            self.assertNotIn("setup/" + host + ".json", frozen["files"])
             self.assertEqual(frozen["presentation"]["matrix"][host], ["not selected"] * 10)
         self.assertEqual(frozen["presentation"]["kind"], "pilot")
         self.assertEqual({row["host"] for row in frozen["plan"]["plan"] if row["id"] == "S05"}, set(HOST_IDS))
@@ -376,19 +376,14 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             self.prepare(host="all", suite="implemented")
         self.assertFalse(self.site.output_root.exists())
 
-    def test_invalid_setup_for_one_host_does_not_cancel_the_other_ten_plans(self):
-        from test_handoff import setup_receipt
+    def test_unrelated_installer_output_never_enters_an_eleven_host_plan(self):
         self.site.output_root.mkdir(mode=0o700)
-        receipt = setup_receipt() | {"host_id": "openbsd", "identity": {"host_id": "openbsd"},
-                                     "profile_sha256": "0" * 64}
-        atomic_json(self.site.output_root / "setup/001/hosts/openbsd/receipt.json", receipt)
+        atomic_json(self.site.output_root / "setup/001/hosts/openbsd/receipt.json", {"action": "apply", "invalid": True})
         root = self.prepare(host="all", suite="implemented")
         frozen = verify_archive(root)
         self.assertEqual(len(frozen["plan"]["plan"]), 361)
-        handoff = read_json(root / "setup/openbsd.json")
-        self.assertEqual((handoff["status"], handoff["problem"]), ("unavailable", "apply-receipt-invalid"))
-        self.assertTrue(any("openbsd: setup is unavailable (apply-receipt-invalid)" in item
-                            for item in frozen["presentation"]["limits"]))
+        self.assertFalse((root / "setup").exists())
+        self.assertFalse(any("setup" in item.lower() for item in frozen["presentation"]["limits"]))
 
     def test_storage_selection_freezes_every_payload_before_ssh_and_keeps_missing_inputs_explicit(self):
         from lurker_lab.suites.payload_spec import storage_sources
@@ -483,7 +478,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual([row["id"] for row in frozen["plan"]["plan"]], ["B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01"])
         self.assertEqual(frozen["plan"]["suite_commit"], "a" * 40)
         self.assertNotEqual(frozen["plan"]["suite_commit"], frozen["plan"]["product_commit"])
-        self.assertEqual(read_json(root / "setup/debian.json")["status"], "unavailable")
+        self.assertFalse((root / "setup").exists())
         self.assertFalse(read_json(root / "fixtures.json")["payloads"]["bitcoin.pdf"]["available"])
         assets = read_json(root / "source-assets.json")
         self.assertEqual(assets["commit"], frozen["plan"]["product_commit"])

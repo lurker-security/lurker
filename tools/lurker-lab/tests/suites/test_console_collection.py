@@ -35,7 +35,6 @@ from lurker_lab.suites.evidence_transfer import pack_bundle
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
-from test_handoff import setup_receipt
 import test_planner as fixtures
 
 
@@ -64,10 +63,6 @@ class ConsoleCollectionControls(unittest.TestCase):
                                 str(planner.fixture.root / ('control-' + host)),
                                 hashlib.sha256(host.encode()).hexdigest(), 'control-boot-' + host, '/usr/bin/sudo')
             identities[host] = identity
-            receipt = setup_receipt() | {'host_id': host, 'identity': identity.record(),
-                                        'profile_sha256': load_profile(host)['sha256'],
-                                        'prerequisites': {'report-runtime': {'python': sys.executable}}}
-            atomic_json(site.output_root / 'setup/001/hosts' / host / 'receipt.json', receipt)
 
         launches, downloads, terminal, destinations = Counter(), Counter(), {}, {}
         packed, prepared, lock = {}, {}, Lock()
@@ -307,7 +302,7 @@ class ConsoleCollectionControls(unittest.TestCase):
 
         with self.console_round(started, lambda: started + timedelta(days=7), lambda _host: False,
                                 run_host, catalog, drop_launch_reply='debian', qualification=True) as control, ExitStack() as context:
-            def observe(_handoff, _host, _profile, identity, _roots):
+            def observe(_host, _profile, identity, _roots, *_args):
                 tools = {'git': control.git, 'python': sys.executable}
                 return {'ready': True, 'issues': [], 'capabilities': [], 'tools': [], 'selected': tools,
                         'environment': {'HOME': identity.home, 'PATH': '/usr/bin:/bin'},
@@ -341,7 +336,7 @@ class ConsoleCollectionControls(unittest.TestCase):
             network = [context.enter_context(patch.object(socket.socket, name, side_effect=AssertionError('unexpected network call')))
                        for name in ('connect', 'connect_ex', 'sendto')]
             native = {'native_identity': lambda host: control.identities[host.id], 'HostLock': host_lock,
-                      'tools_identity': fixtures.tool_identity, 'qualification_catalog': catalog, 'observe_setup': observe,
+                      'tools_identity': fixtures.tool_identity, 'qualification_catalog': catalog, 'observe_inputs': observe,
                       'checkout_capacity': lambda *_args: {'ready': True}, 'execute_case': run_case,
                       'case_capacity': lambda *_args: {'ready': True, 'admission_enforced': True}}
             for name, value in native.items():
@@ -472,7 +467,6 @@ class ConsoleCollectionControls(unittest.TestCase):
         recipes = frozen['catalog']['recipes']
         assertions = recipes[row['recipe_sha256']]['assertions']
         started = plan['created']
-        handoff = load_json(frozen['files']['setup/' + host.id + '.json'])
         source = load_json(frozen['files']['source.json'])
         artifact = {'name': 'product-source', 'kind': 'source', 'sha256': source['sha256'], 'bytes': source['bytes']}
         # Build only the fixed, local control data. The ordinary collector must
@@ -483,7 +477,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                   'started': started, 'ended': started}
         atomic_json(bundle / 'host.json', common | {'os': identity.system, 'release': identity.release, 'arch': identity.arch,
             'kernel': identity.release, 'boot_ids': [identity.boot], 'login_uid': identity.uid,
-            'profile_sha256': handoff['receipt']['profile_sha256'], 'setup_sha256': handoff['sha256'],
+            'profile_sha256': load_profile(host.id)['sha256'], 'setup_sha256': hashlib.sha256(json_bytes(identity.record())).hexdigest(),
             'product_commit': plan['product_commit'], 'suite_commit': plan['suite_commit'], 'tools': [],
             'packages': [artifact], 'cleanup': 'clean', 'retained': []})
         steps = [{'id': item['id'], 'argv': [], 'exit': None, 'duration_ms': 0, 'expected': item['expected'],

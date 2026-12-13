@@ -147,7 +147,7 @@ def admit_candidate(entry, plan, plan_sha, facts, job, context, observed, measur
     if not compatible_target(identity, package):
         return evidence | {"status": "blocked", "problem": "candidate target differs from the current host"}, None
     if not observed["ready"]:
-        return evidence | {"status": "blocked", "problem": "current setup verification failed"}, None
+        return evidence | {"status": "blocked", "problem": "current host preflight failed"}, None
     host = identity.host_id
     layout = "linux" if identity.system == "Linux" else host if host in {"macos", "netbsd", "openbsd"} else "pkg"
     path = Path(context["archive"]) / candidate_input_path(host, package)

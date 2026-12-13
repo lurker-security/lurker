@@ -29,7 +29,6 @@ from .execution_order import execution_order
 from .macos_inputs import ASSETS as MACOS_ASSETS
 from .fixtures import add_reader_bundle, pilot_fixtures, qualification_fixtures
 from .frozen import freeze_archive
-from .handoff import planned_handoff
 from .operations import supported_operations
 from .payload_spec import storage_sources
 from .qualification_scope import filesystem_scope
@@ -88,7 +87,6 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
     select("0" * 64)
     version = version or tools_identity()
     profiles = {host: load_profile(host) for host in hosts}
-    handoffs = {host: planned_handoff(site.output_root, host, profiles[host]["sha256"]) for host in hosts}
     root = private_directory(site.output_root)
     with tempfile.TemporaryDirectory(prefix=".round-inputs-", dir=root) as temporary:
         temporary = Path(temporary)
@@ -194,8 +192,6 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                       "Complete filesystem, device, desktop and recovery qualification remains outside this pilot scope."]
         presentation = {"schema": 1, "kind": "qualification" if qualification else "pilot",
                         "platforms": {host: PLATFORMS[host] for host in hosts}, "matrix": matrix, "limits": limits}
-        presentation["limits"].extend(host + ": setup is unavailable (" + handoffs[host]["problem"] + ")."
-                                      for host in hosts if handoffs[host]["status"] != "available")
         if suite in {"frontend", "implemented"}:
             presentation["limits"].append("The Mac S05 window check requires its login session and Accessibility approval. The shared Mac policy blocks S07.")
             presentation["limits"].append("S06 uses the installed desktop for create, three unlock/use/lock cycles, mounted payloads, helper execution checks, and native release. Mac S06 requires Accessibility, posted input, Screen Recording and native helper observation.")
@@ -217,7 +213,6 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                   "source.bundle": (temporary / "source.bundle").read_bytes(), "source.json": json_bytes(source),
                   "renderer.json": json_bytes(renderer),
                   "tools.zip": (temporary / "tools.zip").read_bytes(), "tools.json": json_bytes(version),
-                  **{"setup/" + host + ".json": json_bytes(handoffs[host]) for host in hosts},
                   "source-assets.json": json_bytes({"schema": 1, "commit": source["commit"], "files": assets}), **payloads}
         destination = root / ("rounds" if qualification else "pilots") / identifier
         if candidate is not None:

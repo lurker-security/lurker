@@ -27,12 +27,10 @@ MODULE = "lurker_lab.suites.worker"
 
 
 def validate_request(request, frozen, host, identity):
-    handoff = load_json(frozen["files"]["setup/" + host.id + ".json"])
-    runtime = handoff.get("receipt", {}).get("prerequisites", {}).get("report-runtime")
     expected = {"schema": 1, "round": frozen["plan"]["round"], "host": load_json(frozen["files"]["inventory.json"])["hosts"][host.id],
                 "identity": identity.record(), "plan_sha256": frozen["plan_sha256"],
-                "tools_sha256": hashlib.sha256(frozen["files"]["tools.zip"]).hexdigest(), "report_runtime": runtime}
-    if any(request.get(key) != value for key, value in expected.items()) or not runtime or request.get("python") != runtime["python"]:
+                "tools_sha256": hashlib.sha256(frozen["files"]["tools.zip"]).hexdigest(), "python": host.tools.get("python", sys.executable)}
+    if any(request.get(key) != value for key, value in expected.items()):
         raise ValueError("native launch request differs from the frozen plan or host identity")
     if sha256_file(request["tools_path"]) != expected["tools_sha256"]:
         raise ValueError("native launch tools differ from the frozen suite")
@@ -75,10 +73,9 @@ def local_job(plan_path, host_id, result_dir, *, allowed_hosts=None):
                 raise ValueError("prepared native request has a different lock owner")
             HostLock(LocalTransport(), identity, request["token"], round_id).acquire()
         else:
-            handoff = load_json(frozen["files"]["setup/" + host_id + ".json"])
-            runtime = handoff.get("receipt", {}).get("prerequisites", {}).get("report-runtime")
-            if handoff["status"] != "available" or not runtime or handoff["receipt"]["identity"] != identity.record():
-                raise ValueError("apply setup on this native host before qualification dispatch")
+            python = host.tools.get("python", sys.executable)
+            if not Path(python).is_absolute() or not Path(python).is_file():
+                raise ValueError("selected native Python is unavailable")
             if owner_path.exists():
                 owner = read_json(owner_path)
                 if owner["round"] != round_id or owner["identity"] != identity.record():
@@ -92,7 +89,7 @@ def local_job(plan_path, host_id, result_dir, *, allowed_hosts=None):
                        "identity": identity.record(), "token": owner["token"], "plan_sha256": frozen["plan_sha256"],
                        "archive": str(plan_path.parent / "launch/inputs.tar.gz"), "archive_sha256": transfer["sha256"],
                        "tools_path": str(plan_path.parent / "tools.zip"), "tools_sha256": hashlib.sha256(frozen["files"]["tools.zip"]).hexdigest(),
-                       "python": runtime["python"], "report_runtime": runtime}
+                       "python": python}
             atomic_json(request_path, request)
         state = launch_job(job, request_path, sha256_file(request_path), request["tools_path"], request["tools_sha256"], MODULE)
         return job, frozen["plan"], state

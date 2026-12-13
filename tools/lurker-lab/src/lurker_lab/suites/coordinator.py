@@ -140,11 +140,6 @@ def observe_host(root, site, host, identity, *, wait):
                     raise ValueError("qualification dispatch identity or request changed")
                 observation_only = True
         else:
-            handoff = load_json(frozen["files"]["setup/" + host.id + ".json"])
-            if handoff["status"] != "available" or not handoff["receipt"].get("prerequisites", {}).get("report-runtime"):
-                record = {"status": "blocked", "reason": handoff["problem"] or "apply-receipt-unavailable", "lock_retained": False}
-                atomic_json(local / "state.json", record)
-                return record
             if request_path.exists():
                 request = read_json(request_path)
                 if request["identity"] != identity.record():
@@ -165,19 +160,22 @@ def observe_host(root, site, host, identity, *, wait):
                         return record
                     token = uuid.uuid4().hex
                     atomic_json(claim_path, {"schema": 1, "token": token, "round": plan["round"], "identity": identity.record()})
+                bootstrap = resolve(transport)["python"]
+                if not bootstrap:
+                    problem = "Python 3.11 or later is unavailable on the assigned host"
+                    record = {"status": "blocked", "reason": problem, "lock_retained": False}
+                    atomic_json(local / "state.json", record)
+                    return record
                 HostLock(transport, identity, token, plan["round"]).acquire()
                 transferred = prepare_transfer(root)
-                runtime = handoff["receipt"]["prerequisites"]["report-runtime"]
                 request = {"schema": 1, "round": plan["round"], "host": load_json(frozen["files"]["inventory.json"])["hosts"][host.id],
                            "identity": identity.record(), "token": token, "plan_sha256": frozen["plan_sha256"],
                            "archive": str(Path(roots["work_root"]) / (transferred["sha256"] + ".gz")),
                            "archive_sha256": transferred["sha256"], "tools_path": str(Path(roots["work_root"]) / (hashlib.sha256(frozen["files"]["tools.zip"]).hexdigest() + ".zip")),
                            "tools_sha256": hashlib.sha256(frozen["files"]["tools.zip"]).hexdigest(),
-                           "python": runtime["python"], "report_runtime": runtime}
+                           "python": bootstrap}
                 atomic_json(request_path, request)
-            bootstrap = resolve(transport)["python"]
-            if not bootstrap:
-                raise ValueError("apply setup to restore the native bootstrap interpreter")
+            bootstrap = request["python"]
             for path, expected in ((root / "tools.zip", request["tools_path"]), (root / "launch/inputs.tar.gz", request["archive"])):
                 if transfer_file(transport, bootstrap, path, roots["work_root"]) != expected:
                     raise ValueError("native input transfer has an unexpected identity")

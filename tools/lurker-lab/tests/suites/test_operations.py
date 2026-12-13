@@ -13,14 +13,14 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         for host, java in (('fedora', set()), ('gentoo', {'sdk.java-runtime-image'})):
             with self.subTest(host=host):
                 recipes = {recipe['id']: recipe for recipe in pilot_recipes(host, 'a'*64)}
-                self.assertEqual(required_capabilities(recipes['B04']), {'sdk.go-runtime-license'} | java)
+                self.assertEqual(required_capabilities(recipes['B04']), {'build.prerequisites', 'sdk.go-runtime-license'} | java)
                 no_gocryptfs = recipes['B04'] | {'parameters': {'backends': ['cryfs', 'cryptomator']}}
-                self.assertEqual(required_capabilities(no_gocryptfs), java)
+                self.assertEqual(required_capabilities(no_gocryptfs), {'build.prerequisites'} | java)
                 no_cryptomator = recipes['B04'] | {'parameters': {'backends': ['cryfs', 'gocryptfs']}}
-                self.assertEqual(required_capabilities(no_cryptomator), {'sdk.go-runtime-license'})
+                self.assertEqual(required_capabilities(no_cryptomator), {'build.prerequisites', 'sdk.go-runtime-license'})
                 self.assertEqual(required_capabilities(recipes['B01']), set())
         debian = next(recipe for recipe in pilot_recipes('debian', 'a'*64) if recipe['id'] == 'B04')
-        self.assertEqual(required_capabilities(debian), set())
+        self.assertEqual(required_capabilities(debian), {'build.prerequisites'})
 
     def test_scope_admits_only_implemented_native_package_adapters(self):
         debian = supported_operations("debian")

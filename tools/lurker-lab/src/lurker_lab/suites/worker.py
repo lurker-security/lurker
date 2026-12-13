@@ -52,7 +52,7 @@ from .execution_order import REBOOT_OPERATIONS, execution_order
 from .bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT
 from .netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT
 from .inputs_transfer import unpack_inputs
-from .native_inputs import observe_setup
+from .preflight import observe_inputs
 from .native_report import publish_host_report
 from .netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
 from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
@@ -88,7 +88,7 @@ def required_capabilities(recipe):
         return {'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse'}
     if recipe['operation'] == 'release-build':
         backends = recipe['parameters']['backends']
-        required = set()
+        required = {'build.prerequisites'}
         if recipe['host'] in {'fedora', 'gentoo'} and 'gocryptfs' in backends:
             required.add('sdk.go-runtime-license')
         if recipe['host'] == 'gentoo' and 'cryptomator' in backends:
@@ -304,13 +304,16 @@ def required_tools(recipe):
     return {"python"}
 
 
-def prepare_workspace(handoff, host, profile, identity, roots, facts, job, checkout, source, lockfile_sha256, candidate):
+def prepare_workspace(host, profile, identity, roots, facts, job, checkout, source, lockfile_sha256,
+                      owner, python, recipes):
     if facts.exists() or facts.is_symlink():
         raise ValueError("native host facts already exist; observe the original worker instead of restarting")
     private_directory(facts)
     private_directory(facts / "evidence")
-    observed = (observe_setup(handoff, host, profile, identity, roots) if candidate is None
-                else observe_setup(handoff, host, profile, identity, roots, runtime_only=True))
+    tools = set().union(*(required_tools(recipe) for recipe in recipes))
+    required = set().union(*(required_capabilities(recipe) for recipe in recipes))
+    building = any(recipe["operation"] == "release-build" for recipe in recipes)
+    observed = observe_inputs(host, profile, identity, roots, owner, job, python, tools, required, building)
     capacity = checkout_capacity(roots)
     atomic_json(facts / "evidence/checkout-capacity.json", capacity)
     if not capacity["ready"]:
@@ -329,7 +332,7 @@ def prepare_workspace(handoff, host, profile, identity, roots, facts, job, check
             observed["ready"] = False
             observed["issues"].append({"id": "source.temporary", "problem": "short private native temporary storage is unavailable"})
     atomic_json(facts / "evidence/build-temporary.json", {"schema": 1, "temporary": temporary})
-    atomic_json(facts / "evidence/setup-recheck.json", observed)
+    atomic_json(facts / "evidence/preflight.json", observed)
     if observed["ready"]:
         private_directory(checkout.parent)
         checkout_source(job / "inputs/source.bundle", checkout, source, git_path=observed["selected"]["git"])
@@ -339,7 +342,7 @@ def prepare_workspace(handoff, host, profile, identity, roots, facts, job, check
 
 
 def execute(request, job, *, resume=None):
-    fields(request, "schema round host identity token plan_sha256 archive archive_sha256 tools_path tools_sha256 python report_runtime")
+    fields(request, "schema round host identity token plan_sha256 archive archive_sha256 tools_path tools_sha256 python")
     schema(request["schema"])
     digest(request["plan_sha256"])
     host = Host(**request["host"])
@@ -392,11 +395,11 @@ def execute(request, job, *, resume=None):
         raise ValueError("native host assignment differs from the frozen inventory")
     profile = load_profile(host.id)
     if load_json(frozen["files"]["profiles.json"])["hosts"][host.id] != profile:
-        raise ValueError("native setup profile differs from the frozen plan")
-    handoff = load_json(frozen["files"]["setup/" + host.id + ".json"])
-    if (handoff["status"] != "available" or handoff["receipt"].get("prerequisites", {}).get("report-runtime") != request["report_runtime"]
-            or request["report_runtime"]["python"] != request["python"]):
-        raise ValueError("native launch runtime differs from the frozen setup handoff")
+        raise ValueError("native host profile differs from the frozen plan")
+    if (host.tools.get("python", request["python"]) != request["python"]
+            or not Path(request["python"]).is_absolute()
+            or Path(request["python"]).resolve() != Path(sys.executable).resolve()):
+        raise ValueError("native Python differs from the selected test interpreter")
     kind = frozen["catalog"]["kind"]
     candidate = (load_json(frozen["files"]["candidate-inputs.json"])
                  if "candidate-inputs.json" in frozen["files"] else None)
@@ -440,10 +443,11 @@ def execute(request, job, *, resume=None):
     source = load_json(frozen["files"]["source.json"])
     checkout = Path(roots["source_root"]) / plan["round"]
     if checkpoint is None:
-        observed, temporary = prepare_workspace(handoff, host, profile, identity, roots, facts, job,
-                                                checkout, source, lockfile_sha256, candidate)
+        recipes = [frozen["catalog"]["recipes"][row["recipe_sha256"]] for row in rows]
+        observed, temporary = prepare_workspace(host, profile, identity, roots, facts, job, checkout,
+                                                source, lockfile_sha256, owner, request["python"], recipes)
     else:
-        observed = read_json(facts / "evidence/setup-recheck.json")
+        observed = read_json(facts / "evidence/preflight.json")
         temporary = read_json(job / "temporary.json")
         check = observe_checkout(checkout, requested_commit=source["commit"], git_path=observed["selected"]["git"])
         if check["commit"] != source["commit"] or check["tree"] != source["tree"] or check["dirty"]:
@@ -589,7 +593,7 @@ def execute(request, job, *, resume=None):
              "os": identity.system, "release": identity.release, "arch": identity.arch,
              "kernel": " ".join((identity.system, identity.release, os.uname().version)),
              "boot_ids": boot_ids, "login_uid": identity.uid,
-             "started": started, "ended": utc_text(utc_now()), "profile_sha256": profile["sha256"], "setup_sha256": handoff["sha256"],
+             "started": started, "ended": utc_text(utc_now()), "profile_sha256": profile["sha256"], "setup_sha256": sha256_file(facts / "evidence/preflight.json"),
              "product_commit": plan["product_commit"], "suite_commit": plan["suite_commit"], "tools": tools,
              "packages": state["artifacts"], "cleanup": "retained" if retained else "clean", "retained": retained}
     host_record(value, plan, host.id, plan_sha)

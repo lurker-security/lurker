@@ -30,6 +30,7 @@ import test_worker as fixtures
 
 class DurableCoordinatorTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch("lurker_lab.common.ssh.SSH.run", side_effect=AssertionError("unexpected live SSH")))
         self.fixture = fixtures.NativeWorkerControlTests()
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
@@ -108,7 +109,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         def observation(*args):
             return {"status": "absent"} if args[4] == "observe" else {"status": "running"}
         with patch("lurker_lab.suites.coordinator.HostLock"), \
-             patch("lurker_lab.suites.coordinator.resolve", return_value={"python": self.fixture.runtime["python"]}), \
+             patch("lurker_lab.suites.coordinator.resolve", return_value={"python": sys.executable}), \
              patch("lurker_lab.suites.coordinator.transfer_file", side_effect=self.transfer), \
              patch("lurker_lab.suites.coordinator.remote_job", side_effect=observation):
             return observe_host(self.root, self.site, self.host, self.identity, wait=False)
@@ -116,7 +117,7 @@ class DurableCoordinatorTests(unittest.TestCase):
     def test_reconnection_reuses_the_original_request_without_a_second_launch(self):
         observations = [{"status": "absent"}, {"status": "running"}, RuntimeError("controlled SSH loss"), {"status": "running"}]
         with patch("lurker_lab.suites.coordinator.HostLock") as lock, \
-             patch("lurker_lab.suites.coordinator.resolve", return_value={"python": self.fixture.runtime["python"]}), \
+             patch("lurker_lab.suites.coordinator.resolve", return_value={"python": sys.executable}), \
              patch("lurker_lab.suites.coordinator.transfer_file", side_effect=self.transfer) as transfer, \
              patch("lurker_lab.suites.coordinator.remote_job", side_effect=observations) as job:
             first = observe_host(self.root, self.site, self.host, self.identity, wait=False)
@@ -155,7 +156,7 @@ class DurableCoordinatorTests(unittest.TestCase):
                     {"status": "process-check-pending"}, {"status": "terminal", "result": {"worker": "original"}}]
         prefix = "lurker_lab.suites.coordinator."
         with (patch(prefix + "HostLock") as lock,
-              patch(prefix + "resolve", return_value={"python": self.fixture.runtime["python"]}),
+              patch(prefix + "resolve", return_value={"python": sys.executable}),
               patch(prefix + "transfer_file", side_effect=self.transfer) as transfer,
               patch(prefix + "remote_job", side_effect=observed) as job,
               patch(prefix + "time.sleep"), redirect_stdout(StringIO()) as output):
@@ -229,7 +230,7 @@ class DurableCoordinatorTests(unittest.TestCase):
 
         prefix = "lurker_lab.suites.coordinator."
         with patch(prefix + "HostLock") as lock, \
-             patch(prefix + "resolve", return_value={"python": self.fixture.runtime["python"]}), \
+             patch(prefix + "resolve", return_value={"python": sys.executable}), \
              patch(prefix + "transfer_file", side_effect=self.transfer) as transfer, \
              patch(prefix + "remote_job", side_effect=native_job) as job:
             interrupted = observe_host(self.root, self.site, self.host, self.identity, wait=False)
@@ -246,8 +247,9 @@ class DurableCoordinatorTests(unittest.TestCase):
         lock.return_value.acquire.assert_called_once()
 
     def test_failure_before_request_publication_keeps_the_original_lock_claim(self):
-        with patch("lurker_lab.suites.coordinator.HostLock") as lock, \
-             patch("lurker_lab.suites.coordinator.prepare_transfer", side_effect=ValueError("controlled input failure")):
+        with (patch("lurker_lab.suites.coordinator.HostLock") as lock,
+              patch("lurker_lab.suites.coordinator.resolve", return_value={"python": sys.executable}),
+              patch("lurker_lab.suites.coordinator.prepare_transfer", side_effect=ValueError("controlled input failure"))):
             first = observe_host(self.root, self.site, self.host, self.identity, wait=False)
             owner = (self.root / "launch/debian/owner.json").read_bytes()
             second = observe_host(self.root, self.site, self.host, self.identity, wait=False)
@@ -308,12 +310,12 @@ class DurableCoordinatorTests(unittest.TestCase):
         with patch(coordinator + 'inspect_hosts', return_value=({'debian': self.identity}, {})), \
              patch(coordinator + 'SSH', return_value=SimpleNamespace(python=pack)), \
              patch(coordinator + 'subprocess', SimpleNamespace(run=copy, PIPE=subprocess.PIPE, SubprocessError=subprocess.SubprocessError)), \
-             patch(coordinator + 'resolve', return_value={'python': self.fixture.runtime['python']}), \
+             patch(coordinator + 'resolve', return_value={'python': sys.executable}), \
              patch(coordinator + 'transfer_file', side_effect=self.transfer), patch(coordinator + 'remote_job', remote_job), \
              patch(coordinator + 'HostLock') as dispatch_lock, patch.object(worker, 'HostLock') as worker_lock, \
              patch.object(worker, 'native_identity', return_value=self.identity), \
              patch.object(worker, 'tools_identity', side_effect=tool_identity), \
-             patch.object(worker, 'observe_setup', side_effect=lambda *_args: self.fixture.ready_observation()), \
+             patch.object(worker, 'observe_inputs', side_effect=lambda *_args: self.fixture.ready_observation()), \
              patch.object(worker, 'checkout_capacity', return_value={'ready': True}), \
              patch.object(worker, 'case_capacity', return_value={'ready': True, 'admission_enforced': True}), \
              patch.object(worker, 'execute_case', side_effect=fixture_case):
@@ -392,19 +394,20 @@ class DurableCoordinatorTests(unittest.TestCase):
             self.assertEqual(read_json(report / "results.json")["counts"]["planned"],
                              {'netbsd': 31}.get(host, 35 if host in LINUX else 30))
 
-    def test_invalid_setup_is_reported_without_acquiring_a_host_lock_or_transferring_sources(self):
-        from test_handoff import setup_receipt
-        atomic_json(self.site.output_root / "setup/999/hosts/debian/receipt.json", setup_receipt())
-        root = self.fixture.fixture.prepare(identifier="pilot-invalid-setup")
-        with patch("lurker_lab.suites.coordinator.HostLock", side_effect=AssertionError("invalid setup must not acquire a lock")), \
-             patch("lurker_lab.suites.coordinator.transfer_file", side_effect=AssertionError("invalid setup must not transfer")):
-            state = observe_host(root, self.site, self.host, self.identity, wait=False)
-        self.assertEqual(state, {"status": "blocked", "reason": "apply-receipt-invalid", "lock_retained": False})
-        self.assertEqual(read_json(root / "launch/debian/state.json"), state)
+    def test_missing_python_blocks_before_lock_or_transfer(self):
+        prefix = "lurker_lab.suites.coordinator."
+        with (patch(prefix + "resolve", return_value={"python": None}),
+              patch(prefix + "HostLock", side_effect=AssertionError("must not acquire a lock")),
+              patch(prefix + "transfer_file", side_effect=AssertionError("must not transfer"))):
+            state = observe_host(self.root, self.site, self.host, self.identity, wait=False)
+        self.assertEqual(state["status"], "blocked")
+        self.assertIn("Python 3.11", state["reason"])
+        self.assertFalse(state["lock_retained"])
+        self.assertEqual(read_json(self.root / "launch/debian/state.json"), state)
 
     def test_parallel_transfers_serialize_valid_bundle_publication(self):
         self.start()
-        native = self.fixture.check_stale_setup(self.fixture.request, 8)
+        native = self.fixture.check_blocked_preflight(self.fixture.request, 8)
         archive = self.fixture.root / "native-transfer.tar.gz"
         metadata = pack_bundle(native["bundle"], archive, self.frozen["plan"]["round"], "debian",
                                self.frozen["plan_sha256"], native["manifest_sha256"])
