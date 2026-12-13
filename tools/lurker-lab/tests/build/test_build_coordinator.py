@@ -44,7 +44,7 @@ class CoordinatorTests(unittest.TestCase):
                         dict(operation="operation", host="debian", status="FAIL"))
         self.enterContext(patch.object(coordinator, "SSH", side_effect=probe))
         self.enterContext(patch.object(coordinator, "dispatch", side_effect=start))
-        sleep = self.enterContext(patch.object(coordinator.time, "sleep"))
+        sleep = self.enterContext(patch("lurker_lab.common.contact.time.sleep"))
         records = coordinator.coordinate(root, plan, site)
         self.assertEqual(tuple(records), HOST_IDS)
         self.assertNotIn("debian", contacted)

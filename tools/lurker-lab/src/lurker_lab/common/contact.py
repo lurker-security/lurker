@@ -1,0 +1,59 @@
+"""Inspect the complete target selection before independent SSH recovery."""
+
+from threading import Lock
+import time
+
+from .commands import utc_now
+from .polling import poll
+from .ssh import IDENTITY_PROBE, RemoteCommandError, RemoteError, inspect_hosts
+from .validation import timestamp
+
+
+def contacts(pool, hosts, deadline, transport):
+    """Return ready targets first and a resolver for each original assignment."""
+    end = time.monotonic() + (timestamp(deadline) - utc_now()).total_seconds()
+    lock = Lock()
+
+    def probe(name):
+        try:
+            return transport(hosts[name]).shell(IDENTITY_PROBE)
+        except RemoteError as error:
+            return error
+
+    replies = dict(zip(hosts, pool.map(probe, hosts), strict=True))
+
+    class Recorded:
+        def __init__(self, host):
+            self.reply = replies[host.id]
+
+        def shell(self, script):
+            if isinstance(self.reply, RemoteError):
+                raise self.reply
+            return self.reply
+
+    identities, problems = inspect_hosts(hosts.values(), Recorded)
+    pending = {name for name, reply in replies.items()
+               if isinstance(reply, RemoteError) and not isinstance(reply, RemoteCommandError)}
+
+    def resolve(name, *, wait=True):
+        if name not in pending:
+            return identities.get(name), problems.get(name)
+        if not wait:
+            raise replies[name]
+        first = [replies[name]]
+
+        def retry():
+            if first:
+                raise first.pop()
+            response = probe(name)
+            if isinstance(response, RemoteError):
+                raise response
+            return True, response
+
+        recovered = poll(retry, end, now=time.monotonic, sleep=time.sleep)
+        with lock:
+            replies[name] = recovered
+            valid, errors = inspect_hosts(hosts.values(), Recorded)
+            return valid.get(name), errors.get(name)
+
+    return sorted(hosts, key=pending.__contains__), resolve
