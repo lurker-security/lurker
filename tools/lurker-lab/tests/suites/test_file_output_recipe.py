@@ -1,7 +1,7 @@
 import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.assertions import validate_expected
+from lurker_lab.common.assertions import validate_expected
 from lurker_lab.suites.catalog import BITCOIN, key_for, pilot_recipes
 from lurker_lab.suites.file_output_recipe import EXISTS, SAME_INPUT, REFUSALS, file_output_recipe
 from lurker_lab.suites.schema import case_key

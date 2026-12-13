@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from urllib.parse import quote
 
-from .assertions import canonical
+from lurker_lab.common.assertions import canonical
 from .bundles import regular_bytes
 from .qualification_scope import FILESYSTEMS
 from .receipts import choice

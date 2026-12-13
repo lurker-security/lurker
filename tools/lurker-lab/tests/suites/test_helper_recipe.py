@@ -1,7 +1,7 @@
 import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.assertions import validate_expected
+from lurker_lab.common.assertions import validate_expected
 from lurker_lab.suites.catalog import key_for, pilot_recipes, qualification_catalog
 from lurker_lab.suites.helper_protocol import helper_capabilities
 from lurker_lab.suites.helper_recipe import helper_smoke_recipe, helper_system

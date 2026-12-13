@@ -1,7 +1,7 @@
 import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.assertions import validate_expected
+from lurker_lab.common.assertions import validate_expected
 from lurker_lab.suites.catalog import BITCOIN, PILOT_IDS, pilot_recipes, qualification_catalog
 from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, GPG_WRONG_PASSPHRASE, age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe, gpg_mixed_recipe
 from lurker_lab.suites.schema import case_key

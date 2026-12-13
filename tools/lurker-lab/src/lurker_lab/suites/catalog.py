@@ -5,7 +5,7 @@ import hashlib
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from .assertions import validate_expected
+from lurker_lab.common.assertions import validate_expected
 from .schema import case_key, digest, fields, sequence, slug
 
 

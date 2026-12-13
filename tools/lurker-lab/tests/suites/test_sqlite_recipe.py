@@ -5,7 +5,7 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.assertions import validate_expected
+from lurker_lab.common.assertions import validate_expected
 from lurker_lab.suites.mounted_sqlite import sqlite_mount_actions
 from lurker_lab.suites.schema import plan_row
 from lurker_lab.suites.sqlite_recipe import sqlite_profile_recipe

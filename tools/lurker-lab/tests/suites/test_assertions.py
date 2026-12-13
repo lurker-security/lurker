@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.assertions import canonical, compare, evaluate
+from lurker_lab.common.assertions import canonical, compare, evaluate
 
 
 class ComparisonTests(unittest.TestCase):

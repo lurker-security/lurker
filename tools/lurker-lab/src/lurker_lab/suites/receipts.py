@@ -1,6 +1,6 @@
 """Validate native observations before the collector assigns any verdict."""
 
-from .assertions import canonical, evaluate
+from lurker_lab.common.assertions import canonical, evaluate
 from .schema import (CLEANUP, digest, evidence_path, fields, integer, schema,
                      sequence, slug, text, timestamp)
 

@@ -7,7 +7,7 @@ import time
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json
 from lurker_lab.common.source import private_directory
-from .assertions import compare
+from lurker_lab.common.assertions import compare
 from .classification import case_path
 from lurker_lab.common.commands import execute, utc_now, utc_text
 from .receipts import choice, receipt, step

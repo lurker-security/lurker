@@ -3,7 +3,7 @@
 import json
 import math
 
-from .schema import digest, fields, integer
+from lurker_lab.common.validation import digest, fields, integer
 
 
 def canonical(value):

@@ -3,7 +3,7 @@
 import hashlib
 
 from lurker_lab.common.records import json_bytes
-from .assertions import validate_expected
+from lurker_lab.common.assertions import validate_expected
 from .catalog import LINUX, bounded_close_recipe, pilot_catalog
 from .bsd_file_lifecycle import BSD_FILE_HOSTS as BSD_STORAGE_HOSTS, bsd_file_lifecycle_recipe
 from .bsd_passphrase_refusal import ROUTES as BSD_PASSPHRASE_ROUTES, bsd_passphrase_refusal_recipe
