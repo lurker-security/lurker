@@ -49,6 +49,15 @@ rounds. A repeated failure remains a failure.
 
 After collection, open `OUTPUT_ROOT/full-report/index.html`. The coordinator prints the path as `full_report`. The page includes each registered case, even if the run selected only one host. See the [count and selection rules](REPORT.md#all-host-report).
 
+In the private site report, expand **History and evidence** on a case.
+Select **Full log** for the step you need. Keep the page beside the
+`rounds` and `pilots` directories. The links use the original private
+files. The publisher verifies the size and SHA-256 of each linked file.
+A damaged log stops the refresh and leaves the previous page in place.
+
+Use `--destination` to make a portable page without private log links.
+Keep the source directories private. Do not serve the site output root.
+
 Use the following commands to make an empty page, refresh the site report, combine sites, or show a selection. Use the site output root that contains `pilots` and `rounds`. Give each export its own private destination directory. The tool creates the directory if needed and replaces only its report page.
 
 ```sh
