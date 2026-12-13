@@ -23,7 +23,7 @@ REQUIRED = {"round.json", "catalog.json", "fixtures.json", "inventory.json", "pr
             "presentation.json", "report.html.j2", "source.bundle", "source.json", "tools.zip", "tools.json"}
 
 
-def verify_tools(content, identity):
+def verify_tools(content, identity, renderer=None):
     fields(identity, "schema commit tree files")
     schema(identity["schema"])
     digest(identity["commit"], git=True)
@@ -35,6 +35,15 @@ def verify_tools(content, identity):
         digest(expected)
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
         expected_names = ["lurker_lab/" + name for name in identity["files"]] + ["lurker_lab/_build.json"]
+        if renderer is not None:
+            if not isinstance(renderer, dict) or not {"jinja2/__init__.py", "markupsafe/__init__.py"} <= set(renderer):
+                raise ValueError("incomplete frozen renderer inventory")
+            for name, expected in renderer.items():
+                evidence_path(name)
+                if (not name.startswith(("jinja2/", "markupsafe/")) or not name.endswith((".py", "/LICENSE.txt"))
+                        or hashlib.sha256(archive.read(name)).hexdigest() != digest(expected)):
+                    raise ValueError("frozen renderer source mismatch")
+                expected_names.append(name)
         if sorted(archive.namelist()) != sorted(set(expected_names)):
             raise ValueError("frozen tool ZIP differs from its source inventory")
         if load_json(archive.read("lurker_lab/_build.json")) != identity:
@@ -116,7 +125,7 @@ def verify_archive(root):
     tools = load_json(data["tools.json"])
     source = load_json(data["source.json"])
     try:
-        verify_tools(data["tools.zip"], tools)
+        verify_tools(data["tools.zip"], tools, load_json(data["renderer.json"]) if "renderer.json" in data else None)
     except (zipfile.BadZipFile, KeyError, RuntimeError, NotImplementedError) as error:
         raise ValueError("invalid frozen tool ZIP") from error
     fields(source, "commit tree ref sha256 bytes")

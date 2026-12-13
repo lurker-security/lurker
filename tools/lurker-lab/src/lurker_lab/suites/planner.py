@@ -114,7 +114,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "hosts": {name: asdict(host) for name, host in sorted(site.hosts.items())}}
         inventory_data, fixture_data = json_bytes(inventory), json_bytes(fixtures)
         package_tools(temporary / "tools.zip", version)
-        include_renderer(temporary / "tools.zip")
+        renderer = include_renderer(temporary / "tools.zip")
         now = utc_now()
         prefix = "round-" if qualification else "pilot-"
         if identifier is None:
@@ -215,6 +215,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                       if files("lurker_lab").joinpath("_assets/report.html.j2").is_file()
                       else source_path(Path(__file__).resolve().parents[1], "_assets/report.html.j2").read_bytes(),
                   "source.bundle": (temporary / "source.bundle").read_bytes(), "source.json": json_bytes(source),
+                  "renderer.json": json_bytes(renderer),
                   "tools.zip": (temporary / "tools.zip").read_bytes(), "tools.json": json_bytes(version),
                   **{"setup/" + host + ".json": json_bytes(handoffs[host]) for host in hosts},
                   "source-assets.json": json_bytes({"schema": 1, "commit": source["commit"], "files": assets}), **payloads}

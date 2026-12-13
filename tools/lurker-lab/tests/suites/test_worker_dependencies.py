@@ -28,3 +28,20 @@ class WorkerDependenciesTests(unittest.TestCase):
             package.return_value.version = "unexpected"
             with self.assertRaisesRegex(ValueError, "version"):
                 include_renderer(Path(root) / "tools.zip")
+
+    def test_archive_rejects_a_changed_renderer_hash_and_keeps_old_archives_readable(self):
+        from lurker_lab.suites.bundles import load_json
+        from lurker_lab.suites.frozen import verify_tools
+        from test_frozen import frozen_inputs
+
+        _, inputs = frozen_inputs()
+        identity = load_json(inputs["tools.json"])
+        verify_tools(inputs["tools.zip"], identity)
+        with TemporaryDirectory() as root:
+            path = Path(root) / "tools.zip"
+            path.write_bytes(inputs["tools.zip"])
+            renderer = include_renderer(path)
+            verify_tools(path.read_bytes(), identity, renderer)
+            renderer["jinja2/__init__.py"] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "renderer source mismatch"):
+                verify_tools(path.read_bytes(), identity, renderer)

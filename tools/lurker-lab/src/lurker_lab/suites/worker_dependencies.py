@@ -9,6 +9,7 @@ from lurker_lab.environment.report_runtime import inputs
 
 
 def include_renderer(path):
+    manifest = {}
     pins = inputs()["packages"]
     with ZipFile(path, "a") as archive:
         for name in ("Jinja2", "MarkupSafe"):
@@ -27,6 +28,8 @@ def include_renderer(path):
                 digest = urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
                 if not source.hash or source.hash.mode != "sha256" or source.hash.value != digest:
                     raise ValueError(f"coordinator dependency differs from its wheel inventory: {source}")
+                manifest[target] = hashlib.sha256(data).hexdigest()
                 archive.writestr(ZipInfo(target), data, compress_type=ZIP_DEFLATED)
             for required in ("__init__.py", "LICENSE.txt"):
                 archive.getinfo(module + "/" + required)
+    return manifest
