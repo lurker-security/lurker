@@ -128,6 +128,13 @@ WAITING = {"running": "running", "process-check-pending": "waiting for process o
            "ssh-observation-pending": "waiting for SSH observation"}
 
 
+def observe_original(transport, request, envelope, plan, **options):
+    action = ("observe-claim", envelope["job_root"], envelope["request_sha256"], "lurker_lab.suites.worker") \
+        if plan.get("schema") == 3 else ("observe", envelope["job_root"])
+    return remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"],
+                      *action, **options)
+
+
 def wait_worker(transport, request, envelope, local, plan, initial):
     remaining = (timestamp(plan["deadline"]) - utc_now()).total_seconds()
     if remaining <= 0:
@@ -144,9 +151,8 @@ def wait_worker(transport, request, envelope, local, plan, initial):
                 if state["status"] == "ssh-observation-pending":
                     raise RemoteError(state["reason"])
             else:
-                state = remote_job(transport, envelope["bootstrap"], request["tools_path"],
-                                   request["tools_sha256"], "observe", envelope["job_root"],
-                                   timeout=min(30, max(0, deadline - time.monotonic())))
+                state = observe_original(transport, request, envelope, plan,
+                                         timeout=min(30, max(0, deadline - time.monotonic())))
         except RemoteCommandError:
             raise
         except RemoteError as error:
@@ -242,7 +248,7 @@ def observe_host(root, frozen, host, identity, *, wait):
             envelope = {"schema": 1, "bootstrap": bootstrap, "remote_request": remote_request,
                         "request_sha256": sha256_file(request_path), "job_root": str(Path(roots["work_root"]) / "qualification" / plan["round"])}
             atomic_json(envelope_path, envelope)
-        state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "observe", envelope["job_root"])
+        state = observe_original(transport, request, envelope, plan)
         if observation_only and state.get("result", {}).get("status") != "reboot-pending":
             if state["status"] != "terminal":
                 state = {"status": "stopped", "reason": "new boot with no original terminal receipt",
@@ -250,6 +256,13 @@ def observe_host(root, frozen, host, identity, *, wait):
             atomic_json(local / "state.json", state)
             return state
         if state["status"] == "absent":
+            if plan["schema"] == 3:
+                intent = local / "launch-intent.json"
+                if intent.exists():
+                    raise ValueError("uncertain original launch, refusing a second QA worker")
+                if timestamp(plan["deadline"]) <= utc_now():
+                    raise ValueError("round deadline expired before launch")
+                atomic_json(intent, {"request_sha256": envelope["request_sha256"]})
             try:
                 state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "launch", envelope["job_root"],
                                    envelope["remote_request"], envelope["request_sha256"], "lurker_lab.suites.worker")

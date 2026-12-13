@@ -218,6 +218,21 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.assertTrue(record["connected"])
         self.assertEqual(record["attempts"], 2)
 
+    def test_package_worker_missing_after_lost_reply_is_never_launched_twice(self):
+        from lurker_lab.common.ssh import RemoteError
+        prefix = "lurker_lab.suites.coordinator."
+        self.start()
+        frozen = self.frozen | {"plan": self.frozen["plan"] | {"schema": 3, "deadline": "2099-01-01T00:00:00Z"}}
+        absent = {"status": "absent"}
+        with (patch(prefix + "remote_job", side_effect=[absent, RemoteError("lost"), absent]) as job,
+              patch(prefix + "transfer_file", side_effect=AssertionError("no duplicate inputs"))):
+            first = observe_host(self.root, frozen, self.host, self.identity, wait=False)
+            resumed = observe_host(self.root, frozen, self.host, self.identity, wait=False)
+        self.assertEqual(first["status"], "ssh-observation-pending")
+        self.assertIn("uncertain original launch", resumed["reason"])
+        self.assertEqual([call.args[4] for call in job.call_args_list], ["observe-claim", "launch", "observe-claim"])
+        self.assertEqual(job.call_args.args[6], sha256_file(self.root / "launch/debian/request.json"))
+
     def test_prepared_transfer_cannot_silently_change_between_dispatch_attempts(self):
         record = prepare_transfer(self.root)
         self.assertEqual(prepare_transfer(self.root), record)
