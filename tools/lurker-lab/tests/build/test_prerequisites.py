@@ -1,6 +1,7 @@
 import hashlib
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -44,7 +45,8 @@ class ReleasePrerequisitesTests(unittest.TestCase):
             self.assertEqual(bool(row["action"]), row["status"] == "blocked")
         return indexed
 
-    def test_each_package_format_without_install_or_qa_tools(self):
+    @patch.object(prerequisites, "packaging_runtime", return_value={"site": "/private/verified"})
+    def test_each_package_format_without_install_or_qa_tools(self, packaging):
         packagers = ["makepkg", "dpkg-deb", "dpkg-deb", "rpmbuild", "rpmbuild", "emerge",
                      "pkg", "pkg_create", "pkg_create", "pkg", "hdiutil"]
         for target, command in zip(HOST_IDS, packagers, strict=True):
@@ -54,6 +56,7 @@ class ReleasePrerequisitesTests(unittest.TestCase):
                 self.assertEqual(rows["build.packager"]["observed"]["path"], self.tools[command])
                 self.assertFalse((self.root / "mutated").exists())
                 self.assertEqual([name for name, row in rows.items() if row["status"] != "ready"], [])
+        packaging.assert_called_once()
 
     def test_linux_checks_all_six_headers_individually(self):
         self.install("pkg-config", 'if [ "$2" = xkbcommon-x11 ]; then echo unavailable >&2; exit 1; fi\necho 1.2')
@@ -116,3 +119,32 @@ class ReleasePrerequisitesTests(unittest.TestCase):
             child.kill.assert_not_called()
             self.assertEqual(caught.exception.retained["signature"], "fixed")
             self.assertEqual(caught.exception.output, "partial")
+
+    def test_mac_missing_libraries_block_packaging(self):
+        rows = self.observe("macos")
+        self.assertEqual(rows["build.macos-dmg-runtime"]["status"], "blocked")
+        self.assertNotIn("tool.readelf", rows)
+
+    def test_mac_pinned_private_modules_and_inventory(self):
+        site = self.root / "macos-dmg-runtime" / "sdk" / "site-packages"
+        alias = "class Alias:\n    def for_file(path): return None\n"
+        store = ('from contextlib import nullcontext\nclass DSStore:\n'
+                 '    def open(path, mode): return nullcontext({".": {}})\n')
+        for name, version, code in (("ds_store", "1.3.3", store), ("mac_alias", "2.2.2", alias)):
+            (site / name).mkdir(parents=True)
+            (site / name / "__init__.py").write_text(code)
+            metadata = site / (name + "-" + version + ".dist-info")
+            metadata.mkdir()
+            (metadata / "METADATA").write_text(f"Name: {name}\nVersion: {version}\n")
+        env = self.env | {"TMPDIR": str(self.root)}
+        runtime = prerequisites.packaging_runtime(sys.executable, env, self.root)
+        self.assertEqual(runtime["site"], str(site))
+        self.assertEqual(runtime["files"], prerequisites.inventory(site))
+        self.assertEqual(len(runtime["files"]), 2)
+        (site / "mac_alias/__init__.py").write_text(alias + "# changed\n")
+        self.assertNotEqual(runtime["files"], prerequisites.inventory(site))
+        (metadata / "METADATA").write_text("Name: mac_alias\nVersion: 2.2.1\n")
+        self.assertIsNone(prerequisites.packaging_runtime(sys.executable, env, self.root))
+        (site / "mac_alias/link").symlink_to(self.root)
+        with self.assertRaises(ValueError):
+            prerequisites.inventory(site)

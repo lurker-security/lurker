@@ -1,5 +1,6 @@
 """Observe only the native tools and libraries needed for a full release."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -166,4 +167,85 @@ def check(host, identity, tools, environment):
             observed = _probe(config, ["--exists", *libraries], env)
             rows.append(_record("bsd-build-libraries", observed, observed.get("exit") == 0,
                                 f"Provide the native development files for {' and '.join(libraries)}."))
+    if identity.system == "Darwin":
+        python = next(row for row in rows if row["id"] == "tool.python")
+        cache = getattr(host, "roots", {}).get("cache_root")
+        if isinstance(cache, str) and cache.startswith("~/"):
+            cache = Path(env["HOME"]) / cache[2:]
+        runtime = packaging_runtime(python["observed"]["path"], env, cache) if python["status"] == "ready" else None
+        rows.append(_record("build.macos-dmg-runtime", runtime or {"required": DMG_VERSIONS}, bool(runtime),
+                            "Provide ds-store 1.3.3 and mac-alias 2.2.2 for the selected Mac Python."))
     return rows
+
+
+DMG_VERSIONS = {"ds-store": "1.3.3", "mac-alias": "2.2.2"}
+DMG_CHECK = """
+import importlib.metadata as metadata, json, pathlib, sys, tempfile
+site = pathlib.Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(site))
+import ds_store, mac_alias
+for module in (ds_store, mac_alias):
+    if not pathlib.Path(module.__file__).resolve().is_relative_to(site):
+        raise ValueError("DMG module outside selected site")
+with tempfile.TemporaryDirectory() as root:
+    target = pathlib.Path(root) / "sample"
+    target.touch()
+    mac_alias.Alias.for_file(str(target))
+    with ds_store.DSStore.open(str(target.parent / ".DS_Store"), "w+") as store:
+        store["."]["vstl"] = ("type", b"icnv")
+        if len(store) != 1:
+            raise ValueError("DMG metadata probe failed")
+print(json.dumps({name: metadata.version(name) for name in ("ds-store", "mac-alias")}))
+"""
+
+
+def runtime_inputs(kind):
+    if kind != "macos-dmg":
+        raise ValueError("unknown Build runtime")
+    return {"schema": 1, "packages": {name: {"version": ver} for name, ver in DMG_VERSIONS.items()}}
+
+
+def inventory(site):
+    """Recheck this inventory in the DMG pipeline just before packaging."""
+    directory = Path(site)
+    if not directory.is_absolute() or directory.is_symlink():
+        raise ValueError("invalid DMG site")
+    files = {}
+    for name in ("ds_store", "mac_alias"):
+        root = directory / name
+        if root.is_symlink() or not (root / "__init__.py").is_file():
+            raise ValueError("missing or linked DMG library " + name)
+        for path in sorted(root.rglob("*")):
+            if path.is_symlink() or not (path.is_file() or path.is_dir()):
+                raise ValueError("linked or special DMG library file")
+            if path.is_file():
+                files[str(path.relative_to(directory))] = sha256_file(path)
+    return files
+
+
+def packaging_runtime(python, environment, cache):
+    """Inspect the selected interpreter's sites and any existing private DMG SDK."""
+    search = _probe(python, ["-I", "-B", "-c", "import json,sys;print(json.dumps(sys.path))"], environment)
+    if search.get("exit") != 0:
+        return None
+    try:
+        paths = json.loads(search["version"])
+    except ValueError:
+        return None
+    if not isinstance(paths, list) or not all(isinstance(path, str) for path in paths):
+        return None
+    sites = [Path(path) for path in paths if Path(path).is_absolute()]
+    if cache:
+        sites.extend(sorted((Path(cache) / "macos-dmg-runtime").glob("*/site-packages")))
+    for site in dict.fromkeys(sites):
+        try:
+            files = inventory(site)
+            probe = _probe(python, ["-I", "-B", "-c", DMG_CHECK, str(site)], environment)
+            if probe.get("exit") != 0 or json.loads(probe["version"]) != DMG_VERSIONS:
+                continue
+            context = {"python": {"sha256": sha256_file(python)}, "inputs": runtime_inputs("macos-dmg")}
+            return {"python": str(python), "site": str(site), "files": files,
+                    "versions": dict(DMG_VERSIONS), "context": context}
+        except (OSError, ValueError):
+            continue
+    return None
