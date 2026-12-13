@@ -184,6 +184,22 @@ Verify bounded exit for an unreachable host. Corrupt one transfer and check
 that its file stays out of the published packages. Render the same saved
 results twice offline and compare the report bytes.
 
+## Verify a closed operation offline
+
+Keep the original operation directory. Copy the entire output directory,
+including `manifest.json`, to a new location. Keep the relative paths.
+Run this check before you give the packages to QA.
+
+```sh
+lurker-build verify --operation-dir OUTPUT_ROOT/builds/OPERATION_ID --packages ./relocated-packages > verification.json
+```
+
+The verifier compares the saved HTML with a new render in memory. It checks
+the command logs, the number of release commands, the successful native
+receipts and the package bytes. Read each host status and any
+`verification_error`. A successful replay alone does not prove that all
+targets built successfully. The command does not rebuild or replace files.
+
 ## Definition of done
 
 - [ ] Run the installed command on all eleven prepared targets with no Setup
