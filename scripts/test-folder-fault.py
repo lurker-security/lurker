@@ -10,6 +10,7 @@ import argparse
 from contextlib import closing
 import ctypes
 import errno
+import hashlib
 import importlib.util
 import json
 import os
@@ -155,6 +156,7 @@ def main():
         CLI_TEST.terminal([cli, "mount", "--type", kind, str(vault), str(mountpoint)], [secret])
         phase = "commit-baseline"
         payload = b"committed-before-storage-fault\x00" * 256
+        result["original_sha256"] = hashlib.sha256(payload).hexdigest()
         write_synced(mountpoint / "committed-file", payload)
         with closing(sqlite3.connect(mountpoint / "committed.sqlite")) as db:
             require(db.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal", "SQLite WAL is unavailable")
@@ -249,19 +251,26 @@ def main():
         CLI_TEST.terminal([cli, "mount", "--type", kind, str(vault), str(mountpoint)], [secret])
         if append:
             result["append_prefix_after_reopen"] = check_prefix(scratch, scratch_payload)
-        require((mountpoint / "committed-file").read_bytes() == payload, "Previously committed file changed")
+        committed = (mountpoint / "committed-file").read_bytes()
+        result["committed_sha256"] = hashlib.sha256(committed).hexdigest()
+        require(committed == payload, "Previously committed file changed")
         with closing(sqlite3.connect((mountpoint / "committed.sqlite").as_uri() + "?mode=rw", uri=True)) as db:
             require(db.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "SQLite integrity check failed")
             require(db.execute("SELECT payload FROM records WHERE id=1").fetchone() == (payload,),
                     "Original committed row changed")
             if args.backend is None and args.fault != "close":
-                require((mountpoint / "resumed-file").read_bytes() == resumed, "Resumed file changed after reopening")
+                recovered = (mountpoint / "resumed-file").read_bytes()
+                result["resumed_sha256"] = hashlib.sha256(recovered).hexdigest()
+                require(recovered == resumed, "Resumed file changed after reopening")
                 require(db.execute("SELECT payload FROM records WHERE id=2").fetchone() == (resumed,),
                         "Resumed committed row changed")
                 result["resumed_commits_preserved"] = True
         result["committed_baseline_preserved"] = True
         phase = "final-close"
         CLI_TEST.terminal([cli, "unmount", "--type", kind, str(vault)])
+        require(not os.path.ismount(mountpoint), "Vault remained mounted after final close")
+        if args.backend is None:
+            require(PACKAGE.verified_package(prefix, args.commit) == manifest, "Installed package changed")
         phase = "verify-full-storage-result"
         failed_close = args.fault == "close" or (append and result["full_close_exit"] != 0)
         if failed_close:
