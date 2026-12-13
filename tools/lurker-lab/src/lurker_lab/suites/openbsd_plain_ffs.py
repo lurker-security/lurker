@@ -11,7 +11,7 @@ from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
-from .native_probe import NativeProbeTimeout, native_query
+from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, VNDIOCGET, ffs1_identity, ffs2_identity, node_identity,
                                      raw_ffs1_identity, raw_ffs2_identity, raw_node, vnode_backing_identity)
 from .openbsd_crypto_release import openbsd_crypto_released

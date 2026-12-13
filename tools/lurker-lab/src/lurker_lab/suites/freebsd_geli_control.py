@@ -9,7 +9,7 @@ from .freebsd_geli_identity import freebsd_geli_identity
 from .freebsd_md_identity import freebsd_md_identity
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
 from .linux_guard import save_record
-from .native_probe import NativeProbeTimeout, native_query
+from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
 
 

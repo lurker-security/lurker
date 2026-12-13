@@ -21,7 +21,7 @@ from .mount_probe import case_mount_probe
 from .mounted_identity import MountGuard, mounted_mode_matches
 from .mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
-from .native_probe import NativeProbeTimeout
+from lurker_lab.common.native_probe import NativeProbeTimeout
 from .netbsd_cgd_chain import (CGD_DISKLABEL_MOUNTS, CGD_EXTENT_CHECK_FILESYSTEMS, CGD_REFUSE_FILESYSTEMS,
                                require_netbsd_cgd_tools)
 from .netbsd_guard import administrator_python, root_path

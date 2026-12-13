@@ -12,7 +12,7 @@ from .arch_metadata import inspect_metadata
 from .arch_mtree import inspect_mtree
 from .bundles import load_json
 from .linux_payload import PUBLIC, validate_files
-from .native_probe import NativeProbeTimeout, native_query
+from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .pkg_inputs import administrator_file
 from .schema import digest, evidence_path, fields
 from lurker_lab.common.unix_stage import resolve_link

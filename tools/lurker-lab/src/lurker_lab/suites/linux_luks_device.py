@@ -20,7 +20,7 @@ from .linux_ufs_module import admit_corrected_ufs2_driver, admit_writable_ufs1, 
 from .linux_zfs_identity import require_zfs_tools
 from .mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions
-from .native_probe import NativeProbeTimeout
+from lurker_lab.common.native_probe import NativeProbeTimeout
 from .opensuse_ufs2_access import unrelated_account, verify_reopened_access
 from .payload_inputs import load_payload_inputs
 from .payload_spec import storage_sources

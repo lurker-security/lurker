@@ -22,7 +22,7 @@ from .linux_ufs_device_fixture import DEVICE_BASES, UFS_DEVICE_BASE, UFS_DEVICE_
 from .linux_ufs_module import read_ufs_module
 from .mounted_identity import MountGuard
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
-from .native_probe import NativeProbeTimeout
+from lurker_lab.common.native_probe import NativeProbeTimeout
 from .payload_inputs import load_payload_inputs
 from .private_cleanup import cleanup_private_trees
 from .storage_case_inputs import prepare_storage_case_inputs

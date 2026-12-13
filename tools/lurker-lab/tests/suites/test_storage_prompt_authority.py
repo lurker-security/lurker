@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.jobs import process_identity
-from lurker_lab.suites import native_probe
+from lurker_lab.common import native_probe
 from lurker_lab.suites.commands import utc_now,utc_text
 from lurker_lab.suites.storage_prompt_authority import LinuxPromptAuthority
 from lurker_lab.suites.storage_prompts import linux_prompt_context
@@ -31,7 +31,7 @@ class StoragePromptAuthorityControls(unittest.TestCase):
                                else original_resolve(path,*args,**kwargs)))
         self.python=self.enterContext(patch('lurker_lab.suites.storage_prompt_authority.administrator_python',return_value='/usr/bin/python3.13'))
         self.enterContext(patch('lurker_lab.suites.storage_prompt_authority.root_path',side_effect=lambda p:Path(p)))
-        self.query=self.enterContext(patch('lurker_lab.suites.native_probe.native_query',side_effect=self.observation))
+        self.query=self.enterContext(patch('lurker_lab.common.native_probe.native_query',side_effect=self.observation))
         self.authority=LinuxPromptAuthority(self.context,self.root,utc_text(utc_now()+timedelta(seconds=30)))
 
     def observation(self,root,label,argv,**options):

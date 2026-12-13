@@ -19,7 +19,7 @@ from .freebsd_state import parse_mounts
 from .linux_guard import save_record
 from .mount_paths import mount_root_metadata
 from .mounted_identity import mount_unescape
-from .native_probe import NativeProbeTimeout, native_query
+from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .pkg_guard import confirmed_pkg_handoff, guard_owner, pkg_boot_identity, root_directory, root_path
 from .qualification_scope import DIRECTORY_ENGINES
 

@@ -8,7 +8,7 @@ import re
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.source import private_directory
-from . import native_probe
+from lurker_lab.common import native_probe
 from .bundles import load_json
 from .commands import utc_now
 from .linux_guard import administrator_python,root_path

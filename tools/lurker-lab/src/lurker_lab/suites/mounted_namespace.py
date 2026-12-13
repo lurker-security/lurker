@@ -11,7 +11,7 @@ from .bundles import load_json
 from .mounted_identity import MountGuard
 from .mounted_payload import PayloadFailure, PayloadMismatch, payload_journal_path
 from .namespace_directory import NamespaceDirectory, namespace_file_identity
-from .native_probe import native_query
+from lurker_lab.common.native_probe import native_query
 from .payload_files import PayloadDirectory, appledouble_records
 from .payload_spec import payload_expectations, verified_payloads
 

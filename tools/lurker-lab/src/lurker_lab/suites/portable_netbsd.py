@@ -13,7 +13,7 @@ from lurker_lab.common.records import sha256_file
 from .bundles import load_json
 
 from .elf_libraries import dynamic_strings, elf_library_names
-from .native_probe import native_query
+from lurker_lab.common.native_probe import native_query
 from .netbsd_context import NATIVE_TOOLS
 from .netbsd_guard import root_path
 from .netbsd_inputs import dependency_paths

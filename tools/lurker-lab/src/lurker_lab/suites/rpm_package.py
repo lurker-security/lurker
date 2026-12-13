@@ -10,7 +10,7 @@ from lurker_lab.common.records import atomic_json, sha256_file
 from .bundles import load_json
 from .cpio import inspect_newc
 from .linux_payload import validate_files
-from .native_probe import NativeProbeTimeout, native_query
+from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .pkg_inputs import administrator_file
 from .rpm_headers import DEPENDENCIES, HEADER_QUERY, REQUIRES_QUERY, dependency_inventory, header_inventory
 from .schema import digest, fields

@@ -6,7 +6,7 @@ from lurker_lab.common.records import reject_constant, sha256_file, unique_objec
 from .bundles import load_json
 from .linux_guard import confirmed_linux_handoff, guard_owner, root_directory, root_path, save_record
 from .linux_payload import PUBLIC, validate_files
-from .native_probe import NativeProbeTimeout, native_query
+from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .pkg_inputs import administrator_file
 from .schema import digest, evidence_path, fields, text
 from lurker_lab.common.unix_stage import link_target, resolve_link

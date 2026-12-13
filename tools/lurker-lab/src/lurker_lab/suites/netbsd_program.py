@@ -8,7 +8,7 @@ from lurker_lab.common.bsd_payload import validate_bsd_files
 from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
 from .linux_guard import save_record
-from .native_probe import NativeProbeTimeout, native_query
+from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .netbsd_context import NATIVE_TOOLS, verify_context
 from .bsd_reboot_handoff import confirmed_bsd_handoff
 from .netbsd_guard import administrator_python, boot_identity, guard_owner, root_directory, root_path
