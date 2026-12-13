@@ -6,9 +6,8 @@ from pathlib import Path
 import platform
 import re
 import signal
-from zipfile import ZipFile
 
-from lurker_lab.common.records import atomic_bytes, sha256_file
+from .campaign_assets import stage_scripts
 from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .catalog import assertion, key_for
@@ -33,18 +32,6 @@ def linux_folder_recovery_recipe(host, backend):
             "parameters": {"backend": backend}, "assertions": [assertion(name) for name in (
                 "installed-artifact-match", "linux-recovery-runtime-ready", "storage-inventory-readable",
                 "worker-loss-recovery", "installed-source-unchanged", "native-inventory-restored", "cleanup-complete")]}
-
-
-def stage_scripts(inputs, directory, scripts=SCRIPTS):
-    if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
-        raise ValueError("Linux recovery requires the frozen suite archive")
-    with ZipFile(inputs.tools_archive) as archive:
-        for name in scripts:
-            entry = archive.getinfo("lurker_lab/_assets/linux-recovery/" + name)
-            if not 0 < entry.file_size <= 256 * 1024:
-                raise ValueError("Linux recovery script exceeds the asset size bound")
-            atomic_bytes(directory / name, archive.read(entry))
-    return directory / scripts[0]
 
 
 def recovery_matches(report, backend, uid, release, commit, cli_sha256):
@@ -90,7 +77,7 @@ def linux_folder_recovery_case(case, inputs, identity, state):
     if before.get("valid") is not True and not case.retained:
         case.block("setup", {"capability": "native-storage-inventory"})
     case.check("storage-inventory-readable", before.get("valid") is True and not case.retained)
-    script = stage_scripts(inputs, case.work)
+    script = stage_scripts(inputs, case.work, "linux-recovery", SCRIPTS)
     argv = [python, "-I", "-S", "-B", str(script), "--runtime-tests", "--source-commit", inputs.product["commit"],
             "--work-root", str(case.work), cli, backend]
     report, stable = {}, False
