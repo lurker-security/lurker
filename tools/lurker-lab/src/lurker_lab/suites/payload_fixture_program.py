@@ -8,7 +8,7 @@ from .isolation_authority import native_guards
 from .isolation_root import root_record
 from .isolation_startup import startup_process, startup_query
 from .linux_guard import save_record
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .payload_fixture import (PAYLOAD_CONTROL_BASE, control_commands, control_mount_signature, control_process_absent,
                               control_user_file, payload_control_operation, retire_payload_control, run_payload_control)

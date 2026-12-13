@@ -20,7 +20,7 @@ from .linux_ext4_identity import decode_ext4_superblock
 from .linux_zfs_identity import decode_zfs_pool
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .netbsd_cgd_chain import (CGD_DISKLABEL_MOUNTS, CGD_EXTENT_CHECK_FILESYSTEMS, CGD_HAMMER2_FILE_MIB,

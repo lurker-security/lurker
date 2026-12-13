@@ -9,7 +9,7 @@ from .dragonfly_fixture_case import DragonFlyStorageFixture
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
 from .private_cleanup import cleanup_private_trees, observe_tree

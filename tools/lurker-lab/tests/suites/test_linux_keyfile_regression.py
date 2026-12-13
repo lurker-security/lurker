@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites import storage_keyfile_regression as keyfiles
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.storage_keyfile_regression import keyfile_arguments, prepare_binary_keyfiles
 
 

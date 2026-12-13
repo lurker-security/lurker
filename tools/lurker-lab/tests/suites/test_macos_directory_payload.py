@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from lurker_lab.suites.macos_directory_payload import APPLEDOUBLE_PREFIX, SIDECAR, chmod_directory, page_sidecar
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 
 
 class MacDirectoryPayloadControls(unittest.TestCase):

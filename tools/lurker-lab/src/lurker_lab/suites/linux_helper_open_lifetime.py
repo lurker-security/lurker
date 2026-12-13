@@ -10,7 +10,7 @@ from .linux_loop_identity import storage_source_record
 from .linux_observer_handles import linux_root_observer_witness
 from .linux_process_identity import linux_original_process_absence
 from .linux_storage_fixture import STORAGE_FIXTURE_BASE
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 
 
 def helper_open_fixture(image,source,phase,owner):

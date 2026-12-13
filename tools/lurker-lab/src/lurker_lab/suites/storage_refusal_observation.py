@@ -3,7 +3,7 @@
 import os
 
 from .linux_create_policy import no_private_sessions
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .storage_source_digest import storage_fixture_image_hash
 
 

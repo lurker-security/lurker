@@ -13,7 +13,7 @@ from .dragonfly_plain_fuse import dragonfly_fuse_volume_identity, verify_dragonf
 from .dragonfly_ufs1_identity import dragonfly_ufs1_identity
 from .dragonfly_vnode_identity import dragonfly_vnode_identity
 from .freebsd_state import parse_mounts
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from .pkg_guard import root_path
 

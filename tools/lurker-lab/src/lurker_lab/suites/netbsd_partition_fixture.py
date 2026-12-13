@@ -13,7 +13,7 @@ from .bsd_storage_access import ACTIONS, bsd_access_record
 from .bundles import load_json
 from .fat32_identity import decode_fat32_boot_sector
 from .linux_ntfs_identity import decode_ntfs_boot_sector
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .hammer2_data import HAMMER2_UUID
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock

@@ -8,7 +8,7 @@ import stat
 from lurker_lab.common.records import json_bytes
 from .bsd_mounts import parse_native_mounts
 from .linux_loop_identity import storage_source_record
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from .openbsd_crypto_devices import FFS1_OFFSET, node_identity, raw_ffs1_identity, raw_ffs2_identity, vnode_backing_identity
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, openbsd_exchange_filesystem
 from .openbsd_guard import guard_owner, root_path

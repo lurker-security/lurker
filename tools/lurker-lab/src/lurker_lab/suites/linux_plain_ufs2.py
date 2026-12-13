@@ -17,7 +17,7 @@ from .linux_plain_btrfs import IMAGE_BYTES, plain_login_directory, plain_mount_r
 from .linux_process_identity import linux_process_stat
 from .linux_state import mount_inventory
 from .linux_ufs2_identity import UFS2_OBSERVERS, decode_ufs2_superblock, linux_ufs2_attached_driver
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import linux_mount_identity, mount_unescape
 from .storage_native_command import storage_native_command
 

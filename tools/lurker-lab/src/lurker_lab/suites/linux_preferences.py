@@ -16,7 +16,7 @@ from .linux_plain_ufs2 import administrator_plain_ufs2_source
 from .linux_state import mount_inventory, storage_restored
 from .linux_ufs_module import admit_corrected_ufs2_driver, admit_writable_ufs1, read_ufs_formatter
 from .linux_zfs_identity import require_zfs_tools
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import linux_mount_identity, mount_unescape
 from .qualification_scope import DIRECTORY_ENGINES
 

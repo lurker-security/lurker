@@ -10,7 +10,7 @@ import subprocess
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_loop_identity import storage_source_record
 from .linux_ntfs_identity import decode_ntfs_boot_sector
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, ffs1_identity, ffs2_identity,
                                      node_identity, raw_ffs1_identity, raw_ffs2_identity, raw_node, vnode_backing_identity)
 from .openbsd_exchange_filesystem import (OPENBSD_EXCHANGE_TOOLS, openbsd_exchange_extent, openbsd_exchange_filesystem,

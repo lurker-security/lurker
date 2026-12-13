@@ -10,7 +10,7 @@ import sys
 
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .mounted_identity import MountGuard
 
 

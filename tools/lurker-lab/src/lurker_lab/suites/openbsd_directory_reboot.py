@@ -6,7 +6,7 @@ import platform
 
 from .bsd_directory_access import bsd_directory_access_and_features
 from .linux_directory_reboot import directory_reboot_recipe, run_directory_reboot_case
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .openbsd_preferences import OpenBSDPreferences, openbsd_directory_lifecycle_recipe
 
 

@@ -14,7 +14,7 @@ from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
 from .isolation_authority import native_guards
 from . import macos_guard
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE
 from .openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
 from .payload_files import PAYLOAD_DIRECTORY

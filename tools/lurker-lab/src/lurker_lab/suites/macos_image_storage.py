@@ -13,7 +13,7 @@ from .macos_plain_ntfs import macos_ntfs_formatter, mounted_ntfs_volume, native_
 from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
 from .macos_zfs_vault import MacZFSVault
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from .mount_probe import case_mount_probe
 from .payload_spec import storage_sources
 from .storage_case_inputs import prepare_storage_case_inputs

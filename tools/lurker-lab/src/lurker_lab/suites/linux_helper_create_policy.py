@@ -13,7 +13,7 @@ from .linux_process_ancestry import linux_original_ancestry
 from .linux_process_fds import linux_process_descriptors
 from .linux_process_identity import linux_original_process_absence
 from .linux_storage_fixture import STORAGE_FIXTURE_BASE
-from .mount_paths import mount_root_metadata,open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata,open_mount_directory
 
 
 def helper_create_fixture(image,owner):

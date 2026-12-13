@@ -17,7 +17,7 @@ from .dragonfly_preferences_observer import dragonfly_preferences_observer, drag
 from .freebsd_reboot_case import RebootCasePending
 from .installed_helper import installed_package_unchanged
 from .linux_reboot_case import begin_storage_reboot_case
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe
 from .payload_spec import payload_expectations
 from .qualification_scope import DIRECTORY_ENGINES

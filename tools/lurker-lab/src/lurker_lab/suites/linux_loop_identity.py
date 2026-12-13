@@ -5,7 +5,7 @@ import inspect
 from lurker_lab.common.records import reject_constant, unique_object
 from .bundles import load_json
 from .linux_guard import confirmed_linux_handoff, guard_owner, root_path
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 
 
 def storage_source_record(info):

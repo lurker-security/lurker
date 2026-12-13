@@ -11,7 +11,7 @@ from .linux_storage_identity import (administrator_storage_source, linux_mapper_
                                      linux_storage_route, linux_tcrypt_mount_mapper, observe_linux_storage,
                                      read_tcrypt_geometry, require_storage_format)
 from .linux_process_identity import linux_process_stat
-from .mount_paths import mount_root_metadata,open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import linux_mount_identity
 from .linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .linux_luks2_profile import read_luks2_profile

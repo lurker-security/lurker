@@ -9,7 +9,7 @@ import unittest
 
 from lurker_lab.suites.gocryptfs_profile import gocryptfs_create_profile
 from lurker_lab.suites.directory_profile import read_directory_profile
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 
 
 class GocryptfsProfileTests(unittest.TestCase):

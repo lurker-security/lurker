@@ -10,7 +10,7 @@ import sys
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .macos_state import disk_identity, uuid_identity
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mount_probe import NativeMountProbe
 from .mounted_identity import MountGuard
 from .mounted_namespace import run_namespace_phase

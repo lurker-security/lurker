@@ -10,7 +10,7 @@ from .cms_selection import select_provider
 from .cryfs_envelope import EXPECTED_FIELDS, CryFSMetadataCrypto, authenticated_create_profile
 from .cryfs_profile_close import BSD_PATHS, bsd_profile_command, profile_mount_options
 from .directory_profile import directory_profile_recipe, read_directory_profile
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 
 
 CRYFS_PROFILE_LINES = {'filesystem-version': '- Filesystem format version: 0.10',

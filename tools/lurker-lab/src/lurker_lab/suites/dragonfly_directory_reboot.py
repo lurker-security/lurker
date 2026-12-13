@@ -8,7 +8,7 @@ from .bsd_directory_access import bsd_directory_access_and_features
 from .dragonfly_plain_hammer2 import same_reopened_hammer2
 from .dragonfly_preferences import DragonFlyPreferences, dragonfly_directory_lifecycle_recipe
 from .linux_directory_reboot import directory_reboot_recipe, run_directory_reboot_case
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 
 
 OPERATION = 'dragonfly-directory-reboot'

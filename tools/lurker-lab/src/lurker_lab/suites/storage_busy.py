@@ -5,7 +5,7 @@ import os
 from .age_passphrase import terminal_check
 from .installed_helper import installed_package_unchanged
 from .linux_loop_identity import storage_source_record
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_namespace import protected_payload_snapshot
 from .payload_inputs import load_payload_inputs
 from .storage_busy_recipe import BUSY_CLOSE_ASSERTIONS

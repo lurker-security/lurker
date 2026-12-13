@@ -5,7 +5,7 @@ import inspect
 from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_reboot_handoff import confirmed_bsd_handoff
 from .bundles import load_json
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .openbsd_guard import boot_identity, guard_owner, root_path
 
 

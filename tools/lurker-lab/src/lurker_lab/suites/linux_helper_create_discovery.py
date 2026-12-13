@@ -10,7 +10,7 @@ from .linux_cryptsetup_policy import native_cryptsetup_tool
 from .linux_lease_admission import trusted_process_executable
 from .linux_process_ancestry import linux_original_ancestry
 from .linux_process_identity import linux_process_identity
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 
 
 def helper_create_process_candidates(paths):

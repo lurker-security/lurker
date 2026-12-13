@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock,patch
 
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.mounted_identity import MountGuard
 from lurker_lab.suites.mounted_namespace import (FREEBSD_EXFAT_MTIME_NS, NAMESPACE_ACTIONS, NAMESPACE_SHA256, REVERSED_SHA256,
                                                 NamespaceFailure, namespace_bytes, run_namespace_phase)

@@ -9,7 +9,7 @@ from .linux_force_recipe import linux_force_recipe
 from .linux_loop_identity import storage_source_record
 from .linux_luks2_profile import read_luks2_profile
 from .linux_state import storage_restored
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_namespace import protected_payload_snapshot
 from .payload_inputs import load_payload_inputs
 from .storage_commands import storage_cli_command

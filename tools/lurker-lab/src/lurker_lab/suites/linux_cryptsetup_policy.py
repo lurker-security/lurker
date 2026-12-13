@@ -11,7 +11,7 @@ from .linux_process_fds import linux_process_descriptors
 from .linux_process_identity import linux_process_identity
 from .linux_process_identity import linux_original_process_absence
 from .linux_process_watch import linux_process_pidfd_witness
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from .storage_commands import linux_create_cipher
 
 

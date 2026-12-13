@@ -14,7 +14,7 @@ from .installed import installed_candidate, private_environment
 from .macos_image_evidence import apfs_volume, apple_image_profile, disk_image_encryption, image_topology, mounted_volume
 from .macos_image_recipe import PAYLOAD, macos_image_metadata_recipe, macos_image_recipe
 from .macos_smoke import capture_state
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from .private_cleanup import cleanup_private_trees
 
 

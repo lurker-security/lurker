@@ -7,7 +7,7 @@ from .bsd_preferences_observer import bsd_preferences_paths, bsd_preferences_ses
 from .bundles import load_json
 from .dragonfly_mount import read_dragonfly_mount
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_HAMMER2_BASE
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .pkg_guard import boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner, root_path
 from .pkg_program import administrator_python
 from .qualification_scope import DIRECTORY_ENGINES

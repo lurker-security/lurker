@@ -9,7 +9,7 @@ from .bsd_reboot_handoff import confirmed_bsd_handoff
 from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
 from .linux_guard import save_record
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .openbsd_context import verify_context
 from .openbsd_guard import administrator_python, boot_identity, guard_owner, root_directory, root_path

@@ -7,7 +7,7 @@ from .freebsd_geli_profile import freebsd_geli_image_bytes
 from .freebsd_md_identity import freebsd_md_units
 from .freebsd_fstat import freebsd_fstat_empty
 from .linux_loop_identity import storage_source_record
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from .pkg_guard import guard_owner, root_path
 
 

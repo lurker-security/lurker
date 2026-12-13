@@ -7,7 +7,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from lurker_lab.suites.mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.suites.mounted_identity import MountGuard, linux_mount_identity, mount_unescape, mounted_mode_matches
 
 

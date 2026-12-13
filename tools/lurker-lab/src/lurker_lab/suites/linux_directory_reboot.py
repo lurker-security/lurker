@@ -16,7 +16,7 @@ from .linux_directory_access import directory_access_and_features
 from .linux_directory_lifecycle import LinuxDirectoryLifecycle, linux_directory_lifecycle_recipe
 from .linux_plain_btrfs import plain_mount_row, same_plain_btrfs
 from .linux_reboot_case import begin_storage_reboot_case
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_inventory import capture_storage
 

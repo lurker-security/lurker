@@ -13,7 +13,7 @@ from .macos_image_case import DISKUTIL, HDIUTIL, image_identity
 from .macos_image_evidence import owned_whole_image_device
 from .macos_images import WHOLE, entities, native_plist
 from .macos_state import uuid_identity
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 
 
 ATTACH_DEPRECATION = (b"hdiutil: WARNING: 'hdiutil attach -nomount -nobrowse ...' is deprecated. "

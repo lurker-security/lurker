@@ -4,7 +4,7 @@ import os
 import stat
 
 from lurker_lab.common.records import json_bytes
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .mounted_identity import MountGuard
 from .payload_files import PayloadDirectory, PayloadMismatch, payload_file_record, payload_name
 

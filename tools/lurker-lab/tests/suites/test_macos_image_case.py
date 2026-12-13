@@ -19,7 +19,7 @@ from lurker_lab.suites.macos_partition_storage import MacPartitionStorage, macos
 from lurker_lab.suites.macos_veracrypt_storage import (
     MacNTFSVeraCryptStorage, MacZFSVeraCryptStorage, macos_veracrypt_storage_recipe,
 )
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from test_schema import plan
 
 

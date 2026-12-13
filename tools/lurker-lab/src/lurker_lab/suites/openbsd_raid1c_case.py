@@ -15,7 +15,7 @@ from .bundles import load_json
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_loop_identity import storage_source_record
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mount_probe import case_mount_probe
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
 from .openbsd_guard import administrator_python, root_path

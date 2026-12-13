@@ -14,7 +14,7 @@ from .installed_helper import installed_package_unchanged
 from .macos_image_case import DISKUTIL, HDIUTIL, MacImageLifecycle, image_identity, mount_permissions
 from .macos_image_evidence import disk_image_encryption
 from .macos_images import native_plist
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
 from .mounted_sqlite import sqlite_mount_actions

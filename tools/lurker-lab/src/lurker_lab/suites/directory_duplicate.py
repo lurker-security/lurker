@@ -4,7 +4,7 @@ import os
 
 from .age_passphrase import terminal_check
 from .catalog import assertion
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .mounted_identity import MountGuard
 from .mounted_preferences import CONTENTS, check_records
 from .payload_files import PayloadDirectory

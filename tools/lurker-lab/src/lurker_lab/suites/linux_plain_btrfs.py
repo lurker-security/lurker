@@ -23,7 +23,7 @@ from .linux_state import mount_inventory
 from .linux_ufs1_identity import decode_ufs1_superblock
 from .linux_xfs_identity import decode_xfs_superblock
 from .linux_zfs_identity import decode_zfs_pool, protected_zfs_tool, read_linux_zfs_pool
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import linux_mount_identity, mount_unescape
 from .storage_native_command import storage_native_command
 

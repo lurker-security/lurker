@@ -8,7 +8,7 @@ import re
 import stat
 
 from .bundles import load_json
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from .openbsd_assigned_disk import OPENBSD_SD, inspect_openbsd_whole_disk, openbsd_disk_node, openbsd_disk_query
 from .openbsd_crypto_devices import node_identity, raw_node
 from .openbsd_crypto_disk import (OPENBSD_CRYPTO_DISK_FILESYSTEMS, administrator_openbsd_crypto_disk_source,

@@ -17,7 +17,7 @@ from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE, DRAGONFLY_LUKS1_MOUNTS
 from .dragonfly_plain_fuse import require_dragonfly_fuse_tools
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions

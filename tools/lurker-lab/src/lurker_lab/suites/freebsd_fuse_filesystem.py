@@ -18,7 +18,7 @@ from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .linux_zfs_identity import decode_zfs_pool
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from .pkg_guard import boot_fields, boot_matches, guard_owner, root_path
 

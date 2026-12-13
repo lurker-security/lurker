@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 
 
 class MountPathControls(unittest.TestCase):

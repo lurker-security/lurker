@@ -5,7 +5,7 @@ import os
 from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .linux_btrfs_features import observe_file_features
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from .mounted_identity import MountGuard
 from .opensuse_ufs2_access import unrelated_access_denied, unrelated_command
 from .payload_files import PAYLOAD_DIRECTORY

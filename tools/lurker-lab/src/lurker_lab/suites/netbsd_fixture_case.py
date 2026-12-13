@@ -8,7 +8,7 @@ import platform
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .desktop_storage_recipe import desktop_storage_recipe
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from .mount_probe import NativeMountProbe, compile_mount_probe
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_cgd_metadata_recipe import OPERATION as CGD_METADATA

@@ -15,7 +15,7 @@ from .directory_payload_case import execute_directory_payload
 from .dragonfly_folder_fault import archived_folder_fault_matches, observe_folder_fault
 from .dragonfly_folder_roles import NATIVE_PROGRAM, observe_dragonfly_folder_roles
 from .dragonfly_preferences import DragonFlyPreferences, dragonfly_preferences_recipe
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .payload_spec import storage_sources
 from lurker_lab.common.pkg_inputs import administrator_file
 from .storage_case_inputs import prepare_storage_case_inputs

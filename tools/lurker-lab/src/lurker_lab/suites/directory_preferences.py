@@ -20,7 +20,7 @@ from .directory_profile import read_directory_profile
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
 from .file_objects import object_snapshot, same_protected_object
 from .installed import installed_candidate, private_environment
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe
 from .mounted_identity import MountGuard
 from .mounted_preferences import PreferencesInventoryFailure, preferences_expected, run_preferences_phase

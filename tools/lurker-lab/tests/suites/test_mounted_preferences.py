@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.mounted_identity import MountGuard
 from lurker_lab.suites.mounted_preferences import PreferencesInventoryFailure, SENTINEL_BYTES, run_preferences_phase
 from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory

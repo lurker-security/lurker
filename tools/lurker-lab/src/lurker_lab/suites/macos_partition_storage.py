@@ -14,7 +14,7 @@ from .macos_partition_evidence import (PARTITION_IMAGE_BYTES, macos_partition_de
 from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
 from .macos_veracrypt_evidence import mounted_dos_volume
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .payload_spec import storage_sources
 from .private_cleanup import cleanup_private_trees

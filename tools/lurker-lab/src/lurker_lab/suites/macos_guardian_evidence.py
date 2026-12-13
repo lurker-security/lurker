@@ -5,7 +5,7 @@ from pathlib import Path
 import stat
 
 from .bundles import load_json
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 
 
 GUARDIAN_PREFIX = Path('/usr/local/libexec/lurker-filesystems/native-guardian-v2')

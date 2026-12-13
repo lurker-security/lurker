@@ -17,7 +17,7 @@ from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_HAMMER2_BASE, HAMMER2_UUID,
 from .dragonfly_storage_fixture import dragonfly_fixture_queries
 from .freebsd_state import parse_mounts
 from .linux_guard import save_record
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .mounted_identity import mount_unescape
 from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .pkg_guard import confirmed_pkg_handoff, guard_owner, pkg_boot_identity, root_directory, root_path

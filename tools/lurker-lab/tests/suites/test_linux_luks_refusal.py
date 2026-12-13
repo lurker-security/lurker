@@ -9,7 +9,7 @@ from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.linux_luks_refusal import observe_wrong_luks_passphrase
 from lurker_lab.suites.linux_luks_refusal_recipe import WRONG_OPEN_ASSERTIONS, linux_luks_refusal_recipe
 from lurker_lab.suites.linux_loop_identity import storage_source_record
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 
 
 @unittest.skipIf(os.getuid() == 0, "requires a login user for the fixture claim")

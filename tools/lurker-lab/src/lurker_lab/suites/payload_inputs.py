@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import stat
 
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from .payload_spec import payload_expectations, verified_payloads
 
 

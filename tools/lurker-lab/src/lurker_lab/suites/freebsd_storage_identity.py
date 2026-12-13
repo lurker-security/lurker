@@ -21,7 +21,7 @@ from .linux_ext4_identity import decode_ext4_superblock
 from .linux_loop_identity import storage_source_record
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .linux_zfs_identity import decode_zfs_pool
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
 from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path

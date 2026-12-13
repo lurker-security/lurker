@@ -5,7 +5,7 @@ from pathlib import Path
 import secrets
 
 from .installed import private_environment
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .openbsd_crypto_chain import openbsd_chain_matches
 from .openbsd_fixture_case import OpenBSDStorageFixture
 from .openbsd_softraid_profile import read_softraid_file_profile

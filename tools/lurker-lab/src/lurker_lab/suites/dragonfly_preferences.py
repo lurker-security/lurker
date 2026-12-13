@@ -21,7 +21,7 @@ from .dragonfly_plain_fuse import DRAGONFLY_PLAIN_FUSE
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS, administrator_dragonfly_plain_backing_source
 from .dragonfly_plain_partition import administrator_dragonfly_plain_partition_source
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .pkg_guard import root_path
 from lurker_lab.common.pkg_inputs import administrator_file

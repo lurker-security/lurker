@@ -17,7 +17,7 @@ from .macos_backing import exact_transport
 from .macos_guardian_evidence import mount_record
 from .macos_guard import trusted_path
 from .macos_image_case import MacImageLifecycle, admit_image_case
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe, case_mount_probe
 from .mounted_identity import MountGuard
 from .mounted_preferences import preferences_expected, run_preferences_phase

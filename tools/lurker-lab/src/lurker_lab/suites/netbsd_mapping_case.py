@@ -8,7 +8,7 @@ import shutil
 
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mount_probe import NativeMountProbe, compile_mount_probe
 from .mounted_identity import MountGuard
 from .netbsd_cryfs_mapping import cryfs_mount_matches, netbsd_cryfs_mapping

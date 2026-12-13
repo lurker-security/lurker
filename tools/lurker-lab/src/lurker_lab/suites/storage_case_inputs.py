@@ -8,7 +8,7 @@ import stat
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .fixtures import validate_lock
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from .payload_inputs import load_payload_inputs
 from .payload_spec import storage_sources
 from .reader_seeds import BUNDLE_BYTES, BUNDLE_SHA256

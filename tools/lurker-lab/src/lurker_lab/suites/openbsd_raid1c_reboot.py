@@ -10,7 +10,7 @@ from .bsd_vault_workload import verify_bsd_vault_payload
 from .bundles import regular_bytes
 from .freebsd_reboot_case import RebootCasePending
 from .linux_reboot_case import begin_storage_reboot_case
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .openbsd_mount import is_openbsd_reboot_mountpoint
 from .openbsd_raid1c_case import OpenBSDRaid1c
 from .openbsd_raid1c_recipe import openbsd_raid1c_reboot_recipe

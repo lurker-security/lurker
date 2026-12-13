@@ -14,7 +14,7 @@ from .directory_duplicate import directory_duplicate_recipe
 
 from .directory_preferences import (DirectoryPreferences, case_sessions, directory_destination_recipe,
                                     directory_preferences_recipe, directory_wrong_credential_recipe)
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .netbsd_cryfs_mapping import cryfs_mount_matches
 from .netbsd_cgd_chain import NETBSD_HAMMER2_TOOLS

@@ -15,7 +15,7 @@ from .credential_smoke import keyfile_snapshot
 from .freebsd_state import storage_restored
 from .installed import installed_candidate, private_environment
 from .linux_loop_identity import storage_source_record
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.common.pkg_inputs import administrator_file
 from .private_cleanup import cleanup_private_trees
 from .storage_inventory import capture_storage

@@ -9,7 +9,7 @@ from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.directory_preferences import DirectoryPreferences, writable_freebsd_preferences_mount
 from lurker_lab.suites.freebsd_preferences import BACKENDS, OPERATION, registered_mount_matches
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import preferences_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools

@@ -16,7 +16,7 @@ from .bundles import load_json
 from .catalog import assertion, key_for
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .mounted_identity import MountGuard, mounted_mode_matches
 from .mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase

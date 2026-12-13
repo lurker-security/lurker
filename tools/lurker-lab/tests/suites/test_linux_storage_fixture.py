@@ -13,7 +13,7 @@ import uuid
 from lurker_lab.suites.linux_storage_fixture import (administrator_storage_fixture_source,storage_fixture_operation,
                                                     storage_fixture_directories)
 from lurker_lab.suites.linux_loop_identity import storage_source_record
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 
 
 class StorageFixtureControls(unittest.TestCase):

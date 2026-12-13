@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.suites.cases import CaseBlocked, CaseFailed
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.linux_loop_identity import storage_source_record
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import refusal_scope_keys
 from lurker_lab.suites.storage_options import exercise_options, storage_option_refusal

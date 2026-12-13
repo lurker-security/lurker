@@ -9,7 +9,7 @@ from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .desktop_storage_recipe import desktop_storage_recipe
 from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE, administrator_freebsd_fixture_source
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from .mount_probe import NativeMountProbe, compile_mount_probe
 from .pkg_program import administrator_python
 from .storage_fixture_case import StorageFixture, StorageFixtureFailure

@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.linux_loop_identity import storage_source_record
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.storage_busy import observe_busy_close
 from lurker_lab.suites.storage_busy_recipe import BUSY_CLOSE_ASSERTIONS, bsd_busy_recipe, linux_busy_recipe
 from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend

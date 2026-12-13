@@ -6,7 +6,7 @@ from .age_passphrase import terminal_check
 from .installed_helper import installed_package_unchanged
 from .linux_create_policy import no_private_sessions
 from .linux_luks_refusal_recipe import WRONG_OPEN_ASSERTIONS, linux_luks_refusal_recipe
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .storage_prompts import linux_prompt_context, storage_prompt_sequence
 from .storage_source_digest import storage_fixture_image_hash
 

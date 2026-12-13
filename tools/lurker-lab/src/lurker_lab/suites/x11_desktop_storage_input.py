@@ -13,7 +13,7 @@ from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
 from .linux_create_mismatch import CREATE_LAYOUTS, _field, _wait
 from .linux_loop_identity import storage_source_record
 from .linux_storage_fixture import STORAGE_FIXTURE_BASE
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE
 from .openbsd_storage_fixture import OPENBSD_FIXTURE_BASE, OPENBSD_FIXTURE_SCOPE
 from .x11_input_owner import DesktopInputUnavailable

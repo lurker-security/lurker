@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock,patch
 
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.mounted_identity import MountGuard
 from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory, PayloadMismatch
 

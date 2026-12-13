@@ -22,7 +22,7 @@ from .linux_plain_btrfs import FORMATTERS, plain_tool
 from .linux_process_fds import linux_fdinfo
 from .linux_userspace_veracrypt import IMAGE_BYTES, UserspaceVeraCrypt, run_user_veracrypt
 from .linux_xfs_identity import decode_xfs_superblock
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 from .mounted_identity import MountGuard, linux_mount_identity
 from .opensuse_ufs2_access import unrelated_access_denied, unrelated_account
 from .payload_spec import storage_sources

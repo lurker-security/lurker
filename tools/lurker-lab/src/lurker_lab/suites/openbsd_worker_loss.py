@@ -10,7 +10,7 @@ from .bsd_reader_admin import bounded_regular_file
 from .bsd_worker_loss import BSDWorkerLoss, bound_worker_session, private_session_directory, private_session_record
 from .bundles import load_json
 from .directory_preferences import registered_native_mount_matches
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .openbsd_guard import boot_identity, guard_owner, root_path
 from .openbsd_mount import observe_openbsd_mount
 from .openbsd_plain_ffs import OPENBSD_PLAIN_FFS_BASE

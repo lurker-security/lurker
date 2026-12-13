@@ -3,7 +3,7 @@
 import os
 
 from .bsd_process_exit import bsd_process_matches
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import MountGuard
 
 

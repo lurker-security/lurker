@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from lurker_lab.suites.desktop_exec import DesktopExecActivity
 from lurker_lab.suites.linux_loop_identity import storage_source_record
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.x11_desktop_storage_input import X11DesktopStorageInput
 from lurker_lab.suites.x11_input_owner import DesktopInputUnavailable
 

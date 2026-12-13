@@ -7,7 +7,7 @@ from .linux_lease_identity import lease_primitives_source,linux_lease_source_pee
 from .linux_lease_watch import linux_pidfd_witness
 from .linux_loop_identity import observe_linux_loop
 from .linux_process_identity import linux_process_identity
-from .mount_paths import open_mount_directory
+from lurker_lab.common.mount_paths import open_mount_directory
 
 
 def trusted_process_executable(pid,path,expected_sha256):

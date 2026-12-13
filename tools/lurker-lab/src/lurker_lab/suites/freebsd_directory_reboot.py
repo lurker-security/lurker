@@ -9,7 +9,7 @@ from .directory_preferences import case_sessions
 from .freebsd_plain_ufs2 import same_reopened_ufs2
 from .freebsd_preferences import freebsd_directory_lifecycle_recipe, FreeBSDPreferences
 from .linux_directory_reboot import directory_reboot_recipe, run_directory_reboot_case
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 
 
 OPERATION = 'freebsd-directory-reboot'

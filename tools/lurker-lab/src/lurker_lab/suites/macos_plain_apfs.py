@@ -6,7 +6,7 @@ import stat
 
 from .macos_image_case import DISKUTIL, HDIUTIL, held_image_mount, image_identity
 from .macos_image_evidence import apfs_volume, disk_image_encryption, image_topology, mounted_volume
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 
 
 class MacPlainAPFSImage:

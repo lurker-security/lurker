@@ -8,7 +8,7 @@ from .bsd_file_lifecycle import observe_pathconf_feature
 from .bsd_reader_admin import bounded_regular_file
 from .bsd_storage_access import TRAVERSAL_CONTROL, administrator_bsd_access_source, unrelated_bsd_access_denied
 from .bundles import load_json
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import MountGuard
 from .mounted_namespace import protected_payload_snapshot
 from .payload_inputs import load_payload_inputs

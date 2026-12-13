@@ -30,7 +30,7 @@ from .linux_ufs1_identity import check_ufs1_mount, decode_ufs1_superblock, linux
 from .linux_ufs2_identity import observe_linux_ufs2
 from .linux_xfs_identity import linux_xfs_identity
 from .linux_zfs_identity import linux_zfs_identity
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import linux_mount_identity, mount_unescape
 
 

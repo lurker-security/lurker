@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.linux_loop_identity import storage_source_record
-from lurker_lab.suites.mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.suites.netbsd_cgd_parameters import read_cgd_sidecar
 from lurker_lab.suites.netbsd_recovery_case import netbsd_missing_sidecar, withhold_netbsd_sidecar
 from lurker_lab.suites.storage_source_digest import storage_fixture_image_hash

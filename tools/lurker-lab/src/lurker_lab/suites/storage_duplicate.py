@@ -5,7 +5,7 @@ import os
 from .age_passphrase import terminal_check
 from .installed_helper import installed_package_unchanged
 from .linux_loop_identity import storage_source_record
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_namespace import protected_payload_snapshot
 from .netbsd_cgd_parameters import read_cgd_sidecar
 from .payload_inputs import load_payload_inputs

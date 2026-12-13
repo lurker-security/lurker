@@ -20,7 +20,7 @@ from .freebsd_backing_case import PEFS_TOOLS
 from .freebsd_plain_ufs2 import (FREEBSD_EXT4_FORMAT, FREEBSD_FUSE_BACKINGS, FREEBSD_PLAIN_BACKINGS,
                                 administrator_plain_ufs2_source)
 from .freebsd_state import storage_restored
-from .mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .pkg_guard import root_path
 from lurker_lab.common.pkg_inputs import administrator_file

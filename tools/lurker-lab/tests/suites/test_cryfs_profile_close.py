@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cryfs_profile_close import UNMOUNT, assigned_mount, close_profile_mount, profile_mount_options
-from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.common.mount_paths import mount_root_metadata
 
 
 class CryfsProfileCloseTests(unittest.TestCase):

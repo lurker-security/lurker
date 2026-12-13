@@ -24,7 +24,7 @@ from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_luks1_profile import decode_luks1_profile
 from .linux_ntfs_identity import decode_ntfs_boot_sector
-from .mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .pkg_guard import guard_owner, root_path
 
 
