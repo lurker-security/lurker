@@ -215,7 +215,7 @@ def run_file_reboot_case(case, context, fixture_type):
                    and storage_resources_released(released['state'], identity.system))
         mounted_phase(fixture, frontend, payloads, 'verify', credential)
         final = observe(fixture, 'verify-closed', 'source-identity-stable')
-        case.check('source-identity-stable', final['claim']['source'] == checkpoint['source']
+        case.check('source-identity-stable', final['claim']['source'] == released['claim']['source']
                    and final['state']['next_phase'] == 3)
         installed = installed_package_unchanged(state)
         case.add_evidence('installed-source-final', installed)
