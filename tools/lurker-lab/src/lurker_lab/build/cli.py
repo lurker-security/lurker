@@ -1,0 +1,69 @@
+"""Independent native release publication and offline Build report replay."""
+
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+from lurker_lab.common.collection_lock import collection_lock
+from lurker_lab.common.inventory import load_site
+from lurker_lab.common.records import atomic_bytes, read_json
+from .coordinator import coordinate
+from .plan import prepare, read_plan
+from .report import exit_code, publish, render
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(64, f"{self.prog}: {message}\n")
+
+
+def main(argv=None):
+    parser = Parser(prog="lurker-build", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    build = commands.add_parser("all", help="build one native release per target")
+    build.add_argument("--config", type=Path, required=True)
+    build.add_argument("--repo", type=Path, required=True)
+    build.add_argument("--commit", required=True)
+    build.add_argument("--output", type=Path, required=True)
+    resume = commands.add_parser("collect", help="resume an existing operation by ID")
+    resume.add_argument("--config", type=Path, required=True)
+    resume.add_argument("--operation", required=True)
+    replay = commands.add_parser("report", help="render an existing operation offline")
+    replay.add_argument("--results", type=Path, required=True)
+    args = parser.parse_args(argv)
+    code = 64
+    try:
+        if args.command == "report":
+            results = read_json(args.results)
+            destination = args.results.with_name("report.html")
+            if args.results.name != "results.json":
+                raise ValueError("use the operation results.json file")
+            atomic_bytes(destination, render(results))
+            print(destination)
+            return exit_code(results)
+        site = load_site(args.config)
+        if args.command == "all":
+            root = prepare(site, args.repo, args.commit, args.output)
+        else:
+            if not re.fullmatch(r"build-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}", args.operation):
+                raise ValueError("invalid operation ID")
+            root = site.output_root / "builds" / args.operation
+            if root.is_symlink() or not root.is_dir():
+                raise ValueError("unknown Build operation")
+        print(root.name, flush=True)
+        with collection_lock(root):
+            plan = read_plan(root)
+            code = 2
+            records = coordinate(root, plan, site)
+            code = publish(root, plan, records)
+            print(root / "results.json", root / "report.html", plan["output"], sep="\n")
+            return code
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        print(f"lurker-build: {error}", file=sys.stderr)
+        return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
