@@ -38,23 +38,27 @@ def build_checks(host, profile, identity, environment):
 def observe_inputs(host, profile, identity, roots, owner, journal, python, tools, required, building):
     # Keep the observed release in the evidence. The installer profile does not
     # restrict which releases can run tests on an independently prepared host.
-    configured = select_tools(profile, host.tools)
+    package_only = profile is None
+    if package_only and building:
+        raise ValueError("package QA cannot request release build checks")
+    configured = host.tools if package_only else select_tools(profile, host.tools)
     host = replace(host, tools=configured | {"python": python})
     base = tool_environment(host, profile)
     cache = Path(roots["cache_root"])
     # Also search already installed user SDKs. Never run a manager to fetch an SDK.
-    sdk_dirs = [str(path) for pattern in ("age/*", "go/*/bin", "jdk/*/bin")
+    sdk_dirs = [str(path) for pattern in (("age/*",) if package_only else ("age/*", "go/*/bin", "jdk/*/bin"))
                 for path in sorted((cache / "sdks").glob(pattern), reverse=True) if path.is_dir()]
     environment = {"HOME": identity.home, "PYTHONDONTWRITEBYTECODE": "1",
                    "PATH": os.pathsep.join([*sdk_dirs, base["PATH"]])}
-    for name in ("CARGO_HOME", "RUSTUP_HOME", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR"):
+    for name in () if package_only else ("CARGO_HOME", "RUSTUP_HOME", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR"):
         if name in base:
             environment[name] = base[name]
-    if host.id == "gentoo" and base.get("LURKER_GO_LICENSE_DIR"):
+    if not package_only and host.id == "gentoo" and base.get("LURKER_GO_LICENSE_DIR"):
         environment["LURKER_GO_LICENSE_DIR"] = base["LURKER_GO_LICENSE_DIR"]
     probes = environment | {"LC_ALL": "C", "GOTOOLCHAIN": "local", "RUSTUP_AUTO_INSTALL": "0"}
     selected, ready, inventory, records = {}, {}, [], []
-    for name in sorted({"python", "git"} | tools):
+    mandatory = {"python"} if package_only else {"python", "git"}
+    for name in sorted(mandatory | tools):
         path = resolve_tool(name, host, probes)
         actual = (go_sdk.observe_go(path, probes, host.id) if name == "go"
                   else observe(path, ARGUMENTS.get(name, ["--version"]), probes))

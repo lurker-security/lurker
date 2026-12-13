@@ -36,6 +36,15 @@ class PreparedHostTests(unittest.TestCase):
         self.assertEqual(result["selected"]["python"], sys.executable)
         self.assertFalse((self.root / "cache").exists())
 
+    def test_package_qa_observes_only_runtime_tools(self):
+        with patch.object(preflight, "select_tools", side_effect=AssertionError("no setup profile")), \
+             patch.object(preflight, "build_checks", side_effect=AssertionError("no build checks")), \
+             patch.dict(os.environ, {"CARGO_HOME": "/absent"}):
+            result = preflight.observe_inputs(self.host, None, self.identity, {"cache_root": self.root / "cache"},
+                                              {}, self.root, sys.executable, set(), set(), False)
+        self.assertEqual(result["tool_ready"], {"python": True})
+        self.assertNotIn("CARGO_HOME", result["environment"])
+
     def test_missing_compiler_does_not_disable_other_cases(self):
         self.host = replace(self.host, tools={"cargo": "/missing/cargo"})
         result = self.observe(["cargo"])
