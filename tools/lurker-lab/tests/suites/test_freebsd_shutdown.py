@@ -63,6 +63,12 @@ class FreeBSDShutdownConsoleTests(unittest.TestCase):
             ssh.assert_not_called()
 
     def test_resume_observes_the_original_reboot_and_verifies_once(self):
+        self.check_resume({'site_sha256': 'f' * 64}, '/native/work')
+
+    def test_resume_uses_original_work_root_after_site_edits(self):
+        self.check_resume({'work_root': '/original/work'}, '/original/work')
+
+    def check_resume(self, saved, expected_root):
         with TemporaryDirectory() as tmp:
             operation = '20261212T000000Z-a1b2c3d4'
             host = SimpleNamespace(id='freebsd', reboot_guest=True,
@@ -75,7 +81,7 @@ class FreeBSDShutdownConsoleTests(unittest.TestCase):
             local.mkdir(parents=True, mode=0o700)
             archive = local / 'tools.zip'
             atomic_bytes(archive, b'frozen tools')
-            manifest = {'site_sha256': site.sha256, 'operation': operation, 'before': before.record(),
+            manifest = {**saved, 'operation': operation, 'before': before.record(),
                         'case': 'V10', 'mountpoint': str(FIXTURE_ROOT / 'assigned/mount'),
                         'cli_sha256': 'b' * 64, 'tools_sha256': sha256_file(archive)}
             atomic_json(local / 'manifest.json', manifest)
@@ -101,6 +107,7 @@ class FreeBSDShutdownConsoleTests(unittest.TestCase):
                     (local / 'verified.json').unlink()
                     resume_shutdown(site, operation)
             native.assert_called_once()
+            self.assertEqual(native.call_args.args[3], Path(expected_root) / 'freebsd-shutdown' / operation)
             native.return_value.use_archive.assert_called_once_with(archive)
             reboot.assert_called_once_with(native.return_value, host, 'original probe', launch=False, handoff=False)
             verify.assert_called_once_with(native.return_value, b'original credential', {'status': 'ready'},

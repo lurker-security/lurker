@@ -8,6 +8,7 @@ import secrets
 import uuid
 from zipfile import ZipFile
 
+from lurker_lab.common.inventory import remote_path
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, sha256_file
 from lurker_lab.common.source import package_tools, private_directory, transfer_file
@@ -217,7 +218,7 @@ def resume_shutdown(site, operation):
     local = site.output_root / 'freebsd-shutdown' / operation
     manifest_bytes = regular_bytes(local, 'manifest.json')
     manifest = load_json(manifest_bytes)
-    if manifest['site_sha256'] != site.sha256 or manifest['operation'] != operation:
+    if manifest['operation'] != operation:
         raise ValueError('The FreeBSD shutdown request differs from the original run')
     with collection_lock(local):
         return _resume_shutdown(host, local, manifest, hashlib.sha256(manifest_bytes).hexdigest())
@@ -251,7 +252,9 @@ def _resume_shutdown(host, local, manifest, manifest_sha):
     archive = local / 'tools.zip'
     if hashlib.sha256(regular_bytes(local, archive.name)).hexdigest() != manifest['tools_sha256']:
         raise ValueError('The original FreeBSD shutdown tool archive changed')
-    work = Path(host.resolved_roots(before.home)['work_root']) / 'freebsd-shutdown' / operation
+    # Older checkpoints recorded only a site digest, without the remote work root.
+    root = manifest['work_root'] if 'work_root' in manifest else host.resolved_roots(before.home)['work_root']
+    work = Path(remote_path(root, 'work_root', allow_home=False)) / 'freebsd-shutdown' / operation
     native = NativeShutdown(ssh, before, local, work, guard, owner, Path(manifest['mountpoint']),
                             manifest['cli_sha256'], case_id=case_id)
     native.use_archive(archive)
@@ -286,10 +289,10 @@ def run_shutdown(site, target, candidate, product_commit, shutdown_reserve, *, c
     local = private_directory(site.output_root / 'freebsd-shutdown' / operation)
     print('freebsd_shutdown=' + str(local), flush=True)
     with collection_lock(local):
-        return _run_shutdown(site, host, target, candidate, product_commit, shutdown_reserve, case_id, operation, local)
+        return _run_shutdown(host, target, candidate, product_commit, shutdown_reserve, case_id, operation, local)
 
 
-def _run_shutdown(site, host, target, candidate, product_commit, shutdown_reserve, case_id, operation, local):
+def _run_shutdown(host, target, candidate, product_commit, shutdown_reserve, case_id, operation, local):
     result = {'schema': 1, 'case': case_id, 'operation': operation, 'status': 'BLOCKED',
               'cleanup': 'not-started', 'lock_retained': False}
     if case_id == 'V10':
@@ -307,11 +310,12 @@ def _run_shutdown(site, host, target, candidate, product_commit, shutdown_reserv
             atomic_bytes(inputs / name, payloads[item['path']])
         ssh = SSH(host)
         before = identify(ssh)
-        work = Path(host.resolved_roots(before.home)['work_root']) / 'freebsd-shutdown' / operation
+        work_root = host.resolved_roots(before.home)['work_root']
+        work = Path(work_root) / 'freebsd-shutdown' / operation
         token = uuid.uuid4().hex
         guard = HostLock(ssh, before, token, operation)
         owner = owner_record(before, token, operation)
-        manifest = {'schema': 1, 'operation': operation, 'site_sha256': site.sha256, 'before': before.record(),
+        manifest = {'schema': 1, 'operation': operation, 'work_root': work_root, 'before': before.record(),
                     'tools_commit': identity['commit'], 'tools_sha256': sha256_file(archive), 'cli_sha256': candidate,
                     'product_commit': product_commit, 'mountpoint': str(target), 'fixture_lock': lock,
                     'watchdog_reserve_seconds': shutdown_reserve, 'reboot_handoff': True}
