@@ -8,6 +8,7 @@ import shutil
 import tempfile
 import zipfile
 
+from lurker_lab.common.packages import SUFFIX, target, validate_manifest
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes
 from lurker_lab.common.source import SOURCE_REF, private_directory
 from .assertions import validate_expected
@@ -53,6 +54,19 @@ def verify_tools(content, identity, renderer=None):
                 raise ValueError("frozen tool ZIP source digest mismatch")
 
 
+def verify_assignments(records, hosts):
+    if not isinstance(records, dict) or sorted(records) != hosts:
+        raise ValueError("incomplete QA package inventory")
+    for host, item in records.items():
+        if isinstance(item, dict) and item.keys() == {"problem"}:
+            if host not in SUFFIX or not isinstance(item["problem"], str) or not item["problem"].strip():
+                raise ValueError("invalid package problem")
+            continue
+        validate_manifest({"schema": 1, "packages": {host: item}}, frozen=True)
+        if not target(host).items() <= item.items() or not item["path"].endswith(SUFFIX[host]):
+            raise ValueError("unexpected package target")
+
+
 def verify_archive(root):
     root = Path(root)
     lock = load_json(regular_bytes(root, "inputs.json"))
@@ -60,7 +74,8 @@ def verify_archive(root):
     schema(lock["schema"])
     sequence(lock["files"], file_record)
     names = [item["path"] for item in lock["files"]]
-    if names != sorted(set(names)) or not REQUIRED.issubset(names) or "inputs.json" in names:
+    source_inputs = {"source.bundle", "source.json", "profiles.json"}
+    if names != sorted(set(names)) or not (REQUIRED - source_inputs).issubset(names) or "inputs.json" in names:
         raise ValueError("incomplete or ambiguous frozen round inputs")
     data = {}
     for item in lock["files"]:
@@ -73,6 +88,11 @@ def verify_archive(root):
             raise ValueError("frozen input bytes changed: " + item["path"])
         data[item["path"]] = content
     plan = round_plan(load_json(data["round.json"]))
+    if plan["schema"] == 3:
+        if "packages.json" not in data or (source_inputs | {"source-assets.json"}).intersection(data):
+            raise ValueError("package rounds require package assignments and exclude source inputs")
+    elif not source_inputs.issubset(data) or "packages.json" in data:
+        raise ValueError("incomplete or ambiguous frozen round inputs")
     if plan["round"] != lock["round"]:
         raise ValueError("input lock differs from the planned round identity")
     for name, field in (("fixtures.json", "fixtures_sha256"), ("inventory.json", "inventory_sha256")):
@@ -123,26 +143,33 @@ def verify_archive(root):
         if [assertion["id"] for assertion in recipe["assertions"]] != row["assertions"]:
             raise ValueError("planned assertions differ from the frozen recipe")
     tools = load_json(data["tools.json"])
-    source = load_json(data["source.json"])
     try:
         verify_tools(data["tools.zip"], tools, load_json(data["renderer.json"]) if "renderer.json" in data else None)
     except (zipfile.BadZipFile, KeyError, RuntimeError, NotImplementedError) as error:
         raise ValueError("invalid frozen tool ZIP") from error
-    fields(source, "commit tree ref sha256 bytes")
-    integer(source["bytes"])
-    if source["ref"] != SOURCE_REF:
-        raise ValueError("frozen product bundle has an unexpected source ref")
-    if tools["commit"] != plan["suite_commit"] or source["commit"] != plan["product_commit"] or source["tree"] != plan["product_tree"]:
+    if tools["commit"] != plan["suite_commit"]:
         raise ValueError("frozen tool or product revision differs from the plan")
-    if len(data["source.bundle"]) != source["bytes"] or hashlib.sha256(data["source.bundle"]).hexdigest() != source["sha256"]:
-        raise ValueError("frozen product bundle differs from its source identity")
+    if plan["schema"] == 3:
+        if catalog["kind"] != "qa" or hashlib.sha256(data["packages.json"]).hexdigest() != plan["packages_sha256"]:
+            raise ValueError("QA package inventory differs from the round plan")
+        verify_assignments(load_json(data["packages.json"]), plan["hosts"])
+    else:
+        source = load_json(data["source.json"])
+        fields(source, "commit tree ref sha256 bytes")
+        integer(source["bytes"])
+        if source["ref"] != SOURCE_REF:
+            raise ValueError("frozen product bundle has an unexpected source ref")
+        if source["commit"] != plan["product_commit"] or source["tree"] != plan["product_tree"]:
+            raise ValueError("frozen tool or product revision differs from the plan")
+        if len(data["source.bundle"]) != source["bytes"] or hashlib.sha256(data["source.bundle"]).hexdigest() != source["sha256"]:
+            raise ValueError("frozen product bundle differs from its source identity")
     if hashlib.sha256(data["report.html.j2"]).hexdigest() != tools["files"]["_assets/report.html.j2"]:
         raise ValueError("frozen template differs from the suite asset inventory")
     return {"plan": plan, "plan_sha256": hashlib.sha256(data["round.json"]).hexdigest(),
             "catalog": catalog, "presentation": load_json(data["presentation.json"]), "files": data}
 
 
-def freeze_archive(root, plan, inputs):
+def freeze_archive(root, plan, inputs, *, packages=None):
     round_plan(plan)
     if "round.json" in inputs or "inputs.json" in inputs:
         raise ValueError("the freezer owns the round manifest and input lock")
@@ -164,6 +191,8 @@ def freeze_archive(root, plan, inputs):
             atomic_bytes(temporary / name, content)
         atomic_json(temporary / "inputs.json", {"schema": 1, "round": plan["round"], "files": records})
         verified = verify_archive(temporary)
+        if packages is not None:
+            os.rename(packages, temporary / "packages")
         os.rename(temporary, root)
         descriptor = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
         try:

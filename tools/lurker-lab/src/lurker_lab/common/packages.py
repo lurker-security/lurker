@@ -25,7 +25,7 @@ def target(host):
     return {"os": system, "arch": arch, "distribution": distribution}
 
 
-def validate_manifest(value):
+def validate_manifest(value, *, frozen=False):
     if (not isinstance(value, dict) or value.keys() != {"schema", "packages"}
             or type(value["schema"]) is not int or value["schema"] != 1
             or not isinstance(value["packages"], dict)):
@@ -35,6 +35,8 @@ def validate_manifest(value):
             raise ValueError(f"invalid package manifest entry for {host}")
         for name in ("path", "os", "arch", "version", "sha256", "distribution", "product_commit"):
             field = item[name]
+            if frozen and name == "version" and field is None:
+                continue
             if name in ("distribution", "product_commit") and field is None:
                 continue
             if not isinstance(field, str) or not field.strip() or not field.isprintable():

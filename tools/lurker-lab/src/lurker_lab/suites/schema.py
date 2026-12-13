@@ -44,7 +44,13 @@ def round_plan(value):
     if isinstance(value, dict) and "baseline_sha256" in value:
         names += " baseline_sha256"
         digest(value["baseline_sha256"])
-    if isinstance(value, dict) and type(value.get("schema")) is int and value["schema"] == 2:
+    packages = isinstance(value, dict) and type(value.get("schema")) is int and value["schema"] == 3
+    if packages:
+        fields(value, names + " packages_sha256")
+        digest(value["packages_sha256"])
+        if value["product_commit"] is not None or value["product_tree"] is not None:
+            raise ValueError("package rounds identify products per target")
+    elif isinstance(value, dict) and type(value.get("schema")) is int and value["schema"] == 2:
         names += " candidate_sha256"
         fields(value, names)
         digest(value["candidate_sha256"])
@@ -54,7 +60,7 @@ def round_plan(value):
     text(value["round"])
     if timestamp(value["deadline"]) <= timestamp(value["created"]):
         raise ValueError("round deadline must follow its creation")
-    for name in ("product_commit", "product_tree", "suite_commit"):
+    for name in (("suite_commit",) if packages else ("product_commit", "product_tree", "suite_commit")):
         digest(value[name], git=True)
     for name in ("inventory_sha256", "fixtures_sha256"):
         digest(value[name])

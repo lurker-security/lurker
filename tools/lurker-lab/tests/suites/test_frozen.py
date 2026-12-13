@@ -1,5 +1,6 @@
 import hashlib
 import io
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -36,6 +37,24 @@ def frozen_inputs(template=b"canonical template"):
 
 
 class FrozenArchiveTests(unittest.TestCase):
+    def test_package_plan_binds_target_and_excludes_product_source(self):
+        value, inputs = frozen_inputs()
+        host, = value["hosts"]
+        catalog = json.loads(inputs["catalog.json"])
+        inputs["catalog.json"] = json_bytes(catalog | {"kind": "qa"})
+        for name in ("source.bundle", "source.json", "profiles.json"):
+            del inputs[name]
+        inputs["packages.json"] = json_bytes({host: {"problem": "package unavailable"}})
+        value.update(schema=3, product_commit=None, product_tree=None,
+                     packages_sha256=hashlib.sha256(inputs["packages.json"]).hexdigest())
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            freeze_archive(root / "valid", value, inputs)
+            with self.assertRaisesRegex(ValueError, "exclude source"):
+                freeze_archive(root / "source", value, inputs | {"source.bundle": b"source"})
+            with self.assertRaisesRegex(ValueError, "inventory differs"):
+                freeze_archive(root / "changed", value, inputs | {"packages.json": b"{}"})
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
