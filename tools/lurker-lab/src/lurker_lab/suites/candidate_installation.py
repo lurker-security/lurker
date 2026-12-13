@@ -6,6 +6,7 @@ import re
 from subprocess import SubprocessError
 
 from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
+from lurker_lab.common.ssh import NATIVE_IDENTITIES
 from .arch_install import verify_arch_registration
 from .arch_metadata import DEPENDENCIES as ARCH_DEPENDENCIES
 from .arch_program import PACMAN
@@ -115,8 +116,12 @@ def installation_check(plan, plan_sha, facts, job, host, version, *, checkpoint=
 def compatible_target(identity, package):
     if (identity.host_id, identity.system, identity.arch) != (package['host'], package['os'], package['arch']):
         return False
+    # uname -r identifies the producing kernel, not the package's runtime requirements.
+    _, _, distribution = NATIVE_IDENTITIES[identity.host_id]
+    if distribution and identity.distribution != distribution:
+        return False
     if identity.host_id != 'archlinux':
-        return identity.release == package['release']
+        return True
     # The native Arch package ships userspace files and declares its ABI floor.
     # The current boot and case-specific kernel facilities have separate checks.
     native = package['native']

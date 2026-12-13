@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.ssh import Identity, NATIVE_IDENTITIES
 from lurker_lab.suites.candidate_installation import admit_candidate, compatible_target, verify_arch_dependencies
 from lurker_lab.suites.cases import CaseBlocked
 
@@ -29,11 +29,20 @@ class CandidateTargetTests(unittest.TestCase):
                 native = self.package['native'] | change
                 self.assertFalse(compatible_target(self.identity, self.package | {'native': native}))
 
-    def test_other_targets_keep_their_recorded_release_requirement(self):
-        identity = dataclasses.replace(self.identity, host_id='debian', distribution='debian')
-        package = self.package | {'host': 'debian', 'native': {}}
-        self.assertFalse(compatible_target(identity, package))
-        self.assertTrue(compatible_target(identity, package | {'release': identity.release}))
+    def test_other_targets_record_kernel_changes_without_requiring_a_rebuild(self):
+        for host, (system, arch, distribution) in NATIVE_IDENTITIES.items():
+            if host == 'archlinux':
+                continue
+            with self.subTest(host=host):
+                identity = dataclasses.replace(self.identity, host_id=host, system=system, arch=arch,
+                                               distribution=distribution or '', release='new')
+                package = {'host': host, 'os': system, 'arch': arch, 'release': 'old', 'native': {}}
+                self.assertTrue(compatible_target(identity, package))
+                self.assertTrue(compatible_target(identity, package | {'release': identity.release}))
+                for name in ('host', 'os', 'arch'):
+                    self.assertFalse(compatible_target(identity, package | {name: 'other'}))
+                if distribution:
+                    self.assertFalse(compatible_target(dataclasses.replace(identity, distribution='other'), package))
 
     def test_in_place_runtime_dependency_check_uses_read_only_native_query(self):
         case = Mock()
