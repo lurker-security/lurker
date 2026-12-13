@@ -72,7 +72,7 @@ def build_macos(case, inputs, identity, cache_root, state, assets, build_runtime
     source_clean(case, inputs)
     runtime = build_runtimes.get('macos-dmg')
     if runtime is None:
-        case.block('setup', {'capability': 'build.macos-dmg-runtime', 'problem': 'verified private packaging SDK is unavailable'})
+        case.block('setup', {'capability': 'build.macos-dmg-runtime', 'problem': 'required Mac packaging libraries are unavailable or incompatible'})
     if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
         raise ValueError('Mac build and distribution auditors differ from the frozen suite archive')
     architecture = 'arm64' if identity.arch == 'aarch64' else identity.arch

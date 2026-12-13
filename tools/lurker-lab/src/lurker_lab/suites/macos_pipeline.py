@@ -12,7 +12,8 @@ import sys
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.environment.report_runtime import inputs as runtime_inputs, inventory as runtime_inventory
+from lurker_lab.environment.report_runtime import inputs as runtime_inputs
+from .macos_dmg_probe import inventory as runtime_inventory
 from .commands import BUILD_ENVIRONMENT
 from .macos_inputs import ASSETS, snapshot_inputs
 from .schema import digest, fields, integer
@@ -50,7 +51,7 @@ def validate_request(request):
     runtime = request['runtime']
     if (runtime['python'] != tools['python'] or runtime['context']['python']['sha256'] != sha256_file(Path(tools['python']).resolve())
             or runtime['context']['inputs'] != runtime_inputs('macos-dmg') or runtime_inventory(runtime['site']) != runtime['files']):
-        raise ValueError('native Mac packaging SDK changed after setup')
+        raise ValueError('native Mac packaging SDK changed after preflight')
     for name, sha in request['assets'].items():
         if sha256_file(source / name) != digest(sha):
             raise ValueError('native Mac packaging asset differs from the frozen source')
