@@ -160,7 +160,7 @@ F05 uses a writable UFS2 work root and FUSE access for the assigned login. It ho
 
 For F02, use an empty caller-owned 0700 mountpoint below protected traversable ancestors.
 On uncertain close, preserve the mount, guardian and provider evidence. Never detach a physical provider as a vnode.
-Use the [guardian setup](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md) for the XFS/Btrfs disk cases. Use `scripts/test-freebsd-filesystem-imports.py` for readers and `scripts/test-filesystem-cli.py` for directory cases on prepared plain mounts.
+Verify the [guardian prerequisites](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md) for the XFS/Btrfs disk cases. Use `scripts/test-freebsd-filesystem-imports.py` for readers and `scripts/test-filesystem-cli.py` for directory cases on prepared plain mounts.
 
 For the F02 file cases, put `scripts/test-freebsd-guardian-close.py` in an administrator-owned directory with a protected `scratch` subdirectory. Give the test login separate private work and mount directories below `scratch`. Use the verified native package and the fixed PDF. Run this command as the assigned login.
 
@@ -224,7 +224,7 @@ The script holds an open PDF in the mounted vault. It verifies the busy refusal,
 
 To run F06 in the same round as V10 on one saved PKG, use the [FreeBSD reboot round](../ROUND.md#freebsd-geli-reboot-in-a-round).
 
-Use a disposable FreeBSD guest with `reboot_guest = true` in the site file. Install the verified native package. Use the [shutdown service configuration](../../ENVIRONMENT_SETUP/native/freebsd/README.md) to set a cohort with one entry. Use the `root` account and an assigned mountpoint below `/var/db/lurker-lab/freebsd-shutdown-fixture/`. The native GELI close requires root. Give the SSH login ownership of the empty `0700` mountpoint in an administrator-owned parent. Keep `vault.img` absent from that parent. Use the product commit and installed CLI digest from the package evidence. Supply the time needed by the other shutdown services.
+Use a disposable FreeBSD guest with `reboot_guest = true` in the site file. Install the verified native package. Verify that the [shutdown service configuration](../../ENVIRONMENT_SETUP/native/freebsd/README.md) has one assigned entry. Use the `root` account and an assigned mountpoint below `/var/db/lurker-lab/freebsd-shutdown-fixture/`. The native GELI close requires root. Verify that the SSH login owns the empty `0700` mountpoint in an administrator-owned parent. Keep `vault.img` absent from that parent. Use the product commit and installed CLI digest from the package evidence. Supply the time needed by the other shutdown services.
 
 On the coordinator, put the three verified PDFs in `fixtures/` below the configured output root. Use each file's SHA-256 as its complete file name. The suite creates `page.txt` from its fixed text. Verify PDF lengths and digests against the [storage fixture table](../FIXTURES.md) before you start F06.
 

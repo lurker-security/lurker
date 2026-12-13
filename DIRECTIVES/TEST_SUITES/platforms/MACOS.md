@@ -47,7 +47,7 @@ Use a [saved candidate](../ROUND.md#test-an-existing-candidate) with `--host mac
 
 ## M01 console pilot
 
-Run Environment Setup with `apply` for the product revision before you start this pilot.
+Use the assigned physical Mac. Check the current tools, drivers, permissions and product revision before this pilot.
 Use the installed suite and the site's macOS SSH configuration.
 
 ```sh
@@ -150,7 +150,7 @@ Stock pilot `pilot-20261212T000604Z-860692bb` used product `ff6bfb9f`, suite `03
 
 Use `--suite macos-platform` for M02 through M04 and the M06 policy record.
 Use `--suite macos-directory` to run M03 with the usual build and package checks.
-Use one private regular file for each backing. Provide the native Mac filesystem drivers before setup verification. [Native macOS prerequisites](../../ENVIRONMENT_SETUP/README.md)
+Use one private regular file for each backing. Verify the native Mac filesystem drivers during preflight. [Native macOS prerequisites](../../ENVIRONMENT_SETUP/README.md)
 
 - M02 creates separate VeraCrypt files for Btrfs and XFS. It verifies the installed guard driver's protocol, the decrypted provider, and the native macFUSE mount. It checks that normal close releases the provider and process.
 - M03 uses a plain macFUSE ext4 backing for gocryptfs and a plain macFUSE exFAT backing for CryFS. It verifies the local FSKit plaintext mounts. It checks the fixed namespace and AppleDouble files or the directory mode, then verifies the data after reopen. Close the plaintext mount before closing the backing mount.

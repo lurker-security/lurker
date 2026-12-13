@@ -91,7 +91,7 @@ Record font readability as unverified.
 
 Use the `macos-startup-text` variant for full S05. Use the native Xcode or Command Line Tools Swift compiler with the macOS 14 SDK or later. The suite compiles its capture probe once in the private case directory.
 
-Use an approved graphical session on the assigned Mac. Setup records Accessibility and Screen Recording approval for the selected suite Python. The test checks Screen Recording in both Python and the capture probe. If either approval or a reviewed reference is missing, the test reports a block before it starts the app. The preflight checks request no permission prompts.
+Use an approved graphical session on the assigned Mac. The preflight checks Accessibility and Screen Recording approval for the selected suite Python. The test checks Screen Recording in both Python and the capture probe. If either approval or a reviewed reference is missing, the test reports a block before it starts the app. The preflight checks request no permission prompts.
 
 The probe selects one window by the verified application PID and WindowServer number. It records the point size, pixel size, display scale, and SHA-256 digest of the RGB frame. The test checks that the same window remains visible and compares its two startup lines with the fixed pixel masks. The frame stays in private case work. The report records its digest and the result of each comparison. The app closes normally after capture. A failed text comparison remains a case failure after cleanup.
 
