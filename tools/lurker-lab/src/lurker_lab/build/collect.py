@@ -67,13 +67,18 @@ def collect(root, plan, host, remote, result, timeout):
             fetch(host, remote / path, root / "hosts" / name / path, item, timeout())
     if result["status"] != "PASS":
         return
+    if plan.get("controls"):
+        from .validation import recipes as source_recipes
+        if result["package"] is not None or "artifact" in result:
+            raise ValueError("unexpected release from source validation")
+        verify_checks(source_recipes(name, plan["lockfile_sha256"]), result)
+        return
     verify_release(plan, name, result)
     package = result["package"]
     fetch(host, remote / result["artifact"], Path(plan["output"]) / package["path"], package, timeout())
 
 
-def verify_release(plan, name, result):
-    expected = recipes(name, plan["version"])
+def verify_checks(expected, result):
     if (result["lock_retained"] or result["retained"]
             or [stage["stage"] for stage in result["stages"]] != list(expected)):
         raise ValueError("incomplete or unresolved native release")
@@ -87,6 +92,10 @@ def verify_release(plan, name, result):
                 raise ValueError("native release differs from its required checks")
             if not compare(assertion["comparison"], assertion["expected"], check["observed"]):
                 raise ValueError("native release failed a required check")
+
+
+def verify_release(plan, name, result):
+    verify_checks(recipes(name, plan["version"]), result)
     package = result["package"]
     filename = "b04-staged.dmg" if name == "macos" else "b05-candidate" + SUFFIX[name]
     validate_manifest({"schema": 1, "packages": {name: package}})

@@ -55,6 +55,8 @@ def verify(root, directory):
     if sha256_file(root / "plan.json") != read_json(root / "plan-sha256.json")["sha256"]:
         raise ValueError("Build plan changed")
     results = read_json(root / "results.json")
+    if plan.get("controls"):
+        raise ValueError("source validation has no release packages")
     if (root.name != plan["operation"] or set(results["hosts"]) != set(HOST_IDS)
             or any(results[key] != plan[key] for key in ("operation", "product", "tools", "version", "lockfile_sha256"))):
         raise ValueError("Build results differ from planned inputs")

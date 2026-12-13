@@ -17,6 +17,7 @@ from lurker_lab.common.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import bundle_source, package_tools, private_directory
 from lurker_lab.common.version import tools_identity
+from .validation import CONTROLS
 from .deb_build import ASSETS as LINUX_ASSETS
 
 
@@ -29,12 +30,13 @@ def build_tools(identity):
 def prepare(site, repo, revision, output, *, version=None):
     if set(site.hosts) != set(HOST_IDS):
         raise ValueError("Build requires all eleven targets")
-    output = Path(output).absolute()
-    if output.is_symlink() or (output.exists() and (not output.is_dir() or any(output.iterdir()))):
-        raise ValueError("Build requires a fresh package directory")
-    if site.output_root.resolve().is_relative_to(output.resolve()) or output.resolve().is_relative_to(
-            (site.output_root / "builds").resolve()):
-        raise ValueError("package output would overlap Build records")
+    if output is not None:
+        output = Path(output).absolute()
+        if output.is_symlink() or (output.exists() and (not output.is_dir() or any(output.iterdir()))):
+            raise ValueError("Build requires a fresh package directory")
+        if site.output_root.resolve().is_relative_to(output.resolve()) or output.resolve().is_relative_to(
+                (site.output_root / "builds").resolve()):
+            raise ValueError("package output would overlap Build records")
     version = build_tools(version or tools_identity())
     root = private_directory(site.output_root / "builds")
     with tempfile.TemporaryDirectory(dir=root, prefix=".prepare-") as folder:
@@ -49,7 +51,7 @@ def prepare(site, repo, revision, output, *, version=None):
         if not isinstance(release, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", release):
             raise ValueError("invalid native package version")
         assets = {name: hashlib.sha256(content(name)).hexdigest()
-                  for name in sorted(set(MAC_ASSETS) | set(LINUX_ASSETS))}
+                  for name in sorted(set(MAC_ASSETS) | set(LINUX_ASSETS))} if output is not None else {}
         tools = package_tools(work / "tools.zip", version)
         now = utc_now()
         identifier = now.strftime("build-%Y%m%dT%H%M%SZ-") + secrets.token_hex(16)
@@ -59,17 +61,19 @@ def prepare(site, repo, revision, output, *, version=None):
                  "deadline": utc_text(now + timedelta(days=7)), "product": product, "version": release,
                  "tools": tools | {"commit": version["commit"]}, "hosts": hosts, "assets": assets,
                  "lockfile_sha256": hashlib.sha256(content("Cargo.lock")).hexdigest(),
-                 "controls": [], "output": str(output.resolve())}
+                 "controls": list(CONTROLS) if output is None else [],
+                 "output": None if output is None else str(output.resolve())}
         atomic_json(work / "plan.json", value)
         atomic_json(work / "plan-sha256.json", {"sha256": sha256_file(work / "plan.json")})
-        output.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if output.is_symlink() or any(output.iterdir()):
-            raise ValueError("package destination changed during preparation")
-        # Reserve the output for this operation, including while the coordinator is offline.
-        with (output / "manifest.json").open("xb") as stream:
-            stream.write(json_bytes({"schema": 1, "packages": {}}))
-            stream.flush()
-            os.fsync(stream.fileno())
+        if output is not None:
+            output.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if output.is_symlink() or any(output.iterdir()):
+                raise ValueError("package destination changed during preparation")
+            # Reserve the output for this operation, including while the coordinator is offline.
+            with (output / "manifest.json").open("xb") as stream:
+                stream.write(json_bytes({"schema": 1, "packages": {}}))
+                stream.flush()
+                os.fsync(stream.fileno())
         os.rename(work, root / identifier)
     return root / identifier
 

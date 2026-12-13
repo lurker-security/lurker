@@ -32,6 +32,10 @@ class BuildPlanTests(unittest.TestCase):
             (repo / "Cargo.lock").write_text("dirty")
             site = replace(load_site(Path(__file__).resolve().parents[2] / "examples/site.toml"),
                            output_root=root / "results")
+            source = read_plan(prepare(site, repo, "HEAD", None, version=tool_identity()))
+            self.assertIsNone(source["output"])
+            self.assertEqual(source["assets"], {})
+            self.assertEqual(source["controls"], ["B01", "B02", "B03", "R05", "Y03"])
             output = root / "packages"
             operation = prepare(site, repo, "HEAD", output, version=tool_identity())
             plan = read_plan(operation)

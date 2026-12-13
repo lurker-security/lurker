@@ -27,6 +27,11 @@ def main(argv=None):
     build.add_argument("--repo", type=Path, required=True)
     build.add_argument("--commit", required=True)
     build.add_argument("--output", type=Path, required=True)
+    validate = commands.add_parser("validate", help="run source controls only, without a release build")
+    validate.add_argument("--config", type=Path, required=True)
+    validate.add_argument("--repo", type=Path, required=True)
+    validate.add_argument("--commit", required=True)
+    validate.set_defaults(output=None)
     resume = commands.add_parser("collect", help="resume an existing operation by ID")
     resume.add_argument("--config", type=Path, required=True)
     resume.add_argument("--operation", required=True)
@@ -53,7 +58,7 @@ def main(argv=None):
             print(destination)
             return exit_code(results)
         site = load_site(args.config)
-        if args.command == "all":
+        if args.command in {"all", "validate"}:
             root = prepare(site, args.repo, args.commit, args.output)
         else:
             if not re.fullmatch(r"build-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}", args.operation):
@@ -67,7 +72,7 @@ def main(argv=None):
             code = 2
             records = coordinate(root, plan, site)
             code = publish(root, plan, records)
-            print(root / "results.json", root / "report.html", plan["output"], sep="\n")
+            print(root / "results.json", root / "report.html", *([plan["output"]] if plan["output"] else []), sep="\n")
             return code
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         print(f"lurker-build: {error}", file=sys.stderr)

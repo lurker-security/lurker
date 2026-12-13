@@ -11,6 +11,24 @@ from lurker_lab.common.ssh import RemoteCommandError
 
 
 class BuildCliTests(unittest.TestCase):
+    def test_source_validation_reports_without_package_directory(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        site = Path(__file__).resolve().parents[2] / "examples/site.toml"
+        plan = dict(schema=1, operation=root.name, version="1.2.3", product={}, tools={}, output=None,
+                    controls=["B01", "B02", "B03", "R05", "Y03"], lockfile_sha256="abc",
+                    deadline="2099-01-01T00:00:00Z", hosts={k: vars(v) for k, v in cli.load_site(site).hosts.items()})
+        prepare = self.enterContext(patch.object(cli, "prepare", return_value=root))
+        self.enterContext(patch.object(cli, "read_plan", return_value=plan))
+        self.enterContext(patch("lurker_lab.build.coordinator.SSH", side_effect=RemoteCommandError("sudo", 1)))
+        self.enterContext(patch("lurker_lab.build.report.publish_manifest", side_effect=AssertionError))
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        self.assertEqual(cli.main(["validate", "--config", str(site), "--repo", ".", "--commit", "HEAD"]), 2)
+        self.assertIsNone(prepare.call_args.args[-1])
+        results = read_json(root / "results.json")
+        self.assertEqual(results["controls"], plan["controls"])
+        self.assertEqual(len(results["hosts"]), 11)
+        self.assertEqual((root / "report.html").read_bytes(), cli.render(results))
+
     def test_rejected_hosts_and_offline_replay(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         site = root / "site.toml"

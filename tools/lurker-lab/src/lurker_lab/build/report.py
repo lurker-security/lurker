@@ -62,7 +62,9 @@ def publish(root, plan, records):
     results = {key: plan[key] for key in ("schema", "operation", "version", "product", "tools", "lockfile_sha256")}
     hosts = results["hosts"] = {}
     packages = {}
-    output = Path(plan["output"])
+    output = None if plan.get("controls") else Path(plan["output"])
+    if output is None:
+        results["controls"] = plan["controls"]
     for name in HOST_IDS:
         item = hosts[name] = deepcopy(records[name])
         problems = []
@@ -73,7 +75,7 @@ def publish(root, plan, records):
                                         matches(root / "hosts" / name / path, log["bytes"], log["sha256"]))
                 if not log["available"]:
                     problems.append("missing or damaged Build log")
-        if item["status"] == "PASS":
+        if output is not None and item["status"] == "PASS":
             package = item["package"]
             if (package["path"] != package_name(name) or (output / name).is_symlink()
                     or not matches(output / package["path"], package["bytes"], package["sha256"])):
@@ -84,7 +86,8 @@ def publish(root, plan, records):
             item.setdefault("collection_error", ", ".join(sorted(set(problems))))
             if item["status"] == "PASS":
                 item.update(status="ERROR", package=None)
-    publish_manifest(output, packages)
+    if output is not None:
+        publish_manifest(output, packages)
     snapshot = hashlib.sha256(json_bytes(results)).hexdigest()
     atomic_json(root / "snapshots" / (snapshot + ".json"), results)
     atomic_json(root / "results.json", results)
