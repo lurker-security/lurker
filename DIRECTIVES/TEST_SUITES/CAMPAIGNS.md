@@ -73,12 +73,24 @@ Stock Debian campaigns `debian-folder-io-error-repeat.UDnfjB` and `debian-folder
 
 ## Browser profile
 
-For the gocryptfs route on Linux, run this command as the login user on a disposable guest. Use a verified installed CLI, its full source revision, and the path to the installed Firefox executable. Set `root` to an existing private directory for the test fixture and result.
+Select one disposable host. Install `firefox` or `firefox-esr` on its command search path.
+The worker starts a new headless profile as the login user. It uses a loopback page.
+It closes and reopens the vault before a second Firefox process reads the saved value.
+The report compares both value hashes, the browser digest and the login UID.
 
 ```sh
-python3 scripts/test-backends.py --binary "$binary" --commit "$commit" \
-  --backend gocryptfs --root "$root" --firefox "$firefox"
+lurker-test campaign --config site.toml --packages ./packages --host debian --campaign firefox --disposable
 ```
+
+C05 uses the following routes. The OpenBSD route also checks the invoking user's file ownership and degraded recovery.
+
+| Host | Backend |
+| --- | --- |
+| Linux | gocryptfs |
+| FreeBSD | GELI |
+| NetBSD | CGD |
+| OpenBSD | RAID1C |
+| DragonFly BSD | LUKS1 |
 
 Campaign `debian-browser-profile.u9cTT2` ran Firefox ESR 153.9.0 on stock Debian with the installed DEB for product `782f51a6`. All 14 cases passed. The first browser process stored the test value. After a normal vault close and reopen, the second process returned the same value. The final native mount check found no fixture mounts. The lab operator removed the temporary Firefox packages and restored the initial package inventory. The host released its lock.
 
@@ -119,13 +131,13 @@ Campaign `openbsd-package-signature-console.73nt42` passed on stock OpenBSD 8.0 
 
 ## OpenBSD RAID1C descriptor recovery
 
-Run this test as root on a disposable OpenBSD guest. Set `binary` to the verified CLI and `commit` to its full source revision. Set `root` to the assigned test directory under `/tmp`.
+Assign a disposable OpenBSD host with an idle softraid controller and unused vnode devices.
+C04 uses two new 128 MiB file members under `/tmp`. Run the command on the coordinator.
 
 ```sh
-python3 scripts/test-openbsd-raid1c.py --descriptor-recovery \
-  --binary "$binary" --commit "$commit" --root "$root"
+lurker-test campaign --config site.toml --packages ./packages --host openbsd --campaign raid1c-descriptor --disposable
 ```
 
-The command writes and closes a new mirror. With its descriptor held aside, Auto must refuse. Explicit membership must open both original members and recover the file and SQLite data. The command closes the array and restores the original descriptor. It opens the array with Auto and reads the data again. Read the result path that the command prints.
+The command writes and closes a new mirror. With its descriptor held aside, Auto must refuse. Explicit membership must open both original members and recover the file and SQLite data. The command closes the array and restores the original descriptor. It opens the array with Auto and reads the data again. The worker records all ten steps and compares the original file hash with the hashes from both reopens.
 
 Control `openbsd-raid1c-descriptor-repeat.5AjFxY` passed all ten steps on stock OpenBSD 8.0 with the archived debug CLI from product `829a66f6`. Both member devices were online during the explicit reopen. The native mount and device state returned to its initial state. The current installed-package result remains open.
