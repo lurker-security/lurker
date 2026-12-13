@@ -12,8 +12,11 @@ Never derive an expectation from the candidate, a tool probe, a previous pass or
 5. Add V04–V10 according to the selection in STORAGE.md. Omit V10 on macOS.
 6. Add R01–R04 and R06–R08 using the selection in REGRESSION.md. Omit R04 on macOS.
 7. Add the native platform cases. On Linux, add only the distribution row for that host. Reserve R05 and DragonFly Y03 for Build source validation.
-8. Add the Mac USB sample as a distinct hardware extension when the site assigns a device. Always show the sample assignment status.
-9. Sort the hosts by ID. Sort their cases by case ID and then by the ordered dimension values below.
+8. Keep the optional Mac USB sample as a separate hardware extension.
+   Show its assignment status. Defer execution of this extension and OCR
+   during this [phase](SCOPE.md#execute-and-report).
+9. For the catalog and reports, sort hosts by ID and cases by case ID and
+   ordered dimensions. Use the [execution order](#execution-order) on each host.
 
 Use the default password and cipher profile for V01 and V02. V09 supplies the credential and cipher variations.
 For V02, use one directory engine on a verified plain scratch filesystem. Format a disposable image or an assigned plain scratch disk for the native mount.
@@ -47,6 +50,31 @@ Mark every cell as writable, reader-only or outside the profile. Show the applic
 List FAT32 exchange cases separately. Keep planned backends and known feature limits visible in the scope table.
 An absent driver for a selected tuple blocks that case. It cannot change the scope table.
 Use the [published capability scores](CAPABILITIES.md) when reporting capability separately from this round.
+
+## Execution order
+
+Freeze the order before SSH. Use the same rules in the planner and worker.
+Keep the [case key](#identity-and-exclusions) independent of the execution order.
+
+1. Verify the package and initial installation state. Complete the B05
+   installation checks required for the selected product cases.
+2. Run normal operations, feature checks and functional regressions.
+3. Run deliberate refusals and error cases, then crash and recovery checks.
+   Run authorized reboot cases last among the product tests.
+4. After the live resources close, perform B06 when selected. Verify final
+   cleanup and restore the initial package state on every safe exit.
+
+Classify each existing recipe by the operation it exercises. A recovery
+test can have a regression ID. For example, run S03 ordinary vault use
+before [R03 folder worker recovery](REGRESSION.md#r03-folder-worker-recovery).
+Keep the ordered steps within one case together. Use the full case key to
+break ties between equally ready cases in the same phase.
+
+Keep all declared dependencies. Reject a plan with a dependency on a later
+phase before dispatch. Scheduling a case earlier does not make it a success
+requirement for unrelated cases. Continue independent cases after a failure
+when the resources are safe. Run [separate campaigns](CAMPAIGNS.md) only by
+explicit selection. Never add them to the ordinary round.
 
 ## Dependencies and limits
 
