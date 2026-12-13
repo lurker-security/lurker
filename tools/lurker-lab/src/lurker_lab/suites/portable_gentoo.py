@@ -2,16 +2,20 @@
 
 import gzip
 import hashlib
-from pathlib import Path
+import os
+from pathlib import Path, PurePosixPath
 import re
 import stat
 import tarfile
 import zlib
 
+from .bundles import load_json
+from .elf_libraries import elf_library_names
 from .gentoo_metadata import REPOSITORY, inspect_metadata
 from .gentoo_package import DistfileReader, REPOSITORY_DIRECTORIES, member_identity
-from .schema import digest, fields, sequence, text
-from .unix_stage import resolve_bundled_dependency
+from .linux_payload import validate_files
+from .schema import digest, fields, schema, sequence, text
+from .unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, resolve_bundled_dependency
 
 
 class _Member(tarfile.TarInfo):
@@ -161,3 +165,142 @@ def _dependencies(records, members, files, binaries):
     for path, expected in external.items():
         _verify_library(path, expected)
     return ".".join(map(str, max(versions)))
+
+
+# Integration files sit outside the embedded Unix inventory. Pin their
+# reviewed bytes so an independent package cannot replace the desktop command.
+_ASSETS = {
+    "usr/share/applications/io.lurker.desktop.desktop": "5bb1c0149fe51773061c5149b5a4a2aa37131cfcba728f77ffd05585ae317cbf",
+    "usr/share/pixmaps/lurker.png": "56fa0ba44db31eedc813d122fe0247599a18ffad5482763ed1be8de3d10b5edd",
+}
+_PRIVATE = "usr/lib/lurker/"
+_ENGINE = "libexec/lurker/backends/"
+_CRYPTO = _ENGINE + "cryptomator/"
+_PROVENANCE = "share/lurker/provenance/"
+_RUST = "share/lurker/licenses/rust/"
+_VERACRYPT = _PROVENANCE + "veracrypt-userspace/artifact-manifest.json"
+_METADATA = {MANIFEST, _RUST + "packages.json", _PROVENANCE + "rust-binaries.json",
+             _PROVENANCE + "cryfs.json", _PROVENANCE + "gocryptfs.json", _CRYPTO + "manifest.json", _VERACRYPT}
+_BACKENDS = {"luks", "luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator"}
+
+
+def _provenance(metadata, files, binaries, members):
+    manifest = metadata[MANIFEST]
+    schema(manifest["schema"])
+    commit = digest(manifest["source_commit"], git=True)
+    if manifest["os"] != "Linux" or manifest["architecture"] != "x86_64":
+        raise ValueError("Gentoo manifest requires Linux x86_64")
+    if set(sequence(manifest["selected_backends"], text, unique=True)) != _BACKENDS or not manifest["desktop_runtime"]:
+        raise ValueError("Gentoo manifest lacks the full Linux backend or desktop profile")
+    if manifest["files"] != files or any(type(record.get("executable", False)) is not bool
+                                         for record in manifest["files"].values()):
+        raise ValueError("Gentoo payload bytes, paths or modes differ from the installed manifest")
+    engines = ("cryfs", "gocryptfs", "lurker-veracrypt", "lurker-veracrypt-create", "cryptomator/runtime/bin/java")
+    required = {"bin/" + product for product in PRODUCTS} | {_ENGINE + name for name in engines}
+    if not required <= binaries.keys() or any(files[name].get("executable") is not True
+                                               for name in required | {_CRYPTO + "lurker-cryptomator"}):
+        raise ValueError("Gentoo payload lacks a native product, private engine or Java runtime")
+
+    rust = metadata[_PROVENANCE + "rust-binaries.json"]
+    notices = metadata[_RUST + "packages.json"]
+    if (rust["source_commit"] != commit or rust["backend"] != "binaries" or notices["source_commit"] != commit
+            or sorted(notices["products"]) != sorted(PRODUCTS) or not notices["packages"]
+            or rust["rust_notices"]["files"] != {k[len(_RUST):]: v for k, v in files.items() if k.startswith(_RUST)}
+            or any(rust["files"][name]["sha256"] != files["bin/" + name]["sha256"] for name in PRODUCTS)):
+        raise ValueError("Gentoo Rust provenance or notices differ from the shipped products")
+    for backend in ("cryfs", "gocryptfs"):
+        record = metadata[_PROVENANCE + backend + ".json"]
+        if record["backend"] != backend or record["sha256"] != files[_ENGINE + backend]["sha256"]:
+            raise ValueError(f"Gentoo {backend} provenance differs from the installed engine")
+    vera = metadata[_VERACRYPT]
+    if (vera["backend"] != "veracrypt-userspace" or vera["source_commit"] != commit
+            or any(vera["files"][name] != files[_ENGINE + name] for name in ("lurker-veracrypt", "lurker-veracrypt-create",
+                                                                            "private-libraries.json"))):
+        raise ValueError("Gentoo VeraCrypt provenance differs from the installed engine")
+    crypto = metadata[_CRYPTO + "manifest.json"]
+    hashed = {name[len(_CRYPTO):]: files[resolve_bundled_dependency(name, members, set())]["sha256"]
+              for name in files if name.startswith(_CRYPTO) and name != _CRYPTO + "manifest.json"}
+    if (crypto["backend"] != "cryptomator" or crypto["architecture"] != "x86_64"
+            or crypto["os"] != "Linux" or crypto["files"] != hashed):
+        raise ValueError("Gentoo Cryptomator runtime differs from its inventory")
+    return commit, _dependencies(manifest["native_dependencies"], members, files, binaries)
+
+
+def _payload(stream, identity, gid):
+    members, files, metadata, binaries = {}, {}, {}, {}
+    total = 0
+    root = "lurker-install/"
+    for name, member, content in _entries(stream, identity.uid, members, gid):
+        if member.isdir():
+            continue
+        if not name.startswith(root):
+            raise ValueError("Gentoo distfile leaves the installation root")
+        relative = name[len(root):]
+        if member.issym():
+            files[relative] = {"symlink": member.linkname}
+            continue
+        total += member.size
+        if member.size > 1024**3 or total > 8 * 1024**3:
+            raise ValueError("Gentoo payload exceeds byte limits")
+        private = relative.removeprefix(_PRIVATE)
+        head = content.read(4)
+        sha = hashlib.sha256(head)
+        if private in _METADATA or head == b"\x7fELF":
+            limit = (16 if private in _METADATA else 512) * 1024**2
+            if member.size > limit:
+                raise ValueError(f"Oversized Gentoo metadata or ELF file {name}")
+            data = head + content.read()
+            sha.update(data[4:])
+            if private in _METADATA:
+                if member.mode != 0o644:
+                    raise ValueError(f"Executable Gentoo metadata {name}")
+                metadata[private] = load_json(data)
+            else:
+                libraries = elf_library_names(data)
+                if data[7] not in (0, 3) or data[16:18] not in (b"\x02\0", b"\x03\0") or not any(data[56:58]):
+                    raise ValueError(f"Invalid Linux executable header {name}")
+                binaries[private] = libraries["needed"]
+        else:
+            for block in iter(lambda: content.read(1024**2), b""):
+                sha.update(block)
+        files[relative] = {"sha256": sha.hexdigest(), "executable": member.mode == 0o755}
+
+    validate_files(files)
+    for name, expected in _ASSETS.items():
+        if files[name] != {"sha256": expected, "executable": False}:
+            raise ValueError(f"Gentoo desktop integration differs at {name}")
+    parents = {str(parent) for name in files for parent in PurePosixPath(root + name).parents if str(parent) != "."}
+    if parents != {name for name, member in members.items() if member.isdir()}:
+        raise ValueError("Gentoo distfile has missing, unrelated or nondirectory ancestors")
+    prefix = root + _PRIVATE
+    private_members = {name[len(prefix):]: member for name, member in members.items() if name.startswith(prefix)}
+    inventory = {name[len(_PRIVATE):]: record for name, record in files.items()
+                 if name.startswith(_PRIVATE) and name != _PRIVATE + MANIFEST}
+    for name in inventory:
+        filename = PurePosixPath(name).name
+        if HOST_FUSE.fullmatch(filename) or filename in {"lurker-fs", "lklfuse"}:
+            raise ValueError(f"Gentoo package bundles a host filesystem prerequisite {filename}")
+        if private_members[name].issym():
+            resolve_bundled_dependency(name, private_members, set())
+    commit, floor = _provenance(metadata, inventory, binaries, private_members)
+    return files, commit, floor
+
+
+def inspect_package(path, identity, scratch, *, product_commit=None):
+    """Return installer inputs from the frozen bundle. No scratch files are needed."""
+    if (identity.host_id, identity.system, identity.distribution, identity.arch) != ("gentoo", "Linux", "gentoo", "x86_64"):
+        raise ValueError("Portage package requires the assigned Gentoo Linux x86_64 host")
+    try:
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not 0 < info.st_size <= 8 * 1024**3:
+                raise ValueError("Gentoo package must be one bounded regular file")
+            result = _repository(stream, identity, _payload)
+            after = path.lstat()
+            if not os.path.samestat(info, after) or info.st_ctime_ns != after.st_ctime_ns:
+                raise ValueError("Gentoo package changed during inspection")
+    except (OSError, KeyError, IndexError, TypeError, AttributeError, OverflowError, RecursionError) as error:
+        raise ValueError(f"Invalid Gentoo package or missing runtime dependency: {error}") from error
+    if product_commit is not None and result["product_commit"] != product_commit:
+        raise ValueError("Gentoo product revision differs from the assignment")
+    return result
