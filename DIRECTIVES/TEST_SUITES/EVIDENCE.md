@@ -16,8 +16,18 @@ and installed file observations separately. Allow an unknown product commit
 and tree. Never invent a revision. Do not require source inputs, a setup receipt,
 a producing report or prior B04 and B05 receipts.
 
-Keep the following round schema 1 and 2 definitions for existing archives. Use their
-original validation rules for replay. Never convert old results into new runs.
+| Schema 3 round fields | Value |
+| --- | --- |
+| `schema`, `round`, `created`, `deadline` | Version 3, round ID, creation and deadline in UTC |
+| `suite_commit` | Suite revision |
+| `packages_sha256` | Digest of the frozen `packages.json` |
+| `product_commit`, `product_tree` | Both null at round level. Use the revision for each target when supplied. |
+| `inventory_sha256`, `fixtures_sha256` | Frozen inventory and fixture digests |
+| `hosts`, `plan` | Host IDs and ordered plan rows |
+| `baseline_sha256` | Optional digest of the frozen comparison baseline |
+
+Use the schema 1 and 2 round definitions below only for archive replay.
+Keep the original validation rules and results.
 
 ## Record types
 
@@ -48,7 +58,7 @@ A failed action keeps its measured steps, even if later steps cannot start.
 
 ### Evidence for a saved candidate
 
-For an [existing-candidate run](ROUND.md#test-an-existing-candidate), use schema 2 for `round.json`. Include `candidate_sha256`, the digest of the frozen `candidate-inputs.json` before dispatch. For each target, identify the producing host and run, product commit and tree, target profile, package digest, and verified producing manifest and installation receipt digests. Keep the selected records and package bytes in the new round archive so offline replay works without the producing host. A target with unavailable evidence has a recorded problem in place of its package.
+For archived schema 2 rounds, validate the saved `round.json`. Include `candidate_sha256`, the digest of the frozen `candidate-inputs.json` before dispatch. For each target, identify the producing host and run, product commit and tree, target profile, package digest, and verified producing manifest and installation receipt digests. Keep the selected records and package bytes in the new round archive so offline replay works without the producing host. A target with unavailable evidence has a recorded problem in place of its package.
 
 Record whether this run verified an existing installation or installed the saved package. Bind each executed product case to the package SHA-256. Keep the exact executable and private component digests in the verified installed file inventory. Preserve the distinction between a package digest and an executable digest. Use the current host, preflight evidence, suite revision, case observations and cleanup for the new result. Use the producing run only to establish where the package came from.
 
