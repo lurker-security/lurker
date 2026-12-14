@@ -38,10 +38,10 @@ class DesktopRecipeTests(unittest.TestCase):
             self.assertEqual(recipe["parameters"]["font_readability"], "fixed-x11-text")
         mac = desktop_smoke_recipe("macos")
         self.assertEqual(mac["operation"], "macos-desktop-smoke")
-        self.assertTrue(mac["key"].endswith("/macos-window-only"))
+        self.assertTrue(mac["key"].endswith("/macos-accessible-window"))
         self.assertTrue(mac["requires"][0].startswith("macos/B05/"))
         self.assertEqual(mac["parameters"]["close_protocol"], "AXCloseButton")
-        self.assertEqual(mac["parameters"]["font_readability"], "unverified")
+        self.assertIn("focused-window-confirmed", [item["id"] for item in mac["assertions"]])
 
 
 class DesktopSmokeTests(unittest.TestCase):
