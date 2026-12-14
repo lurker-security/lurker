@@ -54,15 +54,6 @@ def macos_directory_profile_recipe(backend):
     return profile_recipe(macos_preferences_recipe(backend), cleanup_checks=1)
 
 
-def macos_worker_loss_policy_recipe(backend):
-    recipe = macos_preferences_recipe(backend)
-    recipe.update(id='R03', key=recipe['key'].replace('/R02/', '/R03/').removesuffix('/default') + '/negative-policy-blocked',
-                  requires=[], timeout_seconds=60, cleanup='policy-no-change',
-                  assertions=[assertion('native-worker-loss-procedure-completed')])
-    recipe['parameters']['negative_policy'] = 'physical-mac-happy-only'
-    return recipe
-
-
 def containing_mount(output):
     rows = output.splitlines()
     if len(rows) != 2 or not rows[0].endswith('Mounted on'):
@@ -91,6 +82,8 @@ def run_phase(request):
 
 
 class MacPreferencesLifecycle(MacImageLifecycle):
+    mount_mode = 0o700
+
     def __init__(self, case, inputs, identity, state, backend):
         super().__init__(case, inputs, state, backend)
         self.source = self.source.with_name('vault')
@@ -130,7 +123,7 @@ class MacPreferencesLifecycle(MacImageLifecycle):
         point = Path(self.mountpoint)
         source, target = self.source.lstat(), point.lstat()
         uid = os.getuid()
-        expected_fence = {'armed': True, 'owner': uid, 'original_mode': 0o700,
+        expected_fence = {'armed': True, 'owner': uid, 'original_mode': self.mount_mode,
                           'identity': {'device': target.st_dev, 'inode': target.st_ino}}
         if (session.get('backend') != 'cryptomator' or session.get('source') != str(self.source)
                 or session.get('mountpoint') != self.mountpoint or session.get('mount_identity') is not None
@@ -151,7 +144,7 @@ class MacPreferencesLifecycle(MacImageLifecycle):
             return False
         restored = point.lstat()
         return ((restored.st_dev, restored.st_ino, restored.st_uid) == (target.st_dev, target.st_ino, uid)
-                and stat.S_ISDIR(restored.st_mode) and stat.S_IMODE(restored.st_mode) == 0o700)
+                and stat.S_ISDIR(restored.st_mode) and stat.S_IMODE(restored.st_mode) == self.mount_mode)
 
     def cleanup(self):
         try:
@@ -287,9 +280,6 @@ class MacPreferencesLifecycle(MacImageLifecycle):
 
 def macos_preferences_case(case, inputs, identity, state):
     backend = case.recipe['parameters']['backend']
-    if case.recipe['id'] == 'R03':
-        admit_image_case(case, identity, macos_worker_loss_policy_recipe(backend))
-        case.block('setup', {'policy': 'physical-mac-happy-only', 'capability': 'directory-worker-loss'})
     expected = macos_preferences_recipe(backend)
     if case.recipe['id'] == 'R07':
         expected = (macos_credential_refusal_recipe(expected) if case.recipe['parameters']['credential_refusals']

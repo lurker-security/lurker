@@ -53,6 +53,8 @@ def prepare_directory_access(lifecycle, identity, owner, state):
     lifecycle.sudo = identity.sudo
     lifecycle.mount_parent = lifecycle.source.parent / 'plain'
     lifecycle.mountpoint = str(lifecycle.mount_parent / 'mount')
+    if lifecycle.case.recipe['id'] != 'V02':
+        return
     try:
         lifecycle.admin = administrator_python()
     except (OSError, ValueError):
@@ -159,14 +161,20 @@ class MacDirectoryStorage(MacDirectoryImage):
     def __init__(self, case, inputs, identity, state, owner, archive):
         super().__init__(case, inputs, identity, state)
         prepare_directory_access(self, identity, owner, state)
-        self.payload_inputs = prepare_storage_case_inputs(case, archive)
+        self.prepare_payload(archive)
+
+    def prepare_payload(self, archive):
+        self.payload_inputs = prepare_storage_case_inputs(self.case, archive)
+
+    def workload(self, passphrase):
+        run_directory_storage(self, self.source, passphrase)
 
     def exercise(self, passphrase):
         case = self.case
         label = f'{self.filesystem}-directory'
         self.prepare_backing()
         self.create_directory(passphrase)
-        run_directory_storage(self, self.source, passphrase)
+        self.workload(passphrase)
         case.check(f'{self.filesystem}-backing-retired', self.retire(label + '-retired'))
         check_installed_directory_source(self)
 
@@ -191,6 +199,9 @@ class MacFuseDirectoryStorage(MacDirectoryLifecycle):
 
 
 def macos_directory_storage_case(case, inputs, identity, state, archive, owner):
+    if case.recipe['id'] in ('R03', 'C07'):
+        from .macos_worker_loss import worker_loss_case
+        return worker_loss_case(case, inputs, identity, state, owner, archive)
     parameters = case.recipe['parameters']
     filesystem = parameters['filesystem']
     admit_image_case(case, identity, macos_directory_storage_recipe(parameters['backend'], filesystem))

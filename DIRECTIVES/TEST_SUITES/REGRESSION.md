@@ -81,7 +81,23 @@ On DragonFly BSD, select `--suite regression` or `--suite dragonfly-platform`. R
 On FreeBSD, select `--suite regression` for gocryptfs, CryFS, and Cryptomator. On NetBSD, select it for CryFS. Use a separate plain UFS2 image for each case. Match the original mounted session to the worker and monitor. Verify the exit signal before the ordinary CLI close. Check the failed session archive and the cached mount table before access to the mountpoint. After a confirmed release, reopen the vault, verify and append the fixed bytes, and verify all five final hashes after another reopen. If the product retains an active session, keep the fixture and report the failure. These four cases still need native installed results.
 
 On OpenBSD, select `--suite regression`. The case opens installed CryFS on a private FFSv2 image and writes the fixed files as the login user. The administrator observer uses the original fixture transaction, mounted filesystem and root-owned CryFS journal to identify the worker and its monitor. It checks their native start times, root credentials and parent relationship before the fault. It runs the same cached-mount and failed-session checks as the other BSD cases. Reopen the original vault, append the fixed data and verify all five final hashes. The case requires an installed native package.
-On the physical Mac, use a separate private APFS image for each of gocryptfs, CryFS and Cryptomator. Stop only the verified worker for the test mount. If the suite cannot prove ownership, block that case before sending a signal. Follow the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac).
+
+On the physical Mac, select `--suite macos-preferences --case R03`.
+Use a separate plain APFS image for gocryptfs, CryFS and Cryptomator.
+Write and sync the fixed files through the local FSKit mount. Match the
+image, mount, session, supervisor and its only child twice. Check the
+installed executable digests, arguments, user IDs, start times and Darwin
+task audit tokens. Send SIGKILL only with the original worker token.
+Block the case if the host cannot prove ownership or send the signal.
+Never use a PID as the signal target.
+
+Use the installed CLI to close the original ciphertext path. Require exit 1,
+the failed session archive and a matching signal or missing result diagnostic.
+Check the original mount directory and release of both processes before
+reopen. Use Auto to verify and append the fixed bytes. Reopen again and
+compare all five hashes. Close normally and release the backing image.
+Keep the [Cryptomator fence campaign](CAMPAIGNS.md) separate.
+Follow the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac).
 
 ## R04 configured close
 
