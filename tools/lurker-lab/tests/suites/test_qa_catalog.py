@@ -51,6 +51,29 @@ class PermissionSelection(unittest.TestCase):
                 hosts[name]["devices"] = [{"kind": "guest-disk"}]
         self.assertEqual(len(assigned_catalog(hosts, {})[1]), 1886)
 
+    def test_all_forty_mac_refusals_and_recovery_routes_use_installed_fixtures(self):
+        from collections import Counter
+        catalog, rows = assigned_catalog({"macos": {"devices": []}}, {})
+        negative = {"R07": "credential-refusals", "R08": "changed-keyfile",
+                    "M02": "apple-refusal", "M04": "cross-parent-refusal"}
+        expected = {"E10": 3, "E11": 2, "R03": 3, "R07": 1, "R08": 1, "S07": 1,
+                    "M02": 2, "M04": 1, "M06": 1, "V04": 6, "V05": 6, "V06": 6, "V07": 6, "V08": 1}
+        seen = Counter()
+        for row in rows:
+            self.assertNotIn("negative-policy-blocked", row["key"])
+            case = row["id"]
+            if case not in expected or (case in negative and row["key"].split("/")[-1] != negative[case]):
+                continue
+            recipe = catalog["recipes"][row["recipe_sha256"]]
+            self.assertEqual(recipe["artifact_kind"], "installed", row["key"])
+            self.assertEqual(list(required_permissions(recipe)), [], row["key"])
+            self.assertNotIn("negative_policy", recipe["parameters"])
+            self.assertIs(recipe["parameters"].get("negative_tests_permitted", True), True)
+            self.assertIn("installed-artifact-match", row["assertions"])
+            seen[case] += 1
+        self.assertEqual(seen, expected)
+        self.assertEqual(sum(seen.values()), 40)
+
     def test_private_virtual_disk_exempts_only_the_external_disk_requirement(self):
         from lurker_lab.suites.permissions import missing_permission
         recipe = {"operation": "dragonfly-combined-reboot", "host": "dragonflybsd",

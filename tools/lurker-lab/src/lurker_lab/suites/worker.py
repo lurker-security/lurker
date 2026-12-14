@@ -135,8 +135,7 @@ def required_capabilities(recipe):
     if recipe['operation'] == VERACRYPT_PARTITION_OPERATION:
         return {'fuse.device-access'}
     if recipe['operation'] == 'macos-preferences':
-        if (recipe['id'] == 'V09' and recipe['parameters']['backend'] != 'cryfs'
-                or recipe['parameters'].get('negative_policy') == 'physical-mac-happy-only'):
+        if recipe['id'] == 'V09' and recipe['parameters']['backend'] != 'cryfs':
             return set()
         return {'macos.fuse-t-installation'}
     if recipe['operation'] == 'macos-veracrypt-keyfile':
@@ -258,8 +257,6 @@ def required_tools(recipe):
         return {'python', 'cc'}
     if operation == 'macos-image-storage':
         return {'python', 'cc'} if recipe['parameters']['filesystem'] in {'exfat', 'fat32', 'ntfs', 'zfs'} else {'python'}
-    if operation == 'macos-preferences' and recipe['parameters'].get('negative_policy') == 'physical-mac-happy-only':
-        return set()
     if operation == 'macos-veracrypt-keyfile':
         return {'python'}
     if operation == 'storage-option-refusal' and recipe['host'] == 'macos':

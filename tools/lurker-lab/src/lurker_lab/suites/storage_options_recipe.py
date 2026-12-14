@@ -108,7 +108,6 @@ def storage_options_recipe(host):
     if host not in HOSTS:
         raise ValueError('V08 requires a supported native file fixture')
     profile = default_storage_profile(host)
-    profile['happy_only'] = False
     privilege = 'login-user' if host == 'macos' else 'mixed'
     assertions = [assertion('installed-artifact-match'), assertion('storage-inventory-readable'),
                   assertion('options-file-fixture-ready'), *storage_command_assertions('cli', 'create'),
