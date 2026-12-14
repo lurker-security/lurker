@@ -14,6 +14,7 @@ from .bsd_reader_admin import bounded_regular_file
 from .bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namespace, verify_bsd_vault_payload
 from .bundles import load_json
 from .catalog import assertion, key_for
+from .execution_order import with_file_prerequisite
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata
@@ -264,9 +265,12 @@ class OpenBSDSoftraidDiskCase:
 def openbsd_crypto_disk_case(case, inputs, identity, state, archive, owner, assignments):
     filesystem = case.recipe['parameters']['filesystem']
     backend = 'raid1c' if case.recipe['operation'] == RAID1C_DEVICE else 'softraid'
+    expected = openbsd_crypto_disk_recipe(filesystem, backend=backend)
+    if case.plan['schema'] == 3:
+        expected = with_file_prerequisite(expected)
     if (identity.system != platform.system() or identity.system != 'OpenBSD' or identity.host_id != 'openbsd'
             or not 0 < os.getuid() == os.geteuid() == identity.uid or identity.sudo != '/usr/local/bin/sudo'
-            or case.recipe != openbsd_crypto_disk_recipe(filesystem, backend=backend) or case.planned['key'] != case.recipe['key']
+            or case.recipe != expected or case.planned['key'] != case.recipe['key']
             or case.retained or case.status != 'PASS' or not isinstance(owner, dict)
             or (owner.get('host_id'), owner.get('uid'), owner.get('boot'), owner.get('machine'))
             != (identity.host_id, identity.uid, identity.boot, identity.machine)):
