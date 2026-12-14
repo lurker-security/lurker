@@ -4444,34 +4444,34 @@ body:has(dialog[open]) { overflow:hidden; }
 <div class="body"><p class="action">Build only. Run the bounded-close control from crates/lurker-cli/src/session_close.rs on the R04 hosts.</p><p class="criterion"><strong>Expected</strong> A deadline expires with the worker still alive. The CLI contract reserves 124 for an unfinished close. Record the worker observation.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">archlinux/R05/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Arch Linux · workspace-tests · source <button type="button" class="checks" data-list="36" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · regression</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="debian" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">debian/R05/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Debian · workspace-tests · source <button type="button" class="checks" data-list="36" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · regression</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="dragonflybsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">dragonflybsd/R05/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">DragonFly BSD · workspace-tests · source <button type="button" class="checks" data-list="36" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · regression</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="fedora" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">fedora/R05/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Fedora · workspace-tests · source <button type="button" class="checks" data-list="36" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · regression</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="freebsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">freebsd/R05/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">FreeBSD · workspace-tests · source <button type="button" class="checks" data-list="36" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · regression</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="gentoo" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">gentoo/R05/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Gentoo · workspace-tests · source <button type="button" class="checks" data-list="36" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · regression</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="netbsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">netbsd/R05/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">NetBSD · workspace-tests · source <button type="button" class="checks" data-list="36" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · regression</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="openbsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">openbsd/R05/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">OpenBSD · workspace-tests · source <button type="button" class="checks" data-list="36" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · regression</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="opensuse" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">opensuse/R05/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">openSUSE · workspace-tests · source <button type="button" class="checks" data-list="36" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · regression</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="ubuntu" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">ubuntu/R05/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Ubuntu · workspace-tests · source <button type="button" class="checks" data-list="36" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · regression</small></li>
+<small>Runs separately from package QA.</small></li>
 </ul></div></details>
 <details class="procedure" id="R06"><summary><span class="id">R06</span><span>CLI and desktop handoff</span><span class="count">11</span></summary>
 <div class="body"><p class="action">On each host, use the desktop to reopen a default file vault made by the CLI. Append through the mounted filesystem. Close in the desktop.</p><p class="criterion"><strong>Expected</strong> The CLI reopens the same bytes. Verify actual helper identity and normal close at both boundaries.</p><ul class="variants">
@@ -5485,147 +5485,147 @@ body:has(dialog[open]) { overflow:hidden; }
 <div class="body"><p class="action">Run cargo check --locked --workspace.</p><p class="criterion"><strong>Expected</strong> All four workspace members compile on this host. Record the compiler, target triple and lockfile digest.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">archlinux/B01/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Arch Linux · workspace-check · source <button type="button" class="checks" data-list="0" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="debian" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">debian/B01/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Debian · workspace-check · source <button type="button" class="checks" data-list="0" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="dragonflybsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">dragonflybsd/B01/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">DragonFly BSD · workspace-check · source <button type="button" class="checks" data-list="119" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, bsd-veracrypt-metadata, directory-metadata, dragonfly-device, dragonfly-disk-metadata, dragonfly-luks1-metadata, dragonfly-platform, dragonfly-reboot, file, frontend, implemented, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="fedora" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">fedora/B01/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Fedora · workspace-check · source <button type="button" class="checks" data-list="0" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="freebsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">freebsd/B01/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">FreeBSD · workspace-check · source <button type="button" class="checks" data-list="181" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, bsd-veracrypt-metadata, directory-metadata, file, freebsd-device-storage, freebsd-profile, freebsd-reboot, frontend, implemented, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="gentoo" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">gentoo/B01/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Gentoo · workspace-check · source <button type="button" class="checks" data-list="0" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="macos" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">macos/B01/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">macOS · workspace-check · source <button type="button" class="checks" data-list="232" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, file, frontend, implemented, macos-directory, macos-images, macos-platform, macos-preferences, macos-reopen, macos-startup, macos-storage, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="netbsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">netbsd/B01/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">NetBSD · workspace-check · source <button type="button" class="checks" data-list="296" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, directory-metadata, file, frontend, implemented, netbsd, netbsd-reboot, netbsd-wedge, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="openbsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">openbsd/B01/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">OpenBSD · workspace-check · source <button type="button" class="checks" data-list="309" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, bsd-veracrypt-metadata, directory-metadata, file, frontend, implemented, openbsd, openbsd-device-storage, openbsd-reboot, openbsd-softraid-metadata, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="opensuse" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">opensuse/B01/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">openSUSE · workspace-check · source <button type="button" class="checks" data-list="0" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="ubuntu" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">ubuntu/B01/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Ubuntu · workspace-check · source <button type="button" class="checks" data-list="0" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 </ul></div></details>
 <details class="procedure" id="B02"><summary><span class="id">B02</span><span>Test the Rust workspace</span><span class="count">11</span></summary>
 <div class="body"><p class="action">Run cargo test --locked --workspace.</p><p class="criterion"><strong>Expected</strong> Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">archlinux/B02/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Arch Linux · workspace-tests · source <button type="button" class="checks" data-list="1" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="debian" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">debian/B02/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Debian · workspace-tests · source <button type="button" class="checks" data-list="1" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="dragonflybsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">dragonflybsd/B02/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">DragonFly BSD · workspace-tests · source <button type="button" class="checks" data-list="120" aria-haspopup="dialog">6 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, bsd-veracrypt-metadata, directory-metadata, dragonfly-device, dragonfly-disk-metadata, dragonfly-luks1-metadata, dragonfly-platform, dragonfly-reboot, file, frontend, implemented, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="fedora" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">fedora/B02/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Fedora · workspace-tests · source <button type="button" class="checks" data-list="1" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="freebsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">freebsd/B02/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">FreeBSD · workspace-tests · source <button type="button" class="checks" data-list="1" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, bsd-veracrypt-metadata, directory-metadata, file, freebsd-device-storage, freebsd-profile, freebsd-reboot, frontend, implemented, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="gentoo" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">gentoo/B02/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Gentoo · workspace-tests · source <button type="button" class="checks" data-list="1" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="macos" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">macos/B02/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">macOS · workspace-tests · source <button type="button" class="checks" data-list="1" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, file, frontend, implemented, macos-directory, macos-images, macos-platform, macos-preferences, macos-reopen, macos-startup, macos-storage, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="netbsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">netbsd/B02/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">NetBSD · workspace-tests · source <button type="button" class="checks" data-list="1" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, directory-metadata, file, frontend, implemented, netbsd, netbsd-reboot, netbsd-wedge, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="openbsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">openbsd/B02/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">OpenBSD · workspace-tests · source <button type="button" class="checks" data-list="1" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, bsd-veracrypt-metadata, directory-metadata, file, frontend, implemented, openbsd, openbsd-device-storage, openbsd-reboot, openbsd-softraid-metadata, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="opensuse" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">opensuse/B02/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">openSUSE · workspace-tests · source <button type="button" class="checks" data-list="1" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="ubuntu" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">ubuntu/B02/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Ubuntu · workspace-tests · source <button type="button" class="checks" data-list="1" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 </ul></div></details>
 <details class="procedure" id="B03"><summary><span class="id">B03</span><span>Test the Python scripts</span><span class="count">11</span></summary>
 <div class="body"><p class="action">Run python -m unittest discover -s scripts/tests with the recipe Python.</p><p class="criterion"><strong>Expected</strong> Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">archlinux/B03/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Arch Linux · script-tests · source <button type="button" class="checks" data-list="2" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="debian" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">debian/B03/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Debian · script-tests · source <button type="button" class="checks" data-list="2" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="dragonflybsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">dragonflybsd/B03/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">DragonFly BSD · script-tests · source <button type="button" class="checks" data-list="2" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, bsd-veracrypt-metadata, directory-metadata, dragonfly-device, dragonfly-disk-metadata, dragonfly-luks1-metadata, dragonfly-platform, dragonfly-reboot, file, frontend, implemented, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="fedora" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">fedora/B03/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Fedora · script-tests · source <button type="button" class="checks" data-list="2" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="freebsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">freebsd/B03/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">FreeBSD · script-tests · source <button type="button" class="checks" data-list="2" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, bsd-veracrypt-metadata, directory-metadata, file, freebsd-device-storage, freebsd-profile, freebsd-reboot, frontend, implemented, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="gentoo" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">gentoo/B03/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Gentoo · script-tests · source <button type="button" class="checks" data-list="2" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="macos" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">macos/B03/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">macOS · script-tests · source <button type="button" class="checks" data-list="2" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, file, frontend, implemented, macos-directory, macos-images, macos-platform, macos-preferences, macos-reopen, macos-startup, macos-storage, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="netbsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">netbsd/B03/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">NetBSD · script-tests · source <button type="button" class="checks" data-list="2" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, directory-metadata, file, frontend, implemented, netbsd, netbsd-reboot, netbsd-wedge, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="openbsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">openbsd/B03/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">OpenBSD · script-tests · source <button type="button" class="checks" data-list="2" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, bsd-veracrypt-metadata, directory-metadata, file, frontend, implemented, openbsd, openbsd-device-storage, openbsd-reboot, openbsd-softraid-metadata, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="opensuse" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">opensuse/B03/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">openSUSE · script-tests · source <button type="button" class="checks" data-list="2" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="ubuntu" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">ubuntu/B03/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Ubuntu · script-tests · source <button type="button" class="checks" data-list="2" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 </ul></div></details>
 <details class="procedure" id="B04"><summary><span class="id">B04</span><span>Build a release</span><span class="count">11</span></summary>
 <div class="body"><p class="action">Build the full release with all applicable private backends.</p><p class="criterion"><strong>Expected</strong> Record the CLI, helper, desktop, private engines, native dependencies, notices and source digests. Match each file against the build manifest.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">archlinux/B04/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Arch Linux · release-build · source <button type="button" class="checks" data-list="3" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="debian" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">debian/B04/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Debian · release-build · source <button type="button" class="checks" data-list="3" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="dragonflybsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">dragonflybsd/B04/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">DragonFly BSD · release-build · source <button type="button" class="checks" data-list="121" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, bsd-veracrypt-metadata, directory-metadata, dragonfly-device, dragonfly-disk-metadata, dragonfly-luks1-metadata, dragonfly-platform, dragonfly-reboot, file, frontend, implemented, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="fedora" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">fedora/B04/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Fedora · release-build · source <button type="button" class="checks" data-list="3" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="freebsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">freebsd/B04/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">FreeBSD · release-build · source <button type="button" class="checks" data-list="182" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, bsd-veracrypt-metadata, directory-metadata, file, freebsd-device-storage, freebsd-profile, freebsd-reboot, frontend, implemented, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="gentoo" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">gentoo/B04/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Gentoo · release-build · source <button type="button" class="checks" data-list="3" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="macos" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">macos/B04/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">macOS · release-build · source <button type="button" class="checks" data-list="233" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, file, frontend, implemented, macos-directory, macos-images, macos-platform, macos-preferences, macos-reopen, macos-startup, macos-storage, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="netbsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">netbsd/B04/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">NetBSD · release-build · source <button type="button" class="checks" data-list="297" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, directory-metadata, file, frontend, implemented, netbsd, netbsd-reboot, netbsd-wedge, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="openbsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">openbsd/B04/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">OpenBSD · release-build · source <button type="button" class="checks" data-list="310" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · bsd-directory-storage, bsd-file-refusals, bsd-file-storage, bsd-veracrypt-metadata, directory-metadata, file, frontend, implemented, openbsd, openbsd-device-storage, openbsd-reboot, openbsd-softraid-metadata, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="opensuse" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">opensuse/B04/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">openSUSE · release-build · source <button type="button" class="checks" data-list="3" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 <li class="variant" data-host="ubuntu" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">ubuntu/B04/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Ubuntu · release-build · source <button type="button" class="checks" data-list="3" aria-haspopup="dialog">5 checks</button></div>
-<small>Runs separately from package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
+<small>Runs separately from package QA.</small></li>
 </ul></div></details>
-<details class="procedure" id="B05"><summary><span class="id">B05</span><span>Package and install</span><span class="count">11</span></summary>
+<details class="procedure" id="B05"><summary><span class="id">B05</span><span>Verify package and installation</span><span class="count">11</span></summary>
 <div class="body"><p class="action">Verify the supplied package. Install it if required or inspect the matching installation.</p><p class="criterion"><strong>Expected</strong> Check the digest, installation prefix, owners and installed files. Record the path taken.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/B05/none/none/none/none/mixed/none/none/none/default</code>
 <div class="meta">Arch Linux · package-install · native-package <button type="button" class="checks" data-list="4" aria-haspopup="dialog">4 checks</button></div>
@@ -5662,7 +5662,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
 </ul></div></details>
 <details class="procedure" id="B06"><summary><span class="id">B06</span><span>Remove, reinstall and restore</span><span class="count">11</span></summary>
-<div class="body"><p class="action">Remove the candidate after product tests. Install the same artifact again.</p><p class="criterion"><strong>Expected</strong> Verify that owned package files disappear on removal. Verify the reinstalled digests. Restore the initial installation state after the check.</p><ul class="variants">
+<div class="body"><p class="action">For a suite-owned installation, remove and reinstall the same package after product tests. Preserve a matching pre-existing installation.</p><p class="criterion"><strong>Expected</strong> Verify removal, reinstalled digests and restoration. For in-place reuse report the unexercised lifecycle as BLOCKED.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/B06/none/none/none/none/mixed/none/none/none/default</code>
 <div class="meta">Arch Linux · package-cycle · native-package <button type="button" class="checks" data-list="5" aria-haspopup="dialog">6 checks</button></div>
 <small>Selected for package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
@@ -6277,7 +6277,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <div class="body"><p class="action">Build source validation only. Build the pinned gocryptfs and Go-FUSE with the active DragonFly patches. Run the named native adapter tests.</p><p class="criterion"><strong>Expected</strong> Match header layout, directory cookies, INIT size, padded writes, error replies and statfs units to native controls. Record each test name and exit.</p><ul class="variants">
 <li class="variant" data-host="dragonflybsd" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">dragonflybsd/Y03/gocryptfs/none/none/none/login-user/none/none/none/native-go-abi</code>
 <div class="meta">DragonFly BSD · dragonfly-go-abi · native-go-abi <button type="button" class="checks" data-list="167" aria-haspopup="dialog">8 checks</button></div>
-<small>Runs separately from package QA. Named suites · dragonfly-abi</small></li>
+<small>Runs separately from package QA.</small></li>
 </ul></div></details>
 <details class="procedure" id="Y04"><summary><span class="id">Y04</span><span>Directory backing capacity</span><span class="count">5</span></summary>
 <div class="body"><p class="action">Mount the installed Go engine on each of the five backings. Compare statfs capacity with the backing capacity.</p><p class="criterion"><strong>Expected</strong> Observe page-rounded capacity, caller UID for engine I/O and authorized native mount/close. Verify file and directory sync and all five reopened hashes.</p><ul class="variants">
@@ -6457,7 +6457,7 @@ body:has(dialog[open]) { overflow:hidden; }
 </tbody></table>
 
 <details class="reference"><summary>Checks for saved-package reuse</summary><div class="reuse"><table><thead><tr><th scope="col">Input or event</th><th scope="col">Expected observation</th></tr></thead><tbody>
-<tr><td>Run the full selection once. Replay the reports offline. Additional runs with the same packages are optional.</td><td>Every run uses the same package digest per host. Verify zero checkouts, source tests, builds, package creation and prerequisite installs. Check installation or matching files in place. B06 removes and reinstalls the same bytes. Verify restoration.</td></tr>
+<tr><td>Run the full selection once. Replay the reports offline. Additional runs with the same packages are optional.</td><td>Every run uses the same package digest per host. Verify zero checkouts, source tests, builds, package creation and prerequisite installs. For a suite-owned installation, verify removal, reinstallation of the same bytes and restoration. For a matching installation retained in place, verify the files and report B05 and B06 as BLOCKED.</td></tr>
 <tr><td>Give each of the three tools only its own inputs. Disable model access and close standard input.</td><td>Apply the unattended controls. Check command traces for no calls to another tool or model. Verify each report, evidence and exit code.</td></tr>
 <tr><td>Select two overlapping groups, then retry one case in a new run.</td><td>Each case key appears once per plan. Each executed case uses the original package digest and a fresh fixture. Subsequent runs execute zero Lurker source checks, product builds and package creation commands.</td></tr>
 <tr><td>Run an ordinary vault case and an applicable fault and recovery case with one saved candidate.</td><td>Both cases use the original installation. Each verifies the committed data on its own fixture. Recovery or retirement applies to the affected fixture. There are no Lurker build commands.</td></tr>
@@ -6992,7 +6992,7 @@ function renderMatrix(host) {
     }
     if (!host) tr.insertCell().textContent = numbers.format(rows.length);
   };
-  totals(table.tHead, 'Selected variants', cases, 'grand');
+  totals(table.tHead, 'Matching variants', cases, 'grand');
   for (const cohort of cohorts) {
     if (cohort.heading.hidden) continue;
     const body = table.createTBody();

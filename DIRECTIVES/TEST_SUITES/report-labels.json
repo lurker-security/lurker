@@ -55,7 +55,7 @@
     "B02": "Test the Rust workspace",
     "B03": "Test the Python scripts",
     "B04": "Build a release",
-    "B05": "Package and install",
+    "B05": "Verify package and installation",
     "B06": "Remove, reinstall and restore",
     "L01": "LUKS credential slots",
     "L02": "VeraCrypt privilege modes",
@@ -134,7 +134,7 @@
     "T19": "Run the fixed eleven-host round with no model credentials, model client, agent executable or inference endpoint."
   },
   "Saved package controls": {
-    "fresh-build": "Start one fresh build pilot with several installed cases.",
+    "fresh-build": "Archived combined build and installation control. Excluded from package QA acceptance.",
     "overlap-retry": "Select two overlapping groups, then retry one case in a new run.",
     "native-repeatability": "Compare case verdicts, assertions, and cleanup from independent runs of the same saved candidate.",
     "reuse-recovery": "Run an ordinary vault case and an applicable fault and recovery case with one saved candidate.",

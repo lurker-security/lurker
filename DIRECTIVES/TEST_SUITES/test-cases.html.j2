@@ -241,7 +241,7 @@ body:has(dialog[open]) { overflow:hidden; }
 {% for row in groups[case] %}
 <li class="variant" data-host="{{ row.host }}" data-scope="{{ row.category }}" data-status="{{ row.status }}"><span class="state {{ row.category }}">{{ filters[row.category] }}</span> <code class="key">{{ row.key }}</code>
 <div class="meta">{{ hosts[row.host] }}{% if row.recipe %} · {{ row.recipe.operation }} · {% if row.recipe.parameters.get("native_virtual_disk") %}Native virtual disk or assigned partition{% else %}{{ row.recipe.fixture }}{% endif %} <button type="button" class="checks" data-list="{{ row.index }}" aria-haspopup="dialog">{{ row.count }} checks</button>{% endif %}</div>
-<small>{{ row.note }}{% if row.suites %} Named suites · {{ row.suites|join(", ") }}{% endif %}</small></li>
+<small>{{ row.note }}{% if row.suites and row.category != "build" %} Named suites · {{ row.suites|join(", ") }}{% endif %}</small></li>
 {% endfor %}
 </ul></div></details>
 {% endfor %}
@@ -452,7 +452,7 @@ function renderMatrix(host) {
     }
     if (!host) tr.insertCell().textContent = numbers.format(rows.length);
   };
-  totals(table.tHead, 'Selected variants', cases, 'grand');
+  totals(table.tHead, 'Matching variants', cases, 'grand');
   for (const cohort of cohorts) {
     if (cohort.heading.hidden) continue;
     const body = table.createTBody();

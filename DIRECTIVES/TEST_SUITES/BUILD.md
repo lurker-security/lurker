@@ -120,7 +120,7 @@ be verified. This procedure does not apply to the macOS release adapter.
 | B03 | Run `python -m unittest discover -s scripts/tests` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
 | B04 | Build the full release with all applicable private backends. | Record the CLI, helper, desktop, private engines, native dependencies, notices and source digests. Match each file against the build manifest. |
 | B05 | Build verifies and publishes the distribution artifact or DMG. QA verifies and installs the selected package as required. | Build records the package identity and digest. QA records the digest, installation prefix, owners and installed file checks. |
-| B06 | Remove the candidate after product tests. Install the same artifact again. | Verify that owned package files disappear on removal. Verify the reinstalled digests. Restore the initial installation state after the check. |
+| B06 | For a suite-owned installation, remove and reinstall the same package after product tests. Preserve a matching pre-existing installation. | Verify removal, reinstalled digests and restoration. For in-place reuse report the unexercised lifecycle as BLOCKED. |
 
 For B03, record each test affected by a `setUpClass` or `setUpModule` error or skip.
 Keep the setup identifier and reason with each affected test. Do not count an unstarted test as executed.
