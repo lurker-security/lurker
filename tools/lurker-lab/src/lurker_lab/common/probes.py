@@ -1,0 +1,44 @@
+"""Read host tools and describe capabilities without provisioning."""
+
+import os
+from pathlib import Path
+import shutil
+
+
+def tool_environment(host, profile=None, alias_directory=None):
+    home = Path.home()
+    directories = [str(Path(path).parent) for path in host.tools.values()]
+    if alias_directory:
+        directories.insert(0, str(alias_directory))
+        if profile and profile.get("id") == "netbsd":
+            rustc = Path(host.tools.get("rustc", ""))
+            if rustc.is_absolute() and rustc.name == "rustc":
+                # The NetBSD loader resolves $ORIGIN from the invoked path.
+                # Use the toolchain directory before its symlinks for Rust tools.
+                directories.insert(0, str(rustc.parent))
+    directories += [str(home / ".local/bin"), str(home / ".cargo/bin")]
+    if profile:
+        directories += [str(home) + path[1:] if path.startswith("~/") else path
+                        for path in profile.get("tool_search", [])]
+    directories += ["/opt/homebrew/bin",
+                    "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin", "/usr/pkg/bin",
+                    "/usr/pkg/sbin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+    environment = dict(os.environ, PATH=os.pathsep.join(dict.fromkeys(directories)), LC_ALL="C")
+    for name in ("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS", "CLASSPATH"):
+        environment.pop(name, None)
+    return environment
+
+
+def resolve_tool(name, host, environment):
+    configured = host.tools.get(name)
+    if configured:
+        return configured if Path(configured).is_file() and os.access(configured, os.X_OK) else None
+    path = shutil.which({"maven": "mvn", "python": "python3"}.get(name, name), path=environment["PATH"])
+    if name == "readelf" and not path:
+        path = shutil.which("llvm-readelf", path=environment["PATH"])
+    return path
+
+
+def capability(name, expected, observed, ready, action=""):
+    return {"id": name, "probe": name + "/1", "expected": expected, "observed": observed,
+            "status": "ready" if ready else "blocked", "action": "" if ready else action}

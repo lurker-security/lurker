@@ -8,7 +8,7 @@ import subprocess
 
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.environment import age_probe, cms_probe, gnupg_probe, linux_kernel
-from lurker_lab.environment.probes import capability
+from lurker_lab.common.probes import capability
 from lurker_lab.environment.protected_install import trusted_path
 from lurker_lab.common.component_proof import observe_installation
 
