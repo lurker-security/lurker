@@ -1,9 +1,6 @@
 # Native package and installation contract
 
-Follow the [independent tools decision](SCOPE.md#independent-tools).
-The table assigns the existing procedures to their new owners. Keep all
-original assertions and historical receipts. Separate the B05 responsibilities
-when creating new records. Never use an old combined B05 result as a new result.
+Follow the [independent tools contract](SCOPE.md#independent-tools). Build and QA record their respective B05 checks independently.
 
 ## What needs a build
 
@@ -71,8 +68,7 @@ Do not reserve the full round before an independent case can run.
 | Other executable cases | Work 256 MiB; temporary files 64 MiB; results 64 MiB. |
 | B06 | Record the free-space observation. Do not block final restoration because of low space. |
 
-Count existing owned Cargo target blocks against the total target estimate.
-Count a hard-linked file once. Do not follow symbolic links. Block the affected build if this count is unavailable.
+The independent builder budgets the full Cargo target estimate at each applicable stage. It does not subtract files already allocated in the target.
 Use the selected Cargo cache path and the native installation prefix.
 Use one short, private `TMPDIR` per host and round, including saved-package runs.
 Resolve `/var/tmp` before allocation. Accept `/var/tmp`, `/tmp` or `/private/var/tmp` as the resolved parent.
@@ -91,14 +87,6 @@ Keep its capacity observation in the case evidence. Keep failed assertions as fa
 These are admission estimates. They do not establish measured peaks or replace runtime space limits.
 
 Source validation and release builds use separate jobs. Each job owns its Cargo target.
-The following removal and settling procedure applies only to the old combined worker.
-
-Before B04, remove the closed worker's source-test Cargo target. This prevents debug and release output from accumulating together.
-Block B04 and retain the lock if removal cannot be verified. Do not repeat uncertain removal.
-After verified removal, a failed capacity check can wait up to ten seconds for space reclamation.
-Keep each capacity observation. Stop at the round deadline. Use the original allocation budget and reserve.
-Do not repeat removal or wait after an absent, failed, or unverified removal. Block B04 if capacity remains insufficient.
-Use `capacity_settling.py` and `test_capacity_settling.py` for this bounded observation.
 
 For FreeBSD and OpenBSD B04 with VeraCrypt selected, use `build/prerequisites.py` before the product builder.
 Check the required native tools and record their paths and digests. Use native `pkg-config` to check `fuse` and `libpcsclite`.
@@ -181,7 +169,7 @@ Embed the same reader in the administrator verifier. Run `test_elf_libraries.py`
 
 ## Mac release controls
 
-Use the native Mac adapter in `tools/lurker-lab/src/lurker_lab/suites/macos_release.py` for B04.
+Use `tools/lurker-lab/src/lurker_lab/build/macos_release.py` for B04.
 Freeze the license, icon source, DMG background, and native launcher source before SSH dispatch.
 Check the installed `ds-store` and `mac-alias` versions and imports with the selected Python. Verify their file digests again before packaging. Missing DMG tools block the build only.
 Keep Cargo output and backend caches outside the detached product checkout.
@@ -209,11 +197,10 @@ Use the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac) for install
 Keep privileged installer controls that change ownership or use malformed packages on a disposable host.
 Use inert compiler and image fixtures for tool controls.
 These controls do not qualify Lurker or its encryption backends.
-B05 and B06 must verify an administrator-owned app copy before installed product cases receive credit.
+Verify the administrator-owned app before installed product cases. Run B06 after those cases when the suite owns the installation.
 Preserve the shared Mac's existing application, global commands, drivers, settings, and boot session.
 
-For B05, use `macos_install.py` to prepare a protected app reference from the detached B04 copy.
-Bind the reference to the DMG digest, complete file inventory, source commit, and host lock.
+For B05, inspect the supplied DMG with `qa_install.py` and `portable_dmg.py`. Bind the protected reference to the verified DMG digest, complete file inventory and host lock.
 Use the native Apple Python from an administrator-controlled path for privileged steps.
 Do not run the user SDK interpreter or product code as root.
 
@@ -230,16 +217,16 @@ Record each action intent, child identity, and terminal result in the protected 
 Replay a completed attempt from its saved result. Retain the lock for an unresolved attempt.
 Do not terminate a live process to remove an app. Keep the protected input reference as an audit artifact.
 
-The Mac S01 recipe runs only `--help`. It does not run the unknown-subcommand check.
+For S01, verify CLI help and rejection of an unknown subcommand.
 Compare native disk, APFS store, mounted snapshot, mount point, and image identities before and after execution.
 Preserve physical geometry. Exclude APFS usage counters from this topology comparison.
 Block before product execution if the initial native inventory is unavailable.
 Fail a retained observer deadline or a changed final inventory through the predefined assertions.
-The Mac E01 recipe uses the correct credential round trip only.
+For E01, verify the successful round trip and wrong-passphrase refusal, including absence of output and temporary files.
 
 ## Linux RPM controls
 
-Use `rpm_build.py` for the Fedora and openSUSE build and audit stage of B05.
+Use `build/linux_build.py` and `common/rpm_package.py` for the Fedora and openSUSE build and audit stage of B05.
 Compare the native RPM header and CPIO payload with the verified staging files and frozen integration assets.
 Check the package identity, architecture, release, runtime dependencies, and compiled glibc floor.
 Reject scriptlets, verification hooks, triggers, extra paths, special files, capabilities, and changed payload bytes.
@@ -273,7 +260,7 @@ Restore the initial namespace absence before the worker releases the machine loc
 
 ## Arch package controls
 
-Use `arch_build.py` for native Arch packaging. Run makepkg as the login user.
+Use `build/linux_build.py` and `common/arch_package.py` for native Arch packaging. Run makepkg as the login user.
 Read the package through the native zstd tool. Do not extract its members during inspection.
 Match file bytes, links, permissions, metadata, dependencies, and mtree records to the verified stage and frozen assets.
 Reject install scripts, extra files, special files, unsafe attributes, and inconsistent mtree records.
@@ -291,7 +278,7 @@ Restore the initial namespace absence before releasing the lock.
 
 ## Gentoo package controls
 
-Use `gentoo_build.py` to build and audit the repository bundle as the login user.
+Use `build/linux_build.py` and `common/gentoo_package.py` to build and audit the repository bundle as the login user.
 Check both archive layers without executing the ebuild or extracting payload members.
 Match the exact repository controls and ebuild to the fixed recipe.
 Match the distfile length, BLAKE2B, SHA-512, file bytes, links, and permissions to the verified inputs.
