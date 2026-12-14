@@ -6,7 +6,6 @@ import platform
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from .desktop_recipe import macos_desktop_recipe
-from .desktop_smoke import software_build
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .macos_smoke import capture_state
@@ -79,7 +78,6 @@ def desktop_smoke(case, inputs, identity, state):
             or case.recipe != expected or case.planned['key'] != expected['key']):
         raise ValueError('Mac desktop smoke requires its assigned native login-user recipe')
     request = installed_desktop(case, state) | {'uid': identity.uid}
-    case.check('software-renderer-build', software_build(inputs, case))
     environment = private_environment(case, inputs)
     _, before = capture_state(case, inputs, environment, 'storage-before')
     if case.retained:

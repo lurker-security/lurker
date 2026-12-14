@@ -12,7 +12,7 @@ import time
 
 from lurker_lab.common.records import sha256_file
 from .bundles import load_json
-from .desktop_smoke import installed_desktop, software_build
+from .desktop_smoke import installed_desktop
 from .installed import installed_under_lock, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_guard import root_path
@@ -161,7 +161,6 @@ def run_wayland_desktop(case, inputs, identity, state, owner):
         raise ValueError('Wayland case requires its original assigned Linux package and login')
     case.guard()
     desktop = installed_desktop(case, state)
-    case.check('software-renderer-build', software_build(inputs, case))
     tools, missing = {}, []
     for name in ('sway', 'swaymsg', 'wtype'):
         path = shutil.which(name, path=inputs.environment['PATH'])

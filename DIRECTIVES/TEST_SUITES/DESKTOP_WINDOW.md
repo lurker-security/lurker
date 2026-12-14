@@ -6,16 +6,9 @@ Linux and BSD use the fixed X11 window and startup text checks. Full Mac S05 use
 
 ## Renderer declaration
 
-For S05, S06, S07 and L07, use the declaration in the installed QA wheel.
-The [wheel hook](../../tools/lurker-lab/hatch_build.py) reads the selected
-product commit when it packages the test tool. It records the commit,
-the SHA-256 of `Cargo.toml` and the Slint feature settings in
-`desktop-features.json`. The tool inventory includes the digest of this file.
-
-The worker compares the declaration commit with the package revision.
-An unknown or different commit blocks the dependent renderer check.
-Keep other checks eligible. The declaration proves the workspace settings.
-Check the installed executable and its window separately.
+Check the Slint feature declaration in the [source control](../../tools/lurker-lab/tests/build/test_desktop_renderer.py).
+Package QA uses the installed executable. It does not require the source
+revision or a matching QA wheel revision.
 
 ## X11 prerequisites
 
@@ -39,7 +32,7 @@ Run this preparation as a tracked command. Block the desktop case if its complet
 ## Window and renderer
 
 1. Verify the complete installed package and the desktop executable digest.
-2. Verify that the frozen declaration selects only the Slint software renderer and disables default features.
+2. Request the software backend and verify the observed startup result.
 3. Record the initial native storage inventory.
 4. Compile the frozen `_assets/x11-probe.c` with the native X11 library. Record its source and executable digests.
 5. Start a private Xvfb display. Disable TCP. Supply its private authorization cookie through xauth stdin.
@@ -88,7 +81,7 @@ The native worker checks the console user, WindowServer session, and Accessibili
 If a check fails, block S05 and report the failed prerequisite. Approval is an operator action.
 
 Run the desktop with a private home and temporary directory.
-Set `SLINT_BACKEND=winit-software` and verify the software-renderer selection in the frozen build inputs.
+Set `SLINT_BACKEND=winit-software` and check the observed startup result.
 Keep the original process handle and record its start signature.
 Use the native window list to observe one visible window from that process.
 Verify the executable path and observe the same window again after the first paint.

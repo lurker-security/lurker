@@ -15,7 +15,7 @@ from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.desktop_recipe import desktop_smoke_recipe
-from lurker_lab.suites.desktop_smoke import desktop_smoke, prepare_linux_inventory, software_build
+from lurker_lab.suites.desktop_smoke import desktop_smoke, prepare_linux_inventory
 from lurker_lab.suites.schema import case_key
 from test_schema import plan
 
@@ -33,7 +33,7 @@ class DesktopRecipeTests(unittest.TestCase):
             self.assertEqual(case_key(recipe["key"])[7], "desktop")
             self.assertEqual(recipe["requires"][0].split("/")[:2], [host, "B05"])
             self.assertEqual(recipe["parameters"]["application_signals"], "forbidden")
-            self.assertEqual(len(recipe["assertions"]), 17)
+            self.assertEqual(len(recipe["assertions"]), 16)
             self.assertTrue(recipe["key"].endswith("/x11-startup-text"))
             self.assertEqual(recipe["parameters"]["font_readability"], "fixed-x11-text")
         mac = desktop_smoke_recipe("macos")
@@ -49,12 +49,9 @@ class DesktopSmokeTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.source = self.root / "source"
-        self.source.mkdir()
-        (self.source / "Cargo.toml").write_text('[workspace.dependencies]\nslint = { default-features = false, features = ["std", "backend-winit-x11", "renderer-software"] }\n')
         archive = self.root / "tools.zip"
         archive.write_bytes(b"inert frozen archive for receipt controls")
-        self.inputs = SimpleNamespace(source=self.source, environment={"PATH": "/usr/bin:/bin"},
+        self.inputs = SimpleNamespace(product={"commit": None}, environment={"PATH": "/usr/bin:/bin"},
                                       tools={"python": sys.executable, "cc": "/usr/bin/cc"},
                                       tools_archive=archive, tools_sha256=sha256_file(archive))
         self.identity = SimpleNamespace(host_id="debian", system="Linux", uid=os.getuid())
@@ -65,7 +62,7 @@ class DesktopSmokeTests(unittest.TestCase):
         row = {name: recipe[name] for name in ("key", "id", "host", "suite", "requires")}
         row.update(recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(), assertions=[item["id"] for item in recipe["assertions"]])
         frozen = plan()
-        frozen.update(hosts=["debian"], plan=[row], created=utc_text(utc_now()), deadline=utc_text(utc_now() + timedelta(minutes=5)))
+        frozen.update(schema=3, hosts=["debian"], plan=[row], created=utc_text(utc_now()), deadline=utc_text(utc_now() + timedelta(minutes=5)))
         root = self.root / uuid.uuid4().hex
         return Case(frozen, row, recipe, "1" * 64, root / "results", root / "work")
 
@@ -107,7 +104,7 @@ class DesktopSmokeTests(unittest.TestCase):
 
     def test_scripted_observations_produce_every_ordered_assertion_and_final_inventory(self):
         result, case, capture, dispatched = self.execute()
-        self.assertEqual((result["status"], result["cleanup"], len(result["steps"])), ("PASS", "clean", 17))
+        self.assertEqual((result["status"], result["cleanup"], len(result["steps"])), ("PASS", "clean", 16))
         self.assertEqual(capture.call_count, 2)
         self.assertEqual(case.retained, [])
         dispatched.assert_called_once()
@@ -152,30 +149,6 @@ class DesktopSmokeTests(unittest.TestCase):
         result, case, _, _ = self.execute(after={"valid": True, "devices": ["initial", "new"], "mounts": ["initial"]})
         self.assertEqual((result["status"], result["steps"][-1]["id"], result["cleanup"]), ("FAIL", "storage-unchanged", "retained"))
         self.assertEqual(case.retained[0]["kind"], "desktop-storage-inventory")
-
-    def test_software_only_build_check_refuses_an_additional_renderer(self):
-        self.assertTrue(software_build(self.inputs, self.case()))
-        (self.source / "Cargo.toml").write_text('[workspace.dependencies]\nslint = { default-features = false, features = ["renderer-software", "renderer-skia"] }\n')
-        self.assertFalse(software_build(self.inputs, self.case()))
-
-    def test_package_renderer_proof_is_revision_bound_and_exclusive(self):
-        from unittest.mock import Mock
-        case = Mock(plan={"schema": 3})
-        case.block.side_effect = RuntimeError("blocked")
-        product = {"commit": "b" * 40}
-        proof = self.root / "desktop-features.json"
-        data = {**product, "default-features": False, "features": ["renderer-software"]}
-        with patch("lurker_lab.suites.desktop_smoke.files", return_value=self.root):
-            for value in (None, data | {"commit": "a" * 40}):
-                if value:
-                    atomic_json(proof, value)
-                with self.assertRaisesRegex(RuntimeError, "blocked"):
-                    software_build(SimpleNamespace(product=product), case)
-            for value, expected in [(data, True), (data | {"default-features": True}, False),
-                                    (data | {"features": ["renderer-software", "renderer-skia"]}, False)]:
-                atomic_json(proof, value)
-                self.assertEqual(software_build(SimpleNamespace(product=product), case), expected)
-                case.add_evidence.assert_called_with("desktop-features", value)
 
     def test_native_inventory_preparation_uses_the_frozen_tool_archive(self):
         case = self.case()

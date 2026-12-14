@@ -38,7 +38,7 @@ class MismatchRecipeControls(unittest.TestCase):
             recipe = desktop_mismatch_recipe(host)
             self.assertEqual(case_key(recipe['key'])[7:9], ['desktop', 'unequal-confirmation'])
             self.assertEqual(recipe['requires'][0].split('/')[:2], [host, 'B05'])
-            self.assertEqual(len(recipe['assertions']), 18)
+            self.assertEqual(len(recipe['assertions']), 17)
             self.assertEqual(recipe['parameters']['helper_observation'], 'exact-inode-fanotify-two-controls')
         for host, system in (('freebsd', 'FreeBSD'), ('netbsd', 'NetBSD'), ('dragonflybsd', 'DragonFly'), ('openbsd', 'OpenBSD')):
             recipe = desktop_mismatch_recipe(host)
@@ -108,7 +108,7 @@ class MismatchReceiptControls(unittest.TestCase):
 
     def test_every_acceptance_check_and_frozen_driver_are_required(self):
         result, _, dispatched = self.execute()
-        self.assertEqual((result['status'], result['cleanup'], len(result['steps'])), ('PASS', 'clean', 18))
+        self.assertEqual((result['status'], result['cleanup'], len(result['steps'])), ('PASS', 'clean', 17))
         argv = dispatched.call_args.args[1]
         self.assertEqual(argv[:4], [sys.executable, '-I', '-B', '-c'])
         self.assertEqual(argv[-3], str(self.inputs.tools_archive))

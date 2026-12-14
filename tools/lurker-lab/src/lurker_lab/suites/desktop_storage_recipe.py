@@ -23,7 +23,7 @@ def desktop_storage_recipe(host):
                   frontend='desktop', credential='passphrase', cipher='aes', variant='macos-default' if mac else 'x11-default')
     key = '/'.join((host, 'S06', *(values[name] for name in DIMENSIONS)))
     names = ['installed-artifact-match', 'installed-desktop-admitted', 'installed-helper-admitted',
-             'software-renderer-build', 'pinned-inputs-match', 'storage-inventory-readable',
+             'pinned-inputs-match', 'storage-inventory-readable',
              'source-parent-admitted', 'mountpoint-admitted', 'display-observer-compiled',
              'create-input-completed', 'created-source-owned']
     if mac:

@@ -7,7 +7,7 @@ import shutil
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from .desktop_mismatch_recipe import desktop_mismatch_recipe, macos_desktop_mismatch_recipe
-from .desktop_smoke import desktop_prerequisites, installed_desktop, prepare_linux_inventory, software_build
+from .desktop_smoke import desktop_prerequisites, installed_desktop, prepare_linux_inventory
 from .installed import installed_under_lock, private_environment
 from .installed_helper import installed_package_unchanged
 from .schema import digest
@@ -63,7 +63,6 @@ def desktop_mismatch(case, inputs, identity, state, owner):
     except (AttributeError, ValueError, KeyError, TypeError):
         valid_helper = False
     case.check('installed-helper-admitted', valid_helper)
-    case.check('software-renderer-build', software_build(inputs, case))
     tools = desktop_prerequisites(inputs.environment)
     selected = shutil.which('xdotool', path=inputs.environment['PATH'])
     tools['xdotool'] = {'path': selected, 'sha256': sha256_file(selected)} if selected else None

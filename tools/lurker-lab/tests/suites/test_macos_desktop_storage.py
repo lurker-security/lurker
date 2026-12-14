@@ -39,7 +39,6 @@ class MacDesktopStorageTest(unittest.TestCase):
 
         self.enterContext(patch.object(mac, 'installed_desktop', side_effect=admitted))
         self.enterContext(patch.object(mac, 'trusted_path', side_effect=Path))
-        self.enterContext(patch.object(mac, 'software_build', return_value=True))
         self.enterContext(patch.object(mac, 'installed_package_unchanged', return_value={'admin_owned': True, 'bytes_match': True}))
         self.enterContext(patch('lurker_lab.suites.macos_storage_smoke.prepare_storage_case_inputs',
                                 side_effect=lambda case, archive: case.check('pinned-inputs-match', True)))

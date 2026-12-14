@@ -8,7 +8,7 @@ def wayland_recipe(host):
         raise ValueError('L07 requires an assigned Linux host')
     fields = key_for(host, 'L07').split('/')
     fields[6], fields[7], fields[-1] = 'login-user', 'desktop', 'wayland-headless'
-    assertions = ('installed-artifact-match', 'installed-desktop-admitted', 'software-renderer-build',
+    assertions = ('installed-artifact-match', 'installed-desktop-admitted',
                   'native-wayland-tools-ready', 'private-wayland-display-ready', 'original-wayland-window-mapped',
                   'software-toplevel-presented', 'original-wayland-window-received-input', 'original-wayland-window-closed',
                   'installed-source-unchanged', 'cleanup-complete')

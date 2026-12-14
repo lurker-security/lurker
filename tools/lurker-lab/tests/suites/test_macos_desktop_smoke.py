@@ -43,7 +43,6 @@ class MacDesktopSmokeTests(unittest.TestCase):
 
         self.enterContext(patch.object(desktop, 'os', SimpleNamespace(getuid=lambda: 501, geteuid=lambda: 501)))
         self.enterContext(patch.object(desktop.platform, 'system', return_value='Darwin'))
-        self.enterContext(patch.object(desktop, 'software_build', return_value=True))
         self.enterContext(patch.object(desktop, 'installed_desktop', side_effect=admitted))
         self.enterContext(patch.object(desktop, 'installed_package_unchanged',
                                        return_value={'admin_owned': True, 'bytes_match': True}))

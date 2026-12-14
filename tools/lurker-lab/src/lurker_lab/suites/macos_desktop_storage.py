@@ -8,7 +8,6 @@ import subprocess
 
 from lurker_lab.common.records import sha256_file
 from .desktop_mismatch_driver import private_home_state
-from .desktop_smoke import software_build
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from .installed import installed_under_lock
 from .installed_helper import installed_package_unchanged
@@ -39,7 +38,6 @@ class MacDesktopStorage(MacStorageLifecycle):
         valid = record.get('mode') == 0o755 and sha256_file(trusted_path(self.helper_path)) == record.get('sha256')
         self.case.check('installed-helper-admitted', valid)
         self.case.add_evidence('installed-helper', {'path': str(self.helper_path), 'sha256': record['sha256']})
-        self.case.check('software-renderer-build', software_build(self.inputs, self.case))
         self.released = True
         self.phases = []
         self.actions = STORAGE_COMMANDS[3:5] if self.handoff else STORAGE_COMMANDS

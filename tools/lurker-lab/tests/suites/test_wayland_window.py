@@ -84,7 +84,6 @@ class WaylandWindowTests(unittest.TestCase):
         session.cleanup.return_value = True
         with (patch('lurker_lab.suites.wayland_desktop.platform.system', return_value='Linux'),
               patch('lurker_lab.suites.wayland_desktop.installed_desktop') as admitted,
-              patch('lurker_lab.suites.wayland_desktop.software_build', return_value=True),
               patch('lurker_lab.suites.wayland_desktop.shutil.which', return_value=str(Path(__file__).resolve())),
               patch('lurker_lab.suites.wayland_desktop.root_path', return_value=Path('/usr/bin/sway')),
               patch('lurker_lab.suites.wayland_desktop.sha256_file', return_value='a' * 64),

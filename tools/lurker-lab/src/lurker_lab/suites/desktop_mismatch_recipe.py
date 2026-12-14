@@ -10,7 +10,7 @@ def desktop_mismatch_recipe(host):
     parts = key_for(host, 'S07').split('/')
     parts[6], parts[7], parts[8], parts[-1] = 'mixed', 'desktop', 'unequal-confirmation', 'x11-create-mismatch'
     names = ('installed-artifact-match', 'installed-desktop-admitted', 'installed-helper-admitted',
-             'software-renderer-build', 'storage-inventory-readable', 'display-observer-compiled',
+             'storage-inventory-readable', 'display-observer-compiled',
              'display-run-completed', 'display-result-valid', 'private-input-completed',
              'mismatch-controls-observed', 'target-directory-preserved', 'private-home-unchanged',
              'original-desktop-closed', 'helper-execution-absence', 'helper-processes-closed',

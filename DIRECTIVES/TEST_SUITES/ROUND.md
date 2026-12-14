@@ -30,20 +30,8 @@ The former combined `run` command is retired. Use the
 [Build command](../ENVIRONMENT_SETUP/BUILD_IMPLEMENTATION_PLAN.md#outcome)
 to produce a new package. QA does not run B01–B04, R05 or Y03.
 
-### Select the desktop declaration
-
-Use a QA wheel with the [renderer declaration](DESKTOP_WINDOW.md#renderer-declaration)
-for the product revision. By default the wheel uses the suite commit. To
-package the test tool for a different product commit, run this command from
-the repository root when preparing the wheel. Replace `PRODUCT_COMMIT` with
-the commit from the package producer.
-
-```sh
-LURKER_DESKTOP_REVISION=PRODUCT_COMMIT uv build --wheel --out-dir ./dist tools/lurker-lab
-```
-
-Install the wheel on the coordinator. Run QA without the checkout.
-A missing revision blocks the corresponding renderer checks only.
+Use one installed QA wheel for different package revisions. See the
+[desktop checks](DESKTOP_WINDOW.md#renderer-declaration).
 
 ## Run the native acceptance sequence
 

@@ -10,7 +10,7 @@ def desktop_smoke_recipe(host):
         return macos_desktop_recipe(host)
     parts = key_for(host, "S05").split("/")
     parts[7], parts[-1] = "desktop", "x11-startup-text"
-    names = ("installed-artifact-match", "installed-desktop-admitted", "software-renderer-build",
+    names = ("installed-artifact-match", "installed-desktop-admitted",
              "storage-inventory-readable", "display-observer-compiled", "display-run-completed", "display-result-valid",
              "display-ready", "owned-window-visible", "software-backend-selected", "normal-close-sent")
     assertions = [assertion(name) for name in names]
@@ -28,14 +28,14 @@ def desktop_smoke_recipe(host):
 def macos_desktop_recipe(host, *, startup_text=False):
     parts = key_for(host, "S05").split("/")
     parts[7], parts[-1] = "desktop", "macos-startup-text" if startup_text else "macos-window-only"
-    names = ("installed-artifact-match", "installed-desktop-admitted", "software-renderer-build",
+    names = ("installed-artifact-match", "installed-desktop-admitted",
              "storage-inventory-readable", "display-run-completed", "display-result-valid",
              "owned-window-visible", "software-backend-selected", "normal-close-sent")
     assertions = [assertion(name) for name in names]
     assertions.extend([assertion("desktop-exit", 0), assertion("desktop-run-passed"),
                        assertion("installed-source-unchanged"), assertion("storage-unchanged")])
     if startup_text:
-        assertions.insert(4, assertion("startup-capture-probe-compiled"))
+        assertions.insert(names.index("display-run-completed"), assertion("startup-capture-probe-compiled"))
         assertions.insert(-3, assertion("startup-text-readable"))
     return {"schema": 1, "key": "/".join(parts), "id": "S05", "host": host, "suite": "smoke",
             "operation": "macos-desktop-smoke", "artifact_kind": "installed", "timeout_seconds": 600,

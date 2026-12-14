@@ -11,7 +11,7 @@ from .bsd_desktop_trace import BSDDesktopTrace, dragonfly_setid_trace_policy
 from .cases import CaseBlocked, CaseFailed
 from .desktop_exec import DesktopAppendExecClient, DesktopExecClient
 from .desktop_mismatch_driver import helper_processes_closed, private_home_state
-from .desktop_smoke import desktop_prerequisites, installed_desktop, prepare_linux_inventory, software_build
+from .desktop_smoke import desktop_prerequisites, installed_desktop, prepare_linux_inventory
 from .desktop_storage_cleanup import cleanup_desktop_storage
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from .dragonfly_fixture_case import DragonFlyStorageFixture
@@ -59,7 +59,6 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
     except OSError:
         helper_valid = False
     case.check('installed-helper-admitted', helper_valid)
-    case.check('software-renderer-build', software_build(inputs, case))
     payloads = prepare_storage_case_inputs(case, archive)
     tools = desktop_prerequisites(inputs.environment)
     selected = shutil.which('xdotool', path=inputs.environment['PATH'])
