@@ -73,7 +73,13 @@ def dragonfly_disk_unit(rdev):
 
 
 def dragonfly_disk_output(path, *args):
-    command = str(root_path(path, single=True))
+    tool = root_path(path, single=path != '/usr/sbin/swapinfo')
+    if path == '/usr/sbin/swapinfo':
+        # The base system also installs swapinfo as pstat.
+        links = tool.stat().st_nlink
+        if links != 1 and (links != 2 or not tool.samefile(root_path('/usr/sbin/pstat'))):
+            raise ValueError('DragonFly swapinfo has an unexpected executable link')
+    command = str(tool)
     result = subprocess.run([command, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=20,
                             env={'LC_ALL': 'C', 'PATH': '/sbin:/bin:/usr/sbin:/usr/bin'})
     if result.returncode != 0 or result.stderr or len(result.stdout) > 1024**2:

@@ -1,12 +1,14 @@
 """Verify stock DragonFly GPT identifiers and their independent kernel geometry."""
 
+import tempfile
 import unittest
 from pathlib import Path
 import stat
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from lurker_lab.suites.dragonfly_partition import dragonfly_disk_geometry, dragonfly_disk_unit, dragonfly_gpt_partition
+from lurker_lab.suites.dragonfly_partition import (dragonfly_disk_geometry, dragonfly_disk_output, dragonfly_disk_unit,
+                                                   dragonfly_gpt_partition)
 from lurker_lab.suites.dragonfly_partition_case import DragonFlyVeraCryptPartition
 from lurker_lab.suites.dragonfly_partition_guard import (administrator_dragonfly_partition_source, dragonfly_open_device,
                                                         dragonfly_partition_use)
@@ -34,6 +36,25 @@ GEOMETRY = (f"{DATA}       blksize=512  offset=0x000000100000 size=0x00003fdfbe0
 
 
 class DragonFlyPartitionTests(unittest.TestCase):
+    def test_only_the_native_pstat_link_is_accepted_for_swapinfo(self):
+        prefix = 'lurker_lab.suites.dragonfly_partition.'
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch(prefix + 'root_path', side_effect=lambda path, **kw: Path(tmp) / Path(path).name),
+              patch(prefix + 'subprocess.run', return_value=SimpleNamespace(returncode=0, stdout=b'ok', stderr=b'')) as run):
+            swap, pstat = Path(tmp) / 'swapinfo', Path(tmp) / 'pstat'
+            swap.touch()
+            self.assertEqual(dragonfly_disk_output('/usr/sbin/swapinfo', '-k'), 'ok')
+            pstat.hardlink_to(swap)
+            self.assertEqual(dragonfly_disk_output('/usr/sbin/swapinfo', '-k'), 'ok')
+            (Path(tmp) / 'other').hardlink_to(swap)
+            with self.assertRaisesRegex(ValueError, 'unexpected executable'):
+                dragonfly_disk_output('/usr/sbin/swapinfo', '-k')
+            pstat.unlink()
+            pstat.touch()
+            with self.assertRaisesRegex(ValueError, 'unexpected executable'):
+                dragonfly_disk_output('/usr/sbin/swapinfo', '-k')
+            self.assertEqual(run.call_count, 2)
+
     def test_gpt_requires_one_assigned_extent_and_both_headers(self):
         self.assertEqual(dragonfly_gpt_partition(LAYOUT, DISK, 2097152, IDENTITY), (1048576, LENGTH, 1))
         for invalid in (LAYOUT.replace('Primary GPT header', 'Unused'),
