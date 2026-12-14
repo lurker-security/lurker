@@ -17,7 +17,7 @@ class StorageCommandControls(unittest.TestCase):
             self.assertEqual((profile['size_gb'],profile['size_mib'],profile['logical_image_bytes']),('0.5',512,536870912))
             self.assertEqual(profile['source_bytes'],None if host=='macos' else 536870912)
             self.assertEqual(profile['source_size_policy'],'native-udif-geometry' if host=='macos' else 'exact-file-bytes')
-            self.assertEqual(profile['happy_only'],host=='macos')
+            self.assertNotIn('happy_only',profile)
 
     def test_cli_create_exercises_implicit_defaults_and_reopen_uses_auto(self):
         image='/private/fixture/vault name.img';point='/protected/case/mount'

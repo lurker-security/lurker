@@ -62,11 +62,11 @@ class StorageRecipeControls(unittest.TestCase):
         self.assertEqual(recipe['parameters']['input_channel'],'private-json-pipe')
         self.assertEqual(recipe['parameters']['output_policy'],'withhold')
 
-    def test_only_physical_mac_has_happy_only_policy_and_no_destructive_options_are_planned(self):
+    def test_storage_smoke_uses_the_default_route_without_destructive_options(self):
         for host in HOST_IDS:
             recipe=storage_smoke_recipe(host,'S03');parameters=recipe['parameters']
-            self.assertEqual(case_key(recipe['key'])[-1],'happy-only' if host=='macos' else 'default')
-            self.assertEqual(parameters['profile']['happy_only'],host=='macos')
+            self.assertEqual(case_key(recipe['key'])[-1],'default')
+            self.assertNotIn('happy_only',parameters['profile'])
             self.assertFalse(parameters['force']);self.assertIsNone(parameters['access_mode_option'])
             self.assertIsNone(parameters['filesystem_option'])
 

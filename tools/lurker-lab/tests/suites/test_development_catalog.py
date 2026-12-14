@@ -431,7 +431,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         self.assertEqual(set(selected), {'S03', 'S04'})
         for identifier, recipe in selected.items():
             frontend = 'cli' if identifier == 'S03' else 'helper'
-            self.assertEqual(recipe['key'], f'macos/{identifier}/apple/apfs/container/file/login-user/{frontend}/passphrase/aes/happy-only')
+            self.assertEqual(recipe['key'], f'macos/{identifier}/apple/apfs/container/file/login-user/{frontend}/passphrase/aes/default')
             self.assertEqual(recipe['requires'][0].split('/')[:2], ['macos', 'B05'])
             self.assertEqual(recipe['parameters']['profile']['logical_image_bytes'], 512 * 1024**2)
 

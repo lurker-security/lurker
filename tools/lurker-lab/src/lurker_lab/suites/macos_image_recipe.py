@@ -36,7 +36,7 @@ def macos_image_recipe(backend):
                        assertion('reopened-volume-identified'), assertion(reopened_contents),
                        assertion('volume-identity-before-final-close'), assertion('final-close-exit', 0),
                        assertion('final-close-detached'), assertion('cleanup-complete')))
-    parameters = {'backend': backend, 'filesystem': 'apfs', 'happy_only': True, 'size_gb': SIZE_GB,
+    parameters = {'backend': backend, 'filesystem': 'apfs', 'size_gb': SIZE_GB,
                   'image_encrypted': not volume_encrypted, 'volume_encrypted': volume_encrypted}
     if not volume_encrypted:
         parameters['payload_sha256'] = hashlib.sha256(PAYLOAD).hexdigest()

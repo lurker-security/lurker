@@ -214,7 +214,7 @@ def storage_smoke_key(host, identifier):
     values=dict.fromkeys(DIMENSIONS,'none')
     values.update(backend=profile['backend'],filesystem=profile['filesystem'],role='container',source='file',
                   privilege='login-user' if host=='macos' else 'mixed',frontend='cli' if identifier=='S03' else 'helper',
-                  credential='passphrase',cipher='aes',variant='happy-only' if host=='macos' else 'default')
+                  credential='passphrase',cipher='aes',variant='default')
     key='/'.join((host,identifier,*(values[name] for name in DIMENSIONS)))
     case_key(key)
     return key

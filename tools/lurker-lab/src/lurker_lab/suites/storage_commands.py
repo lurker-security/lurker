@@ -26,7 +26,7 @@ def default_storage_profile(host):
             'source_bytes':None if host=='macos' else 536870912,
             'source_size_policy':'native-udif-geometry' if host=='macos' else 'exact-file-bytes',
             'credential':'passphrase','cipher':'aes',
-            'source_kind':'file','happy_only':host=='macos',
+            'source_kind':'file',
             'cli_prompt_policy':'linux-cryptsetup-v1' if host in LINUX else 'lurker-passphrase-v1'}
 
 

@@ -38,7 +38,7 @@ def macos_directory_fixture(backend, identifier, operation, *, filesystem=None):
             'host': 'macos', 'id': identifier, 'suite': 'storage', 'operation': operation, 'artifact_kind': 'installed',
             'timeout_seconds': 900, 'requires': [key_for('macos', 'B05')], 'fixture': 'private-files',
             'privilege': 'login-user', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
-            'parameters': {'backend': backend, 'filesystem': filesystem, 'volume_encrypted': False, 'happy_only': True,
+            'parameters': {'backend': backend, 'filesystem': filesystem, 'volume_encrypted': False,
                            'inputs': storage_sources()}, 'assertions': checks}
 
 
