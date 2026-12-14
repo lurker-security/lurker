@@ -83,6 +83,43 @@ class NoticeTests(unittest.TestCase):
             self.assertIn("src/vendor/example.org/crypto/PATENTS", inventory)
             self.assertTrue(all(not Path(path).is_absolute() for path in inventory))
 
+    def test_fedora_runtime_notices_match_the_selected_compiler_rpm(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            goroot, notices = root / "lib/golang", root / "share/licenses/golang"
+            compiler = goroot / "bin/go"
+            compiler.parent.mkdir(parents=True)
+            compiler.touch()
+            notices.mkdir(parents=True)
+            files = [notices / "LICENSE", notices / "PATENTS"]
+            for file in files:
+                file.write_text(file.name)
+            listing = "\n".join(f"{file} 7 123 {BUILD.sha256(file)}" for file in files)
+            source = "x86_64 golang-1.27.5-2.fc45.src.rpm"
+            owners = f"golang-bin {source}\ngolang {source}"
+
+            def capture(argv, cwd):
+                if argv == ["go", "env", "GOROOT"]:
+                    return str(goroot)
+                if "--dump" in argv:
+                    return listing
+                self.assertEqual(argv[-2:], [str(compiler), str(files[0])])
+                return owners
+
+            with (patch.object(BUILD, "capture", side_effect=capture),
+                  patch.dict(BUILD.os.environ, {}, clear=True),
+                  patch.object(BUILD.platform, "machine", return_value="x86_64"),
+                  patch.object(BUILD.shutil, "which", side_effect={"go": str(compiler), "rpm": "/bin/rpm"}.get)):
+                inventory = BUILD.go_runtime_notices(root, root / "notices")
+                self.assertEqual(inventory, {file.name: BUILD.sha256(file) for file in files})
+                files[1].write_text("changed")
+                with self.assertRaisesRegex(RuntimeError, "differs from the Fedora RPM"):
+                    BUILD.go_runtime_notices(root, root / "changed")
+                files[1].write_text(files[1].name)
+                for mismatch in (source.replace("x86_64", "i686"), source.replace("1.27.5", "1.27.4")):
+                    owners = f"golang-bin {source}\ngolang {mismatch}"
+                    with self.assertRaisesRegex(RuntimeError, "does not match"):
+                        BUILD.go_runtime_notices(root, root / "unrelated")
 
     def test_homebrew_runtime_license_lives_above_libexec(self):
         with tempfile.TemporaryDirectory() as directory:

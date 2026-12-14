@@ -135,6 +135,28 @@ def go_module_notices(src: Path, destination: Path, module_flags=()) -> list[dic
             for module in modules]
 
 
+def fedora_go_notices(src: Path, goroot: Path, directory: Path, destination: Path) -> None:
+    """Fedora splits the compiler and its notices between two RPMs from one source."""
+    compiler, license = goroot / "bin/go", directory / "LICENSE"
+    active = shutil.which("go")
+    if not active or not compiler.samefile(active):
+        raise RuntimeError("Selected Go differs from the Fedora compiler")
+    owners = capture(["rpm", "-qf", "--qf", "%{NAME} %{ARCH} %{SOURCERPM}\n",
+                      str(compiler), str(license)], src).splitlines()
+    if (len(owners) != 2 or not owners[0].startswith(f"golang-bin {platform.machine()} golang-")
+            or owners[1] != "golang " + owners[0].removeprefix("golang-bin ")):
+        raise RuntimeError("Go runtime license does not match the compiler RPM")
+    listing = capture(["rpm", "-qf", "--licensefiles", "--dump", str(license)], src)
+    checksums = {row[0]: row[3] for row in map(str.split, listing.splitlines()) if len(row) >= 4}
+    for name in ("LICENSE", "PATENTS", "NOTICE", "COPYRIGHT"):
+        path = directory / name
+        if name != "LICENSE" and not path.exists() and str(path) not in checksums:
+            continue
+        if path.is_symlink() or not path.is_file() or sha256(path) != checksums.get(str(path)):
+            raise RuntimeError(f"Go runtime notice differs from the Fedora RPM: {path}")
+        copy_notice(path, destination / name)
+
+
 def go_runtime_notices(src: Path, destination: Path) -> dict[str, str]:
     goroot = Path(capture(["go", "env", "GOROOT"], src))
     # Binary distro packages may relocate the top-level Go license.
@@ -153,7 +175,11 @@ def go_runtime_notices(src: Path, destination: Path) -> dict[str, str]:
                     copy_notice(directory / name, destination / name)
             break
     else:
-        raise RuntimeError("Go runtime license missing; set LURKER_GO_LICENSE_DIR to the toolchain's license directory")
+        fedora = goroot.parent.parent / "share/licenses/golang"
+        if goroot.name == "golang" and (fedora / "LICENSE").is_file() and shutil.which("rpm"):
+            fedora_go_notices(src, goroot, fedora, destination)
+        else:
+            raise RuntimeError("Go runtime license missing; set LURKER_GO_LICENSE_DIR to the toolchain's license directory")
     # The standard library carries separately licensed vendored code. Retaining
     # all source-tree notices is conservative and avoids dropping a notice when
     # a Go update changes its internal dependency closure.
