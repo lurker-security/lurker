@@ -25,7 +25,11 @@ Use the [round procedure](ROUND.md) for dispatch and collection. A full QA
 pass requires verified results for all applicable cases and cleanup on eleven hosts.
 The two report views summarize the round and show individual assertions.
 
-### Current pilots before migration
+### Historical pilots before migration
+
+The procedures below describe earlier evidence. Their case counts include
+build cases. Use [the package console](ROUND.md#package-console) for current
+commands. The runner no longer accepts source inputs for QA.
 
 The basic fresh-build pilot selects B01–B06, S01, and E01 for Arch Linux, Debian, Ubuntu, Fedora,
 openSUSE, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD, and macOS. The case counts below include those build and package checks. For product-only runs, use the same suite names with `--candidate-manifest`. The Mac integration recipes use happy paths only.

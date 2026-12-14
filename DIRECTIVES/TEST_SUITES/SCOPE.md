@@ -11,8 +11,8 @@ The [deterministic execution rules](../ENVIRONMENT_SETUP/COMMON.md#deterministic
 apply from input validation through recovery, reporting and exit. All three
 commands must run unattended. Forbid LLM and agent involvement at every step.
 
-The current console still has the [combined workflow](ROUND.md). The following
-interfaces are required. Implementation and acceptance are open.
+Use the [package console](ROUND.md#package-console) for QA. Track native
+acceptance separately in the [completion checklist](COMPLETION_CHECKLIST.md).
 
 | Tool | Operator supplies | Tool does | Output |
 | --- | --- | --- | --- |

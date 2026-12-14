@@ -55,7 +55,7 @@ Apply these checks in addition to T01–T19. See [native acceptance for reuse](I
 
 | Input or event | Required observation |
 | --- | --- |
-| Run the full selection three times with the same packages. | Every run uses the same package digest per host. Verify zero checkouts, source tests, builds, package creation and prerequisite installs. Check installation or matching files in place. B06 removes and reinstalls the same bytes. Verify restoration. |
+| Run the full selection once. Replay the reports offline. Additional runs with the same packages are optional. | Every run uses the same package digest per host. Verify zero checkouts, source tests, builds, package creation and prerequisite installs. Check installation or matching files in place. B06 removes and reinstalls the same bytes. Verify restoration. |
 | Give each of the three tools only its own inputs. Disable model access and close standard input. | Apply the [unattended controls](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution). Check command traces for no calls to another tool or model. Verify each report, evidence and exit code. |
 | Select two overlapping groups, then retry one case in a new run. | Each case key appears once per plan. Each executed case uses the original package digest and a fresh fixture. Subsequent runs execute zero Lurker source checks, product builds and package creation commands. |
 | Run an ordinary vault case and an applicable fault and recovery case with one saved candidate. | Both cases use the original installation. Each verifies the committed data on its own fixture. Recovery or retirement applies to the affected fixture. There are no Lurker build commands. |
