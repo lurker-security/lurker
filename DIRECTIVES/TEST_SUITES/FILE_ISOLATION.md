@@ -361,20 +361,9 @@ Inspect the original state before selecting unstarted, incomplete, device-prepar
 Do not start cleanup while the case retains a process.
 Keep the same root and machine owner when inspection or retirement cannot prove cleanup.
 Publish the cleanup state and retained owner through the predefined receipt.
-The native worker registers this adapter without changing the fixed pilot or bypassing B05.
-
-## Implementation boundary and required completion
-
-Discovery observation, runtime inputs, bounded copies, and protected unstarted-root preparation and retirement are implemented.
-The fixed credential-free startup runner and unchanged-tree startup retirement are also implemented.
-The native file I/O profile and guarded incomplete-preparation retirement are implemented.
-Fixed public PDF input seeding and its unchanged-tree retirement are implemented.
-The shared private observer, typed supervisor, fixed command sequence, and changed-root retirement are implemented.
+## Installed execution
 `file_dependencies_recipe.py` defines two independent E11 variants with 27 ordered assertions each.
-Both variants require the verified installation and the pinned PDF. In the current build pilot, B05 supplies the installation evidence.
-The worker adapter, installed-source binding, independent prerequisites, and operation registration are implemented.
-Obtain installed-product receipts through the complete qualification plan when B05 permits execution.
-The full qualification catalog remains incomplete. Native inert controls do not qualify the product.
+Require B05 installation evidence, the pinned PDF and a separate installed-product receipt per variant. Inert controls do not qualify the product.
 Never execute a product or a copied backend as root.
 Keep credentials out of arguments, environment values, configuration records, and public logs.
 Retain the original process and root when a timeout leaves ownership uncertain.

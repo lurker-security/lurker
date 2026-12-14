@@ -58,5 +58,4 @@ Require a passing fixture, rejection of wrong-OS capabilities, and rejection of 
 Require clean final inventories before lock release. Keep the journals after completion.
 This fixture supplies harness evidence. It supplies no B05 or installed Lurker qualification evidence.
 
-The S02 adapter and operation are implemented. The fixed eight-case development pilot is unchanged.
-The full qualification catalog remains incomplete. Obtain installed-product S02 receipts when B05 and that catalog permit execution.
+Use the `frontend` selection and require the installed S02 receipt for native acceptance.

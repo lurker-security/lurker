@@ -32,7 +32,6 @@ It cannot cancel E01. Record the actual executable and matching library versions
 
 `tools/lurker-lab/src/lurker_lab/suites/file_catalog.py` defines the E02 recipe.
 `age_recipients.py` executes its assertions against the admitted installed CLI.
-The eight-case development pilot does not select E02. The full qualification catalog remains incomplete.
 
 Generate two hybrid identities with the selected native `age-keygen`.
 Write each public recipient to a separate file. Encrypt once with both recipients.
@@ -69,7 +68,6 @@ The independent format references are:
 ## E03 implementation and tool controls
 
 `file_catalog.py` defines the E03 recipe. `gpg_passphrase.py` executes it against the admitted installed CLI.
-The full qualification catalog must select this recipe. The development pilot keeps its eight cases.
 
 Encrypt the pinned input once with an entered passphrase. Use a different passphrase for the keyfile run.
 Put that credential on the first line of the keyfile. Add a different second line and trailing NUL data.
@@ -104,7 +102,6 @@ The independent format and status references are:
 - https://www.rfc-editor.org/rfc/rfc9580.html
 - https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/doc/DETAILS
 - https://www.gnupg.org/documentation/manuals/gnupg/GPG-Configuration-Options.html
-
 
 ## Recipient agent ownership
 
@@ -155,7 +152,6 @@ The native lifecycle references are:
 
 `file_catalog.py` defines E04. `gpg_recipients.py` executes it against the admitted installed CLI.
 Require `file.gnupg-pq` for this case. Its absence must not block E01 or E03.
-The development pilot keeps its eight cases. The full qualification catalog remains incomplete.
 
 Use `gpg_recipients_fixture.py` to prepare two separate private keyrings and their owned agents.
 Generate each key with the selected native GnuPG `pqc` profile. Export only the public keys.
@@ -370,7 +366,6 @@ The KEM structure and native default references are:
 `file_catalog.py` defines E07. `cms_recipients.py` executes it against the admitted installed CLI.
 Require `file.cms-shared`, `file.cms-mlkem-768`, and `file.cms-mlkem-1024`.
 A blocked KEM capability cannot block an independent shared-key or age case.
-The fixed development pilot keeps its eight cases. The full qualification catalog must select E07.
 
 Use `cms_certificates.py` to generate a private ML-DSA-65 certificate authority.
 Generate a separate ML-KEM-768 key for Alice and an ML-KEM-1024 key for Bob.
@@ -464,7 +459,7 @@ The native recipient-addition API is:
 Require only Python for embedded age, Python and GnuPG for GnuPG, or Python and OpenSSL for CMS.
 Require `file.gnupg-passphrase` for GnuPG and `file.cms-shared` for CMS.
 A missing optional backend cannot block the independent age case.
-The fixed development pilot keeps its eight cases. The full qualification catalog must select all three E09 variants.
+Require all three E09 variants.
 
 Use a private copy of the pinned PDF and a new case passphrase.
 Check encryption and decryption separately. Before each successful operation, create a distinct regular destination.
@@ -513,7 +508,7 @@ VM controls supply no native Mac acceptance.
 `file_truncated_recipe.py` defines one E10 key per backend and host.
 Run each E10 case against the verified installed CLI.
 Use the same independent Python, GnuPG passphrase, and CMS shared-provider requirements as E09.
-Keep B05 admission. Keep the eight-case development pilot unchanged.
+Require B05 admission.
 
 Encrypt a private copy of the pinned PDF with a new passphrase.
 Require a private, nonempty ciphertext of more than 64 bytes, bounded at 16 MiB.
