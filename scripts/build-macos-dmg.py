@@ -27,6 +27,12 @@ def run(*arguments, capture=False):
     ).stdout
 
 
+def stage_executable(source, destination):
+    # A private build umask must not restrict the signed app to its builder.
+    shutil.copyfile(source, destination)
+    destination.chmod(0o755)
+
+
 def signing_entitlements(target, helpers, java_executables, backend_plist, java_plist):
     if target in java_executables:
         return ["--entitlements", java_plist]
@@ -173,7 +179,7 @@ def main():
                             java_executables.append(path)
                 launcher = helper_dir / "lurker-cryptomator"
                 if options.prebuilt_dir is not None:
-                    shutil.copy2(binaries / launcher.name, launcher)
+                    stage_executable(binaries / launcher.name, launcher)
                 else:
                     run("xcrun", "clang", "-arch", architecture, "-mmacosx-version-min=12.0",
                         "-Os", "-Wall", "-Wextra", "-Werror",
@@ -210,8 +216,7 @@ def main():
             build_info = run("xcrun", "vtool", "-show-build", source, capture=True)
             minimum_versions.extend(re.findall(r"\bminos\s+([\d.]+)", build_info))
             destination = executable_dir / binary
-            shutil.copyfile(source, destination)
-            destination.chmod(0o755)
+            stage_executable(source, destination)
             run("strip", "-x", destination)
         if not minimum_versions:
             raise SystemExit("Could not determine the binaries' macOS deployment target.")

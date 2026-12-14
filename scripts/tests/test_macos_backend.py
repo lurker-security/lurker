@@ -123,11 +123,26 @@ class MacBackendTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "helper source differs"):
                 backend.verify_cryptomator_manifest(root, manifest, project, "arm64")
 
-    def test_hardened_runtime_exceptions_are_limited_to_external_fuse_consumers(self):
+    def dmg_builder(self):
         spec = importlib.util.spec_from_file_location("macos_dmg", Path(__file__).parents[1] / "build-macos-dmg.py")
         dmg = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {"macos_backend": backend}):
             spec.loader.exec_module(dmg)
+        return dmg
+
+    def test_private_prebuilt_launcher_is_staged_with_distribution_permissions(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "lurker-cryptomator"
+            source.write_bytes(b"prebuilt launcher")
+            source.chmod(0o700)
+            staged = Path(temporary) / "staged"
+            self.dmg_builder().stage_executable(source, staged)
+            self.assertEqual(staged.stat().st_mode & 0o777, 0o755)
+            self.assertEqual(staged.read_bytes(), source.read_bytes())
+            self.assertEqual(source.stat().st_mode & 0o777, 0o700)
+
+    def test_hardened_runtime_exceptions_are_limited_to_external_fuse_consumers(self):
+        dmg = self.dmg_builder()
         helpers = Path("App/Contents/Helpers")
         native, java = Path("native.plist"), Path("java.plist")
         jre = Path("App/Contents/Resources/runtime/bin/java")
