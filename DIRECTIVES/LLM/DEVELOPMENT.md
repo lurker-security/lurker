@@ -74,6 +74,4 @@ their pathname nor implementation language settles the classification. If a
 route requires novel kernel development and no established alternative is
 available, report the capability limitation and continue other in-scope work.
 Eligible kernel-build work remains deferred until ordinary-route assessment is
-finished unless the user explicitly starts a deferred job. Current exceptions
-are recorded in the round's `BRIEF.md`; they do not authorize experimental
-kernel development.
+finished unless the user explicitly starts a deferred job. Authorization to build a kernel does not authorize experimental kernel development.
