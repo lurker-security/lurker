@@ -14,6 +14,7 @@ from .bsd_reader_admin import bounded_regular_file
 from .bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namespace, verify_bsd_vault_payload
 from .bundles import load_json
 from .catalog import assertion, key_for
+from .execution_order import with_file_prerequisite
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata
@@ -123,6 +124,15 @@ class OpenBSDSoftraidDiskCase:
         return self.native(f'device-mount-statfs-{self.mount_observations}', administrator_mount_source(), {'path': path})
 
     def terminal(self, label, operands, password):
+        check = label + '-before-command'
+        if self.backend == 'raid1c' and label != 'create':
+            current = self.mirror_native(check, 'descriptor', baseline=self.initial_descriptors)
+            expected = {'assigned': self.assigned, 'descriptor': self.descriptor}
+        else:
+            current = self.observe_idle(check)
+            expected = {'assigned': self.assigned, 'descriptors': self.initial_descriptors}
+        if current != expected:
+            raise ValueError('OpenBSD assigned disk or mirror descriptor changed before the command')
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if label == 'create' else ['Passphrase: ']
         result = self.case.private_terminal_operation(label, [*self.sudo, self.binary, *operands], self.case.work,
                                                       self.environment, self.inputs, prompts, [password] * len(prompts),
@@ -264,22 +274,29 @@ class OpenBSDSoftraidDiskCase:
 def openbsd_crypto_disk_case(case, inputs, identity, state, archive, owner, assignments):
     filesystem = case.recipe['parameters']['filesystem']
     backend = 'raid1c' if case.recipe['operation'] == RAID1C_DEVICE else 'softraid'
+    expected = openbsd_crypto_disk_recipe(filesystem, backend=backend)
+    if case.plan['schema'] == 3:
+        expected = with_file_prerequisite(expected)
     if (identity.system != platform.system() or identity.system != 'OpenBSD' or identity.host_id != 'openbsd'
             or not 0 < os.getuid() == os.geteuid() == identity.uid or identity.sudo != '/usr/local/bin/sudo'
-            or case.recipe != openbsd_crypto_disk_recipe(filesystem, backend=backend) or case.planned['key'] != case.recipe['key']
+            or case.recipe != expected or case.planned['key'] != case.recipe['key']
             or case.retained or case.status != 'PASS' or not isinstance(owner, dict)
             or (owner.get('host_id'), owner.get('uid'), owner.get('boot'), owner.get('machine'))
             != (identity.host_id, identity.uid, identity.boot, identity.machine)):
         raise ValueError('OpenBSD physical CRYPTO requires its original installed case and login')
     case.guard()
-    disks = [disk for disk in assignments if openbsd_whole_assignment(disk)]
-    if len(disks) not in ({2} if backend == 'raid1c' else {1, 2}):
+    # Select by site order before validation. Dropping a bad first entry
+    # would redirect destructive CRYPTO creation to another disk.
+    disks = [disk for disk in assignments if disk['kind'] == 'guest-disk' and 'partition_uuid' not in disk]
+    selected = disks if backend == 'raid1c' else disks[:1]
+    if (len(disks) not in ({2} if backend == 'raid1c' else {1, 2})
+            or not all(openbsd_whole_assignment(disk) for disk in selected)):
         capability = 'two-assigned-openbsd-scsi-whole-disks' if backend == 'raid1c' else 'assigned-openbsd-scsi-whole-disk'
         case.block('device', {'capability': capability, 'assignments': len(disks)})
     if filesystem in OPENBSD_EXCHANGE_TOOLS:
         require_openbsd_exchange_tools(case, filesystem)
     try:
-        worker = OpenBSDSoftraidDiskCase(case, inputs, identity, state, owner, disks if backend == 'raid1c' else disks[:1], backend)
+        worker = OpenBSDSoftraidDiskCase(case, inputs, identity, state, owner, selected, backend)
     except (OSError, ValueError):
         case.block('setup', {'capability': 'native-openbsd-administrator-tools'})
     worker.run(archive)

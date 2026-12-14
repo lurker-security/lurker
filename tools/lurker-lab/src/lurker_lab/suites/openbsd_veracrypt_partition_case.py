@@ -7,6 +7,7 @@ from lurker_lab.common.records import json_bytes
 from .bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
 from .bsd_veracrypt_lifecycle import BSDVeraCryptLifecycle, bsd_veracrypt_lifecycle_recipe
 from .bundles import load_json
+from .execution_order import with_file_prerequisite
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
 from .openbsd_gpt_partition import administrator_openbsd_gpt_partition_source, openbsd_partition_assignment
 from lurker_lab.common.openbsd_guard import administrator_python
@@ -58,9 +59,11 @@ class OpenBSDVeraCryptPartition(BSDVeraCryptLifecycle):
 def openbsd_veracrypt_partition_case(case, inputs, identity, state, archive, owner, assignments):
     filesystem = case.recipe['parameters'].get('filesystem_option')
     recipe = bsd_veracrypt_lifecycle_recipe('openbsd', filesystem=filesystem, assigned=True)
+    if case.plan['schema'] == 3:
+        recipe = with_file_prerequisite(recipe)
     admit_bsd_veracrypt_case(case, identity, owner, recipe)
-    devices = [assignment for assignment in assignments if openbsd_partition_assignment(assignment)]
-    if len(devices) != 1:
+    devices = [disk for disk in assignments if disk['kind'] == 'guest-disk' and 'partition_uuid' in disk]
+    if len(devices) != 1 or not openbsd_partition_assignment(devices[0]):
         case.block('device', {'capability': 'one-assigned-openbsd-scsi-gpt-partition', 'assignments': len(devices)})
     try:
         admin = administrator_python()
