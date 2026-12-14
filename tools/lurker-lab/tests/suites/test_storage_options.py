@@ -207,6 +207,28 @@ class StorageOptionControls(unittest.TestCase):
             self.assertFalse(fixture.cleanup(inventory)['clean'])
             self.assertTrue(fixture.source.exists())
 
+    def test_mac_v08_retains_an_unencrypted_fixture_and_fails_the_native_assertion(self):
+        case, frontend, original, _, _, inventory, _ = self.fixture()
+        case.recipe = storage_options_recipe('macos')
+        fixture = MacOptionFixture(case, object(), SimpleNamespace(uid=os.getuid()), original.environment, {})
+        encryption = case.work / 'image.plist'
+        encryption.write_bytes(plistlib.dumps({'encrypted': False}))
+        case.operation.return_value = {'status': 'completed', 'exit': 0, 'log': encryption}
+
+        def create(_action, image, *_args):
+            Path(image).write_bytes(b'plain image')
+            Path(image).chmod(0o600)
+
+        frontend.command.side_effect = create
+        with patch.object(fixture, 'resources', return_value=([], [], inventory)), \
+             self.assertRaisesRegex(CaseFailed, 'options-original-file-closed'):
+            exercise_options(case, frontend, fixture)
+        self.assertTrue(fixture.uncertain)
+        self.assertFalse(fixture.cleanup(inventory)['clean'])
+        self.assertTrue(fixture.source.exists())
+        case.private_operation.assert_not_called()
+        self.assertEqual(case.add_evidence.call_args.args[0], 'options-original-file-closed-observation-error')
+
     def test_a_valid_refusal_still_fails_if_the_native_state_changed(self):
         case, frontend, fixture, _, capture, inventory, _ = self.fixture()
         capture.side_effect = [(None, inventory), (None, inventory | {'mounts': ['foreign']})]

@@ -153,3 +153,9 @@ def observe_options_fixture(case, fixture, action, assertion):
         case.check(assertion, False, argv=result.get('argv', []), exit_value=result.get('exit'),
                    duration_ms=result.get('duration_ms', 0), log=result.get('published_log'),
                    failure_reason='timeout' if result.get('status') in {'timeout', 'observer-timeout'} else 'assertion')
+    except (OSError, ValueError) as error:
+        if not isinstance(fixture, MacOptionFixture):
+            raise
+        fixture.uncertain = True
+        case.add_evidence(assertion + '-observation-error', {'problem': str(error)})
+        case.check(assertion, False)
