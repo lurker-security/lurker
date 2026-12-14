@@ -218,8 +218,6 @@ def required_capabilities(recipe):
         return {'kernel.module.dm_crypt'}
     if recipe['operation'] == 'file-dependencies':
         return set()
-    if recipe['operation'] == 'file-truncated' and recipe['host'] == 'macos':
-        return set()
     if recipe['operation'] in {'file-output', 'file-truncated'}:
         return {'age': set(), 'gnupg': {'file.gnupg-passphrase'},
                 'openssl': {'file.cms-shared'}}[recipe['parameters']['backend']]
@@ -245,8 +243,6 @@ def required_tools(recipe):
     if operation == DRAGONFLY_GO_ABI:
         return {"git", "python", "cc", "go", "patch"}
     if operation == 'file-dependencies':
-        if recipe['host'] == 'macos':
-            return {'python'}
         return {'python', 'gpg' if recipe['parameters']['retained_backend'] == 'gnupg' else 'openssl'}
     if operation == "workspace-tests" and recipe["host"] == "dragonflybsd":
         return {"git", "cargo", "rustc", "cc"}
@@ -287,8 +283,6 @@ def required_tools(recipe):
                      "dragonfly-preferences", "dragonfly-folder-lifecycle", DRAGONFLY_LUKS1_PROFILE,
                      DRAGONFLY_LUKS1_PARTITION, OPENBSD_SOFTRAID_METADATA}:
         return {"python", "cc"}
-    if operation == 'file-truncated' and recipe['host'] == 'macos':
-        return {'python'}
     if operation in {'file-output', 'file-truncated'}:
         return {'age': {'python'}, 'gnupg': {'python', 'gpg'},
                 'openssl': {'python', 'openssl'}}[recipe['parameters']['backend']]

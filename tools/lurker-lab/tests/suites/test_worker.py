@@ -602,6 +602,21 @@ class NativeWorkerControlTests(unittest.TestCase):
 
 
 class NativeToolScopeTests(unittest.TestCase):
+    def test_mac_refusals_require_only_the_backends_they_use(self):
+        from lurker_lab.suites.file_dependencies_recipe import file_dependencies_recipe
+        from lurker_lab.suites.file_truncated_recipe import file_truncated_recipe
+        from lurker_lab.suites.worker import required_capabilities
+
+        for backend, tool, capability in (("gnupg", "gpg", "file.gnupg-passphrase"),
+                                          ("openssl", "openssl", "file.cms-shared")):
+            truncated = file_truncated_recipe("macos", backend)
+            self.assertEqual(required_tools(truncated), {"python", tool})
+            self.assertEqual(required_capabilities(truncated), {capability})
+            missing = file_dependencies_recipe("macos", backend)
+            self.assertEqual(required_tools(missing), {"python", "gpg", "openssl"} - {tool})
+            self.assertEqual(required_capabilities(missing), set())
+        self.assertEqual(required_tools(file_truncated_recipe("macos", "age")), {"python"})
+
     def test_release_build_requires_jextract_only_for_dragonfly_cryptomator(self):
         recipe = {"host": "dragonflybsd", "operation": "release-build", "parameters": {"backends": ["cryptomator"]}}
         self.assertIn("jextract", required_tools(recipe))
