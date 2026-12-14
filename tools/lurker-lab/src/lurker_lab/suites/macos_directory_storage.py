@@ -82,13 +82,13 @@ def check_installed_directory_source(lifecycle):
     lifecycle.case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
 
 
-class MacDirectoryStorage(MacPreferencesLifecycle):
-    def __init__(self, case, inputs, identity, state, owner, archive):
+class MacDirectoryImage(MacPreferencesLifecycle):
+    def __init__(self, case, inputs, identity, state):
         super().__init__(case, inputs, identity, state, case.recipe['parameters']['backend'])
         self.filesystem = case.recipe['parameters']['filesystem']
         self.image = NATIVE_IMAGES[self.filesystem](self, self.source.parent)
-        prepare_directory_access(self, identity, owner, state)
-        self.payload_inputs = prepare_storage_case_inputs(case, archive)
+        self.mount_parent = self.source.parent / 'plain'
+        self.mountpoint = str(self.mount_parent / 'mount')
 
     def observe(self, label, *, cleanup=False):
         self.image.observe(label + '-backing', cleanup=cleanup)
@@ -133,7 +133,7 @@ class MacDirectoryStorage(MacPreferencesLifecycle):
         if self.filesystem in ('ntfs', 'zfs'):
             self.image.check_prerequisites()
 
-    def exercise(self, passphrase):
+    def prepare_backing(self):
         case = self.case
         label = f'{self.filesystem}-directory'
         self.initial_mounts = sorted(self.mounts(label + '-before').splitlines())
@@ -145,11 +145,27 @@ class MacDirectoryStorage(MacPreferencesLifecycle):
         case.check(f'plain-{self.filesystem}-image-admitted', self.backing['device'] == attached['directory']['device'])
         self.mount_parent.mkdir(mode=0o700)
         self.mount_parent.joinpath('mount').mkdir(mode=0o700)
+
+    def create_directory(self, passphrase):
+        case = self.case
         self.terminal('create', 'create', [str(self.source)], passphrase)
         cipher = self.source.lstat()
         case.check('ciphertext-directory-owned', stat.S_ISDIR(cipher.st_mode) and cipher.st_uid == self.identity.uid
                    and cipher.st_dev == self.backing['device'])
         self.source_identity = (cipher.st_dev, cipher.st_ino)
+
+
+class MacDirectoryStorage(MacDirectoryImage):
+    def __init__(self, case, inputs, identity, state, owner, archive):
+        super().__init__(case, inputs, identity, state)
+        prepare_directory_access(self, identity, owner, state)
+        self.payload_inputs = prepare_storage_case_inputs(case, archive)
+
+    def exercise(self, passphrase):
+        case = self.case
+        label = f'{self.filesystem}-directory'
+        self.prepare_backing()
+        self.create_directory(passphrase)
         run_directory_storage(self, self.source, passphrase)
         case.check(f'{self.filesystem}-backing-retired', self.retire(label + '-retired'))
         check_installed_directory_source(self)

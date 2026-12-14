@@ -11,6 +11,7 @@ from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .macos_option_fixture import MacOptionFixture
+from .macos_storage_refusal import macos_storage_refusal
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
 from .private_cleanup import cleanup_private_trees, observe_tree
@@ -35,6 +36,9 @@ def storage_option_refusal(case, inputs, identity, state, owner):
         raise ValueError('Storage refusal requires its assigned native login user and original recipe')
     if not recipe['parameters']['negative_tests_permitted']:
         case.block('setup', {'capability': 'intentional-negative-storage-tests', 'policy': 'physical-mac-happy-only'})
+
+    if shared_mac and recipe['id'] != 'V08':
+        return macos_storage_refusal(case, inputs, identity, state, owner)
 
     environment = private_environment(case, inputs)
     frontend = CliStorageFrontend(case, inputs, identity, state, environment, owner=owner)
