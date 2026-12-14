@@ -45,7 +45,7 @@ class FedoraUfs2AdmissionTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "blocked"):
             admit_fedora_ufs2(self.case, self.inputs, self.identity, self.state)
         self.case.block.assert_called_once_with(
-            "setup", {"capability": DRIVER_CAPABILITY, "problem": "corrected driver changed since setup"})
+            "setup", {"capability": DRIVER_CAPABILITY, "problem": "corrected driver changed since preflight"})
         self.case.add_evidence.assert_not_called()
 
     def test_wrong_candidate_digest_fails_before_admitting_the_driver(self):
