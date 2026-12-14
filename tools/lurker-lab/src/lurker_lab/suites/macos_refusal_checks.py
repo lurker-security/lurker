@@ -190,3 +190,29 @@ def duplicate_opens(lifecycle, passphrase):
     point.rmdir()
     lifecycle.duplicate = None
     case.check('duplicate-leaves-retired', not os.path.lexists(point) and not os.path.lexists(alias))
+
+
+def busy_close(lifecycle):
+    case = lifecycle.case
+    before = active_fixture(lifecycle, 'busy-before')
+    original = open_mount_directory(os.getcwd())
+    try:
+        with held_volume(lifecycle) as (root, device):
+            os.fchdir(root)
+            try:
+                cwd = mount_root_metadata(os.stat('.'))
+                held = (os.getcwd() == lifecycle.mountpoint and cwd['device'] == device
+                        and cwd == mount_root_metadata(os.fstat(root)))
+                case.add_evidence('busy-consumer', {'pid': os.getpid(), 'root': cwd, 'admitted': held})
+                case.check('busy-consumer-admitted', held)
+                refuse(lifecycle, 'busy', lifecycle.close_arguments())
+                case.check('busy-source-and-mount-unchanged', active_fixture(lifecycle, 'busy-after') == before
+                           and os.getcwd() == lifecycle.mountpoint and mount_root_metadata(os.stat('.')) == cwd
+                           and mount_root_metadata(os.fstat(root)) == cwd)
+                case.check('busy-payload-unchanged', payload_digest(lifecycle, 'busy') == hashlib.sha256(DATA).hexdigest())
+            finally:
+                os.fchdir(original)
+        released = mount_root_metadata(os.stat('.')) == mount_root_metadata(os.fstat(original))
+    finally:
+        os.close(original)
+    case.check('busy-consumer-released', released)

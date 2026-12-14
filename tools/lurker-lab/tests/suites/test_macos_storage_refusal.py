@@ -212,6 +212,40 @@ class MacStorageRefusalControls(unittest.TestCase):
         with self.assertRaisesRegex(CaseFailed, 'alias-source-payload-unchanged'):
             fixture.exercise(SECRET)
 
+    def test_busy_close_holds_only_the_original_mount_and_releases_for_normal_close(self):
+        original = os.getcwd()
+        for backend in BACKENDS:
+            with self.subTest(backend=backend):
+                fixture = self.vault('V06', backend)
+                case, command = fixture.case, fixture.case.private_terminal_operation
+
+                def inspect(label, argv, work, environment, inputs, prompts, credentials, **kwargs):
+                    self.assertEqual(label, 'busy')
+                    self.assertEqual(os.getcwd(), fixture.mountpoint)
+                    self.assertEqual(argv, [fixture.binary, 'unmount', '--type', backend, fixture.mountpoint])
+                    self.assertEqual((prompts, credentials), ([], []))
+                    return command.return_value
+
+                command.side_effect = inspect
+                fixture.exercise(SECRET)
+                self.assertEqual(os.getcwd(), original)
+                self.assertEqual([call.args[0] for call in case.command.call_args_list], ['open-close-exit', 'reopen-close-exit'])
+                self.assertEqual([row['id'] for row in case.pending], ['cleanup-complete'])
+
+    def test_busy_close_fails_on_accepted_close_or_changed_inventory_and_restores_cwd(self):
+        original = os.getcwd()
+        fixture = self.vault('V06', 'apple')
+        fixture.case.private_terminal_operation.return_value['exit'] = 0
+        with self.assertRaisesRegex(CaseFailed, 'busy-exit'):
+            fixture.exercise(SECRET)
+        self.assertEqual(os.getcwd(), original)
+        fixture = self.vault('V06', 'cryptomator')
+        fixture.resources.side_effect = ['original', 'held', 'changed']
+        with self.assertRaisesRegex(CaseFailed, 'busy-source-and-mount-unchanged'):
+            fixture.exercise(SECRET)
+        self.assertEqual(os.getcwd(), original)
+        fixture.case.command.assert_not_called()
+
     def test_existing_destinations_use_the_real_prompt_contract_and_no_force(self):
         for backend in BACKENDS:
             with self.subTest(backend=backend):

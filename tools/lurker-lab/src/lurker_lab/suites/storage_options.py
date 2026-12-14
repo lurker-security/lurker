@@ -1,4 +1,4 @@
-"""Use an installed CLI and owned fixtures for the V08 option refusals."""
+"""Check storage refusals with the installed CLI and owned test fixtures."""
 
 import os
 import platform
@@ -34,8 +34,6 @@ def storage_option_refusal(case, inputs, identity, state, owner):
             or identity.system != system or platform.system() != identity.system
             or os.getuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()):
         raise ValueError('Storage refusal requires its assigned native login user and original recipe')
-    if not recipe['parameters']['negative_tests_permitted']:
-        case.block('setup', {'capability': 'intentional-negative-storage-tests', 'policy': 'physical-mac-happy-only'})
 
     if shared_mac and recipe['id'] != 'V08':
         return macos_storage_refusal(case, inputs, identity, state, owner)

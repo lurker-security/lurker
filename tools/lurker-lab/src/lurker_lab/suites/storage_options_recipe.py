@@ -1,6 +1,7 @@
-"""Freeze the installed V08 storage option refusals."""
+"""Freeze installed V08 option refusals and the Mac storage refusal procedures."""
 
 from .catalog import LINUX, assertion, key_for
+from .directory_busy import DIAGNOSTIC as DIRECTORY_BUSY
 from .directory_duplicate import FOLDER_DIAGNOSTIC, PATHS
 from .qualification_scope import refusal_scope_keys
 from .storage_commands import default_storage_profile
@@ -13,6 +14,9 @@ READ_ONLY = 'Option --readonly was removed. Mount access follows filesystem and 
 DIRECTORY_FILESYSTEM = 'Filesystem selection requires a supported encrypted file container or native device route.'
 
 
+BUSY = {'resource-busy': 'Resource busy', 'device-busy': 'Device busy', 'volume-busy': 'is busy',
+        'dissented': 'dissented by PID', 'could-not-unmount': 'could not be unmounted',
+        'failed-unmount': 'failed to unmount', 'unable-to-unmount': 'Unable to unmount'}
 WRONG = {
     'apple': {'authentication': 'Authentication error', 'password': 'incorrect password'},
     'apfs': {'passphrase': 'Passphrase incorrect', 'password': 'password is incorrect',
@@ -48,6 +52,11 @@ def mac_vault_checks(identifier, backend, directory):
                                assertion(label + '-diagnostic'), assertion(label + '-and-mount-unchanged'),
                                assertion(label + '-payload-unchanged')))
             checks.append(assertion('duplicate-leaves-retired'))
+        elif phase == 'open' and identifier == 'V06':
+            checks.extend((assertion('busy-consumer-admitted'), assertion('busy-terminal-protocol'),
+                           assertion('busy-exit', 1), assertion('busy-diagnostic'),
+                           assertion('busy-source-and-mount-unchanged'), assertion('busy-payload-unchanged'),
+                           assertion('busy-consumer-released')))
         checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-released')))
         if phase == 'open' and identifier == 'V04':
@@ -61,43 +70,38 @@ def macos_storage_refusal_recipe(key):
     if key not in refusal_scope_keys('macos') or '/V08/' in key:
         raise ValueError('Shared Mac storage refusal requires a planned V04 through V07 case')
     _, identifier, backend, filesystem, role, _, privilege, *_ = key.split('/')
-    if identifier in {'V04', 'V05', 'V07'}:
-        checks = [assertion('installed-artifact-match'), assertion('native-inventory-readable')]
-        directory = role == 'backing'
-        if directory:
-            checks.append(assertion('plain-apfs-image-admitted'))
-        if identifier == 'V07':
-            checks.extend((assertion('fixture-ready'), assertion('refuse-terminal-protocol'), assertion('refuse-exit', 1),
-                           assertion('refuse-diagnostic'), assertion('destination-unchanged'), assertion('no-active-create-session')))
-            diagnostic = ('Vault target must not already exist.' if directory else
-                          'Target file already exists. Re-run with --force to overwrite it.')
-            diagnostics = {'refuse': {'existing-destination': diagnostic}}
+    checks = [assertion('installed-artifact-match'), assertion('native-inventory-readable')]
+    directory = role == 'backing'
+    if directory:
+        checks.append(assertion('plain-apfs-image-admitted'))
+    if identifier == 'V07':
+        checks.extend((assertion('fixture-ready'), assertion('refuse-terminal-protocol'), assertion('refuse-exit', 1),
+                       assertion('refuse-diagnostic'), assertion('destination-unchanged'), assertion('no-active-create-session')))
+        diagnostic = ('Vault target must not already exist.' if directory else
+                      'Target file already exists. Re-run with --force to overwrite it.')
+        diagnostics = {'refuse': {'existing-destination': diagnostic}}
+    else:
+        checks.extend(mac_vault_checks(identifier, backend, directory))
+        if identifier == 'V04':
+            diagnostics = {'wrong': WRONG[backend]}
+        elif identifier == 'V06':
+            diagnostics = {'busy': {'busy-close-refused': DIRECTORY_BUSY} if directory else BUSY}
         else:
-            checks.extend(mac_vault_checks(identifier, backend, directory))
-            if identifier == 'V04':
-                diagnostics = {'wrong': WRONG[backend]}
-            else:
-                duplicate = (FOLDER_DIAGNOSTIC if directory else
-                             'Disk image is already attached. Close it before opening again.' if backend == 'apfs' else
-                             'Container or mount point is already in use.')
-                diagnostics = {label: {'duplicate-vault': duplicate} for label in PATHS}
-        if directory:
-            checks.append(assertion('apfs-backing-retired'))
-        checks.extend((assertion('installed-source-unchanged'), assertion('native-negative-procedure-completed'),
-                       assertion('cleanup-complete')))
-        parameters = {'backend': backend, 'filesystem': filesystem, 'negative_tests_permitted': True,
-                      'volume_encrypted': backend == 'apfs', 'size_gb': '0.5', 'force': False,
-                      'private_diagnostics': diagnostics}
-        return {'schema': 1, 'key': key, 'id': identifier, 'host': 'macos', 'suite': 'storage',
-                'operation': OPERATION, 'artifact_kind': 'installed', 'timeout_seconds': 900,
-                'requires': [key_for('macos', 'B05')], 'fixture': 'private-files', 'privilege': privilege,
-                'phase': 'exercise', 'cleanup': 'release-owned-storage', 'parameters': parameters, 'assertions': checks}
+            duplicate = (FOLDER_DIAGNOSTIC if directory else
+                         'Disk image is already attached. Close it before opening again.' if backend == 'apfs' else
+                         'Container or mount point is already in use.')
+            diagnostics = {label: {'duplicate-vault': duplicate} for label in PATHS}
+    if directory:
+        checks.append(assertion('apfs-backing-retired'))
+    checks.extend((assertion('installed-source-unchanged'), assertion('native-negative-procedure-completed'),
+                   assertion('cleanup-complete')))
+    parameters = {'backend': backend, 'filesystem': filesystem, 'negative_tests_permitted': True,
+                  'volume_encrypted': backend == 'apfs', 'size_gb': '0.5', 'force': False,
+                  'private_diagnostics': diagnostics}
     return {'schema': 1, 'key': key, 'id': identifier, 'host': 'macos', 'suite': 'storage',
-            'operation': OPERATION, 'artifact_kind': 'installed', 'timeout_seconds': 60, 'requires': [],
-            'fixture': 'encrypted-directory' if role == 'backing' else 'encrypted-file', 'privilege': privilege,
-            'phase': 'exercise', 'cleanup': 'policy-no-change',
-            'parameters': {'backend': backend, 'filesystem': filesystem, 'negative_tests_permitted': False},
-            'assertions': [assertion('native-negative-procedure-completed')]}
+            'operation': OPERATION, 'artifact_kind': 'installed', 'timeout_seconds': 900,
+            'requires': [key_for('macos', 'B05')], 'fixture': 'private-files', 'privilege': privilege,
+            'phase': 'exercise', 'cleanup': 'release-owned-storage', 'parameters': parameters, 'assertions': checks}
 
 
 def storage_options_recipe(host):

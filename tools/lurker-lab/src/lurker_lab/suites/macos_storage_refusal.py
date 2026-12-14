@@ -12,7 +12,7 @@ from .installed_helper import installed_package_unchanged
 from .macos_directory_storage import MacDirectoryImage
 from .macos_guardian_evidence import registry_sessions
 from .macos_image_case import MacImageLifecycle, image_identity
-from .macos_refusal_checks import DATA, duplicate_clear, duplicate_opens, payload_digest, wrong_passphrase
+from .macos_refusal_checks import DATA, busy_close, duplicate_clear, duplicate_opens, payload_digest, wrong_passphrase
 from .macos_keyfile_case import MacVeraCryptKeyfile
 from .qualification_scope import DIRECTORY_ENGINES
 
@@ -108,6 +108,8 @@ class StorageRefusals:
             case.check(phase + '-payload-match', digest == hashlib.sha256(DATA).hexdigest())
             if phase == 'open' and case.recipe['id'] == 'V05':
                 duplicate_opens(self, passphrase)
+            elif phase == 'open' and case.recipe['id'] == 'V06':
+                busy_close(self)
             self.close(phase + '-close', phase + '-volume-before-close')
             case.check(phase + '-released', self.closed_fixture(phase + '-closed'))
             self.volume = None

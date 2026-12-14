@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.cases import CaseBlocked, CaseFailed
+from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata
@@ -16,7 +16,6 @@ from lurker_lab.suites.qualification_scope import refusal_scope_keys
 from lurker_lab.suites.storage_options import exercise_options, storage_option_refusal
 from lurker_lab.suites.storage_options_recipe import HOSTS, macos_storage_refusal_recipe, storage_options_recipe
 from lurker_lab.suites.storage_source_digest import storage_fixture_image_hash
-from lurker_lab.suites.worker import required_capabilities
 
 
 class StorageOptionControls(unittest.TestCase):
@@ -79,7 +78,7 @@ class StorageOptionControls(unittest.TestCase):
                               recipe['parameters']['private_diagnostics']['refuse']['existing-destination'])
 
     @unittest.skipIf(os.getuid() == 0, 'native case requires a login user')
-    def test_shared_mac_records_policy_before_creating_or_opening_a_fixture(self):
+    def test_mac_uses_the_installed_cli_on_all_private_refusal_fixtures(self):
         identity = SimpleNamespace(host_id='macos', system='Darwin', uid=os.getuid())
         expected = set(refusal_scope_keys('macos'))
         catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite='storage-options')
@@ -88,19 +87,21 @@ class StorageOptionControls(unittest.TestCase):
         self.assertEqual(set(selected), expected)
         for key, recipe in selected.items():
             self.assertEqual(recipe, storage_options_recipe('macos') if '/V08/' in key else macos_storage_refusal_recipe(key))
-            if recipe['id'] in {'V04', 'V05', 'V07', 'V08'}:
-                self.assertTrue(recipe['parameters']['negative_tests_permitted'])
+            self.assertTrue(recipe['parameters']['negative_tests_permitted'])
+            self.assertEqual(recipe['requires'], [next(row['key'] for row in rows if row['id'] == 'B05')])
+            self.assertEqual(recipe['artifact_kind'], 'installed')
+            self.assertEqual(recipe['cleanup'], 'release-owned-storage')
+            self.assertEqual(recipe['privilege'], key.split('/')[6])
+            if recipe['id'] == 'V08':
                 continue
-            self.assertEqual(required_capabilities(recipe), set())
+            self.assertFalse(recipe['parameters']['force'])
             case = Mock(recipe=recipe, planned={'key': key}, status='PASS', retained=[])
-            case.block.side_effect = CaseBlocked()
+            inputs = object()
             with (patch('platform.system', return_value='Darwin'),
-                  patch('lurker_lab.suites.storage_options.private_environment') as private,
-                  self.assertRaises(CaseBlocked)):
-                storage_option_refusal(case, object(), identity, {}, {})
-            private.assert_not_called()
-            case.block.assert_called_once_with('setup', {'capability': 'intentional-negative-storage-tests',
-                                                         'policy': 'physical-mac-happy-only'})
+                  patch('lurker_lab.suites.storage_options.macos_storage_refusal') as run):
+                storage_option_refusal(case, inputs, identity, {}, {})
+            run.assert_called_once_with(case, inputs, identity, {}, {})
+            case.block.assert_not_called()
 
     def fixture(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
