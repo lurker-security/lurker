@@ -4,12 +4,9 @@ Use the installed arm64 app, CLI and helper from the same DMG.
 Use macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines. Verify the gocryptfs helper version 1.2.9.
 Record the backing driver and the plaintext mount driver independently.
 
-The current build host is a physical Mac with a happy-case-only restriction.
-Do not execute intentional failure, missing-dependency, or destructive recovery cases there.
-Keep their required case keys visible and record the policy block before native execution.
-E10 uses the explicit `negative-policy-blocked` variant and the `physical-mac-happy-only` setup block.
-A positive-only result cannot complete a case that also requires negative steps.
-Do not report blocked coverage as a pass. Keep the full qualification scope visible.
+Apply the [physical Mac safeguards](../SCOPE.md#protect-the-physical-mac) to all cases.
+Include refusal, missing-dependency and worker recovery tests. Verify each expected
+refusal and the preserved data. Earlier policy blocks provide no execution evidence.
 
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
@@ -21,8 +18,8 @@ Do not report blocked coverage as a pass. Keep the full qualification scope visi
 
 Use APFS backing for the default directory cases. Apple images and APFS encryption use passwords only.
 For VeraCrypt, test AES, Serpent and Twofish with password and binary keyfile.
-Use an identified virtual partition for the SSH-only device tests. Label a separate assigned USB sample as physical.
-Use an APFS-encrypted data partition and a VeraCrypt exFAT partition for the USB sample.
+Use a virtual partition in a private disk image. Keep physical USB tests deferred.
+The separate USB sample covers APFS encryption on a data partition and VeraCrypt on an exFAT partition.
 UFS1 and HAMMER2 have no qualified product route.
 
 | ID | Procedure | Required result |
@@ -41,7 +38,7 @@ Exclude OS reboot and cross-host Linux/macOS interchange from this profile.
 
 ## Desktop lifecycle and CLI handoff
 
-Use the installed DMG on an active native arm64 graphical login. Verify Accessibility, screen capture and the installed helper observer before input. Run on an owned Apple image with APFS. Use genuine input addressed to the verified Lurker window. Keep the passphrase and control image regions in memory. Preserve the happy-path restrictions above.
+Use the installed DMG on an active native arm64 graphical login. Verify Accessibility, screen capture and the installed helper observer before input. Run on an owned Apple image with APFS. Use genuine input addressed to the verified Lurker window. Keep the passphrase and control image regions in memory.
 
 Use a [saved candidate](../ROUND.md#test-an-existing-candidate) with `--host macos --suite frontend --case S06` for desktop create, open, use, close and reopen. Use `--host macos --suite regression --case R06` for CLI create, desktop open and append, and CLI readback. Verify payloads, native mounts, installed helper executions, normal close and cleanup. Missing approval or observed capabilities can block the affected case. Native execution and repeat evidence are required.
 
@@ -64,7 +61,7 @@ Send the test passphrase through the private console channel.
 - For both routes, identify the APFS store and volume from the case's image path. Record the volume UUID before each close. Verify the same UUID after reopen.
 - Close only the verified case image. Check the initial disk and attachment inventories before removing the private files. Keep the original evidence and the machine lock if ownership is unresolved.
 
-This selection covers the two file cases. The shared Mac policy excludes physical disks and deliberate failure cases.
+This selection covers the two file cases. Use private images only.
 
 ## V01 file storage pilot
 
@@ -148,11 +145,11 @@ Stock pilot `pilot-20261212T000604Z-860692bb` used product `ff6bfb9f`, suite `03
 
 ## Native platform console pilot
 
-Use `--suite macos-platform` for M02 through M04 and the M06 policy record.
+Use `--suite macos-platform` for M02 through M04 and M06.
 Use `--suite macos-directory` to run M03 with the usual build and package checks.
 Use one private regular file for each backing. Verify the native Mac filesystem drivers during preflight. [Native macOS prerequisites](../../ENVIRONMENT_SETUP/README.md)
 
 - M02 creates separate VeraCrypt files for Btrfs and XFS. It verifies the installed guard driver's protocol, the decrypted provider, and the native macFUSE mount. It checks that normal close releases the provider and process.
 - M03 uses a plain macFUSE ext4 backing for gocryptfs and a plain macFUSE exFAT backing for CryFS. It verifies the local FSKit plaintext mounts. It checks the fixed namespace and AppleDouble files or the directory mode, then verifies the data after reopen. Close the plaintext mount before closing the backing mount.
 - M04 uses a VeraCrypt file with UFS2. It verifies the native macFUSE driver and UFS2 signature. It renames a directory in the same parent and checks the names, inode, and bytes after reopen.
-- The plan records the M02 Apple-image refusals, M04 cross-parent refusal, and M06 device refusals as blocked by the shared Mac policy. The optional USB check needs a separate hardware assignment.
+- Verify the M02 Apple image refusals and the M04 cross-parent refusal. For M06, prove that the whole disk and partition belong to the case image before each request. Verify that the partition table and test data remain intact.

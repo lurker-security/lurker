@@ -112,6 +112,18 @@ Do not install or repair prerequisites, change OS settings, grant permissions,
 upgrade the OS, create VMs, resize disks or manage hardware. Leave remediation
 to the administrator. Do not run Environment Setup as part of a test.
 
+### Protect the physical Mac
+
+Run the applicable positive, negative and recovery tests on the physical Mac.
+Use bounded, disposable test files and disk images. Check free space first.
+Verify the test image, mount and process before each disruptive action.
+If ownership is uncertain, stop the affected work and retain the evidence.
+
+- Never reboot, shut down or cut power to the Mac.
+- Never fill a host filesystem or inject I/O errors into a physical disk.
+- Never format or repartition physical media. Use only verified virtual disks for device tests.
+- Never deliberately exhaust host memory or overload the CPU.
+
 ### P11 — Load installed kernel modules when required
 
 Keep the readiness check read-only. During case preparation or recovery after
