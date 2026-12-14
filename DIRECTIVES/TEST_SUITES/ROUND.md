@@ -2,7 +2,7 @@
 
 Use the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements).
 The [approved interface](SCOPE.md#independent-tools) is
-`lurker-test all --config site.toml --packages ./packages`. Native acceptance is in progress.
+`lurker-test all --config site.toml --packages ./packages`.
 It accepts [portable native packages](BUILD.md#candidate-reuse-across-runs).
 For another run, repeat the command. For interrupted collection, use the original round ID.
 
@@ -25,7 +25,7 @@ lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
 
 Use `collect` after a coordinator interruption. Use `report` for offline replay.
 For a pilot, set the report root to `OUTPUT_ROOT/pilots`.
-The former combined `run` command is retired. Use the
+Use the
 [Build command](../ENVIRONMENT_SETUP/BUILD.md#outcome)
 to produce a new package. QA does not run B01–B04, R05 or Y03.
 
@@ -230,35 +230,35 @@ Use `--suite linux-userspace-veracrypt` for the login-user VeraCrypt V01 lifecyc
 Use `--suite directory-metadata` for the gocryptfs and Cryptomator V09 cases on Linux, FreeBSD, DragonFly BSD, and macOS. It also runs CryFS V09 on all eleven hosts and PEFS V09 on FreeBSD. It creates a vault on the default native backing and reads the public format and key wrapping parameters. Cryptomator also checks the key file and signature encoding. On OpenBSD and DragonFly BSD, the test uses the native OpenSSL library verified during preflight and the disposable vault's passphrase to authenticate both CryFS configuration layers directly. It records the format, cipher, and block size, then verifies that the configuration hash stayed the same. On the other hosts, CryFS opens the original vault with the installed engine. NetBSD uses the normal PUFFS mount and makes no payload writes. Linux, FreeBSD, and macOS request a read-only mount. The Mac case uses local FSKit. The test checks the cipher and block size, waits for the engine to close, and verifies that the configuration bytes stayed the same. PEFS checks the cipher, declared password iteration count, and verifier file with each credential type. The report excludes key material. The suite verifies that no vault is open, then releases the backing.
 
 Use `--suite macos-images` for the Apple disk image, native APFS, and VeraCrypt V09 cases. The Apple case reads the public AES-256 image header and checks the inner APFS volume through a normal open. The native APFS case verifies that the plain disk image contains a locked, encrypted APFS data volume. It records the native encryption and migration fields, then detaches the original test image. With macFUSE available, the VeraCrypt cases authenticate AES, Serpent, and Twofish images with passphrases and binary keyfiles. They read the native cipher, XTS key sizes, key derivation function, and format fields. They close each vault normally and verify that its two header regions stayed the same.
-Use `--suite macos-storage` for V01 on Apple images with APFS, exFAT, ext4, or FAT32, native encrypted APFS images, and VeraCrypt files with Btrfs, XFS, UFS2, exFAT, ext4, or FAT32. For ext4, provide `mkfs.ext4`, `fuse-ext2`, and local FUSE-T FSKit. The VeraCrypt case also uses native macFUSE. This selection also runs V02 on APFS, ext4, exFAT, UFS2, NTFS, and ZFS backing images. Each case checks its original storage, the namespace operations, all five final hashes, login and unrelated-account access, and release after normal close. See the [macOS procedures](platforms/MACOS.md#v02-directory-storage-pilot).
+Use `--suite macos-storage` for V01 file and virtual GPT cases and V02 plain backing images. See the [Mac file routes](platforms/MACOS.md#v01-file-storage-pilot), [partition prerequisites](platforms/MACOS.md#v01-virtual-gpt-partitions) and [directory cases](platforms/MACOS.md#v02-directory-storage-pilot).
 Use `--suite linux-create-refusal` for the Linux V07 file and directory cases. It checks LUKS1, LUKS2, both VeraCrypt privilege modes, CryFS, gocryptfs, and Cryptomator.
 The cases verify that create preserves the existing destination and leaves no live lease or session.
-Use `--suite policy` on a Linux host for the original eight cases plus four L08 file refusals and one device refusal.
+Use `--suite policy` on a Linux host for the four smoke cases plus four L08 file refusals and one device refusal.
 Require the installed host filesystem helper before the file requests. A missing helper cannot prove their filesystem policy.
 The device policy runs before helper discovery and has no filesystem-helper prerequisite.
 The device request uses `--force` on a fresh owned loop. It gives no physical-device qualification credit.
-Use `--suite regression` on Linux or BSD for the original eight cases and the available regression cases for the host.
+Use `--suite regression` on Linux or BSD for the four smoke cases and the available regression cases for the host.
 R01 uses the installed CLI and the default native file backend. It commits one SQLite row, closes and reopens the vault, then commits a second row. After the final reopen, it checks both rows in order and verifies database integrity. The selected host Python must provide `sqlite3`.
 On macOS, use `--suite macos-preferences` to run R01 on the default encrypted Apple image. This selection also runs the Mac R02, R07, and R08 cases.
 On Linux, R06 uses the CLI to create, write to, and close a default vault. The installed desktop opens that vault, appends through the mount, and closes it normally. The CLI reopens the same vault and verifies the payload. R06 requires the same X11 tools and pinned inputs as S06.
-Use `--suite linux-keyslots` on a Linux host for the original eight cases plus four L01 cases.
+Use `--suite linux-keyslots` on a Linux host for the four smoke cases plus four L01 cases.
 The two header cases use a private regular file, confirm slot changes and refusals, and authenticate each surviving slot with cryptsetup.
 The two mounted cases use ext4 inside LUKS1 and LUKS2 files. Reopen the same payload with each key before removing the original key. Check that the removed key fails and the remaining key opens the original payload.
-Use `--suite linux-cross-mode` on a Linux host for the original eight cases plus L02.
+Use `--suite linux-cross-mode` on a Linux host for the four smoke cases plus L02.
 L02 uses a fresh VeraCrypt file with ext4. It writes through the login-user mode, reads after a separate reopen in each mode, and requires one owner when both modes try to open the file together.
 Provide the installed VeraCrypt tools, `cryptsetup`, `losetup`, writable ext4 support, and the verified Linux filesystem helper.
 The running kernel must support FUSE and dm-crypt. The login user needs access to `/dev/fuse` and passwordless sudo for the native loop inspection and privileged mode.
-Use `--suite linux-force` on a Linux host for the original eight cases plus the two L03 credential cases. The script creates and replaces a private closed LUKS2 file. It verifies that the old file bytes stay the same and that the new file enters the directory in one rename after the write. It opens the new vault, writes fixed data, and tries the force command while the vault is open. The command must refuse it and preserve the mounted data. The script closes and removes the test fixture.
+Use `--suite linux-force` on a Linux host for the four smoke cases plus the two L03 credential cases. The script creates and replaces a private closed LUKS2 file. It verifies that the old file bytes stay the same and that the new file enters the directory in one rename after the write. It opens the new vault, writes fixed data, and tries the force command while the vault is open. The command must refuse it and preserve the mounted data. The script closes and removes the test fixture.
 Use `--suite linux-ufs2-namespace` on a Linux host for the eight base cases, L05 with LUKS2 and the three directory engines, and V01 with LUKS1, LUKS2, and kernel-backed VeraCrypt on separate files and devices.
 For each directory case, format a private UFS2 image. Bind the native FUSE process and superblock to that image. Verify each namespace action and all five final digests. Close the vault and release the original UFS2 image and driver.
 The file cases use the installed CLI and the corrected UFS2 driver. They check namespace changes, five hashes after the last reopen, and driver exit after normal close. V01 also verifies access for the owner and an unrelated account and records the optional filesystem features.
 Each device case uses a loop with a separate 512 MiB backing file. Provide `makefs-freebsd`, dm-crypt, FUSE, and the verified, corrected UFS2 driver. The device cases check the original UFS2 filesystem, stop the driver with normal close, and release the loop. They give coverage for the owned block device path. For a physical sample, use its assigned physical device case.
-Use `--suite linux-tagged-mount` on a Linux host for the original eight cases plus L06.
+Use `--suite linux-tagged-mount` on a Linux host for the four smoke cases plus L06.
 L06 opens two disposable LUKS2 files with separate tags. It closes the selected file by source and tag, reads the control file through its original mount, then closes the control.
 Provide native loop and dm-crypt support, `cryptsetup`, `losetup`, writable ext4 support, and passwordless sudo for the login user.
 Use `--suite linux-wayland` for L07. The script starts a private Sway compositor with software rendering. It verifies a shared-memory buffer commit on the installed Lurker window. It sends one Tab press and release and verifies that the window receives both. It checks normal close on the same toplevel, application exit, and display release.
 Provide `sway`, `swaymsg`, and `wtype` on the selected Linux host.
-Use `--suite distribution` on one of the six Linux hosts for the original eight cases plus its assigned filesystem case D01–D06.
+Use `--suite distribution` on one of the six Linux hosts for the four smoke cases plus its assigned filesystem case D01–D06.
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
 On all six Linux hosts, this selection also runs V01 on LUKS1, LUKS2, and VeraCrypt with native UFS1. V02 uses plain UFS1 backing for gocryptfs, CryFS, and Cryptomator. The suite checks the loaded UFS module, both accounts, and optional filesystem features. Provide the UFS module for the running kernel and `makefs-freebsd`. When the verified build configuration disables UFS write support, the suite blocks the writable cases before they create a vault. The test records unknown build configuration separately and checks writable access on the owned fixture.
 Use `--suite implemented` to combine the file, frontend, and storage cases with all five Linux L08 cases.

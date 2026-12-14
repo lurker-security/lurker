@@ -44,10 +44,10 @@ Check integrity in every phase. Refuse an attached database, changed schema, une
 Keep the first failed action when normal connection close succeeds later.
 
 Run `test_sqlite_profile.py` for real SQLite controls, including three separate native processes.
-Run the installed lifecycle with `--suite regression` on Linux, FreeBSD, NetBSD, or OpenBSD.
+Run R01 with `--suite regression` on Linux and BSD. On macOS use `--suite macos-preferences` for the Apple image lifecycle.
 On NetBSD, use CGD and journaled FFSv2. Record the original vnode and CGD identities, the FFSv2 identity, and active WAPBL in each mounted phase.
 On OpenBSD, use CRYPTO and FFSv2. Record the original vnode and CRYPTO member, the native mount ID, and the FFSv2 identity in each mounted phase.
-Use the native case receipt to verify lifecycle and cleanup. Keep the other host routes open until their installed lifecycles can run.
+Use the native case receipt to verify lifecycle and cleanup.
 
 SQLite WAL reference: https://www.sqlite.org/wal.html
 
