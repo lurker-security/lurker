@@ -1,12 +1,9 @@
 # FreeBSD storage observations
 
-Use this specification for the FreeBSD S03/S04 adapter work.
-These cases remain unregistered. The metadata reader alone does not complete a storage case.
-Use STORAGE_FRONTENDS.md for the complete lifecycle and mounted payload requirements.
+Use [the installed storage contract](STORAGE_FRONTENDS.md) for S03 and S04. Metadata alone cannot establish a complete lifecycle.
 
 Use `freebsd_storage_smoke()` for the implemented CLI and helper lifecycle.
 Require an installed native package and the complete fixed assertion list.
-Do not register either case until its actual installed-product flow and cleanup pass.
 
 ## GELI password profile
 
@@ -131,13 +128,9 @@ Run `test_freebsd_fixture_case.py`, `test_freebsd_storage_payload_worker.py`, `t
 and `test_freebsd_storage_smoke.py` for the case protocol and lifecycle controls.
 Require a separate actual installed-product run before qualification.
 
-Use `lurker-test pilot --host freebsd --suite storage` with the site, repository, and commit options.
-This selection includes B01–B06, E01, S01, S03, and S04.
+Use `lurker-test pilot --config site.toml --packages ./packages --host freebsd --suite storage`.
 Use the frozen GELI/UFS2 recipes and all four pinned storage inputs.
-In this build pilot, run B04 once on FreeBSD. Both storage cases use the installation verified by B05. For a later product-only run, use the same FreeBSD package under the [saved-candidate procedure](ROUND.md#test-an-existing-candidate).
-Keep source-test failures visible. They must not cancel an independent build or installed case.
-In the build pilot, require B06 to restore the initial package state after native fixture release.
-Use the normal collector and offline reporter. A component control or preserved build admission does not prove a full round.
+Both cases use the installation verified by B05. After native fixture release, verify restoration under the [B06 rules](BUILD.md#candidate-reuse-across-runs).
 
 A profile result does not authorize attach, detach, unmount, or removal.
 Require original resource ownership and native release before fixture retirement.

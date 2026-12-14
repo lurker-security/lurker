@@ -108,4 +108,3 @@ Memory-fixture controls do not complete S03, S04, V01, or V02.
 Product commands, backend and decrypted-device admission, close and reopen, and persistence remain required.
 Directory cases also require a verified plain backing mount.
 Record journal, copy-on-write, and ACL feature observations through their native adapters.
-Keep the full qualification catalog incomplete until each required case recipe and adapter exists.

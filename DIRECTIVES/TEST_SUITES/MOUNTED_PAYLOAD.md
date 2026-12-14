@@ -151,13 +151,7 @@ It does not write to that root or supply storage qualification evidence.
 Run `test_openbsd_mount_native.py` on the assigned OpenBSD VM for positive FSID and original-owner controls.
 Keep native command journals. Retain the original process and lock if a query times out.
 
-The fixed inputs, lock, native probes, mount guard, file phases, and VM fixture supervisor are implemented.
-Use [the namespace contract](MOUNTED_NAMESPACE.md) for the implemented namespace actions and VM privacy controls.
-Product command interfaces, the Linux fixture authority, and the supervised Linux payload case bridge are implemented.
-Complete installed-product orchestration, original product lease admission, and other native encrypted source adapters remain required.
-Native Mac probe execution remains unverified.
-Use the independent encrypted Linux controls in STORAGE_FRONTENDS.md to test actual close and reopen persistence of these actions.
-Do not register a complete storage operation or dispatch full qualification until its required case recipe and adapter exist.
+Use the [namespace contract](MOUNTED_NAMESPACE.md) and the [installed storage procedures](STORAGE_FRONTENDS.md). Require the original product lease, confirmed native source and mounted payload checks through close and reopen. Component controls alone give no installed-product credit.
 
 Native interface references:
 

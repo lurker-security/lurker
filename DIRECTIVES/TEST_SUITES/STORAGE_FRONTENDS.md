@@ -159,7 +159,6 @@ These guards are connected to the private terminal path.
 Use the Linux S03 development run to verify installed-product execution.
 Passing component controls give no installed-product qualification credit.
 Select Linux S04 only with the connected private-helper lifetime checks.
-Keep other native S04 adapters unavailable until their lifecycle checks are implemented.
 
 Use `linux_crypt_target()` to prove that the original mapper has one complete active writable crypt target.
 Use only DM_TABLE_STATUS with zero input flags. Require the INFO status payload to be empty.
@@ -380,7 +379,7 @@ Run `test_linux_helper_open_lifetime.py`, `test_linux_helper_open_observer.py`,
 `test_helper_open_facts.py`, `test_helper_open_client.py`, and
 `test_private_json_open.py` for component and pipe controls. These controls do
 not execute installed Lurker. They give no S04 product acceptance credit.
-Linux S04 is registered in the development catalog. Require an installed receipt on each host for native acceptance.
+Require an installed S04 receipt on each host for native acceptance.
 
 Use `observe_helper_source_lease()` when the private request has no CLI loop prompt.
 Supply the original caller, image identity, package digest, and optional already-selected root workflow.
@@ -445,14 +444,11 @@ Its finalizer does not extend a failed assertion prefix.
 It permits one declared ordinary close after an admitted open. A previous close attempt cannot be replayed.
 Retire the source only after native release. Require the initial inventory before declaring cleanup complete.
 
-The six Linux profiles register S03 through `cli-storage` and S04 through `helper-storage`.
-Select `--suite storage` for ten cases, including B01–B06, S01, E01, S03, and S04.
-The combined `implemented` selection also includes Linux S03 and S04.
+The [storage pilot](ROUND.md#development-runs) selects installed CLI S03 and helper S04 on all eleven hosts. On Linux, apply these additional controls.
 Freeze all four storage inputs before SSH. Block S03 and S04 before fixture preparation if an input is unavailable.
 Reserve space on the protected fixture filesystem before the product can create its image.
 Require the observed `dm_crypt` cohort. Keep the installed package, prompt, and native identity checks active.
 Passing component controls mock package, product, and native boundaries. They give no installed-product qualification credit.
-Linux S03 and S04 are selectable. Keep the BSD/macOS storage adapters unavailable. Full qualification remains incomplete.
 
 ## Original Linux process and peer observations
 
@@ -608,14 +604,7 @@ Retain a live original inspector and keep its first failed result unchanged afte
 Run the real Linux process-metadata controls only on Linux. Keep synthetic proof checks available on BSD.
 These component controls do not qualify an installed helper.
 
-The command constructors, recipes, private channels, both frontends, Linux fixture authority, and mounted worker bridge are implemented.
-Linux, FreeBSD and NetBSD CLI and helper orchestrations are selectable in development runs.
-Their installed-product receipts establish each native result. Use FREEBSD_STORAGE.md for the GELI/UFS2 source chain.
-The independent native Linux encrypted fixture controller is also implemented.
-The private-helper create policy, source-lease admission, and root retirement are connected to private JSON.
-Require complete installed-product execution on each assigned Linux host.
-Complete the other OS source chains and orchestration before selecting their S03 or S04 cases.
-Keep the fixed pilot unchanged and the full qualification catalog incomplete until coverage is complete.
+Require independent native source observations and an installed-product receipt per host. See [FreeBSD storage](FREEBSD_STORAGE.md) for the GELI/UFS2 source chain.
 
 Native interface reference: https://btrfs.readthedocs.io/en/latest/btrfs-ioctl.html
 
