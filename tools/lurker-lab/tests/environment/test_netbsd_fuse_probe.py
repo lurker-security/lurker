@@ -3,7 +3,7 @@ import os
 import tempfile
 import unittest
 
-from lurker_lab.environment.netbsd_fuse_probe import mapped_symbol
+from lurker_lab.common.netbsd_fuse_probe import mapped_symbol
 
 
 class NetBSDFuseMappingTests(unittest.TestCase):

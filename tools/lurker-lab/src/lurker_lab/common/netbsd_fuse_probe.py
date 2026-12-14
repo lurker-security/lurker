@@ -12,13 +12,13 @@ import tempfile
 from lurker_lab.common.records import atomic_json, sha256_file
 from .probe_commands import ProbeCommands
 from .probes import capability
-from .protected_install import trusted_path
+from .component_proof import trusted_path
 
 
 LIBRARIES = {"libpuffs.so.2": ("puffs_access_abi_version", 1),
              "libperfuse.so.0": ("perfuse_access_cache_version", 1),
              "librefuse.so.2": ("refuse_access_policy_version", 2)}
-CHILD = "import sys; sys.path.insert(0,sys.argv.pop(1)); from lurker_lab.environment.netbsd_fuse_probe import main; raise SystemExit(main())"
+CHILD = "import sys; sys.path.insert(0,sys.argv.pop(1)); from lurker_lab.common.netbsd_fuse_probe import main; raise SystemExit(main())"
 
 
 def mapped_symbol(output, address, expected):

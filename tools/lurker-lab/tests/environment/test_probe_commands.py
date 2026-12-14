@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-from lurker_lab.environment.probe_commands import ProbeCommands
+from lurker_lab.common.probe_commands import ProbeCommands
 
 
 class ProbeCommandTests(unittest.TestCase):

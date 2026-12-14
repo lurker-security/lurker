@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.records import read_json
-from lurker_lab.environment.gnupg_probe import close_agent, probe, socket_absent
+from lurker_lab.common.gnupg_probe import close_agent, probe, socket_absent
 
 
 class GnuPGProbeTests(unittest.TestCase):
@@ -32,8 +32,8 @@ class GnuPGProbeTests(unittest.TestCase):
             trace.agent_identity = None
             trace.succeeds.return_value = False
             trace.run.return_value = CompletedProcess([], 0, b"--require-pqc-encryption\n", b"")
-            with patch("lurker_lab.environment.gnupg_probe.ProbeCommands", return_value=trace), \
-                 patch("lurker_lab.environment.gnupg_probe.close_agent", return_value=True) as close:
+            with patch("lurker_lab.common.gnupg_probe.ProbeCommands", return_value=trace), \
+                 patch("lurker_lab.common.gnupg_probe.close_agent", return_value=True) as close:
                 result = probe(host, {"PATH": str(native)}, root)
             self.assertEqual(result[1]["observed"]["path"], str(override / "gpg"))
             self.assertTrue(result[1]["observed"]["pqc_option"])
@@ -68,7 +68,7 @@ class GnuPGProbeTests(unittest.TestCase):
         trace.succeeds.return_value = True
         connection = MagicMock()
         connection.__enter__.return_value.connect.side_effect = ConnectionRefusedError
-        with patch("lurker_lab.environment.gnupg_probe.process_identity", side_effect=["original", ""]), \
+        with patch("lurker_lab.common.gnupg_probe.process_identity", side_effect=["original", ""]), \
              patch("os.open", side_effect=[10, 11]), patch("os.fchdir"), patch("os.close"), \
              patch("socket.socket", return_value=connection):
             self.assertTrue(close_agent("/native/gpgconf", "/private/keyring", trace))
@@ -83,10 +83,10 @@ class GnuPGProbeTests(unittest.TestCase):
             trace.run.return_value = CompletedProcess([], 0, b"--other-option\n", b"")
             trace.records = []
             trace.agent_identity = None
-            with patch("lurker_lab.environment.gnupg_probe.resolve_tool", return_value="/native/gpg"), \
+            with patch("lurker_lab.common.gnupg_probe.resolve_tool", return_value="/native/gpg"), \
                  patch("pathlib.Path.is_file", return_value=True), \
-                 patch("lurker_lab.environment.gnupg_probe.ProbeCommands", return_value=trace), \
-                 patch("lurker_lab.environment.gnupg_probe.close_agent", return_value=False):
+                 patch("lurker_lab.common.gnupg_probe.ProbeCommands", return_value=trace), \
+                 patch("lurker_lab.common.gnupg_probe.close_agent", return_value=False):
                 with self.assertRaisesRegex(RuntimeError, "retain"):
                     probe(SimpleNamespace(), {}, root)
             record = read_json(root / "gnupg-probe.json")

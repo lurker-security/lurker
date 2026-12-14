@@ -21,7 +21,8 @@ from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile, select_tools
 from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
-from . import activation, age_probe, build_inputs, cms_probe, freebsd_guardian, gnupg_probe, linux_filesystem, linux_ufs2, netbsd_fuse, report_runtime, sdks, tool_aliases
+from lurker_lab.common import age_probe, cms_probe, gnupg_probe
+from . import activation, build_inputs, freebsd_guardian, linux_filesystem, linux_ufs2, netbsd_fuse, report_runtime, sdks, tool_aliases
 from .linux_ufs_formatter import prepare_formatter
 
 

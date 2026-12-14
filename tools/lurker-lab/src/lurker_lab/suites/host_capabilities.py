@@ -7,8 +7,7 @@ import stat
 import subprocess
 
 from lurker_lab.common.records import read_json, sha256_file
-from lurker_lab.environment import age_probe, cms_probe, gnupg_probe
-from lurker_lab.common import linux_kernel
+from lurker_lab.common import age_probe, cms_probe, gnupg_probe, linux_kernel
 from lurker_lab.common.probes import capability
 from lurker_lab.common.component_proof import trusted_path
 from lurker_lab.common.component_proof import observe_installation
@@ -119,7 +118,7 @@ def native_capabilities(host, identity, owner, environment, journal, required):
     elif identity.system == "FreeBSD":
         measure(["host.freebsd-guardian"], lambda: filesystem_helper(identity.system, environment))
     elif identity.system == "NetBSD":
-        from lurker_lab.environment import netbsd_fuse_probe
+        from lurker_lab.common import netbsd_fuse_probe
         measure(["host.netbsd-fuse"], lambda: netbsd_fuse_probe.probe(host, environment, journal))
     elif identity.system == "Darwin":
         from lurker_lab.environment import macos

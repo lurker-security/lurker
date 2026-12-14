@@ -10,7 +10,7 @@ from .probe_commands import ProbeCommands
 from .probes import capability, resolve_tool
 
 
-LIBRARY_CHILD = "import sys; sys.path.insert(0,sys.argv.pop(1)); from lurker_lab.environment.cms_library_probe import main; raise SystemExit(main())"
+LIBRARY_CHILD = "import sys; sys.path.insert(0,sys.argv.pop(1)); from lurker_lab.common.cms_library_probe import main; raise SystemExit(main())"
 
 
 def libraries(executable, trace):

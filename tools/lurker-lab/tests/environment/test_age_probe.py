@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.environment.age_probe import hybrid_header
+from lurker_lab.common.age_probe import hybrid_header
 
 
 class AgeProbeTests(unittest.TestCase):
