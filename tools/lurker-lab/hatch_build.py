@@ -1,6 +1,10 @@
 """Embed the committed tool revision without changing the source package."""
 
+import hashlib
 import json
+import os
+import subprocess
+import tomllib
 from pathlib import Path
 import shutil
 import sys
@@ -25,6 +29,21 @@ class CustomBuildHook(BuildHookInterface):
             target = "lurker_lab/" + name if self.target_name == "wheel" else "src/lurker_lab/" + name
             build_data["force_include"][str(source_path(root / "src/lurker_lab", name))] = target
         self.scratch = Path(tempfile.mkdtemp(prefix="lurker-lab-build-"))
+        # Preserve the renderer declaration for package-only desktop checks.
+        # Do not distribute the workspace or consult the checkout during QA.
+        revision = os.environ.get("LURKER_DESKTOP_REVISION", identity["commit"])
+        commit = subprocess.check_output(
+            ["git", "-C", str(root), "rev-parse", "--verify", "--end-of-options", revision + "^{commit}"],
+            text=True).strip()
+        cargo = subprocess.check_output(["git", "-C", str(root), "show", commit + ":Cargo.toml"])
+        slint = tomllib.loads(cargo.decode())["workspace"]["dependencies"]["slint"]
+        proof = self.scratch / "desktop-features.json"
+        proof.write_text(json.dumps({"commit": commit, "cargo_sha256": hashlib.sha256(cargo).hexdigest(),
+                                    "default-features": slint.get("default-features", True),
+                                    "features": slint.get("features", [])}, sort_keys=True) + "\n")
+        identity["files"][proof.name] = hashlib.sha256(proof.read_bytes()).hexdigest()
+        prefix = "lurker_lab/" if self.target_name == "wheel" else "src/lurker_lab/"
+        build_data["force_include"][str(proof)] = prefix + proof.name
         record = self.scratch / "_build.json"
         record.write_text(json.dumps(identity, sort_keys=True) + "\n")
         target = "lurker_lab/_build.json" if self.target_name == "wheel" else "src/lurker_lab/_build.json"

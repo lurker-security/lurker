@@ -161,7 +161,7 @@ def run_wayland_desktop(case, inputs, identity, state, owner):
         raise ValueError('Wayland case requires its original assigned Linux package and login')
     case.guard()
     desktop = installed_desktop(case, state)
-    case.check('software-renderer-build', software_build(inputs.source))
+    case.check('software-renderer-build', software_build(inputs, case))
     tools, missing = {}, []
     for name in ('sway', 'swaymsg', 'wtype'):
         path = shutil.which(name, path=inputs.environment['PATH'])

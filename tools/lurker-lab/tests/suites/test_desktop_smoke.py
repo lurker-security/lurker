@@ -154,9 +154,28 @@ class DesktopSmokeTests(unittest.TestCase):
         self.assertEqual(case.retained[0]["kind"], "desktop-storage-inventory")
 
     def test_software_only_build_check_refuses_an_additional_renderer(self):
-        self.assertTrue(software_build(self.source))
+        self.assertTrue(software_build(self.inputs, self.case()))
         (self.source / "Cargo.toml").write_text('[workspace.dependencies]\nslint = { default-features = false, features = ["renderer-software", "renderer-skia"] }\n')
-        self.assertFalse(software_build(self.source))
+        self.assertFalse(software_build(self.inputs, self.case()))
+
+    def test_package_renderer_proof_is_revision_bound_and_exclusive(self):
+        from unittest.mock import Mock
+        case = Mock(plan={"schema": 3})
+        case.block.side_effect = RuntimeError("blocked")
+        product = {"commit": "b" * 40}
+        proof = self.root / "desktop-features.json"
+        data = {**product, "default-features": False, "features": ["renderer-software"]}
+        with patch("lurker_lab.suites.desktop_smoke.files", return_value=self.root):
+            for value in (None, data | {"commit": "a" * 40}):
+                if value:
+                    atomic_json(proof, value)
+                with self.assertRaisesRegex(RuntimeError, "blocked"):
+                    software_build(SimpleNamespace(product=product), case)
+            for value, expected in [(data, True), (data | {"default-features": True}, False),
+                                    (data | {"features": ["renderer-software", "renderer-skia"]}, False)]:
+                atomic_json(proof, value)
+                self.assertEqual(software_build(SimpleNamespace(product=product), case), expected)
+                case.add_evidence.assert_called_with("desktop-features", value)
 
     def test_native_inventory_preparation_uses_the_frozen_tool_archive(self):
         case = self.case()

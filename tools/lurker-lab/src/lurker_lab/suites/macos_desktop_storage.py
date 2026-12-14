@@ -39,7 +39,7 @@ class MacDesktopStorage(MacStorageLifecycle):
         valid = record.get('mode') == 0o755 and sha256_file(trusted_path(self.helper_path)) == record.get('sha256')
         self.case.check('installed-helper-admitted', valid)
         self.case.add_evidence('installed-helper', {'path': str(self.helper_path), 'sha256': record['sha256']})
-        self.case.check('software-renderer-build', software_build(self.inputs.source))
+        self.case.check('software-renderer-build', software_build(self.inputs, self.case))
         self.released = True
         self.phases = []
         self.actions = STORAGE_COMMANDS[3:5] if self.handoff else STORAGE_COMMANDS

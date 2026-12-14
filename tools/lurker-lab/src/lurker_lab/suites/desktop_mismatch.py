@@ -63,7 +63,7 @@ def desktop_mismatch(case, inputs, identity, state, owner):
     except (AttributeError, ValueError, KeyError, TypeError):
         valid_helper = False
     case.check('installed-helper-admitted', valid_helper)
-    case.check('software-renderer-build', software_build(inputs.source))
+    case.check('software-renderer-build', software_build(inputs, case))
     tools = desktop_prerequisites(inputs.environment)
     selected = shutil.which('xdotool', path=inputs.environment['PATH'])
     tools['xdotool'] = {'path': selected, 'sha256': sha256_file(selected)} if selected else None

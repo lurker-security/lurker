@@ -79,7 +79,7 @@ def desktop_smoke(case, inputs, identity, state):
             or case.recipe != expected or case.planned['key'] != expected['key']):
         raise ValueError('Mac desktop smoke requires its assigned native login-user recipe')
     request = installed_desktop(case, state) | {'uid': identity.uid}
-    case.check('software-renderer-build', software_build(inputs.source))
+    case.check('software-renderer-build', software_build(inputs, case))
     environment = private_environment(case, inputs)
     _, before = capture_state(case, inputs, environment, 'storage-before')
     if case.retained:

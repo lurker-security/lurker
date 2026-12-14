@@ -1,5 +1,6 @@
 """S05 installed package admission, scripted X11 observations and receipts."""
 
+from importlib.resources import files
 import os
 from pathlib import Path
 import platform
@@ -34,13 +35,22 @@ def installed_desktop(case, state, *, cli=None):
     return descriptor
 
 
-def software_build(source):
-    try:
-        value = tomllib.loads((Path(source) / "Cargo.toml").read_text())["workspace"]["dependencies"]["slint"]
-        renderers = {name for name in value["features"] if name.startswith("renderer-")}
-        return value.get("default-features") is False and renderers == {"renderer-software"}
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
+def software_build(inputs, case):
+    if case.plan.get("schema") == 3:
+        proof = files("lurker_lab").joinpath("desktop-features.json")
+        value = load_json(proof.read_bytes()) if proof.is_file() else {}
+        revision = inputs.product.get("commit")
+        if not revision or revision != value.get("commit"):
+            case.block("setup", {"capability": "desktop-renderer-declaration",
+                                 "product_commit": revision, "declaration_commit": value.get("commit")})
+        case.add_evidence("desktop-features", value)
+    else:
+        try:
+            value = tomllib.loads((Path(inputs.source) / "Cargo.toml").read_text())["workspace"]["dependencies"]["slint"]
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+    renderers = {name for name in value["features"] if name.startswith("renderer-")}
+    return value.get("default-features") is False and renderers == {"renderer-software"}
 
 
 def desktop_prerequisites(environment):
@@ -81,7 +91,7 @@ def desktop_smoke(case, inputs, identity, state):
             or case.recipe["parameters"] != expected["parameters"] or case.planned["key"] != expected["key"]):
         raise ValueError("desktop smoke requires its assigned native login-user recipe")
     desktop = installed_desktop(case, state)
-    case.check("software-renderer-build", software_build(inputs.source))
+    case.check("software-renderer-build", software_build(inputs, case))
     tools = desktop_prerequisites(inputs.environment)
     case.add_evidence("desktop-prerequisites", {"tools": tools})
     if any(value is None for value in tools.values()):

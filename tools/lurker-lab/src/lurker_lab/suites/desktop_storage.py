@@ -59,7 +59,7 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
     except OSError:
         helper_valid = False
     case.check('installed-helper-admitted', helper_valid)
-    case.check('software-renderer-build', software_build(inputs.source))
+    case.check('software-renderer-build', software_build(inputs, case))
     payloads = prepare_storage_case_inputs(case, archive)
     tools = desktop_prerequisites(inputs.environment)
     selected = shutil.which('xdotool', path=inputs.environment['PATH'])
