@@ -27,6 +27,21 @@ The former combined `run` command is retired. Use the
 [Build command](../ENVIRONMENT_SETUP/BUILD_IMPLEMENTATION_PLAN.md#outcome)
 to produce a new package. QA does not run B01–B04, R05 or Y03.
 
+### Select the desktop declaration
+
+Use a QA wheel with the [renderer declaration](DESKTOP_WINDOW.md#renderer-declaration)
+for the product revision. By default the wheel uses the suite commit. To
+package the test tool for a different product commit, run this command from
+the repository root when preparing the wheel. Replace `PRODUCT_COMMIT` with
+the commit from the package producer.
+
+```sh
+LURKER_DESKTOP_REVISION=PRODUCT_COMMIT uv build --wheel --out-dir ./dist tools/lurker-lab
+```
+
+Install the wheel on the coordinator. Run QA without the checkout.
+A missing revision blocks the corresponding renderer checks only.
+
 ## Run the native acceptance sequence
 
 For release qualification, use the [acceptance script](../../tools/lurker-lab/tests/suites/run_native_acceptance.py)
@@ -305,8 +320,7 @@ The original report keeps its original failed verdict. Use the separate Build to
 
 ## Plan and dispatch
 
-Use this sequence after the [migration](IMPLEMENTATION_PLAN.md#migration-order).
-It replaces the checkout sequence for all QA selections.
+Use this sequence for all package QA selections.
 
 1. Identify the suite revision. Verify and freeze each selected package and digest.
 2. Freeze the inventory, recipes, fixtures and expected case list.

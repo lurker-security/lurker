@@ -4,6 +4,19 @@ Run the installed desktop as the assigned login user. Use the package inventory 
 Do not use a development binary or import a product test module.
 Linux and BSD use the fixed X11 window and startup text checks. Full Mac S05 uses ScreenCaptureKit and two fixed text masks.
 
+## Renderer declaration
+
+For S05, S06, S07 and L07, use the declaration in the installed QA wheel.
+The [wheel hook](../../tools/lurker-lab/hatch_build.py) reads the selected
+product commit when it packages the test tool. It records the commit,
+the SHA-256 of `Cargo.toml` and the Slint feature settings in
+`desktop-features.json`. The tool inventory includes the digest of this file.
+
+The worker compares the declaration commit with the package revision.
+An unknown or different commit blocks the dependent renderer check.
+Keep other checks eligible. The declaration proves the workspace settings.
+Check the installed executable and its window separately.
+
 ## X11 prerequisites
 
 Use `desktop_recipe.py`, `desktop_smoke.py`, and `x11_desktop.py` for the `x11-startup-text` variant.
@@ -26,7 +39,7 @@ Run this preparation as a tracked command. Block the desktop case if its complet
 ## Window and renderer
 
 1. Verify the complete installed package and the desktop executable digest.
-2. Require the frozen source to select only the Slint software renderer, with default features disabled.
+2. Verify that the frozen declaration selects only the Slint software renderer and disables default features.
 3. Record the initial native storage inventory.
 4. Compile the frozen `_assets/x11-probe.c` with the native X11 library. Record its source and executable digests.
 5. Start a private Xvfb display. Disable TCP. Supply its private authorization cookie through xauth stdin.
