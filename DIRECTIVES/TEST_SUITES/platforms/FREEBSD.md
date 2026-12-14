@@ -51,15 +51,25 @@ Use `--suite bsd-file-storage` for XFS and Btrfs on GELI and VeraCrypt files. Pr
 
 Standing pilot `pilot-20261211T073301Z-6dbaadd7` used product `ff6bfb9f` and suite `b1561a7f`. B04 measured 12,838,727,680 free bytes on the build filesystem and required 13,690,208,256 bytes. It stopped before package creation. Three cases passed and 23 were blocked. The host released its lock, and offline replay reproduced all seven report files.
 
+## Private GPT partitions for F02 and V01
+
+If the site supplies no test disk, the suite makes a private disk for each of the four F02 and 18 V01 partition cases. The FreeBSD partition selector requires a GEOM `DISK` parent. A memory disk has an `MD` parent. The suite uses the local CAM SIM port of the FreeBSD CAM Target Layer (CTL) to supply a `DISK` provider.
+
+The suite checks free space and uses `mkimg` to put a GPT in a new administrator-owned file. The partition starts at 1 MiB and has 512-byte sectors. It holds 4 GiB for Btrfs and 512 MiB for each other filesystem. The disk requires 2 MiB more than the partition. The CTL block backend uses only this file. The suite can load the installed `ctl.ko` for the current boot. It starts no service and uses no network port. A missing prerequisite, configured target, existing LUN, active CAM SIM port, external port or cluster blocks this fixture.
+
+Keep the file identity, CTL port and LUN identity, disk serial, GPT UUID, partition geometry and device nodes with the case. The observer checks the machine lock and the original disk before create and before each mount. After close, the suite verifies release of all users and checks the disk again. It takes the local port offline and verifies that the providers are gone. It then removes the original LUN and file and checks the storage inventory. If ownership is uncertain, retain the fixture and the evidence.
+
+To test a specific disposable disk, supply its kind, serial, byte length, transport and GPT partition UUID in the private site file. Use one idle GPT data partition with 512-byte sectors and at least the capacity above. If no supplied partition passes the checks, the suite blocks the partition case. It does not substitute a private disk.
+
 ## V01 XFS and Btrfs partitions
 
-Use `--suite freebsd-device-storage` to run all 36 FreeBSD V01 cases in one package cycle. This selection includes 18 file cases and 18 assigned partition cases. Supply a disposable GPT data partition with 512-byte sectors. For Btrfs, the partition must be at least 4 GiB. Specify the disk serial, byte length, transport, and GPT partition UUID in the private site file. The observer checks the idle disk again before create and before each mount. It checks the original partition after each close and requires the VeraCrypt device-flush protocol for VeraCrypt. The administrator owns the traversable parent of each private guardian mountpoint. The login user owns only the mountpoint leaf and the case work directory.
+Use `--suite freebsd-device-storage` to run all 36 FreeBSD V01 cases in one package cycle. This selection includes 18 file cases and 18 partition cases. The observer checks the idle disk again before create and before each mount. It checks the original partition after each close and requires the VeraCrypt device-flush protocol for VeraCrypt. The administrator owns the traversable parent of each private guardian mountpoint. The login user owns only the mountpoint leaf and the case work directory.
 
 Stock pilot `pilot-20261211T081247Z-8a558451` used product `ff6bfb9f` and suite `f12651e5`. Seven cases passed and nine failed. All eight XFS and Btrfs V01 cases reached the first mount command and reported exit 1. Each case released its fixture. B06 could not complete the native mapped-file inventory and kept the host lock. The lab rechecked the package and native references, restored the initial package state, and released the lock. Offline replay reproduced the report files. Suite `6a759655` corrects the guardian fixture ownership and provides a traversal file for the unrelated account. The installed-package repeat is open.
 
 ## V01 UFS1 and UFS2 partitions
 
-Use `--suite freebsd-device-storage` for GELI and VeraCrypt on UFS1 and UFS2 partitions. Supply a disposable GPT data partition of at least 512 MiB on a disk with 512-byte sectors. The suite checks the assigned serial, partition UUID, byte range, and idle GEOM topology immediately before it starts the installed create or mount command. GELI uses 4096-byte encrypted sectors. VeraCrypt uses a 512-byte MD provider.
+Use `--suite freebsd-device-storage` for GELI and VeraCrypt on UFS1 and UFS2 partitions. The suite checks the disk serial, partition UUID, byte range, and idle GEOM topology immediately before it starts the installed create or mount command. GELI uses 4096-byte encrypted sectors. VeraCrypt uses a 512-byte MD provider.
 
 On each open, verify the original decrypted provider, the UFS superblock, the filesystem ID, and the writable mount. Run the same payload, namespace, and access checks as the file cases. Close normally. Verify the original GPT partition and storage inventory before the next case starts. The installed-package results for the four UFS partition cases are open.
 
@@ -146,7 +156,7 @@ The selection verifies the supplied package, installs it when needed, and runs t
 
 The selection uses a 4 GiB image for Btrfs and a 512 MiB image for XFS or UFS2. The larger Btrfs image supplies room for the native NTFS-to-Btrfs converter. The capacity check covers the full fixture size before the script creates it.
 
-F02 runs one file case and one partition case for each GELI and VeraCrypt combination with XFS and Btrfs. The matching file case must pass before the suite starts the partition case. Each case checks three normal closes and the restored payload. For a partition, the suite verifies the disk identity and geometry again after close. It also checks the installed VeraCrypt device-flush protocol. If the site file has no eligible partition, the suite reports the partition case as blocked.
+F02 runs one file case and one partition case for each GELI and VeraCrypt combination with XFS and Btrfs. The matching file case must pass before the suite starts the partition case. Each case checks three normal closes and the restored payload. For a partition, the suite verifies the disk identity and geometry again after close. It also checks the installed VeraCrypt device-flush protocol.
 
 V03 uses the APFS image from the sealed bundle. It opens the container with the installed VeraCrypt reader, checks both file hashes, and verifies write refusal. It checks the native mounts and memory disks after close.
 
@@ -174,7 +184,7 @@ python3 /absolute/path/to/test-filesystem-cli.py \
 
 Run GELI and VeraCrypt separately for each filesystem. Use `0.5` for XFS and `4` for Btrfs. For each close, the observer checks the live marker-5 guardian and its mapped provider. It holds the original status file open while the installed CLI closes the vault. It checks terminal state, worker exit zero, provider release, and session removal. Keep all three close results and the reopened payload hashes.
 
-For an F02 partition, supply an assigned disk with a stable serial and an idle GPT data partition. Put its `kind`, `serial`, `bytes`, `transport`, and `partition_uuid` from the site file in a JSON object. Use an administrator-owned copy of `scripts/test-freebsd-partition-identity.py` to check the assignment before a partition test.
+For a separate F02 check on an assigned disk, use a stable serial and an idle GPT data partition. Put its `kind`, `serial`, `bytes`, `transport`, and `partition_uuid` from the site file in a JSON object. Use an administrator-owned copy of `scripts/test-freebsd-partition-identity.py` to check the assignment before a partition test.
 
 ```sh
 sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-partition-identity.py \
