@@ -7,10 +7,9 @@ import stat
 
 from .age_passphrase import terminal_check
 from .catalog import assertion, key_for
-from .file_objects import identity as file_identity
 from .installed import installed_under_lock
 from .installed_helper import installed_package_unchanged
-from .macos_image_case import DISKUTIL, HDIUTIL, admit_image_case, held_image_mount
+from .macos_image_case import DISKUTIL, HDIUTIL, admit_image_case, held_image_mount, private_image_digest
 from .macos_partition_evidence import PARTITION_IMAGE_BYTES, macos_partition_node, macos_partition_only
 from .macos_partition_storage import MacVirtualPartition
 from .private_cleanup import cleanup_private_trees
@@ -36,23 +35,6 @@ def macos_device_policy_recipe():
             'cleanup': 'release-owned-storage', 'assertions': checks,
             'parameters': {'backend': 'apfs', 'volume_encrypted': False, 'negative': True,
                            'private_diagnostics': {label: {'refused': text} for label, text in REFUSALS.items()}}}
-
-
-def private_image_digest(lifecycle, limit):
-    """Bind every byte, including both GPT copies, to the original private inode."""
-    if not lifecycle.source_unchanged():
-        raise ValueError('private image identity changed before hashing')
-    flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC
-    with os.fdopen(os.open(lifecycle.source, flags), 'rb') as image:
-        info = os.fstat(image.fileno())
-        if (not stat.S_ISREG(info.st_mode) or (info.st_dev, info.st_ino) != lifecycle.source_identity
-                or not 0 < info.st_size <= limit):
-            raise ValueError('private image changed or exceeds the fixture size limit')
-        digest = hashlib.file_digest(image, 'sha256').hexdigest()
-        if any(file_identity(item) != file_identity(info) for item in
-               (os.fstat(image.fileno()), lifecycle.source.lstat())):
-            raise ValueError('private image changed during hashing')
-        return digest
 
 
 class MacDeviceRefusal(MacVirtualPartition):

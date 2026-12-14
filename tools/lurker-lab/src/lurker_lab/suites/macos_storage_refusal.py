@@ -11,7 +11,8 @@ from .installed import installed_under_lock
 from .installed_helper import installed_package_unchanged
 from .macos_directory_storage import MacDirectoryImage
 from .macos_guardian_evidence import registry_sessions
-from .macos_image_case import MacImageLifecycle
+from .macos_image_case import MacImageLifecycle, image_identity
+from .macos_refusal_checks import DATA, payload_digest, wrong_passphrase
 from .macos_keyfile_case import MacVeraCryptKeyfile
 from .qualification_scope import DIRECTORY_ENGINES
 
@@ -73,6 +74,33 @@ class StorageRefusals:
             return False
         return self.resources(label + '-resources') == self.original
 
+    def exercise_vault(self, passphrase):
+        case = self.case
+        uuid = None
+        if self.backend in DIRECTORY_ENGINES:
+            self.create_directory(passphrase)
+        elif self.backend == 'veracrypt':
+            self.terminal('create', 'create', ['--filesystem', 'exfat', str(self.source), '0.5'], passphrase)
+            self.source_identity = image_identity(self.source, os.getuid())
+            case.check('private-vault-created', self.source.stat().st_size == 512 * 1024**2)
+        else:
+            uuid = self.create_image(passphrase)
+        case.check('create-left-no-attachment', self.closed_fixture('vault-created'))
+        for phase in ('open', 'reopen'):
+            self.terminal(phase, 'mount', [str(self.source), self.mountpoint], passphrase)
+            self.volume = self.observe(phase + '-mounted')
+            if self.backend not in DIRECTORY_ENGINES:
+                uuid = uuid or self.volume['uuid']
+            case.add_evidence(phase + '-native-volume', self.volume)
+            case.check(phase + '-mount-identified', self.volume.get('uuid') == uuid)
+            digest = payload_digest(self, phase, write=phase == 'open')
+            case.check(phase + '-payload-match', digest == hashlib.sha256(DATA).hexdigest())
+            self.close(phase + '-close', phase + '-volume-before-close')
+            case.check(phase + '-released', self.closed_fixture(phase + '-closed'))
+            self.volume = None
+            if phase == 'open' and case.recipe['id'] == 'V04':
+                wrong_passphrase(self, passphrase)
+
     def exercise(self, passphrase):
         case = self.case
         directory = self.backend in DIRECTORY_ENGINES
@@ -85,7 +113,10 @@ class StorageRefusals:
         self.original = self.resources('refusal-before')
         if not self.closed_fixture('admit-refusal'):
             raise ValueError('Mac fixture has a pre-existing native attachment or session')
-        protect_destination(self, passphrase)
+        if case.recipe['id'] == 'V07':
+            protect_destination(self, passphrase)
+        else:
+            self.exercise_vault(passphrase)
         if directory:
             case.check('apfs-backing-retired', self.retire('refusal-retire'))
         installed = installed_package_unchanged(self.package)

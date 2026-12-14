@@ -30,6 +30,23 @@ def image_identity(path, uid):
     return (info.st_dev, info.st_ino)
 
 
+def private_image_digest(lifecycle, limit):
+    """Bind the complete bounded disk image to the original private inode."""
+    if not lifecycle.source_unchanged():
+        raise ValueError('private image identity changed before hashing')
+    flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC
+    with os.fdopen(os.open(lifecycle.source, flags), 'rb') as image:
+        info = os.fstat(image.fileno())
+        if (not stat.S_ISREG(info.st_mode) or (info.st_dev, info.st_ino) != lifecycle.source_identity
+                or not 0 < info.st_size <= limit):
+            raise ValueError('private image changed or exceeds the fixture size limit')
+        digest = hashlib.file_digest(image, 'sha256').hexdigest()
+        if any(file_identity(item) != file_identity(info) for item in
+               (os.fstat(image.fileno()), lifecycle.source.lstat())):
+            raise ValueError('private image changed during hashing')
+        return digest
+
+
 @contextmanager
 def held_image_mount(mountpoint, device):
     native = os.stat('/dev/' + device, follow_symlinks=False)

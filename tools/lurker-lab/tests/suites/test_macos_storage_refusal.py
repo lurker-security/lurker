@@ -1,6 +1,8 @@
 """Check Mac refusal procedures without running product or native storage commands."""
 
+from contextlib import contextmanager
 import os
+import plistlib
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -16,6 +18,15 @@ from lurker_lab.suites.storage_options_recipe import macos_storage_refusal_recip
 BACKENDS = ('apple', 'apfs', 'veracrypt', *DIRECTORY_ENGINES)
 SECRET = b'opaque-test-only'
 MODULE = 'lurker_lab.suites.macos_storage_refusal'
+
+
+@contextmanager
+def local_volume(fixture):
+    fd = os.open(fixture.mountpoint, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        yield fd, os.fstat(fd).st_dev
+    finally:
+        os.close(fd)
 
 
 class MacStorageRefusalControls(unittest.TestCase):
@@ -61,6 +72,83 @@ class MacStorageRefusalControls(unittest.TestCase):
         fixture.closed_fixture = Mock(return_value=True)
         fixture.retire = fixture.detached = Mock(return_value=True)
         return fixture
+
+    def vault(self, identifier, backend):
+        self.enterContext(patch('lurker_lab.suites.macos_refusal_checks.held_volume', local_volume))
+        fixture = self.fixture(identifier, backend)
+        case = fixture.case
+        fixture.volume = fixture.source_identity = None
+        fixture.encrypted_volume = backend == 'apfs'
+        fixture.observe = Mock(return_value={} if backend in DIRECTORY_ENGINES else {'uuid': 'native-id'})
+        fixture.native = Mock(return_value=plistlib.dumps({'encrypted': backend == 'apple'}))
+        fixture.probe_locked = Mock(return_value='native-id')
+
+        proof = Path(fixture.mountpoint) / 'refusal-proof.bin'
+        sealed = case.work / 'closed-proof'
+
+        def close(label, *args):
+            proof.rename(sealed)
+            case.check(label, 0)
+
+        def terminal(label, action, operands, passphrase):
+            self.assertEqual(passphrase, SECRET)
+            if action == 'create':
+                if backend in DIRECTORY_ENGINES:
+                    fixture.source.mkdir(mode=0o700)
+                    (fixture.source / 'ciphertext').write_bytes(b'sealed')
+                else:
+                    with fixture.source.open('xb') as file:
+                        os.fchmod(file.fileno(), 0o600)
+                        file.write(b'sealed')
+                        if backend == 'veracrypt':
+                            file.truncate(512 * 1024**2)
+            elif label == 'reopen':
+                sealed.rename(proof)
+            case.check(label + '-terminal-protocol', True)
+            case.check(label + '-exit', 0)
+
+        fixture.terminal = Mock(side_effect=terminal)
+        case.command.side_effect = close
+        case.private_terminal_operation.return_value['diagnostics'] = {
+            next(iter(choices)): True for choices in case.recipe['parameters']['private_diagnostics'].values()}
+        return fixture
+
+    def test_wrong_credential_is_distinct_and_reopen_reads_the_same_payload(self):
+        for backend in BACKENDS:
+            with self.subTest(backend=backend):
+                fixture = self.vault('V04', backend)
+                fixture.exercise(SECRET)
+                case = fixture.case
+                request = case.private_terminal_operation.call_args.args
+                self.assertEqual(request[1], [fixture.binary, 'mount', '--type', backend, str(fixture.source), fixture.mountpoint])
+                self.assertEqual(len(request[6]), 1)
+                self.assertNotEqual(request[6], [SECRET])
+                self.assertEqual([call.args[0] for call in fixture.terminal.call_args_list], ['create', 'open', 'reopen'])
+                self.assertEqual([row['id'] for row in case.pending], ['cleanup-complete'])
+
+    def test_wrong_credential_cannot_modify_ciphertext_or_leave_a_session(self):
+        for backend in ('apple', 'gocryptfs'):
+            fixture = self.vault('V04', backend)
+            command = fixture.case.private_terminal_operation
+
+            def mutate(*args, **kwargs):
+                path = fixture.source / 'ciphertext' if fixture.source.is_dir() else fixture.source
+                path.write_bytes(b'changed')
+                return command.return_value
+
+            command.side_effect = mutate
+            with self.assertRaisesRegex(CaseFailed, 'wrong-source-unchanged'):
+                fixture.exercise(SECRET)
+        fixture = self.vault('V04', 'apfs')
+        fixture.closed_fixture.side_effect = [True, True, True, False]
+        with self.assertRaisesRegex(CaseFailed, 'wrong-native-resources-absent'):
+            fixture.exercise(SECRET)
+
+    def test_wrong_exit_without_matching_diagnostic_is_insufficient(self):
+        fixture = self.vault('V04', 'cryptomator')
+        fixture.case.private_terminal_operation.return_value['diagnostics'] = {'unrelated': True}
+        with self.assertRaisesRegex(CaseFailed, 'wrong-diagnostic'):
+            fixture.exercise(SECRET)
 
     def test_existing_destinations_use_the_real_prompt_contract_and_no_force(self):
         for backend in BACKENDS:

@@ -88,7 +88,7 @@ class StorageOptionControls(unittest.TestCase):
         self.assertEqual(set(selected), expected)
         for key, recipe in selected.items():
             self.assertEqual(recipe, storage_options_recipe('macos') if '/V08/' in key else macos_storage_refusal_recipe(key))
-            if recipe['id'] in {'V07', 'V08'}:
+            if recipe['id'] in {'V04', 'V07', 'V08'}:
                 self.assertTrue(recipe['parameters']['negative_tests_permitted'])
                 continue
             self.assertEqual(required_capabilities(recipe), set())
