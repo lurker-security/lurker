@@ -39,12 +39,12 @@ class PackageCommandTests(unittest.TestCase):
             self.assertEqual(datetime.fromisoformat(plan["deadline"]) - datetime.fromisoformat(plan["created"]), timedelta(hours=12))
             result = read_json(archive / "reports/1/results.json")
             self.assertEqual(result, replay_snapshot(archive, 1))
-            self.assertEqual(len(result["cases"]), 1905)
+            self.assertEqual(len(result["cases"]), 1905 - 56)
             baseline = freeze_baseline(archive / "reports/1/snapshot.json")
             self.assertEqual(set(baseline["cases"]), {row["key"] for row in result["cases"]})
             self.assertEqual(len(result["hosts"]), 11)
             self.assertEqual(result["counts"]["PASS"], 0)
-            self.assertEqual(result["counts"]["ERROR"], 1905)
+            self.assertEqual(result["counts"]["ERROR"], 1905 - 56)
             self.assertEqual({case["reason"] for case in result["cases"]}, {"SSH_UNREACHABLE"})
             self.assertTrue((root / "results/full-report/index.html").is_file())
 
@@ -71,7 +71,7 @@ class PackageCommandTests(unittest.TestCase):
             repeat = read_repeat(archive)
             self.assertEqual(repeat["revisions"], [1, 2])
             self.assertIsNone(repeat["hosts"]["debian"]["machine"])
-            self.assertEqual(sum(len(entry["cases"]) for entry in repeat["hosts"].values()), 1905)
+            self.assertEqual(sum(len(entry["cases"]) for entry in repeat["hosts"].values()), 1905 - 56)
 
     def test_campaign_error_replays_outside_ordinary_results(self):
         from lurker_lab.common.ssh import RemoteError
@@ -82,7 +82,8 @@ class PackageCommandTests(unittest.TestCase):
             packages = root / "packages"
             packages.mkdir()
             config = root / "site.toml"
-            config.write_bytes((Path(__file__).resolve().parents[2] / "examples/site.toml").read_bytes())
+            example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+            config.write_text(example.read_text().replace("[hosts.debian]", "[hosts.debian]\nallow_disruptive_tests = true"))
             with (patch("lurker_lab.suites.qa_planner.tools_identity", return_value=tool_identity()),
                   patch("lurker_lab.suites.coordinator.SSH", side_effect=RemoteError("offline")),
                   patch("lurker_lab.common.contact.poll", side_effect=TimeoutError("deadline")),

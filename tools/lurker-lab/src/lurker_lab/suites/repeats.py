@@ -10,7 +10,7 @@ from lurker_lab.common.records import json_bytes, load_json
 from .bundles import regular_bytes
 from .frozen import verify_archive
 from .publication import evidence_for, replay_snapshot, revisions
-from .qa_catalog import qa_catalog
+from .qa_catalog import assigned_catalog, qa_catalog
 from .schema import digest
 
 
@@ -30,7 +30,8 @@ def runtime_inputs(host, preflight, assignment):
     platform = {field: identity[field] for field in ("system", "arch", "distribution", "distribution_release", "uid")}
     platform["kernel"] = host["kernel"]
     tools = sorted((tool["name"], tool["version"], tool["sha256"]) for tool in host["tools"])
-    settings = {"devices": assignment["devices"], "reboot_guest": assignment["reboot_guest"],
+    settings = {"allow_disruptive_tests": assignment.get("allow_disruptive_tests", False),
+                "devices": assignment["devices"], "reboot_guest": assignment["reboot_guest"],
                 "tool_ready": preflight["tool_ready"], "capabilities": {}}
     for record in preflight["capabilities"]:
         name = record["id"]
@@ -80,8 +81,12 @@ def read_repeat(root):
             or frozen["presentation"]["kind"] != "qualification"):
         raise ValueError("comparison requires complete package rounds on eleven targets")
     inventory = load_json(frozen["files"]["inventory.json"])
-    reboot = {name for name, row in inventory["hosts"].items() if row["reboot_guest"]}
-    catalog, rows = qa_catalog(reboot_hosts=reboot)
+    hosts = inventory["hosts"]
+    if any("allow_disruptive_tests" in entry for entry in hosts.values()):
+        catalog, rows = assigned_catalog(hosts, {})
+    else:
+        # Historical rounds included unassigned reboot cases as policy blocks.
+        catalog, rows = qa_catalog(reboot_hosts={name for name, row in hosts.items() if row["reboot_guest"]})
     if ("selection" in inventory or set(inventory["hosts"]) != set(HOST_IDS)
             or catalog != frozen["catalog"] or rows != plan["plan"]):
         raise ValueError("repeat selection differs from the complete QA catalog")

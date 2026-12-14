@@ -17,8 +17,7 @@ from .baseline import freeze_baseline
 from lurker_lab.common.commands import utc_now, utc_text
 from .fixtures import add_reader_bundle, qualification_fixtures
 from .frozen import freeze_archive
-from .qa_catalog import qa_catalog
-from .campaign_catalog import campaign_catalog
+from .qa_catalog import assigned_catalog
 from .qualification_scope import PLATFORMS, filesystem_scope
 from .worker_dependencies import include_renderer
 
@@ -39,13 +38,17 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
         if pilot not in hosts:
             raise ValueError("unknown pilot host")
         hosts = [pilot]
-    reboot = {host.id for host in site.hosts.values() if host.reboot_guest and host.id != "macos"}
+    host_records = {name: asdict(site.hosts[name]) for name in hosts}
+    inventory = {"schema": 1, "site_sha256": site.sha256, "hosts": host_records}
+    kind = "pilot" if pilot is not None else "qualification"
+    if pilot is not None:
+        inventory["selection"] = {"suites": list(suites), "cases": list(cases)}
     if campaign is not None:
         if cases or tuple(suites) != ("all",):
             raise ValueError("campaigns cannot include pilot cases")
-        catalog, rows = campaign_catalog(hosts, campaign, reboot_hosts=reboot)
-    else:
-        catalog, rows = qa_catalog(reboot_hosts=reboot, hosts=hosts, suites=suites, cases=cases)
+        inventory["selection"] = {"campaign": campaign, "disposable": True}
+        kind = "campaign"
+    catalog, rows = assigned_catalog(host_records, inventory.get("selection", {}))
     version = qa_tools(version or tools_identity())
     root = private_directory(site.output_root)
     with tempfile.TemporaryDirectory(prefix=".qa-inputs-", dir=root) as temporary:
@@ -54,20 +57,15 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
         fixtures, inputs = qualification_fixtures()
         if any("reader_seed" in recipe["parameters"] for recipe in catalog["recipes"].values()):
             add_reader_bundle(fixtures, inputs, site.fixture_cache)
-        inventory = {"schema": 1, "site_sha256": site.sha256,
-                     "hosts": {name: asdict(site.hosts[name]) for name in hosts}}
-        if pilot is not None:
-            inventory["selection"] = {"suites": list(suites), "cases": list(cases)}
-        kind = "pilot" if pilot is not None else "qualification"
-        if campaign is not None:
-            inventory["selection"] = {"campaign": campaign, "disposable": True}
-            kind = "campaign"
         presentation = {"schema": 1, "kind": kind, "platforms": {name: PLATFORMS[name] for name in hosts},
                         "matrix": {host: filesystem_scope(host) for host in hosts},
                         "limits": ["FAT32 exchange cases are listed separately in the case results.",
                                    "Physical Mac USB testing is deferred."]}
         if campaign is not None:
             presentation["limits"] = [campaign + " on one disposable host. Separate from ordinary QA."]
+        disabled = [name for name in hosts if not site.hosts[name].allow_disruptive_tests]
+        if disabled:
+            presentation["limits"].append("Disruptive tests disabled on " + ", ".join(disabled) + ".")
         package_tools(work / "tools.zip", version)
         renderer = include_renderer(work / "tools.zip")
         template = source_path(Path(__file__).resolve().parents[1], "_assets/report.html.j2")

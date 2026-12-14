@@ -3,7 +3,30 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.catalog import qualification_catalog
-from lurker_lab.suites.qa_catalog import qa_catalog
+from lurker_lab.suites.disruptive import is_disruptive
+from lurker_lab.suites.qa_catalog import assigned_catalog, qa_catalog
+
+
+class DisruptiveSelection(unittest.TestCase):
+    def test_only_assigned_hosts_include_reboots(self):
+        enabled = {"debian", "freebsd"}
+        hosts = {name: dict(reboot_guest=name != "macos", allow_disruptive_tests=name in enabled)
+                 for name in HOST_IDS}
+        catalog, rows = assigned_catalog(hosts, {})
+        reboots = [row for row in rows if row["id"] in {"V10", "F06", "N06", "Y07"}]
+        self.assertEqual({row["host"] for row in reboots}, enabled)
+        self.assertEqual(len(reboots), 13)
+        self.assertEqual({row["host"] for row in rows if row["id"] == "V04"}, set(HOST_IDS))
+        self.assertTrue(all(is_disruptive(catalog["recipes"][row["recipe_sha256"]]) for row in reboots))
+
+    def test_future_stress_case_requires_opt_in(self):
+        recipe = {"operation": "stress", "fixture": "none", "parameters": {"disruptive": True}}
+        self.assertTrue(is_disruptive(recipe))
+
+    def test_explicit_disabled_case_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "allow_disruptive_tests"):
+            assigned_catalog({"debian": {"reboot_guest": True}}, {"cases": ["V10"]})
+
 
 
 class PackageOnlyCatalog(unittest.TestCase):

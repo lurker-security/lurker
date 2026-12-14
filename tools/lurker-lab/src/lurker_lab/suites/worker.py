@@ -25,7 +25,8 @@ from .cases import Case
 from .power_campaign import power_key
 from .classification import verified_in_place
 from .package_transfer import receive_package
-from .qa_catalog import qa_catalog
+from .qa_catalog import assigned_catalog
+from .disruptive import is_disruptive
 from .qa_install import install_assignment
 from lurker_lab.common.build_cleanup import retire_build_target
 from lurker_lab.common.build_temporary import prepare_temporary, retire_temporary
@@ -448,12 +449,7 @@ def execute(request, job, *, resume=None):
         elif (frozen["presentation"]["kind"] != "pilot" or set(selection) != {"suites", "cases"}
               or any(not isinstance(items, list) for items in selection.values())):
             raise ValueError("invalid package QA pilot selection")
-        reboot = {name for name, entry in inventory["hosts"].items() if entry["reboot_guest"] and name != "macos"}
-        if "campaign" in selection:
-            from .campaign_catalog import campaign_catalog
-            expected_catalog, expected_rows = campaign_catalog(plan["hosts"], selection["campaign"], reboot_hosts=reboot)
-        else:
-            expected_catalog, expected_rows = qa_catalog(reboot_hosts=reboot, hosts=plan["hosts"], **selection)
+        expected_catalog, expected_rows = assigned_catalog(inventory["hosts"], selection)
         lockfile_sha256 = None
         if frozen["presentation"]["matrix"] != {name: filesystem_scope(name) for name in plan["hosts"]}:
             raise ValueError("QA filesystem scope differs from the fixed catalog")
@@ -566,6 +562,8 @@ def execute(request, job, *, resume=None):
                     checkpoint=checkpoint["case"] if continuing else None)
 
         def run(current):
+            if host.allow_disruptive_tests is not True and is_disruptive(recipe):
+                current.block("setup", {"capability": "allow_disruptive_tests"})
             if continuing:
                 if qa and selection.get("campaign") == "power-loss":
                     from .power_worker import run_power

@@ -46,7 +46,9 @@ class PackagePlannerTests(unittest.TestCase):
             transfer = pack_inputs(archive, root / "inputs.tar.gz")
             frozen = unpack_inputs(root / "inputs.tar.gz", transfer["sha256"], root / "worker")
             self.assertEqual(frozen["catalog"]["kind"], "qa")
-            self.assertEqual(len(frozen["plan"]["plan"]), 1905)
+            self.assertEqual(len(frozen["plan"]["plan"]), 1905 - 56)
+            self.assertFalse(any(row["id"] in {"V10", "F06", "N06", "Y07"} for row in frozen["plan"]["plan"]))
+            self.assertIn("Disruptive tests disabled on", frozen["presentation"]["limits"][-1])
             self.assertFalse(any(name.startswith(("packages/", "source", "profiles")) for name in frozen["files"]))
 
     def test_campaign_separate_archive_with_explicit_package_and_disposable_target(self):
@@ -67,6 +69,11 @@ class PackagePlannerTests(unittest.TestCase):
             package = root / "input/debian/example.deb"
             package.parent.mkdir(parents=True)
             package.write_bytes(b"supplied artifact")
+            for name in ("full-storage", "io-error", "power-loss"):
+                with self.assertRaisesRegex(ValueError, "allow_disruptive_tests"):
+                    prepare_qa(site, root / "input", pilot="debian", campaign=name)
+            self.assertFalse(site.output_root.exists())
+            site.hosts["debian"] = replace(site.hosts["debian"], allow_disruptive_tests=True)
             archive = prepare_qa(site, root / "input", version=tool_identity(), pilot="debian", campaign="full-storage")
             self.assertEqual(archive.parent, site.output_root / "campaigns")
             frozen = verify_archive(archive)
