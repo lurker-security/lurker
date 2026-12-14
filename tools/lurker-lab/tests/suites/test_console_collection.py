@@ -179,7 +179,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                     'lurker_lab.suites.qa_planner.tools_identity': fixtures.tool_identity,
                     'lurker_lab.suites.qa_planner.utc_now': lambda: started,
                     'lurker_lab.suites.qa_planner.secrets': SimpleNamespace(token_hex=lambda _: 'a' * 32),
-                    'lurker_lab.suites.qa_planner.qa_catalog': catalog,
+                    'lurker_lab.suites.qa_catalog.qa_catalog': catalog,
                     'lurker_lab.suites.package_transfer.transfer_file': transfer,
                     'lurker_lab.suites.coordinator.contacts': lambda *_: (sorted(identities),
                         lambda name, **kwargs: (identities[name], None)),
@@ -550,7 +550,7 @@ class ConsoleCollectionControls(unittest.TestCase):
             network = [context.enter_context(patch.object(socket.socket, name, side_effect=AssertionError('unexpected network call')))
                        for name in ('connect', 'connect_ex', 'sendto')]
             native = {'native_identity': lambda host: control.identities[host.id], 'HostLock': host_lock,
-                      'tools_identity': fixtures.tool_identity, 'qa_catalog': catalog, 'observe_inputs': observe,
+                      'tools_identity': fixtures.tool_identity, 'observe_inputs': observe,
                       'checkout_source': unittest.mock.Mock(side_effect=AssertionError('QA checkout')), 'install_assignment': run_case,
                       'case_capacity': capacity}
             for name, value in native.items():
