@@ -1,8 +1,10 @@
+from datetime import timedelta
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.ssh import parse_identity
 from lurker_lab.suites.coordinator import observe_host
@@ -30,7 +32,8 @@ class PhysicalMacTests(unittest.TestCase):
     def test_vm_blocks_before_lock_or_transfer(self):
         with tempfile.TemporaryDirectory() as directory, patch("lurker_lab.suites.coordinator.SSH") as ssh:
             ssh.return_value.run.return_value.stdout = self.raw + b"model\tVirtualMac2,1\nhypervisor\t1\n"
-            result = observe_host(Path(directory), {"plan": {}}, self.host, self.identity, wait=True)
+            plan = {"schema": 3, "deadline": utc_text(utc_now() + timedelta(minutes=1))}
+            result = observe_host(Path(directory), {"plan": plan}, self.host, self.identity, wait=True)
             self.assertEqual(result["status"], "blocked")
             self.assertFalse(result["lock_retained"])
             ssh.return_value.run.assert_called_once()
