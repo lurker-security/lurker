@@ -138,6 +138,7 @@ def netbsd_package(prefix, work, files, version, description, paths):
     build_info.write_text(f"OPSYS=NetBSD\nOS_VERSION={platform.release()}\nMACHINE_ARCH={architecture}\n"
                           f"PKGTOOLS_VERSION={tools_version}\n"
                           "PKGPATH=security/lurker\nCATEGORIES=security\nLICENSE=gnu-gpl-v3\n")
+    build_info.chmod(0o644)  # pkg_create preserves this mode for +BUILD_INFO.
     plist = work / "plist"
     plist.write_text("@owner root\n@group wheel\n" + "\n".join(files) + "\n")
     args = ["/usr/sbin/pkg_create", "-c", "-Encrypted storage manager", "-d", "-" + description,

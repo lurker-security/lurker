@@ -1,6 +1,7 @@
 import hashlib
 import importlib.util
 import io
+import os
 from pathlib import Path
 import sys
 import tarfile
@@ -17,6 +18,17 @@ SPEC.loader.exec_module(BSD)
 
 
 class NativeDependencyTests(unittest.TestCase):
+    def test_netbsd_build_info_is_public_under_a_private_umask(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(BSD, "command", return_value="fixture"):
+            work = Path(folder)
+            old = os.umask(0o077)
+            try:
+                BSD.netbsd_package(work, work, ["bin/lurker"], "1.0.0", "Lurker", [])
+                self.assertEqual((work / "build-info").stat().st_mode & 0o777, 0o644)
+                self.assertEqual((work / "plist").stat().st_mode & 0o777, 0o600)
+            finally:
+                os.umask(old)
+
     def test_freebsd_declares_dynamically_loaded_fuse3_and_rejects_changed_provider(self):
         path = "/usr/local/lib/libfuse3.so.3.18.3"
         host = {"api": "fuse3", "path": path, "sha256": "a" * 64}
