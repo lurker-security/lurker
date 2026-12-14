@@ -140,7 +140,7 @@ def native_capabilities(host, identity, owner, environment, journal, required):
         measure(["setting.dragonfly.device-mapper"], mapper)
         measure(["setting.dragonfly.stock-fuse"], fuse)
     elif identity.system == "OpenBSD":
-        from lurker_lab.environment import openbsd
+        from lurker_lab.common import openbsd_configuration as openbsd
 
         def memory_maps():
             observed = openbsd.snapshot(identity, owner)

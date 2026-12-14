@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.environment.openbsd_configuration import memory_configuration
+from lurker_lab.common.openbsd_configuration import memory_configuration
 
 
 class OpenbsdConfigurationControls(unittest.TestCase):

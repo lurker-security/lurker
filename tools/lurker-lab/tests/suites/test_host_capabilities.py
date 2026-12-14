@@ -102,7 +102,7 @@ class HostCapabilityTests(unittest.TestCase):
             self.assertEqual(check.call_args.args[1], "/bin/python")
 
     def test_openbsd_only_inspects_under_the_active_lock(self):
-        with patch("lurker_lab.environment.openbsd.snapshot", return_value={"allowkmem": "0", "at_boot": "1"}) as check:
+        with patch("lurker_lab.common.openbsd_configuration.snapshot", return_value={"allowkmem": "0", "at_boot": "1"}) as check:
             result = self.observe("OpenBSD", ["setting.openbsd.memory-maps"])
             self.assertEqual(check.call_args.args[1:], ({"token": "test"},))
             self.assertEqual(result[0]["status"], "blocked")
