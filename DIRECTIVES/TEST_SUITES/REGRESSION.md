@@ -81,7 +81,7 @@ On DragonFly BSD, select `--suite regression` or `--suite dragonfly-platform`. R
 On FreeBSD, select `--suite regression` for gocryptfs, CryFS, and Cryptomator. On NetBSD, select it for CryFS. Use a separate plain UFS2 image for each case. Match the original mounted session to the worker and monitor. Verify the exit signal before the ordinary CLI close. Check the failed session archive and the cached mount table before access to the mountpoint. After a confirmed release, reopen the vault, verify and append the fixed bytes, and verify all five final hashes after another reopen. If the product retains an active session, keep the fixture and report the failure. These four cases still need native installed results.
 
 On OpenBSD, select `--suite regression`. The case opens installed CryFS on a private FFSv2 image and writes the fixed files as the login user. The administrator observer uses the original fixture transaction, mounted filesystem and root-owned CryFS journal to identify the worker and its monitor. It checks their native start times, root credentials and parent relationship before the fault. It runs the same cached-mount and failed-session checks as the other BSD cases. Reopen the original vault, append the fixed data and verify all five final hashes. The case requires an installed native package.
-On the shared Mac, select `--suite macos-preferences`. The suite records one policy block for each of gocryptfs, CryFS, and Cryptomator before it creates a fixture or starts a backend.
+On the physical Mac, use a separate private APFS image for each of gocryptfs, CryFS and Cryptomator. Stop only the verified worker for the test mount. If the suite cannot prove ownership, block that case before sending a signal. Follow the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac).
 
 ## R04 configured close
 
@@ -107,9 +107,7 @@ The receipt requires one completed test with the expected name and a successful 
 
 Select `--suite regression` on Linux and BSD or `--suite macos-preferences` on the shared Mac. Create a private CryFS vault on the default directory backing. Send its password through one private terminal. Use a generated password with spaces at both ends and Unicode text. Verify that the same password opens the original vault and that normal close releases the mount.
 
-On Linux and BSD, remove the spaces from the valid password and try to open the closed vault. Repeat with empty input. Cancel the first prompt for a new vault. Require exit code 1 for each refusal. Verify that no plaintext mount or cancelled vault exists and that the original directory identity is the same. Withhold the output from all password prompts.
-
-On the shared Mac, run the successful create, open, and close. Publish a policy block for the three refusals.
+On all hosts, remove the spaces from the valid password and try to open the closed vault. Repeat with empty input. Cancel the first prompt for a new vault. Require exit code 1 for each refusal. Verify that no plaintext mount or cancelled vault exists and that the original directory identity is the same. Withhold the output from all password prompts.
 
 ## R08 binary keyfiles
 
@@ -117,7 +115,7 @@ Select `--suite regression` to run the file-backed cases. On Linux, use LUKS, LU
 
 Create the vault with the original file. Open it with the identical copy and verify the normal mounted payload. After the first close, try the changed keyfile. Require the native authentication refusal. Verify that the encrypted image is the same. Verify that the host released the mount and its native storage devices. Open the vault again with the identical copy. Verify the payload and the original keyfiles before cleanup.
 
-On the shared Mac, select `--suite macos-preferences` for the file-backed VeraCrypt case with exFAT. Run the two successful opens with the identical copy. Verify the native volume and payload, and release the mount after each open. Publish a policy block for the changed keyfile test.
+On the shared Mac, select `--suite macos-preferences` for the file-backed VeraCrypt case with exFAT. Apply the same changed-keyfile refusal and recovery checks. Verify the native volume and payload, and release the mount after each successful open.
 
 ## Separate campaigns
 
