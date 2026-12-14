@@ -42,7 +42,7 @@ prerequisites alone do not lower a cell. Follow `CODEBASE.md`.
 
 ## Single-file CLI encryption
 
-Age, GnuPG OpenPGP, and OpenSSL CMS are approved for one-file encryption and decryption in the CLI. Age uses the bundled Rust library and its standard payload and passphrase profiles. New recipient encryption requires hybrid post-quantum native or tagged age keys. GnuPG uses installed tooling and the user's existing keyring. Recipient encryption requires `--require-pqc-encryption`. Passphrase encryption uses AES-256 and iterated, salted SHA-512 S2K with a count of 65011712. OpenSSL CMS uses installed OpenSSL and creates AES-256-GCM recipient envelopes. Certificate encryption accepts ML-KEM-768 and ML-KEM-1024 recipient keys. The file commands run without elevation. The [file encryption plan](../PLAN/FILE_ENCRYPTION.md) records the supported credentials and native validation scope.
+Age, GnuPG OpenPGP, and OpenSSL CMS are approved for one-file encryption and decryption in the CLI. Age uses the bundled Rust library and its standard payload and passphrase profiles. New recipient encryption requires hybrid post-quantum native or tagged age keys. GnuPG uses installed tooling and the user's existing keyring. Recipient encryption requires `--require-pqc-encryption`. Passphrase encryption uses AES-256 and iterated, salted SHA-512 S2K with a count of 65011712. OpenSSL CMS uses installed OpenSSL and creates AES-256-GCM recipient envelopes. Certificate encryption accepts ML-KEM-768 and ML-KEM-1024 recipient keys. The file commands run without elevation. The [file encryption specification](../PLAN/FILE_ENCRYPTION.md) records the supported credentials and native validation scope.
 
 ## Planned integration batches
 
@@ -50,7 +50,7 @@ The [OS/encryption effort assessment](../../docs/os-encryption-effort.md) record
 numerical feasibility scores, reusable engines, missing native adapters and
 code/testing burdens. It is research, not a change to qualification or profiles.
 
-- **Batch 1** — DragonFly BSD VeraCrypt via native `tcplay`/device mapper and macOS APFS encrypted data volumes via `diskutil` now have native lifecycle coverage. securefs on Linux, macOS and FreeBSD remains planned.
+- **Batch 1** — securefs on Linux, macOS and FreeBSD.
 - **Batch 2** — VeraCrypt on NetBSD.
 - **Batch 3**
   - LUKS1 and LUKS2 on macOS, FreeBSD, OpenBSD, and NetBSD, plus LUKS2 on DragonFly BSD. Start with file-backed AES profiles. Qualify Btrfs access separately for existing Linux Lurker vaults.
@@ -59,7 +59,7 @@ code/testing burdens. It is research, not a change to qualification or profiles.
     integration. Its QEMU/local-FUSE and CGD proposals are untested candidates,
     not completed support or changes to the Linux LUKS2 default.
   - gocryptfs and securefs on OpenBSD and NetBSD.
-  - Cryptomator on OpenBSD and NetBSD remains planned. Stable CryFS 1.x on FreeBSD, OpenBSD and NetBSD, and Cryptomator on FreeBSD now have packaged native lifecycle coverage; see `DIRECTIVES/TEST_SUITES/FILESYSTEMS.md` for current scope and limitations.
+  - Cryptomator on OpenBSD and NetBSD.
 
 ### Windows roadmap
 
@@ -74,7 +74,7 @@ Windows packaging and native qualification are planned. Use `cppcryptfs` for the
 ## Create Profile Scope
 
 - Applies to create flows only.
-- `--filesystem` selects the inner filesystem of a file container or a privileged Linux device where supported by the native adapter and installed filesystem tools. Native macOS APFS data partitions may explicitly select APFS. It does not select a different encryption engine or alter cipher/KDF profiles. Omitting it preserves existing native defaults. Directory engines do not accept this option; native APFS encryption accepts APFS only.
+- `--filesystem` selects the inner filesystem of a file container or a supported device where supported by the native adapter and installed filesystem tools. Native macOS APFS data partitions may explicitly select APFS. It does not select a different encryption engine or alter cipher/KDF profiles. Omitting it preserves existing native defaults. Directory engines do not accept this option; native APFS encryption accepts APFS only.
 - Linux UFS1 uses `makefs-freebsd` and the native `44bsd` driver. Writable creation requires a matching module built with upstream `CONFIG_UFS_FS_WRITE`; stock distribution modules commonly omit it. LUKS2 creation selects 512-byte logical sectors for UFS1 because the driver's initial probe requires them. This hardcoded filesystem geometry overrides Twofish's usual 4096-byte sectors and leaves every cipher, key size and KDF cost unchanged. Other filesystems retain their existing sector policy; unlocking existing volumes preserves their geometry.
 - Supported `--cipher` values: `aes`, `serpent`, `twofish` for LUKS/VeraCrypt. Apple images accept only `aes`.
 - No cascades.
@@ -157,9 +157,7 @@ the native driver's probe. The defaults below apply to other filesystems.
   publication code; the published vault is private to that account. Upstream
   integrity state persists per caller under `/var/db/lurker-cryfs/`. Block-publication
   durability and the 180-second startup allowance remain enabled. No custom locked
-  allocator/bootstrap is included. Native helper create/persistence passes are
-  recorded in the host-finish ledger; final filesystem/package qualification is
-  separate.
+  allocator/bootstrap is included. Verify the packaged lifecycle separately.
 - NetBSD CryFS uses host-provided base ReFUSE API 29/puffs as the login user.
   An administrator must enable native user mounts and grant scoped device
   access; Lurker checks these prerequisites before changing vault data and never
@@ -230,8 +228,7 @@ the native driver's probe. The defaults below apply to other filesystems.
     Cipher/hash/PIM/keyfile profiles are unchanged. New roots are caller-owned
     0700; ordinary open preserves existing metadata. Apple/mapped/physical and
     read-only providers are not admitted by this route. See
-    `native/macos/guardian-service.md` and the exact host-finish report for scope
-    and package qualification.
+    [the guardian contract](../../native/macos/guardian-service.md).
   - `--random-source=/dev/urandom`
   - `--pim=0`
   - `-k ""` for password authentication, or `-k <keyfile>` with an empty password for keyfile-only authentication
@@ -254,7 +251,7 @@ the native driver's probe. The defaults below apply to other filesystems.
 ### DragonFly VeraCrypt file containers
 
 - Select `veracrypt` explicitly for create. LUKS1 remains the native default. Auto open keeps a recognized LUKS signature on the LUKS path and authenticates other regular files through the private wrapper.
-- Create normal, fully initialized volumes with AES, Serpent, or Twofish in XTS mode. The wrapper uses `SHA512-VC` (PBKDF2-HMAC-SHA-512, 500,000 iterations, PIM 0) and 512-byte sectors. Candidate creation defaults to native HAMMER2 with the `DATA` label. Select FAT32 for exchange. Both profiles require at least 260 MiB. FAT32 uses clusters of at least 4 KiB and a 4 KiB-aligned data region. Imports must match the header profile and a recognized filesystem profile.
+- Create normal, fully initialized volumes with AES, Serpent, or Twofish in XTS mode. The wrapper uses `SHA512-VC` (PBKDF2-HMAC-SHA-512, 500,000 iterations, PIM 0) and 512-byte sectors. Candidate creation defaults to native HAMMER2 with the `DATA` label. The adapter also accepts UFS1, ext4, NTFS and exFAT with the required tools. Select FAT32 for exchange. The HAMMER2 and FAT32 profiles require at least 260 MiB. FAT32 uses clusters of at least 4 KiB and a 4 KiB-aligned data region. Imports must match the header profile and a recognized filesystem profile.
 - Creation sizes each FAT explicitly to cover the data clusters and the two reserved entries. Imports must also have enough FAT entries for their declared data region.
 - The core writes and syncs random data through the private staging file descriptor before vnode attachment. The private wrapper creates the VeraCrypt header on the attached, fully initialized file.
 - Accept a nonempty password of up to 64 UTF-8 bytes or one nonempty binary keyfile. VeraCrypt uses up to the first 1 MiB of keyfile contents. Both credentials enter the wrapper through its inherited input pipe.
@@ -309,13 +306,13 @@ If cipher choices change, also update:
 ## Apple Encrypted Disk Image (macOS)
 
 - Create defaults to `apple` on macOS; Linux defaults to `luks`.
-- Native default: `hdiutil create -type UDIF -fs APFS -volname Lurker -encryption AES-256 -stdinpass`; explicit exFAT uses the same fixed crypto profile.
-- Explicit ext4, NTFS and ZFS use the profile from `workflow.rs`: `hdiutil create -srcdevice <identified-zero-only-virtual-disk> -format UDRW -encryption AES-256 -stdinpass`, then authenticate the encrypted image and format its identified virtual device with native host tools. No existing plaintext or credentials enter the blank source. Filesystem drivers/tools are installed separately; native attachment, process/mount and ZFS GUID identities govern recovery and normal close. See `native/macos/apple-filesystems.md`.
+- Native default: `hdiutil create -type UDIF -fs APFS -volname Lurker -encryption AES-256 -stdinpass`; explicit exFAT or FAT32 uses the same fixed crypto profile.
+- Explicit ext4, NTFS and ZFS use the profile from `workflow.rs`: `hdiutil create -srcdevice <identified-zero-only-virtual-disk> -format UDRW -encryption AES-256 -stdinpass`, then authenticate the encrypted image and format its identified virtual device with native host tools. No existing plaintext or credentials enter the blank source. Filesystem drivers/tools are installed separately; native attachment, process/mount and ZFS GUID identities govern recovery and normal close. See [Apple filesystems](../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
 - Size is specified in MiB. File containers only, minimum 32 MiB for native defaults and 384 MiB for ext4/NTFS/ZFS. Password only; keyfiles are rejected.
 - Encryption protects the virtual disk image; the selected inner filesystem is not separately encrypted. APFS remains the default.
 - AES-256 is fixed. Reject Serpent/Twofish instead of silently ignoring the selected cipher.
 - Mount uses `hdiutil attach -stdinpass`; any access restriction follows the actual storage/driver capability rather than a user-selectable mode. Unmount detaches the virtual disk without force.
-- macOS VeraCrypt retains the existing cipher names, SHA-512, PIM 0, password-or-keyfile authentication and full initialization. Its default inner filesystem is exFAT; explicit ext4/NTFS/UFS2/ZFS use qualified host-native routes. Explicit XFS/Btrfs regular-file containers use the separately installed native guardian prerequisites described above; that route refuses Apple/mapped/physical and read-only providers and never selects the legacy VM transport.
+- macOS VeraCrypt retains the existing cipher names, SHA-512, PIM 0, password-or-keyfile authentication and full initialization. Its default inner filesystem is exFAT; explicit APFS/FAT32/ext4/NTFS/UFS2/ZFS use qualified host-native routes. Explicit XFS/Btrfs regular-file containers use the separately installed native guardian prerequisites described above; that route refuses Apple/mapped/physical and read-only providers and never selects the legacy VM transport.
 
 ## Native APFS encrypted data volumes (macOS)
 

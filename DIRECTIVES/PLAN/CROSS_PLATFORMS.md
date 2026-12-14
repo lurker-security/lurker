@@ -4,7 +4,7 @@
 
 ## 1. Required outcome
 
-Build Lurker so users do **not** need a separate VeraCrypt installation on Linux or macOS. Bundle the necessary VeraCrypt-derived backend, supporting libraries and notices with Lurker. Aim for the same arrangement on the selected BSD platforms, FreeBSD and OpenBSD, where native builds and filesystem integration prove feasible.
+Bundle the private VeraCrypt backend, supporting libraries and notices for Linux, macOS, FreeBSD, OpenBSD and DragonFly BSD. Use the native implementation specified for each target.
 
 **macOS FUSE is an accepted external dependency.** Use **macFUSE/kext** for VeraCrypt and local **FUSE-T/FSKit** for gocryptfs, CryFS and Cryptomator. Use the qualified 1.2.9 helper for gocryptfs. Users install the required runtime separately; bundling encryption engines does not remove that requirement. Do not make a new FUSE implementation, automatic FUSE installation or an in-house FSKit bridge a prerequisite for delivering this plan.
 
@@ -16,31 +16,13 @@ The broader distribution policy is:
 - Support transparent, writable encrypted storage during a user session. Applications should use the mounted filesystem directly, without extracting and repacking archives.
 - Close storage cleanly during normal session/shutdown handling. Do not promise that sudden power loss flushes pending writes, that shutdown hooks always run, or that mounted encryption protects plaintext from the logged-in account.
 
-This changes the future dependency policy, not the approved cipher profiles. Before code changes adopt bundled discovery, update the current system-binary rules in `AGENTS.md` and `DIRECTIVES/LLM/CODEBASE.md` to describe the new architecture accurately. Preserve current runtime behavior until each replacement passes its acceptance gates.
-
 ## 2. Approved backend and physical-device scope
 
-This planning snapshot records the starting integration state: ✅ existing workflow; 🟦 selected for implementation; — outside approved scope. Current packaged CLI qualification is recorded in `DIRECTIVES/LLM/ENCRYPTION.md`, not this historical table.
-
-| Backend / format | macOS | Linux | FreeBSD | DragonFly BSD | NetBSD | OpenBSD |
-| --- | --- | --- | --- | --- | --- | --- |
-| Apple encrypted disk images | ✅ | — | — | — | — | — |
-| LUKS2 | — | ✅ | — | — | — | — |
-| VeraCrypt | ✅ | ✅ | 🟦 | — | — | 🟦 |
-| CryFS stable 1.x | 🟦 | 🟦 | — | — | — | — |
-| gocryptfs | 🟦 | 🟦 | 🟦 | — | — | — |
-| GELI | — | — | 🟦 | — | — | — |
-| CGD | — | — | — | — | 🟦 | — |
-| softraid CRYPTO / RAID1C | — | — | — | — | — | 🟦 |
-| PEFS | — | — | 🟦 | — | — | — |
-| Cryptomator | 🟦 | 🟦 | — | — | — | — |
-| LUKS1 | — | 🟦 | — | 🟦 | — | — |
-
-See the [current scope and planned integration batches](../LLM/ENCRYPTION.md#planned-integration-batches) for approved additions to this snapshot. The DragonFly VeraCrypt file-container route is covered by the dedicated plan above. The [single-file CLI plan](FILE_ENCRYPTION.md) covers age, GnuPG and OpenSSL CMS. EncFS, fscrypt, OpenZFS, plain dm-crypt, Loop-AES, TCG Opal, commercial-only backends, encrypted archives, backup tools and rclone crypt remain excluded. LUKS may use dm-crypt internally.
-
-Physical-device encryption setup is in scope wherever feasible on Linux, macOS, FreeBSD, DragonFly BSD, NetBSD and OpenBSD. The current product implements device creation on Linux. Qualify native device setup separately for each applicable backend and OS before exposing it.
-
-On macOS, the scope includes native APFS data-volume setup via `diskutil`. The earlier FileVault name referred to this integration; separate startup-volume FileVault management is not planned. The existing `hdiutil` encrypted-image workflow remains a separate backend. See the current scope in `DIRECTIVES/LLM/ENCRYPTION.md`.
+Use the [backend matrix](../LLM/ENCRYPTION.md#approved-backend-scope) and
+[device rules](../LLM/ENCRYPTION.md#physical-device-setup-scope).
+Qualify each backend and source type on its native OS before advertising support.
+The [file commands](FILE_ENCRYPTION.md) cover age, GnuPG and OpenSSL CMS.
+LUKS may use dm-crypt internally. This does not add a plain dm-crypt workflow.
 
 ## Backend implementation choices
 
@@ -142,7 +124,5 @@ Retain existing same-directory staged file creation, private permissions and ato
 - External macOS FUSE is intentional. Do not redistribute or automatically download a FUSE runtime under assumptions that its user-install license also permits commercial embedding. Verify ABI and redistribution boundaries for linked components.
 - CryFS crash/full-storage limitations, gocryptfs macOS/FreeBSD maturity, PEFS kernel coupling and DragonFly's native crypto implementation are explicit qualification work, not solved by successful compilation.
 - Preserve normal-volume interoperability and credential policy. Never present encryption as a guarantee of authenticated data integrity, safe concurrent access, power-loss recovery or protection from malware using an unlocked account.
-
-
 
 See [native setup and packaging](../ENVIRONMENT_SETUP/README.md) and [test qualification](../TEST_SUITES/README.md).
