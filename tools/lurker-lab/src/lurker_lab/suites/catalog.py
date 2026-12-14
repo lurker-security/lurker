@@ -54,7 +54,7 @@ def key_for(host, identifier, *, backend=None):
         values.update(backend=backend, source='file', credential='passphrase', frontend='cli')
     if identifier == 'E11':
         values.update(backend=backend, source='file', privilege='mixed', credential='passphrase', frontend='cli', variant='missing-dependency')
-    if host == "macos" and identifier in {"E06", "E07", "E08", "E09"}:
+    if host == "macos" and identifier == "E09":
         values["variant"] = "happy-only"
     if host == 'macos' and identifier in {'E10', 'E11'}:
         values['variant'] = 'negative-policy-blocked'

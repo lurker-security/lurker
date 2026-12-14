@@ -8,6 +8,7 @@ import secrets
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, reject_constant, sha256_file, unique_object
 from .age_passphrase import file_observation, terminal_check
+from .file_catalog import require_file_recipe
 from .cms_metadata import envelope_profile
 from .cms_reference import private_bytes
 from .cms_selection import select_provider, verified_selection
@@ -59,9 +60,7 @@ def profile_matches(profile, parameters, mode, expected_bytes):
 
 
 def cms_shared(case, inputs, identity, state, fixture):
-    happy_only = case.recipe['parameters'].get('happy_only') is True
-    if identity.system == 'Darwin' and not happy_only:
-        raise ValueError('the physical Mac requires a frozen happy-only CMS recipe')
+    require_file_recipe(case.recipe, identity, 'E06')
     selected = select_provider(inputs)
     if os.geteuid() == 0 or selected is None:
         case.block('setup', {'capability': 'file.cms-shared', 'native_reference_available': False})
@@ -90,11 +89,9 @@ def cms_shared(case, inputs, identity, state, fixture):
         atomic_bytes(password_file, password + b'\n')
         atomic_bytes(raw_key, key)
         atomic_bytes(hex_key, key.hex().upper().encode('ascii') + b'\r\n')
-        credential_paths = [password_file, raw_key, hex_key]
         invalid_key = payload / 'invalid.key'
-        if not happy_only:
-            atomic_bytes(invalid_key, key[:31])
-            credential_paths.append(invalid_key)
+        atomic_bytes(invalid_key, key[:31])
+        credential_paths = [password_file, raw_key, hex_key, invalid_key]
         credentials = [file_observation(path) for path in credential_paths]
         case.add_evidence('credential-permissions', [{name: value for name, value in item.items() if name != 'sha256'} for item in credentials])
         case.check('credentials-private', all(item['private'] for item in credentials))
@@ -131,17 +128,16 @@ def cms_shared(case, inputs, identity, state, fixture):
             case.check(run + '-reference-exit', result['exit'])
             case.check(run + '-reference-proof', proof)
             restored_file(case, run + '-reference-file', destination, expected, data, run + '-reference-byte-match', run + '-reference-private')
-        if not happy_only:
-            destination = payload / 'invalid-key.cms'
-            result = case.private_operation('invalid-key', [binary, 'encrypt', '--type', 'openssl', '--key-file', str(invalid_key), str(source), str(destination)],
-                                            case.work, environment, inputs)
-            terminal_check(case, 'invalid-key-terminal-protocol', result)
-            case.check('invalid-key-exit', result['exit'])
-            case.check('invalid-key-diagnostic', result['diagnostics'].get('key-length') is True)
-            case.check('invalid-key-output-absent', not os.path.lexists(destination))
-            count = sum(len(list(path.glob('.lurker-file-*'))) for path in (payload, Path(environment['HOME']), Path(environment['TMPDIR'])))
-            case.add_evidence('private-staging', {'count': count})
-            case.check('private-staging-absent', count == 0)
+        destination = payload / 'invalid-key.cms'
+        result = case.private_operation('invalid-key', [binary, 'encrypt', '--type', 'openssl', '--key-file', str(invalid_key), str(source), str(destination)],
+                                        case.work, environment, inputs)
+        terminal_check(case, 'invalid-key-terminal-protocol', result)
+        case.check('invalid-key-exit', result['exit'])
+        case.check('invalid-key-diagnostic', result['diagnostics'].get('key-length') is True)
+        case.check('invalid-key-output-absent', not os.path.lexists(destination))
+        count = sum(len(list(path.glob('.lurker-file-*'))) for path in (payload, Path(environment['HOME']), Path(environment['TMPDIR'])))
+        case.add_evidence('private-staging', {'count': count})
+        case.check('private-staging-absent', count == 0)
         proof = selection.observation()
         case.add_evidence('cms-invocations', proof)
         case.check('cms-invocations-bound', proof['valid'] and proof['all_match'] and proof['queries'] == case.recipe['parameters']['openssl_queries'])

@@ -52,5 +52,5 @@ class NativeCMSMixedControls(unittest.TestCase):
     def test_native_mixed_envelope_eight_restorations_and_wrong_passphrase_refusal(self):
         self.verify('debian')
 
-    def test_native_happy_only_mac_policy_on_this_vm(self):
+    def test_mac_recipe_with_native_crypto(self):
         self.verify('macos')

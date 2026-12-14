@@ -11,7 +11,7 @@ from lurker_lab.suites.file_catalog import CMS_CERTIFICATE_LABELS, CMS_KEY_LENGT
 
 
 class FileCatalogTests(unittest.TestCase):
-    def test_mixed_cms_requires_eight_restorations_and_only_vm_wrong_passphrase_attempts(self):
+    def test_mixed_cms_requires_eight_restorations_and_wrong_passphrase_refusal(self):
         for host in HOST_IDS:
             recipe = cms_mixed_recipe(host)
             parts = case_key(recipe['key'])
@@ -22,16 +22,11 @@ class FileCatalogTests(unittest.TestCase):
                 for suffix in ('restored-byte-match', 'reference-proof', 'reference-byte-match'):
                     self.assertIn(name + '-' + suffix, identifiers)
             self.assertEqual(recipe['parameters']['password_profile']['iterations'], 1400000)
-            self.assertEqual(recipe['parameters']['openssl_queries']['certificate-decrypt'], 2)
-            if host == 'macos':
-                self.assertEqual(parts[-1], 'happy-only')
-                self.assertNotIn('wrong-decrypt-exit', identifiers)
-                self.assertEqual(recipe['parameters']['private_diagnostics'], {})
-                self.assertEqual(recipe['parameters']['openssl_queries']['version'], 5)
-            else:
-                self.assertIn('private-staging-absent', identifiers)
-                self.assertEqual(recipe['parameters']['private_diagnostics']['wrong-decrypt'], CMS_WRONG_PASSPHRASE)
-                self.assertEqual(recipe['parameters']['openssl_queries']['version'], 6)
+            self.assertEqual(parts[-1], 'default')
+            self.assertIn('wrong-decrypt-exit', identifiers)
+            self.assertIn('private-staging-absent', identifiers)
+            self.assertEqual(recipe['parameters']['private_diagnostics']['wrong-decrypt'], CMS_WRONG_PASSPHRASE)
+            self.assertEqual(recipe['parameters']['openssl_queries'], {'version': 6, 'modules-directory': 4, 'certificate-decrypt': 2, 'other': 0})
             for item in recipe['assertions']:
                 validate_expected(item['comparison'], item['expected'])
         with self.assertRaisesRegex(ValueError, 'unknown native'):
@@ -42,7 +37,7 @@ class FileCatalogTests(unittest.TestCase):
             recipe = cms_recipient_recipe(host)
             parts = case_key(recipe['key'])
             self.assertEqual((parts[2], parts[5:9]), ('openssl', ['file', 'login-user', 'cli', 'certificates']))
-            self.assertEqual(parts[-1], 'happy-only' if host == 'macos' else 'default')
+            self.assertEqual(parts[-1], 'default')
             identifiers = [item['id'] for item in recipe['assertions']]
             self.assertEqual(len(identifiers), len(set(identifiers)))
             for label in CMS_CERTIFICATE_LABELS:
@@ -78,13 +73,11 @@ class FileCatalogTests(unittest.TestCase):
                 for credential in ('raw', 'hex'):
                     self.assertIn(run + '-' + credential + '-restored-byte-match', identifiers)
             self.assertEqual(recipe['parameters']['password_profile']['iterations'], 1400000)
-            if host == 'macos':
-                self.assertEqual(parts[-1], 'happy-only')
-                self.assertNotIn('invalid-key-exit', identifiers)
-                self.assertEqual(recipe['parameters']['private_diagnostics'], {})
-            else:
-                self.assertIn('invalid-key-output-absent', identifiers)
-                self.assertEqual(recipe['parameters']['private_diagnostics'], {'invalid-key': {'key-length': CMS_KEY_LENGTH_DIAGNOSTIC}})
+            self.assertEqual(parts[-1], 'default')
+            self.assertIn('invalid-key-exit', identifiers)
+            self.assertIn('invalid-key-output-absent', identifiers)
+            self.assertEqual(recipe['parameters']['private_diagnostics'], {'invalid-key': {'key-length': CMS_KEY_LENGTH_DIAGNOSTIC}})
+            self.assertEqual(recipe['parameters']['openssl_queries'], {'version': 9, 'modules-directory': 9, 'certificate-decrypt': 0, 'other': 0})
             for item in recipe['assertions']:
                 validate_expected(item['comparison'], item['expected'])
         with self.assertRaisesRegex(ValueError, 'unknown native'):

@@ -1,7 +1,6 @@
 """E08 protocol and predefined failure controls with inert crypto boundaries."""
 
 from dataclasses import replace
-import platform
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -111,7 +110,7 @@ class CMSMixedCaseTests(unittest.TestCase):
             recipe.update(cms_mixed_recipe(host))
             recipe['parameters']['input'] = self.control.expected
         self.case = self.fixture.case('E01', configure, host=host)
-        identity = SimpleNamespace(system='Darwin' if host == 'macos' else platform.system())
+        identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
         with patch('lurker_lab.suites.cms_mixed.installed_candidate', side_effect=self.control.installed), \
              patch('lurker_lab.suites.cms_mixed.secrets.token_urlsafe', side_effect=[PASSWORD, WRONG]) as tokens, \
              patch('lurker_lab.suites.cms_mixed.secrets.token_bytes', return_value=KEY):
@@ -131,11 +130,17 @@ class CMSMixedCaseTests(unittest.TestCase):
         result = self.execute()
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
 
-    def test_mac_policy_does_not_generate_or_use_the_wrong_credential(self):
+    def test_mac_rejects_a_distinct_wrong_credential(self):
         result = self.execute('macos')
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
-        self.assertEqual(self.token_calls, 1)
-        self.assertFalse((self.case.work / 'wrong-decrypt').exists())
+        self.assertEqual(self.token_calls, 2)
+        self.assertTrue((self.case.work / 'wrong-decrypt').is_dir())
+        self.assertIn('wrong-passphrase-diagnostic', [step['id'] for step in result['steps']])
+
+    def test_mac_cannot_pass_if_the_wrong_passphrase_succeeds(self):
+        self.binary.write_text(self.binary.read_text().replace('# ACCEPT_WRONG', 'raise SystemExit(0)'))
+        result = self.execute('macos')
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'wrong-decrypt-exit'))
 
     def test_missing_provider_blocks_before_credentials(self):
         self.inputs = replace(self.inputs, native_providers={})

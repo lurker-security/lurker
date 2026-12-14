@@ -8,6 +8,7 @@ import secrets
 
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
+from .file_catalog import require_file_recipe
 from .cms_certificates import certificate_fixtures
 from .cms_metadata import envelope_profile
 from .cms_recipients import recipient_profile_matches
@@ -32,9 +33,7 @@ def mixed_profile_matches(profile, parameters, expected_bytes):
 
 
 def cms_mixed(case, inputs, identity, state, fixture):
-    happy_only = case.recipe['parameters'].get('happy_only') is True
-    if identity.system == 'Darwin' and not happy_only:
-        raise ValueError('the physical Mac requires a frozen happy-only CMS recipe')
+    require_file_recipe(case.recipe, identity, 'E08')
     selected = select_provider(inputs)
     if os.geteuid() == 0 or selected is None:
         case.block('setup', {'capability': 'file.cms-shared', 'native_reference_available': False})
@@ -105,20 +104,19 @@ def cms_mixed(case, inputs, identity, state, fixture):
             case.check(name + '-reference-exit', result['exit'])
             case.check(name + '-reference-proof', proof)
             restored_file(case, name + '-reference-file', destination, expected, data, name + '-reference-byte-match', name + '-reference-private')
-        if not happy_only:
-            wrong = secrets.token_urlsafe(32).encode('ascii')
-            if wrong == password:
-                raise ValueError('private case credentials unexpectedly match')
-            destination = payload / 'wrong.pdf'
-            result = case.private_terminal_operation('wrong-decrypt', [binary, 'decrypt', '--type', 'openssl', '--passphrase', str(cipher), str(destination)],
-                                                     case.work, environment, inputs, ['Passphrase: '], [wrong])
-            terminal_check(case, 'wrong-decrypt-terminal-protocol', result)
-            case.check('wrong-decrypt-exit', result['exit'])
-            case.check('wrong-passphrase-diagnostic', any(result['diagnostics'].get(name) is True for name in ('unlock', 'authentication')))
-            case.check('wrong-output-absent', not os.path.lexists(destination))
-            count = sum(len(list(path.glob('.lurker-file-*'))) for path in (payload, Path(environment['HOME']), Path(environment['TMPDIR'])))
-            case.add_evidence('private-staging', {'count': count})
-            case.check('private-staging-absent', count == 0)
+        wrong = secrets.token_urlsafe(32).encode('ascii')
+        if wrong == password:
+            raise ValueError('private case credentials unexpectedly match')
+        destination = payload / 'wrong.pdf'
+        result = case.private_terminal_operation('wrong-decrypt', [binary, 'decrypt', '--type', 'openssl', '--passphrase', str(cipher), str(destination)],
+                                                 case.work, environment, inputs, ['Passphrase: '], [wrong])
+        terminal_check(case, 'wrong-decrypt-terminal-protocol', result)
+        case.check('wrong-decrypt-exit', result['exit'])
+        case.check('wrong-passphrase-diagnostic', any(result['diagnostics'].get(name) is True for name in ('unlock', 'authentication')))
+        case.check('wrong-output-absent', not os.path.lexists(destination))
+        count = sum(len(list(path.glob('.lurker-file-*'))) for path in (payload, Path(environment['HOME']), Path(environment['TMPDIR'])))
+        case.add_evidence('private-staging', {'count': count})
+        case.check('private-staging-absent', count == 0)
         proof = selection.observation()
         case.add_evidence('cms-invocations', proof)
         case.check('cms-invocations-bound', proof['valid'] and proof['all_match'] and proof['queries'] == case.recipe['parameters']['openssl_queries'])

@@ -141,7 +141,6 @@ def gpg_mixed_recipe(host):
 def cms_shared_recipe(host):
     if host not in HOST_IDS:
         raise ValueError('unknown native file case profile')
-    happy_only = host == 'macos'
     assertions = [assertion(name) for name in ('installed-artifact-match', 'pinned-input-match', 'cms-provider-match', 'credentials-private')]
     for run, credentials in (('passphrase', ('passphrase',)), ('raw-key', ('raw', 'hex')), ('hex-key', ('raw', 'hex'))):
         assertions += [assertion(run + '-encrypt-terminal-protocol'), assertion(run + '-encrypt-exit', 0),
@@ -152,23 +151,21 @@ def cms_shared_recipe(host):
                            assertion(prefix + '-restored-byte-match'), assertion(prefix + '-restored-private')]
         assertions += [assertion(run + '-reference-terminal-protocol'), assertion(run + '-reference-exit', 0),
                        assertion(run + '-reference-proof'), assertion(run + '-reference-byte-match'), assertion(run + '-reference-private')]
-    diagnostics = {}
-    if not happy_only:
-        assertions += [assertion('invalid-key-terminal-protocol'), assertion('invalid-key-exit', {'min': 1, 'max': 255}, 'integer-range'),
-                       assertion('invalid-key-diagnostic'), assertion('invalid-key-output-absent'), assertion('private-staging-absent')]
-        diagnostics['invalid-key'] = {'key-length': CMS_KEY_LENGTH_DIAGNOSTIC}
+    assertions += [assertion('invalid-key-terminal-protocol'), assertion('invalid-key-exit', {'min': 1, 'max': 255}, 'integer-range'),
+                   assertion('invalid-key-diagnostic'), assertion('invalid-key-output-absent'), assertion('private-staging-absent')]
+    diagnostics = {'invalid-key': {'key-length': CMS_KEY_LENGTH_DIAGNOSTIC}}
     assertions += [assertion(name) for name in ('cms-invocations-bound', 'source-unchanged', 'cleanup-complete')]
     return {'schema': 1, 'key': key_for(host, 'E06'), 'id': 'E06', 'host': host, 'suite': 'file',
             'operation': 'cms-shared', 'artifact_kind': 'installed', 'timeout_seconds': 600,
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
             'phase': 'exercise', 'cleanup': 'private-files-removed',
-            'parameters': {'input': copy.deepcopy(BITCOIN), 'happy_only': happy_only,
+            'parameters': {'input': copy.deepcopy(BITCOIN),
                            'content_profile': {'content_type': AUTH_ENVELOPE, 'encrypted_content_type': DATA,
                                                'cipher': AES256_GCM, 'nonce_bytes': 12, 'tag_bytes': 16},
                            'password_profile': {'kind': 'password', 'kdf': PBKDF2, 'iterations': 1400000,
                                                 'prf': HMAC_SHA1, 'wrap_algorithm': PWRI_KEK, 'wrap_cipher': AES256_CBC, 'wrap_iv_bytes': 16},
                            'key_profile': {'kind': 'key', 'wrap_algorithm': AES256_WRAP, 'wrapped_key_bytes': 40},
-                           'openssl_queries': {'version': 8 if happy_only else 9, 'modules-directory': 8 if happy_only else 9,
+                           'openssl_queries': {'version': 9, 'modules-directory': 9,
                                                'certificate-decrypt': 0, 'other': 0},
                            'private_diagnostics': diagnostics}, 'assertions': assertions}
 
@@ -197,7 +194,7 @@ def cms_recipient_recipe(host):
             'operation': 'cms-recipients', 'artifact_kind': 'installed', 'timeout_seconds': 600,
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
             'phase': 'exercise', 'cleanup': 'private-files-removed',
-            'parameters': {'input': copy.deepcopy(BITCOIN), 'happy_only': host == 'macos',
+            'parameters': {'input': copy.deepcopy(BITCOIN),
                            'content_profile': {'content_type': AUTH_ENVELOPE, 'encrypted_content_type': DATA,
                                                'cipher': AES256_GCM, 'nonce_bytes': 12, 'tag_bytes': 16},
                            'kem_profiles': kem_profiles,
@@ -208,12 +205,11 @@ def cms_recipient_recipe(host):
 def cms_mixed_recipe(host):
     if host not in HOST_IDS:
         raise ValueError('unknown native file case profile')
-    happy_only = host == 'macos'
     recipient = cms_recipient_recipe(host)
     parameters = copy.deepcopy(recipient['parameters'])
     shared = cms_shared_recipe(host)['parameters']
     parameters.update(password_profile=shared['password_profile'], key_profile=shared['key_profile'],
-                      openssl_queries={'version': 5 if happy_only else 6, 'modules-directory': 3 if happy_only else 4,
+                      openssl_queries={'version': 6, 'modules-directory': 4,
                                        'certificate-decrypt': 2, 'other': 0})
     assertions = copy.deepcopy(recipient['assertions'][:3 + 2 * len(CMS_CERTIFICATE_LABELS) + 2])
     assertions += [assertion('shared-credentials-private'), assertion('encrypt-terminal-protocol'), assertion('encrypt-exit', 0),
@@ -223,10 +219,9 @@ def cms_mixed_recipe(host):
                        assertion(name + '-restored-byte-match'), assertion(name + '-restored-private'),
                        assertion(name + '-reference-terminal-protocol'), assertion(name + '-reference-exit', 0),
                        assertion(name + '-reference-proof'), assertion(name + '-reference-byte-match'), assertion(name + '-reference-private')]
-    if not happy_only:
-        assertions += [assertion('wrong-decrypt-terminal-protocol'), assertion('wrong-decrypt-exit', {'min': 1, 'max': 255}, 'integer-range'),
-                       assertion('wrong-passphrase-diagnostic'), assertion('wrong-output-absent'), assertion('private-staging-absent')]
-        parameters['private_diagnostics']['wrong-decrypt'] = copy.deepcopy(CMS_WRONG_PASSPHRASE)
+    assertions += [assertion('wrong-decrypt-terminal-protocol'), assertion('wrong-decrypt-exit', {'min': 1, 'max': 255}, 'integer-range'),
+                   assertion('wrong-passphrase-diagnostic'), assertion('wrong-output-absent'), assertion('private-staging-absent')]
+    parameters['private_diagnostics']['wrong-decrypt'] = copy.deepcopy(CMS_WRONG_PASSPHRASE)
     assertions += [assertion(name) for name in ('cms-invocations-bound', 'reference-tools-bound', 'source-unchanged', 'cleanup-complete')]
     return {'schema': 1, 'key': key_for(host, 'E08'), 'id': 'E08', 'host': host, 'suite': 'file',
             'operation': 'cms-mixed', 'artifact_kind': 'installed', 'timeout_seconds': 600,
