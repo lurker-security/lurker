@@ -228,10 +228,15 @@ class FenceCampaignControls(MacWorkerFixture):
                 self.point.chmod(0o750)
             elif self.damage == 'original':
                 self.point.with_name('original-underlay').chmod(0o750)
+            self.record('fence-restore-request.json', {'nonce': '211'})
+            self.record('fence-restore-result.json', {'nonce': '211', 'restored': self.damage == 'refusal-ack'})
             path = self.case.work / 'replacement.log'
             path.write_bytes(self.refusal)
             return {'status': 'completed', 'exit': 1, 'log': path, 'published_log': 'logs/replacement.txt'}
         self.assertEqual(self.point.lstat().st_ino, self.life.underlay['inode'])
+        nonce = '211' if self.damage == 'reused' else '212'
+        self.record('fence-restore-request.json', {'nonce': nonce})
+        self.record('fence-restore-result.json', {'nonce': '210' if self.damage == 'mismatch' else nonce, 'restored': True})
         self.point.chmod(0o750 if self.damage != 'restored' else 0o700)
         return super().operation(label, argv, *args, **kwargs)
 
@@ -276,7 +281,8 @@ class FenceCampaignControls(MacWorkerFixture):
         self.assertNotIn(('replacement-close-cli', None), self.events)
 
     def test_unexpected_fault_or_changed_fence_never_authorizes_reopen(self):
-        for damage in ('plaintext', 'replacement', 'original', 'restored', 'guardian', 'signal', 'diagnostic'):
+        for damage in ('plaintext', 'replacement', 'original', 'restored', 'guardian', 'signal', 'diagnostic',
+                       'refusal-ack', 'reused', 'mismatch'):
             with self.subTest(damage=damage):
                 self.prepare_campaign()
                 self.damage = damage

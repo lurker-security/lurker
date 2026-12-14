@@ -95,10 +95,28 @@ class MacFenceCampaign(MacWorkerLoss):
                 or self.session() != binding or self.processes.token(binding['monitor']['pid']) != self.monitor_token):
             raise ValueError('C07 lost the original detached session or fence guardian')
 
+    def response(self, directory, restored):
+        request = private_session_record(directory / 'fence-restore-request.json', self.identity.uid)
+        response = private_session_record(directory / 'fence-restore-result.json', self.identity.uid)
+        nonce = request['nonce']
+        if (not isinstance(nonce, str) or not 1 <= len(nonce) <= 39 or not nonce.isascii() or not nonce.isdecimal()
+                or response['nonce'] != nonce or response['restored'] is not restored):
+            raise ValueError('C07 lacks the matching fence guardian response')
+        self.case.add_evidence('fence-restored' if restored else 'fence-refused',
+                               {'nonce': nonce, 'restored': restored})
+        return nonce
+
+    def archived(self, binding, output):
+        directory = self.root / ('failed-' + binding['name'])
+        return super().archived(binding, output) and self.response(directory, True) != self.refused_nonce
+
     def replacement(self, binding, point):
         case = self.case
         moved = point.with_name('original-underlay')
         self.detached_guardian(binding, 'before-replacement')
+        directory = self.root / binding['name']
+        if any(os.path.lexists(directory / f'fence-restore-{name}.json') for name in ('request', 'result')):
+            raise ValueError('C07 detected an earlier fence recovery request')
         case.check('plaintext-denied', denied(point, self.underlay))
         self.move_protected(point, moved)
         point.mkdir(mode=0o700)
@@ -115,6 +133,7 @@ class MacFenceCampaign(MacWorkerLoss):
         case.check('replacement-refused', refused, argv=argv, exit_value=result['exit'], log=result['published_log'],
                    failure_reason='timeout' if result['status'] == 'timeout' else 'assertion')
         self.detached_guardian(binding, 'after-replacement')
+        self.refused_nonce = self.response(directory, False)
         original = mount_root_metadata(moved.lstat())
         current = mount_root_metadata(point.lstat())
         case.add_evidence('fence-inodes', {'before': self.underlay, 'protected': original,
@@ -138,7 +157,10 @@ class MacFenceCampaign(MacWorkerLoss):
             binding = self.interrupt(writer)
             detached = wait_until(lambda: not self.probe.mount_present(self.mountpoint))
             case.check('crash-detached', detached and writer.poll() is None and self.plaintext_closed('crash-detach'))
-        terminal = private_session_record(self.root / binding['name'] / 'backend-result.json', self.identity.uid)
+        path = self.root / binding['name'] / 'backend-result.json'
+        if not wait_until(lambda: os.path.lexists(path)) or self.session() != binding:
+            raise ValueError('C07 requires the original JVM exit record')
+        terminal = private_session_record(path, self.identity.uid)
         if terminal['signal'] != signal.SIGKILL or terminal['code'] is not None or terminal['closed_ack'] is not False:
             raise ValueError('the installed JVM did not report the requested signal')
         self.replacement(binding, point)
