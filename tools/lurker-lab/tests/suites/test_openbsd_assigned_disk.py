@@ -1,10 +1,10 @@
 import subprocess
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
-from lurker_lab.suites.openbsd_assigned_disk import (administrator_openbsd_whole_disk_source, openbsd_whole_disklabel,
-                                                    scsi_capacity, scsi_serial)
+from lurker_lab.suites.openbsd_assigned_disk import (administrator_openbsd_whole_disk_source, inspect_openbsd_whole_disk,
+                                                    openbsd_whole_disklabel, scsi_capacity, scsi_serial)
 from lurker_lab.suites.openbsd_crypto_disk import administrator_openbsd_crypto_disk_source, physical_crypto_disk
 from lurker_lab.suites.openbsd_crypto_disk_case import openbsd_disk_preserved
 from lurker_lab.suites import openbsd_raid1c_disk
@@ -29,6 +29,21 @@ class OpenBSDAssignedDiskTests(unittest.TestCase):
                     label + '  c: 2097152 0 unused\n'):
             with self.assertRaises(ValueError):
                 openbsd_whole_disklabel(bad, 'sd2', 1024**3, 512)
+
+    def test_a_vnode_and_its_softraid_volume_cannot_supply_an_assigned_scsi_disk(self):
+        assignment = dict(kind='guest-disk', serial='assigned', transport='scsi', bytes=536870912)
+        query = Mock(side_effect=[
+            'vnd0:0123456789abcdef,sd1:fedcba9876543210\n',
+            'Volume Status Size Device\nsoftraid0 0 Online 536600576 sd1 CRYPTO\n'
+            '0 Online 536600576 0:0.0 noencl <vnd0a>\n',
+        ])
+        with self.assertRaisesRegex(ValueError, 'exact SCSI serial'):
+            inspect_openbsd_whole_disk(assignment | {'transport': 'vnd'}, query=query)
+        query.assert_not_called()
+        with self.assertRaisesRegex(ValueError, 'assigned SCSI serial'):
+            inspect_openbsd_whole_disk(assignment, query=query)
+        self.assertEqual(query.call_args_list, [call(['/sbin/sysctl', '-n', 'hw.disknames']),
+                                                call(['/sbin/bioctl', '-i', 'softraid0'])])
 
     def test_isolated_authority_refuses_an_unassigned_request(self):
         program = administrator_openbsd_whole_disk_source()

@@ -54,6 +54,14 @@ Use `--suite bsd-file-storage` for the two RAID1C file cases. Use a new pair of 
 
 Stock control `openbsd-raid1c-exchange-repeat.mYEeCOhw` used a staged CLI from product `829a66f6`. For each filesystem, the login wrote and renamed a file. Auto reopened the original pair, and the login read back the same bytes. Both members, the partition boundaries, and the filesystem serial matched. Normal close restored the native inventory. The control removed the scratch files and released the host lock. The installed RAID1C cases require a successful native package installation.
 
+## V01 device selection
+
+The 12 device cases require disposable SCSI guest disks. Without an assignment, run the 12 file cases and omit the device cases. Keep the results separate.
+
+The [OpenBSD device adapter](../../../crates/lurker-core/src/bsd/openbsd/physical.rs) requires a canonical `/dev/sdN` partition. It rejects `/dev/vndN` partitions and disks that the softraid controller supplies. A disklabel on a private vnode cannot meet this requirement. The native `vscsi` interface requires a user process to handle SCSI commands. The base `iscsid` initiator needs a separate target.
+
+For a device pilot, select `--suite bsd-file-storage --suite openbsd-device-storage`. Each device case requires the corresponding file case to pass. CRYPTO uses the first assigned whole disk. RAID1C uses both assigned whole disks in order. VeraCrypt requires one separate GPT disk. If an assignment fails verification, block the affected case. Never substitute another disk.
+
 ## V01 CRYPTO on an assigned whole disk
 
 Use `--suite openbsd-device-storage` for CRYPTO on FFSv1, FFSv2, NTFS, and exFAT. Supply the [OpenBSD SCSI assignment](../../ENVIRONMENT_SETUP/INVENTORY.md#assigned-resources). The suite finds the disk by serial and capacity. It checks the whole-disk node and refuses a mounted disk, swap disk, RAID member, or disk with an open descriptor. The create subcommand overwrites data on the assigned disk.
