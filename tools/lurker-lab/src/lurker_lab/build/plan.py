@@ -49,6 +49,11 @@ def reuse_packages(previous, work, output, version):
         if result.get("verification_error"):
             raise ValueError(f"{name}: {result['verification_error']}")
         if result["status"] != "PASS":
+            progress = folder / "progress.json"
+            if not terminal.exists() and progress.exists():
+                state = read_json(progress)
+                if state["intent"] and state.get("observation") != "stopped":
+                    raise ValueError(f"{name}: collect the outstanding Build before retrying")
             if terminal.exists() and read_json(terminal)["status"] == "PASS":
                 raise ValueError(f"{name}: collect the successful release before retrying")
             continue

@@ -118,6 +118,14 @@ class BuildVerificationTests(unittest.TestCase):
         atomic_json(root / "plan-sha256.json", {"sha256": sha256_file(root / "plan.json")})
         self.assertEqual(publish(root, retry, results), 1)
         self.assertEqual(verify(root, output)["hosts"]["debian"]["status"], "PASS")
+        progress = root / "hosts/fedora/progress.json"
+        with patch("lurker_lab.build.plan.read_plan", return_value=retry | {"controls": []}):
+            atomic_json(progress, {"intent": True, "observation": "running"})
+            with self.assertRaisesRegex(ValueError, "collect the outstanding Build"):
+                reuse_packages(root, root.parent / "unsafe", root.parent / "unsafe-out", retry["version"])
+            atomic_json(progress, {"intent": True, "observation": "stopped"})
+            origins = reuse_packages(root, root.parent / "next", root.parent / "next-out", retry["version"])
+            self.assertEqual(origins, reused)
         for file in ("terminal.json", "collected.json"):
             atomic_json(original / "hosts/fedora" / file, items["fedora"])
         publish(original, plan, items)
