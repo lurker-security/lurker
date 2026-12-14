@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.common.inventory import load_site
 from lurker_lab.suites.cli import main
 from lurker_lab.suites.qualification_candidates import qualification_candidates
 
@@ -132,7 +132,7 @@ class ReportCommandTests(unittest.TestCase):
         resume.assert_called_once_with("site", "20261212T000000Z-a1b2c3d4")
 
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
-        site = SimpleNamespace(hosts={host: SimpleNamespace(id=host, devices=[], reboot_guest=False) for host in HOST_IDS})
+        site = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml", package_qa=True)
         absent = "macos/V01/apfs/apfs/inner/device/mixed/cli/passphrase/aes/default"
 
         def incomplete_candidates(lockfile, registered):
