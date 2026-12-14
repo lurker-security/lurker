@@ -51,18 +51,16 @@ def discovery_scope(missing, retained, control):
         except FileNotFoundError:
             continue
         existing.append(path)
-    if str(control) not in existing or str(retained.resolve(strict=True)) in paths:
+    target = retained.resolve(strict=True)
+    if str(control) not in existing or str(target) in paths:
         raise ValueError('The sandbox control is absent or the discovery paths overlap')
     return {'uid': os.getuid(), 'search_path': search_path, 'candidates': candidates,
             'paths': sorted(paths), 'existing': existing, 'retained': str(retained),
-            'retained_sha256': executable_record(retained.resolve(strict=True))['sha256']}
+            'target': str(target), 'retained_record': executable_record(target)}
 
 
 def check_discovery(scope):
     """Run inside sandbox-exec before the probe and every command, including age."""
-    import hashlib
-    import os
-
     if (os.getuid() <= 0 or os.getuid() != os.geteuid() or os.getuid() != scope['uid']
             or os.environ['PATH'] != scope['search_path']):
         raise ValueError('The login user or discovery PATH differs from the probe')
@@ -73,16 +71,16 @@ def check_discovery(scope):
             pass
         except FileNotFoundError:
             if path in scope['existing']:
-                raise ValueError('A discovery entry disappeared during isolation')
+                raise ValueError('A discovery entry disappeared during isolation at ' + path)
         else:
-            raise ValueError('A missing backend discovery path is still visible')
+            raise ValueError('A missing backend discovery path is still visible at ' + path)
         if os.access(path, os.X_OK):
-            raise ValueError('A missing backend discovery path is still executable')
+            raise ValueError('A missing backend discovery path is still executable at ' + path)
     if not os.access(scope['retained'], os.X_OK):
         raise ValueError('The retained backend is inaccessible')
-    with open(scope['retained'], 'rb') as stream:
-        if hashlib.file_digest(stream, 'sha256').hexdigest() != scope['retained_sha256']:
-            raise ValueError('The retained backend changed')
+    target = Path(scope['retained']).resolve(strict=True)
+    if str(target) != scope['target'] or executable_record(target) != scope['retained_record']:
+        raise ValueError('The retained backend changed at ' + scope['retained'])
 
 
 def sandbox_prefix(python, scope):
@@ -93,8 +91,9 @@ def sandbox_prefix(python, scope):
     profile = '(version 1)(allow default)(deny file-read* process-exec (require-any ' + literals + '))'
     # The probe and each operation share the same profile, Python and search
     # path. Replace the checked process directly so the CLI inherits the deny rules.
-    program = inspect.getsource(check_discovery) + """
-import json, os, sys
+    program = ''.join(inspect.getsource(function) for function in (identity, executable_record, check_discovery)) + """
+import hashlib, json, os, stat, sys
+from pathlib import Path
 scope = json.loads(sys.argv[1])
 check_discovery(scope)
 if len(sys.argv) == 2:
