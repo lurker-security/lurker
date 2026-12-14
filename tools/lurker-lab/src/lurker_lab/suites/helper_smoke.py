@@ -71,9 +71,8 @@ def helper_smoke(case, inputs, identity, state):
     try:
         capabilities = helper_response(case, binary, 'capabilities', 'capabilities', environment)
         case.check('capabilities-match', capabilities_match(capabilities, expected['parameters']['capabilities']))
-        if not expected['parameters']['happy_only']:
-            response = helper_response(case, binary, 'run', 'invalid-request', environment, INVALID_REQUEST)
-            case.check('invalid-request-refused', invalid_request_refused(response))
+        response = helper_response(case, binary, 'run', 'invalid-request', environment, INVALID_REQUEST)
+        case.check('invalid-request-refused', invalid_request_refused(response))
         case.check('private-home-unchanged', private_home_unchanged(environment, original))
         try:
             observed = installed_package_unchanged(state)

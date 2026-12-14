@@ -24,15 +24,15 @@ class HelperRecipeControls(unittest.TestCase):
             for step in recipe['assertions']:
                 validate_expected(step['comparison'], step['expected'])
 
-    def test_only_mac_explicitly_excludes_invalid_request_and_labels_its_reduced_scope(self):
+    def test_every_host_requires_the_full_invalid_request_protocol(self):
         for host in HOST_IDS:
             recipe = helper_smoke_recipe(host)
-            happy = host == 'macos'
-            self.assertEqual(recipe['parameters']['happy_only'], happy)
-            self.assertEqual(recipe['parameters']['invalid_request_policy'], 'excluded-physical-mac' if happy else 'required')
-            self.assertEqual(case_key(recipe['key'])[-1], 'happy-only' if happy else 'default')
-            self.assertEqual(len(recipe['assertions']), 10 if happy else 14)
-            self.assertEqual(any(step['id']=='invalid-request-refused' for step in recipe['assertions']), not happy)
+            self.assertEqual(recipe['parameters']['invalid_request_policy'], 'required')
+            self.assertEqual(case_key(recipe['key'])[-1], 'default')
+            self.assertEqual(len(recipe['assertions']), 14)
+            self.assertEqual([step['id'] for step in recipe['assertions'][7:11]],
+                             ['invalid-request-completed', 'invalid-request-exit',
+                              'invalid-request-json', 'invalid-request-refused'])
 
     def test_recipes_cannot_mutate_another_host_or_expand_the_fixed_pilot(self):
         first = helper_smoke_recipe('debian')

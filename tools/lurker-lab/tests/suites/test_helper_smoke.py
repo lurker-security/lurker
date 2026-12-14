@@ -72,8 +72,8 @@ class HelperSmokeControls(unittest.TestCase):
             result=case.run(lambda current:helper_smoke(current,self.inputs,identity,{}))
         return result,case,captures,recheck
 
-    def test_each_vm_profile_runs_both_protocol_commands_and_matches_final_inventory(self):
-        for host in ('debian','freebsd','dragonflybsd','netbsd','openbsd'):
+    def test_each_native_profile_runs_both_protocol_commands_and_matches_final_inventory(self):
+        for host in ('debian','freebsd','dragonflybsd','netbsd','openbsd','macos'):
             result,case,capture,recheck=self.execute(host)
             self.assertEqual((result['status'],result['cleanup'],len(result['steps'])),('PASS','clean',14))
             self.assertEqual(capture.call_args.kwargs,{'cleanup':True})
@@ -81,11 +81,13 @@ class HelperSmokeControls(unittest.TestCase):
             recheck.assert_called_once_with({})
             self.assertEqual(case.retained,[])
 
-    def test_mac_happy_profile_never_sends_an_invalid_request(self):
-        result,case,_,_=self.execute('macos')
-        self.assertEqual((result['status'],len(result['steps'])),('PASS',10))
-        self.assertFalse(any('invalid-request' in name for name in result['evidence']))
-        self.assertFalse((case.work/'invalid-request').exists())
+    def test_mac_rejects_an_unrelated_error_for_the_invalid_request(self):
+        error='Authorization failed'
+        response={'ok':False,'logs':[{'level':'error','message':error}],'error':error}
+        result,_,capture,_=self.execute('macos',response=response)
+        self.assertEqual((result['status'],result['steps'][-1]['id']),('FAIL','invalid-request-refused'))
+        self.assertEqual(capture.call_args.kwargs,{'cleanup':True})
+        self.assertEqual(result['cleanup'],'clean')
 
     def test_wrong_os_capability_cannot_pass_and_still_gets_final_cleanup_observation(self):
         result,_,capture,recheck=self.execute(capabilities=helper_capabilities('FreeBSD'))
@@ -119,9 +121,9 @@ class HelperSmokeControls(unittest.TestCase):
             helper_response(case,'/inert/helper','capabilities','capabilities',{})
         self.assertEqual(checks[-1],('capabilities-json',False))
 
-    def test_forged_mac_negative_policy_refuses_before_installation_or_inventory(self):
+    def test_reduced_mac_policy_refuses_before_installation_or_inventory(self):
         recipe=helper_smoke_recipe('macos')
-        recipe['parameters']['happy_only']=False
+        recipe['parameters']['invalid_request_policy']='excluded-physical-mac'
         case=SimpleNamespace(recipe=recipe,planned={'key':recipe['key']})
         identity=SimpleNamespace(host_id='macos',system='Darwin',uid=os.getuid())
         with patch('platform.system',return_value='Darwin'), patch('lurker_lab.suites.helper_smoke.installed_helper') as admission:
