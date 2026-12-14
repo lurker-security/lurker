@@ -100,12 +100,33 @@ def backing_identity(path, size):
 
 def verify_backing(assignment, *, online):
     backing = assignment["backing"]
+    image = Path(backing["path"])
     if (native_output("/sbin/sysctl", "-n", "kern.cam.ctl.ha_id", "kern.cam.ctl.ha_link").split() != [b"0", b"0"]
             or local_port(ET.fromstring(native_output(CTL, "portlist", "-x")), online=online) != backing["port"]
-            or backing_identity(Path(backing["path"]), assignment["bytes"]) != (
+            or backing_identity(image, assignment["bytes"]) != (
                 backing["device"], backing["inode"], assignment["partition_uuid"])):
         raise ValueError("The local port or backing image identity changed")
+    # The installed command can run after preparation in a different process.
+    # Match the protected journal to the live machine lock on every observation.
+    active = Path("/var/db/lurker-lab/active")
+    claim = json.loads(private_record(image.with_name("claim.json")))
+    owner = json.loads(private_record(active / "owner.json"))
+    if (claim["assignment"] != assignment or claim["request"]["owner"] != owner
+            or image.parent.name != "disk-" + claim["request"]["transaction"]
+            or private_record(active / "token").strip() != owner["token"].encode("ascii")):
+        raise ValueError("The local CAM disk no longer has its original machine lock")
     check_lun(ET.fromstring(native_output(CTL, "devlist", "-x")), assignment)
+
+
+def private_record(path):
+    if path.resolve(strict=True) != path or path.parent.stat().st_uid or stat.S_IMODE(path.parent.stat().st_mode) != 0o700:
+        raise ValueError("The private disk journal directory changed")
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (info.st_mode != stat.S_IFREG | 0o600 or info.st_uid or info.st_nlink != 1
+                or not 0 < info.st_size <= 16384):
+            raise ValueError("The private disk journal is unsafe")
+        return stream.read(16385)
 
 
 def partition_record(assignment, filesystem, raw_geom, cam, mounts, swaps):

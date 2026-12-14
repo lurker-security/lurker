@@ -1,9 +1,11 @@
 """Check that the native partition observer admits only the assigned idle disk."""
 
 from copy import deepcopy
+import json
 from pathlib import Path
 import runpy
 import unittest
+from unittest.mock import Mock, patch
 import xml.etree.ElementTree as ET
 
 
@@ -42,6 +44,23 @@ def geom():
 
 
 class FreeBSDPartitionIdentityTests(unittest.TestCase):
+    def test_command_recheck_refuses_a_changed_claim_or_machine_lock(self):
+        verify = NATIVE["verify_backing"]
+        transaction = "f" * 32
+        backing = VIRTUAL["backing"] | {"path": f"/private/disk-{transaction}/disk.img"}
+        assignment = VIRTUAL | {"backing": backing}
+        owner = {"token": "abc", "operation": "test"}
+        claim = {"request": {"transaction": transaction, "owner": owner}, "assignment": assignment}
+        claim_bytes = json.dumps(claim).encode()
+        lock = json.dumps(owner).encode()
+        replacement = json.dumps(owner | {"operation": "other"}).encode()
+        for records in ((claim_bytes, replacement, b"abc"), (claim_bytes, lock, b"changed"),
+                        (json.dumps(claim | {"assignment": VIRTUAL}).encode(), lock, b"abc")):
+            with patch.dict(verify.__globals__, native_output=Mock(side_effect=[b"0\n0\n", b"<ports/>"]),
+                            local_port=Mock(return_value="0"), backing_identity=Mock(return_value=(1, 2, UUID)),
+                            private_record=Mock(side_effect=records)), self.assertRaisesRegex(ValueError, "machine lock"):
+                verify(assignment, online=True)
+
     def test_private_disk_must_be_the_exact_cam_disk_and_gpt_extent(self):
         tree = ET.fromstring(ET.tostring(geom()).replace(b"vtbd1", b"da0"))
         disk = tree.find("class[name='DISK']/geom/provider")
