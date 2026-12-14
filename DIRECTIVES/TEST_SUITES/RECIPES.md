@@ -1,6 +1,6 @@
 # Test script contract
 
-Supply one coordinator, one host worker and a versioned recipe catalog with the future test suite.
+Use one coordinator, one worker per assigned host and a versioned recipe catalog.
 Use the same worker interface on all six OS families.
 Select the OS adapter by native identity and the Linux host profile by distribution ID.
 Use SSH only for transport. All test actions and assertions execute on the selected host.
@@ -9,9 +9,8 @@ Use SSH only for transport. All test actions and assertions execute on the selec
 
 | Record | Required fields and behavior |
 | --- | --- |
-| Host requirements | Host ID, observed OS release, architecture, running kernel, repository snapshot, package names and versions, tool locations, checksums and probes. Associate each capability with its dependent cases. |
+| Host requirements | Host ID, observed OS release, architecture, running kernel, required runtime packages and versions, tool locations, checksums and probes. Associate each capability with its dependent cases. |
 | Input | Named file, origin, exact bytes or generation procedure, length and SHA-256. For private credentials, specify generation and transport only. |
-| Build | Case ID, native target, ordered argv lists, login identity, working directory, allowlisted environment, dependency lock and output manifest. |
 | Test | Catalog ID, dimensions, expected source and artifact, fixture setup, ordered assertions, deadlines, dependencies and cleanup inventory. |
 | Assertion | Stable step ID, operation, identity, inputs, expected exit or signal, comparison rule, expected value and evidence destination. |
 | Recovery | Triggering case, required resource identities, ordinary release steps and final probes. An uncertain identity retains the resource. |
@@ -34,7 +33,6 @@ Use a minimum compatible version when the operation has a known minimum.
 Check the required capabilities on the selected executable and its libraries.
 Block only dependent work if a check fails.
 
-- For a NetBSD release build, check Bash 5 or later.
 - For CMS passphrases and shared keys, check OpenSSL 3.0 or later. For
   ML-KEM recipients, check OpenSSL 3.6 or later. Verify the matching
   libcrypto and the required round trips. Apply these checks to the
@@ -52,7 +50,5 @@ Replace historical usernames, absolute lab paths, debug binary defaults and cach
 A harness-wide exit zero is insufficient when it skipped a required case. Import its individual observations.
 Use a fixed reason code for every terminal action. A failed probe must name the affected capability.
 
-The coordinator accepts a committed revision from any clean clone. It must work without the project lab inventory.
-A site can use pinned package mirrors or a verified dependency cache.
-A complete release of the future suite includes the host requirements, test recipes, fixtures and report template.
+The coordinator accepts the site inventory and [native packages](BUILD.md#candidate-reuse-across-runs). Ship the recipes, fixtures, observations and report templates with the suite.
 Reject an incomplete catalog before launch. No stage can call an LLM, invoke an AI agent or wait for a prose decision.

@@ -18,19 +18,20 @@ An expired plan cannot start a new job. An existing job can still be observed.
 The worker accepts a plan stored on that host. It writes the launch token and worker identity before starting a phase.
 Return 0 for a terminal passing host, 1 for failure and 2 for incomplete execution.
 SSH disconnection has no worker exit status. Read the host receipt after reconnect.
-Use a POSIX shell to find an existing Python 3.11 or later. Check the required Git and native tools before checkout. Stop dependent work if a prerequisite is absent.
+Use the verified worker interpreter (Python 3.11 or later). Check the native tools required by each selected case.
 
-| Adapter under `scripts/test-round/os/` | Host IDs | Required native observations |
+| OS family | Host IDs | Required native observations |
 | --- | --- | --- |
-| `linux.py` | archlinux, debian, ubuntu, fedora, opensuse, gentoo | Kernel boot ID, mountinfo, loop backing identity, mapper UUID, mount flags, kernel/module cohort and real payload UID |
-| `macos.py` | macos | Disk image attachment, diskutil plist, APFS volume and partition UUIDs, local FUSE driver, guardian completion and graphical session identity |
-| `freebsd.py` | freebsd | GEOM tree, md unit, GELI provider, native FSID, guardian release and partition geometry |
-| `netbsd.py` | netbsd | vnd unit, CGD mapping, GPT wedge UUID, parameter sidecar, WAPBL, native mount and pool export |
-| `openbsd.py` | openbsd | vnode disk, disklabel, bioctl array, member status, selected extent and inner mount flags |
-| `dragonflybsd.py` | dragonflybsd | vnode, native mapper, HAMMER2 label, FUSE FSID, engine UID, worker identity and terminal native close result |
+| Linux | archlinux, debian, ubuntu, fedora, opensuse, gentoo | Kernel boot ID, mountinfo, loop backing identity, mapper UUID, mount flags, kernel/module cohort and real payload UID |
+| macOS | macos | Disk image attachment, diskutil plist, APFS volume and partition UUIDs, local FUSE driver, guardian completion and graphical session identity |
+| FreeBSD | freebsd | GEOM tree, md unit, GELI provider, native FSID, guardian release and partition geometry |
+| NetBSD | netbsd | vnd unit, CGD mapping, GPT wedge UUID, parameter sidecar, WAPBL, native mount and pool export |
+| OpenBSD | openbsd | vnode disk, disklabel, bioctl array, member status, selected extent and inner mount flags |
+| DragonFly BSD | dragonflybsd | vnode, native mapper, HAMMER2 label, FUSE FSID, engine UID, worker identity and terminal native close result |
 
-The table defines the required adapter scope. It does not declare implementation coverage.
-Each completed adapter must supply preflight, build, Lurker installation, fixture, observe, close and inventory operations.
+The [operation registry](../../tools/lurker-lab/src/lurker_lab/suites/operations.py)
+selects the implementation for the assigned OS. Verify preflight, package
+installation, fixture ownership, observations, close and cleanup.
 Use shared test steps for CLI, helper, UI, payload, comparison and HTML output.
 The Linux adapter selects one package profile by the frozen distribution ID.
 Each adapter emits the same evidence records. A host can render its report from local files after SSH loss.
