@@ -24,9 +24,11 @@ class WorkerTests(unittest.TestCase):
             reboot.assert_not_called()
         with self.assertRaises(ValueError):
             campaign_catalog(["macos"], "power-loss")
+        with self.assertRaises(ValueError):
+            campaign_catalog(["debian"], "power-loss", reboot_hosts={"ubuntu"})
 
     def test_recovery_checks_original_bytes_and_preserves_data_failure(self):
-        catalog, rows = campaign_catalog(["debian"], "power-loss")
+        catalog, rows = campaign_catalog(["debian"], "power-loss", reboot_hosts={"debian"})
         row, = [r for r in rows if r["id"] == "C06"]
         cli = "/usr/lib/lurker/bin/lurker"
         state = {"installed": {"path": cli, "files": {cli[1:]: {"sha256": "f"*64}}, "sha256": "e"*64}}

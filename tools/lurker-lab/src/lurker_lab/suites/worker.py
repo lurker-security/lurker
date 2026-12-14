@@ -451,7 +451,7 @@ def execute(request, job, *, resume=None):
         reboot = {name for name, entry in inventory["hosts"].items() if entry["reboot_guest"] and name != "macos"}
         if "campaign" in selection:
             from .campaign_catalog import campaign_catalog
-            expected_catalog, expected_rows = campaign_catalog(plan["hosts"], selection["campaign"])
+            expected_catalog, expected_rows = campaign_catalog(plan["hosts"], selection["campaign"], reboot_hosts=reboot)
         else:
             expected_catalog, expected_rows = qa_catalog(reboot_hosts=reboot, hosts=plan["hosts"], **selection)
         lockfile_sha256 = None

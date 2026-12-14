@@ -43,7 +43,7 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
     if campaign is not None:
         if cases or tuple(suites) != ("all",):
             raise ValueError("campaigns cannot include pilot cases")
-        catalog, rows = campaign_catalog(hosts, campaign)
+        catalog, rows = campaign_catalog(hosts, campaign, reboot_hosts=reboot)
     else:
         catalog, rows = qa_catalog(reboot_hosts=reboot, hosts=hosts, suites=suites, cases=cases)
     version = qa_tools(version or tools_identity())
