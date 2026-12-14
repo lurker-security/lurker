@@ -48,13 +48,18 @@ class ReleasePrerequisitesTests(unittest.TestCase):
 
     @patch.object(prerequisites, "packaging_runtime", return_value={"site": "/private/verified"})
     def test_each_package_format_without_install_or_qa_tools(self, packaging):
-        packagers = ["makepkg", "dpkg-deb", "dpkg-deb", "rpmbuild", "rpmbuild", "emerge",
+        packagers = ["makepkg", "dpkg-deb", "dpkg-deb", "rpmbuild", "rpmbuild", None,
                      "pkg", "pkg_create", "pkg_create", "pkg", "hdiutil"]
         for target, command in zip(HOST_IDS, packagers, strict=True):
             with self.subTest(target=target):
-                self.install(command, 'echo unexpected > "$HOME/mutated"')
+                if command:
+                    self.install(command, 'echo unexpected > "$HOME/mutated"')
                 rows = self.observe(target)
-                self.assertEqual(rows["build.packager"]["observed"]["path"], self.tools[command])
+                if command:
+                    self.assertEqual(rows["build.packager"]["observed"]["path"], self.tools[command])
+                else:
+                    self.assertNotIn("emerge", prerequisites.required_tools(target))
+                    self.assertNotIn("build.packager", rows)
                 self.assertFalse((self.root / "mutated").exists())
                 self.assertEqual([name for name, row in rows.items() if row["status"] != "ready"], [])
         packaging.assert_called_once()
@@ -88,6 +93,16 @@ class ReleasePrerequisitesTests(unittest.TestCase):
         del self.tools["cargo"]
         self.env["PATH"] = str(self.root / "empty")
         self.assertIn(self.env["PATH"], self.observe("debian")["tool.cargo"]["action"])
+
+    def test_bsd_readelf_alias_uses_selected_llvm_binary(self):
+        host = SimpleNamespace(id="openbsd", tools=self.tools.copy())
+        llvm = self.root / "llvm-readelf"
+        Path(host.tools.pop("readelf")).rename(llvm)
+        with patch.object(shutil, "which", side_effect=lambda name, path: str(llvm) if name == "llvm-readelf" else None):
+            tools, env, _ = workspace.observe(self.root, host, SimpleNamespace(system="OpenBSD", home=self.root),
+                                              {"cache_root": self.root}, sys.executable, self.root, {})
+        self.assertEqual(tools["readelf"], str(llvm))
+        self.assertTrue(llvm.samefile(shutil.which("readelf", path=env["PATH"])))
 
     def test_linux_checks_all_six_headers_individually(self):
         self.install("pkg-config", 'if [ "$2" = xkbcommon-x11 ]; then echo unavailable >&2; exit 1; fi\necho 1.2')

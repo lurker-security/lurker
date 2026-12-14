@@ -13,7 +13,7 @@ from lurker_lab.common.records import sha256_file
 
 PACKAGERS = {
     "archlinux": "makepkg", "debian": "dpkg-deb", "ubuntu": "dpkg-deb",
-    "fedora": "rpmbuild", "opensuse": "rpmbuild", "gentoo": "emerge",
+    "fedora": "rpmbuild", "opensuse": "rpmbuild", "gentoo": None,
     "freebsd": "pkg", "dragonflybsd": "pkg", "netbsd": "pkg_create",
     "openbsd": "pkg_create", "macos": "hdiutil",
 }
@@ -51,7 +51,9 @@ def required_tools(target):
         names.update({"gcc", "g++", "strip", "uv"})
         if target == "archlinux":
             names.add("zstd")
-    return names | {PACKAGERS[target]}
+    if PACKAGERS[target]:
+        names.add(PACKAGERS[target])
+    return names
 
 
 def _record(name, observed, ready, action):

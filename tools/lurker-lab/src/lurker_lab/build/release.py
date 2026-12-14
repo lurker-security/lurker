@@ -8,7 +8,6 @@ import subprocess
 from lurker_lab.common.records import atomic_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.records import bounded_regular_file
-from lurker_lab.build.bsd_build_prerequisites import bsd_build_prerequisites
 from lurker_lab.common.records import load_json
 from lurker_lab.build.opensuse_go import opensuse_go_notices
 from lurker_lab.common.validation import digest
@@ -62,7 +61,6 @@ def build_unix(case, inputs, identity, cache_root, state):
     if identity.system not in UNIX_SYSTEMS:
         raise ValueError("this release adapter requires a native Unix packaging profile")
     source_clean(case, inputs)
-    bsd_build_prerequisites(case, inputs, identity)
     if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
         raise ValueError("staging verifier differs from the frozen suite archive")
     cache = private_directory(cache_root)

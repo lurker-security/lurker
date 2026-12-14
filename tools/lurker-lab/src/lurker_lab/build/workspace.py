@@ -83,7 +83,7 @@ def observe(job, host, identity, roots, python, temporary, report, *, source=Fal
         selected[name] = value["path"]
         if name == "java":
             env["JAVA_HOME"] = value["java_home"]
-        if name in configured:
+        if name in configured or (name == "readelf" and Path(value["path"]).name == "llvm-readelf"):
             if name in {"cargo", "rustc"} and shutil.which(name, path=search_path) == value["path"]:
                 continue
             command = {"python": "python3", "maven": "mvn"}.get(name, name)
