@@ -42,11 +42,11 @@ class NativeX11InputControls(unittest.TestCase):
             if process.poll() is None:process.terminate()  # Inert component fixture only.
             process.wait(timeout=5)
         self.addCleanup(cleanup)
-        until=time.monotonic()+5;attempt=0
+        until=time.monotonic()+5
         while time.monotonic()<until:
-            result=subprocess.run([self.observer,'snapshot',str(process.pid),str(self.directory/('frame-'+str(attempt)+'.ppm'))],
+            result=subprocess.run([self.observer,'identity',str(process.pid)],
                 env=self.environment,capture_output=True,timeout=3)
-            attempt+=1;value=json.loads(result.stdout)
+            value=json.loads(result.stdout)
             if result.returncode==0 and value.get('completed') is True:return process,value
             time.sleep(0.05)
         self.fail('native control window did not become available')

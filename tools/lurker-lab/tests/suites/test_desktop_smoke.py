@@ -21,8 +21,9 @@ from test_schema import plan
 
 
 GOOD = {"schema": 1, "scope": "window-lifecycle", "status": "passed", "reason": "ok", "cleanup": "clean", "retained": [],
-        "observations": {"display_ready": True, "window": {"visible": True}, "pid_match": True,
-                         "software_backend_requested": True, "font_readability": "unverified",
+        "observations": {"display_ready": True, "window": {"visible": True, "completed": True, "found": True, "window": "0x10"},
+                         "window_reply": {"visible": True, "completed": True, "found": True, "window": "0x10"}, "pid_match": True,
+                         "software_backend_requested": True,
                          "normal_close_sent": True, "desktop_exit": 0, "display_clean": True}}
 
 
@@ -34,8 +35,8 @@ class DesktopRecipeTests(unittest.TestCase):
             self.assertEqual(recipe["requires"][0].split("/")[:2], [host, "B05"])
             self.assertEqual(recipe["parameters"]["application_signals"], "forbidden")
             self.assertEqual(len(recipe["assertions"]), 16)
-            self.assertTrue(recipe["key"].endswith("/x11-startup-text"))
-            self.assertEqual(recipe["parameters"]["font_readability"], "fixed-x11-text")
+            self.assertTrue(recipe["key"].endswith("/x11-window-lifecycle"))
+            self.assertEqual(recipe["parameters"]["response_protocol"], "_NET_WM_PING")
         mac = desktop_smoke_recipe("macos")
         self.assertEqual(mac["operation"], "macos-desktop-smoke")
         self.assertTrue(mac["key"].endswith("/macos-window-only"))
@@ -66,7 +67,7 @@ class DesktopSmokeTests(unittest.TestCase):
         root = self.root / uuid.uuid4().hex
         return Case(frozen, row, recipe, "1" * 64, root / "results", root / "work")
 
-    def execute(self, value=None, *, after=None, missing=False, omit=False, readable=True):
+    def execute(self, value=None, *, after=None, missing=False, omit=False):
         case = self.case()
         value = deepcopy(GOOD if value is None else value)
         descriptor = {"path": "/inert/test-tool", "sha256": "1" * 64}
@@ -96,7 +97,6 @@ class DesktopSmokeTests(unittest.TestCase):
              patch("lurker_lab.suites.desktop_smoke.prepare_linux_inventory"), \
              patch("lurker_lab.suites.desktop_smoke.capture_storage", side_effect=inventory) as capture, \
              patch("lurker_lab.suites.desktop_smoke.compile_x11_probe", return_value=descriptor), \
-             patch("lurker_lab.suites.desktop_smoke.observe_start_text", return_value={"readable": readable}), \
              patch("lurker_lab.suites.desktop_smoke.installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}), \
              patch.object(case, "operation", side_effect=operation) as dispatched:
             result = case.run(lambda current: desktop_smoke(current, self.inputs, self.identity, {}))
@@ -117,10 +117,12 @@ class DesktopSmokeTests(unittest.TestCase):
         self.assertEqual((result["status"], result["steps"][-1]["id"], result["cleanup"]), ("FAIL", "owned-window-visible", "clean"))
         self.assertEqual(capture.call_count, 2)
 
-    def test_unreadable_startup_text_fails_after_normal_close_and_keeps_cleanup(self):
-        result, case, capture, _ = self.execute(readable=False)
+    def test_different_reply_window_fails_after_normal_close_and_keeps_cleanup(self):
+        value = deepcopy(GOOD)
+        value["observations"]["window_reply"]["window"] = "0x20"
+        result, case, capture, _ = self.execute(value)
         self.assertEqual((result["status"], result["steps"][-1]["id"], result["cleanup"]),
-                         ("FAIL", "startup-text-readable", "clean"))
+                         ("FAIL", "owned-window-responsive", "clean"))
         self.assertEqual(case.retained, [])
         self.assertEqual(capture.call_count, 2)
 

@@ -1,10 +1,10 @@
-/* Identify or read one owned Lurker window, or send its ordinary close event. */
+/* Check one owned Lurker window and its native event loop. */
 #define _POSIX_C_SOURCE 200809L
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <errno.h>
-#include <fcntl.h>
+#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -148,38 +148,12 @@ static int manage_view_state(Display *display, Window window, XWindowAttributes 
     return strcmp(state->volume, "unrecognized") != 0;
 }
 
-static int snapshot(Display *display, Window window, XWindowAttributes *attributes, const char *path) {
-    int width = attributes->width, height = attributes->height;
-    if (attributes->visual->class != TrueColor || width < 300 || height < 300
-            || width > 4096 || height > 4096 || (unsigned long)width * height * 3 > 32 * 1024 * 1024)
-        return 0;
-    XImage *image = XGetImage(display, window, 0, 0, (unsigned int)width, (unsigned int)height,
-                              AllPlanes, ZPixmap);
-    if (!image || xerror) { if (image) XDestroyImage(image); return 0; }
-    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
-    if (fd < 0) { XDestroyImage(image); return 0; }
-    FILE *stream = fdopen(fd, "wb");
-    if (!stream) { close(fd); XDestroyImage(image); return 0; }
-    int valid = fprintf(stream, "P6\n%d %d\n255\n", width, height) > 0;
-    for (int y = 0; y < height && valid; y++) {
-        for (int x = 0; x < width; x++) {
-            unsigned long pixel = XGetPixel(image, x, y);
-            unsigned char rgb[] = {component(pixel, image->red_mask), component(pixel, image->green_mask),
-                                   component(pixel, image->blue_mask)};
-            if (fwrite(rgb, 1, 3, stream) != 3) { valid = 0; break; }
-        }
-    }
-    if (fclose(stream)) valid = 0;
-    XDestroyImage(image);
-    return valid;
-}
-
-static int ordinary_close(Display *display, Window window) {
+static int protocol(Display *display, Window window, int ping) {
     Atom *protocols = NULL;
     int count = 0, supported = 0;
-    Atom deletion = XInternAtom(display, "WM_DELETE_WINDOW", False);
+    Atom request = XInternAtom(display, ping ? "_NET_WM_PING" : "WM_DELETE_WINDOW", False);
     if (XGetWMProtocols(display, window, &protocols, &count)) {
-        for (int i = 0; i < count; i++) if (protocols[i] == deletion) supported = 1;
+        for (int i = 0; i < count; i++) if (protocols[i] == request) supported = 1;
     }
     if (protocols) XFree(protocols);
     if (!supported) return 0;
@@ -189,25 +163,44 @@ static int ordinary_close(Display *display, Window window) {
     event.xclient.window = window;
     event.xclient.message_type = XInternAtom(display, "WM_PROTOCOLS", False);
     event.xclient.format = 32;
-    event.xclient.data.l[0] = (long)deletion;
-    event.xclient.data.l[1] = CurrentTime;
-    int sent = XSendEvent(display, window, False, NoEventMask, &event);
+    event.xclient.data.l[0] = (long)request;
+    Window root = DefaultRootWindow(display);
+    if (ping) {
+        /* winit echoes the request to the root window. Bind the reply to
+           this observer process and the client window on our private Xvfb. */
+        XSelectInput(display, root, SubstructureNotifyMask);
+        event.xclient.data.l[1] = getpid();
+        event.xclient.data.l[2] = (long)window;
+    }
+    if (!XSendEvent(display, window, False, NoEventMask, &event)) return 0;
     XSync(display, False);
-    return sent && !xerror;
+    if (xerror || !ping) return !xerror;
+    struct pollfd fd = {ConnectionNumber(display), POLLIN, 0};
+    for (int i = 0; i < 60; i++) {
+        if (!XPending(display) && poll(&fd, 1, 50) <= 0) continue;
+        if (!XPending(display)) continue;
+        XEvent reply;
+        XNextEvent(display, &reply);
+        if (reply.type == ClientMessage && reply.xclient.window == root
+                && reply.xclient.message_type == event.xclient.message_type
+                && reply.xclient.format == 32 && reply.xclient.data.l[0] == (long)request
+                && reply.xclient.data.l[1] == getpid() && reply.xclient.data.l[2] == (long)window)
+            return 1;
+    }
+    return 0;
 }
 
 int main(int argc, char **argv) {
-    if (argc != 2 && argc != 3 && argc != 4) return 64;
+    if (argc != 2 && argc != 3) return 64;
     int ready = !strcmp(argv[1], "ready"), close_window = !strcmp(argv[1], "close");
-    int identity = !strcmp(argv[1], "identity");
+    int identity = !strcmp(argv[1], "identity"), ping = !strcmp(argv[1], "ping");
     int create_state = !strcmp(argv[1], "linux-create-state");
     int netbsd_manage = !strcmp(argv[1], "netbsd-manage-state");
     int openbsd_manage = !strcmp(argv[1], "openbsd-manage-state");
     int manage_state = !strcmp(argv[1], "linux-manage-state") || netbsd_manage || openbsd_manage;
     ManageLayout layout = netbsd_manage ? MANAGE_NETBSD : openbsd_manage ? MANAGE_OPENBSD : MANAGE_DEFAULT;
-    if ((!ready && !close_window && !identity && !create_state && !manage_state && strcmp(argv[1], "snapshot"))
-            || (ready && argc != 2) || ((close_window || identity || create_state || manage_state) && argc != 3)
-            || (!ready && !close_window && !identity && !create_state && !manage_state && argc != 4)) return 64;
+    if ((!ready && !close_window && !identity && !ping && !create_state && !manage_state)
+            || argc != (ready ? 2 : 3)) return 64;
     unsigned long pid = 0;
     if (!ready) {
         char *end = NULL;
@@ -230,8 +223,7 @@ int main(int argc, char **argv) {
     ManageState manage = {0, 0, 0, "unrecognized", "unavailable"};
     int completed = create_state ? linux_create_state(display, window, &attributes, &state)
         : manage_state ? manage_view_state(display, window, &attributes, &manage, layout)
-        : identity ? 1 : close_window ? ordinary_close(display, window)
-        : snapshot(display, window, &attributes, argv[3]);
+        : identity ? 1 : protocol(display, window, ping);
     printf("{\"found\":true,\"pid\":%lu,\"window\":\"0x%lx\",\"visible\":true,"
            "\"width\":%d,\"height\":%d,\"completed\":%s", pid, window, attributes.width,
            attributes.height, completed && !xerror ? "true" : "false");

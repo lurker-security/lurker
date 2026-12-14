@@ -144,27 +144,29 @@ class NativeDesktopScriptTests(unittest.TestCase):
         self.assertTrue(result["observations"]["normal_close_sent"])
         self.assertEqual(result["observations"]["desktop_exit"], 0)
 
-    def test_script_captures_pixels_closes_normally_and_reaps_children(self):
+    def test_script_verifies_response_closes_normally_and_reaps_children(self):
         result = self.execute()
         self.assertEqual((result["status"], result["cleanup"], result["retained"]), ("passed", "clean", []), result)
         observed = result["observations"]
-        self.assertEqual((result["scope"], observed["font_readability"]), ("window-lifecycle", "unverified"))
+        self.assertEqual(result["scope"], "window-lifecycle")
+        self.assertEqual(observed["window"], observed["window_reply"])
+        self.assertFalse(list(self.root.rglob("*.ppm")))
         self.assertNotIn("font", [item["role"] for item in result["queries"]])
         self.assertTrue(observed["normal_close_sent"])
         self.assertEqual(observed["desktop_exit"], 0)
         self.assertEqual((self.root / "display/home/ordinary-close.txt").read_text(), "WM_DELETE_WINDOW\n")
 
-    def test_failed_frame_observation_still_closes_the_application_normally(self):
-        observer = self.root / "refused-frame-observer"
+    def test_failed_window_response_still_closes_the_application_normally(self):
+        observer = self.root / "refused-ping-observer"
         observer.write_text("#!" + sys.executable + "\nimport os,sys\n"
-                            "if sys.argv[1]=='snapshot' and sys.argv[-1].endswith('rendered-frame.ppm'):\n"
+                            "if sys.argv[1]=='ping':\n"
                             " print('{\"found\":false}');raise SystemExit(2)\n"
                             "os.execv(" + repr(self.native.observer) + ", [" + repr(self.native.observer) + "]+sys.argv[1:])\n")
         observer.chmod(0o700)
         self.request["observer"] = self.record(observer)
         result = self.execute()
         self.assertEqual((result["status"], result["reason"], result["cleanup"]),
-                         ("failed", "desktop-window-changed", "clean"), result)
+                         ("failed", "desktop-window-changed-or-unresponsive", "clean"), result)
         self.assertTrue(result["observations"]["normal_close_sent"])
         self.assertEqual(result["observations"]["desktop_exit"], 0)
 

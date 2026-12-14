@@ -55,7 +55,7 @@ Keep the first observation unchanged when late output or exit becomes available.
 
 Use `X11InputOwner` from `x11_input_owner.py` with `run_desktop(request, workflow=fixed_script)`.
 The workflow is an internal script function. Do not load a function from an operator request.
-The ordinary X11 S05 entry point verifies the startup window and its readable text before any typed input.
+The X11 S05 entry point verifies the startup window and its event loop before any typed input.
 
 The input owner requires the original application and display process handles and birth records.
 Before each command, verify those records, the installed application bytes, the observer, the tools, and the authorization file.
@@ -64,7 +64,7 @@ Record the gated input child. Repeat the ownership checks before `observe()` rel
 Stop further dispatch after a command fails or remains unresolved.
 
 For a scripted input workflow, discard application stdout and stderr from launch.
-Capture initial frames before the workflow starts. Do not capture another frame after private input.
+Use window properties and protocol replies. Do not capture images.
 Keep typed-command output in private pipes. Publish fixed command facts and terminal facts only.
 
 If input remains pending, write the first `result.json` with the failed observation and retained resources.

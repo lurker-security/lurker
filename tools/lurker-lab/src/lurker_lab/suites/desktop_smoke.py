@@ -12,7 +12,6 @@ from .installed_helper import installed_package_unchanged
 from .schema import digest
 from .storage_inventory import capture_storage
 from .x11_probe import compile_x11_probe
-from .x11_start_text import observe_start_text
 from .bundles import load_json
 
 
@@ -119,8 +118,7 @@ def desktop_smoke(case, inputs, identity, state):
                              for item in value["retained"])
                      and isinstance(value.get("observations"), dict)
                      and isinstance(value["observations"].get("window", {}), dict)
-                     and value.get("scope") == "window-lifecycle"
-                     and value["observations"].get("font_readability") == "unverified")
+                     and value.get("scope") == "window-lifecycle")
         except (OSError, ValueError, TypeError):
             valid = False
         if not valid:
@@ -134,6 +132,8 @@ def desktop_smoke(case, inputs, identity, state):
         window = observed.get("window", {})
         checks = (("display-ready", observed.get("display_ready") is True),
                   ("owned-window-visible", observed.get("pid_match") is True and window.get("visible") is True),
+                  ("owned-window-responsive", observed.get("window_reply") == window
+                   and window.get("completed") is True and window.get("found") is True),
                   ("software-backend-selected", observed.get("software_backend_requested") is True),
                   ("normal-close-sent", observed.get("normal_close_sent") is True),
                   ("desktop-exit", observed.get("desktop_exit")),
@@ -141,12 +141,6 @@ def desktop_smoke(case, inputs, identity, state):
                   ("desktop-run-passed", value["status"] == "passed" and result["exit"] == 0))
         for identifier, observation in checks:
             case.check(identifier, observation)
-        try:
-            text = observe_start_text(case.work / "display/rendered-frame.ppm", observed.get("frame_sha256"))
-        except (OSError, ValueError):
-            text = {"readable": False, "reason": "rendered-frame-unavailable-or-changed"}
-        case.add_evidence("startup-text", text)
-        case.check("startup-text-readable", text["readable"] is True)
         try:
             installed = installed_package_unchanged(state)
         except (OSError, ValueError, KeyError, TypeError):

@@ -27,7 +27,9 @@ int main(int argc, char **argv) {
     XChangeProperty(display, window, XInternAtom(display, "_NET_WM_PID", False), XA_CARDINAL, 32,
                      PropModeReplace, (unsigned char *)&pid, 1);
     Atom deletion = XInternAtom(display, "WM_DELETE_WINDOW", False);
-    if (strcmp(mode, "no-close")) XSetWMProtocols(display, window, &deletion, 1);
+    Atom ping = XInternAtom(display, "_NET_WM_PING", False);
+    Atom protocols[] = {ping, deletion};
+    XSetWMProtocols(display, window, protocols, !strcmp(mode, "no-close") ? 1 : 2);
     XSelectInput(display, window, ExposureMask | StructureNotifyMask);
     XMapWindow(display, window);
     XFlush(display);
@@ -82,6 +84,12 @@ int main(int argc, char **argv) {
                 }
             }
             XFreeGC(display, context);
+            XFlush(display);
+        }
+        if (event.type == ClientMessage && event.xclient.data.l[0] == (long)ping) {
+            event.xclient.window = DefaultRootWindow(display);
+            if (!strcmp(mode, "wrong-ping")) event.xclient.data.l[2]++;
+            XSendEvent(display, event.xclient.window, False, SubstructureNotifyMask, &event);
             XFlush(display);
         }
         if (event.type == ClientMessage && event.xclient.message_type == XInternAtom(display, "WM_PROTOCOLS", False)
