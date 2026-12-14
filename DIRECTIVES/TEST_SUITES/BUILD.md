@@ -206,8 +206,8 @@ Confirm that the original attachment inventory is restored.
 Publish the verified DMG without replacing earlier evidence.
 Keep the machine lock if build ownership or attachment cleanup is uncertain.
 
-Run positive integration controls only on the shared Mac.
-Run malformed-input and ownership rejection controls on a disposable host.
+Use the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac) for installed package tests.
+Keep privileged installer controls that change ownership or use malformed packages on a disposable host.
 Use inert compiler and image fixtures for tool controls.
 These controls do not qualify Lurker or its encryption backends.
 B05 and B06 must verify an administrator-owned app copy before installed product cases receive credit.
