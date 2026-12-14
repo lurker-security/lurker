@@ -1208,7 +1208,12 @@ class QualificationCandidateTests(unittest.TestCase):
         [mac_window] = [row for row in rows if row['host'] == 'macos' and row['id'] == 'S05']
         self.assertTrue(mac_window['key'].endswith('/macos-accessible-window'))
         self.assertIn('focused-window-confirmed', mac_window['assertions'])
-        for identifier, label in (('S06', 'S06–S07 procedures'), ('R06', 'R01–R08 procedures')):
+        missing_focus = mac_window | {"assertions": [item for item in mac_window['assertions']
+                                                       if item != 'focused-window-confirmed']}
+        self.assertIn('1 full S05 procedures, starting with macos/S05',
+                      other_qualification_gaps([missing_focus if row == mac_window else row for row in rows]))
+        for identifier, label in (('S06', 'S06–S07 procedures'), ('S07', 'S06–S07 procedures'),
+                                  ('R06', 'R01–R08 procedures')):
             self.assertNotIn(label, gaps)
             [mac] = [row for row in rows if row['host'] == 'macos' and row['id'] == identifier]
             self.assertIn('1 ' + label + ', starting with macos/' + identifier,

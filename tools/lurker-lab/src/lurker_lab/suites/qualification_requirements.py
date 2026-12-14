@@ -41,7 +41,10 @@ def other_qualification_gaps(rows):
     admitted = {row["key"] for row in rows}
     procedures = {f'{row["host"]}/{row["id"]}' for row in rows}
     fixed = {key for host in HOST_IDS for key in required_fixed_keys(host)}
-    full_windows = {row["host"] for row in rows if row["id"] == "S05" and "startup-text-readable" in row["assertions"]}
+    mac_window = {"owned-window-visible", "focused-window-confirmed", "software-backend-selected", "normal-close-sent",
+                  "desktop-exit", "desktop-run-passed", "installed-source-unchanged", "storage-unchanged"}
+    full_windows = {row["host"] for row in rows if row["id"] == "S05" and
+                    (mac_window if row["host"] == "macos" else {"startup-text-readable"}) <= set(row["assertions"])}
     frontend = {f"{host}/{identifier}" for host in HOST_IDS for identifier in ("S06", "S07")}
     regression = {f"{host}/R{i:02d}" for host in HOST_IDS for i in range(1, 9)
                   if i not in (2, 3, 7, 8) and (host != "macos" or i not in (4, 5))}
