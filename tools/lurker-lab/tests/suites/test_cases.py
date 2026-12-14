@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 from types import SimpleNamespace
+from unittest.mock import patch
 import unittest
 
 from lurker_lab.common.records import json_bytes, read_json
@@ -29,6 +30,30 @@ class CaseExecutionTests(unittest.TestCase):
 
     def case(self):
         return Case(self.plan, self.row, self.recipe, "1" * 64, self.root / "results", self.root / "work")
+
+    def test_unconfirmed_observer_is_an_error_before_product_comparison(self):
+        from lurker_lab.suites.classification import CaseResult, qa_outcome
+        self.plan["schema"] = 3
+        log = self.root / "observed.log"
+        log.write_bytes(b"no outcome")
+        inputs = SimpleNamespace(tools={"python": sys.executable}, tools_archive=None, tools_sha256=None)
+        for index, method in enumerate(("terminal_operation", "private_json_operation")):
+            case = Case(self.plan, self.row, self.recipe, "1"*64, self.root / f"results{index}", self.root / f"work{index}")
+            result = dict(status="observer-timeout", retained=True, process={"pid": 1}, guardian={"pid": 2}, log=str(log))
+            function = "execute_terminal" if index == 0 else "execute_private_json"
+            with patch("lurker_lab.suites.cases." + function, return_value=result):
+                record = case.run(lambda c: getattr(c, method)("probe", [], self.root, {}, inputs, *([[], []] if index == 0 else [{}])),
+                                  report_script_errors=True)
+            self.assertEqual(record["steps"], [])
+            self.assertTrue(case.retained)
+            self.assertEqual(qa_outcome(CaseResult(self.row["key"], record["status"], record["reason"])).status, "ERROR")
+
+    def test_unconfirmed_qa_cleanup_is_script_error_after_passing_assertions(self):
+        self.plan["schema"] = 3
+        case = self.case()
+        case.check("compile", 0)
+        case.cleanup = "unknown"
+        self.assertEqual(case.finish()["reason"], "script-error")
 
     def test_native_command_writes_one_receipt_with_ordered_observations(self):
         case = self.case()

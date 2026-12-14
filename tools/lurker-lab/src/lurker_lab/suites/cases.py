@@ -16,6 +16,15 @@ from .terminal import execute_terminal
 from .private_json import execute_private_json
 
 
+class ObserverError(Exception):
+    """The observer could not confirm the product outcome."""
+
+
+def check_observer(result):
+    if result["status"] == "observer-timeout" or result.get("protocol_error") == "guardian-exit-failed":
+        raise ObserverError(result["status"])
+
+
 class CaseFailed(Exception):
     """Stop the current case at its first failed comparison."""
 
@@ -253,6 +262,7 @@ class Case:
                                  for record in result.get('helper_create_processes',[]))
             self.retained.extend({'kind':'native-helper-open-observer',**record,'operation':str(root),'reason':reason}
                                  for record in result.get('helper_open_processes',[]))
+        check_observer(result)
         return result|{'published_log':log}
 
     def _terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds, options, *, cleanup=False):
@@ -275,6 +285,7 @@ class Case:
                                  for kind, record in identities.values())
             self.retained.extend({'kind':'native-loop-proof',**record,'operation':str(operation_root),'reason':reason}
                                  for record in result.get('loop_proof_processes',[]))
+        check_observer(result)
         return result | {"published_log": log}
 
     def command(self, identifier, argv, cwd, environment, *, observe=None, collect=None, control_input=None):
@@ -303,7 +314,11 @@ class Case:
         if self.retained:
             self.add_evidence("retained-resources", {"resources": self.retained})
         if self.status == "PASS" and self.cleanup in {"unknown", "retained"}:
-            self.status, self.reason = "FAIL", "cleanup"
+            if self.plan.get("schema") == 3:
+                self.add_evidence("script-error", {"type": "UnconfirmedCleanup", "cleanup": self.cleanup})
+                self.status, self.reason = "FAIL", "script-error"
+            else:
+                self.status, self.reason = "FAIL", "cleanup"
         value = {"schema": 1, "round": self.plan["round"], "host": self.planned["host"], "key": self.planned["key"],
                  "plan_sha256": self.plan_sha256, "recipe_sha256": self.planned["recipe_sha256"],
                  "artifact_sha256": self.artifact_sha256, "status": self.status, "reason": self.reason,
@@ -324,7 +339,7 @@ class Case:
             operation(self)
         except (CaseFailed, CaseBlocked):
             pass
-        except (OSError, ValueError, KeyError, TypeError, RuntimeError, SubprocessError) as error:
+        except (ObserverError, OSError, ValueError, KeyError, TypeError, RuntimeError, SubprocessError) as error:
             if not report_script_errors:
                 raise
             self.guard()
