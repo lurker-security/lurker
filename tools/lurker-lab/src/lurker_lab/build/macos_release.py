@@ -49,6 +49,7 @@ def capture_commands(case, journal, names, label):
                                          path.read_bytes().decode('utf-8', errors='replace').encode('utf-8'))
         records[name] = record | {'logs': logs}
     case.add_evidence(label + '-commands', records)
+    return records
 
 
 def retain_uncertain(case, journal):
@@ -89,9 +90,17 @@ def build_macos(case, inputs, identity, cache_root, state, assets, build_runtime
     built = {}
 
     def observed_build(result):
+        failed_before_dmg = False
         try:
             built.update(output_record(output))
-            capture_commands(case, pipeline, BUILD_JOBS, 'macos-build')
+            commands = capture_commands(case, pipeline, BUILD_JOBS, 'macos-build')
+            # native_command records a terminal exit before aborting the pipeline.
+            # A failed compiler cannot leave a DMG if the packager never started.
+            failed_before_dmg = (result['status'] == 'completed' and result['exit'] == 1
+                                 and built.get('built') is False
+                                 and not any(path.name in {'dmg', 'inputs.json'} for path in pipeline.iterdir())
+                                 and any(row['exit'] > 0 and 'native.log' in row['logs']
+                                         for row in commands.values()))
             valid = (result['exit'] == 0 and built.get('built') is True
                      and built.get('source_commit') == inputs.product['commit']
                      and built.get('candidate') == str(inputs.source / 'dist' / ('Lurker-' + version + '-macos-' + architecture + '.dmg'))
@@ -105,7 +114,7 @@ def build_macos(case, inputs, identity, cache_root, state, assets, build_runtime
         except (OSError, ValueError, KeyError, TypeError):
             valid = False
         case.add_evidence('macos-build-result', built)
-        if not valid:
+        if not valid and not failed_before_dmg:
             # A failed product packager can retain its private image attachment.
             # Keep the machine lock until the original journal is reconciled.
             retain_uncertain(case, pipeline)
