@@ -54,7 +54,7 @@ read/write, close it normally and reopen it with the data intact.
    cases. Scope SQLite WAL, full-storage, injected I/O errors and crash tests to
    the affected behavior. Do not equate an orderly reboot with abrupt failure.
 
-Test file fixtures before assigned devices. On the shared Mac use additional close/reopen checks and an explicitly assigned USB sample.
+Test file fixtures before assigned devices. On the physical Mac, use the additional close and reopen checks. Keep USB tests deferred under the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac).
 
 Run the actual CLI and desktop/helper paths required by the round. Keep native
 tool controls, development binaries, staged artifacts and installed-package

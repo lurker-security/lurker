@@ -85,7 +85,7 @@ Keep each profile explicit in the worker manifest and result.
 Run `test_namespace_directory.py`, `test_mounted_namespace.py`, and `test_mount_privacy.py` for protocol controls.
 Run `test_namespace_control_native.py` and `test_mount_privacy_native.py` only on assigned disposable VMs.
 Use the real four pinned inputs, real native mount guard, and ordinary owned fixture retirement.
-Exclude the physical Mac from these controls. Keep Mac testing on happy cases.
+Exclude the physical Mac from these controls. For installed Mac cases, apply the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac).
 
 Memory-fixture controls do not complete S03, S04, V01, or V02.
 Product commands, backend and decrypted-device admission, close and reopen, and persistence remain required.

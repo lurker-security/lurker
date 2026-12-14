@@ -155,7 +155,7 @@ The fixed inputs, lock, native probes, mount guard, file phases, and VM fixture 
 Use [the namespace contract](MOUNTED_NAMESPACE.md) for the implemented namespace actions and VM privacy controls.
 Product command interfaces, the Linux fixture authority, and the supervised Linux payload case bridge are implemented.
 Complete installed-product orchestration, original product lease admission, and other native encrypted source adapters remain required.
-Native Mac probe execution remains unverified. Keep the physical Mac on happy cases only.
+Native Mac probe execution remains unverified.
 Use the independent encrypted Linux controls in STORAGE_FRONTENDS.md to test actual close and reopen persistence of these actions.
 Do not register a complete storage operation or dispatch full qualification until its required case recipe and adapter exist.
 
