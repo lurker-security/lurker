@@ -162,6 +162,26 @@ class DragonFlyModuleTests(unittest.TestCase):
 
 
 class FreeBSDRuntimeTests(unittest.TestCase):
+    def test_dragonfly_patched_port_uses_only_its_registered_notices(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            owner = "fusefs-libs-2.9.9_3"
+            old = root / "licenses/fusefs-libs-2.9.9_2"
+            old.mkdir(parents=True)
+            notice = old / "LICENSE"
+            notice.write_text("notice")
+            outputs = {("ldd", "cryfs"): "libfuse.so.2 => /usr/local/lib/libfuse.so.2",
+                       ("pkg", "which", "-q", "/usr/local/lib/libfuse.so.2"): owner,
+                       ("pkg", "query", "%n %v %o", owner): "fusefs-libs 2.9.9_3 filesystems/fusefs-libs",
+                       ("pkg", "query", "%L", owner): "LGPL21", ("pkg", "query", "%Fp", owner): str(notice)}
+            with (patch.object(BUILD, "capture", side_effect=lambda argv, _: outputs[tuple(argv)]),
+                  patch.object(BUILD, "FREEBSD_LICENSE_ROOT", root / "licenses")):
+                BUILD.freebsd_runtime_packages(Path("cryfs"), root, root / "out", "DragonFly")
+                self.assertEqual((root / "out" / owner / "LICENSE").read_text(), "notice")
+                (old / "unregistered").touch()
+                with self.assertRaisesRegex(RuntimeError, "license missing"):
+                    BUILD.freebsd_runtime_packages(Path("cryfs"), root, root / "bad", "DragonFly")
+
     def test_static_boost_notice_is_retained_without_a_dynamic_dependency(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

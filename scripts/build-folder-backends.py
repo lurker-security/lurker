@@ -387,6 +387,19 @@ def freebsd_runtime_packages(binary: Path, src: Path, licenses: Path,
         name, version, origin = capture(["pkg", "query", "%n %v %o", owner], src).split()
         license_names = capture(["pkg", "query", "%L", owner], src).splitlines()
         notice = FREEBSD_LICENSE_ROOT / owner
+        if system == "DragonFly" and not notice.exists():
+            # A patched port can keep its original license directory. Accept
+            # only a single notice set registered to this exact library owner.
+            registered = {Path(item) for item in capture(["pkg", "query", "%Fp", owner], src).splitlines()
+                          if Path(item).parent.parent == FREEBSD_LICENSE_ROOT}
+            directories = {item.parent for item in registered if item.name == "LICENSE"}
+            if len(directories) == 1:
+                candidate = directories.pop()
+                if (candidate.name.startswith(name + "-") and candidate.resolve() == candidate
+                        and registered and all(p.parent == candidate and p.is_file() and not p.is_symlink()
+                                               for p in registered)
+                        and set(candidate.iterdir()) == registered):
+                    notice = candidate
         if not notice.is_dir() or not any(p.is_file() for p in notice.rglob("*")):
             raise RuntimeError(system + " runtime package license missing: " + owner)
         shutil.copytree(notice, licenses / owner, dirs_exist_ok=True)
