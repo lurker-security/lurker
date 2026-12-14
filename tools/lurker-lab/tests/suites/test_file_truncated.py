@@ -110,21 +110,24 @@ class FileTruncatedCaseTests(unittest.TestCase):
         result = self.control.execute('openssl')
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
 
-    def test_physical_mac_is_explicitly_blocked_before_any_installation_secret_or_payload(self):
+    def test_mac_runs_each_backend_and_all_preservation_checks(self):
         for backend in DIAGNOSTICS:
             with self.subTest(backend=backend):
                 control = TruncatedControl(self)
-                control.inputs = replace(control.inputs, tools={}, native_providers={})
                 result = control.execute(backend, 'macos')
-                self.assertEqual((result['status'], result['reason'], result['steps'], result['cleanup']), ('BLOCKED', 'setup', [], 'not-needed'))
-                self.assertEqual((control.credential_calls, control.installed_calls), (0, 0))
-                self.assertFalse((control.case.work / 'payload').exists())
-                probe = next(path for path in result['evidence'] if path.endswith('-blocked-probe.json'))
-                self.assertIn('physical-mac-happy-only', (control.case.result_root / probe).read_text())
+                self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
+                for name in TRUNCATIONS:
+                    self.assertIn(name + '-inputs-unchanged', [step['id'] for step in result['steps']])
 
-    def test_darwin_identity_cannot_run_a_vm_negative_recipe(self):
-        with self.assertRaisesRegex(ValueError, 'physical Mac'):
-            self.control.execute(identity_system='Darwin')
+    def test_mac_cannot_publish_partial_plaintext(self):
+        self.control.change('# FAILED_OUTPUT', "destination.write_bytes(b'partial plaintext')")
+        result = self.control.execute(host='macos')
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'prefix-eight-destination-absent'))
+
+    def test_mac_recipe_and_host_must_agree(self):
+        for host, system in (('debian', 'Darwin'), ('macos', 'Linux')):
+            with self.subTest(host=host), self.assertRaisesRegex(ValueError, 'native platform'):
+                TruncatedControl(self).execute(host=host, identity_system=system)
 
     def test_missing_provider_blocks_only_cms_before_credentials(self):
         self.control.inputs = replace(self.control.inputs, native_providers={})

@@ -38,7 +38,7 @@ def file_truncated_recipe(host, backend):
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
             'phase': 'exercise', 'cleanup': 'private-files-removed',
             'parameters': {'input': copy.deepcopy(BITCOIN), 'backend': backend,
-                           'negative_tests_permitted': host != 'macos', 'truncations': list(TRUNCATIONS),
+                           'negative_tests_permitted': True, 'truncations': list(TRUNCATIONS),
                            'gpg_invocations': 5,
                            'openssl_queries': {'version': 5, 'modules-directory': 5, 'certificate-decrypt': 0, 'other': 0},
                            'private_diagnostics': {name + '-decrypt': copy.deepcopy(DIAGNOSTICS[backend]) for name in TRUNCATIONS}},

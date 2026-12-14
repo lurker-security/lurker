@@ -490,10 +490,13 @@ class DevelopmentCatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'linux-device-policy'):
             development_catalog(['debian'],'1'*64,supported_operations('debian')-{'linux-device-policy'},suite='policy')
 
-    def test_mac_negative_routes_stay_planned_but_are_disallowed_by_the_frozen_policy(self):
+    def test_mac_file_negative_routes_have_distinct_frozen_variants(self):
         catalog, _ = development_catalog(["macos"], "1" * 64, supported_operations("macos"), suite="file")
         for recipe in catalog["recipes"].values():
-            if recipe["id"] in {"E10", "E11"}:
+            if recipe["id"] == "E10":
+                self.assertTrue(recipe["parameters"]["negative_tests_permitted"])
+                self.assertTrue(recipe["key"].endswith("/default"))
+            elif recipe["id"] == "E11":
                 self.assertFalse(recipe["parameters"]["negative_tests_permitted"])
                 self.assertTrue(recipe["key"].endswith("/negative-policy-blocked"))
             elif recipe["suite"] == "file":

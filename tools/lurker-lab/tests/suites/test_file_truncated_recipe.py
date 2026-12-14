@@ -16,7 +16,7 @@ class FileTruncatedRecipeControls(unittest.TestCase):
                 parts = case_key(recipe['key'])
                 self.assertEqual(parts[2], backend)
                 self.assertEqual(parts[5:9], ['file', 'login-user', 'cli', 'passphrase'])
-                self.assertEqual(parts[-1], 'negative-policy-blocked' if host == 'macos' else 'default')
+                self.assertEqual(parts[-1], 'default')
                 self.assertEqual(recipe['requires'], [key_for(host, 'B05')])
                 identifiers = [item['id'] for item in recipe['assertions']]
                 self.assertEqual(len(identifiers), len(set(identifiers)))
@@ -39,9 +39,9 @@ class FileTruncatedRecipeControls(unittest.TestCase):
             self.assertEqual(recipe['parameters']['gpg_invocations'], 5)
             self.assertEqual(recipe['parameters']['openssl_queries']['version'], 5)
 
-    def test_mac_freezes_an_explicit_negative_policy_block_without_omitting_coverage(self):
+    def test_mac_requires_all_refusals_and_preservation_checks(self):
         recipe = file_truncated_recipe('macos', 'age')
-        self.assertFalse(recipe['parameters']['negative_tests_permitted'])
+        self.assertTrue(recipe['parameters']['negative_tests_permitted'])
         self.assertEqual(recipe['parameters']['truncations'], list(TRUNCATIONS))
         self.assertIn('last-byte-destination-absent', [item['id'] for item in recipe['assertions']])
 
