@@ -66,7 +66,25 @@ def assigned_catalog(assignments, selection):
     return qa_catalog(reboot_hosts=reboot, hosts=hosts, disruptive_hosts=enabled, **selection)
 
 
-def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), disruptive_hosts=HOST_IDS):
+def redundant_keys(available, selected):
+    """Collapse only reviewed aliases, and only while the full operations still agree."""
+    required = {key for name in selected for key in available[name][0]["requires"]}
+    for key in selected - required:
+        row, recipe = available[key]
+        if row["id"] == "L05" and recipe["operation"] == "linux-directory-lifecycle":
+            primary = key.replace("/L05/", "/V02/")
+        elif row["id"] == "Y01" and recipe["operation"] == "cli-storage":
+            primary = key.replace("/Y01/", "/S03/").replace("/inner/", "/container/")
+        else:
+            continue
+        if primary in selected:
+            original = available[primary][1]
+            if original == recipe | {field: original[field] for field in ("key", "id", "suite")}:
+                yield key
+
+
+def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), disruptive_hosts=HOST_IDS,
+               historical=False):
     """Resolve prerequisites from the complete inventory before narrowing a selection."""
     hosts = set(hosts)
     if not hosts or not hosts.issubset(HOST_IDS):
@@ -103,6 +121,8 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), disru
         pending.extend(matches)
     if not cases:
         pending.extend(available)
+    if not historical:
+        pending = sorted(set(pending) - set(redundant_keys(available, set(pending))))
     selected = {}
     recipes = {}
     while pending:

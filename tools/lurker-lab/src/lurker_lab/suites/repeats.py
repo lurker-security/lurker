@@ -86,7 +86,7 @@ def read_repeat(root):
         catalog, rows = assigned_catalog(hosts, {})
     else:
         # Historical rounds included unassigned reboot cases as policy blocks.
-        catalog, rows = qa_catalog(reboot_hosts={name for name, row in hosts.items() if row["reboot_guest"]})
+        catalog, rows = qa_catalog(reboot_hosts={name for name, row in hosts.items() if row["reboot_guest"]}, historical=True)
     if ("selection" in inventory or set(inventory["hosts"]) != set(HOST_IDS)
             or catalog != frozen["catalog"] or rows != plan["plan"]):
         raise ValueError("repeat selection differs from the complete QA catalog")

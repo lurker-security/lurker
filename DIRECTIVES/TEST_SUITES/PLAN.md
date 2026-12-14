@@ -28,6 +28,13 @@ Give a distinct tuple to each listed input when a row requires separate fixtures
 For other variations in the same fixture, use ordered step IDs within the case.
 Never add a second case for a procedure already identified by an ID, such as the Linux Wayland check.
 
+When both labels select the same operations, run the Linux UFS2 directory
+checks under V02 instead of L05. Run the DragonFly LUKS1 file smoke check
+under S03 instead of Y01. Keep L05 LUKS2 and Y01 VeraCrypt. Keep individually
+selected aliases available for pilots. Compare the full recipes except for
+key, ID and suite before removing a duplicate. Preserve separate runs if
+any check differs. Never copy a result to the omitted key.
+
 ## Identity and exclusions
 
 Use a stable case key with these ordered fields. Use lower-case ASCII slugs for dimension values.

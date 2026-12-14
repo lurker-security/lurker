@@ -36,7 +36,7 @@ class PackagePlannerTests(unittest.TestCase):
                        "from lurker_lab.common.version import tools_identity;"
                        "from lurker_lab.suites.qa_catalog import qa_catalog;"
                        "import jinja2;assert tools_identity()['commit']==sys.argv[2];"
-                       "assert len(qa_catalog(reboot_hosts=set())[1])==1905")
+                       "assert len(qa_catalog(reboot_hosts=set())[1])==1886")
             subprocess.run([sys.executable, "-ISB", "-c", command, str(archive / "tools.zip"), version["commit"]],
                            cwd=root, check=True)
             assignments = read_json(archive / "packages.json")
@@ -46,7 +46,7 @@ class PackagePlannerTests(unittest.TestCase):
             transfer = pack_inputs(archive, root / "inputs.tar.gz")
             frozen = unpack_inputs(root / "inputs.tar.gz", transfer["sha256"], root / "worker")
             self.assertEqual(frozen["catalog"]["kind"], "qa")
-            self.assertEqual(len(frozen["plan"]["plan"]), 1905 - 56)
+            self.assertEqual(len(frozen["plan"]["plan"]), 1886 - 56)
             self.assertFalse(any(row["id"] in {"V10", "F06", "N06", "Y07"} for row in frozen["plan"]["plan"]))
             self.assertIn("Disruptive tests disabled on", frozen["presentation"]["limits"][-1])
             self.assertFalse(any(name.startswith(("packages/", "source", "profiles")) for name in frozen["files"]))

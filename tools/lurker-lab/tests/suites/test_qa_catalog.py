@@ -42,8 +42,17 @@ class PackageOnlyCatalog(unittest.TestCase):
         by_key = {row["key"]: row for row in rows}
         expected = {row["key"]: row for row in self.original[1]
                     if row["id"] not in ("B01", "B02", "B03", "B04", "R05", "Y03")}
-        self.assertEqual(list(by_key), sorted(expected))
-        self.assertEqual(len(by_key), 1905)
+        omitted = expected.keys() - by_key.keys()
+        self.assertEqual(len(omitted), 19)
+        for key in omitted:
+            alias = expected[key]
+            self.assertIn(alias["id"], {"L05", "Y01"})
+            primary = key.replace("/L05/", "/V02/").replace("/Y01/", "/S03/").replace("/inner/", "/container/")
+            original = self.original[0]["recipes"][alias["recipe_sha256"]]
+            retained = catalog["recipes"][by_key[primary]["recipe_sha256"]]
+            self.assertEqual(original, retained | {k: original[k] for k in ("key", "id", "suite")})
+        self.assertEqual(set(by_key), expected.keys() - omitted)
+        self.assertEqual(len(by_key), 1886)
         for identifier in ("B05", "B06"):
             self.assertEqual({row["host"] for row in rows if row["id"] == identifier}, set(HOST_IDS))
         for row in rows:
@@ -59,6 +68,19 @@ class PackageOnlyCatalog(unittest.TestCase):
             else:
                 self.assertEqual(row["assertions"], original["assertions"])
                 self.assertTrue(set(original["requires"]).issubset(row["requires"]))
+
+    def test_single_alias_remains_selectable_and_changed_checks_are_never_merged(self):
+        from lurker_lab.suites.qa_catalog import redundant_keys
+        key = next(r["key"] for r in self.original[1] if r["key"].startswith("debian/L05/cryfs/"))
+        primary = key.replace("/L05/", "/V02/")
+        catalog, rows = qa_catalog(hosts=["debian"], reboot_hosts=set(), cases=[key])
+        self.assertIn(key, {r["key"] for r in rows})
+        records = {r["key"]: (r, self.original[0]["recipes"][r["recipe_sha256"]])
+                   for r in self.original[1] if r["key"] in {key, primary}}
+        self.assertEqual(list(redundant_keys(records, set(records))), [key])
+        row, recipe = records[key]
+        records[key] = row, recipe | {"assertions": recipe["assertions"][:-1]}
+        self.assertEqual(list(redundant_keys(records, set(records))), [])
 
     def test_filtered_pilots_always_finalize_installs(self):
         from lurker_lab.suites.execution_order import execution_order
