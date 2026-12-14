@@ -27,6 +27,12 @@ def main(argv=None):
     build.add_argument("--repo", type=Path, required=True)
     build.add_argument("--commit", required=True)
     build.add_argument("--output", type=Path, required=True)
+    retry = commands.add_parser("retry", help="reuse verified packages and build only unfinished targets")
+    retry.add_argument("--operation", required=True, help="previous release operation ID")
+    retry.add_argument("--config", type=Path, required=True)
+    retry.add_argument("--repo", type=Path, required=True)
+    retry.add_argument("--commit", required=True)
+    retry.add_argument("--output", type=Path, required=True, help="new empty package directory")
     validate = commands.add_parser("validate", help="run source controls only, without a release build")
     validate.add_argument("--config", type=Path, required=True)
     validate.add_argument("--repo", type=Path, required=True)
@@ -66,6 +72,9 @@ def main(argv=None):
             root = site.output_root / "builds" / args.operation
             if root.is_symlink() or not root.is_dir():
                 raise ValueError("unknown Build operation")
+            if args.command == "retry":
+                with collection_lock(root):
+                    root = prepare(site, args.repo, args.commit, args.output, previous=root)
         print(root.name, flush=True)
         with collection_lock(root):
             plan = read_plan(root)

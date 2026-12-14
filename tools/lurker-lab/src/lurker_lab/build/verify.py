@@ -13,6 +13,7 @@ from .report import exit_code, render
 
 
 def verify_host(root, name, plan, item, packages, directory, *, collected=False):
+    plan = plan | plan.get("reused", {}).get(name, {})
     if item["host"] != name or item["operation"] != plan["operation"]:
         raise ValueError("unexpected host or operation")
     if item["status"] not in {"PASS", "FAIL", "ERROR", "BLOCKED"}:
@@ -57,6 +58,8 @@ def verify(root, directory):
     results = read_json(root / "results.json")
     if plan.get("controls"):
         raise ValueError("source validation has no release packages")
+    if results.get("reused") != plan.get("reused"):
+        raise ValueError("Build package origins changed")
     if (root.name != plan["operation"] or set(results["hosts"]) != set(HOST_IDS)
             or any(results[key] != plan[key] for key in ("operation", "product", "tools", "version", "lockfile_sha256"))):
         raise ValueError("Build results differ from planned inputs")

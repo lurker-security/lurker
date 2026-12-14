@@ -58,10 +58,13 @@ def coordinate(root, plan, site, *, collecting=False):
     for name in hosts:
         folder = root / "hosts" / name
         path = folder / "collected.json"
+        origin = plan.get("reused", {}).get(name)
+        if origin and not path.exists():
+            raise ValueError(f"{name}: original receipt missing, refusing rebuild")
         if path.exists():
             item = read_json(path)
             if (item != read_json(folder / "terminal.json") or item["host"] != name
-                    or item["operation"] != plan["operation"]):
+                    or item["operation"] != (origin or plan)["operation"]):
                 raise ValueError("stored Build result differs from its native receipt")
             accept(name, item)
     if output is not None and results:

@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from lurker_lab.build import coordinator
 from lurker_lab.build.pipeline import package_name, recipes
+from lurker_lab.build.plan import reuse_packages
 from lurker_lab.build.report import publish
 from lurker_lab.build.verify import verify
 from lurker_lab.common.inventory import HOST_IDS, load_site
@@ -78,6 +79,7 @@ class BuildVerificationTests(unittest.TestCase):
                 self.assertEqual(coordinator.coordinate(root, plan, site, collecting=True), items)
                 self.assertEqual(read_json(manifest)["packages"], {k: v["package"] for k, v in items.items()})
         publish(root, plan, items)
+        self.check_retry(root, site, plan, items)
         moved = output.rename(directory / "elsewhere")
         clean = verify(root, moved)
         self.assertEqual(clean["exit"], 0)
@@ -92,3 +94,30 @@ class BuildVerificationTests(unittest.TestCase):
         (root / "report.html").write_text("changed")
         with self.assertRaisesRegex(ValueError, "replay"):
             verify(root, moved)
+
+    def check_retry(self, original, site, plan, items):
+        failed = dict(items, fedora=dict(host="fedora", operation=original.name, status="FAIL", stages=[]))
+        for file in ("terminal.json", "collected.json"):
+            atomic_json(original / "hosts/fedora" / file, failed["fedora"])
+        publish(original, plan, failed)
+        root = original.parent / "retry"
+        output = original.parent / "retry-output"
+        with patch("lurker_lab.build.plan.read_plan", return_value=plan | {"controls": []}):
+            reused = reuse_packages(original, root, output, plan["version"])
+        retry = plan | {"operation": root.name, "output": str(output), "reused": reused,
+                        "product": {"commit": "c" * 40}}
+        self.assertEqual(set(reused), set(HOST_IDS) - {"fedora"})
+        failed_again = failed["fedora"] | {"operation": root.name}
+        with (patch.object(coordinator, "contacts", return_value=(["fedora"], lambda *a, **kw: (None, None))) as probe,
+              patch.object(coordinator, "dispatch", return_value=failed_again) as launch):
+            results = coordinator.coordinate(root, retry, site)
+        self.assertEqual(list(probe.call_args.args[1]), ["fedora"])
+        launch.assert_called_once()
+        self.assertEqual(results["debian"], items["debian"])
+        atomic_json(root / "plan.json", retry)
+        atomic_json(root / "plan-sha256.json", {"sha256": sha256_file(root / "plan.json")})
+        self.assertEqual(publish(root, retry, results), 1)
+        self.assertEqual(verify(root, output)["hosts"]["debian"]["status"], "PASS")
+        for file in ("terminal.json", "collected.json"):
+            atomic_json(original / "hosts/fedora" / file, items["fedora"])
+        publish(original, plan, items)

@@ -7,16 +7,19 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shutil
 import subprocess
 import tempfile
 import tomllib
 
+from lurker_lab.common.capacity import allocation_capacity
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import bundle_source, package_tools, private_directory
 from lurker_lab.common.version import tools_identity
+from .verify import verify
 from .validation import CONTROLS
 from .stage import RELEASE_SECONDS
 from .deb_build import ASSETS as LINUX_ASSETS
@@ -28,7 +31,44 @@ def build_tools(identity):
     return identity | {"files": selected}
 
 
-def prepare(site, repo, revision, output, *, version=None):
+def reuse_packages(previous, work, output, version):
+    """Carry verified packages and their original receipts into a separate retry."""
+    old = read_plan(previous)
+    if old["controls"] or old["version"] != version:
+        raise ValueError("retry requires a release operation with the same package version")
+    directory = Path(old["output"])
+    audit = verify(previous, directory)
+    required = sum(item["package"]["bytes"] for item in read_json(previous / "results.json")["hosts"].values()
+                   if item["status"] == "PASS")
+    if not allocation_capacity({"reuse": (output, required)})["ready"]:
+        raise ValueError(f"Insufficient storage at {output} for {required} bytes of verified packages")
+    origins = {}
+    for name, result in audit["hosts"].items():
+        folder = previous / "hosts" / name
+        terminal = folder / "terminal.json"
+        if result.get("verification_error"):
+            raise ValueError(f"{name}: {result['verification_error']}")
+        if result["status"] != "PASS":
+            if terminal.exists() and read_json(terminal)["status"] == "PASS":
+                raise ValueError(f"{name}: collect the successful release before retrying")
+            continue
+        receipt = read_json(terminal)
+        package = receipt["package"]
+        origins[name] = old.get("reused", {}).get(name) or {
+            "operation": old["operation"], "product": old["product"], "tools": old["tools"]}
+        target = private_directory(work / "hosts" / name)
+        for file in ("terminal.json", "collected.json"):
+            shutil.copyfile(folder / file, target / file)
+        private_directory(target / "logs")
+        for stage in receipt["stages"]:
+            for log in stage["logs"]:
+                shutil.copyfile(folder / log["path"], target / log["path"])
+        private_directory(output / name)
+        shutil.copyfile(directory / package["path"], output / package["path"])
+    return origins
+
+
+def prepare(site, repo, revision, output, *, version=None, previous=None):
     if set(site.hosts) != set(HOST_IDS):
         raise ValueError("Build requires all eleven targets")
     if output is not None:
@@ -69,8 +109,6 @@ def prepare(site, repo, revision, output, *, version=None):
                  "lockfile_sha256": hashlib.sha256(content("Cargo.lock")).hexdigest(),
                  "controls": list(CONTROLS) if output is None else [],
                  "output": None if output is None else str(output.resolve())}
-        atomic_json(work / "plan.json", value)
-        atomic_json(work / "plan-sha256.json", {"sha256": sha256_file(work / "plan.json")})
         if output is not None:
             output.mkdir(mode=0o700, parents=True, exist_ok=True)
             if output.is_symlink() or any(output.iterdir()):
@@ -80,6 +118,10 @@ def prepare(site, repo, revision, output, *, version=None):
                 stream.write(json_bytes({"schema": 1, "packages": {}}))
                 stream.flush()
                 os.fsync(stream.fileno())
+            if previous is not None:
+                value["reused"] = reuse_packages(previous, work, output, release)
+        atomic_json(work / "plan.json", value)
+        atomic_json(work / "plan-sha256.json", {"sha256": sha256_file(work / "plan.json")})
         os.rename(work, root / identifier)
     return root / identifier
 
