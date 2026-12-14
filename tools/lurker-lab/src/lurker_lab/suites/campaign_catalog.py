@@ -11,7 +11,7 @@ from .schema import plan_row
 from .storage_campaign import BACKENDS, FAULTS, campaign_recipe
 
 
-CAMPAIGNS = (*FAULTS, "signatures", DESCRIPTOR, "firefox", "power-loss")
+CAMPAIGNS = (*FAULTS, "signatures", DESCRIPTOR, "firefox", "power-loss", "cryptomator-fence")
 
 
 def campaign_catalog(hosts, campaign, *, stress_hosts=()):
@@ -22,6 +22,10 @@ def campaign_catalog(hosts, campaign, *, stress_hosts=()):
         from .openbsd_signature_campaign import signature_recipe
         catalog, rows = {"schema": 1, "kind": "qa", "recipes": {}}, []
         recipes = [signature_recipe()]
+    elif host == "macos" and campaign == "cryptomator-fence":
+        from .macos_fence_campaign import fence_recipe
+        catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
+        recipes = [fence_recipe()]
     elif campaign == "power-loss":
         if host not in stress_hosts or host == "macos":
             raise ValueError("power loss requires allow_hardware_stress_tests on a disposable Linux or BSD target")

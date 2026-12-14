@@ -62,11 +62,15 @@ def wait_until(predicate, timeout=20):
 
 class MacWorkerLoss(MacDirectoryStorage):
     interrupted = False
+    require_signal = False
 
     def run(self):
         try:
             super().run()
         except WorkerUnavailable as error:
+            if self.case.retained:
+                self.case.add_evidence('unresolved-worker', {'problem': str(error)})
+                self.case.check(self.case.planned['assertions'][len(self.case.steps)], None)
             self.case.block('setup', {'capability': 'owned-' + self.backend + '-child', 'problem': str(error)})
 
     def prepare_image_prerequisites(self):
@@ -115,13 +119,16 @@ class MacWorkerLoss(MacDirectoryStorage):
             raise ValueError('the original FSKit table entry changed')
         return binding, worker_tokens(self.processes, binding, self.installed, self.root)
 
-    def interrupt(self):
+    def interrupt(self, writer=None):
         try:
             binding, tokens = self.live_worker('fault-first')
             self.case.add_evidence('fault-worker', {'session': binding, 'mount': self.volume,
                                    'audit_sha256': [hashlib.sha256(token).hexdigest() for token in tokens]})
             if self.live_worker('fault-final') != (binding, tokens):
                 raise ValueError('original task tokens or private session changed')
+            if writer is not None and writer.poll() is not None:
+                raise ValueError('C07 SQLite writer exited before the fault')
+            self.monitor_token = tokens[0]
             self.processes.interrupt(tokens[1])
         except (OSError, KeyError, ValueError, TypeError, RuntimeError) as error:
             if self.case.retained:
@@ -143,7 +150,7 @@ class MacWorkerLoss(MacDirectoryStorage):
         except FileNotFoundError:
             result = None
         if result is None:
-            verified = b'Backend exit result is unavailable' in output
+            verified = not self.require_signal and b'Backend exit result is unavailable' in output
         else:
             result = {name: result[name] for name in ('code', 'signal', 'closed_ack')}
             verified = (result == {'code': None, 'signal': signal.SIGKILL, 'closed_ack': False}
@@ -205,8 +212,15 @@ class MacWorkerLoss(MacDirectoryStorage):
 
 
 def worker_loss_case(case, inputs, identity, state, owner, archive):
-    admit_image_case(case, identity, macos_worker_loss_recipe(case.recipe['parameters']['backend']))
+    if case.recipe['id'] == 'C07':
+        from .macos_fence_campaign import MacFenceCampaign, fence_recipe
+        if case.plan['schema'] != 3 or not case.plan['round'].startswith('campaign-'):
+            raise ValueError('C07 requires its own disposable Mac campaign')
+        lifecycle, expected = MacFenceCampaign, fence_recipe()
+    else:
+        lifecycle, expected = MacWorkerLoss, macos_worker_loss_recipe(case.recipe['parameters']['backend'])
+    admit_image_case(case, identity, expected)
     if not isinstance(owner, dict) or any(owner.get(field) != getattr(identity, field)
                                           for field in ('host_id', 'uid', 'machine', 'boot')):
         raise ValueError('Mac worker loss requires the original host identity')
-    MacWorkerLoss(case, inputs, identity, state, owner, archive).run()
+    lifecycle(case, inputs, identity, state, owner, archive).run()

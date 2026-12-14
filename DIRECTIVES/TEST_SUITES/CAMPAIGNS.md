@@ -1,6 +1,6 @@
 # Separate qualification campaigns
 
-Use `--disposable` for all three campaigns. Confine full storage (C01) and
+Use `--disposable` for each campaign. Confine full storage (C01) and
 I/O errors (C02) to bounded private fixtures. Abrupt power loss (C06)
 also requires [hardware stress permission](SCOPE.md#host-permissions).
 
@@ -17,20 +17,40 @@ Require explicit checks for the fault target, the observed error or exit, and th
 | Browser profile | On supported Linux and BSD fixtures run the installed CLI with `scripts/test-backends.py --firefox` or OpenBSD RAID1C's `scripts/test-openbsd-raid1c.py --owner-user --firefox`, supplying the browser path. As the invoking user write a generated value from a loopback page, close and reopen the vault, then read it in a second Firefox process. |
 | Release signature | Use a disposable signing identity. Verify the signed full inventory and a single downloaded artifact. Alter a copy of the inventory and a copy of an artifact independently and require rejection. On OpenBSD verify that an unenrolled signer is rejected, the enrolled intact package is accepted, and a modified copy fails native verification. |
 | OpenBSD RAID1C descriptor | Remove only the descriptor on a closed fixture. Auto must refuse without changing either member. Reopen with explicit membership, restore the private descriptor, then verify Auto and both payload reads. |
-| macOS Cryptomator mountpoint | On unexpected FSKit detach require plaintext writes to the underlying directory to fail. Verify explicit recovery preserves a replacement and restores permissions only on the verified original. Use `scripts/test-cryptomator-fence.py`. |
+| macOS Cryptomator mountpoint | On unexpected FSKit detach require plaintext writes to the underlying directory to fail. Verify explicit recovery preserves a replacement and restores permissions only on the verified original. Use C07. |
 
-## Physical Mac Cryptomator restriction
+## Physical Mac Cryptomator fence
 
-The installed CLI in `Lurker.app/Contents/MacOS` selects the helper in
-`Contents/Helpers` before it reads `LURKER_BACKEND_DIR`.
+Use C07 separately from the [R03 worker loss tests](REGRESSION.md).
+Keep all three [Mac permissions](SCOPE.md#protect-the-physical-mac) false.
+Only the private APFS fixture is disposable.
+
+```sh
+lurker-test campaign --config site.toml --packages ./packages --host macos --campaign cryptomator-fence --disposable
+```
+
+The installed CLI selects `Contents/Helpers` before `LURKER_BACKEND_DIR`.
 See `private_program` in [folder.rs](../../crates/lurker-core/src/folder.rs).
-The test wrapper cannot start and own the JVM in this configuration.
-The fence script returns exit 2 and the capability `owned-cryptomator-child`
-before it creates a fixture. This restriction applies to the crash campaign only.
+The wrapper in `scripts/test-cryptomator-fence.py` cannot own that JVM.
+It still returns exit 2 for the installed app. C07 uses the installed
+helper unchanged. Do not substitute a development CLI or a VM.
 
-Keep this campaign open until the suite can stop the exact worker safely with
-the installed app intact. Do not signal a PID from a session file, replace the
-bundled helper, or give credit for a development CLI or a VM run.
+1. Create a vault on a private APFS image. Mount it through FSKit.
+   Commit and sync an 8192-byte file and the same bytes in SQLite WAL mode.
+   Keep the writer open during the fault.
+2. Check the image, mount, session, fence, supervisor and JVM twice.
+   Check their native process identities and the installed file digests.
+   Send SIGKILL with the original JVM audit token. Never signal a session PID.
+   If the host cannot prove ownership or use the token, block the test.
+3. Require the SIGKILL result and automatic FSKit detach. Verify mode 000
+   and denied file creation. Move the original directory and create an
+   empty replacement. Require the CLI to refuse fence restoration.
+   Check both inodes and modes. Confirm the original still denies writes.
+4. Remove only the verified empty replacement. Put the original back.
+   Require explicit close to restore mode 0750 and report the failed worker.
+   Verify the archived result. Reopen and check the exact file, SQLite row
+   and database integrity. Close normally and verify the original permissions.
+   Check image release and the installed files. Retain unresolved fixtures.
 
 ## Linux storage campaign commands
 

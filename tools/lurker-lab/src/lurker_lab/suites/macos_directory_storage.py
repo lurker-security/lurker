@@ -90,7 +90,10 @@ class MacDirectoryStorage(MacPreferencesLifecycle):
         self.filesystem = case.recipe['parameters']['filesystem']
         self.image = NATIVE_IMAGES[self.filesystem](self, self.source.parent)
         prepare_directory_access(self, identity, owner, state)
-        self.payload_inputs = prepare_storage_case_inputs(case, archive)
+        self.prepare_payload(archive)
+
+    def prepare_payload(self, archive):
+        self.payload_inputs = prepare_storage_case_inputs(self.case, archive)
 
     def observe(self, label, *, cleanup=False):
         self.image.observe(label + '-backing', cleanup=cleanup)
@@ -180,7 +183,7 @@ class MacFuseDirectoryStorage(MacDirectoryLifecycle):
 
 
 def macos_directory_storage_case(case, inputs, identity, state, archive, owner):
-    if case.recipe['id'] == 'R03':
+    if case.recipe['id'] in ('R03', 'C07'):
         from .macos_worker_loss import worker_loss_case
         return worker_loss_case(case, inputs, identity, state, owner, archive)
     parameters = case.recipe['parameters']
