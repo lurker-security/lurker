@@ -4,6 +4,7 @@ import hashlib
 import os
 import platform
 import re
+from contextlib import contextmanager
 
 from lurker_lab.common.records import json_bytes
 from .age_passphrase import file_observation
@@ -12,7 +13,7 @@ from .bundles import load_json
 from .catalog import BITCOIN, assertion, key_for
 from .freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FILE
 from .freebsd_guardian_file_admin import CLI, FILE_SIZES, GUARDIAN, administrator_guardian_file_source
-from .freebsd_state import assigned_partition_restored
+from .freebsd_state import assigned_partition_restored, storage_restored
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from lurker_lab.common.pkg_inputs import administrator_file
@@ -44,7 +45,8 @@ def freebsd_guardian_file_recipe(backend, filesystem, source="file"):
             "artifact_kind": "installed", "timeout_seconds": 2700, "requires": [requires],
             "fixture": "assigned-device" if device else "private-files", "privilege": "mixed", "phase": "exercise",
             "cleanup": "release-owned-storage",
-            "parameters": {"backend": backend, "filesystem": filesystem, "input": dict(BITCOIN)},
+            "parameters": {"backend": backend, "filesystem": filesystem, "input": dict(BITCOIN),
+                           **({"native_virtual_disk": True} if device else {})},
             "assertions": [assertion(name) for name in ("installed-artifact-match", "pinned-input-match",
                            "storage-inventory-readable", *checks, "installed-source-unchanged",
                            "native-inventory-restored", "cleanup-complete")]}
@@ -113,6 +115,74 @@ def guardian_file_checks(reported, request, uid, gid):
     return lifecycle, closed, payload
 
 
+def partition_assignments(case, assignments):
+    devices = [item for item in assignments if "partition_uuid" in item]
+    if assignments and not devices:
+        case.block("device", {"capability": "assigned-freebsd-gpt-partition", "available": False})
+    return devices
+
+
+@contextmanager
+def partition_fixture(case, inputs, identity, environment, request, argv):
+    # A file has no assignments field. Only an empty device selection asks
+    # for a private disk. A rejected site assignment must never reach CTL.
+    if request.get("assignments") != []:
+        yield
+        return
+    if case.recipe["parameters"].get("native_virtual_disk") is not True:
+        raise ValueError("The FreeBSD recipe does not authorize a private disk")
+    claim = {key: value for key, value in request.items() if key != "assignments"}
+
+    def retain_disk():
+        case.cleanup = "retained"
+        case.retained.append({"kind": "freebsd-virtual-disk", "transaction": claim["transaction"],
+                              "reason": "protocol"})
+
+    def operation(action, *, cleanup=False):
+        run = case.cleanup_operation if cleanup else case.operation
+        result = run(action, argv, case.work, environment, timeout_seconds=90,
+                     control_input=json_bytes(claim | {"action": action}))
+        if result["status"] != "completed" or result["exit"] != 0 or case.retained:
+            raise ValueError("FreeBSD could not confirm the private disk operation")
+        observed = load_json(bounded_regular_file(result["log"], 16384))
+        if not isinstance(observed, dict):
+            raise ValueError("FreeBSD did not return a disk receipt")
+        case.add_evidence(action + "-observation", observed)
+        return observed
+
+    _, before = capture_storage(case, inputs, identity, environment, "disk-before")
+    if before.get("valid") is not True:
+        case.block("setup", {"capability": "native-storage-inventory"})
+    case.cleanup = "unknown"
+    try:
+        attached = operation("prepare-disk")
+        if attached.get("status") != "blocked":
+            if attached.get("status") != "attached" or attached["assignment"]["kind"] != "virtual-disk":
+                raise ValueError("FreeBSD did not return the private disk claim")
+            request["assignments"] = [attached["assignment"]]
+    except (OSError, ValueError, TypeError, KeyError):
+        retain_disk()
+        raise
+    if attached.get("status") == "blocked":
+        case.cleanup = "clean"
+        case.block("device", {"capability": "private-cam-sim", "observed": attached})
+    try:
+        yield
+    finally:
+        released = False
+        if not case.retained and case.cleanup == "clean":
+            try:
+                if operation("retire-disk", cleanup=True) == {"status": "removed"}:
+                    _, after = capture_storage(case, inputs, identity, environment, "disk-after", cleanup=True)
+                    released = storage_restored(before, after) and not case.retained
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                case.add_evidence("disk-release-error", {"error_type": type(error).__name__})
+        if released:
+            case.cleanup = "clean"
+        else:
+            retain_disk()
+
+
 def freebsd_guardian_file_case(case, inputs, identity, state, fixture, owner, assignments=None):
     case.guard()
     params = case.recipe["parameters"]
@@ -124,9 +194,7 @@ def freebsd_guardian_file_case(case, inputs, identity, state, fixture, owner, as
             or case.recipe != expected or case.planned["key"] != expected["key"] or inputs.tools_archive is None):
         raise ValueError("guardian file close requires its original installed case and login")
     if device:
-        assignments = [assignment for assignment in assignments if "partition_uuid" in assignment]
-        if not assignments:
-            case.block("device", {"capability": "assigned-freebsd-gpt-partition", "available": False})
+        assignments = partition_assignments(case, assignments)
     if installed_candidate(case, state) != CLI:
         raise ValueError("guardian file close requires the native installed CLI")
     observed = file_observation(fixture)
@@ -142,10 +210,6 @@ def freebsd_guardian_file_case(case, inputs, identity, state, fixture, owner, as
     except (OSError, ValueError):
         case.block("setup", {"capability": "native-freebsd-guardian-tools"})
     environment = private_environment(case, inputs)
-    _, before = capture_storage(case, inputs, identity, environment, "guardian-storage-before")
-    if before.get("valid") is not True and not case.retained:
-        case.block("setup", {"capability": "native-storage-inventory"})
-    case.check("storage-inventory-readable", before.get("valid") is True and not case.retained)
     transaction = hashlib.sha256((case.plan_sha256 + "/" + expected["key"]).encode()).hexdigest()[:32]
     request = {"owner": owner, "transaction": transaction, "backend": backend, "filesystem": filesystem,
                "product_commit": inputs.product["commit"], "tools": str(inputs.tools_archive), "tools_sha256": inputs.tools_sha256,
@@ -154,6 +218,19 @@ def freebsd_guardian_file_case(case, inputs, identity, state, fixture, owner, as
     if device:
         request["assignments"] = assignments
     argv = [sudo, "-n", "--", python, "-I", "-S", "-B", "-c", administrator_guardian_file_source()]
+    with partition_fixture(case, inputs, identity, environment, request, argv):
+        stable, retired = exercise_guardian(case, inputs, identity, state, request, environment, argv)
+    case.check("native-inventory-restored", stable and case.cleanup == "clean")
+    case.check("cleanup-complete", retired and case.cleanup == "clean")
+
+
+def exercise_guardian(case, inputs, identity, state, request, environment, argv):
+    transaction = request["transaction"]
+    device = "assignments" in request
+    _, before = capture_storage(case, inputs, identity, environment, "guardian-storage-before")
+    if before.get("valid") is not True and not case.retained:
+        case.block("setup", {"capability": "native-storage-inventory"})
+    case.check("storage-inventory-readable", before.get("valid") is True and not case.retained)
 
     def admin(action):
         execute = case.operation if action == "run" else case.cleanup_operation
@@ -192,5 +269,4 @@ def freebsd_guardian_file_case(case, inputs, identity, state, fixture, owner, as
             case.cleanup = "clean" if stable and retired else "retained"
             if case.cleanup == "retained":
                 case.retained.append({"kind": "freebsd-guardian-fixture", "transaction": transaction, "reason": "protocol"})
-    case.check("native-inventory-restored", stable)
-    case.check("cleanup-complete", retired)
+    return stable, retired

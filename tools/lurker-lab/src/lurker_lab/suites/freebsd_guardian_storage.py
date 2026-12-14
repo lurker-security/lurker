@@ -19,7 +19,7 @@ from .bsd_veracrypt_profile import ENGINE
 from .bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namespace, verify_bsd_vault_payload
 from .bundles import load_json
 from .catalog import assertion, key_for
-from .freebsd_guardian_file import close_proven, guardian_case_key
+from .freebsd_guardian_file import close_proven, guardian_case_key, partition_assignments, partition_fixture
 from .freebsd_fuse_filesystem import (FREEBSD_FUSE_FILESYSTEMS, decode_freebsd_ext4_filesystem,
                                       decode_freebsd_fuse_filesystem, decode_freebsd_hammer2_filesystem)
 from .freebsd_guardian_file_admin import (CLI, FILE_SIZES, FIXTURE_ROOT, GUARDIAN, NATIVE_PARTITIONS, OBSERVER,
@@ -98,7 +98,7 @@ def freebsd_guardian_storage_recipe(backend, filesystem, source='file'):
             'fixture': 'assigned-gpt-partition' if device else 'private-files',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'backend': backend, 'filesystem': filesystem, 'inputs': storage_sources(),
-                           **({'assigned_partition': True} if device else {})}, 'assertions': checks}
+                           **({'assigned_partition': True, 'native_virtual_disk': True} if device else {})}, 'assertions': checks}
 
 
 def freebsd_partition_storage_binding(packet, source, target, filesystem, partition, *, backend):
@@ -310,6 +310,20 @@ class FreeBSDVaultStorage:
         case.check('session-baseline-readable', True)
         payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, self.archive)))
         _, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
+        argv = [*self.sudo, self.admin, '-I', '-S', '-B', '-c', administrator_guardian_file_source()]
+        private = self.request.get('assignments') == []
+        with partition_fixture(case, self.inputs, self.identity, self.environment, self.request, argv):
+            if private:
+                self.before = self.inventory('storage-with-private-partition')
+                if self.before.get('valid') is not True:
+                    raise ValueError('FreeBSD cannot verify the new disk inventory')
+            self.run_storage(payloads)
+        if self.no_fixture and case.cleanup == 'clean':
+            case.block('device', {'capability': 'assigned-idle-gpt-partition'})
+        case.check('cleanup-complete', case.cleanup == 'clean')
+
+    def run_storage(self, payloads):
+        case = self.case
         case.cleanup = 'unknown'
         try:
             self.exercise(payloads)
@@ -323,7 +337,6 @@ class FreeBSDVaultStorage:
             if not clean and not case.retained:
                 case.retained.append({'kind': 'freebsd-guardian-fixture', 'transaction': self.request['transaction'],
                                       'reason': 'protocol'})
-        case.check('cleanup-complete', clean)
 
     def exercise(self, payloads):
         case, size = self.case, FILE_SIZES.get(self.filesystem)
@@ -333,7 +346,7 @@ class FreeBSDVaultStorage:
         if 'assignments' in self.request:
             if fixture == {'status': 'blocked', 'probe': 'no-matching-idle-gpt-partition'}:
                 self.no_fixture = True
-                case.block('device', {'capability': 'assigned-idle-gpt-partition'})
+                return
             partition = fixture['partition']
             source = Path(partition['source'])
             self.partition, self.source = partition, source
@@ -420,7 +433,5 @@ def freebsd_guardian_storage_case(case, inputs, identity, state, archive, owner,
     if identity.host_id != 'freebsd' or inputs.tools_archive is None:
         raise ValueError('FreeBSD vault storage requires its frozen tools and assigned host')
     admit_bsd_veracrypt_case(case, identity, owner, expected)
-    devices = [item for item in assignments or () if 'partition_uuid' in item] if device else None
-    if device and not devices:
-        case.block('device', {'capability': 'assigned-freebsd-gpt-partition'})
+    devices = partition_assignments(case, assignments or ()) if device else None
     FreeBSDVaultStorage(case, inputs, identity, state, archive, owner, devices).run()

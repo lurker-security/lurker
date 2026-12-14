@@ -101,6 +101,11 @@ def choose_partition(directory, request, uid):
             if assignment["kind"] == "virtual-disk":
                 raise
             continue
+        if assignment["kind"] == "virtual-disk":
+            disk = Path(FIXTURE_ROOT) / ("disk-" + request["transaction"])
+            original = load_json(bounded_regular_file(root_path(disk / "partition.json", single=True), 16384))
+            if identity != original:
+                raise ValueError("The private partition changed after attachment")
         return claim | {"identity": identity}
     return None
 

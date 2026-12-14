@@ -1,9 +1,11 @@
-"""Verify file-only F02 selection and its installed guardian close evidence."""
+"""Verify FreeBSD file and partition selection and installed close evidence."""
 
 from copy import deepcopy
 import hashlib
+import json
 from pathlib import Path
 import struct
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -12,7 +14,7 @@ from lurker_lab.suites.catalog import BITCOIN
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FILE
 from lurker_lab.suites.freebsd_guardian_file import freebsd_guardian_file_case, freebsd_guardian_file_recipe
-from lurker_lab.suites.freebsd_guardian_file import guardian_case_key, guardian_file_checks
+from lurker_lab.suites.freebsd_guardian_file import guardian_case_key, guardian_file_checks, partition_fixture
 from lurker_lab.suites.freebsd_guardian_file_admin import administrator_guardian_file_source, choose_partition, guardian_file_request
 from lurker_lab.suites.freebsd_guardian_storage import (GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
                                                        freebsd_guardian_storage_case, freebsd_guardian_storage_recipe,
@@ -28,6 +30,67 @@ from test_freebsd_ufs2_identity import LISTING as UFS_LISTING
 
 
 class FreeBSDGuardianFileTests(unittest.TestCase):
+    def test_file_and_explicit_assignment_never_allocate_a_private_disk(self):
+        case = Mock()
+        for request in ({}, {"assignments": [{"kind": "guest-disk", "partition_uuid": "missing"}]}):
+            original = deepcopy(request)
+            with partition_fixture(case, None, None, None, request, []):
+                self.assertEqual(request, original)
+        case.operation.assert_not_called()
+        case.cleanup_operation.assert_not_called()
+
+    def test_private_disk_must_outlive_the_vault_and_restore_the_prior_inventory(self):
+        recipe = freebsd_guardian_file_recipe("geli", "xfs", "device")
+        assignment = {"kind": "virtual-disk", "serial": "fresh"}
+        for vault, restored in (("clean", True), ("clean", False), ("retained", False)):
+            with self.subTest(vault=vault, restored=restored), tempfile.TemporaryDirectory() as work:
+                request = {"assignments": [], "transaction": "a" * 32}
+                case = Mock(recipe=recipe, work=Path(work), cleanup="not-needed", retained=[])
+                prepare, retire = (Path(work) / name for name in ("prepare", "retire"))
+                prepare.write_text(json.dumps({"status": "attached", "assignment": assignment}))
+                retire.write_text(json.dumps({"status": "removed"}))
+                case.operation.return_value = {"status": "completed", "exit": 0, "log": prepare}
+                case.cleanup_operation.return_value = {"status": "completed", "exit": 0, "log": retire}
+                with patch("lurker_lab.suites.freebsd_guardian_file.capture_storage",
+                           side_effect=[(None, {"valid": True}), (None, {"valid": restored})]):
+                    with partition_fixture(case, None, None, {}, request, []):
+                        self.assertEqual(request["assignments"], [assignment])
+                        case.cleanup_operation.assert_not_called()
+                        case.cleanup = vault
+                self.assertEqual(case.cleanup, "clean" if restored else "retained")
+                self.assertEqual(bool(case.retained), not restored)
+                self.assertEqual(case.cleanup_operation.call_count, int(vault == "clean"))
+                if vault == "clean":
+                    self.assertEqual(json.loads(case.cleanup_operation.call_args.kwargs["control_input"]),
+                                     {"action": "retire-disk", "transaction": request["transaction"]})
+
+    def test_unavailable_cam_sim_blocks_only_the_unassigned_device(self):
+        recipe = freebsd_guardian_file_recipe("geli", "xfs", "device")
+        with tempfile.TemporaryDirectory() as work:
+            case = Mock(recipe=recipe, work=Path(work), retained=[])
+            case.block.side_effect = RuntimeError("blocked")
+            log = Path(work) / "probe"
+            log.write_text(json.dumps({"status": "blocked", "problem": "existing LUN"}))
+            case.operation.return_value = {"status": "completed", "exit": 0, "log": log}
+            with (patch("lurker_lab.suites.freebsd_guardian_file.capture_storage", return_value=(None, {"valid": True})),
+                  self.assertRaisesRegex(RuntimeError, "blocked"),
+                  partition_fixture(case, None, None, {}, {"assignments": []}, [])):
+                self.fail("Unavailable CTL must not reach the partition test")
+            self.assertEqual(case.cleanup, "clean")
+            case.cleanup_operation.assert_not_called()
+
+    def test_uncertain_creation_retains_the_transaction_without_another_action(self):
+        recipe = freebsd_guardian_file_recipe("geli", "xfs", "device")
+        case = Mock(recipe=recipe, retained=[])
+        case.operation.return_value = {"status": "completed", "exit": 1}
+        with (patch("lurker_lab.suites.freebsd_guardian_file.capture_storage", return_value=(None, {"valid": True})),
+              self.assertRaisesRegex(ValueError, "disk operation"),
+              partition_fixture(case, None, None, {}, {"assignments": [], "transaction": "b" * 32}, [])):
+            self.fail("Uncertain setup must retain the disk")
+        self.assertEqual(case.cleanup, "retained")
+        self.assertEqual(case.retained[0]["transaction"], "b" * 32)
+        case.cleanup_operation.assert_not_called()
+
     def test_profile_runs_each_file_before_its_matching_device_case(self):
         catalog, rows = development_catalog(["freebsd"], "1" * 64, supported_operations("freebsd"), suite="freebsd-profile")
         selected = [row for row in rows if row["id"] == "F02"]
@@ -45,6 +108,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
             case, inputs, state = SimpleNamespace(recipe=recipe), object(), {}
             fixture = Path("/private/archive/fixtures") / BITCOIN["sha256"]
             device = "/device/" in row["key"]
+            self.assertIs(recipe["parameters"].get("native_virtual_disk"), True if device else None)
             if device:
                 self.assertEqual(row["requires"], [row["key"].replace("/device/", "/file/")])
             with patch("lurker_lab.suites.operations.freebsd_guardian_file_case") as run:
@@ -55,7 +119,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
                 else:
                     run.assert_called_once_with(case, inputs, identity, state, fixture, lock)
 
-    def test_device_case_with_no_assigned_gpt_partition_blocks_before_running(self):
+    def test_device_case_with_invalid_assignment_blocks_before_running(self):
         recipe = freebsd_guardian_file_recipe("geli", "xfs", "device")
         case = SimpleNamespace(recipe=recipe, planned={"key": recipe["key"]}, guard=Mock(), block=Mock(side_effect=RuntimeError))
         identity = SimpleNamespace(host_id="freebsd", system="FreeBSD", uid=1001)
@@ -64,7 +128,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
               patch("os.geteuid", return_value=1001),
               patch("lurker_lab.suites.freebsd_guardian_file.installed_candidate") as install):
             with self.assertRaises(RuntimeError):
-                freebsd_guardian_file_case(case, inputs, identity, {}, None, {"uid": 1001}, ())
+                freebsd_guardian_file_case(case, inputs, identity, {}, None, {"uid": 1001}, ({"kind": "guest-disk"},))
             case.block.assert_called_once_with("device", {"capability": "assigned-freebsd-gpt-partition", "available": False})
             install.assert_not_called()
 
@@ -74,6 +138,9 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
         planned = [row for row in rows if row["id"] == "V01"]
         self.assertEqual(len(rows), 44)
         self.assertEqual(len(planned), 36)
+        virtual = [row["key"] for row in planned if catalog["recipes"][row["recipe_sha256"]]["parameters"].get("native_virtual_disk")]
+        self.assertEqual(len(virtual), 18)
+        self.assertEqual(virtual, [row["key"] for row in planned if "/device/" in row["key"]])
         self.assertEqual({row["key"] for row in planned}, {key for key in storage_scope_keys("freebsd") if "/V01/" in key})
         for row in (item for item in planned if "/device/" in item["key"]):
             recipe = catalog["recipes"][row["recipe_sha256"]]
@@ -101,7 +168,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
               patch("lurker_lab.suites.freebsd_guardian_storage.FreeBSDVaultStorage") as lifecycle):
             with self.assertRaises(RuntimeError):
                 freebsd_guardian_storage_case(case, inputs, identity, {}, None, {}, ({"kind": "guest-disk"},))
-            case.block.assert_called_once_with("device", {"capability": "assigned-freebsd-gpt-partition"})
+            case.block.assert_called_once_with("device", {"capability": "assigned-freebsd-gpt-partition", "available": False})
             lifecycle.assert_not_called()
 
     def test_native_ufs_administrator_request_requires_its_original_partition_and_storage_action(self):
