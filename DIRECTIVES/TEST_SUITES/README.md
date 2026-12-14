@@ -19,6 +19,10 @@ This directory specifies the full test runner. The case definitions, expected re
 The runner uses no LLM or AI agent for preflight, execution, analysis or reporting.
 Random test credentials and native encryption randomness are permitted. Compare operations, identities and restored bytes.
 
+Follow the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac) for all macOS tests.
+Some current recipes still omit refusal checks or return the old policy block.
+Track these gaps in the [completion checklist](COMPLETION_CHECKLIST.md#test-suites-acceptance).
+
 ## Using the specifications
 
 Use the [round procedure](ROUND.md) for dispatch and collection. A full QA
@@ -32,25 +36,24 @@ build cases. Use [the package console](ROUND.md#package-console) for current
 commands. The runner no longer accepts source inputs for QA.
 
 The basic fresh-build pilot selects B01–B06, S01, and E01 for Arch Linux, Debian, Ubuntu, Fedora,
-openSUSE, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD, and macOS. The case counts below include those build and package checks. For product-only runs, use the same suite names with `--candidate-manifest`. The Mac integration recipes use happy paths only.
+openSUSE, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD, and macOS. The case counts below include those build and package checks. For product-only runs, use the same suite names with `--candidate-manifest`.
 See [native build and installation cases](BUILD.md) for the package and lifecycle controls.
 
 Select `lurker-test pilot --suite file` to add E02–E11 to the same build, install, cleanup, and report sequence.
 The selection contains 23 cases per host, including separate backend variants for E09–E11.
-The physical Mac permits happy paths only; E10 and E11 remain planned and blocked by that policy.
 See [development runs](ROUND.md#development-runs) for the complete console command and exit codes.
 
 Select `lurker-test pilot --suite frontend` for the original eight cases plus S02, S05, S08, and Linux and BSD S06 and S07.
-This selection has thirteen cases per host. The Mac count includes the S07 policy block.
+This selection has thirteen cases per host.
 S05 checks window identity, the software renderer, and normal close. Full S05 also checks the two readable startup lines.
 The Mac case requires an active graphical login and Accessibility approval.
 Select `--suite macos-startup --case S05` for the full Mac case. It requires a reviewed text reference and native graphical approvals. See [the desktop window contract](DESKTOP_WINDOW.md).
 Linux and BSD S07 check unequal password confirmation, disabled submission, normal cancellation, and absence of another helper execution.
-The shared Mac policy blocks S07 before the desktop starts. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
+See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
 Linux and BSD S06 check create, three desktop unlock/use/lock cycles, mounted payloads, helper executions, and native release.
 See the [X11 desktop storage contract](DESKTOP_STORAGE.md) and the [macOS desktop procedure](platforms/MACOS.md#desktop-lifecycle-and-cli-handoff).
-S08 checks a private 32-byte keyfile, passphrase format, and preservation of an existing keyfile on VMs.
-The capture keeps generated secret values out of logs and reports. The Mac recipe uses happy paths only.
+S08 checks a private 32-byte keyfile, passphrase format, and preservation of an existing keyfile.
+The capture keeps generated secret values out of logs and reports.
 
 Select `lurker-test pilot --suite storage` on any assigned host for the original eight cases plus S03 and S04.
 S03 runs the installed CLI through create, three opens, mounted payload checks, and ordinary closes.
@@ -95,7 +98,7 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Targeted workspace checks](WORKSPACE.md) | Run native developer checks for the affected component. |
 | [Build and installation](BUILD.md) | B01–B06. Compile, test, package, install and reinstall. |
 | [Frontend smoke tests](FRONTENDS.md) | S01–S08. Check the installed CLI, helper, desktop and credential generators. |
-| [Installed helper contract](HELPER_SMOKE.md) | S02 native protocol fields, invalid-request refusal, inventory, and physical Mac policy. |
+| [Installed helper contract](HELPER_SMOKE.md) | S02 native protocol fields, invalid-request refusal, inventory and Mac safeguards. |
 | [Installed desktop window](DESKTOP_WINDOW.md) | S05 window identity, software renderer, readable startup text, normal close, and cleanup. |
 | [Scripted desktop input](DESKTOP_INPUT.md) | Fixed native X11 input commands, private typed stdin, and S06/S07 acceptance boundaries. |
 | [Create-form mismatch control](DESKTOP_CREATE_MISMATCH.md) | Linux and BSD S07 input, control states, helper execution observation, normal cancellation, and cleanup. |

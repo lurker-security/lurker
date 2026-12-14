@@ -175,7 +175,7 @@ lurker-test pilot --config site.toml --packages ./packages \
 The Mac startup case uses the saved DMG and runs zero Lurker builds. The native Swift probe captures one owned window. See the [startup text procedure](DESKTOP_WINDOW.md#native-macos-startup-text-acceptance) for the approvals, reference, and cleanup checks.
 S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
 Linux and BSD S07 check the shipping create form, disabled submission, normal cancellation, and native helper execution absence.
-The shared Mac policy blocks S07 before the desktop starts. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
+On macOS, use [native desktop input](DESKTOP_INPUT.md) to verify the same S07 refusal. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
 Linux and BSD S06 check the installed desktop storage lifecycle, mounted payloads, helper executions, and native release.
 Use `--suite regression` for R06 on those hosts. R06 prepares the vault with the CLI, appends data through the desktop, and verifies that data through the CLI.
 See [the desktop storage contract](DESKTOP_STORAGE.md) and [the regression profile](REGRESSION.md).
@@ -227,7 +227,7 @@ For BSD V05, keep the vault open. Request a second mount at a separate empty dir
 For BSD V06, hold a process inside the open directory vault. Check that normal close reports a busy mount and preserves the mount, session, and files. Move the process out and release its directory descriptor. Close the vault, then open it again and check the data.
 On BSD, the same selection also runs V07 on the default file and directory routes. The installed CLI must refuse to create a vault at the existing test path. The test verifies the original bytes, owner, and mode and checks that no session remains. The RAID1C case uses an existing first member and a second path with no file. It verifies that the second member and the RAID1C descriptor stay absent.
 Use `--suite bsd-file-refusals` to run the same BSD file cases by themselves. V04 tests one wrong passphrase on FreeBSD GELI, NetBSD CGD, OpenBSD softraid CRYPTO and RAID1C, DragonFly LUKS1, and VeraCrypt on FreeBSD, OpenBSD, and DragonFly BSD. It checks the original ciphertext and sessions, then opens the vault with its correct passphrase. V05 requests a duplicate open by the source path and a hard link. For RAID1C, it tries a hard link to each member. V06 checks ordinary close on a busy file vault. V05 and V06 use the default file vault on each BSD, OpenBSD RAID1C, and VeraCrypt on FreeBSD, OpenBSD, and DragonFly BSD. V07 exercises each assigned file backend.
-The macOS selection lists every planned V04 through V08 refusal and records the shared Mac policy block before each test can create a fixture.
+For V04 through V08 on macOS, use private vaults and verify each refusal and the original data under the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac).
 Use `--suite linux-luks-metadata` for Linux V09. Each host runs twelve regular-file cases. The cases cover LUKS1 and LUKS2, AES, Serpent and Twofish, and passphrase and binary keyfile credentials.
 The installed CLI creates each LUKS file with Btrfs. The suite reads the closed native header, authenticates the original credential with cryptsetup, and verifies release of the fixture. For the passphrase cases, it also records the verified native format options separately from the stored metadata.
 Use `--suite dragonfly-luks1-metadata` for six V09 cases on DragonFly BSD. The installed CLI creates a UFS1 vault with each combination of AES, Serpent, or Twofish and a passphrase or binary keyfile. The suite reads the original LUKS1 header and records its PBKDF2 iteration count. It opens the vault and verifies the original UFS1 filesystem, then closes it and checks that the vnode, mappings, and process references are gone.
@@ -275,8 +275,7 @@ The selection has 31 cases on each Linux host, 27 on NetBSD and 26 on each other
 Run each selected case once. Restore package changes after the final case.
 All selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
-On the physical Mac, the recipes permit happy paths only. E10 and E11 remain planned and blocked by that policy.
-The Mac S08 recipe omits the second keyfile create that must fail on a VM.
+Include E10 on private copies and E11 with [isolated tool discovery](FILE_ISOLATION.md) on macOS. For S08, verify that a second keyfile creation fails and preserves the original file.
 These selections do not complete filesystem, device, desktop, recovery, or native platform qualification.
 
 To run the implemented selection on all eleven hosts, start one command:
