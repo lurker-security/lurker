@@ -13,6 +13,8 @@ from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.macos_storage_refusal import MacDirectoryRefusal, MacFileRefusal, MacVeraCryptRefusal
 from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
 from lurker_lab.suites.storage_options_recipe import macos_storage_refusal_recipe
+from lurker_lab.suites.terminal_protocol import terminal_diagnostics
+from lurker_lab.suites.terminal_worker import output_options
 
 
 BACKENDS = ('apple', 'apfs', 'veracrypt', *DIRECTORY_ENGINES)
@@ -153,6 +155,16 @@ class MacStorageRefusalControls(unittest.TestCase):
         fixture.closed_fixture.side_effect = [True, True, True, False]
         with self.assertRaisesRegex(CaseFailed, 'wrong-native-resources-absent'):
             fixture.exercise(SECRET)
+
+    def test_backend_startup_diagnostics_are_private_and_specific_to_the_assigned_engine(self):
+        for backend in ('gocryptfs', 'cryfs'):
+            recipe = self.fixture('V04', backend).case.recipe
+            diagnostics = recipe['parameters']['private_diagnostics']['wrong']
+            options = output_options(True, diagnostics)
+            self.assertEqual(options['output_policy'], 'withhold')
+            self.assertFalse(any(terminal_diagnostics(b'other mount failed (exit status: 1)', diagnostics).values()))
+            error = (backend + ' mount failed (exit status: 1). Evidence retained at ...').encode()
+            self.assertTrue(terminal_diagnostics(error, diagnostics)['startup'])
 
     def test_wrong_exit_without_matching_diagnostic_is_insufficient(self):
         fixture = self.vault('V04', 'cryptomator')

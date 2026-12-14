@@ -22,8 +22,8 @@ WRONG = {
     'apfs': {'passphrase': 'Passphrase incorrect', 'password': 'password is incorrect',
              'incorrect': 'incorrect passphrase'},
     'veracrypt': {'password': 'Incorrect password', 'password-or-format': 'Incorrect password or not a VeraCrypt volume'},
-    'gocryptfs': {'startup': 'mount failed (', 'password': 'Password incorrect'},
-    'cryfs': {'startup': 'mount failed (', 'password': 'Wrong password'},
+    'gocryptfs': {'startup': 'gocryptfs mount failed (', 'password': 'Password incorrect'},
+    'cryfs': {'startup': 'cryfs mount failed (', 'password': 'Wrong password'},
     'cryptomator': {'startup': 'Cryptomator startup failed', 'password': 'Invalid passphrase'},
 }
 
