@@ -15,6 +15,10 @@ PART_SIZE = 4 * 1024**3
 ASSIGNED = {"kind": "guest-disk", "serial": "TEST-F02", "bytes": SIZE, "transport": "virtio", "partition_uuid": UUID}
 MOUNTS = "/dev/gpt/system / ufs rw 1 1\ndevfs /dev devfs rw 0 0\n"
 SWAPS = "Device 1K-blocks Used Avail Capacity\n/dev/gpt/swap 1024 0 1024 0%\n"
+VIRTUAL = dict(kind="virtual-disk", transport="camsim", serial="LL123456789abcd", partition_uuid=UUID,
+               bytes=PART_SIZE + 2 * 1024**2, backing=dict(path="/private/disk.img", device=1, inode=2,
+                                                          lunid="a" * 24, port="0"))
+CAM = "scbus2 on camsim0 bus 0:\n<FREEBSD CTLDISK 0001> at scbus2 target 0 lun 0 (da0,pass0)\n"
 
 
 def geom():
@@ -38,6 +42,60 @@ def geom():
 
 
 class FreeBSDPartitionIdentityTests(unittest.TestCase):
+    def test_private_disk_must_be_the_exact_cam_disk_and_gpt_extent(self):
+        tree = ET.fromstring(ET.tostring(geom()).replace(b"vtbd1", b"da0"))
+        disk = tree.find("class[name='DISK']/geom/provider")
+        disk.find("mediasize").text = str(VIRTUAL["bytes"])
+        disk.find("config/ident").text = VIRTUAL["serial"]
+        ET.SubElement(disk.find("config"), "lunid").text = "FREEBSD " + VIRTUAL["backing"]["lunid"]
+        ET.SubElement(disk.find("config"), "descr").text = "FREEBSD CTLDISK"
+        tree.find("class[name='PART']/geom/config/last").text = str(VIRTUAL["bytes"] // 512 - 34)
+
+        def observe(assignment=VIRTUAL, cam=CAM):
+            return NATIVE["partition_record"](assignment, "btrfs", ET.tostring(tree), cam, MOUNTS, SWAPS)
+
+        record = observe()
+        self.assertEqual((record["source"], record["medium"], record["pass_node"]), ("/dev/da0p1", "virtual-disk", "/dev/pass0"))
+        for bad in ("camsim0", "target 0", "lun 0", "pass0"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                observe(cam=CAM.replace(bad, "other"))
+        with self.assertRaises(ValueError):
+            observe({k: v for k, v in VIRTUAL.items() if k != "backing"} | {"kind": "guest-disk"})
+        disk.find("config/lunid").text += "x"
+        with self.assertRaises(ValueError):
+            observe()
+
+    def test_only_the_isolated_local_port_and_original_file_lun_are_eligible(self):
+        ports = ET.fromstring("""<ctlportlist>
+          <targ_port id="0"><frontend_type>camsim</frontend_type><port_name>camsim</port_name>
+            <port_type>8</port_type><online>NO</online></targ_port>
+          <targ_port id="1"><frontend_type>ioctl</frontend_type></targ_port>
+          <targ_port id="2"><frontend_type>tpc</frontend_type></targ_port></ctlportlist>""")
+        self.assertEqual(NATIVE["local_port"](ports, online=False), "0")
+        with self.assertRaises(ValueError):
+            NATIVE["local_port"](ports, online=True)
+        for change in ("iscsi", "lun_map"):
+            copy = deepcopy(ports)
+            if change == "iscsi":
+                copy[2].find("frontend_type").text = change
+            else:
+                ET.SubElement(copy[0], change).text = "on"
+            with self.assertRaises(ValueError):
+                NATIVE["local_port"](copy, online=False)
+        luns = ET.fromstring(f"""<ctllunlist><lun id="0">
+          <backend_type>block</backend_type><lun_type>0</lun_type><size>{VIRTUAL['bytes'] // 512}</size>
+          <blocksize>512</blocksize><serial_number>{VIRTUAL['serial']}</serial_number>
+          <device_id>{VIRTUAL['backing']['lunid']}</device_id><file>/private/disk.img</file></lun></ctllunlist>""")
+        NATIVE["check_lun"](luns, VIRTUAL)
+        for field in luns[0]:
+            copy = deepcopy(luns)
+            copy[0].find(field.tag).text += "x"
+            with self.subTest(field=field.tag), self.assertRaises(ValueError):
+                NATIVE["check_lun"](copy, VIRTUAL)
+        luns.append(deepcopy(luns[0]))
+        with self.assertRaises(ValueError):
+            NATIVE["check_lun"](luns, VIRTUAL)
+
     def claim(self, root, *, assignment=ASSIGNED, mounts=MOUNTS, swaps=SWAPS):
         return NATIVE["partition_record"](assignment, "btrfs", ET.tostring(root), "", mounts, swaps)
 
