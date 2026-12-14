@@ -76,6 +76,19 @@ def _check_policy(content, version):
         raise ValueError('RPM advertises unexpected native providers')
 
 
+def _check_glibc(providers, architecture, floor):
+    # --whatprovides looks up capability names literally. Compare the installed
+    # native version separately so an i686 registration cannot satisfy the floor.
+    versions = []
+    for line in providers.splitlines():
+        name, arch, version = line.split('\t')
+        if name == 'glibc' and arch == architecture:
+            versions.append(version)
+    if (len(versions) != 1 or not re.fullmatch(r'[0-9]+(?:\.[0-9]+)+', versions[0])
+            or tuple(map(int, versions[0].split('.'))) < tuple(map(int, floor.split('.')))):
+        raise ValueError(f'missing RPM runtime dependencies: require {architecture} glibc >= {floor}')
+
+
 def _check_host(identity):
     native = identity.system, identity.arch, identity.distribution
     if (identity.host_id not in {'fedora', 'opensuse'} or NATIVE_IDENTITIES[identity.host_id] != native
@@ -125,8 +138,10 @@ def inspect_package(path, identity, scratch, *, product_commit=None):
         if observed['directories'] != payload['directories']:
             raise ValueError('RPM directory list differs between header and CPIO')
         dependency_inventory(dependencies, identity.distribution, floor)
-        requirements = sorted(DEPENDENCIES[identity.distribution]) + ['glibc >= ' + floor]
-        query('installed-runtime', [*base, '-q', '--whatprovides', *requirements])
+        requirements = sorted(DEPENDENCIES[identity.distribution]) + ['glibc']
+        providers = query('installed-runtime', [*base, '-q', '--whatprovides', '--qf',
+                            '%{NAME}\\t%{ARCH}\\t%{VERSION}\\n', *requirements])
+        _check_glibc(providers.read_text(), identity.arch, floor)
         after = path.lstat()
         if (info.st_ino != after.st_ino or info.st_dev != after.st_dev
                 or info.st_ctime_ns != after.st_ctime_ns or sha256_file(path) != before):

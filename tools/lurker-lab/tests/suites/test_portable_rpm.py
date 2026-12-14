@@ -124,7 +124,7 @@ class NativeReaderTests(unittest.TestCase):
         policy = 'false\n' * len(rpm.POLICY_TAGS)
         policy += '"lurker"\t"0.1.0-1"\t8\n"lurker(x86-64)"\t"0.1.0-1"\t8\n'
         self.outputs = {'headers': header(self.files).encode(), 'payload': body, 'policy': policy.encode(),
-                        'installed-runtime': b'installed providers\n'}
+                        'installed-runtime': b'glibc\ti686\t2.44\nglibc\tx86_64\t2.39\n'}
         self.commands = []
         self.select('fedora', 'fedora')
 
@@ -151,9 +151,21 @@ class NativeReaderTests(unittest.TestCase):
             self.select(host, distribution)
             self.assertEqual(self.inspect(), {'version': '0.1.0', 'product_commit': COMMIT, 'files': self.files,
                              'native': {'architecture': 'x86_64', 'distribution': distribution, 'glibc_floor': '2.39'}})
-            self.assertIn('glibc >= 2.39', self.commands[-1])
+            self.assertIn('glibc', self.commands[-1])
+            self.assertNotIn('glibc >= 2.39', self.commands[-1])
+            self.assertTrue(rpm.DEPENDENCIES[distribution] <= set(self.commands[-1]))
             self.assertTrue(all('-qp' in cmd or '--whatprovides' in cmd or cmd[0] == rpm.RPM2CPIO
                                 for cmd in self.commands))
+
+    def test_glibc_floor_requires_the_native_version_on_multilib_hosts(self):
+        for host, distribution in [('fedora', 'fedora'), ('opensuse', 'opensuse-leap')]:
+            self.select(host, distribution)
+            for native in (b'', b'glibc\tx86_64\t2.9\n', b'glibc\tx86_64\tunknown\n'):
+                with self.subTest(host=host, native=native), self.assertRaisesRegex(ValueError, 'glibc'):
+                    self.outputs['installed-runtime'] = native + b'glibc\ti686\t2.44\n'
+                    self.inspect()
+            self.outputs['installed-runtime'] = b'glibc\tx86_64\t2.44\nglibc\ti686\t2.9\n'
+            self.assertEqual(self.inspect()['native']['glibc_floor'], '2.39')
 
     def test_corrupt_header_payload_and_non_rpm_are_rejected_before_queries(self):
         data = self.package.read_bytes()
