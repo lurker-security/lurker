@@ -55,8 +55,8 @@ COLLECTION_ERRORS = {"WORKER_STOPPED", "WORKER_ERROR", "COLLECTION_TIMEOUT", "SS
                      "RESULT_INTEGRITY_ERROR", "TRANSFER_ERROR", "DISPATCH_ERROR"}
 
 
-def pending_cases(round_record, host):
-    return HostEvidence(host, None, tuple(CaseResult(row["key"], "NOT RUN", "AWAITING_RECEIPT")
+def pending_cases(round_record, host, current_key=None):
+    return HostEvidence(host, None, tuple(CaseResult(row["key"], "RUNNING" if row["key"] == current_key else "NOT RUN", "AWAITING_RECEIPT")
                         for row in round_record["plan"] if row["host"] == host))
 
 

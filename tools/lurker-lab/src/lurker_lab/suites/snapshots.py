@@ -22,7 +22,12 @@ def snapshot_record(value, round_record, plan_sha256):
         raise ValueError("snapshot cutoff precedes the round")
 
     def input_record(item):
-        fields(item, "host manifest_sha256 transfer reason")
+        running = value["schema"] == 2 and item.get("transfer") == "pending" and "current_key" in item
+        fields(item, "host manifest_sha256 transfer reason" + (" current_key updated" if running else ""))
+        if running:
+            timestamp(item["updated"])
+            if not any(row["host"] == item["host"] and row["key"] == item["current_key"] for row in round_record["plan"]):
+                raise ValueError("running case is outside the assigned host plan")
         text(item["host"])
         text(item["reason"])
         if round_record.get("schema") == 3 and item["transfer"] in {"pending", "error"}:
@@ -65,7 +70,8 @@ def results_record(round_record, plan_sha256, snapshot, evidence, scope="round")
                 raise ValueError("classified evidence differs from the snapshot manifest")
         elif source["transfer"] in {"pending", "error"}:
             status = "NOT RUN" if source["transfer"] == "pending" else "ERROR"
-            if any(case.status != status or case.reason != source["reason"] or case.detail is not None
+            if any(case.status != ("RUNNING" if case.key == source.get("current_key") else status)
+                   or case.reason != source["reason"] or (case.detail is not None and case.status != "RUNNING")
                    or case.receipt_sha256 is not None or case.first_step is not None for case in item.cases):
                 raise ValueError("published status differs from the collection record")
         elif source["transfer"] == "blocked":
@@ -101,6 +107,9 @@ def results_record(round_record, plan_sha256, snapshot, evidence, scope="round")
         reused = {h["host"] for h in hosts if h.get("installation") == "verified-in-place"}
         for row in round_record["plan"]:
             case = by_key.get(row["key"])
+            if case and case["status"] == "RUNNING":
+                source = next(item for item in snapshot["inputs"] if item["host"] == row["host"])
+                case["detail"] = "Worker reported this case active at " + source["updated"]
             if not case or case["reason"] != "dependency":
                 continue
             missing = [key + " (" + by_key[key]["status"] + ")" for key in row["requires"]

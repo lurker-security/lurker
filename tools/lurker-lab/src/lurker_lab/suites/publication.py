@@ -33,7 +33,7 @@ def evidence_for(root, frozen, snapshot):
             evidence.append(classify_host(plan, plan_sha, host, bundle, frozen["catalog"]["recipes"],
                                           snapshot["cutoff"], assignment=assignment))
         elif item["transfer"] == "pending":
-            evidence.append(pending_cases(plan, host))
+            evidence.append(pending_cases(plan, host, item.get("current_key")))
         elif item["transfer"] == "error":
             evidence.append(collection_error(plan, host, item["reason"]))
         elif item["transfer"] == "blocked":

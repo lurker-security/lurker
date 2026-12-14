@@ -44,6 +44,21 @@ class SnapshotTests(unittest.TestCase):
             self.evidence[0] = replace(self.evidence[0], cases=changed, reused=True)
             self.assertEqual(self.render()["functional_verdict"], expected)
 
+    def test_pending_worker_binds_running_case_to_host_and_never_awards_credit(self):
+        from lurker_lab.suites.classification import pending_cases
+        self.plan.update(schema=3, hosts=["debian"])
+        self.plan["plan"] = self.plan["plan"][:1]
+        observation = dict(host="debian", transfer="pending", reason="AWAITING_RECEIPT",
+                           manifest_sha256=None, current_key=key(), updated=self.plan["created"])
+        self.snapshot.update(schema=2, inputs=[observation])
+        self.evidence = [pending_cases(self.plan, "debian", key())]
+        result = self.render()
+        self.assertEqual((result["verdict"], result["counts"]["RUNNING"]), ("INCOMPLETE", 1))
+        self.assertIn(observation["updated"], result["cases"][0]["detail"])
+        observation.update(current_key=key(host="ubuntu"))
+        with self.assertRaisesRegex(ValueError, "outside"):
+            self.render()
+
     def test_round_and_host_totals_share_classified_keys(self):
         result = self.render()
         self.assertEqual(result["verdict"], "INCOMPLETE")

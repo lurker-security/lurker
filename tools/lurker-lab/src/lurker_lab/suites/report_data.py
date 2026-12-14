@@ -175,6 +175,8 @@ def report_data(round_record, plan_sha256, snapshot, evidence, bundles, presenta
             hosts[-1]["functional_verdict"] = total["functional_verdict"]
         for case in item.cases:
             row = case_row(case, bundle, view_root, archive_root)
+            if case.status == "RUNNING" and details[case.key]:
+                row["first"] = details[case.key]
             if snapshot["schema"] == 2 and case.status == "BLOCKED" and case.observation:
                 stem = hashlib.sha256(case.key.encode()).hexdigest()
                 row["first"] = details[case.key] or blocked_observation(bundle, case.observation, stem) or row["first"]

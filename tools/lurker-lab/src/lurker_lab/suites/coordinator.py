@@ -38,7 +38,7 @@ from .package_transfer import transfer_package
 from lurker_lab.common.physical_mac import hardware_problem
 from .qa_planner import prepare_qa
 from .publication import publish_snapshot
-from .progress import record_progress
+from .progress import observed_progress, record_progress
 from .round_reboot import continue_reboot_case
 from .schema import digest, integer, timestamp
 
@@ -419,7 +419,11 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None, 
                 cause = "WORKER_ERROR" if state["result"].get("status") == "failed" else "RESULT_INTEGRITY_ERROR"
             elif status in WAITING:
                 if not wait:
-                    return dict(missing, transfer="pending", reason="AWAITING_RECEIPT")
+                    pending = dict(missing, transfer="pending", reason="AWAITING_RECEIPT")
+                    progress = observed_progress(state, plan, host.id)
+                    if progress and progress["current_key"]:
+                        pending.update(current_key=progress["current_key"], updated=progress["updated"])
+                    return pending
                 cause = "COLLECTION_TIMEOUT"
             elif status == "stopped":
                 cause = "WORKER_STOPPED"
