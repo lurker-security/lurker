@@ -119,3 +119,56 @@ Use these upper time limits per operation. Measure elapsed time with the monoton
 Give each operation its own start time and deadline. Persist the absolute UTC round deadline for restart.
 Close observation of a stalled operation at its deadline. Follow ROUND.md for retained resources.
 Continue independent cases until the round deadline. Publish all unresolved keys in the partial report.
+
+## Planner and worker boundaries
+
+Keep one Python distribution under `tools/lurker-lab/`. Use sibling modules
+`environment/`, `build/`, `suites/` and `common/` under `src/lurker_lab/`.
+Mirror them under `tests/`. Keep product unit tests with the product.
+Each operational module can import common utilities. Prohibit direct imports
+or calls between the three operational modules, including worker entry points.
+
+| Component | Input | Output |
+| --- | --- | --- |
+| Catalog and planner | Versioned case definitions, host profiles, fixture lock, and site inventory | Ordered case keys, assertions, dependencies, and deadlines |
+| Coordinator | Verified suite, fixed plan, target packages and selected case inputs | Round manifest, launch tokens and collection state |
+| Worker | Verified host plan, assigned package, fixtures and current observations | Installation evidence, case receipts, logs and cleanup record |
+| OS adapters | A typed operation and an assigned resource | Native observations of process, mount, device, boot, or display identity |
+| Collector | Host manifests and case receipts | Verified host bundles and an immutable round snapshot |
+| Reporter | One verified snapshot and the frozen plan | `results.json`, summary HTML, and detail HTML |
+| All-host report | Installed catalog, archived rounds and pilots, optional standalone records | `full-report/index.html` with one row for each case key |
+
+Use three storage fixture types. Enforce the fixture type in the planner and in the native worker.
+
+| Case | Required fixture | Required observation |
+| --- | --- | --- |
+| V01 | One encrypted file container or assigned device with an inner filesystem | Identify the decrypted device and the mounted inner filesystem. Verify writes after close and reopen. |
+| V02 | One directory engine on a plain scratch filesystem | Verify the backing mount and its plain source before creating the vault. Reject encrypted backing. |
+| V03 | A verified reader seed in the specified container | Check the native read-only mount flags and the expected file digests. |
+
+Use the [fixture specification](FIXTURES.md) for payload bytes, seed images, and stable device identities.
+Use a reproducible native procedure for each reader seed. Record its formatter options, origin, byte length, and SHA-256 digest.
+Verify the inputs before dispatch. If an input is unavailable, block only its dependent cases.
+Test the V02 guard with synthetic topology records. The guard test requires no second encryption layer.
+
+## Execute a package test round
+
+1. Verify and freeze the supplied files and suite revision. Save the inventory, recipes, fixture lock, required capabilities and expected case list.
+2. Write the round manifest before SSH. Use its digest to identify the plan in every host receipt.
+3. Identify each reachable host. Check for duplicate identities and incorrect assignments before dispatch.
+4. Acquire the shared host lock. Check the actual host configuration, permissions, required versions and patches against the plan.
+5. Record the observed capabilities and unmet requirements. Block dependent work and continue independent cases where safe. Do not provision or repair the host.
+6. Transfer the verified suite, assigned package and selected test inputs. Verify their digests and reserve space only for selected operations.
+7. Persist the launch token and worker identity. Start one detached worker per host.
+8. Check the initial package state and verify that restoration is possible.
+9. Verify a matching installation or install the supplied bytes. Record each installed path and digest. Detach the DMG before Mac application checks.
+10. Use the recorded paths and clear development overrides. Run normal use and functional regression before deliberate errors and recovery. Continue independent cases after unrelated failures.
+11. Run one storage case at a time on each host. Check device identity before each device change.
+12. For desktop cases, verify the graphical session and installed binary. Use actual input events for S06.
+13. Record ordered observations and redacted logs. Use a private pipe or terminal for generated credentials.
+14. Compare live resources with the initial inventory. Run B06 when selected after all live test resources close. Restore the original package state when safe.
+15. Publish the host manifest by atomic rename. Collect the verified bundle. Release the lock after verified cleanup.
+
+Use the six [native OS adapters](ADAPTERS.md) to inspect resources. Select the native package format from the assigned host profile.
+Apply the deadlines in the [case plan](PLAN.md). If a storage operation times out, record the timeout and retain its lock.
+If ownership is uncertain, preserve the worker and its fixture. Continue work on independent hosts.

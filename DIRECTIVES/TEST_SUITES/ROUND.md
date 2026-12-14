@@ -525,7 +525,7 @@ Use private pipes or the tested terminal prompt for credentials.
 
 Commit the job identity on the host before launch. Use one launch token per host and round.
 On reconnect, read the persisted token and worker state before any dispatch decision.
-Follow the [adaptive polling plan](IMPLEMENTATION_PLAN.md#adaptive-ssh-polling). Keep the last observed case state while SSH is unavailable.
+Follow the [adaptive polling rules](ROUND.md#adaptive-ssh-polling). Keep the last observed case state while SSH is unavailable.
 Each worker writes a receipt on its host when a case finishes. During normal polling, the coordinator prints the last reported case, count and time and saves them in `launch/HOST/progress.json`.
 A pending snapshot can show RUNNING for that case. Only verified evidence can establish a completed result. If a worker dies before it publishes the bundle, local receipts may be absent from the central report. Apply the [six case statuses](REPORT.md#classify-each-planned-key).
 If the coordinator exits, use `collect` with the same round ID.
@@ -539,3 +539,81 @@ Stop dependent cases. Continue work on independent hosts.
 At the fixed collection deadline, publish all planned hosts. Preserve each verified outcome and each known prerequisite block.
 Under the new contract, mark each unresolved selected key ERROR and identify the cause. A temporary disconnect alone does not change the result.
 A later collection can publish a new report revision from the same round.
+
+## Adaptive SSH polling
+
+Use this policy for qualification rounds and pilots. Each detached worker runs its tests and saves results and logs locally.
+The worker must be able to continue ordinary tests without an SSH connection. Keep the separate checkpoint rules for planned reboots.
+
+The coordinator uses short SSH connections. Schedule each host independently.
+
+| Condition | Coordinator action |
+| --- | --- |
+| The worker is running. | Check its status again in 60 seconds. Use the same interval for builds and tests. |
+| The SSH connection fails temporarily. | Retry automatically after 30, 60, 120, then 240 seconds. Wait 300 seconds for each subsequent retry. Reset the delay after a successful connection. |
+| The worker has finished. | Collect and verify the results and logs. Stop polling that host after verification. |
+
+Keep the last known worker state separate from the connection status. A lost reply does not change a test verdict.
+If the launch reply is lost, check the saved launch token and worker state on reconnect. If a transfer stops, retry collection.
+Do not repeat a build or test because SSH failed. A temporary interruption must not require a separate `collect` command.
+
+Keep the original round deadline. At that deadline, stop automatic retries and publish a snapshot that includes every planned host.
+Use the same round ID to collect late evidence and publish a new snapshot.
+
+### Collection safeguards
+
+1. Budget connection, observation and transfer time against the
+   [operation limits](PLAN.md#dependencies-and-limits) and the remaining
+   round time. Persist the last contact, attempt count, original deadline,
+   launch token and last confirmed progress for each host.
+2. Recover initial contact, a lost launch reply, a failed status request
+   and an interrupted copy separately. Recheck the assigned machine,
+   account, claim and boot. Apply the [site change rules](ROUND.md#recovery-after-site-changes).
+   Launch only if the original request has no worker or pending claim.
+   On uncertain ownership, keep the lock. Never repeat the last action.
+3. In `collection.py` and `evidence_transfer.py`, let each target transfer
+   into its own temporary directory. Verify each complete bundle before
+   publication. Keep only the shared publication step under the short lock.
+   Reuse the existing publication lock. Repeated identical evidence counts
+   once. Quarantine conflicting evidence. Preserve prior accepted bytes.
+4. On coordinator restart, use `collect` and the recorded job. Keep the
+   same package and plan. Apply the [reboot checks](#execute-the-normal-reboot-cases)
+   only to authorized checkpoints. Recover a pending transfer from a
+   completed worker even when another host is unavailable.
+
+## Execute the normal reboot cases
+
+Use the saved-package round procedures for [Linux vaults](ROUND.md#linux-vault-reboot-in-a-round), [NetBSD vaults](ROUND.md#netbsd-vault-reboot-in-a-round), [OpenBSD CRYPTO](ROUND.md#openbsd-crypto-reboot-in-a-round), [OpenBSD CryFS](ROUND.md#openbsd-cryfs-reboot-in-a-round), [DragonFly LUKS1](ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round), [FreeBSD GELI](ROUND.md#freebsd-geli-reboot-in-a-round), and [FreeBSD and DragonFly directory vaults](ROUND.md#freebsd-and-dragonfly-directory-vault-reboot). Use the [standalone FreeBSD procedure](ROUND.md#standalone-freebsd-reboot) for separate native checks. The coordinator stays on the original machine while the assigned guest restarts. Share the host lock, native reboot request and new-boot checks through `common/`. Never invoke Setup.
+
+1. Freeze the [host permissions](SCOPE.md#host-permissions) before dispatch. Exclude normal reboot cases unless the guest has `allow_reboot = true`. An assigned host requires an executable native case.
+2. On the old boot, verify the installed candidate, the shutdown configuration, and the assigned fixture. Write and append the fixed payload. Save the five expected hashes and the original mount and backing identities outside the vault.
+3. Record the original case, operation token, boot identity, and reboot request before the guest restarts. An interrupted coordinator observes that request under the same lock. It does not repeat the writes or send a second reboot.
+4. Verify the same guest, a new boot, and the expected kernel. Verify the installed candidate again. Use the platform adapter to verify release of the original native resources before the ordinary reopen.
+5. Verify the same backing fixture and five hashes. Close and retire the fixture. Save the case evidence. Release the host lock after the round finishes and verifies package and fixture cleanup.
+
+When a host has more than one reboot case, run the cases in the frozen order under the same package installation and host lock. Give each case its own fixture, saved checkpoint, and reboot request. Start the next case only after the preceding case releases its resources and records its result. Carry the current confirmed boot into the next case. Keep all observed boot IDs in the host receipt. An uncertain fixture or unverified boot blocks further reboots on that host.
+
+For normal reboot cases, keep the package transaction under the original lock while the guest restarts. The native reboot command records that lock and kernel in a root-owned directory. After the coordinator verifies the new boot, the native handoff records its identity under the same lock. Package checks and cleanup can then use that boot. A different kernel, a different lock, or a later unconfirmed boot must stop the package operation. Verify the installed bytes and the initial package state with the native package checks. Remove the handoff record when the original lock is released.
+
+For Linux LUKS2, LUKS1, and VeraCrypt on Btrfs, save the append-phase fixture record while its mount is open. On the confirmed new boot, verify the original image and the release of its device mapper, loop device, and process references before reopening it. Use the current boot in the mount and loop observations. Apply this transition only to a reboot fixture. Use the registered V10 cases to verify the original payload and recovery on each host. Record the native outcome separately for each host and route.
+
+For Linux CryFS, Cryptomator, and gocryptfs, keep the original plain Btrfs backing image across the reboot. Verify release of the original loop and the plaintext mount. Mount the same backing image without formatting it. Match both Btrfs UUIDs and the original ciphertext directory before the normal reopen and the five hash checks.
+
+For NetBSD CGD on FFSv2, keep the original image and its CGD sidecar across the reboot. Verify release of the CGD device, the vnode device, and the old mount before reopen. Check the original FFSv2 filesystem identity on the new mount.
+
+For NetBSD CryFS, keep the original plain FFSv2 image. Verify release of the old plaintext mount and vnode device. Mount the same image, check its FFSv2 identity and the original ciphertext directory, and open the vault.
+
+For OpenBSD CRYPTO on FFSv2, verify that the old mount, vnode, and CRYPTO disk are gone. Use the original lock for administrator mount observations on the confirmed new boot. Verify the original image and FFSv2 filesystem on reopen.
+
+For [OpenBSD RAID1C on FFSv2](ROUND.md#openbsd-raid1c-reboot-in-a-round), preserve the original file pair and descriptor. Check release of both vnodes and the softraid disk before reopening with Auto. Verify each original file in its online mirror slot and match the original FFSv2 identity.
+
+For OpenBSD CryFS, verify that the plaintext mount and the root-owned CryFS session are gone. Attach the original backing image to its vnode. Check the original FFSv2 identity before mounting it. Match the ciphertext directory and verify the five file hashes after reopen.
+
+For DragonFly LUKS1 on UFS1, load the stock device mapper on the confirmed new boot. Check the original image and LUKS1 parameters. Verify release of both old mappings, their vnodes, and the original mount before reopen.
+
+For [BSD VeraCrypt file reboot cases](ROUND.md#bsd-veracrypt-file-reboot), keep the original image and empty mountpoint directory across the reboot. Compare the native mount, provider, and session observations with those from before vault creation. Use the confirmed new boot for the native mount observation. Reopen the same image and match its filesystem identity and original header digests. Use UFS2 on FreeBSD, FFSv2 on OpenBSD, and HAMMER2 on DragonFly BSD.
+
+For FreeBSD and DragonFly directory vaults, keep the original plain backing image across the reboot. Verify release of the old plaintext mount, session, and backing device. Mount the same image and check the filesystem and ciphertext directory identities before reopen. FreeBSD uses UFS2 and DragonFly uses HAMMER2. If the original session remains, save the failure and retain the fixture under the original lock.
+
+Run each authorized reboot route once. Y07 uses a private virtual disk and
+requires reboot permission. It requires no separate disk assignment.

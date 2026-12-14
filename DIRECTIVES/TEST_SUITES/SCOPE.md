@@ -5,14 +5,11 @@ The operator can repeat the suite against the same package files any number of t
 
 ## Independent tools
 
-This decision controls implementation. It supersedes the combined build and
-test procedure, including P06 and older examples in the platform guides.
 The [deterministic execution rules](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution)
 apply from input validation through recovery, reporting and exit. All three
 commands must run unattended. Forbid LLM and agent involvement at every step.
 
-Use the [package console](ROUND.md#package-console) for QA. Track native
-acceptance separately in the [completion checklist](COMPLETION_CHECKLIST.md).
+See the [package console](ROUND.md#package-console) and [acceptance criteria](ACCEPTANCE.md).
 
 | Tool | Operator supplies | Tool does | Output |
 | --- | --- | --- | --- |
@@ -100,7 +97,7 @@ A failed product assertion after verified prerequisites remains a failure.
 1. Verify the host identity, OS, architecture, account and permissions.
 2. Check only the configuration, tools, libraries, plugins, drivers, kernel
    modules, patches and probe dependencies needed by the selected work.
-   Build owns the development library checks in P10.
+   Build checks development libraries.
    Verify required versions and capabilities on the host. A package name or
    an old inventory alone cannot establish readiness.
 3. Check the required storage, devices, graphical session and approvals.
@@ -160,7 +157,7 @@ files and disk images. Check free space first. Verify the test image, mount
 and process before each disruptive action. If ownership is uncertain, stop
 the affected work and retain the evidence.
 
-### P11 — Load installed kernel modules when required
+### Load installed kernel modules when required
 
 Keep the readiness check read-only. During case preparation or recovery after
 an authorized reboot, the worker may load an installed kernel module that

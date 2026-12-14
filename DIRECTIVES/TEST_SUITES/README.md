@@ -3,9 +3,7 @@
 Follow the [independent tools decision](SCOPE.md#independent-tools). QA takes
 [existing packages](BUILD.md#candidate-reuse-across-runs) and checks the prepared
 hosts directly. Setup and Build have separate commands, outputs and reports.
-See the [migration order](IMPLEMENTATION_PLAN.md#migration-order) and
-[acceptance checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse).
-The package commands are available. Native acceptance is in progress.
+See the [package qualification criteria](ACCEPTANCE.md).
 
 Open the [HTML test case inventory](TEST_CASES.html) to search procedures by host, inspect each variant’s checks, and find planned cases and separate campaigns.
 
@@ -31,8 +29,6 @@ Random test credentials and native encryption randomness are permitted. Compare 
 Set [host permissions](SCOPE.md#host-permissions) separately for normal reboots, hardware stress and physical devices. Each defaults to false.
 Follow the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac) for all macOS tests.
 The Mac selection includes the refusal and recovery cases on private fixtures.
-See the [implementation and verification status](COMPLETION_CHECKLIST.md#test-suites-acceptance).
-Historical policy blocks give no credit for these cases.
 
 ## Using the specifications
 
@@ -40,59 +36,16 @@ Use the [round procedure](ROUND.md) for dispatch and collection. A full QA
 pass requires verified results for all applicable cases and cleanup on eleven hosts.
 The two report views summarize the round and show individual assertions.
 
-### Historical pilots before migration
-
-The procedures below describe earlier evidence. Their case counts include
-build cases. Use [the package console](ROUND.md#package-console) for current
-commands. The runner no longer accepts source inputs for QA.
-
-The basic fresh-build pilot selects B01–B06, S01, and E01 for Arch Linux, Debian, Ubuntu, Fedora,
-openSUSE, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD, and macOS. The case counts below include those build and package checks. Use [package pilots](ROUND.md#test-an-existing-candidate) for current runs.
-See [native build and installation cases](BUILD.md) for the package and lifecycle controls.
-
-Select `lurker-test pilot --suite file` to add E02–E11 to the same build, install, cleanup, and report sequence.
-The selection contains 23 cases per host, including separate backend variants for E09–E11.
-See [development runs](ROUND.md#development-runs) for the complete console command and exit codes.
-
-Select `lurker-test pilot --suite frontend` for the original eight cases plus S02, S05, S08, and Linux and BSD S06 and S07.
-This selection has thirteen cases per host.
-S05 checks window identity, the software renderer, native response, and normal close.
-The Mac case requires an active graphical login and Accessibility approval.
-Select `--suite macos-startup --case S05` for the same Mac window and focus checks. See [the desktop window contract](DESKTOP_WINDOW.md).
-S07 checks unequal password confirmation, refused submission, normal cancellation and absence of another helper execution.
-See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
-Linux and BSD S06 check create, three desktop unlock/use/lock cycles, mounted payloads, helper executions, and native release.
-See the [X11 desktop storage contract](DESKTOP_STORAGE.md) and the [macOS desktop procedure](platforms/MACOS.md#desktop-lifecycle-and-cli-handoff).
-S08 checks a private 32-byte keyfile, passphrase format, and preservation of an existing keyfile.
-The capture keeps generated secret values out of logs and reports.
-
-Select `lurker-test pilot --suite storage` on any assigned host for the original eight cases plus S03 and S04.
-S03 runs the installed CLI through create, three opens, mounted payload checks, and ordinary closes.
-S04 runs the same lifecycle through private installed-helper JSON requests.
-Both cases verify the native source chain and final release.
-See [the installed storage contract](STORAGE_FRONTENDS.md). Native acceptance requires an installed-product receipt.
-
-Select `lurker-test pilot --suite policy` on a Linux host for the original eight cases plus five L08 refusals.
-Verify APFS, UFS2, HAMMER2, and ZFS file requests separately. Verify a forced login-user device request on a fresh owned loop.
-This selection gives no physical-device qualification credit.
-
-The existing combined selection uses `lurker-test pilot --host all --suite implemented` with site, repository and commit options.
-The fresh plan has 35 cases per Linux host, 31 on NetBSD, 30 on each other BSD host, and 29 on macOS. These totals include B01–B06.
-The coordinator writes one development round report and eleven host reports for the 360 planned keys.
-See [development runs](ROUND.md#development-runs) for the complete command.
-
-Check the [QA catalog](PLAN.md) for completeness before full dispatch.
-Complete filesystem, device, desktop, recovery, and native platform cases remain required for an eleven-host qualification round.
+Check the [QA catalog](PLAN.md) before full dispatch.
 
 ## Coordinator specifications
 
 | Specification | Use |
 | --- | --- |
-| [Implementation plan](IMPLEMENTATION_PLAN.md) | Build the qualification tool and verify it on the eleven hosts. |
-| [Completion checklist](COMPLETION_CHECKLIST.md) | Track test coverage, package reuse and acceptance on the eleven hosts. |
+| [Acceptance](ACCEPTANCE.md) | Verify independent execution, package reuse, recovery and report replay. |
 | [Host inventory](../ENVIRONMENT_SETUP/INVENTORY.md) | Configure SSH aliases, remote paths, tool locations, fixtures and assigned devices. |
 | [Existing SSH jobs](REMOTE.md) | Run a committed workspace check or a selected native job. |
-| [Round procedure](ROUND.md) | Test a saved package, request a fresh build, or resume collection. |
+| [Round procedure](ROUND.md) | Test supplied packages, resume collection or replay reports. |
 | [Test recipes](RECIPES.md) | Define prerequisite checks, commands, comparisons and native package dispatch. |
 | [OS test scripts](ADAPTERS.md) | Select the worker adapter and native observers for each OS. |
 | [Case plan](PLAN.md) | Expand case keys, dependencies, scope and deadlines before dispatch. |

@@ -36,7 +36,7 @@ A renderer check provides report evidence only. It supplies no native build or p
 
 ## Module and recovery controls
 
-- For [P11](SCOPE.md#p11--load-installed-kernel-modules-when-required),
+- For [installed modules](SCOPE.md#load-installed-kernel-modules-when-required),
   simulate an active module, an installed inactive module and an unavailable
   module. Check the native load when needed, including after an authorized
   reboot. Require zero installs and zero persistent configuration changes.
@@ -51,7 +51,7 @@ A renderer check provides report evidence only. It supplies no native build or p
 
 Use a recorded command trace and a distinct ID for each run. Start with supplied
 package files without any producing archive. Test both supported [package inputs](BUILD.md#candidate-reuse-across-runs).
-Apply these checks in addition to T01–T19. See [native acceptance for reuse](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse).
+Apply these checks in addition to T01–T19. See [native acceptance for reuse](ACCEPTANCE.md#native-acceptance-for-reuse).
 
 | Input or event | Required observation |
 | --- | --- |

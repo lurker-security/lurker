@@ -139,7 +139,7 @@ of unrelated processes. Check that other hosts finish independently.
   After each success, have one writer atomically replace `manifest.json`
   from verified local receipts in target ID order. Never wait for the last
   host to publish earlier successes. Exclude failed and partial packages.
-- Use [adaptive polling](../TEST_SUITES/IMPLEMENTATION_PLAN.md#adaptive-ssh-polling)
+- Use [adaptive polling](../TEST_SUITES/ROUND.md#adaptive-ssh-polling)
   per host. Preserve the operation ID, token, machine identity and deadline.
   After an interruption, reconcile verified files and receipts. Allow bounded
   retrieval of completed output after the deadline. Never repeat an uncertain

@@ -58,7 +58,7 @@ Use exactly one status per key at each snapshot. Only NOT RUN and RUNNING are te
 
 ### Recovery and final results
 
-- Track connectivity separately. Show the last observed progress and its time during [automatic SSH recovery](IMPLEMENTATION_PLAN.md#adaptive-ssh-polling).
+- Track connectivity separately. Show the last observed progress and its time during [automatic SSH recovery](ROUND.md#adaptive-ssh-polling).
   A lost reply does not prove that a case started, stopped or failed. Retry an interrupted transfer before classifying it.
 - Preserve verified outcomes. If preflight identified a missing prerequisite before worker launch, keep BLOCKED and the measured reason for affected keys even without a host receipt.
 - For a completed worker with no required receipt, use ERROR with `RESULT_ABSENT`. For an invalid receipt, use ERROR with `RESULT_INTEGRITY_ERROR`.
@@ -132,7 +132,6 @@ Use UTF-8 HTML5, native tables, text status labels and local relative links.
 Escape all display values. Build link destinations only from validated local manifests and published report paths.
 Open both views without JavaScript, external fonts, network requests or a model service.
 Never calculate a filesystem support score, cause or suggested fix from a log.
-
 
 ## Template inputs
 

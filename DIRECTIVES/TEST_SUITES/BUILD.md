@@ -48,7 +48,7 @@ for historical runs.
    revision and round ID separately. If the file is missing or changed, record
    the block. Never select a replacement, build a package or substitute a CLI.
    A different digest identifies a different release even at the same commit.
-   See [native acceptance for reuse](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse).
+   See [native acceptance for reuse](ACCEPTANCE.md#native-acceptance-for-reuse).
 
 ## Build stages and capacity
 
@@ -153,7 +153,6 @@ Freeze their individual skip IDs for the other hosts. Give skipped checks no exe
 Keep missing inputs and failed checks on their assigned host visible as failures or blocks.
 
 Use the [environment and package specifications](../ENVIRONMENT_SETUP/README.md) to produce the native artifact. Verify the two public programs, helper, desktop integration, private engines, private Java runtime where applicable, manifests, dependencies and permissions. On macOS run the copied app after detaching the DMG. Record signing status and signer identity. Use administrator-controlled paths for elevated operations and clear build-time overrides.
-
 
 ## Unix staging controls
 

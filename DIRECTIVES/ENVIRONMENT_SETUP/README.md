@@ -10,7 +10,7 @@ Each command must finish unattended and publish its own report without an LLM or
 4. Run Setup only when you want to prepare or verify a host. A readiness report ends that operation.
 
 See [Setup acceptance](TOOL.md#setup-acceptance) for the checks on each host profile.
-See the [Test Suites checklist](../TEST_SUITES/COMPLETION_CHECKLIST.md) for separate QA acceptance.
+See the [Test Suites criteria](../TEST_SUITES/ACCEPTANCE.md) for separate QA acceptance.
 Use the [setup tool procedure](TOOL.md) to install it, prepare the private site file, run setup, and recover an interrupted operation.
 
 ## Build and packaging
