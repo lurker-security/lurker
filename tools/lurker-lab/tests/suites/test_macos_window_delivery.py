@@ -47,3 +47,13 @@ class MacInputDeliveryTests(unittest.TestCase):
             d.tag([8, 9])
             d.get_tag.return_value = 0
             d.observe(None, 10, 999, None)
+
+    def test_queued_foreign_input_stops_before_next_post_and_released_port_is_never_used(self):
+        d = self.delivery
+        with self.assertRaisesRegex(ValueError, 'original process'), d.watch(self.owner):
+            d.run.side_effect = lambda *args: d.observe(None, 10, 55, None)
+            d.tag([8, 9])
+        d.set_tag.assert_not_called()
+        self.assertIsNone(d.port)
+        with self.assertRaisesRegex(ValueError, 'not active'):
+            d.confirm()

@@ -50,6 +50,7 @@ class MacInputDelivery:
             self.port = stack.enter_context(owned(self.tap(pid, 1, 1, sum(1 << k for k in EVENTS), callback, None)))
             if not self.port:
                 raise PermissionError('Mac desktop cannot observe its own input delivery')
+            stack.callback(setattr, self, 'port', None)
             stack.callback(self.invalidate, self.port)
             source = stack.enter_context(owned(self.source(None, self.port, 0)))
             loop = self.loop()
@@ -68,8 +69,14 @@ class MacInputDelivery:
             self.awaiting.append(tag)
 
     def confirm(self):
+        if not self.port:
+            raise ValueError('Mac desktop input observation is not active')
+        # Drain any queued input before releasing another batch and before
+        # removing the tap. No event is expected during the quiet interval.
+        if not self.awaiting:
+            self.run(self.mode, 0, False)
         deadline = time.monotonic() + 2
         while self.awaiting and not self.invalid and time.monotonic() < deadline:
             self.run(self.mode, 0.05, True)
-        if not self.port or self.invalid or self.awaiting or not self.enabled(self.port):
+        if self.invalid or self.awaiting or not self.enabled(self.port):
             raise ValueError('Mac input did not reach only the original process in order')
