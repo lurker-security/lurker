@@ -1,25 +1,25 @@
 """One native release, followed by its distribution audit. No installation."""
 
+from functools import partial
 from pathlib import Path
 
 from lurker_lab.common.packages import SUFFIX, target
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.release_profile import BACKENDS, LINUX, PRODUCTS
-from .arch_build import build_arch
 from .deb_build import build_deb
-from .gentoo_build import build_gentoo
+from .linux_build import build_linux
 from .macos_release import build_macos
 from .netbsd_build import build_netbsd
 from .openbsd_build import build_openbsd
 from .pkg_build import build_pkg
 from .release import build_unix
-from .rpm_build import build_rpm
 from .source_check import source_clean
 from .stage import RELEASE_SECONDS, Stage
 
 
-PACKAGERS = {"debian": build_deb, "ubuntu": build_deb, "archlinux": build_arch,
-             "fedora": build_rpm, "opensuse": build_rpm, "gentoo": build_gentoo,
+PACKAGERS = {"debian": build_deb, "ubuntu": build_deb, "archlinux": partial(build_linux, kind="arch"),
+             "fedora": partial(build_linux, kind="rpm"), "opensuse": partial(build_linux, kind="rpm"),
+             "gentoo": partial(build_linux, kind="gentoo"),
              "freebsd": build_pkg, "dragonflybsd": build_pkg, "netbsd": build_netbsd, "openbsd": build_openbsd}
 
 
