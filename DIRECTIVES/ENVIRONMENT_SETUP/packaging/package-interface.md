@@ -1,6 +1,6 @@
 # Portable package directory
 
-This is the file interface for the planned `lurker-build all --output DIR`
+This is the file interface for `lurker-build all --output DIR`
 and `lurker-test all --packages DIR` commands. Build writes the files. QA can
 also read files from another producer. Neither command starts the other.
 Use the [target profiles](../INVENTORY.md#target-profiles) for target IDs
@@ -27,7 +27,10 @@ Use the target ID exactly, independent of the site SSH alias.
 | `dragonflybsd/lurker.pkg` | DragonFly BSD package |
 | `macos/Lurker.dmg` | Disk image containing the app |
 
-Build publishes only verified packages from this operation. Use a fresh
+Build publishes each verified package and updates the manifest atomically.
+A [retry](../BUILD_IMPLEMENTATION_PLAN.md#continue-an-incomplete-qualification)
+includes verified packages from the previous operation. Each entry keeps
+its original product commit. Use a fresh
 output directory. Keep partial files outside the published tree. If a target
 fails, omit its package and record the reason in the Build results. Keep
 successful targets usable. Put any reports and logs outside the target

@@ -27,7 +27,10 @@ lurker-build collect --config site.toml --operation OPERATION_ID
 lurker-build report --results OUTPUT_ROOT/builds/OPERATION_ID/results.json
 ```
 
-Use `--output` only with `all`. Collection uses the original destination.
+Use a new `--output` directory for `all` and `retry`. Collection uses the
+original destination. It does not launch a replacement release. Each target
+has 45 minutes from dispatch. The queue does not use that time. An explicit
+collection can retrieve completed output for up to five minutes per target.
 Replay returns the recorded verdict. Exit 1 indicates a failure. Exit 2
 indicates incomplete work. Exit 64 indicates invalid input.
 
@@ -48,12 +51,10 @@ create or manage a VM, resize storage or change persistent host configuration.
 Keep the Lurker application and its expected behavior unchanged. Do not add
 product cases or extend platform support during this work.
 
-## Remaining work in priority order
+## Implementation and verification
 
-The command, worker, native builders and package interface exist. Correct
-the defects below first. Then remove duplicate work. Keep the normal path
-short. Check the target, prepare one checkout, compile once, package, verify,
-transfer and clean up. Do not add a framework, service or automatic rebuild.
+Keep the normal path short. Check the target, prepare one checkout,
+compile once, package, verify, transfer and clean up. Do not add a framework, service or automatic rebuild.
 
 Use [build/](../../tools/lurker-lab/src/lurker_lab/build/) for orchestration,
 [common/](../../tools/lurker-lab/src/lurker_lab/common/) for shared file
@@ -78,8 +79,20 @@ targets that still need a package. Confirm that prior work has stopped.
 Reuse a verified completed stage when possible. Preserve all original
 results and record the actual revision for each package.
 
-The current `all` command starts every target. Do not use it for retries.
-`collect` retrieves existing work. It cannot start a replacement build.
+After collection, keep the operation directory and its package directory
+in place. Fix the reported cause. Run the following command with the latest
+operation ID and a fresh destination.
+
+```sh
+lurker-build retry --config site.toml --operation OPERATION_ID --repo ./lurker --commit PRODUCT_COMMIT --output ./retry-packages
+```
+
+Use the same package version. The command checks the earlier receipts,
+logs and package bytes. It copies verified packages to the new destination
+and records their original operation IDs and revisions. Only unfinished
+targets get a new worker. If a passing package fails verification, recover
+the original evidence before retrying. Keep the new operation ID for
+collection, verification and any subsequent retry.
 
 ### 1. Correct native build failures
 
@@ -92,8 +105,8 @@ The current `all` command starts every target. Do not use it for retries.
 ### 2. Enforce one 45-minute limit per target
 
 For `lurker-build all`, start the target's clock at dispatch. Save its
-absolute deadline. A queued host gets its own 45 minutes. The current
-coordinator cutoff alone can leave native commands running.
+absolute deadline. A queued host gets its own 45 minutes. The worker must
+enforce the same limit if the coordinator disconnects.
 
 - In `build/plan.py`, `dispatch.py` and `worker.py`, use the same deadline
   for that target across SSH, preparation, compilation, packaging, verification
@@ -179,8 +192,8 @@ twice offline and compare the HTML bytes.
   for bundle creation. On openSUSE, use the selected Go installation and
   package metadata to find the license across supported directory layouts.
 - In `build/pipeline.py`, call `build_linux` with the format directly.
-  Remove the forwarding functions in `arch_build.py`, `rpm_build.py` and
-  `gentoo_build.py`. Keep independent checks for each package format.
+  Use one dispatch table for Arch, RPM and Gentoo. Keep independent checks
+  for each package format.
 - Transfer redacted logs together per host. Keep individual log names,
   digests and report links. After verified collection, remove only owned
   temporary checkouts and redundant copies. Preserve required archives,
