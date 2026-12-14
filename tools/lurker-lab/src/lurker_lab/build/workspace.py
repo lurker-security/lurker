@@ -50,7 +50,10 @@ def observe(job, host, identity, roots, python, temporary, report, *, source=Fal
     for pattern in ("go/*/bin", "jdk/*/bin"):
         search.extend(str(path) for path in sorted((cache / "sdks").glob(pattern), reverse=True) if path.is_dir())
     search.extend([str(home / ".local/bin"), str(home / ".cargo/bin"), "/opt/homebrew/bin",
-                   "/opt/homebrew/opt/openjdk/bin", "/usr/local/go126/bin", "/usr/local/openjdk25/bin",
+                   "/opt/homebrew/opt/openjdk/bin"])
+    if identity.system == "Darwin":
+        search.append("/opt/homebrew/opt/llvm@19/bin")
+    search.extend(["/usr/local/go126/bin", "/usr/local/openjdk25/bin",
                    "/etc/java-config-2/current-system-vm/bin", "/usr/local/bin", "/usr/local/sbin",
                    "/usr/pkg/bin", "/usr/pkg/sbin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
     if identity.system == "Darwin":

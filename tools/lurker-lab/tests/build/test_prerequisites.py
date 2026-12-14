@@ -68,6 +68,7 @@ class ReleasePrerequisitesTests(unittest.TestCase):
     def test_mac_rustup_discovery_and_explicit_compiler_use_the_probed_tools(self, packaging):
         host = SimpleNamespace(id="macos", tools=self.tools.copy())
         host.tools.pop("cargo")
+        host.tools.pop("clang")
         alternate = self.root / "override"
         alternate.mkdir()
         compiler = alternate / "rustc"
@@ -77,6 +78,9 @@ class ReleasePrerequisitesTests(unittest.TestCase):
         lookup = shutil.which
 
         def mac_lookup(name, *, path):
+            if name == "clang":
+                self.assertLess(path.split(":").index("/opt/homebrew/opt/llvm@19/bin"), path.split(":").index("/usr/bin"))
+                return self.tools["clang"]
             if name == "cargo":
                 self.assertIn("/opt/homebrew/opt/rustup/bin", path.split(":"))
                 return self.tools["cargo"]
@@ -85,7 +89,7 @@ class ReleasePrerequisitesTests(unittest.TestCase):
         with patch.object(shutil, "which", mac_lookup):
             tools, env, _ = workspace.observe(self.root, host, SimpleNamespace(system="Darwin", home=self.root),
                                               {"cache_root": self.root}, sys.executable, self.root, {})
-        for tool in ("cargo", "rustc"):
+        for tool in ("cargo", "rustc", "clang"):
             self.assertTrue(Path(shutil.which(tool, path=env["PATH"])).samefile(tools[tool]))
         self.assertEqual(tools["rustc"], str(compiler))
 
