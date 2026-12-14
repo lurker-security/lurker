@@ -29,7 +29,7 @@ from lurker_lab.common.guest_reboot import same_machine
 from .bundles import load_json
 from .collection import collection_lock, ingest
 from lurker_lab.common.commands import utc_now, utc_text
-from .disruptive import is_disruptive
+from .permissions import required_permissions
 from .evidence_transfer import unpack_bundle
 from .frozen import verify_archive
 from .full_report import publish_full_report
@@ -219,13 +219,14 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
     def check_launch_permission():
         if len(host.test_devices) != len(host.devices):
             raise ValueError(f"hosts.{host.id}.allow_physical_device_tests does not permit this frozen assignment")
-        if host.allow_disruptive_tests is True or plan["schema"] != 3:
+        if plan["schema"] != 3:
             return
         for row in plan["plan"]:
             if row["host"] == host.id:
                 recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
-                if recipe["operation"] != "guest-reboot-policy" and is_disruptive(recipe):
-                    raise ValueError(f"hosts.{host.id}.allow_disruptive_tests does not permit this frozen plan")
+                for flag in required_permissions(recipe):
+                    if getattr(host, flag) is not True:
+                        raise ValueError(f"hosts.{host.id}.{flag} does not permit this frozen plan")
 
     def prepare(action, *args):
         return prepare_call(transport, identity, plan, wait, action, *args)
@@ -500,7 +501,7 @@ def _collect_round(root, site, *, wait, resume_only=False):
         # Use the current transport, but keep the original paths and worker inputs.
         target = replace(original, ssh=host.ssh, allow_reboot=original.allow_reboot and host.allow_reboot,
                          allow_physical_device_tests=original.allow_physical_device_tests and host.allow_physical_device_tests,
-                         allow_disruptive_tests=original.allow_disruptive_tests and host.allow_disruptive_tests)
+                         allow_hardware_stress_tests=original.allow_hardware_stress_tests and host.allow_hardware_stress_tests)
         mode = {"observe_only": True} if resume_only and not package_round else {}
         state = observe_host(root, frozen, target, identity, wait=wait, **mode)
         options = {"wait": wait} if package_round else {}

@@ -64,9 +64,12 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
                                    "Physical Mac USB testing is deferred."]}
         if campaign is not None:
             presentation["limits"] = [campaign + " on one disposable host. Separate from ordinary QA."]
-        disabled = [name for name in hosts if not site.hosts[name].allow_disruptive_tests]
-        if disabled:
-            presentation["limits"].append("Disruptive tests disabled on " + ", ".join(disabled) + ".")
+        for flag, label in (("allow_reboot", "Normal reboots"),
+                            ("allow_hardware_stress_tests", "Hardware stress tests"),
+                            ("allow_physical_device_tests", "Physical device tests")):
+            disabled = [name for name in hosts if not host_records[name][flag]]
+            if disabled:
+                presentation["limits"].append(label + " disabled on " + ", ".join(disabled) + ".")
         package_tools(work / "tools.zip", version)
         renderer = include_renderer(work / "tools.zip")
         template = source_path(Path(__file__).resolve().parents[1], "_assets/report.html.j2")

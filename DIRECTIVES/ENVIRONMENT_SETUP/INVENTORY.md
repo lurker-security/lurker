@@ -62,7 +62,7 @@ go = "/opt/homebrew/bin/go"
 | `fixture_cache` | Optional local directory. Resolve from the site file. Load inputs by their frozen digest. The default is `output_root/fixtures`. |
 | `baseline_snapshot` | Optional path to `reports/REVISION/snapshot.json` in a previous verified round. Resolve from the site file. Keep that round available when planning. The new round saves the comparison inputs for offline replay. |
 | `hosts.ID.devices` | Optional array of assigned disposable devices. Omit to use only new image-backed devices. Use the identity fields below. |
-| `allow_disruptive_tests` | Optional Boolean for each host. Default to false. See [Test Suites scope](../TEST_SUITES/SCOPE.md). This setting grants no Setup or Build permission. |
+| `allow_hardware_stress_tests` | Optional Boolean for each host. Default to false. See [Test Suites scope](../TEST_SUITES/SCOPE.md). This setting grants no Setup or Build permission. |
 | `allow_physical_device_tests` | Optional Boolean. Default to false. Require true and an explicit `physical-sample` assignment for physical media. |
 | `allow_reboot` | Optional Boolean. Default to false. Permit true only for an assigned disposable Linux or BSD guest. |
 

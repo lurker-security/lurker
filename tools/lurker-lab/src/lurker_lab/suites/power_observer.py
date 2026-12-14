@@ -7,12 +7,12 @@ from lurker_lab.common.polling import poll
 from lurker_lab.common.records import atomic_json, bounded_regular_file, load_json, read_json
 from lurker_lab.common.ssh import Identity, identify
 from lurker_lab.common.guest_reboot import owner_record, same_machine
-from .disruptive import require_qa_reboot
+from .permissions import require_power_target
 from .power_event import power_ticket, verify_cut
 
 
 def observe_power_cut(transport, host, request, checkpoint, local):
-    require_qa_reboot(host)
+    require_power_target(host)
     before = Identity(**checkpoint["before"])
     ticket = power_ticket(checkpoint)
     if (ticket["host"] != host.id or ticket["round"] != request["round"]

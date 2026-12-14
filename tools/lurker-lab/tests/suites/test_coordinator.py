@@ -263,11 +263,11 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.start()
         row = {"host": "debian", "recipe_sha256": "fault"}
         frozen = self.frozen | {"plan": self.frozen["plan"] | {"schema": 3, "plan": [row]},
-                                "catalog": {"recipes": {"fault": {"operation": "io-error"}}}}
+                                "catalog": {"recipes": {"fault": {"operation": "power-loss"}}}}
         terminal = {"status": "terminal"}
         with patch("lurker_lab.suites.coordinator.remote_job", side_effect=[{"status": "absent"}, terminal]) as job:
             refused = observe_host(self.root, frozen, self.host, self.identity, wait=False)
-            self.assertIn("allow_disruptive_tests", refused["reason"])
+            self.assertIn("allow_hardware_stress_tests", refused["reason"])
             self.assertEqual(observe_host(self.root, frozen, self.host, self.identity, wait=False), terminal)
         self.assertEqual([call.args[4] for call in job.call_args_list], ["observe-claim", "observe-claim"])
 

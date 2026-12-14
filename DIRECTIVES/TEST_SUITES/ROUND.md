@@ -13,9 +13,8 @@ Start with [prepared hosts](SCOPE.md). Use the site output directory for this ro
 Use one site file with all eleven assignments. Supply a directory of
 [native packages](../ENVIRONMENT_SETUP/packaging/package-interface.md).
 The directory can contain a manifest. Keep the same packages for repeated runs.
-Set [disruptive test permission](SCOPE.md#disruptive-tests) per host.
-All reboot procedures below require both `allow_disruptive_tests = true`
-and `allow_reboot = true` on the assigned disposable guest.
+Set [host permissions](SCOPE.md#host-permissions) per host.
+Normal reboot procedures require `allow_reboot = true` on the assigned disposable guest.
 Each new test run creates a new round ID. Record this ID before you close the console.
 
 ```sh
@@ -492,10 +491,8 @@ lurker-test freebsd-shutdown --config site.toml --resume OPERATION_ID
 
 Resume verifies the saved reboot request, guest, kernel, and host lock. It uses the original installed CLI digest and committed payload to finish the readback. It sends no second reboot request and creates no new vault. If readback already started and has no verified completion record, retain the original fixture and logs for reconciliation. If readback completed, resume can finish releasing the lock and return the saved result.
 
-If `allow_disruptive_tests` is false or absent, exclude V10, F06, N06 and Y07
-on that host. If it is true and the guest has no reboot assignment, record a
-policy block before opening a vault. An assigned guest requires the native
-case for that platform.
+If `allow_reboot` is false or absent, exclude V10, F06, N06 and Y07
+on that host. An assigned guest requires the native case for that platform.
 
 Configure the guest to mount the work and results filesystems at their assigned paths before it accepts SSH after reboot. If a mount is missing, restore the original filesystem at its assigned path. Use `lurker-test collect` with the current site file and original round ID to continue from the saved checkpoint.
 

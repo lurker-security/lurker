@@ -5,7 +5,7 @@ import hashlib
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from .catalog import key_for, qualification_catalog
-from .disruptive import DISRUPTIVE_CAMPAIGNS, is_disruptive
+from .permissions import required_permissions
 from .execution_order import execution_order, with_file_prerequisite
 from .schema import plan_row
 
@@ -55,15 +55,12 @@ def pilot_catalog(hosts, suites, reboot_hosts):
 def assigned_catalog(assignments, selection):
     """Apply the same frozen host permissions at planning and worker validation."""
     hosts = sorted(assignments)
-    enabled = {name for name, host in assignments.items() if host.get("allow_disruptive_tests") is True}
-    reboot = {name for name, host in assignments.items() if host["allow_reboot"] and name != "macos"}
+    reboot = {name for name, host in assignments.items() if host.get("allow_reboot") is True and name != "macos"}
     if "campaign" in selection:
         from .campaign_catalog import campaign_catalog
-        campaign = selection["campaign"]
-        if campaign in DISRUPTIVE_CAMPAIGNS and set(hosts) != enabled:
-            raise ValueError(f"{campaign} requires allow_disruptive_tests = true on the selected host")
-        return campaign_catalog(hosts, campaign, reboot_hosts=reboot)
-    return qa_catalog(reboot_hosts=reboot, hosts=hosts, disruptive_hosts=enabled, **selection)
+        stress = {name for name, host in assignments.items() if host.get("allow_hardware_stress_tests") is True}
+        return campaign_catalog(hosts, selection["campaign"], stress_hosts=stress)
+    return qa_catalog(reboot_hosts=reboot, hosts=hosts, permissions=assignments, **selection)
 
 
 def redundant_keys(available, selected):
@@ -83,7 +80,7 @@ def redundant_keys(available, selected):
                 yield key
 
 
-def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), disruptive_hosts=HOST_IDS,
+def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permissions=None,
                historical=False):
     """Resolve prerequisites from the complete inventory before narrowing a selection."""
     hosts = set(hosts)
@@ -94,14 +91,17 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), disru
     else:
         catalog, rows = pilot_catalog(hosts, suites, reboot_hosts)
     available = {}
-    excluded = set()
+    excluded = {}
     for row in rows:
         if row["host"] not in hosts or row["id"] in SOURCE_IDS:
             continue
         recipe = qa_recipe(catalog["recipes"][row["recipe_sha256"]])
-        if row["host"] not in disruptive_hosts and is_disruptive(recipe):
-            excluded.update((row["key"], row["id"]))
-            continue
+        if permissions is not None:
+            host = permissions[row["host"]]
+            denied = next((flag for flag in required_permissions(recipe) if host.get(flag) is not True), None)
+            if denied:
+                excluded[row["key"]] = excluded[row["id"]] = denied
+                continue
         row = with_file_prerequisite(row | {"requires": recipe["requires"], "suite": recipe["suite"]})
         recipe = recipe | {"requires": row["requires"]}
         stamp = hashlib.sha256(json_bytes(recipe)).hexdigest()
@@ -115,7 +115,7 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), disru
     for case in cases:
         matches = [key for key, (row, _) in available.items() if case in (key, row["id"])]
         if not matches and case in excluded:
-            raise ValueError(f"{case} requires allow_disruptive_tests = true on the selected host")
+            raise ValueError(f"{case} requires {excluded[case]} = true on the selected host")
         if not matches:
             raise ValueError("unavailable QA selection: " + case)
         pending.extend(matches)

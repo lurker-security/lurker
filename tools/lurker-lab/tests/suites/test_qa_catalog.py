@@ -3,29 +3,41 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.catalog import qualification_catalog
-from lurker_lab.suites.disruptive import is_disruptive
+from lurker_lab.suites.permissions import required_permissions
 from lurker_lab.suites.qa_catalog import assigned_catalog, qa_catalog
 
 
-class DisruptiveSelection(unittest.TestCase):
+class PermissionSelection(unittest.TestCase):
     def test_only_assigned_hosts_include_reboots(self):
         enabled = {"debian", "freebsd"}
-        hosts = {name: dict(allow_reboot=name != "macos", allow_disruptive_tests=name in enabled)
+        hosts = {name: dict(allow_reboot=name in enabled, allow_hardware_stress_tests=name not in enabled)
                  for name in HOST_IDS}
         catalog, rows = assigned_catalog(hosts, {})
         reboots = [row for row in rows if row["id"] in {"V10", "F06", "N06", "Y07"}]
         self.assertEqual({row["host"] for row in reboots}, enabled)
         self.assertEqual(len(reboots), 13)
         self.assertEqual({row["host"] for row in rows if row["id"] == "V04"}, set(HOST_IDS))
-        self.assertTrue(all(is_disruptive(catalog["recipes"][row["recipe_sha256"]]) for row in reboots))
+        self.assertTrue(all(list(required_permissions(catalog["recipes"][row["recipe_sha256"]])) == ["allow_reboot"] for row in reboots))
 
     def test_future_stress_case_requires_opt_in(self):
-        recipe = {"operation": "stress", "fixture": "none", "parameters": {"disruptive": True}}
-        self.assertTrue(is_disruptive(recipe))
+        recipe = {"operation": "stress", "fixture": "none", "parameters": {"hardware_stress": True}}
+        self.assertEqual(list(required_permissions(recipe)), ["allow_hardware_stress_tests"])
+        self.assertEqual(list(required_permissions(dict(recipe, fixture="physical-sample"))),
+                         ["allow_hardware_stress_tests", "allow_physical_device_tests"])
+
+    def test_normal_reboot_and_storage_faults_do_not_authorize_power_loss(self):
+        hosts = {"debian": {"allow_reboot": True}}
+        for name in ("full-storage", "io-error"):
+            _, rows = assigned_catalog(hosts, {"campaign": name})
+            self.assertTrue(rows)
+        with self.assertRaisesRegex(ValueError, "allow_hardware_stress_tests"):
+            assigned_catalog(hosts, {"campaign": "power-loss"})
+        _, rows = assigned_catalog({"debian": {"allow_hardware_stress_tests": True}}, {"campaign": "power-loss"})
+        self.assertIn("C06", {row["id"] for row in rows})
 
     def test_explicit_disabled_case_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "allow_disruptive_tests"):
-            assigned_catalog({"debian": {"allow_reboot": True}}, {"cases": ["V10"]})
+        with self.assertRaisesRegex(ValueError, "allow_reboot"):
+            assigned_catalog({"debian": {"allow_hardware_stress_tests": True}}, {"cases": ["V10"]})
 
 
 

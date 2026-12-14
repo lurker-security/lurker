@@ -26,23 +26,23 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(site.hosts["debian"].resolved_roots("/home/other")["source_root"], "/home/other/lurker-lab/source")
         self.assertEqual(len(site.selected()), 11)
 
-    def test_disruptive_tests_require_per_host_boolean_opt_in(self):
+    def test_hardware_stress_tests_require_per_host_boolean_opt_in(self):
         text = EXAMPLE.read_text()
-        self.assertFalse(any(host.allow_disruptive_tests for host in self.parse(text).selected()))
+        self.assertFalse(any(host.allow_hardware_stress_tests for host in self.parse(text).selected()))
         for name in HOST_IDS:
             header = f"[hosts.{name}]"
-            site = self.parse(text.replace(header, header + "\nallow_disruptive_tests = true"))
-            self.assertEqual([host.id for host in site.selected() if host.allow_disruptive_tests], [name])
+            site = self.parse(text.replace(header, header + "\nallow_hardware_stress_tests = true"))
+            self.assertEqual([host.id for host in site.selected() if host.allow_hardware_stress_tests], [name])
         for bad in ('"true"', '1', '[]'):
-            with self.assertRaisesRegex(ValueError, "hosts.macos.allow_disruptive_tests"):
-                self.parse(text.replace('[hosts.macos]', '[hosts.macos]\nallow_disruptive_tests = ' + bad))
+            with self.assertRaisesRegex(ValueError, "hosts.macos.allow_hardware_stress_tests"):
+                self.parse(text.replace('[hosts.macos]', '[hosts.macos]\nallow_hardware_stress_tests = ' + bad))
         with self.assertRaisesRegex(ValueError, "unknown defaults field"):
-            self.parse(text.replace("[defaults]", "[defaults]\nallow_disruptive_tests = true"))
+            self.parse(text.replace("[defaults]", "[defaults]\nallow_hardware_stress_tests = true"))
 
     def test_reboot_is_explicit_and_false_by_default(self):
         text = EXAMPLE.read_text()
         self.assertFalse(any(host.allow_reboot for host in self.parse(text).selected()))
-        for value in ('allow_reboot = "true"', 'allow_reboot = 1', 'reboot_guest = true'):
+        for value in ('allow_reboot = "true"', 'allow_reboot = 1', 'reboot_guest = true', 'allow_disruptive_tests = true'):
             with self.assertRaises(ValueError):
                 self.parse(text.replace("[hosts.debian]", "[hosts.debian]\n" + value))
 

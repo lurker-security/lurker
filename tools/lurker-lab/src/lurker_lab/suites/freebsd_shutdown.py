@@ -17,9 +17,8 @@ from lurker_lab.common.version import tools_identity
 from lurker_lab.common.interpreter import resolve
 from lurker_lab.common.guest_reboot import (
     capture, confirm_locked_handoff, launch_locked_reboot, observe_new_boot, owner_record,
-    same_machine,
+    require_reboot_assignment, same_machine,
 )
-from .disruptive import require_qa_reboot
 from .bundles import load_json, regular_bytes
 from .collection import collection_lock
 from .fixtures import qualification_fixtures
@@ -213,7 +212,7 @@ def complete_shutdown(local, guard, owner, result):
 
 def resume_shutdown(site, operation):
     host, = site.selected('freebsd')
-    require_qa_reboot(host)
+    require_reboot_assignment(host)
     if re.fullmatch(r'[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}', operation) is None:
         raise ValueError('Give the original FreeBSD shutdown operation ID')
     local = site.output_root / 'freebsd-shutdown' / operation
@@ -277,7 +276,7 @@ def run_shutdown(site, target, candidate, product_commit, shutdown_reserve, *, c
     if case_id not in SHUTDOWN_CASES:
         raise ValueError('Select the F06 or V10 FreeBSD shutdown case')
     host, = site.selected('freebsd')
-    require_qa_reboot(host)
+    require_reboot_assignment(host)
     if (not target.is_relative_to(FIXTURE_ROOT) or target == FIXTURE_ROOT or '..' in target.parts
             or target.name == 'vault.img' or any(ord(char) < 32 for char in str(target))):
         raise ValueError('Use the assigned mountpoint in the FreeBSD shutdown fixture directory')

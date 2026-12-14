@@ -30,7 +30,7 @@ def runtime_inputs(host, preflight, assignment):
     platform = {field: identity[field] for field in ("system", "arch", "distribution", "distribution_release", "uid")}
     platform["kernel"] = host["kernel"]
     tools = sorted((tool["name"], tool["version"], tool["sha256"]) for tool in host["tools"])
-    settings = {"allow_disruptive_tests": assignment.get("allow_disruptive_tests", False),
+    settings = {"allow_hardware_stress_tests": assignment.get("allow_hardware_stress_tests", False),
                 "allow_physical_device_tests": assignment.get("allow_physical_device_tests", False),
                 "devices": assignment["devices"], "allow_reboot": assignment.get("allow_reboot", assignment.get("reboot_guest", False)),
                 "tool_ready": preflight["tool_ready"], "capabilities": {}}
@@ -83,14 +83,15 @@ def read_repeat(root):
         raise ValueError("comparison requires complete package rounds on eleven targets")
     inventory = load_json(frozen["files"]["inventory.json"])
     hosts = inventory["hosts"]
-    # Translate older permissions only for offline comparison.
-    hosts = {name: row if "allow_reboot" in row else row | {"allow_reboot": row["reboot_guest"]}
-             for name, row in hosts.items()}
-    if any("allow_disruptive_tests" in entry for entry in hosts.values()):
+    if any("allow_hardware_stress_tests" in entry for entry in hosts.values()):
         catalog, rows = assigned_catalog(hosts, {})
     else:
-        # Historical rounds included unassigned reboot cases as policy blocks.
-        catalog, rows = qa_catalog(reboot_hosts={name for name, row in hosts.items() if row["allow_reboot"]}, historical=True)
+        # Offline comparison only. Old site keys never grant permission to launch.
+        reboot = {name for name, row in hosts.items() if row.get("allow_reboot", row.get("reboot_guest"))}
+        legacy = any("allow_disruptive_tests" in row for row in hosts.values())
+        permissions = {name: {"allow_reboot": row.get("allow_disruptive_tests", False)}
+                       for name, row in hosts.items()} if legacy else None
+        catalog, rows = qa_catalog(reboot_hosts=reboot, permissions=permissions, historical=not legacy)
     if ("selection" in inventory or set(inventory["hosts"]) != set(HOST_IDS)
             or catalog != frozen["catalog"] or rows != plan["plan"]):
         raise ValueError("repeat selection differs from the complete QA catalog")

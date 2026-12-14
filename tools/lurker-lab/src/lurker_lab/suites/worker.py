@@ -26,7 +26,7 @@ from .power_campaign import power_key
 from .classification import verified_in_place
 from .package_transfer import receive_package
 from .qa_catalog import assigned_catalog
-from .disruptive import is_disruptive
+from .permissions import required_permissions
 from .qa_install import install_assignment
 from lurker_lab.common.build_cleanup import retire_build_target
 from lurker_lab.common.build_temporary import prepare_temporary, retire_temporary
@@ -394,7 +394,7 @@ def execute(request, job, *, resume=None):
                 raise ValueError("native reboot result differs from the resumed boot")
             if power_key(host.id, checkpoint["case_key"]):
                 from .power_event import verify_cut
-                if (not host.allow_reboot or not request["round"].startswith("campaign-")
+                if (host.allow_hardware_stress_tests is not True or not request["round"].startswith("campaign-")
                         or not same_machine(before, identity) or identity.release != before.release
                         or lock.inspect() != owner):
                     raise ValueError("power-loss continuation lost its original target")
@@ -530,6 +530,7 @@ def execute(request, job, *, resume=None):
     context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
                "confirmed_boot_history": tuple(boot_ids),
                "assigned_devices": host.test_devices, "allow_reboot": host.allow_reboot,
+               "allow_hardware_stress_tests": host.allow_hardware_stress_tests,
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     if qa:
@@ -570,8 +571,9 @@ def execute(request, job, *, resume=None):
                     checkpoint=checkpoint["case"] if continuing else None)
 
         def run(current):
-            if host.allow_disruptive_tests is not True and is_disruptive(recipe):
-                current.block("setup", {"capability": "allow_disruptive_tests"})
+            for flag in required_permissions(recipe):
+                if getattr(host, flag) is not True:
+                    current.block("setup", {"capability": flag})
             if continuing:
                 if qa and selection.get("campaign") == "power-loss":
                     from .power_worker import run_power
@@ -583,8 +585,6 @@ def execute(request, job, *, resume=None):
                 return
             if qa and "problem" in assignment:
                 current.block("setup", {"capability": "assigned-package", **assignment})
-            if qa and selection.get("campaign") == "power-loss" and not host.allow_reboot:
-                current.block("setup", {"capability": "disposable-power-loss-target"})
             if admission is not None:
                 if admission["status"] != "ready":
                     current.block("setup", {"capability": "verified-native-candidate", **admission})

@@ -112,43 +112,41 @@ Do not install or repair prerequisites, change OS settings, grant permissions,
 upgrade the OS, create VMs, resize disks or manage hardware. Leave remediation
 to the administrator. Do not run Environment Setup as part of a test.
 
-### Disruptive tests
+### Host permissions
 
-Set `allow_disruptive_tests` in each host table in `site.toml`. The same
-rule applies to all eleven hosts. Omission means `false`.
+Set these Boolean values in each host table in `site.toml`. Each defaults
+to `false`. Set each permission independently.
 
 ```toml
 [hosts.debian]
 ssh = "qa-debian"
-allow_disruptive_tests = true
-allow_reboot = true
-
-[hosts.macos]
-ssh = "qa-mac"
-allow_disruptive_tests = false
+allow_reboot = false
+allow_hardware_stress_tests = false
+allow_physical_device_tests = false
 ```
 
-- **False** excludes disruptive cases from the host plan and totals. Record
-  the restriction in the report. Reject an explicit request for an excluded
-  case or campaign before SSH. Keep ordinary refusal and worker recovery tests.
-- **True** permits supported disruptive cases on that host. Keep the device
-  checks and case prerequisites. For a normal reboot or external power cut,
-  also assign a disposable guest with `allow_reboot = true`.
+- `allow_reboot` permits a normal restart of an assigned Linux or BSD guest.
+- `allow_hardware_stress_tests` permits hardware stress, including the
+  separate external power-loss campaign. Mark new stress recipes with
+  `parameters.hardware_stress = true`. Never target the hypervisor, its
+  storage or the real system disk. Use an isolated disposable target for C06.
+- `allow_physical_device_tests` permits use of an explicitly assigned
+  `physical-sample` device. Never search for a replacement device.
+  A guest disk and a private disk image are separate fixture types.
 
-This rule covers reboots, shutdowns, power cuts, full-storage and I/O fault
-campaigns, physical media changes and deliberate CPU or memory exhaustion.
-Mark new disruptive recipes with `parameters.disruptive = true`.
-Run [fault campaigns](CAMPAIGNS.md) separately. Use test storage for faults
-and an isolated guest copy for abrupt power loss. Never target the hypervisor
-or its physical storage.
+Keep ordinary refusals and worker recovery tests. Full storage and I/O errors
+on bounded private fixtures do not require hardware stress permission.
+Run [fault campaigns](CAMPAIGNS.md) separately with `--disposable`.
 
+Exclude disabled cases from the host plan and totals. Record the restrictions
+in the report. Reject an explicit request for an excluded case before SSH.
 Save permissions with the round. Withdrawing permission prevents a pending
-disruptive launch or reboot. It does not stop a worker already in progress.
+launch or reboot. It does not stop a worker already in progress.
 Keep completed evidence available for collection.
 
 ### Protect the physical Mac
 
-Keep `allow_disruptive_tests = false` on the upstream physical Mac. Run
+Keep all three permissions false on the upstream physical Mac. Run
 applicable positive, negative and recovery tests. Use bounded, disposable
 files and disk images. Check free space first. Verify the test image, mount
 and process before each disruptive action. If ownership is uncertain, stop
@@ -180,7 +178,7 @@ product failure. Leave prerequisite installation to Setup or the administrator.
 - Run ordinary use, feature and functional regression cases first. Then run
   rejection, crash and recovery cases. Keep full storage, injected I/O errors
   and abrupt power loss in [separate campaigns](CAMPAIGNS.md). Use only
-  explicitly assigned resources. Apply the [host permission](#disruptive-tests).
+  explicitly assigned resources. Apply the [host permission](#host-permissions).
 - From launch through final exit, scripts alone select cases, execute them,
   evaluate assertions, collect logs and generate the consolidated report.
   No AI agent or manual interpretation may supply a result. Keep OCR and

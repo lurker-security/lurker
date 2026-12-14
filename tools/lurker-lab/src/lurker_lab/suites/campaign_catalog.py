@@ -14,7 +14,7 @@ from .storage_campaign import BACKENDS, FAULTS, campaign_recipe
 CAMPAIGNS = (*FAULTS, "signatures", DESCRIPTOR, "firefox", "power-loss")
 
 
-def campaign_catalog(hosts, campaign, *, reboot_hosts=()):
+def campaign_catalog(hosts, campaign, *, stress_hosts=()):
     if len(hosts) != 1:
         raise ValueError("select one campaign host")
     host = hosts[0]
@@ -23,8 +23,8 @@ def campaign_catalog(hosts, campaign, *, reboot_hosts=()):
         catalog, rows = {"schema": 1, "kind": "qa", "recipes": {}}, []
         recipes = [signature_recipe()]
     elif campaign == "power-loss":
-        if host not in reboot_hosts or host == "macos":
-            raise ValueError("power loss requires an assigned disposable Linux or BSD guest")
+        if host not in stress_hosts or host == "macos":
+            raise ValueError("power loss requires allow_hardware_stress_tests on a disposable Linux or BSD target")
         recipes = [power_recipe(host)]
         catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
     elif campaign in {DESCRIPTOR, "firefox"}:

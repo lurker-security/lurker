@@ -1,8 +1,8 @@
 # Separate qualification campaigns
 
-For full storage (C01), I/O errors (C02) and abrupt power loss (C06), set
-[`allow_disruptive_tests = true`](SCOPE.md#disruptive-tests) on the selected
-host. The `--disposable` option alone cannot grant permission.
+Use `--disposable` for all three campaigns. Confine full storage (C01) and
+I/O errors (C02) to bounded private fixtures. Abrupt power loss (C06)
+also requires [hardware stress permission](SCOPE.md#host-permissions).
 
 Select these independently of the ordinary eleven-host round. Use the installed candidate and a disposable fixture for each method. Record the original committed bytes, requested operation, observed status, recovery method and final bytes.
 
@@ -102,7 +102,7 @@ Campaign `debian-browser-profile.u9cTT2` ran Firefox ESR 153.9.0 on stock Debian
 
 Use C06 only on an isolated disposable target with persistent work, result,
 and lock directories. Arrange the external controller first. Set
-`allow_reboot = true` only for that target in the campaign configuration.
+`allow_hardware_stress_tests = true` for that target in the campaign configuration.
 Use a separate configuration for ordinary rounds. The example assumes that
 the FreeBSD entry refers to the disposable target.
 

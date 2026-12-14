@@ -58,10 +58,7 @@ class FreeBSDShutdownConsoleTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'assigned disposable guest'):
                 run_shutdown(site, target, 'a' * 64, 'b' * 40, 30)
             host.allow_reboot = True
-            host.allow_disruptive_tests = False
-            with self.assertRaisesRegex(ValueError, 'allow_disruptive_tests'):
-                run_shutdown(site, target, 'a' * 64, 'b' * 40, 30)
-            host.allow_disruptive_tests = True
+            host.allow_hardware_stress_tests = False
             with self.assertRaisesRegex(ValueError, 'assigned mountpoint'):
                 run_shutdown(site, Path('/mnt/outside-fixture'), 'a' * 64, 'b' * 40, 30)
             ssh.assert_not_called()
@@ -75,7 +72,7 @@ class FreeBSDShutdownConsoleTests(unittest.TestCase):
     def check_resume(self, saved, expected_root):
         with TemporaryDirectory() as tmp:
             operation = '20261212T000000Z-a1b2c3d4'
-            host = SimpleNamespace(id='freebsd', allow_reboot=True, allow_disruptive_tests=True,
+            host = SimpleNamespace(id='freebsd', allow_reboot=True, allow_hardware_stress_tests=True,
                                    resolved_roots=lambda _: {'work_root': '/native/work'})
             site = SimpleNamespace(selected=lambda _: [host], output_root=Path(tmp), sha256='a' * 64)
             before = Identity('freebsd', 'FreeBSD', 'amd64', '15.1-RELEASE', None, None, 1001,

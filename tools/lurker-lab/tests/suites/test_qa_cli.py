@@ -83,7 +83,7 @@ class PackageCommandTests(unittest.TestCase):
             packages.mkdir()
             config = root / "site.toml"
             example = Path(__file__).resolve().parents[2] / "examples/site.toml"
-            config.write_text(example.read_text().replace("[hosts.debian]", "[hosts.debian]\nallow_disruptive_tests = true"))
+            config.write_text(example.read_text())
             with (patch("lurker_lab.suites.qa_planner.tools_identity", return_value=tool_identity()),
                   patch("lurker_lab.suites.coordinator.SSH", side_effect=RemoteError("offline")),
                   patch("lurker_lab.common.contact.poll", side_effect=TimeoutError("deadline")),
