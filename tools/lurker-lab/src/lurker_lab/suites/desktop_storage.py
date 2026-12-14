@@ -14,6 +14,7 @@ from .desktop_mismatch_driver import helper_processes_closed, private_home_state
 from .desktop_smoke import desktop_prerequisites, installed_desktop, prepare_linux_inventory
 from .desktop_storage_cleanup import cleanup_desktop_storage
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
+from .desktop_volumes import desktop_volume_matches
 from .dragonfly_fixture_case import DragonFlyStorageFixture
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .installed import installed_under_lock, private_environment
@@ -75,6 +76,16 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         case.check('storage-inventory-readable', False, failure_reason='timeout')
     if before.get('valid') is not True:
         case.block('setup', {'capability': 'native-storage-inventory', 'problem': 'native-storage-inventory-unavailable'})
+    def volume_list(label, *, opened=False):
+        return desktop_volume_matches(case, environment, identity.system, ('/' + helper_path, helper['sha256']), label,
+                                      claim=bound if opened else None, chain=fixture.state['current_chain'] if opened else None)
+
+    try:
+        empty = volume_list('initial')
+    except (OSError, ValueError, KeyError, TypeError):
+        case.check('storage-inventory-readable', False)
+    if not empty:
+        case.block('setup', {'capability': 'empty-desktop-volume-list'})
     case.check('storage-inventory-readable', True)
     fixture_type = {'Linux': LinuxStorageFixture, 'FreeBSD': FreeBSDStorageFixture, 'NetBSD': NetBSDStorageFixture,
                     'OpenBSD': OpenBSDStorageFixture, 'DragonFly': DragonFlyStorageFixture}[identity.system]
@@ -186,6 +197,16 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
                 execution.begin()
             flow = X11DesktopStorageInput(input_owner, execution, bound if handoff else prepared,
                                           secret, append_only=handoff, system=identity.system)
+            may_close = False
+
+            def checked_close(phase):
+                nonlocal may_close
+                may_close = False
+                with fixture.mount_guard() as guard:
+                    if guard.check() != fixture.state['current_chain']['mount'] or not volume_list(phase + '-before-lock', opened=True):
+                        raise ValueError('desktop lock requires the original writable volume')
+                return flow.close(phase)
+
             try:
                 if not handoff:
                     created = flow.create()
@@ -197,15 +218,16 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
                     case.add_evidence('open-' + phase + '-ui', opened_ui)
                     case.check('open-' + phase + '-input-completed', opened_ui['input_completed'] is True)
                     observe_mounted(phase)
-                    case.check('open-' + phase + '-volume-list-updated', opened_ui['after']['volume_state'] in {'one-rw-collapsed', 'one-rw-expanded'})
+                    case.check('open-' + phase + '-volume-list-updated', volume_list(phase + '-open', opened=True))
+                    may_close = True
                     storage_payload_case(case, inputs, fixture, payloads, phase)
                     if phase == 'write':
                         storage_payload_case(case, inputs, fixture, payloads, 'namespace')
-                    closed_ui = flow.close(phase)
+                    closed_ui = checked_close(phase)
                     case.add_evidence('close-' + phase + '-ui', closed_ui)
                     case.check('close-' + phase + '-input-completed', closed_ui['input_completed'] is True)
                     observe_closed(phase)
-                    case.check('close-' + phase + '-volume-list-refreshed', closed_ui['after']['volume_state'] == 'empty')
+                    case.check('close-' + phase + '-volume-list-refreshed', volume_list(phase + '-closed'))
                 if not handoff:
                     check_final_source()
                 workflow_done = True
@@ -213,11 +235,11 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
             except Exception:
                 # A completed open with a failed payload can close normally in
                 # this same original window. Never replay a failed input action.
-                if (fixture.state is not None and fixture.state['status'] == 'open' and not fixture.uncertain
+                if (may_close and fixture.state is not None and fixture.state['status'] == 'open' and not fixture.uncertain
                         and not case.retained and flow is not None and not flow.failed):
                     try:
                         phase = phases[fixture.state['next_phase']]
-                        closed = flow.close(phase)
+                        closed = checked_close(phase)
                         case.add_evidence('failure-ui-close', closed)
                         fixture.call('observe-close-' + phase, cleanup=True)
                     except Exception as cleanup_error:

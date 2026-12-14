@@ -124,6 +124,8 @@ class DesktopStorageControls(unittest.TestCase):
             value = self.inventory if label == 'storage-before' or fault != 'inventory' else self.inventory | {'devices': ['new']}
             current.add_evidence(label, value)
             return None, value
+        def volumes(current, environment, system, helper, label, **kwargs):
+            return fault != label
         def payload(current, inputs, fixture, payloads, phase):
             actions = NAMESPACE_ACTIONS if phase == 'namespace' else payload_actions(phase)
             prefix = 'namespace-' if phase == 'namespace' else 'payload-' + phase + '-'
@@ -151,7 +153,7 @@ class DesktopStorageControls(unittest.TestCase):
                 'desktop_prerequisites': lambda env: {'Xvfb': descriptor, 'xauth': descriptor},
                 'shutil.which': lambda *args, **kwargs: sys.executable, 'sha256_file': hashed,
                 'prepare_storage_case_inputs': pinned, 'prepare_linux_inventory': lambda *args: None,
-                'capture_storage': inventory, 'LinuxStorageFixture': lambda *args: fixture,
+                'capture_storage': inventory, 'desktop_volume_matches': volumes, 'LinuxStorageFixture': lambda *args: fixture,
                 'storage_leaf_matches': lambda *args: True, 'storage_default_backend_matches': lambda *args, **kwargs: True,
                 'storage_open_chain_matches': lambda *args: fault != 'source-chain',
                 'compile_x11_probe': lambda *args: descriptor, 'DesktopExecClient': lambda *args: client,
@@ -252,6 +254,24 @@ class DesktopStorageControls(unittest.TestCase):
         for fault, identifier in [('source-chain', 'open-write-source-chain-match'), ('helper-proof', 'helper-executions-proven')]:
             result, *_ = self.execute(fault)
             self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', identifier))
+
+    def test_conflicting_initial_volume_blocks_before_fixture(self):
+        result, _, fixture, flow, _ = self.execute('initial')
+        self.assertEqual((result['status'], result['reason']), ('BLOCKED', 'setup'))
+        fixture.call.assert_not_called()
+        flow.create.assert_not_called()
+
+    def test_changed_source_or_volume_list_prevents_lock_even_during_cleanup(self):
+        for fault in ('source-chain', 'write-open', 'write-before-lock'):
+            result, _, _, flow, _ = self.execute(fault)
+            self.assertEqual(result['status'], 'FAIL')
+            flow.close.assert_not_called()
+
+    def test_stale_mapping_after_lock_fails_before_reopen(self):
+        result, _, _, flow, _ = self.execute('write-closed')
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'close-write-volume-list-refreshed'))
+        flow.open.assert_called_once_with('write')
+        flow.close.assert_called_once_with('write')
 
     def test_live_helper_or_changed_home_preserves_resource_ownership(self):
         for fault, identifier in [('live-helper', 'helper-processes-closed'), ('home', 'private-home-unchanged')]:

@@ -37,6 +37,15 @@ After private input starts, do not capture window images or application output.
 Keep the generated password in memory and send typed text through private stdin.
 Do not publish password bytes or a password digest.
 
+Before fixture preparation, require an empty native volume list. Block on a conflicting volume.
+On Linux, check the `lurker_` entries in `/dev/mapper` and the caller's mount table.
+On BSD, run the verified helper's read-only `list-native` command outside the desktop trace.
+Do not count this query as a desktop helper action. Keep the native list in the private work directory.
+After each unlock and before each Lock click, require only the original writable volume.
+Match the mount and the mapper or source against the verified native chain.
+Refuse the click on a changed mount, extra row, read-only volume, or uncertain ownership.
+Require an empty native list after each lock.
+
 ## Ordered actions
 
 Use the original owned fixture below the indicated directory in `/var/db/lurker-lab/`.
