@@ -48,7 +48,10 @@ class SourceTests(unittest.TestCase):
             self.assertTrue(repeated["dirty"])
             self.assertEqual((development / "file").read_text(), "developer's edit\n")
             round_path = root / "round-1"
-            checkout_source(bundle, round_path, expected)
+            with self.assertRaises(TimeoutError):
+                checkout_source(bundle, round_path, expected, deadline="2000-01-01T00:00:00Z")
+            self.assertFalse(round_path.exists())
+            self.assertEqual(checkout_source(bundle, round_path, expected)["path"], str(round_path))
             self.assertEqual((round_path / "file").read_text(), "first revision\n")
             (round_path / "extra").write_text("unexpected")
             with self.assertRaisesRegex(ValueError, "differs"):

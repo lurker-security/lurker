@@ -46,10 +46,11 @@ class WorkspaceControls(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             job = Path(root)
             product = dict(commit="a" * 40, tree="b" * 40)
-            def clone(bundle, path, expected, git_path):
+            def clone(bundle, path, expected, git_path, deadline):
+                self.assertEqual(deadline, "fixed")
                 path.mkdir()
                 (path / "Cargo.lock").write_bytes(b"changed")
                 return dict(product, dirty=False)
-            request = dict(operation="test", product=product, lockfile_sha256="c" * 64, bundle="fixture")
+            request = dict(operation="test", deadline="fixed", product=product, lockfile_sha256="c" * 64, bundle="fixture")
             with patch("lurker_lab.build.workspace.checkout_source", clone), self.assertRaisesRegex(ValueError, "checkout"):
                 checkout(job, request, {"source_root": root}, {"git": "/usr/bin/git"}, {})

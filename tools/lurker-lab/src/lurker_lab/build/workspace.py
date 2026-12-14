@@ -104,7 +104,8 @@ def checkout(job, request, roots, selected, env):
     path = parent / request["operation"]
     if path.exists() or path.is_symlink():
         raise ValueError("private Build checkout already exists")
-    observed = checkout_source(request["bundle"], path, product, git_path=selected["git"])
+    observed = checkout_source(request["bundle"], path, product, git_path=selected["git"],
+                               deadline=None if request.get("controls") else request["deadline"])
     if (observed["dirty"] or observed["commit"] != product["commit"] or observed["tree"] != product["tree"]
             or sha256_file(path / "Cargo.lock") != request["lockfile_sha256"]):
         raise ValueError("checkout differs from frozen Build request")

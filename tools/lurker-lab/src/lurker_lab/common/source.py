@@ -10,13 +10,15 @@ import zipfile
 
 from .records import json_bytes, sha256_file
 from .assets import ASSETS, source_path
+from .validation import seconds_left
 
 
 SOURCE_REF = "refs/heads/lurker-source"
 
 
-def git(repo, *args, executable="git"):
-    return subprocess.check_output([executable, "--no-optional-locks", "-C", str(repo), *args], text=True).strip()
+def git(repo, *args, executable="git", deadline=None):
+    return subprocess.check_output([executable, "--no-optional-locks", "-C", str(repo), *args],
+                                   text=True, timeout=seconds_left(deadline)).strip()
 
 
 def bundle_source(repo, revision, destination):
@@ -86,7 +88,7 @@ def private_directory(path):
     return path
 
 
-def observe_checkout(destination, requested_commit=None, git_path="git"):
+def observe_checkout(destination, requested_commit=None, git_path="git", *, deadline=None):
     destination = Path(destination)
     if destination.is_symlink():
         raise ValueError("checkout root cannot be a symbolic link")
@@ -96,13 +98,13 @@ def observe_checkout(destination, requested_commit=None, git_path="git"):
         raise ValueError("existing checkout lacks its own Git directory")
     return {
         "path": str(destination), "requested_commit": requested_commit,
-        "commit": git(destination, "rev-parse", "HEAD", executable=git_path),
-        "tree": git(destination, "rev-parse", "HEAD^{tree}", executable=git_path),
-        "dirty": bool(git(destination, "status", "--porcelain", "--untracked-files=all", executable=git_path)),
+        "commit": git(destination, "rev-parse", "HEAD", executable=git_path, deadline=deadline),
+        "tree": git(destination, "rev-parse", "HEAD^{tree}", executable=git_path, deadline=deadline),
+        "dirty": bool(git(destination, "status", "--porcelain", "--untracked-files=all", executable=git_path, deadline=deadline)),
     }
 
 
-def checkout_source(bundle, destination, expected, git_path="git", development=False):
+def checkout_source(bundle, destination, expected, git_path="git", development=False, *, deadline=None):
     bundle = Path(bundle)
     if sha256_file(bundle) != expected["sha256"]:
         raise ValueError("Git bundle digest mismatch")
@@ -110,28 +112,26 @@ def checkout_source(bundle, destination, expected, git_path="git", development=F
     if destination.is_symlink():
         raise ValueError("checkout root cannot be a symbolic link")
     if destination.exists():
-        if not (destination / ".git").is_dir() or (destination / ".git").is_symlink():
-            raise ValueError("existing checkout lacks its own Git directory")
+        observed = observe_checkout(destination, expected["commit"], git_path, deadline=deadline)
+        if not development and (observed["commit"] != expected["commit"] or observed["tree"] != expected["tree"]
+                                or observed["dirty"]):
+            raise ValueError("existing qualification checkout differs from the frozen source")
+        return observed
+    with tempfile.TemporaryDirectory(prefix=".clone-", dir=destination.parent) as directory:
+        checkout = Path(directory) / "checkout"
+        subprocess.run([git_path, "clone", "--quiet", "--branch", "lurker-source", str(bundle), str(checkout)],
+                       check=True, timeout=seconds_left(deadline))
         if not development:
-            actual_commit = git(destination, "rev-parse", "HEAD", executable=git_path)
-            actual_tree = git(destination, "rev-parse", "HEAD^{tree}", executable=git_path)
-            dirty = git(destination, "status", "--porcelain", "--untracked-files=all", executable=git_path)
-            if actual_commit != expected["commit"] or actual_tree != expected["tree"] or dirty:
-                raise ValueError("existing qualification checkout differs from the frozen source")
-    else:
-        with tempfile.TemporaryDirectory(prefix=".clone-", dir=destination.parent) as directory:
-            checkout = Path(directory) / "checkout"
-            subprocess.run([git_path, "clone", "--quiet", "--branch", "lurker-source", str(bundle), str(checkout)], check=True)
-            if not development:
-                subprocess.run([git_path, "-C", str(checkout), "checkout", "--quiet", "--detach", expected["commit"]], check=True)
-            subprocess.run([git_path, "-C", str(checkout), "bundle", "verify", str(bundle)], check=True, capture_output=True)
-            actual_commit = git(checkout, "rev-parse", "HEAD", executable=git_path)
-            actual_tree = git(checkout, "rev-parse", "HEAD^{tree}", executable=git_path)
-            if actual_commit != expected["commit"] or actual_tree != expected["tree"]:
-                raise ValueError("cloned commit or tree differs from the source manifest")
-            # The persistent bundle remains the local origin until the developer configures a server.
-            os.rename(checkout, destination)
-    return observe_checkout(destination, expected["commit"], git_path)
+            subprocess.run([git_path, "-C", str(checkout), "checkout", "--quiet", "--detach", expected["commit"]],
+                           check=True, timeout=seconds_left(deadline))
+        subprocess.run([git_path, "-C", str(checkout), "bundle", "verify", str(bundle)],
+                       check=True, capture_output=True, timeout=seconds_left(deadline))
+        observed = observe_checkout(checkout, expected["commit"], git_path, deadline=deadline)
+        if observed["commit"] != expected["commit"] or observed["tree"] != expected["tree"]:
+            raise ValueError("cloned commit or tree differs from the source manifest")
+        # The persistent bundle remains the local origin until the developer configures a server.
+        os.rename(checkout, destination)
+        return observed | {"path": str(destination)}
 
 
 RECEIVE = r'''
