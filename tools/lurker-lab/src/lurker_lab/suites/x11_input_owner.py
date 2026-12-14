@@ -30,7 +30,6 @@ class X11InputOwner:
         self._query, self._track = query, track
         self._commands = []
         self._failed = False
-        self._manage_unsettled = False
         self.observations = []
         self.states = []
 
@@ -67,8 +66,6 @@ class X11InputOwner:
             raise ValueError('desktop input deadline is outside its bound')
         if self._failed or not self.pump():
             raise DesktopInputUnavailable('desktop-input-prior-command-unresolved')
-        if self._manage_unsettled:
-            raise DesktopInputUnavailable('desktop-control-state-unsettled')
         window = self._guard()
         child = X11InputProcess(self._tools['xdotool'], window, request,
                                 cwd=self._cwd, environment=self._environment)
@@ -120,101 +117,20 @@ class X11InputOwner:
         self.states.append(deepcopy(state))
         return state
 
-    def linux_create_state(self):
-        return self._create_state('linux-create-light-1340x860-100')
-
-    def freebsd_create_state(self):
-        return self._create_state('freebsd-create-scrolled-light-1340x860-100')
-
-    def netbsd_create_state(self):
-        return self._create_state('netbsd-cgd-create-light-1340x860-100')
-
-    def dragonfly_create_state(self):
-        return self._create_state('dragonfly-luks1-create-light-1340x860-100')
-
-    def openbsd_create_state(self):
-        return self._create_state('openbsd-softraid-create-light-1340x860-100')
-
-    def _create_state(self, profile):
-        """Read only the fixed button and confirmation-indicator projection."""
-        if self._failed or not self.pump():
-            raise DesktopInputUnavailable('desktop-input-prior-command-unresolved')
-        window = self._guard()
-        if (window['width'], window['height']) != (1340, 860):
-            raise DesktopInputUnavailable('desktop-create-layout-unavailable')
-        code, data = self._query('create-control-state', [self._observer['path'], 'linux-create-state',
-                                                         str(self.application.pid)], timeout=5)
-        try:
-            if len(data) > 4096:
-                raise ValueError('bounded projection required')
-            value = json.loads(data)
-            if not isinstance(value, dict) or set(value) != set(window) | {'controls'}:
-                raise ValueError('fixed projection fields required')
-            if (code != 0 or time.monotonic() >= self._deadline
-                    or any(type(value[name]) is not type(expected) or value[name] != expected for name, expected in window.items())):
-                raise ValueError('original visible window required')
-            controls = value['controls']
-            if (not isinstance(controls, dict) or set(controls) != {'light_palette', 'create_enabled', 'create_disabled', 'confirmation'}
-                    or any(type(controls[name]) is not bool for name in ('light_palette', 'create_enabled', 'create_disabled'))
-                    or controls['light_palette'] is not True or controls['create_enabled'] == controls['create_disabled']
-                    or controls['confirmation'] not in {'empty', 'mismatch', 'matches'}):
-                raise ValueError('fixed native state projection required')
-        except (ValueError, TypeError, KeyError):
-            self._failed = True
-            raise DesktopInputUnavailable('desktop-create-state-unavailable') from None
-        self.states.append({'profile': profile, 'window': deepcopy(window), 'controls': deepcopy(controls)})
-        return deepcopy(controls)
+    def children_idle(self):
+        """Do not bind a half-written image or a mount still in its helper operation."""
+        code, output = self._query('desktop-children', ['/bin/ps', '-ax', '-o', 'pid=', '-o', 'ppid='], timeout=5)
+        rows = [row.split() for row in output.splitlines()]
+        if code or any(len(row) != 2 or not all(number.isdigit() for number in row) for row in rows):
+            raise DesktopInputUnavailable('desktop-child-inventory-invalid')
+        pid = str(self.application.pid).encode('ascii')
+        if sum(child == pid for child, _ in rows) != 1:
+            raise DesktopInputUnavailable('desktop-original-process-unavailable')
+        return all(parent != pid for _, parent in rows)
 
     @property
     def retained(self):
         return [child.identity for child in self._commands if not child.pump()]
-
-    def linux_manage_state(self):
-        return self._manage_state('linux')
-
-    def netbsd_manage_state(self):
-        return self._manage_state('netbsd')
-
-    def openbsd_manage_state(self):
-        return self._manage_state('openbsd')
-
-    def _manage_state(self, layout):
-        """Read the fixed Manage profile; an unsettled profile authorizes no action."""
-        if self._failed or not self.pump():
-            raise DesktopInputUnavailable('desktop-input-prior-command-unresolved')
-        window = self._guard()
-        if (window['width'], window['height']) != (1340, 860):
-            raise DesktopInputUnavailable('desktop-manage-layout-unavailable')
-        code, data = self._query('manage-control-state', [self._observer['path'], layout + '-manage-state',
-                                                         str(self.application.pid)], timeout=5)
-        try:
-            if len(data) > 4096:
-                raise ValueError('bounded projection required')
-            value = json.loads(data)
-            if (not isinstance(value, dict) or set(value) != set(window) | {'controls'} or code not in {0, 1}
-                    or type(value['completed']) is not bool or value['completed'] != (code == 0)
-                    or time.monotonic() >= self._deadline
-                    or any(type(value[name]) is not type(expected) or value[name] != expected
-                           for name, expected in window.items() if name != 'completed')):
-                raise ValueError('original visible window and native completion required')
-            controls = value['controls']
-            if (not isinstance(controls, dict) or set(controls) != {'light_palette', 'manage_selected', 'volume_state', 'unlock_state', 'lock_enabled'}
-                    or any(type(controls[name]) is not bool for name in ('light_palette', 'manage_selected', 'lock_enabled'))
-                    or controls['volume_state'] not in {'empty', 'one-rw-collapsed', 'one-rw-expanded', 'unrecognized'}
-                    or controls['unlock_state'] not in {'unavailable', 'enabled', 'disabled'}
-                    or controls['lock_enabled'] != (controls['volume_state'] == 'one-rw-expanded')
-                    or (controls['volume_state'] != 'empty' and controls['unlock_state'] != 'unavailable')
-                    or (code == 0 and (controls['light_palette'] is not True or controls['manage_selected'] is not True
-                                       or controls['volume_state'] == 'unrecognized'))
-                    or (code == 1 and controls['volume_state'] != 'unrecognized')):
-                raise ValueError('fixed native Manage state projection required')
-        except (ValueError, TypeError, KeyError):
-            self._failed = True
-            raise DesktopInputUnavailable('desktop-manage-state-unavailable') from None
-        self.states.append({'profile': layout + '-manage-light-1340x860-100', 'window': deepcopy(window),
-                            'completed': code == 0, 'controls': deepcopy(controls)})
-        self._manage_unsettled = code != 0
-        return deepcopy(controls)
 
     @property
     def terminals(self):

@@ -92,7 +92,7 @@ They do not execute installed Lurker or provide S06 or S07 acceptance credit.
 The frontend and implemented selections register Linux and BSD S06 and S07.
 On macOS, use native input for S06 and S07. For S07, verify that the installed desktop rejects unequal passwords without starting the helper for creation.
 The Linux and BSD S07 adapters use the fixed mismatch flow and native helper execution observation in DESKTOP_CREATE_MISMATCH.md.
-For S06, verify the actual control states, refreshed volume list, installed helper, mounted bytes, and final release.
+For S06, verify each native transition, volume list, installed helper execution, mounted bytes, and final release.
 For S07, verify unequal field contents before and after the click, cancellation, absent target, and unchanged native storage inventory.
 Use fixed scripts. Do not require OCR, a model service, or an AI agent during execution.
 

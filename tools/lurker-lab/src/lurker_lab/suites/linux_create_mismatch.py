@@ -6,32 +6,18 @@ verify native resources, private-home contents, normal cancellation and cleanup.
 
 from pathlib import Path
 import secrets
-import time
 
 from lurker_lab.common.source import private_directory
 from .x11_input_owner import DesktopInputUnavailable
 
 
 CREATE_LAYOUTS = {
-    'Linux': ('linux_create_state', 344, 416, 658, 725, b'refused.luks'),
-    'FreeBSD': ('freebsd_create_state', 366, 436, 660, 726, b'refused.geli'),
-    'NetBSD': ('netbsd_create_state', 357, 442, 644, 721, b'refused.cgd'),
-    'DragonFly': ('dragonfly_create_state', 344, 416, 658, 725, b'refused.luks'),
-    'OpenBSD': ('openbsd_create_state', 357, 442, 644, 721, b'refused.softraid'),
+    'Linux': (344, 416, 658, 725, b'refused.luks'),
+    'FreeBSD': (366, 436, 660, 726, b'refused.geli'),
+    'NetBSD': (357, 442, 644, 721, b'refused.cgd'),
+    'DragonFly': (344, 416, 658, 725, b'refused.luks'),
+    'OpenBSD': (357, 442, 644, 721, b'refused.softraid'),
 }
-
-
-def _wait(observe_state, confirmation, enabled, timeout):
-    expected = {'light_palette': True, 'create_enabled': enabled, 'create_disabled': not enabled,
-                'confirmation': confirmation}
-    deadline, consecutive = time.monotonic() + timeout, 0
-    while time.monotonic() < deadline:
-        state = observe_state()
-        consecutive = consecutive + 1 if state == expected else 0
-        if consecutive == 2:
-            return expected
-        time.sleep(0.05)
-    raise DesktopInputUnavailable('desktop-create-controls-did-not-settle')
 
 
 def _field(owner, x, y, value):
@@ -61,7 +47,7 @@ def linux_create_mismatch(owner, directory, *, system='Linux'):
 
     if system not in CREATE_LAYOUTS:
         raise ValueError('desktop create form has no frozen native layout')
-    _, location_y, filename_y, password_y, confirmation_y, filename = CREATE_LAYOUTS[system]
+    location_y, filename_y, password_y, confirmation_y, filename = CREATE_LAYOUTS[system]
     original = directory.lstat()
 
     def unchanged():

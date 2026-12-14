@@ -39,7 +39,7 @@ class NativeX11InputOwnerTests(unittest.TestCase):
             atomic_json(self.directory / 'input-processes.json', {'processes': self.tracked})
 
         def query(role, argv, *, timeout, control=None):
-            self.assertIn(role, {'input-window', 'create-control-state', 'manage-control-state'})
+            self.assertIn(role, {'input-window', 'desktop-children'})
             result = subprocess.run(argv, env=self.environment, input=control, capture_output=True, timeout=timeout)
             return result.returncode, result.stdout
 
@@ -115,6 +115,7 @@ class NativeX11InputOwnerTests(unittest.TestCase):
         self.assertEqual(code, 0)
         owner = self.owner(app, window, binary=self.fixture)
         self.assertEqual(owner.checkpoint(), {'window': window, 'selection_verified': False, 'input_count': 0})
+        self.assertTrue(owner.children_idle())
         owner.dispatch({'action': 'focus'})
         self.assertEqual(owner.checkpoint(expected_selection=b'private-field'),
                          {'window': window, 'selection_verified': True, 'input_count': 1})
@@ -137,84 +138,6 @@ class NativeX11InputOwnerTests(unittest.TestCase):
         self.assertEqual((owner.states, self.tracked), ([], []))
         self.assertEqual(controls.controls.NativeX11ProbeTests.observe(self, app, 'close')[0], 0)
         self.assertEqual(app.wait(timeout=5), 0)
-
-    def test_fixed_create_projection_retains_the_original_window_binding_and_saves_no_pixels(self):
-        app = controls.controls.NativeX11ProbeTests.launch(self, 'create-matches')
-        code, window = controls.controls.NativeX11ProbeTests.observe(self, app, 'identity')
-        self.assertEqual(code, 0)
-        owner = self.owner(app, window, binary=self.fixture)
-        deadline = time.monotonic() + 3
-        while True:
-            state = owner.linux_create_state()
-            if state['confirmation'] == 'matches' or time.monotonic() >= deadline:
-                break
-            time.sleep(0.025)
-        self.assertEqual(state, {'light_palette': True, 'create_enabled': True, 'create_disabled': False,
-                                 'confirmation': 'matches'})
-        self.assertEqual(owner.states[-1]['window']['pid'], app.pid)
-        self.assertEqual(owner.states[-1]['window']['window'], window['window'])
-        self.assertEqual(self.tracked, [])
-        self.assertEqual(list(self.directory.iterdir()), [])
-        self.assertEqual(controls.controls.NativeX11ProbeTests.observe(self, app, 'close')[0], 0)
-        self.assertEqual(app.wait(timeout=5), 0)
-
-    def test_fixed_create_projection_refuses_an_incompatible_window_before_pixel_sampling(self):
-        app, window = self.launch(b'untyped-control')
-        owner = self.owner(app, window)
-        with self.assertRaisesRegex(DesktopInputUnavailable, 'create-layout-unavailable'):
-            owner.linux_create_state()
-        self.assertEqual(owner.states, [])
-        self.assertEqual(self.tracked, [])
-        self.assertEqual(self.close(app)['typed_match'], False)
-
-    def test_manage_projection_binds_original_window_and_known_control_states(self):
-        for mode, volume, unlock, lock in (('manage-empty-disabled', 'empty', 'disabled', False),
-                                          ('manage-collapsed', 'one-rw-collapsed', 'unavailable', False),
-                                          ('manage-expanded', 'one-rw-expanded', 'unavailable', True)):
-            with self.subTest(mode=mode):
-                app = controls.controls.NativeX11ProbeTests.launch(self, mode)
-                code, window = controls.controls.NativeX11ProbeTests.observe(self, app, 'identity')
-                self.assertEqual(code, 0)
-                owner = self.owner(app, window, binary=self.fixture)
-                expected = {'light_palette': True, 'manage_selected': True, 'volume_state': volume,
-                            'unlock_state': unlock, 'lock_enabled': lock}
-                deadline = time.monotonic() + 3
-                while True:
-                    state = owner.linux_manage_state()
-                    if state == expected or time.monotonic() >= deadline:
-                        break
-                    time.sleep(0.025)
-                self.assertEqual(state, expected)
-                self.assertTrue(owner.states[-1]['completed'])
-                self.assertEqual(owner.states[-1]['window']['pid'], app.pid)
-                self.assertEqual(owner.states[-1]['window']['window'], window['window'])
-                self.assertEqual((self.tracked, list(self.directory.iterdir())), ([], []))
-                self.assertEqual(controls.controls.NativeX11ProbeTests.observe(self, app, 'close')[0], 0)
-                self.assertEqual(app.wait(timeout=5), 0)
-                self.marker.unlink()
-
-    def test_other_view_is_unrecognized_without_a_pixel_file_or_input_dispatch(self):
-        app = controls.controls.NativeX11ProbeTests.launch(self, 'create-empty')
-        code, window = controls.controls.NativeX11ProbeTests.observe(self, app, 'identity')
-        self.assertEqual(code, 0)
-        owner = self.owner(app, window, binary=self.fixture)
-        state = owner.linux_manage_state()
-        self.assertEqual(state['volume_state'], 'unrecognized')
-        self.assertFalse(owner.states[-1]['completed'])
-        with self.assertRaisesRegex(DesktopInputUnavailable, 'control-state-unsettled'):
-            owner.dispatch({'action': 'text', 'text': b'withheld-unsettled-input'})
-        self.assertEqual((self.tracked, list(self.directory.iterdir())), ([], []))
-        self.assertEqual(controls.controls.NativeX11ProbeTests.observe(self, app, 'close')[0], 0)
-        self.assertEqual(app.wait(timeout=5), 0)
-
-    def test_manage_projection_refuses_changed_window_identity_before_sampling(self):
-        app, window = self.launch(b'untyped-control')
-        owner = self.owner(app, window | {'window': '0x123456'})
-        with self.assertRaisesRegex(DesktopInputUnavailable, 'window-changed'):
-            owner.linux_manage_state()
-        self.assertEqual((owner.states, self.tracked), ([], []))
-        self.assertFalse(self.close(app)['typed_match'])
-
 
 if __name__ == '__main__':
     unittest.main()

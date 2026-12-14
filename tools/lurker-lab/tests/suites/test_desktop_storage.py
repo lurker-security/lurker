@@ -89,7 +89,7 @@ class DesktopStorageControls(unittest.TestCase):
             if fault == 'close-input' and name == 'close':
                 flow.failed = True
                 raise ValueError('private text must never appear in evidence')
-            return {'input_completed': True, 'after': {'volume_state': 'one-rw-collapsed' if name == 'open' else 'empty'}}
+            return {'input_completed': True}
         flow.create = Mock(side_effect=lambda: action('create'))
         flow.open = Mock(side_effect=lambda phase: action('open', phase))
         flow.close = Mock(side_effect=lambda phase: action('close', phase))

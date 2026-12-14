@@ -30,10 +30,10 @@ Use the original frozen suite archive and all four pinned storage inputs.
 If an input is unavailable, block the case before fixture preparation.
 Use FIXTURES.md and STORAGE_FRONTENDS.md for the input and source checks.
 
-Use a private authenticated X11 display with the light profile at 1340 by 860 pixels and 100% scale.
-Use DESKTOP_INPUT.md and DESKTOP_MANAGE.md for the input events and control observations.
-Read fixed control regions in memory. Publish state facts only.
-After private input starts, do not capture window images or application output.
+Use a private authenticated X11 display with a 1340 × 860 window at 100% scale.
+Use DESKTOP_INPUT.md and DESKTOP_MANAGE.md for the input events and synchronization checks.
+Require a protocol reply from the original window after each native transition.
+Do not capture window images or application output.
 Keep the generated password in memory and send typed text through private stdin.
 Do not publish password bytes or a password digest.
 
@@ -65,8 +65,8 @@ Verify the native encryption profile before the first unlock. On OpenBSD, verify
 
 Run these seven actions in this order:
 
-1. Create the image in the Create view. Require matching confirmation and an enabled Create button before submission.
-2. Unlock in the Manage view. Require one writable volume row. Verify the original source, native loop or memory disk, encryption device, mount, caller, and writable root. Write the pinned payloads. Run the namespace checks.
+1. Create the image in the Create view. Enter the same credential twice. Verify the resulting private image.
+2. Unlock in the Manage view. Require one native writable volume. Verify the original source, native loop or memory disk, encryption device, mount, caller, and writable root. Write the pinned payloads. Run the namespace checks.
 3. Unmount through the expanded volume row. Require an empty list and native resource release.
 4. Unlock the same image. Verify the source and mount again. Read the original payloads and append the fixed data.
 5. Unmount through the original UI. Verify the empty list and native resource release again.

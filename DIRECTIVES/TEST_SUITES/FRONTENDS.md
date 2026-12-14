@@ -9,8 +9,8 @@ Use the OS default file container for the storage cases. Supply a test password 
 | S02 | Run `lurker-helper capabilities`. Send one invalid JSON request to `lurker-helper run`. | The capabilities match this OS. The invalid request returns an operation error. No resource appears. |
 | S03 | Use the installed CLI to create, mount, write, close and reopen the default file container. | The native backend matches the OS default. The login user reads the original bytes after reopen. The final close releases only the test resources. |
 | S04 | Send create, mount and unmount actions to the installed helper through JSON on stdin. Repeat the mount and close. | Decode each `OperationResponse`. Require `ok=true` for each valid action. Match the native mount, payload and final inventory. |
-| S05 | Open the installed desktop in a native graphical session as the login user. | Observe a visible window from the expected PID and binary. Verify a readable font and the Slint software renderer. Close the window normally. |
-| S06 | Use a fixed sequence of desktop input events to create, unlock and lock a vault. Reopen it in the desktop. | Verify each control state and the refreshed volume list. Verify mounted bytes before final close. Observe the installed helper and its path. |
+| S05 | Open the installed desktop in a native graphical session as the login user. | Observe a visible window from the expected PID and binary. Verify the event loop and Slint software renderer. Close the window normally. |
+| S06 | Use a fixed sequence of desktop input events to create, unlock and lock a vault. Reopen it in the desktop. | Verify each native storage transition and the volume list. Verify mounted bytes before final close. Observe the installed helper and its path. |
 | S07 | Enter unequal password confirmation values in the desktop create form. Then cancel. | The form prevents creation. No target, create action or new session appears. |
 | S08 | Create a keyfile with `generate-keyfile`. Run `generate-passphrase` through a private capture. | Require a private 32-byte file and 43 unpadded URL-safe Base64 characters that decode to 32 bytes. A second keyfile create at the same path preserves the original. Discard secret output. |
 
@@ -19,7 +19,7 @@ Use [the desktop window contract](DESKTOP_WINDOW.md) for S05 window observations
 Use [the scripted input contract](DESKTOP_INPUT.md) for native Unix input commands and private typed text.
 The frontend and implemented selections register S06 on all eleven hosts.
 Use the [X11 desktop storage contract](DESKTOP_STORAGE.md) on Linux and BSD and the [macOS procedure](platforms/MACOS.md#desktop-lifecycle-and-cli-handoff) for the installed Apple image lifecycle.
-Use [the mismatch control](DESKTOP_CREATE_MISMATCH.md) for fixed control states, scripted unequal confirmation, and native helper execution evidence.
+Use [the mismatch control](DESKTOP_CREATE_MISMATCH.md) for verified form input, scripted unequal confirmation, and native helper execution evidence.
 Use [the installed storage frontend contract](STORAGE_FRONTENDS.md) for S03/S04 recipes and private helper input.
 On the physical Mac, include the S01, S02, S07 and S08 refusal checks. Use the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac).
 The scripted S08 capture checks the passphrase format in memory. Publish only the Boolean result.

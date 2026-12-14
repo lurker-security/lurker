@@ -19,10 +19,8 @@ int main(int argc, char **argv) {
     Display *display = XOpenDisplay(NULL);
     if (!display) return 2;
     int form = !strcmp(mode, "form");
-    int create = form || !strncmp(mode, "create-", 7);
-    int manage = !strncmp(mode, "manage-", 7);
     Window window = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0,
-                                       create || manage ? 1340 : 640, create || manage ? 860 : 480, 0, 0, create || manage ? 0xffffff : 0x123456);
+                                       form ? 1340 : 640, form ? 860 : 480, 0, 0, 0);
     XStoreName(display, window, "Lurker");
     unsigned long pid = (unsigned long)getpid() + (!strcmp(mode, "wrong-pid") ? 1 : 0);
     XChangeProperty(display, window, XInternAtom(display, "_NET_WM_PID", False), XA_CARDINAL, 32,
@@ -31,7 +29,7 @@ int main(int argc, char **argv) {
     Atom ping = XInternAtom(display, "_NET_WM_PING", False);
     Atom protocols[] = {ping, deletion};
     XSetWMProtocols(display, window, protocols, !strcmp(mode, "no-close") ? 1 : 2);
-    XSelectInput(display, window, ExposureMask | StructureNotifyMask);
+    XSelectInput(display, window, StructureNotifyMask);
     XMapWindow(display, window);
     Atom clipboard = XInternAtom(display, "CLIPBOARD", False);
     Atom utf8 = XInternAtom(display, "UTF8_STRING", False);
@@ -54,56 +52,6 @@ int main(int argc, char **argv) {
                                 PropModeReplace, (unsigned char *)"private-field", 13);
             }
             XSendEvent(display, request->requestor, False, NoEventMask, &reply);
-            XFlush(display);
-        }
-        if (event.type == Expose) {
-            GC context = XCreateGC(display, window, 0, NULL);
-            XSetForeground(display, context, 0x002244);
-            XFillRectangle(display, window, context, 20, 20, 100, 100);
-            if (create) {
-                if (strcmp(mode, "create-blank")) {
-                    XSetForeground(display, context, !strcmp(mode, "create-matches") ? 0xd82038 : 0xeeeeee);
-                    XFillRectangle(display, window, context, 1032, 772, 128, 32);
-                }
-                if (!strcmp(mode, "create-matches") || !strcmp(mode, "create-mismatch")) {
-                    XSetForeground(display, context, !strcmp(mode, "create-matches") ? 0x159950 : 0xd82038);
-                    XFillRectangle(display, window, context, 1100, 720, 48, 10);
-                }
-                if (!strcmp(mode, "create-dark")) {
-                    XSetForeground(display, context, 0x222222);
-                    XFillRectangle(display, window, context, 1000, 10, 6, 6);
-                }
-            }
-            if (manage) {
-                XSetForeground(display, context, 0xd82038);
-                XFillRectangle(display, window, context, 15, 154, 2, 10);
-                if (!strncmp(mode, "manage-empty", 12)) {
-                    XSetForeground(display, context, 0xeeeeee);
-                    XFillRectangle(display, window, context, 412, 174, 12, 18);
-                    XSetForeground(display, context, 0xffffff);
-                    XFillRectangle(display, window, context, 412, 174, 12, 5);
-                    if (strcmp(mode, "manage-empty-unavailable")) {
-                        XSetForeground(display, context, !strcmp(mode, "manage-empty-enabled") ? 0xd82038 : 0xeeeeee);
-                        XFillRectangle(display, window, context, 986, 798, 6, 16);
-                    }
-                } else {
-                    XSetForeground(display, context, 0xd82038);
-                    XFillRectangle(display, window, context, 412, 174, 12, 18);
-                    XSetForeground(display, context, !strcmp(mode, "manage-readonly") ? 0xe0aa10 : 0x159950);
-                    int netbsd_expanded = !strcmp(mode, "manage-netbsd-expanded");
-                    if (netbsd_expanded) XFillRectangle(display, window, context, 1094, 172, 5, 5);
-                    else XFillRectangle(display, window, context, 1094, 166, 8, 8);
-                    if (netbsd_expanded || !strcmp(mode, "manage-expanded")) {
-                        XSetForeground(display, context, 0xd82038);
-                        XFillRectangle(display, window, context, 1008, 234, 6, 16);
-                    }
-                    if (!strcmp(mode, "manage-two-rows")) {
-                        XSetForeground(display, context, 0xd82038);
-                        XFillRectangle(display, window, context, 412, 236, 12, 18);
-                    }
-                }
-            }
-            XFreeGC(display, context);
             XFlush(display);
         }
         if (event.type == ClientMessage && event.xclient.data.l[0] == (long)ping) {
