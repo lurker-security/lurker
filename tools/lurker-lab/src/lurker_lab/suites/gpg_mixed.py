@@ -7,6 +7,7 @@ import secrets
 
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
+from .file_catalog import require_file_recipe
 from .gpg_passphrase import PRIVATE_STDIN, restored_file
 from .gpg_recipient_metadata import recipient_profile
 from .gpg_recipient_restore import restore_recipient
@@ -16,9 +17,7 @@ from .private_cleanup import cleanup_private_trees
 
 
 def gpg_mixed(case, inputs, identity, state, fixture):
-    happy_only = case.recipe['parameters'].get('happy_only') is True
-    if identity.system == 'Darwin' and not happy_only:
-        raise ValueError('the physical Mac requires a frozen happy-only file recipe')
+    require_file_recipe(case.recipe, identity, 'E05')
     if os.geteuid() == 0 or not inputs.tools.get('gpg'):
         case.block('setup', {'capability': 'login-user-gnupg-pq-and-passphrase', 'available': False})
     binary = installed_candidate(case, state)
@@ -45,7 +44,7 @@ def gpg_mixed(case, inputs, identity, state, fixture):
         if len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
             raise ValueError('pinned input changed before mixed envelope staging')
         source, keyfile, cipher = [payload / name for name in ('input.pdf', 'shared-keyfile', 'mixed.gpg')]
-        credentials = [secrets.token_urlsafe(32).encode('ascii') for _ in range(3 if not happy_only else 2)]
+        credentials = [secrets.token_urlsafe(32).encode('ascii') for _ in range(3)]
         if len(set(credentials)) != len(credentials):
             raise ValueError('mixed case credentials unexpectedly match')
         atomic_bytes(source, data)
@@ -96,19 +95,18 @@ def gpg_mixed(case, inputs, identity, state, fixture):
         case.check('shared-reference-exit', result['exit'])
         restored_file(case, 'shared-reference-file', upstream, expected, data, 'shared-reference-byte-match', 'shared-reference-private')
         case.check('shared-reference-cipher-profile', any(value is True for value in result['diagnostics'].values()))
-        if not happy_only:
-            destination = payload / 'wrong-passphrase.pdf'
-            result = case.private_terminal_operation('wrong-decrypt', [binary, 'decrypt', '--type', 'gnupg', '--passphrase',
-                                                     str(cipher), str(destination)], case.work, empty, inputs,
-                                                     ['Passphrase: '], [credentials[2]])
-            terminal_check(case, 'wrong-decrypt-terminal-protocol', result)
-            case.check('wrong-decrypt-exit', result['exit'])
-            case.check('wrong-passphrase-diagnostic', result['diagnostics'].get('wrong-passphrase') is True)
-            case.check('wrong-output-absent', not os.path.lexists(destination))
-            count = sum(len(list(root.glob('.lurker-file-*'))) for root in
-                        (payload, recipients.root / 'tmp', *(Path(realm.environment['HOME']) for realm in recipients.realms.values())))
-            case.add_evidence('private-staging', {'count': count})
-            case.check('private-staging-absent', count == 0)
+        destination = payload / 'wrong-passphrase.pdf'
+        result = case.private_terminal_operation('wrong-decrypt', [binary, 'decrypt', '--type', 'gnupg', '--passphrase',
+                                                 str(cipher), str(destination)], case.work, empty, inputs,
+                                                 ['Passphrase: '], [credentials[2]])
+        terminal_check(case, 'wrong-decrypt-terminal-protocol', result)
+        case.check('wrong-decrypt-exit', result['exit'])
+        case.check('wrong-passphrase-diagnostic', result['diagnostics'].get('wrong-passphrase') is True)
+        case.check('wrong-output-absent', not os.path.lexists(destination))
+        count = sum(len(list(root.glob('.lurker-file-*'))) for root in
+                    (payload, recipients.root / 'tmp', *(Path(realm.environment['HOME']) for realm in recipients.realms.values())))
+        case.add_evidence('private-staging', {'count': count})
+        case.check('private-staging-absent', count == 0)
         proofs = {name: realm.observation() for name, realm in recipients.realms.items()}
         case.add_evidence('gpg-invocations', proofs)
         case.check('gpg-invocations-confined', all(proof['valid'] and proof['all_confined'] and proof['all_match']

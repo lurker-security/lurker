@@ -3,7 +3,6 @@
 from dataclasses import replace
 import os
 from pathlib import Path
-import platform
 import shutil
 import sys
 from types import SimpleNamespace
@@ -102,7 +101,7 @@ class GnuPGRecipientCaseTests(unittest.TestCase):
             recipe.update(gpg_recipient_recipe(host))
             recipe['parameters']['input'] = self.expected
         self.case = self.fixture.case('E01', configure, host=host)
-        identity = SimpleNamespace(system='Darwin' if host == 'macos' else platform.system())
+        identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
         with patch('lurker_lab.suites.gpg_recipients.installed_candidate', side_effect=self.installed):
             result = self.case.run(lambda case: gpg_recipients(case, self.inputs, identity, {}, self.payload))
         self.assertEqual(self.payload.read_bytes(), b'Public E04 inert qualification control.\n' * 20)
@@ -120,7 +119,7 @@ class GnuPGRecipientCaseTests(unittest.TestCase):
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
         self.assertEqual(result['steps'][-1]['id'], 'cleanup-complete')
 
-    def test_mac_happy_policy_contains_only_successful_file_operations(self):
+    def test_mac_recipe_checks_the_fingerprint_and_both_public_files(self):
         result = self.execute('macos')
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
 

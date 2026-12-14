@@ -7,6 +7,7 @@ import secrets
 
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
+from .file_catalog import require_file_recipe
 from .gpg_isolation import GnuPGIsolation
 from .gpg_metadata import symmetric_profile
 from .installed import installed_candidate, private_environment
@@ -25,8 +26,7 @@ def restored_file(case, label, path, expected, data, match, privacy):
 
 
 def gpg_passphrase(case, inputs, identity, state, fixture):
-    if identity.system == 'Darwin' and case.recipe['parameters'].get('happy_only') is not True:
-        raise ValueError('the physical Mac requires a frozen happy-only file recipe')
+    require_file_recipe(case.recipe, identity, 'E03')
     if os.geteuid() == 0 or not inputs.tools.get('gpg'):
         case.block('setup', {'capability': 'login-user-gnupg-passphrase', 'available': False})
     binary = installed_candidate(case, state)

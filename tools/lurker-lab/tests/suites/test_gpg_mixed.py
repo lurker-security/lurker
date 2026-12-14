@@ -1,7 +1,6 @@
 """E05 fault controls use inert cryptography and an inert CLI boundary."""
 
 from pathlib import Path
-import platform
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -83,7 +82,7 @@ class GnuPGMixedCaseTests(unittest.TestCase):
             recipe['parameters']['input'] = self.control.expected
         case = self.control.fixture.case('E01', configure, host=host)
         self.control.case = self.case = case
-        identity = SimpleNamespace(system='Darwin' if host == 'macos' else platform.system())
+        identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
         with patch('lurker_lab.suites.gpg_mixed.installed_candidate', side_effect=self.control.installed), \
              patch('lurker_lab.suites.gpg_mixed.secrets.token_urlsafe', side_effect=SECRETS):
             result = case.run(lambda item: gpg_mixed(item, self.inputs, identity, {}, self.control.payload))
@@ -102,10 +101,16 @@ class GnuPGMixedCaseTests(unittest.TestCase):
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
         self.assertEqual(result['steps'][-1]['id'], 'cleanup-complete')
 
-    def test_mac_happy_policy_omits_wrong_passphrase_operations_and_their_fixture(self):
+    def test_mac_requires_the_empty_keyring_wrong_passphrase_refusal(self):
         result = self.execute('macos')
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
-        self.assertFalse((self.case.work / 'wrong-decrypt').exists())
+        self.assertTrue((self.case.work / 'wrong-decrypt').is_dir())
+        self.assertIn('wrong-passphrase-diagnostic', [step['id'] for step in result['steps']])
+
+    def test_mac_rejects_partial_plaintext_on_wrong_passphrase(self):
+        self.binary.write_text(self.binary.read_text().replace('# LEFT_FAILED_OUTPUT', "pathlib.Path(destination).write_bytes(b'partial')"))
+        result = self.execute('macos')
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'wrong-output-absent'))
 
     def test_combining_keyfile_lines_cannot_pass_the_entered_first_line_restoration(self):
         self.binary.write_text(self.binary.read_text().replace('# WRONG_FIRST_LINE', "credential=key.read_bytes().replace(b'\\n',b'')"))

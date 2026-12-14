@@ -65,7 +65,7 @@ def gpg_passphrase_recipe(host):
     assertions += [assertion('keyfile-decrypt-file-terminal-protocol'), assertion('keyfile-decrypt-file-exit', 0),
                    assertion('keyfile-decrypt-file-byte-match'), assertion('keyfile-decrypt-file-private'),
                    assertion('gpg-invocations-confined'), assertion('source-unchanged'), assertion('private-services-absent'), assertion('cleanup-complete')]
-    parameters = {'input': copy.deepcopy(BITCOIN), 'happy_only': host == 'macos', 'gpg_profile': copy.deepcopy(GPG_PROFILE),
+    parameters = {'input': copy.deepcopy(BITCOIN), 'gpg_profile': copy.deepcopy(GPG_PROFILE),
                   'gpg_invocations': 5, 'private_diagnostics': {
                       name + '-reference': copy.deepcopy(GPG_AES_STATUSES) for name in ('passphrase', 'keyfile')}}
     return {'schema': 1, 'key': key_for(host, 'E03'), 'id': 'E03', 'host': host, 'suite': 'file',
@@ -97,7 +97,7 @@ def gpg_recipient_recipe(host):
             'operation': 'gpg-recipients', 'artifact_kind': 'installed', 'timeout_seconds': 600,
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
             'phase': 'exercise', 'cleanup': 'private-files-removed',
-            'parameters': {'input': copy.deepcopy(BITCOIN), 'happy_only': host == 'macos',
+            'parameters': {'input': copy.deepcopy(BITCOIN),
                            'gpg_invocations': {'alice': 4, 'bob': 1, 'empty': 1}, 'private_diagnostics': diagnostics},
             'assertions': assertions}
 
@@ -105,7 +105,6 @@ def gpg_recipient_recipe(host):
 def gpg_mixed_recipe(host):
     if host not in HOST_IDS:
         raise ValueError('unknown native file case profile')
-    happy_only = host == 'macos'
     assertions = [assertion(name) for name in ('installed-artifact-match', 'pinned-input-match', 'recipient-fixtures-ready',
                   'recipient-keyrings-distinct', 'recipient-keys-private', 'keyfile-private', 'mixed-encrypt-terminal-protocol')]
     assertions += [assertion('mixed-encrypt-exit', 0), assertion('mixed-cipher-private'), assertion('mixed-cipher-distinct'),
@@ -125,18 +124,17 @@ def gpg_mixed_recipe(host):
     assertions += [assertion('shared-reference-terminal-protocol'), assertion('shared-reference-exit', 0),
                    assertion('shared-reference-byte-match'), assertion('shared-reference-private'), assertion('shared-reference-cipher-profile')]
     diagnostics['shared-reference'] = copy.deepcopy(GPG_AES_STATUSES)
-    if not happy_only:
-        assertions += [assertion('wrong-decrypt-terminal-protocol'), assertion('wrong-decrypt-exit', {'min': 1, 'max': 255}, 'integer-range'),
-                       assertion('wrong-passphrase-diagnostic'), assertion('wrong-output-absent'), assertion('private-staging-absent')]
-        diagnostics['wrong-decrypt'] = {'wrong-passphrase': GPG_WRONG_PASSPHRASE}
+    assertions += [assertion('wrong-decrypt-terminal-protocol'), assertion('wrong-decrypt-exit', {'min': 1, 'max': 255}, 'integer-range'),
+                   assertion('wrong-passphrase-diagnostic'), assertion('wrong-output-absent'), assertion('private-staging-absent')]
+    diagnostics['wrong-decrypt'] = {'wrong-passphrase': GPG_WRONG_PASSPHRASE}
     assertions += [assertion(name) for name in ('gpg-invocations-confined', 'source-unchanged', 'agents-closed', 'cleanup-complete')]
     return {'schema': 1, 'key': key_for(host, 'E05'), 'id': 'E05', 'host': host, 'suite': 'file',
             'operation': 'gpg-mixed', 'artifact_kind': 'installed', 'timeout_seconds': 600,
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
             'phase': 'exercise', 'cleanup': 'private-files-removed',
-            'parameters': {'input': copy.deepcopy(BITCOIN), 'happy_only': happy_only, 'gpg_profile': copy.deepcopy(GPG_PROFILE),
+            'parameters': {'input': copy.deepcopy(BITCOIN), 'gpg_profile': copy.deepcopy(GPG_PROFILE),
                            'gpg_agent_exit_codes': [0, 2],
-                           'gpg_invocations': {'alice': 1, 'bob': 1, 'empty': 3 if happy_only else 4},
+                           'gpg_invocations': {'alice': 1, 'bob': 1, 'empty': 4},
                            'private_diagnostics': diagnostics}, 'assertions': assertions}
 
 

@@ -104,5 +104,5 @@ class NativeGnuPGRecipientCLIControls(unittest.TestCase):
     def test_e04_with_native_pq_crypto_and_an_inert_cli_boundary(self):
         self.verify('debian')
 
-    def test_e04_happy_only_mac_policy_with_native_crypto_on_this_vm(self):
+    def test_e04_mac_recipe_with_native_crypto(self):
         self.verify('macos')

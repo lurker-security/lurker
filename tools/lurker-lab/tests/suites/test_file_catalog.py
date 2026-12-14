@@ -106,16 +106,11 @@ class FileCatalogTests(unittest.TestCase):
             self.assertIn('shared-reference-byte-match', identifiers)
             self.assertEqual(recipe['parameters']['gpg_profile'], GPG_PROFILE)
             self.assertEqual(recipe['parameters']['gpg_agent_exit_codes'], [0, 2])
-            if host == 'macos':
-                self.assertTrue(recipe['parameters']['happy_only'])
-                self.assertEqual(parts[-1], 'happy-only')
-                self.assertNotIn('wrong-decrypt-exit', identifiers)
-                self.assertNotIn('wrong-decrypt', recipe['parameters']['private_diagnostics'])
-                self.assertEqual(recipe['parameters']['gpg_invocations']['empty'], 3)
-            else:
-                self.assertIn('private-staging-absent', identifiers)
-                self.assertEqual(recipe['parameters']['private_diagnostics']['wrong-decrypt'], {'wrong-passphrase': GPG_WRONG_PASSPHRASE})
-                self.assertEqual(recipe['parameters']['gpg_invocations']['empty'], 4)
+            self.assertEqual(parts[-1], 'default')
+            self.assertIn('wrong-decrypt-exit', identifiers)
+            self.assertIn('private-staging-absent', identifiers)
+            self.assertEqual(recipe['parameters']['private_diagnostics']['wrong-decrypt'], {'wrong-passphrase': GPG_WRONG_PASSPHRASE})
+            self.assertEqual(recipe['parameters']['gpg_invocations'], {'alice': 1, 'bob': 1, 'empty': 4})
             for item in recipe['assertions']:
                 validate_expected(item['comparison'], item['expected'])
         with self.assertRaisesRegex(ValueError, 'unknown native'):
@@ -128,7 +123,7 @@ class FileCatalogTests(unittest.TestCase):
             parts = recipe['key'].split('/')
             self.assertEqual(parts[2], 'gnupg')
             self.assertEqual(parts[5:9], ['file', 'login-user', 'cli', 'recipients'])
-            self.assertEqual(parts[-1], 'happy-only' if host == 'macos' else 'default')
+            self.assertEqual(parts[-1], 'default')
             identifiers = [item['id'] for item in recipe['assertions']]
             self.assertEqual(len(identifiers), len(set(identifiers)))
             for run, people in (('fingerprint', ('alice',)), ('public-files', ('alice', 'bob'))):
@@ -137,7 +132,6 @@ class FileCatalogTests(unittest.TestCase):
                     self.assertIn(run + '-' + person + '-restored-byte-match', identifiers)
                     self.assertIn(run + '-' + person + '-reference-byte-match', identifiers)
             self.assertEqual(recipe['parameters']['gpg_invocations'], {'alice': 4, 'bob': 1, 'empty': 1})
-            self.assertEqual(recipe['parameters']['happy_only'], host == 'macos')
             self.assertEqual(identifiers[-2:], ['agents-closed', 'cleanup-complete'])
             for item in recipe['assertions']:
                 validate_expected(item['comparison'], item['expected'])
@@ -160,7 +154,7 @@ class FileCatalogTests(unittest.TestCase):
                     self.assertIn(name + '-' + suffix, identifiers)
             self.assertIn('keyfile-decrypt-file-byte-match', identifiers)
             self.assertEqual(identifiers[-4:], ['gpg-invocations-confined', 'source-unchanged', 'private-services-absent', 'cleanup-complete'])
-            self.assertEqual(recipe['parameters']['happy_only'], host == 'macos')
+            self.assertTrue(recipe['key'].endswith('/default'))
             for item in recipe['assertions']:
                 validate_expected(item['comparison'], item['expected'])
 
