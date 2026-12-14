@@ -272,7 +272,7 @@ Other controls used the same stock guest and archived CLI. The metadata read ver
 | Cases | Work and acceptance |
 | --- | --- |
 | S01–S04, S08 | Run help, helper protocol, keyfile, and passphrase checks on the applicable installed packages. Verify the registered CLI and helper storage tests on each host. Check creation, mount identity, writes, close, reopen, and final release. |
-| S05 | Check installed window identity, the software renderer, normal close, and the two startup text lines. The full Mac case requires graphical approvals and a reviewed reference for its capture size and display scale. |
+| S05 | Verify the installed window and software renderer. Require an X11 event loop reply or Mac Accessibility focus. Verify ordinary close and exit zero. |
 | S06–S07 | Verify desktop create, unlock, lock, and reopen on Linux and BSD. The BSD adapters are registered. Complete native S06 acceptance on DragonFly BSD. Verify the registered S06 adapter on the physical Mac. Verify the helper identity and mounted bytes. Check unequal password confirmation with S07 on all eleven hosts. |
 | E01–E08 | Verify installed age, GnuPG, and OpenSSL encryption and decryption with the specified passphrases, recipients, shared keys, and combinations. Compare restored bytes with the fixed input. |
 | E09–E11 | Test existing output files, truncated ciphertext, and missing optional encryption tools. Verify preserved files and expected errors for each backend. On macOS, isolate missing tools from the test process only. |
@@ -321,7 +321,9 @@ On stock macOS 27.2.1, suite `048206f6` passed the [native helper observation co
 
 Stock pilot `pilot-20261212T050802Z-d6939fc1` used suite `4ff9a953` and the saved DMG for product `ff6bfb9f`. R01 passed with the shared APFS image, mount, and release checks. S03 and S04 stopped before fixture creation because the pinned `bitcoin.pdf` was unavailable. The pilot ran zero Lurker builds and released its host lock. Offline replay reproduced revision 2. Revision 1 records the earlier missing host connection.
 
-#### X11 startup text
+#### Earlier X11 startup text pilots
+
+These pilots used the previous startup text check. Qualify the current native window procedure separately.
 
 Suite `f324fd65` passed the complete X11 S05 case on the nine hosts below. Each pilot verified both startup lines, used the saved package with zero Lurker builds, restored the initial installation, and reproduced all seven report files offline.
 

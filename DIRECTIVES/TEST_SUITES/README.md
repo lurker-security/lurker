@@ -46,10 +46,10 @@ See [development runs](ROUND.md#development-runs) for the complete console comma
 
 Select `lurker-test pilot --suite frontend` for the original eight cases plus S02, S05, S08, and Linux and BSD S06 and S07.
 This selection has thirteen cases per host.
-S05 checks window identity, the software renderer, and normal close. Full S05 also checks the two readable startup lines.
+S05 checks window identity, the software renderer, native response, and normal close.
 The Mac case requires an active graphical login and Accessibility approval.
 Select `--suite macos-startup --case S05` for the full Mac case. It requires a reviewed text reference and native graphical approvals. See [the desktop window contract](DESKTOP_WINDOW.md).
-Linux and BSD S07 check unequal password confirmation, disabled submission, normal cancellation, and absence of another helper execution.
+Linux and BSD S07 check unequal confirmation before and after the Create click, normal cancellation, and no extra helper execution.
 See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
 Linux and BSD S06 check create, three desktop unlock/use/lock cycles, mounted payloads, helper executions, and native release.
 See the [X11 desktop storage contract](DESKTOP_STORAGE.md) and the [macOS desktop procedure](platforms/MACOS.md#desktop-lifecycle-and-cli-handoff).
@@ -100,10 +100,10 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Build and installation](BUILD.md) | B01–B06. Compile, test, package, install and reinstall. |
 | [Frontend smoke tests](FRONTENDS.md) | S01–S08. Check the installed CLI, helper, desktop and credential generators. |
 | [Installed helper contract](HELPER_SMOKE.md) | S02 native protocol fields, invalid-request refusal, inventory and Mac safeguards. |
-| [Installed desktop window](DESKTOP_WINDOW.md) | S05 window identity, software renderer, readable startup text, normal close, and cleanup. |
+| [Installed desktop window](DESKTOP_WINDOW.md) | S05 window identity, software renderer, native response, normal close, and cleanup. |
 | [Scripted desktop input](DESKTOP_INPUT.md) | Fixed native X11 input commands, private typed stdin, and S06/S07 acceptance boundaries. |
-| [Create-form mismatch control](DESKTOP_CREATE_MISMATCH.md) | Linux and BSD S07 input, control states, helper execution observation, normal cancellation, and cleanup. |
-| [X11 Manage controls](DESKTOP_MANAGE.md) | Fixed volume-row and button states for Linux and BSD storage cases. |
+| [Create-form mismatch control](DESKTOP_CREATE_MISMATCH.md) | Linux and BSD S07 input, field checks, helper execution observation, normal cancellation, and cleanup. |
+| [X11 Manage controls](DESKTOP_MANAGE.md) | Input order, volume identity and native storage transitions on Linux and BSD. |
 | [X11 desktop storage](DESKTOP_STORAGE.md) | Installed S06 create, unlock, mounted payload, lock, helper, and final release checks on Linux and BSD. |
 | [Individual file encryption](FILE_CRYPTO.md) | E01–E11. Check age, GnuPG and OpenSSL CMS. |
 | [File dependency isolation](FILE_ISOLATION.md) | E11 discovery paths, native runtime inputs, isolated copies, and required execution boundary. |

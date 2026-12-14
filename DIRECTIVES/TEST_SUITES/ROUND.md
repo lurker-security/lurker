@@ -155,7 +155,8 @@ The default `smoke` selection has four cases per target. B05 checks installation
 S01 and E01 exercise the installed product, and B06 checks the package cycle.
 The `file` selection has 19 cases per host. The `frontend` selection has nine.
 A policy block remains in the planned count.
-S05 checks the window lifecycle and verifies two readable X11 startup lines. The Mac `frontend` selection runs the window-only case. For full Mac S05, select the native text case with an approved graphical login and a reviewed reference.
+S05 checks the installed window, native response and normal close.
+Require a reply from the original X11 window on Linux and BSD. On the Mac, check the original window and its focus through Accessibility.
 
 ```sh
 lurker-test pilot --config site.toml --packages ./packages \
@@ -164,7 +165,7 @@ lurker-test pilot --config site.toml --packages ./packages \
 
 The Mac startup case uses the saved DMG and runs zero Lurker builds. The native Swift probe captures one owned window. See the [startup text procedure](DESKTOP_WINDOW.md#native-macos-startup-text-acceptance) for the approvals, reference, and cleanup checks.
 S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
-Linux and BSD S07 check the shipping create form, disabled submission, normal cancellation, and native helper execution absence.
+Linux and BSD S07 verify unequal field contents before and after the Create click. Require normal cancellation and no helper execution.
 On macOS, use [native desktop input](DESKTOP_INPUT.md) to verify the same S07 refusal. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
 Linux and BSD S06 check the installed desktop storage lifecycle, mounted payloads, helper executions, and native release.
 Use `--suite regression` for R06 on those hosts. R06 prepares the vault with the CLI, appends data through the desktop, and verifies that data through the CLI.
@@ -255,7 +256,7 @@ Each device case uses a loop with a separate 512 MiB backing file. Provide `make
 Use `--suite linux-tagged-mount` on a Linux host for the original eight cases plus L06.
 L06 opens two disposable LUKS2 files with separate tags. It closes the selected file by source and tag, reads the control file through its original mount, then closes the control.
 Provide native loop and dm-crypt support, `cryptsetup`, `losetup`, writable ext4 support, and passwordless sudo for the login user.
-Use `--suite linux-wayland` for L07. The script starts a private Sway compositor with software rendering. It identifies the installed Lurker window, verifies a shared-memory buffer, sends one Tab press and release, and verifies that the window receives both. It checks the normal Wayland close, application exit, and display release.
+Use `--suite linux-wayland` for L07. The script starts a private Sway compositor with software rendering. It verifies a shared-memory buffer commit on the installed Lurker window. It sends one Tab press and release and verifies that the window receives both. It checks normal close on the same toplevel, application exit, and display release.
 Provide `sway`, `swaymsg`, and `wtype` on the selected Linux host.
 Use `--suite distribution` on one of the six Linux hosts for the original eight cases plus its assigned filesystem case D01–D06.
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
