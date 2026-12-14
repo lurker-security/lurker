@@ -12,7 +12,7 @@ from .collect import matches, verify_release
 from .report import exit_code, render
 
 
-def verify_host(root, name, plan, item, packages, directory):
+def verify_host(root, name, plan, item, packages, directory, *, collected=False):
     if item["host"] != name or item["operation"] != plan["operation"]:
         raise ValueError("unexpected host or operation")
     if item["status"] not in {"PASS", "FAIL", "ERROR", "BLOCKED"}:
@@ -25,7 +25,7 @@ def verify_host(root, name, plan, item, packages, directory):
         for log in stage["logs"]:
             path = log["path"]
             if (path in logs or not re.fullmatch(r"logs/[a-z0-9-]+\.txt", path)
-                    or not log.pop("available") or not matches(folder / path, log["bytes"], log["sha256"])):
+                    or not log.pop("available", collected) or not matches(folder / path, log["bytes"], log["sha256"])):
                 raise ValueError("unavailable or damaged Build log")
             logs[path] = log["sha256"]
         for command in stage["commands"]:

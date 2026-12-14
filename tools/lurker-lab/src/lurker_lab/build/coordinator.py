@@ -1,7 +1,8 @@
 """Run independent native Build assignments under one frozen plan."""
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import timedelta
+from pathlib import Path
 
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.contact import contacts
@@ -11,6 +12,7 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.common.ssh import SSH
 from .dispatch import dispatch
 from .stage import RELEASE_SECONDS, redact
+from .verify import verify_host
 
 
 def assignment(folder, plan, collecting):
@@ -37,6 +39,22 @@ def assignment(folder, plan, collecting):
 def coordinate(root, plan, site, *, collecting=False):
     hosts = {name: Host(**(plan["hosts"][name] | {"ssh": site.hosts[name].ssh})) for name in HOST_IDS}
     results = {}
+    packages = {}
+    output = Path(plan["output"]) if plan.get("output") else None
+
+    def accept(name, item):
+        results[name] = item
+        if output is not None and item["status"] == "PASS":
+            try:
+                verify_host(root, name, plan, item, {name: item["package"]}, output, collected=True)
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                results[name] = item | {"status": "ERROR", "package": None, "problem": redact(str(error))}
+            else:
+                packages[name] = item["package"]
+
+    def checkpoint():
+        atomic_json(output / "manifest.json", {"schema": 1, "packages": packages})
+
     for name in hosts:
         folder = root / "hosts" / name
         path = folder / "collected.json"
@@ -45,7 +63,9 @@ def coordinate(root, plan, site, *, collecting=False):
             if (item != read_json(folder / "terminal.json") or item["host"] != name
                     or item["operation"] != plan["operation"]):
                 raise ValueError("stored Build result differs from its native receipt")
-            results[name] = item
+            accept(name, item)
+    if output is not None and results:
+        checkpoint()
     pending = [name for name in hosts if name not in results]
 
     def run(name):
@@ -64,7 +84,12 @@ def coordinate(root, plan, site, *, collecting=False):
     with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
         selected = {key: hosts[key] for key in pending}
         order, resolve = contacts(pool, selected, plan["deadline"], SSH)
-        results.update(zip(order, pool.map(run, order), strict=True))
+        jobs = {pool.submit(run, name): name for name in order}
+        for future in as_completed(jobs):
+            name = jobs[future]
+            accept(name, future.result())
+            if name in packages:
+                checkpoint()
     for name in pending:
         receipt = root / "hosts" / name / "terminal.json"
         if receipt.exists() and results[name]["status"] in ("ERROR", "BLOCKED"):

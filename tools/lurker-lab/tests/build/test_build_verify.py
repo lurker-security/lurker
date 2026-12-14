@@ -1,13 +1,17 @@
 from pathlib import Path
 import tempfile
+from threading import Event
 import unittest
+from unittest.mock import patch
 
+from lurker_lab.build import coordinator
 from lurker_lab.build.pipeline import package_name, recipes
 from lurker_lab.build.report import publish
 from lurker_lab.build.verify import verify
-from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.packages import target
-from lurker_lab.common.records import atomic_json, sha256_file
+from lurker_lab.common.records import atomic_json, read_json, sha256_file
+from lurker_lab.common.source import private_directory
 
 
 class BuildVerificationTests(unittest.TestCase):
@@ -27,7 +31,7 @@ class BuildVerificationTests(unittest.TestCase):
             package = target(name) | dict(path=package_name(name), version=plan["version"], product_commit="a" * 40,
                                           bytes=4, sha256=sha256_file(path))
             stages = []
-            folder = root / "hosts" / name
+            folder = private_directory(root / "hosts" / name)
             for key, recipe in recipes(name, plan["version"]).items():
                 label = "native-build-exit" if key == "B04" else "native-package-exit"
                 log = "logs/" + label + ".txt"
@@ -42,6 +46,37 @@ class BuildVerificationTests(unittest.TestCase):
                                retained=[], lock_retained=False, artifact="evidence/" + artifact)
             for file in ("collected.json", "terminal.json"):
                 atomic_json(folder / file, items[name])
+        site = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml")
+        plan["hosts"] = {name: vars(host) for name, host in site.hosts.items()}
+        plan["deadline"] = "2099-01-01T00:00:00Z"
+        manifest = output / "manifest.json"
+        pending = ["archlinux", "debian", "ubuntu"]
+        for name in pending:
+            (root / "hosts" / name / "collected.json").unlink()
+        published = Event()
+
+        def dispatch(root, plan, host, identity):
+            if host.id == pending[0] and not published.wait(3):
+                raise AssertionError("completed targets waited for the first host")
+            item = items[host.id]
+            atomic_json(root / "hosts" / host.id / "collected.json", item)
+            return item
+
+        def write(path, value):
+            atomic_json(path, value)
+            if path == manifest and set(value["packages"]) == set(HOST_IDS) - {pending[0]}:
+                published.set()
+
+        with (patch.object(coordinator, "contacts", return_value=(pending, lambda *a, **kw: (None, None))),
+              patch.object(coordinator, "dispatch", dispatch), patch.object(coordinator, "atomic_json", write)):
+            self.assertEqual(coordinator.coordinate(root, plan, site), items)
+        self.assertTrue(published.is_set())
+        manifest.unlink()
+        # Interrupt between local collection and publication. No new launch is permitted.
+        with patch.object(coordinator, "SSH", side_effect=AssertionError):
+            for _ in range(2):
+                self.assertEqual(coordinator.coordinate(root, plan, site, collecting=True), items)
+                self.assertEqual(read_json(manifest)["packages"], {k: v["package"] for k, v in items.items()})
         publish(root, plan, items)
         moved = output.rename(directory / "elsewhere")
         clean = verify(root, moved)
