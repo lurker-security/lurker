@@ -1,6 +1,6 @@
 # Individual file tests
 
-Run the installed CLI as the login user on all eleven hosts. Use an isolated GnuPG home per recipient.
+Run the installed CLI as the login user on all eleven hosts. Include refusal checks on macOS under the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac). Use an isolated GnuPG home per recipient.
 Generate private credentials for this case only. Use a pinned PDF as input.
 Record the input length and SHA-256. Compare the restored file byte for byte.
 
@@ -42,9 +42,8 @@ Use the bounded independent header observer to require two `mlkem768x25519` reci
 Permit one ignorable `-grease` stanza from the Rust library. Reject every other recipient type.
 Check the encapsulation and wrapped-key lengths. The observer does not prove authentication; the independent restorations supply that evidence.
 
-On VMs, generate a classical identity in the same private case directory.
+Generate a classical identity in the same private case directory.
 Require the frozen post-quantum diagnostic, a nonzero exit, an absent destination and no private staging files.
-On the physical Mac, omit this refusal and its classical fixture. Use only the happy paths.
 Keep native command output in memory. Publish only the declared diagnostic matches and execution metadata.
 Remove the case credentials and payloads after terminal commands. Retain them when process ownership is unresolved.
 
@@ -60,7 +59,7 @@ python -m unittest discover -s tools/lurker-lab/tests/suites -p test_age_recipie
 ```
 
 The optional controls skip when no tools are assigned. A skip supplies no native acceptance evidence.
-The VM control for the Mac happy-only policy supplies policy evidence only. It does not supply native Mac acceptance.
+VM controls do not supply native Mac acceptance.
 
 The independent format references are:
 
@@ -92,7 +91,7 @@ The wrapper invokes the selected native executable with `--no-autostart` and che
 Require five product invocations with confined homes. Do not start or stop an operator agent.
 E04 and E05 require separate recipient and agent fixtures.
 Before cleanup, inspect all private trees for sockets. Preserve the trees and host ownership if a process, socket or directory identity remains unresolved.
-Use the same happy operations on the physical Mac. Do not change its global configuration.
+Do not change the global configuration of the Mac.
 
 For native tool controls, set `LURKER_LAB_GPG_TOOLS` to an absolute JSON file path.
 Supply one `gpg` field with the resolved executable path from the current preflight.
@@ -181,7 +180,6 @@ Check confinement, the selected executable digest, and disabled autostart for al
 
 Close the two owned agents before removing the private keyrings. Preserve the short root and case work if ownership is unresolved.
 Publish predefined observations and withheld-output records. Do not publish private keys or raw native command output.
-Use the same successful operations under the Mac happy-only policy.
 
 `test_gpg_recipients.py` uses inert CLI and GnuPG fixtures to check failure classification and cleanup.
 `test_gpg_recipients_native.py` uses real native PQ cryptography and an inert CLI boundary.
@@ -215,13 +213,12 @@ Restore once more through native GnuPG with the keyfile's first line.
 Compare all seven restored files byte for byte. Check private output permissions.
 Require the complete AES-256 decryption status in all three native reference operations.
 
-On a VM, enter a different credential from the empty keyring.
+Enter a different credential from the empty keyring.
 Require a nonzero exit and the frozen supplied-passphrase diagnostic.
 Require an absent destination and no private staging files. Keep raw terminal output withheld.
-On the physical Mac, omit that operation and its wrong-credential fixture.
 
 Require one product GnuPG invocation in Alice's realm and one in Bob's.
-Require four in the empty realm on a VM, or three under the Mac happy-only policy.
+Require four in the empty realm.
 Check selected executable digests, private homes, disabled autostart, and unchanged source digests.
 Close the two owned agents and remove the private credentials only after verified terminal resource state.
 Retain the fixture and owning records after any unresolved command, process, socket, or directory identity.
@@ -231,7 +228,7 @@ It includes wrong first-line handling, wrong S2K fields, wrong-credential accept
 partial plaintext, leftover staging files, a damaged Bob restoration, and unsafe output permissions.
 `test_gpg_mixed_native.py` runs the adapter with native PQ cryptography and an inert CLI boundary.
 Assign its native tool with `LURKER_LAB_GPG_TOOLS` as specified above.
-These controls do not qualify an installed Lurker artifact. A VM policy control does not supply native Mac acceptance.
+These controls do not qualify an installed Lurker artifact. A VM control does not supply native Mac acceptance.
 
 The native mixed-envelope references are:
 
@@ -323,10 +320,9 @@ Compare all eight restored files byte for byte. Require private output permissio
 For each native reference, verify its original request digest, library identity, mode, byte counts, and output digest.
 Do not publish an invalid reference observation.
 
-On a VM, attempt encryption with a 31-byte key.
+Attempt encryption with a 31-byte key.
 Require a nonzero exit, the frozen key-length diagnostic, an absent output, and no private staging files.
-On the physical Mac, omit that operation and its invalid-key fixture.
-Require exactly nine product query pairs on a VM, or eight under the Mac happy-only policy.
+Require exactly nine product query pairs.
 Check that the input, credentials, and encrypted outputs did not change.
 Remove private fixtures only after all their commands are terminal. Retain unresolved ownership records.
 
@@ -336,7 +332,7 @@ partial output, leftover staging files, reference proof binding, independent pla
 `test_cms_shared_native.py` uses real native CMS operations and the actual standalone reference helper.
 Assign its native tools with `LURKER_LAB_CMS_TOOLS` as specified above.
 These controls keep an inert installed-CLI boundary. They do not qualify an installed Lurker artifact.
-A Mac policy control on a VM supplies no native Mac acceptance evidence.
+VM controls supply no native Mac acceptance evidence.
 
 ## KEM recipient metadata controls
 
@@ -407,7 +403,6 @@ Lurker uses libcrypto for encryption and the matching OpenSSL CLI for private-ke
 Record these invocation types and digest-match results without arguments.
 Check that the selected native files and all source, credential, certificate, and ciphertext digests did not change.
 Remove private fixtures after terminal commands. Preserve unresolved process or directory ownership.
-The same E07 happy operations apply on the physical Mac. Do not add rejection controls to that host.
 
 `test_cms_certificates.py` checks private fixture generation and command digest binding.
 `test_cms_recipients.py` checks the predefined E07 failure assertions with inert CLI and reference boundaries.
@@ -415,7 +410,7 @@ The same E07 happy operations apply on the physical Mac. Do not add rejection co
 mismatched credentials, and protected private-key refusal. Failed authentication cannot create an output or observation.
 `test_cms_recipients_native.py` checks the full adapter with real native cryptography and an inert installed CLI boundary.
 Assign both native modules with `LURKER_LAB_CMS_KEM_TOOLS` as specified above.
-These controls do not qualify an installed Lurker artifact. A Mac policy control on a VM supplies no native Mac acceptance.
+These controls do not qualify an installed Lurker artifact. VM controls supply no native Mac acceptance.
 
 The native recipient reference APIs are:
 
@@ -440,12 +435,10 @@ Compare all eight files byte for byte. Require private output permissions and bo
 Use the OpenSSL CLI route for both product private-key decryptions.
 Use the library route for encryption and product shared-credential decryption.
 
-On a VM, generate a different passphrase after the correct restorations.
+Generate a different passphrase after the correct restorations.
 Require a nonzero exit and one frozen unlock or authentication diagnostic.
 Require an absent destination and no private staging files. Keep native errors withheld.
-On the physical Mac, omit that operation and do not generate its wrong credential.
-Require six version queries, four module-directory queries, and two certificate-decryption commands on a VM.
-Under the Mac policy, require five version queries and three module-directory queries.
+Require six version queries, four module-directory queries, and two certificate-decryption commands.
 Require zero other invocations under both policies. Check all source and credential digests before cleanup.
 
 For native tool controls, `NativeCMS.encrypt_envelope` adds certificates and shared credentials to one partial envelope.
@@ -458,7 +451,7 @@ The existing request-file schema still selects one decryption credential at a ti
 `test_cms_mixed_reference_native.py` checks four real native reference restorations and failed authentication without publication.
 `test_cms_mixed_native.py` checks the full adapter with real native cryptography and an inert installed CLI boundary.
 Assign both native modules with `LURKER_LAB_CMS_KEM_TOOLS` as specified above.
-These controls do not qualify Lurker. A Mac policy control on a VM supplies no native Mac acceptance.
+These controls do not qualify Lurker. VM controls supply no native Mac acceptance.
 
 The native recipient-addition API is:
 
@@ -483,7 +476,7 @@ Require nonempty ciphertext that differs from the input and from the original de
 Require the restored PDF to match the pinned input byte for byte. Require unchanged operation inputs.
 E01, E03, and E06 supply the separate cryptographic profile and reference checks.
 
-On each VM, run eight refusal cases in each direction:
+On each host, run eight refusal cases in each direction.
 
 1. An existing regular destination without `--force`.
 2. The input path as the forced destination.
@@ -508,18 +501,17 @@ Keep passphrase bytes and native output out of published evidence.
 Require exactly two confined GnuPG invocations or two OpenSSL version and module-directory query pairs.
 Check private service absence before fixture removal. Preserve unresolved process ownership.
 
-On the physical Mac, omit all refusal operations and their fixtures. Use only successful forced publication.
 `test_file_output.py` checks the adapter with an explicitly inert CLI and inert optional providers.
 Its fault controls check unchanged objects, atomic replacement, source preservation, output permissions,
 exact restored bytes, diagnostic classes, staging absence, and backend invocation counts.
 Run these controls, `test_file_objects.py`, and `test_file_output_recipe.py` on the native VMs.
 They supply native filesystem and tool-policy evidence. They do not qualify an installed Lurker artifact.
-A Mac policy control on a VM supplies no native Mac acceptance.
+VM controls supply no native Mac acceptance.
 
 ## E10 implementation and tool controls
 
 `file_truncated_recipe.py` defines one E10 key per backend and host.
-`file_truncated.py` executes each VM case against the admitted installed CLI.
+Run each E10 case against the verified installed CLI.
 Use the same independent Python, GnuPG passphrase, and CMS shared-provider requirements as E09.
 Keep B05 admission. Keep the eight-case development pilot unchanged.
 
@@ -549,11 +541,6 @@ Require exactly five confined GnuPG invocations or five OpenSSL version and modu
 Verify private service absence and remove the private fixtures only after terminal commands.
 Retain unresolved process ownership. A timeout cannot supply a successful rejection result.
 
-The current physical Mac permits happy cases only. Keep its three E10 keys visible with the
-`negative-policy-blocked` variant. Return a setup block with the `physical-mac-happy-only` policy.
-Do this before installed-product lookup, provider selection, credential generation, or private payload creation.
-Do not execute a truncated decryption there. Do not report this policy block as a pass or completed coverage.
-
 `test_file_truncated.py` uses explicit inert formats and providers to check the predefined failure assertions.
 It covers the baseline, private permissions, all truncation sizes, partial or empty output, dangling output links,
 leftover staging files, changed inputs, unclassified errors, false success, and incorrect backend counts.
@@ -569,6 +556,6 @@ Use the current preflight observations. The library object contains its canonica
 An absent manifest gives four explicit skips. A skip supplies no native acceptance evidence.
 All controls retain an inert installed-CLI boundary and map native refusals to the declared fixture diagnostics.
 They do not qualify an installed Lurker artifact or prove its native diagnostic mapping.
-A Mac policy control on a VM supplies no native Mac acceptance.
+VM controls supply no native Mac acceptance.
 
 The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
