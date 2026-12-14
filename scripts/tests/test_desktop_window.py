@@ -1,7 +1,7 @@
 """Pure evidence/ownership checks; no display server or encryption executes."""
 import importlib.util
 from pathlib import Path
-import struct
+import json
 import tempfile
 import unittest
 from unittest import mock
@@ -11,23 +11,32 @@ probe = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(probe)
 
 
-def image(uniform=False):
-    header = [0] * 25
-    header[0], header[1], header[4], header[5], header[11], header[12] = 100, 7, 320, 320, 32, 1280
-    pixels = b"\0" * (320 * 320 * 4) if uniform else b"".join(struct.pack("<I", x + y * 320) for y in range(320) for x in range(320))
-    return struct.pack(">25I", *header) + pixels
-
-
 class WindowEvidence(unittest.TestCase):
-    def test_valid_render_has_bounded_geometry_and_varied_pixels(self):
-        metrics = probe.frame_metrics(image())
-        self.assertEqual((320, 320), (metrics["pixel_width"], metrics["pixel_height"]))
-        self.assertGreater(metrics["sampled_pixel_colors"], 32)
+    def setUp(self):
+        self.app = mock.Mock(pid=2231)
+        self.app.poll.return_value = None
+        self.window = {"pid": 2231, "window": "0x200001", "visible": True, "found": True,
+                       "completed": True, "width": 1340, "height": 860}
 
-    def test_truncated_or_uniform_frames_do_not_qualify(self):
-        for data in (b"short", image()[:-5], image(uniform=True)):
-            with self.assertRaises(ValueError):
-                probe.frame_metrics(data)
+    def observe(self, action, change=None):
+        output = json.dumps(self.window | (change or {})).encode()
+        with mock.patch.object(probe.subprocess, "run", return_value=mock.Mock(returncode=0, stdout=output)) as run:
+            result = probe.observe({"path": "/probe"}, {}, self.app, action, self.window)
+        self.assertEqual(run.call_args.args[0], ["/probe", action, "2231"])
+        return result
+
+    def test_live_window_requires_same_reply_and_normal_close(self):
+        for action in ("identity", "ping", "close"):
+            self.assertEqual(self.observe(action), self.window)
+
+    def test_wrong_identity_dead_child_or_missing_reply_fails(self):
+        for change in ({"pid": 2232}, {"width": 12}, {"height": 900}, {"window": "0x21"},
+                       {"visible": False}, {"completed": False}):
+            with self.assertRaises(RuntimeError):
+                self.observe("ping", change)
+        self.app.poll.return_value = 0
+        with self.assertRaises(RuntimeError):
+            self.observe("close")
 
     def test_private_server_loader_path_cannot_leak_into_the_application(self):
         with tempfile.TemporaryDirectory(prefix="lurker-server-libs-") as libraries:

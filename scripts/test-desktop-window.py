@@ -9,7 +9,7 @@ import re
 import secrets
 import signal
 import stat
-import struct
+import sys
 import subprocess
 import tempfile
 import time
@@ -41,27 +41,48 @@ def private_output(requested=None):
     return path.resolve()
 
 
-def frame_metrics(data):
-    if len(data) < 100:
-        raise ValueError("truncated XWD header")
-    fields = struct.unpack(">25I", data[:100])
-    header_size, version, width, height = fields[0], fields[1], fields[4], fields[5]
-    stride, bits, colors = fields[12], fields[11], fields[19]
-    if version != 7 or header_size < 100 or bits not in (16, 24, 32):
-        raise ValueError("unsupported XWD image format")
-    step = (bits + 7) // 8
-    offset = header_size + colors * 12
-    if not (300 <= width <= 8192 and 300 <= height <= 8192) or stride < width * step:
-        raise ValueError("invalid or unexpectedly small window geometry")
-    if offset + stride * height > len(data):
-        raise ValueError("truncated XWD pixel data")
-    pixels = memoryview(data)[offset:]
-    samples = {bytes(pixels[y * stride + x * step:y * stride + (x + 1) * step])
-               for y in range(0, height, 2) for x in range(0, width, 2)}
-    if len(samples) <= 32:
-        raise ValueError("window did not produce sufficiently varied rendered pixels")
-    return {"pixel_width": width, "pixel_height": height, "sampled_pixel_colors": len(samples),
-            "frame_sha256": hashlib.sha256(data).hexdigest(), "frame_bytes": len(data)}
+def build_observer(output, title, compiler, environment):
+    source = Path(__file__).resolve().parents[1] / "tools/lurker-lab/src"
+    if not (source / "lurker_lab/_assets/x11-probe.c").is_file():
+        raise PrerequisiteError("run this script from the Lurker source checkout")
+    sys.path.insert(0, str(source))
+    try:
+        from lurker_lab.suites.x11_probe import compile_x11_probe
+    finally:
+        sys.path.pop(0)
+    if not title or len(title.encode()) > 1024 or "\0" in title:
+        raise ValueError("expected a bounded X11 window title")
+    # Keep the legacy custom title local to this build. Encode every byte as
+    # a C octal escape so the argument can never supply a compiler directive.
+    literal = "".join(f"\\{byte:03o}" for byte in title.encode())
+
+    def compile_query(argv):
+        argv = [argv[0], '-DLURKER_TEST_TITLE="' + literal + '"', *argv[1:]]
+        with (output / "observer-build.log").open("xb") as log:
+            result = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                    env=environment, timeout=60)
+        return {"exit": result.returncode}
+
+    return compile_x11_probe(output / "observer", compiler, compile_query)
+
+
+def observe(observer, environment, app, action, original=None):
+    if app.poll() is not None:
+        raise RuntimeError("desktop exited before the window observation")
+    result = subprocess.run([observer["path"], action, str(app.pid)], stdin=subprocess.DEVNULL,
+                            capture_output=True, timeout=5, env=environment)
+    if len(result.stdout) > 4096:
+        raise ValueError("X11 observer output exceeds the evidence bound")
+    window = json.loads(result.stdout)
+    if action == "identity" and result.returncode == 2 and window == {"found": False}:
+        return None
+    if (result.returncode or not isinstance(window, dict) or window.get("pid") != app.pid
+            or any(window.get(name) is not True for name in ("found", "visible", "completed"))
+            or not re.fullmatch(r"0x[1-9a-f][0-9a-f]{0,7}", window.get("window", ""))
+            or any(type(window.get(name)) is not int or not 300 <= window[name] <= 8192 for name in ("width", "height"))
+            or (original is not None and window != original)):
+        raise RuntimeError("X11 observer did not confirm the original desktop window")
+    return window
 
 
 def stop_owned(child):
@@ -91,6 +112,8 @@ def probe(args, output):
     result = {"source_commit": args.commit, "uid": os.getuid(), "route": "real winit X11 window/software renderer",
               "storage_operations": False, "probe_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
     children, logs = [], []
+    app = server = window = None
+    close_sent = False
     auth, display = output / "Xauthority", None
     try:
         if os.getuid() == 0 or os.getuid() != args.expected_uid:
@@ -101,7 +124,7 @@ def probe(args, output):
         if digest != args.binary_sha256:
             raise ValueError("desktop binary differs from the supplied artifact digest")
         result["desktop_sha256"] = digest
-        tools = {name: system_tool(name) for name in ("xauth", "xdpyinfo", "xwininfo", "xwd")}
+        tools = {name: system_tool(name) for name in ("xauth", "xdpyinfo", "cc")}
         tools["Xvfb"] = str(args.xvfb.resolve(strict=True)) if args.xvfb else system_tool("Xvfb")
         if args.xvfb:
             with Path(tools["Xvfb"]).open("rb") as stream:
@@ -123,6 +146,7 @@ def probe(args, output):
         auth.chmod(0o600)
         env, server_env = display_environments(display, auth, args.server_library_path)
         result["loader_environment_overrides"] = False
+        observer = result["observer"] = build_observer(output, args.title, tools["cc"], env)
 
         def launch(argv, filename, child_env=None):
             log = (output / filename).open("wb")
@@ -151,13 +175,13 @@ def probe(args, output):
         deadline = time.monotonic() + 20
         while True:
             if server.poll() is not None:
-                raise RuntimeError("private Xvfb exited; inspect xvfb.log")
+                raise PrerequisiteError("private Xvfb exited; inspect xvfb.log")
             ready = subprocess.run([tools["xdpyinfo"]], env=env, capture_output=True, timeout=3)
             if ready.returncode == 0:
                 (output / "display-info.log").write_bytes(ready.stdout)
                 break
             if time.monotonic() > deadline:
-                raise RuntimeError("private authenticated X display did not become ready")
+                raise PrerequisiteError("private authenticated X display did not become ready")
             time.sleep(0.2)
         if args.disable_extension:
             extensions = run([tools["xdpyinfo"], "-queryExtensions"]).stdout.decode(errors="replace")
@@ -173,24 +197,22 @@ def probe(args, output):
         while time.monotonic() < deadline:
             if app.poll() is not None:
                 raise RuntimeError("desktop exited before creating an X11 window; inspect desktop.log")
-            tree = run([tools["xwininfo"], "-root", "-tree"]).stdout.decode(errors="replace")
-            (output / "window-tree.log").write_text(tree)
-            match = re.search(r'(0x[0-9a-fA-F]+)\s+"' + re.escape(args.title) + '"', tree)
-            if match:
-                window = match.group(1)
+            window = observe(observer, env, app, "identity")
+            if window is not None:
                 break
             time.sleep(0.3)
         if window is None:
             raise RuntimeError("desktop X11 window not found")
-        time.sleep(2)
-        frame = output / "frame.xwd"
-        run([tools["xwd"], "-silent", "-id", window, "-out", str(frame)])
-        if frame.stat().st_size > 64 * 1024 * 1024:
-            raise ValueError("rendered frame exceeds the bounded evidence size")
-        result.update(frame_metrics(frame.read_bytes()))
-        if app.poll() is not None:
-            raise RuntimeError("desktop exited during rendering")
-        result.update(status="passed", window_id=window)
+        time.sleep(0.5)
+        result.update(window=window, window_id=window["window"], window_reply=observe(observer, env, app, "ping", window))
+        if server.poll() is not None:
+            raise RuntimeError("private display exited during the window observation")
+        close_sent = True
+        observe(observer, env, app, "close", window)
+        result.update(normal_close_sent=True, desktop_exit=app.wait(timeout=15))
+        if result["desktop_exit"] != 0:
+            raise RuntimeError("desktop did not exit successfully after normal close")
+        result.update(status="passed")
     except PrerequisiteError as error:
         result.update(status="blocked", error=str(error))
     except KeyboardInterrupt:
@@ -198,11 +220,17 @@ def probe(args, output):
     except Exception as error:
         result.update(status="failed", error=str(error))
     finally:
-        for child in reversed(children):
-            stop_owned(child)
+        if app is not None and app.poll() is None and not close_sent:
+            try:
+                observe(observer, env, app, "close", window)
+                result.update(normal_close_sent=True, desktop_exit=app.wait(timeout=15))
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                result.update(cleanup_error="normal desktop close unconfirmed")
+        if server is not None and (app is None or app.poll() is not None):
+            stop_owned(server)
         for log in logs:
             log.close()
-        if auth.exists():
+        if auth.exists() and all(child.poll() is not None for child in children):
             auth.unlink()
         result.update(children_reaped=all(child.poll() is not None for child in children), private_auth_removed=not auth.exists())
         if display:

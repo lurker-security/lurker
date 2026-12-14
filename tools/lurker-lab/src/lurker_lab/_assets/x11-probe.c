@@ -10,6 +10,10 @@
 #include <string.h>
 #include <unistd.h>
 
+#ifndef LURKER_TEST_TITLE
+#define LURKER_TEST_TITLE "Lurker"
+#endif
+
 static int xerror;
 static int on_error(Display *display, XErrorEvent *event) {
     (void)display;
@@ -40,7 +44,7 @@ static void find_window(Display *display, Window parent, unsigned long pid,
     for (unsigned int i = 0; i < count && *visited <= 4096; i++) {
         char *name = NULL;
         (*visited)++;
-        if (XFetchName(display, children[i], &name) && name && !strcmp(name, "Lurker")
+        if (XFetchName(display, children[i], &name) && name && !strcmp(name, LURKER_TEST_TITLE)
                 && owner(display, children[i], pid)) {
             *found = children[i];
             (*matches)++;
