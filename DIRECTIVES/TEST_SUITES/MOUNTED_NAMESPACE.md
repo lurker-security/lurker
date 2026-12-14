@@ -11,7 +11,18 @@ Open each directory without link following. Keep its original device, inode, own
 Before each operation, check every owned parent and the native mount of each held descriptor.
 Refuse an existing rename destination. Refuse a changed source, multiple links, or a special file.
 Keep the file descriptor open during file rename and removal.
-Check that file rename preserves bytes, inode, owner, group, mode, length, link count, and modification time.
+Check that file rename preserves bytes, owner, group, mode, length and link count.
+Require the held descriptor and the new path to identify the same file after each rename.
+Compare inode and modification time before and after rename with these two exceptions.
+
+- NetBSD `msdos` can derive a new regular file inode from the destination directory entry.
+  Allow that change only during rename. The open descriptor must show the new inode.
+- FreeBSD `fusefs.cryfs` and `fusefs.gocryptf` can refresh cached timestamps.
+  Record both timestamps. Compare the other fields and the bytes. If metadata changes
+  before the next mutation, read again and require a stable result.
+
+Keep all other checks. Investigate a new difference on a separate native fixture.
+Preserve the original result. Do not extend an exception from a single failure.
 Record the actual change time after rename. Native rename can change that field.
 On FreeBSD UFS, the new change time can appear during the first read after rename. Accept only an increase in this field while the held file and the new path still agree. Read the same file again. Require the same bytes and stable metadata on that read. Preserve the original checks for all other fields.
 Sync each affected parent. A cross-parent move must sync both parents.
