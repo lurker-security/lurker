@@ -24,6 +24,14 @@ spec.loader.exec_module(builder)
 
 
 class NativeBuilderGuards(unittest.TestCase):
+    def test_cancel_outer_build_reaps_the_private_compiler_session(self):
+        with tempfile.TemporaryFile() as log, self.assertRaises(KeyboardInterrupt):
+            command = [sys.executable, '-c', 'import time; time.sleep(60)']
+            with builder.native_child(command, ROOT, os.environ, log) as child:
+                self.assertEqual(os.getpgid(child.pid), child.pid)
+                raise KeyboardInterrupt
+        self.assertEqual(child.returncode, -builder.signal.SIGKILL)
+
     def test_relocatable_launcher_ignores_jvm_and_loader_injection(self):
         with tempfile.TemporaryDirectory() as temporary:
             image = Path(temporary)

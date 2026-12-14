@@ -8,6 +8,7 @@ their registration. Never import Linux generated layouts or bundle host FUSE.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import importlib.util
 import json
@@ -109,6 +110,22 @@ exec "$LURKER_CRYPTOMATOR_ROOT/runtime/bin/java" \\
     return launcher
 
 
+@contextmanager
+def native_child(argv, cwd, env, stream):
+    child = subprocess.Popen(argv, cwd=cwd, env=env, stdout=stream,
+                             stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        yield child
+    finally:
+        # A cancellation of the outer Unix build cannot reach this separate session.
+        if child.returncode is None:
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.wait(timeout=1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--java-home', type=Path, required=True)
@@ -157,9 +174,7 @@ def main():
                'log': str(log), 'started_epoch': time.time()}
         report['commands'].append(row)
         save()
-        with log.open('wb') as stream:
-            child = subprocess.Popen(row['argv'], cwd=cwd, env=env, stdout=stream,
-                                     stderr=subprocess.STDOUT, start_new_session=True)
+        with log.open('wb') as stream, native_child(row['argv'], cwd, env, stream) as child:
             row['pid'] = child.pid
             save()
             deadline = time.monotonic() + timeout
@@ -364,4 +379,5 @@ def main():
 
 
 if __name__ == '__main__':
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     main()
