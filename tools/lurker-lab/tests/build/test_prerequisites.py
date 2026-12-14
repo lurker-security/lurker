@@ -1,5 +1,6 @@
 import hashlib
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -7,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.build import prerequisites
+from lurker_lab.build import prerequisites, workspace
 from lurker_lab.common.inventory import HOST_IDS
 
 
@@ -57,6 +58,36 @@ class ReleasePrerequisitesTests(unittest.TestCase):
                 self.assertFalse((self.root / "mutated").exists())
                 self.assertEqual([name for name, row in rows.items() if row["status"] != "ready"], [])
         packaging.assert_called_once()
+
+    @patch.object(prerequisites, "packaging_runtime", return_value={"site": "/private/verified"})
+    def test_mac_rustup_discovery_and_explicit_compiler_use_the_probed_tools(self, packaging):
+        host = SimpleNamespace(id="macos", tools=self.tools.copy())
+        host.tools.pop("cargo")
+        alternate = self.root / "override"
+        alternate.mkdir()
+        compiler = alternate / "rustc"
+        compiler.write_text("#!/bin/sh\necho rustc explicit\n")
+        compiler.chmod(0o700)
+        host.tools["rustc"] = str(compiler)
+        lookup = shutil.which
+
+        def mac_lookup(name, *, path):
+            if name == "cargo":
+                self.assertIn("/opt/homebrew/opt/rustup/bin", path.split(":"))
+                return self.tools["cargo"]
+            return lookup(name, path=path)
+
+        with patch.object(shutil, "which", mac_lookup):
+            tools, env, _ = workspace.observe(self.root, host, SimpleNamespace(system="Darwin", home=self.root),
+                                              {"cache_root": self.root}, sys.executable, self.root, {})
+        for tool in ("cargo", "rustc"):
+            self.assertTrue(Path(shutil.which(tool, path=env["PATH"])).samefile(tools[tool]))
+        self.assertEqual(tools["rustc"], str(compiler))
+
+    def test_missing_rust_reports_search_path(self):
+        del self.tools["cargo"]
+        self.env["PATH"] = str(self.root / "empty")
+        self.assertIn(self.env["PATH"], self.observe("debian")["tool.cargo"]["action"])
 
     def test_linux_checks_all_six_headers_individually(self):
         self.install("pkg-config", 'if [ "$2" = xkbcommon-x11 ]; then echo unavailable >&2; exit 1; fi\necho 1.2')

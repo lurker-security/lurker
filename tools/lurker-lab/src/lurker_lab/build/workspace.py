@@ -47,6 +47,8 @@ def observe(job, host, identity, roots, python, temporary, report, *, source=Fal
                    "/opt/homebrew/opt/openjdk/bin", "/usr/local/go126/bin", "/usr/local/openjdk25/bin",
                    "/etc/java-config-2/current-system-vm/bin", "/usr/local/bin", "/usr/local/sbin",
                    "/usr/pkg/bin", "/usr/pkg/sbin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
+    if identity.system == "Darwin":
+        search.append("/opt/homebrew/opt/rustup/bin")
     search_path = os.pathsep.join(dict.fromkeys(search))
     if identity.system in {"OpenBSD", "FreeBSD", "NetBSD", "DragonFly", "Darwin"}:
         for name in ("make", "patch"):
@@ -81,7 +83,9 @@ def observe(job, host, identity, roots, python, temporary, report, *, source=Fal
         selected[name] = value["path"]
         if name == "java":
             env["JAVA_HOME"] = value["java_home"]
-        if name in configured and name not in {"rustc", "cargo"}:
+        if name in configured:
+            if name in {"cargo", "rustc"} and shutil.which(name, path=search_path) == value["path"]:
+                continue
             command = {"python": "python3", "maven": "mvn"}.get(name, name)
             (aliases / command).symlink_to(value["path"])
     env["PATH"] = str(aliases) + os.pathsep + search_path

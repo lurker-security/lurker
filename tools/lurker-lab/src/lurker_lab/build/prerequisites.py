@@ -160,7 +160,10 @@ def check(host, identity, tools, environment, *, source=False):
             config = path
         identifier = "build.packager" if name == PACKAGERS[target] else "tool." + name
         minimum = " " + observed["minimum"] + " or later" if "minimum" in observed else ""
-        rows.append(_record(identifier, observed, ready, f"Provide a working native {name}{minimum} on {target}."))
+        action = f"Provide a working native {name}{minimum} on {target}."
+        if not ready and name in {"cargo", "rustc"}:
+            action += f" Checked {path or env['PATH']}."
+        rows.append(_record(identifier, observed, ready, action))
     if config:
         if identity.system == "Linux":
             for library in LINUX_HEADERS:
