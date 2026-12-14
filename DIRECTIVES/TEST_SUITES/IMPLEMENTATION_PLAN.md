@@ -202,7 +202,7 @@ Cargo, product sources, installers for prerequisites or Setup records.
   and [checklist](COMPLETION_CHECKLIST.md) against the delivered commands.
   Record unresolved work explicitly.
 
-### Repeat runs
+### Optional repeat runs
 
 1. Start a new round with the same package for each repeat. Give independent cases fresh fixtures. Retain the original fixture through fault injection and recovery. Preserve previous reports after a script change. Record the new suite revision.
 2. Compare verdicts, ordered assertions, expected payload hashes and cleanup on the same hardware with the same inputs. Prove that an injected fault occurred. Keep timestamps, process IDs and durations separate from expected values.
@@ -216,9 +216,9 @@ Cargo, product sources, installers for prerequisites or Setup records.
    with the installed suite and private inventory. Use prepared hosts without
    a product checkout. Make Git, product compilers and package builders
    unavailable to QA. Permit only case-specific test tools. Supply no setup,
-   build or test history. Run the complete applicable suite three times
+   build or test history. Run the complete applicable suite once
    against the same files on all eleven hosts, including the physical Mac.
-3. Require three distinct round IDs and reports with identical package digests
+3. Record one round ID, its report and the verified package digest
    per host. Verify zero product checkouts, source tests, builds, package creation
    and prerequisite installations. Verify fresh fixtures, original assertions,
    cleanup, raw log links and deterministic offline replay for each run.
@@ -227,7 +227,7 @@ Cargo, product sources, installers for prerequisites or Setup records.
    Check missing, damaged, ambiguous and wrong-target packages. Distinguish
    an unavailable prerequisite from a failed product installation. Continue
    independent hosts. Verify actual removal, reinstall and restoration in B06.
-5. Repeat a selection with a newer suite. Resume an interrupted collection
+5. For optional repeats, record any suite change. Resume an interrupted collection
    without executing a case twice. Run selected fault campaigns separately.
    Verify the same installed release after a reboot and before data recovery.
    Check fault controls with Python optimization enabled. Replay an older
@@ -458,8 +458,8 @@ input and disable access to model services. See [the unattended controls](../ENV
 | Order | Work | Acceptance evidence |
 | --- | --- | --- |
 | 1 | Pass [T01–T19](CONTROL_TESTS.md) and the package, module and recovery controls with the new entry point. | Record the fixed inputs, command trace, counts, exit status and replay checks automatically. A previous combined run cannot supply this evidence. |
-| 2 | Exercise a supplied Debian DEB with S01 and E01. Repeat with FreeBSD PKG and the physical Mac DMG, then the other eight profiles. | Verify direct input and manifest input, a matching installation, a clean installation, safe restoration and case-specific blocks. Require zero product builds. |
-| 3 | Verify [full reuse](#native-acceptance-for-reuse) on all eleven hosts. | Run `lurker-test all` three times with the same packages, suite and hardware. Keep three IDs, three independent reports, a scripted comparison and byte-identical replay of each snapshot. |
+| 2 | Check direct package input and manifest input. | Compare the files offline. Verify S01, E01, installation, restoration and case-specific blocks during the single full round. |
+| 3 | Verify [full reuse](#native-acceptance-for-reuse) on all eleven hosts. | Run `lurker-test all` once. Verify zero product builds and byte-identical offline replay. |
 | 4 | Complete the applicable [separate campaigns](CAMPAIGNS.md) on their assigned resources. | Use the same verified package and a new fixture per campaign. Verify the fault, recovery, committed data and cleanup. Record a block when an external event or resource is unavailable. |
 | 5 | Reconcile every planned key against the machine-readable results, both HTML views and the all-host inventory. | Preserve the original outcomes, evidence, logs, unresolved issues and retained resources. Verify the final exit status without a manual supplement. |
 

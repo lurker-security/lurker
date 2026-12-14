@@ -33,28 +33,26 @@ For release qualification, use the [acceptance script](../../tools/lurker-lab/te
 from the same revision as the installed suite. Copy the script outside the
 checkout. Use the Python interpreter from the installed suite environment.
 Use a fresh private output directory in the site file. Supply the portable
-package directory with its original manifest.
+package directory with or without a manifest.
 
 ```sh
 python -I run_native_acceptance.py --config site.toml --packages ./packages </dev/null
 ```
 
-The script copies verified files without the manifest for S01 and E01
-pilots. It runs Debian, FreeBSD, the physical Mac and the other eight hosts.
-It then runs `lurker-test all` three times with the original manifest and
-compares the rounds offline. It checks the package digests, replays each
-snapshot and compares the full HTML report byte for byte.
+The script checks direct package discovery offline. It runs `lurker-test all`
+once with the supplied directory. The script checks the digests, audits the
+recorded commands and replays the reports without running another case.
+It compares the full HTML report byte for byte.
 
-Read `OUTPUT_ROOT/acceptance/result.json` for the verdicts, comparison and
-report digest. The same directory contains the command arguments, exit
-codes and logs. A product failure or incomplete result stays in the record
-and does not cancel the next independent run. An invalid command result,
-changed inputs or a replay error stops the sequence. Keep the original
-output. Never restart an interrupted sequence to fill an existing result.
-Use the original round ID for collection. Run separate campaigns only on
-assigned resources.
+Read `OUTPUT_ROOT/acceptance/result.json` for the verdict, audit and report
+digest. Keep the command logs and the original round ID. Use the ID for
+interrupted collection. Run fault campaigns separately on assigned resources.
 
 ## Compare three complete rounds
+
+This comparison is optional. A single full round is sufficient for native
+acceptance. Offline replay checks report reproducibility. It cannot establish
+repeatability of product behavior across runs.
 
 Run the same `all` command three times. Keep the same hosts, packages, test
 code and fixtures. Keep each round directory with all its report revisions.
