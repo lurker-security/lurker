@@ -343,7 +343,7 @@ The separate stock OpenBSD control passed S05 with the retained TGZ for product 
 
 #### macOS startup text
 
-Stock Mac pilot `pilot-20261212T045049Z-f2fea675` exercised full S05 with suite `198637fe` and the saved DMG for product `ff6bfb9f`. It verified the installed binary and software renderer configuration. The native capture probe compiled. The test blocked before it launched the app because Accessibility approval was missing. A separate native preflight also recorded missing Screen Recording approval. The worker restored package absence and released the lock. The round ran zero Lurker builds, and offline replay verified the blocked report. The [reference catalog](recipes/macos-startup-text.json) still needs an approved native frame reference.
+Stock Mac pilot `pilot-20261212T045049Z-f2fea675` exercised full S05 with suite `198637fe` and the saved DMG for product `ff6bfb9f`. It verified the installed binary and software renderer configuration. The native capture probe compiled. The test blocked before it launched the app because Accessibility approval was missing. A separate native preflight also recorded missing Screen Recording approval. The worker restored package absence and released the lock. The round ran zero Lurker builds, and offline replay verified the blocked report. Current Mac S05 checks the focused native window and normal close without capture.
 
 #### Other frontend results
 

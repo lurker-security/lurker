@@ -151,3 +151,22 @@ An eventual cleanup result can release proven resources. It cannot replace the f
 Run `test_linux_create_mismatch.py` for flow order, refusal before input, and target preservation.
 Run the native X11 observer and owner controls for the fixed projection and process binding.
 Use installed Lurker to verify the actual state transitions. Inert color controls provide separate script evidence only.
+
+## macOS Create refusal
+
+Select the Mac frontend S07 case after B05. Use the [Mac input checks](DESKTOP_INPUT.md#macos-input-and-helper-execution).
+Use a private empty target directory and a private home. Record their initial identities and contents.
+Generate two different 32-character values in memory. Enter both in the default Apple image form.
+Replace the confirmation with the first value. Restore the second value before any submission.
+Attempt the same Create button as S06. Then use Command-Return to invoke form validation.
+Require delivery to the focused original desktop. Close that window normally. Require a zero exit.
+
+Use `eslogger` for the installed desktop, helper and worker executable paths.
+Run the helper's `capabilities` command before launch and after desktop exit.
+Require both control executions and both zero exits. Match the worker, desktop and helper process IDs and versions.
+Require zero other helper executions. Reject an incomplete observation.
+Require unchanged installed bytes, native storage, private home and target directory.
+Report delivery and the refusal effects. Do not infer widget state from the input sequence.
+Preserve all unexpected entries and retain uncertain resources.
+
+Run `test_macos_desktop_mismatch.py`, `test_macos_window_delivery.py`, `test_macos_storage_controls.py` and `test_macos_helper_events.py` for offline controls.

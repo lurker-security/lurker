@@ -38,9 +38,16 @@ Exclude OS reboot and cross-host Linux/macOS interchange from this profile.
 
 ## Desktop lifecycle and CLI handoff
 
-Use the installed DMG on an active native arm64 graphical login. Verify Accessibility, screen capture and the installed helper observer before input. Run on an owned Apple image with APFS. Use genuine input addressed to the verified Lurker window. Keep the passphrase and control image regions in memory.
+Use the installed DMG on an active native arm64 graphical login.
+Run the [read-only Mac session check](../DESKTOP_WINDOW.md#macos-window-lifecycle) in the worker launch context.
+S05 requires Accessibility. S06, S07 and R06 also require posted input, Input Monitoring and native helper observation.
+The input driver uses only the focused installed window. Keep test values in memory.
 
-Use a [saved candidate](../ROUND.md#test-an-existing-candidate) with `--host macos --suite frontend --case S06` for desktop create, open, use, close and reopen. Use `--host macos --suite regression --case R06` for CLI create, desktop open and append, and CLI readback. Verify payloads, native mounts, installed helper executions, normal close and cleanup. Missing approval or observed capabilities can block the affected case. Verify these cases in the single native round. Repeats are optional.
+Use a [saved candidate](../ROUND.md#test-an-existing-candidate) with `--host macos --suite frontend`.
+Select S06 for desktop create, open, use, close and reopen with the private Apple image.
+Select S07 for [unequal confirmation](../DESKTOP_CREATE_MISMATCH.md#macos-create-refusal).
+Use `--host macos --suite regression --case R06` for CLI create, desktop open and append, and CLI readback.
+Verify the payloads, helper executions, mounts, normal close and cleanup in the native round.
 
 ## M01 console pilot
 

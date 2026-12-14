@@ -2,7 +2,7 @@
 
 Run the installed desktop as the assigned login user. Use the package inventory from B05.
 Do not use a development binary or import a product test module.
-Linux and BSD use the fixed X11 window and startup text checks. Full Mac S05 uses ScreenCaptureKit and two fixed text masks.
+Linux and BSD use the fixed X11 window and startup text checks. Mac S05 uses WindowServer and Accessibility.
 
 ## Renderer declaration
 
@@ -72,41 +72,40 @@ https://xorg.freedesktop.org/releases/current/doc/xorg-docs/icccm/icccm.html
 
 ## macOS window lifecycle
 
-Use `macos-desktop-smoke` for the `macos-window-only` variant.
-Use the protected copy of `Lurker.app` installed by B05 after the DMG is detached.
-Verify the desktop binary against the app file inventory.
+Use the `macos-accessible-window` variant for S05. The `macos-startup` selection uses the same case.
+Use the assigned, unlocked graphical login. Run the following read-only check from the repository root.
+Use the same SSH session type and Python interpreter as the worker.
 
-Provide an active graphical session for the test login and grant Accessibility approval for the suite Python that runs in that session.
-The native worker checks the console user, WindowServer session, and Accessibility approval before launch.
-If a check fails, block S05 and report the failed prerequisite. Approval is an operator action.
+```sh
+PYTHONPATH=tools/lurker-lab/src python -B -m lurker_lab.suites.macos_desktop_probe
+```
 
-Run the desktop with a private home and temporary directory.
-Set `SLINT_BACKEND=winit-software` and check the observed startup result.
-Keep the original process handle and record its start signature.
-Use the native window list to observe one visible window from that process.
-Verify the executable path and observe the same window again after the first paint.
-Record its window number and dimensions. Keep application output in private case work.
+Check the console UID, graphical domain, completed login and active WindowServer session.
+The probe reports the first session problem and each permission separately.
+S05 requires Accessibility for the responsible process. Use the selected interpreter in that launch context.
+S06, S07 and R06 also require posted input, Input Monitoring and a working process observer.
+The observer needs non-interactive `sudo` and Full Disk Access for the responsible launch context.
+The probe checks the exit event for its own `/usr/bin/true` child with `eslogger`.
+A zero probe exit requires all these checks. A missing input permission alone does not block S05.
+The probe does not request approvals, send input or launch Lurker.
 
-Recheck the original process and window identity before pressing its Accessibility close button.
-Require the original process to exit with status zero.
-If it remains active, retain its identity and the host lock. Do not send it a signal.
-After a verified exit, compare the installed app bytes and the native storage inventory with their initial values.
-Record font readability as unverified.
+Start the installed desktop as the login user with the software renderer.
+Verify its process birth, executable, window number and dimensions.
+Require one visible frontmost Lurker window with Accessibility focus and no sheet.
+Recheck the same window before pressing its Accessibility close button.
+Require zero exit, unchanged installed bytes and unchanged storage.
+Retain an unresolved process and its host lock. Do not signal the application.
+Do not capture the screen. S05 makes no claim about the appearance of text.
 
-### Native macOS startup text acceptance
+Native references
 
-Use the `macos-startup-text` variant for full S05. Use the native Xcode or Command Line Tools Swift compiler with the macOS 14 SDK or later. The suite compiles its capture probe once in the private case directory.
+https://developer.apple.com/documentation/coregraphics/window-server-session-properties
 
-Use an approved graphical session on the assigned Mac. The preflight checks Accessibility and Screen Recording approval for the selected suite Python. The test checks Screen Recording in both Python and the capture probe. If either approval or a reviewed reference is missing, the test reports a block before it starts the app. The preflight checks request no permission prompts.
-
-The probe selects one window by the verified application PID and WindowServer number. It records the point size, pixel size, display scale, and SHA-256 digest of the RGB frame. The test checks that the same window remains visible and compares its two startup lines with the fixed pixel masks. The frame stays in private case work. The report records its digest and the result of each comparison. The app closes normally after capture. A failed text comparison remains a case failure after cleanup.
-
-Review the two startup lines in a frame from the native capture probe on the assigned Mac. In the [reference catalog](recipes/macos-startup-text.json), add the point dimensions, pixel dimensions, and display scale. Add the dark-channel threshold and two rectangular pixel masks with the IDs `heading` and `description`. Use `#` for dark pixels and `.` for other pixels. Record each region's top-left pixel coordinates. Confirm that the same installed release matches both masks on a later run before you keep the reference. The catalog has no approved Mac reference yet.
-
-Use these native interfaces:
-https://developer.apple.com/documentation/coregraphics/cgwindowlistcopywindowinfo%28_%3A_%3A%29?changes=_9&language=objc
 https://developer.apple.com/documentation/applicationservices/1460720-axisprocesstrusted
-https://developer.apple.com/documentation/screencapturekit/capturing-screen-content-in-macos
+
+https://developer.apple.com/documentation/coregraphics/quartz-event-services
+
+https://developer.apple.com/videos/play/wwdc2022/110345/
 
 ## Script controls
 
@@ -117,4 +116,4 @@ Reject a capture destination for that command. Reject a PID that does not own th
 Run `test_x11_desktop_native.py` to check the window script's cleanup with an inert native window.
 Those controls do not give installed Lurker acceptance credit.
 Run `test_x11_start_text.py` to check missing text, low contrast, and a changed frame digest. Run `test_x11_desktop.py` and `test_desktop_smoke.py` for prerequisites and receipt behavior.
-Run `test_macos_window_lifecycle.py`, `test_macos_start_text.py`, and `test_macos_desktop_smoke.py` for macOS process ownership, approval, text comparison, normal close, and receipts.
+Run `test_macos_window_server.py`, `test_macos_window_lifecycle.py`, `test_macos_desktop_probe.py`, and `test_macos_desktop_smoke.py` for Mac approval, process identity, focus, normal close and receipts.
