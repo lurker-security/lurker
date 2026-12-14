@@ -1,5 +1,9 @@
 # Separate qualification campaigns
 
+For full storage (C01), I/O errors (C02) and abrupt power loss (C06), set
+[`allow_disruptive_tests = true`](SCOPE.md#disruptive-tests) on the selected
+host. The `--disposable` option alone cannot grant permission.
+
 Select these independently of the ordinary eleven-host round. Use the installed candidate and a disposable fixture for each method. Record the original committed bytes, requested operation, observed status, recovery method and final bytes.
 
 Use the same verified release package for ordinary storage tests and subsequent full-storage, I/O fault and crash tests on that target. Identify its digest in each campaign result. An administrator-supplied disposable copy must contain that release. Verify the installed files after restart before checking the recovered data. Keep the separate campaign result and its own fixture and cleanup records. See [candidate reuse across runs](BUILD.md#candidate-reuse-across-runs).
