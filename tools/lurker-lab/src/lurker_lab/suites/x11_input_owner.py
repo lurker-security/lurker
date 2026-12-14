@@ -34,7 +34,7 @@ class X11InputOwner:
         self.observations = []
         self.states = []
 
-    def _guard(self):
+    def _guard(self, action='identity', control=None):
         if self._failed or time.monotonic() >= self._deadline:
             raise DesktopInputUnavailable('desktop-input-owner-unavailable')
         try:
@@ -47,7 +47,8 @@ class X11InputOwner:
                     raise DesktopInputUnavailable('desktop-input-installed-bytes-changed')
             if sha256_file(self._environment['XAUTHORITY']) != self._authority:
                 raise DesktopInputUnavailable('desktop-input-display-authority-changed')
-            code, data = self._query('input-window', [self._observer['path'], 'identity', str(self.application.pid)], timeout=5)
+            argv = [self._observer['path'], action, str(self.application.pid)]
+            code, data = self._query('input-window', argv, timeout=5, control=control)
             if len(data) > 4096:
                 raise DesktopInputUnavailable('desktop-input-window-invalid')
             window = json.loads(data)
@@ -98,6 +99,26 @@ class X11InputOwner:
             if not child.pump(wait):
                 terminal = False
         return terminal
+
+    def checkpoint(self, *, expected_selection=None):
+        """Require the original responsive form and optionally a private field round trip."""
+        if self._failed or not self.pump():
+            raise DesktopInputUnavailable('desktop-input-prior-command-unresolved')
+        try:
+            window = self._guard('ping')
+            if (window['width'], window['height']) != (1340, 860):
+                raise DesktopInputUnavailable('desktop-input-layout-unavailable')
+            if expected_selection is not None:
+                if type(expected_selection) is not bytes or not 1 <= len(expected_selection) <= 4096:
+                    raise ValueError('bounded field comparison required')
+                self._guard('selection-matches', expected_selection)
+        except BaseException:
+            self._failed = True
+            raise
+        state = {'window': window, 'input_count': len(self.observations),
+                 'selection_verified': expected_selection is not None}
+        self.states.append(deepcopy(state))
+        return state
 
     def linux_create_state(self):
         return self._create_state('linux-create-light-1340x860-100')

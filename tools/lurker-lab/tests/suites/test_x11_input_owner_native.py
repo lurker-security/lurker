@@ -38,9 +38,9 @@ class NativeX11InputOwnerTests(unittest.TestCase):
             self.tracked.append(record)
             atomic_json(self.directory / 'input-processes.json', {'processes': self.tracked})
 
-        def query(role, argv, *, timeout):
+        def query(role, argv, *, timeout, control=None):
             self.assertIn(role, {'input-window', 'create-control-state', 'manage-control-state'})
-            result = subprocess.run(argv, env=self.environment, capture_output=True, timeout=timeout)
+            result = subprocess.run(argv, env=self.environment, input=control, capture_output=True, timeout=timeout)
             return result.returncode, result.stdout
 
         selected = {name: self.record(controls.controls.tool(name)) for name in ('xdotool', 'Xvfb', 'xauth')}
@@ -108,6 +108,35 @@ class NativeX11InputOwnerTests(unittest.TestCase):
             owner.dispatch({'action': 'click', 'x': 20, 'y': 30})
         self.assertEqual(self.tracked, [])
         self.assertEqual(self.close(app)['clicks'], 0)
+
+    def test_checkpoint_requires_the_same_responsive_form_and_exact_focused_selection(self):
+        app = controls.controls.NativeX11ProbeTests.launch(self, 'form')
+        code, window = controls.controls.NativeX11ProbeTests.observe(self, app, 'identity')
+        self.assertEqual(code, 0)
+        owner = self.owner(app, window, binary=self.fixture)
+        self.assertEqual(owner.checkpoint(), {'window': window, 'selection_verified': False, 'input_count': 0})
+        owner.dispatch({'action': 'focus'})
+        self.assertEqual(owner.checkpoint(expected_selection=b'private-field'),
+                         {'window': window, 'selection_verified': True, 'input_count': 1})
+        with self.assertRaises(DesktopInputUnavailable):
+            owner.checkpoint(expected_selection=b'private-fiel')
+        with self.assertRaisesRegex(DesktopInputUnavailable, 'prior-command-unresolved'):
+            owner.dispatch({'action': 'click', 'x': 20, 'y': 30})
+        self.assertEqual(len(self.tracked), 1)
+        self.assertNotIn('private-field', repr(owner.states))
+        self.assertEqual(controls.controls.NativeX11ProbeTests.observe(self, app, 'close')[0], 0)
+        self.assertEqual(app.wait(timeout=5), 0)
+
+    def test_checkpoint_rejects_other_geometry_before_input(self):
+        app = controls.controls.NativeX11ProbeTests.launch(self, 'normal')
+        code, window = controls.controls.NativeX11ProbeTests.observe(self, app, 'identity')
+        self.assertEqual(code, 0)
+        owner = self.owner(app, window, binary=self.fixture)
+        with self.assertRaisesRegex(DesktopInputUnavailable, 'layout-unavailable'):
+            owner.checkpoint()
+        self.assertEqual((owner.states, self.tracked), ([], []))
+        self.assertEqual(controls.controls.NativeX11ProbeTests.observe(self, app, 'close')[0], 0)
+        self.assertEqual(app.wait(timeout=5), 0)
 
     def test_fixed_create_projection_retains_the_original_window_binding_and_saves_no_pixels(self):
         app = controls.controls.NativeX11ProbeTests.launch(self, 'create-matches')

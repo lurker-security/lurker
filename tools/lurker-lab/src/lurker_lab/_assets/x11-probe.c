@@ -190,16 +190,56 @@ static int protocol(Display *display, Window window, int ping) {
     return 0;
 }
 
+/* S07 runs on an isolated, authenticated Xvfb. Compare a field selection
+   against private stdin. Never print or persist either string. */
+static int selection_matches(Display *display, Window window) {
+    unsigned char expected[4097];
+    size_t length = fread(expected, 1, sizeof(expected), stdin);
+    if (length == 0 || length == sizeof(expected) || !feof(stdin) || ferror(stdin)) return 0;
+    Window focus;
+    int revert;
+    XGetInputFocus(display, &focus, &revert);
+    if (focus != window) return 0;
+    Atom clipboard = XInternAtom(display, "CLIPBOARD", False);
+    Atom utf8 = XInternAtom(display, "UTF8_STRING", False);
+    Atom property = XInternAtom(display, "LURKER_TEST_SELECTION", False);
+    Window receiver = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0, 1, 1, 0, 0, 0);
+    XConvertSelection(display, clipboard, utf8, property, receiver, CurrentTime);
+    XFlush(display);
+    struct pollfd fd = {ConnectionNumber(display), POLLIN, 0};
+    for (int i = 0; i < 40; i++) {
+        if (!XPending(display) && poll(&fd, 1, 50) <= 0) continue;
+        if (!XPending(display)) continue;
+        XEvent reply;
+        XNextEvent(display, &reply);
+        if (reply.type != SelectionNotify || reply.xselection.requestor != receiver) continue;
+        if (reply.xselection.selection != clipboard || reply.xselection.target != utf8
+                || reply.xselection.property != property) return 0;
+        Atom type;
+        int format;
+        unsigned long count, remaining;
+        unsigned char *data = NULL;
+        int status = XGetWindowProperty(display, receiver, property, 0, 1024, True, utf8,
+                                        &type, &format, &count, &remaining, &data);
+        int valid = status == Success && type == utf8 && format == 8 && remaining == 0
+            && count == length && data && !memcmp(data, expected, length);
+        if (data) XFree(data);
+        return valid;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc != 2 && argc != 3) return 64;
     int ready = !strcmp(argv[1], "ready"), close_window = !strcmp(argv[1], "close");
     int identity = !strcmp(argv[1], "identity"), ping = !strcmp(argv[1], "ping");
+    int selection = !strcmp(argv[1], "selection-matches");
     int create_state = !strcmp(argv[1], "linux-create-state");
     int netbsd_manage = !strcmp(argv[1], "netbsd-manage-state");
     int openbsd_manage = !strcmp(argv[1], "openbsd-manage-state");
     int manage_state = !strcmp(argv[1], "linux-manage-state") || netbsd_manage || openbsd_manage;
     ManageLayout layout = netbsd_manage ? MANAGE_NETBSD : openbsd_manage ? MANAGE_OPENBSD : MANAGE_DEFAULT;
-    if ((!ready && !close_window && !identity && !ping && !create_state && !manage_state)
+    if ((!ready && !close_window && !identity && !ping && !selection && !create_state && !manage_state)
             || argc != (ready ? 2 : 3)) return 64;
     unsigned long pid = 0;
     if (!ready) {
@@ -223,6 +263,7 @@ int main(int argc, char **argv) {
     ManageState manage = {0, 0, 0, "unrecognized", "unavailable"};
     int completed = create_state ? linux_create_state(display, window, &attributes, &state)
         : manage_state ? manage_view_state(display, window, &attributes, &manage, layout)
+        : selection ? selection_matches(display, window)
         : identity ? 1 : protocol(display, window, ping);
     printf("{\"found\":true,\"pid\":%lu,\"window\":\"0x%lx\",\"visible\":true,"
            "\"width\":%d,\"height\":%d,\"completed\":%s", pid, window, attributes.width,

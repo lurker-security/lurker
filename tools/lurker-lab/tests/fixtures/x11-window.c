@@ -9,7 +9,7 @@
 int main(int argc, char **argv) {
     char default_marker[4096];
     if (argc != 1 && argc != 3) return 64;
-    const char *mode = argc == 3 ? argv[1] : "normal";
+    const char *mode = argc == 3 ? argv[1] : "ordinary";
     const char *marker_path;
     if (argc == 1) {
         const char *home = getenv("HOME");
@@ -18,7 +18,8 @@ int main(int argc, char **argv) {
     } else marker_path = argv[2];
     Display *display = XOpenDisplay(NULL);
     if (!display) return 2;
-    int create = !strncmp(mode, "create-", 7);
+    int form = !strcmp(mode, "form");
+    int create = form || !strncmp(mode, "create-", 7);
     int manage = !strncmp(mode, "manage-", 7);
     Window window = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0,
                                        create || manage ? 1340 : 640, create || manage ? 860 : 480, 0, 0, create || manage ? 0xffffff : 0x123456);
@@ -32,10 +33,29 @@ int main(int argc, char **argv) {
     XSetWMProtocols(display, window, protocols, !strcmp(mode, "no-close") ? 1 : 2);
     XSelectInput(display, window, ExposureMask | StructureNotifyMask);
     XMapWindow(display, window);
+    Atom clipboard = XInternAtom(display, "CLIPBOARD", False);
+    Atom utf8 = XInternAtom(display, "UTF8_STRING", False);
+    if (form) XSetSelectionOwner(display, clipboard, window, CurrentTime);
     XFlush(display);
     for (;;) {
         XEvent event;
         XNextEvent(display, &event);
+        if (form && event.type == SelectionRequest) {
+            XSelectionRequestEvent *request = &event.xselectionrequest;
+            XEvent reply = {0};
+            reply.xselection.type = SelectionNotify;
+            reply.xselection.requestor = request->requestor;
+            reply.xselection.selection = request->selection;
+            reply.xselection.target = request->target;
+            reply.xselection.time = request->time;
+            if (request->target == utf8 && request->selection == clipboard) {
+                reply.xselection.property = request->property;
+                XChangeProperty(display, request->requestor, request->property, utf8, 8,
+                                PropModeReplace, (unsigned char *)"private-field", 13);
+            }
+            XSendEvent(display, request->requestor, False, NoEventMask, &reply);
+            XFlush(display);
+        }
         if (event.type == Expose) {
             GC context = XCreateGC(display, window, 0, NULL);
             XSetForeground(display, context, 0x002244);

@@ -65,6 +65,10 @@ Stop further dispatch after a command fails or remains unresolved.
 
 For a scripted input workflow, discard application stdout and stderr from launch.
 Use window properties and protocol replies. Do not capture images.
+Call `checkpoint()` before scripted coordinates. Require the same 1340 × 860 window to answer a new ping.
+On the private S07 display only, copy the selected test field. Compare the UTF-8 selection with private stdin.
+Require the original window to have focus. The observer returns only window facts and a completion flag.
+Never copy a credential that can open a volume. Do not use a shared clipboard.
 Keep typed-command output in private pipes. Publish fixed command facts and terminal facts only.
 
 If input remains pending, write the first `result.json` with the failed observation and retained resources.
