@@ -1,9 +1,12 @@
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.build import macos_dmg
 from lurker_lab.build.macos_release import build_macos
 from lurker_lab.build.pipeline import recipes
 from lurker_lab.build.stage import BuildStopped, Stage
@@ -11,6 +14,18 @@ from lurker_lab.common.records import atomic_json, sha256_file
 
 
 class MacBuildFailureTests(unittest.TestCase):
+    def test_dmg_audit_errors_reach_the_collected_command_log(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            request = root / 'request.json'
+            atomic_json(request, {})
+            result = dict(valid=False, retained=True, error='input mismatch', cleanup_error='detach failed')
+            with patch.object(macos_dmg, 'inspect_dmg', return_value=result), redirect_stderr(StringIO()) as log:
+                status = macos_dmg.main(['--request', str(request), '--sha256', sha256_file(request),
+                                        '--journal', str(root), '--output', str(root / 'result.json')])
+            self.assertEqual(status, 1)
+            self.assertEqual(log.getvalue().splitlines(), ['input mismatch', 'detach failed'])
+
     def test_only_a_confirmed_failure_before_packaging_releases_the_workspace(self):
         for failed, expected in [('veracrypt', 'FAIL'), ('dmg', 'ERROR'), (None, 'ERROR')]:
             with self.subTest(failed=failed), tempfile.TemporaryDirectory() as directory:

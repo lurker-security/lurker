@@ -194,6 +194,9 @@ def main(argv=None):
     except ERRORS as error:
         result = {'schema': 1, 'valid': False, 'retained': False, 'error': str(error)}
     atomic_json(args.output, result)
+    for key in ('error', 'cleanup_error'):
+        if key in result:
+            print(result[key], file=sys.stderr)
     return 0 if result['valid'] and not result['retained'] else 1
 
 

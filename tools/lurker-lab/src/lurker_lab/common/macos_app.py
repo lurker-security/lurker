@@ -198,7 +198,7 @@ def inspect_app(root, architecture, version, expected):
         elif set(original) == {"native", "mode"}:
             binary = native.get(name)
             if binary is None or original["mode"] != actual.get("mode"):
-                raise ValueError("app native input is missing or has changed permissions")
+                raise ValueError(f"app native input is missing or has changed permissions: {name}")
             if any(binary[key] != original["native"][key] for key in ("architecture", "filetype", "cpu_subtype", "flags", "sections", "deployment")):
                 raise ValueError("app executable code or data differs from its build input")
         else:
