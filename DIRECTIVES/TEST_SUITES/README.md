@@ -48,8 +48,8 @@ Select `lurker-test pilot --suite frontend` for the original eight cases plus S0
 This selection has thirteen cases per host.
 S05 checks window identity, the software renderer, and normal close. Full S05 also checks the two readable startup lines.
 The Mac case requires an active graphical login and Accessibility approval.
-Select `--suite macos-startup --case S05` for the full Mac case. It requires a reviewed text reference and native graphical approvals. See [the desktop window contract](DESKTOP_WINDOW.md).
-Linux and BSD S07 check unequal password confirmation, disabled submission, normal cancellation, and absence of another helper execution.
+Select `--suite macos-startup --case S05` for the same Mac window and focus checks. See [the desktop window contract](DESKTOP_WINDOW.md).
+S07 checks unequal password confirmation, refused submission, normal cancellation and absence of another helper execution.
 See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
 Linux and BSD S06 check create, three desktop unlock/use/lock cycles, mounted payloads, helper executions, and native release.
 See the [X11 desktop storage contract](DESKTOP_STORAGE.md) and the [macOS desktop procedure](platforms/MACOS.md#desktop-lifecycle-and-cli-handoff).

@@ -2,7 +2,7 @@
 
 Run the installed desktop as the assigned login user. Use the package inventory from B05.
 Do not use a development binary or import a product test module.
-Linux and BSD use the fixed X11 window and startup text checks. Mac S05 uses WindowServer and Accessibility.
+Linux and BSD use a private X11 display. Mac S05 uses WindowServer and Accessibility.
 
 ## Renderer declaration
 

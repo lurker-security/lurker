@@ -162,7 +162,7 @@ lurker-test pilot --config site.toml --packages ./packages \
   --host macos --suite macos-startup --case S05
 ```
 
-The Mac startup case uses the saved DMG and runs zero Lurker builds. The native Swift probe captures one owned window. See the [startup text procedure](DESKTOP_WINDOW.md#native-macos-startup-text-acceptance) for the approvals, reference, and cleanup checks.
+The Mac startup case uses the saved DMG and runs zero Lurker builds. See the [native window procedure](DESKTOP_WINDOW.md#macos-window-lifecycle) for the login, approval, focus and cleanup checks.
 S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
 Linux and BSD S07 check the shipping create form, disabled submission, normal cancellation, and native helper execution absence.
 On macOS, use [native desktop input](DESKTOP_INPUT.md) to verify the same S07 refusal. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
