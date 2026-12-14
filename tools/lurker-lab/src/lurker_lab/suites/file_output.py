@@ -9,6 +9,7 @@ import stat
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
 from .cms_selection import select_provider, verified_selection
+from .file_catalog import require_file_recipe
 from .file_objects import descriptor_snapshot, object_snapshot, publication_observation
 from .file_output_recipe import REFUSALS
 from .gpg_isolation import GnuPGIsolation
@@ -79,13 +80,10 @@ def refusal_fixture(payload, label, kind, data):
 
 def file_output(case, inputs, identity, state, fixture):
     parameters = case.recipe['parameters']
-    backend, happy_only = parameters['backend'], parameters.get('happy_only') is True
-    if backend not in {'age', 'gnupg', 'openssl'} or case.recipe['key'].split('/')[2] != backend:
-        raise ValueError('output case backend differs from its frozen variant')
-    if identity.system == 'Darwin' and not happy_only:
-        raise ValueError('the physical Mac requires a frozen happy-only output recipe')
-    if parameters['refusals'] != ([] if happy_only else list(REFUSALS)):
-        raise ValueError('output refusal selection differs from the declared host policy')
+    backend = parameters['backend']
+    require_file_recipe(case.recipe, identity, 'E09', backend=backend)
+    if parameters['refusals'] != list(REFUSALS):
+        raise ValueError('output refusal selection differs from the required cases')
     selected = select_provider(inputs) if backend == 'openssl' else None
     if os.geteuid() == 0 or not inputs.tools.get('python') or (backend == 'gnupg' and not inputs.tools.get('gpg')):
         case.block('setup', {'capability': 'login-user-' + backend, 'available': False})
