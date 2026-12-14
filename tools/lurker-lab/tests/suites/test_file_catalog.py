@@ -11,6 +11,36 @@ from lurker_lab.suites.file_catalog import CMS_CERTIFICATE_LABELS, CMS_KEY_LENGT
 
 
 class FileCatalogTests(unittest.TestCase):
+    def test_mac_package_plans_use_the_complete_frontend_and_file_checks(self):
+        from lurker_lab.suites.execution_order import execution_order
+        from lurker_lab.suites.permissions import required_permissions
+        from lurker_lab.suites.qa_catalog import assigned_catalog
+        from lurker_lab.suites.worker import required_capabilities
+
+        identifiers = ["S01", "S02", "S08", *(f"E0{number}" for number in range(1, 10))]
+        for suites in (["all"], ["frontend", "file"]):
+            catalog, rows = assigned_catalog({"macos": {}, "freebsd": {}}, {"cases": identifiers, "suites": suites})
+            recipes = {row["key"]: catalog["recipes"][row["recipe_sha256"]] for row in rows}
+            ordered = execution_order([row for row in rows if row["host"] == "macos"], catalog["recipes"])
+            self.assertCountEqual([row["id"] for row in ordered], ["B05", *identifiers, "E09", "E09", "B06"])
+            self.assertEqual([row["id"] for row in ordered[-4:]], ["E09", "E09", "E09", "B06"])
+            for row in ordered:
+                if row["id"] not in identifiers:
+                    continue
+                with self.subTest(suites=suites, key=row["key"]):
+                    mac = recipes[row["key"]]
+                    other = recipes[row["key"].replace("macos/", "freebsd/", 1)]
+                    self.assertEqual(mac["assertions"], other["assertions"])
+                    self.assertEqual(mac["operation"], other["operation"])
+                    self.assertEqual(required_capabilities(mac), required_capabilities(other))
+                    self.assertEqual(list(required_permissions(mac)), [])
+                    self.assertNotIn("happy_only", mac["parameters"])
+                    if row["id"] == "S02":
+                        self.assertEqual(mac["parameters"]["system"], "Darwin")
+                        self.assertEqual(mac["parameters"]["invalid_request_policy"], "required")
+                    else:
+                        self.assertEqual(mac["parameters"], other["parameters"])
+
     def test_mixed_cms_requires_eight_restorations_and_wrong_passphrase_refusal(self):
         for host in HOST_IDS:
             recipe = cms_mixed_recipe(host)
