@@ -135,6 +135,9 @@ class DesktopStorageControls(unittest.TestCase):
         display_result = {'status': 'passed', 'cleanup': 'clean', 'retained': [],
                           'observations': {'normal_close_sent': True, 'desktop_exit': 0}}
         def display(request, *, workflow):
+            if fault == 'display-missing':
+                return {'status': 'blocked', 'cleanup': 'clean', 'retained': [], 'processes': [{'role': 'server'}],
+                        'reason': 'private-x11-startup', 'observations': {}}
             if fault == 'display-ready':
                 return {'status': 'failed', 'cleanup': 'clean', 'retained': [], 'processes': [{'role': 'server'}],
                         'observations': {'display_clean': True}}
@@ -217,6 +220,14 @@ class DesktopStorageControls(unittest.TestCase):
         self.cli.cleanup_close.assert_not_called()
         flow.close.assert_called_once_with('append')
         self.assertTrue(case.retained)
+
+    def test_unavailable_display_blocks_only_after_retiring_untouched_or_closed_fixture(self):
+        for handoff in (False, True):
+            result, case, fixture, flow, client = self.execute('display-missing', handoff=handoff)
+            self.assertEqual((result['status'], result['reason'], result['cleanup']), ('BLOCKED', 'display', 'clean'))
+            client.start.assert_not_called()
+            flow.open.assert_not_called()
+            self.assertEqual(fixture.call.call_args_list[-1].args, ('retire',))
 
     def test_failed_display_startup_retires_the_already_closed_cli_fixture(self):
         result, case, fixture, flow, client = self.execute('display-ready', handoff=True)

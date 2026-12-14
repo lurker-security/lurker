@@ -76,6 +76,8 @@ Keep the process owner alive. Drain every original input process and its pipes.
 After the original input finishes, attempt ordinary application close and display cleanup.
 Write the later cleanup facts to `eventual.json`. Do not replace the first result or change its failed verdict.
 An installed S06 or S07 case must still verify its complete frontend and storage acceptance conditions.
+If the display fails before application launch, retire any prepared or closed fixture and verify the native inventory.
+Record a display block only after clean release. Fail an application error or uncertain cleanup.
 
 ## Acceptance boundary
 

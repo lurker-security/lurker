@@ -91,6 +91,7 @@ class MismatchReceiptControls(unittest.TestCase):
             current.check('installed-desktop-admitted', True)
             return descriptor
         def inventory(current, inputs, identity, environment, label, **kwargs):
+            self.assertIn(current.status, {'PASS', 'FAIL'})
             observed = after if label == 'storage-after' and after is not None else self.inventory
             current.add_evidence(label, observed)
             return None, observed
@@ -120,6 +121,15 @@ class MismatchReceiptControls(unittest.TestCase):
         argv = dispatched.call_args.args[1]
         self.assertEqual(argv[:4], [sys.executable, '-I', '-B', '-c'])
         self.assertEqual(argv[-3], str(self.inputs.tools_archive))
+
+    def test_missing_display_blocks_only_after_proving_inventory_preserved(self):
+        value = deepcopy(GOOD)
+        value.update(status='blocked', desktop={'status': 'blocked', 'processes': [], 'inputs': []},
+                     helper_execution=None, mismatch=None, private_home_unchanged=False, target_directory_unchanged=False)
+        result, _, _ = self.execute(value)
+        self.assertEqual((result['status'], result['reason'], result['cleanup']), ('BLOCKED', 'display', 'clean'))
+        result, _, _ = self.execute(value, after=self.inventory | {'devices': ['changed']})
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
 
     def test_missing_selection_after_click_cannot_pass(self):
         value = deepcopy(GOOD)

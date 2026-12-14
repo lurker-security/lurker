@@ -99,7 +99,7 @@ def desktop_mismatch(case, inputs, identity, state, owner):
     atomic_json(request_path, request)
     code = 'import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.desktop_mismatch_driver import main;raise SystemExit(main())'
     value = None
-    ready = False
+    ready = display_missing = False
     case.cleanup = 'unknown'
     try:
         operation = case.operation('desktop-mismatch-run', [inputs.tools['python'], '-I', '-B', '-c', code,
@@ -109,9 +109,12 @@ def desktop_mismatch(case, inputs, identity, state, owner):
         value = mismatch_result(root / 'result.json', identity.system)
         case.add_evidence('desktop-mismatch', value if value is not None else {'valid': False})
         case.check('display-result-valid', value is not None)
-        if value['status'] == 'blocked':
-            case.block('display', {'capability': 'native-desktop-session', 'reason': value['reason']})
         display = value['desktop']
+        if (value['status'] == 'blocked' and display.get('status') == 'blocked'
+                and value['cleanup'] == 'clean' and not value['retained'] and value['helper_execution'] is None
+                and not display.get('inputs') and all(row.get('role') != 'desktop' for row in display['processes'])):
+            display_missing = True
+            return
         prefix = ['scroll'] if identity.system == 'FreeBSD' else []
         field = ['click', 'key', 'text']
         read = ['click', 'key', 'key']
@@ -171,9 +174,13 @@ def desktop_mismatch(case, inputs, identity, state, owner):
         else:
             _, after = capture_storage(case, inputs, identity, environment, 'storage-after', cleanup=True)
             same = after.get('valid') is True and after == before and not case.retained
-            pristine = value['status'] == 'blocked' or (value['private_home_unchanged'] and value['target_directory_unchanged'])
+            pristine = display_missing or (value['private_home_unchanged'] and value['target_directory_unchanged'])
             case.cleanup = 'clean' if same and pristine else 'retained'
             if case.cleanup != 'clean':
                 case.retained.append({'kind': 'desktop-mismatch-state', 'operation': str(root), 'reason': 'protocol'})
             if ready and case.status == 'PASS':
                 case.check('storage-unchanged', same and pristine)
+        if display_missing:
+            if case.cleanup == 'clean':
+                case.block('display', {'capability': 'native-desktop-session', 'reason': value['reason']})
+            case.check('private-input-completed', False)

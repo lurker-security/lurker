@@ -92,7 +92,7 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
     fixture = fixture_type(case, inputs, identity, environment, owner)
     execution = flow = value = home_before = None
     workflow_done = ready = False
-    display_started = False
+    display_started = display_missing = False
     trace_finished = False
     request_root = case.work / 'storage-display'
     secret = secrets.token_urlsafe(32).encode('ascii')
@@ -249,6 +249,12 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         display_started = True
         value = run_desktop(request, workflow=workflow)
         case.add_evidence('desktop-input', value)
+        if (value['status'] == 'blocked' and execution is None and value['cleanup'] == 'clean' and not value['retained']
+                and all(row.get('role') != 'desktop' for row in value['processes'])):
+            # Cleanup operations need the still-active case. Record the block
+            # only after the empty or already closed handoff fixture retires.
+            display_missing = True
+            return
         if not workflow_done:
             case.check(case.recipe['assertions'][len(case.steps)]['id'], False)
         case.check('desktop-input-workflow-completed', value['status'] == 'passed')
@@ -333,6 +339,10 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
                 case.retained.append({'kind': 'desktop-storage-fixture', 'transaction': fixture.transaction, 'reason': 'protocol'})
         else:
             cleanup = cleanup_desktop_storage(case, inputs, identity, environment, fixture, before, closed)
+        if display_missing:
+            if cleanup['clean'] and cleanup['inventory_restored']:
+                case.block('display', {'capability': 'native-desktop-session', 'reason': value['reason']})
+            case.check(case.recipe['assertions'][len(case.steps)]['id'], False)
     if ready:
         case.check('native-inventory-restored', cleanup['inventory_restored'])
         case.check('cleanup-complete', cleanup['clean'])
