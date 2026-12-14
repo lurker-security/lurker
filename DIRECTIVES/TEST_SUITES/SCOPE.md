@@ -112,17 +112,47 @@ Do not install or repair prerequisites, change OS settings, grant permissions,
 upgrade the OS, create VMs, resize disks or manage hardware. Leave remediation
 to the administrator. Do not run Environment Setup as part of a test.
 
+### Disruptive tests
+
+Set `allow_disruptive_tests` in each host table in `site.toml`. The same
+rule applies to all eleven hosts. Omission means `false`.
+
+```toml
+[hosts.debian]
+ssh = "qa-debian"
+allow_disruptive_tests = true
+reboot_guest = true
+
+[hosts.macos]
+ssh = "qa-mac"
+allow_disruptive_tests = false
+```
+
+- **False** excludes disruptive cases from the host plan and totals. Record
+  the restriction in the report. Reject an explicit request for an excluded
+  case or campaign before SSH. Keep ordinary refusal and worker recovery tests.
+- **True** permits supported disruptive cases on that host. Keep the device
+  checks and case prerequisites. For a normal reboot or external power cut,
+  also assign a disposable guest with `reboot_guest = true`.
+
+This rule covers reboots, shutdowns, power cuts, full-storage and I/O fault
+campaigns, physical media changes and deliberate CPU or memory exhaustion.
+Mark new disruptive recipes with `parameters.disruptive = true`.
+Run [fault campaigns](CAMPAIGNS.md) separately. Use test storage for faults
+and an isolated guest copy for abrupt power loss. Never target the hypervisor
+or its physical storage.
+
+Save permissions with the round. Withdrawing permission prevents a pending
+disruptive launch or reboot. It does not stop a worker already in progress.
+Keep completed evidence available for collection.
+
 ### Protect the physical Mac
 
-Run the applicable positive, negative and recovery tests on the physical Mac.
-Use bounded, disposable test files and disk images. Check free space first.
-Verify the test image, mount and process before each disruptive action.
-If ownership is uncertain, stop the affected work and retain the evidence.
-
-- Never reboot, shut down or cut power to the Mac.
-- Never fill a host filesystem or inject I/O errors into a physical disk.
-- Never format or repartition physical media. Use only verified virtual disks for device tests.
-- Never deliberately exhaust host memory or overload the CPU.
+Keep `allow_disruptive_tests = false` on the upstream physical Mac. Run
+applicable positive, negative and recovery tests. Use bounded, disposable
+files and disk images. Check free space first. Verify the test image, mount
+and process before each disruptive action. If ownership is uncertain, stop
+the affected work and retain the evidence.
 
 ### P11 — Load installed kernel modules when required
 
@@ -150,7 +180,7 @@ product failure. Leave prerequisite installation to Setup or the administrator.
 - Run ordinary use, feature and functional regression cases first. Then run
   rejection, crash and recovery cases. Keep full storage, injected I/O errors
   and abrupt power loss in [separate campaigns](CAMPAIGNS.md). Use only
-  explicitly assigned resources. Never reboot the physical Mac.
+  explicitly assigned resources. Apply the [host permission](#disruptive-tests).
 - From launch through final exit, scripts alone select cases, execute them,
   evaluate assertions, collect logs and generate the consolidated report.
   No AI agent or manual interpretation may supply a result. Keep OCR and
