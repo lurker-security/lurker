@@ -276,14 +276,18 @@ def openbsd_crypto_disk_case(case, inputs, identity, state, archive, owner, assi
             != (identity.host_id, identity.uid, identity.boot, identity.machine)):
         raise ValueError('OpenBSD physical CRYPTO requires its original installed case and login')
     case.guard()
-    disks = [disk for disk in assignments if openbsd_whole_assignment(disk)]
-    if len(disks) not in ({2} if backend == 'raid1c' else {1, 2}):
+    # Select by site order before validation. Dropping a bad first entry
+    # would redirect destructive CRYPTO creation to another disk.
+    disks = [disk for disk in assignments if disk['kind'] == 'guest-disk' and 'partition_uuid' not in disk]
+    selected = disks if backend == 'raid1c' else disks[:1]
+    if (len(disks) not in ({2} if backend == 'raid1c' else {1, 2})
+            or not all(openbsd_whole_assignment(disk) for disk in selected)):
         capability = 'two-assigned-openbsd-scsi-whole-disks' if backend == 'raid1c' else 'assigned-openbsd-scsi-whole-disk'
         case.block('device', {'capability': capability, 'assignments': len(disks)})
     if filesystem in OPENBSD_EXCHANGE_TOOLS:
         require_openbsd_exchange_tools(case, filesystem)
     try:
-        worker = OpenBSDSoftraidDiskCase(case, inputs, identity, state, owner, disks if backend == 'raid1c' else disks[:1], backend)
+        worker = OpenBSDSoftraidDiskCase(case, inputs, identity, state, owner, selected, backend)
     except (OSError, ValueError):
         case.block('setup', {'capability': 'native-openbsd-administrator-tools'})
     worker.run(archive)

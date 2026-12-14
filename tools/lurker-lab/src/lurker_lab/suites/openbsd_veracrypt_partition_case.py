@@ -62,8 +62,8 @@ def openbsd_veracrypt_partition_case(case, inputs, identity, state, archive, own
     if case.plan['schema'] == 3:
         recipe = with_file_prerequisite(recipe)
     admit_bsd_veracrypt_case(case, identity, owner, recipe)
-    devices = [assignment for assignment in assignments if openbsd_partition_assignment(assignment)]
-    if len(devices) != 1:
+    devices = [disk for disk in assignments if disk['kind'] == 'guest-disk' and 'partition_uuid' in disk]
+    if len(devices) != 1 or not openbsd_partition_assignment(devices[0]):
         case.block('device', {'capability': 'one-assigned-openbsd-scsi-gpt-partition', 'assignments': len(devices)})
     try:
         admin = administrator_python()
