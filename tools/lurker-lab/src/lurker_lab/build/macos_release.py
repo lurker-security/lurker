@@ -2,13 +2,13 @@
 
 from pathlib import Path
 import stat
-import time
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.artifact_file import publish_artifact
 from lurker_lab.common.validation import digest
 from lurker_lab.build.source_check import source_clean
+from .stage import BuildStopped
 
 
 BUILD_JOBS = ('source-commit', 'source-tree', 'source-clean', 'veracrypt', 'folders', 'cryptomator', 'products', 'launcher', 'dmg')
@@ -56,11 +56,13 @@ def retain_uncertain(case, journal):
     case.retained.append({'kind': 'macos-artifact-ownership', 'operation': str(journal), 'reason': 'protocol'})
 
 
-def checked_worker(case, identifier, argv, inputs, observe, limit):
-    remaining = int(case.recipe['timeout_seconds'] - (time.monotonic() - case.beginning))
-    if remaining <= 0:
-        case.check(identifier, None, failure_reason='timeout')
-    result = case.operation(identifier, argv, inputs.source, inputs.environment, timeout_seconds=min(limit, remaining))
+def checked_worker(case, identifier, argv, inputs, observe, journal):
+    try:
+        result = case.operation(identifier, argv, inputs.source, inputs.environment)
+    except BuildStopped:
+        if journal.exists():
+            retain_uncertain(case, journal)
+        raise
     observed = observe(result)
     case.check(identifier, observed, argv=argv, exit_value=result['exit'], duration_ms=result['duration_ms'],
                log=result['published_log'], failure_reason='timeout' if result['status'] == 'timeout' else 'assertion')
@@ -110,7 +112,7 @@ def build_macos(case, inputs, identity, cache_root, state, assets, build_runtime
         return 0 if valid else result['exit'] if result['exit'] not in (0, None) else None
 
     checked_worker(case, 'native-build-exit', worker_argv(inputs, 'macos_pipeline', request, pipeline, output),
-                   inputs, observed_build, 86400)
+                   inputs, observed_build, pipeline)
     case.artifact_sha256 = built['sha256']
     candidate = Path(built['candidate'])
     audit_root = case.work / 'distribution-audit'
@@ -137,7 +139,7 @@ def build_macos(case, inputs, identity, cache_root, state, assets, build_runtime
         return valid
 
     checked_worker(case, 'staged-manifest-valid', worker_argv(inputs, 'macos_dmg', request, audit_root, output),
-                   inputs, observed_audit, 7200)
+                   inputs, observed_audit, audit_root)
     case.check('staged-products', audited.get('products', []))
     case.check('backend-set', audited.get('backends', []))
     app_audit = read_json(audit_root / 'app-audit.json')

@@ -15,7 +15,7 @@ from .pkg_build import build_pkg
 from .release import build_unix
 from .rpm_build import build_rpm
 from .source_check import source_clean
-from .stage import Stage
+from .stage import RELEASE_SECONDS, Stage
 
 
 PACKAGERS = {"debian": build_deb, "ubuntu": build_deb, "archlinux": build_arch,
@@ -29,10 +29,10 @@ def recipes(host, version):
     def check(name, expected=True, comparison="exact"):
         return {"id": name, "comparison": comparison, "expected": expected}
 
-    release = {"timeout_seconds": 86400, "parameters": {"version": version, "backends": backends, "products": PRODUCTS},
+    release = {"timeout_seconds": RELEASE_SECONDS, "parameters": {"version": version, "backends": backends, "products": PRODUCTS},
                "assertions": [check("source-clean"), check("native-build-exit", 0), check("staged-manifest-valid"),
                               check("staged-products", PRODUCTS, "set"), check("backend-set", backends, "set")]}
-    package = {"timeout_seconds": 86400, "parameters": {"version": version},
+    package = {"timeout_seconds": RELEASE_SECONDS, "parameters": {"version": version},
                "assertions": [check("source-clean"), check("native-package-exit", 0), check("native-package-valid")]}
     return {"B04": release} if host == "macos" else {"B04": release, "B05": package}
 

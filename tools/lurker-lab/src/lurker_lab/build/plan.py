@@ -18,6 +18,7 @@ from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256
 from lurker_lab.common.source import bundle_source, package_tools, private_directory
 from lurker_lab.common.version import tools_identity
 from .validation import CONTROLS
+from .stage import RELEASE_SECONDS
 from .deb_build import ASSETS as LINUX_ASSETS
 
 
@@ -57,7 +58,7 @@ def prepare(site, repo, revision, output, *, version=None):
         identifier = now.strftime("build-%Y%m%dT%H%M%SZ-") + secrets.token_hex(16)
         hosts = {name: asdict(site.hosts[name]) | {"devices": [], "reboot_guest": False}
                  for name in sorted(HOST_IDS)}
-        limit = timedelta(minutes=45) if output is not None else timedelta(hours=4)
+        limit = timedelta(seconds=RELEASE_SECONDS) if output is not None else timedelta(hours=4)
         value = {"schema": 1, "operation": identifier, "created": utc_text(now),
                  "deadline": utc_text(now + limit), "product": product, "version": release,
                  "tools": tools | {"commit": version["commit"]}, "hosts": hosts, "assets": assets,

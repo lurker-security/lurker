@@ -69,7 +69,7 @@ def build_unix(case, inputs, identity, cache_root, state):
     output = case.work / "staged"
     argv = [inputs.tools["python"], str(inputs.source / "scripts/build-unix.py"),
             "--source-commit", inputs.product["commit"], "--output", str(output), "--cache-root", str(cache),
-            "--jobs", str(inputs.jobs), "--stage-timeout", str(case.recipe["timeout_seconds"]), "--minimum-free-mib", "2048"]
+            "--jobs", str(inputs.jobs), "--stage-timeout", str(case.seconds_left()), "--minimum-free-mib", "2048"]
     for backend in case.recipe["parameters"]["backends"]:
         argv.extend(["--select", backend])
     environment = inputs.environment | {"PYTHONDONTWRITEBYTECODE": "1"}

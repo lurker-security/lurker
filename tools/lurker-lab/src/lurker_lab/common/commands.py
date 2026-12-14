@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import platform
+import signal
 import subprocess
 import sys
 import time
@@ -56,8 +57,33 @@ def utc_text(value):
     return value.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, control_input=None):
-    """Launch argv without implicit elevation or timed-out child termination."""
+def stop_group(child):
+    """Bound cleanup of a new session while the unreaped child reserves its PID."""
+    if child.returncode is not None:
+        return False
+    try:
+        if os.getpgid(child.pid) != child.pid:
+            return False
+        os.killpg(child.pid, signal.SIGTERM)
+        # Let native wrappers cancel and reap their own stages before escalation.
+        time.sleep(2)
+        os.killpg(child.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    except OSError:
+        return False
+    try:
+        child.wait(timeout=3)
+        os.killpg(child.pid, 0)
+    except ProcessLookupError:
+        return True
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return False
+
+
+def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, control_input=None, *, stop_on_timeout=False):
+    """Retain timed-out children unless the release builder owns cancellation."""
     sequence(argv, text)
     if not argv or not Path(argv[0]).is_absolute():
         raise ValueError("native command requires an explicitly resolved executable")
@@ -99,7 +125,8 @@ def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, contr
             status = "completed"
         except subprocess.TimeoutExpired:
             exit_value, status = None, "timeout"
-            _retained[process.pid] = (process, identity)
+            if not stop_on_timeout or not stop_group(process):
+                _retained[process.pid] = (process, identity)
     # A timeout closes observation. The live child keeps its original output descriptor.
     with (root / "native.log").open("rb") as source:
         observed_bytes = os.fstat(source.fileno()).st_size
@@ -109,7 +136,7 @@ def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, contr
               "started": intent["started"], "ended": utc_text(utc_now()), "deadline": intent["deadline"],
               "duration_ms": max(0, int((time.monotonic() - beginning) * 1000)),
               "process": identity, "log": str(root / "observed.log"), "captured_native_bytes": len(captured),
-              "retained": status == "timeout"}
+              "retained": status == "timeout" and process.pid in _retained}
     atomic_json(root / "result.json", result)
     return result
 

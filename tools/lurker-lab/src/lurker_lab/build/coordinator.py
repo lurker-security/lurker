@@ -10,7 +10,7 @@ from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.ssh import SSH
 from .dispatch import dispatch
-from .stage import redact
+from .stage import RELEASE_SECONDS, redact
 
 
 def assignment(folder, plan, collecting):
@@ -28,7 +28,7 @@ def assignment(folder, plan, collecting):
         return plan | {"deadline": deadline, "collect_until": utc_text(utc_now() + timedelta(minutes=5))}
     if clock.exists():
         return plan | {"deadline": read_json(clock)}
-    limit = timedelta(minutes=45)
+    limit = timedelta(seconds=RELEASE_SECONDS)
     deadline = utc_text(utc_now() + limit)
     atomic_json(clock, deadline)
     return plan | {"deadline": deadline}

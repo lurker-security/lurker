@@ -5,10 +5,13 @@ import re
 import time
 
 from lurker_lab.common.assertions import compare
-from lurker_lab.common.commands import execute
+from lurker_lab.common.commands import execute, utc_now
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.common.validation import slug
+from lurker_lab.common.validation import slug, timestamp
+
+
+RELEASE_SECONDS = 45 * 60
 
 
 class BuildStopped(Exception):
@@ -64,21 +67,29 @@ class Stage:
         self.record["logs"].append({"path": name, "sha256": sha256_file(path), "bytes": path.stat().st_size})
         return name
 
+    def seconds_left(self):
+        stage = self.recipe["timeout_seconds"] - (time.monotonic() - self.beginning)
+        remaining = min(stage, (timestamp(self.deadline) - utc_now()).total_seconds())
+        if remaining < 1:
+            raise BuildStopped("ERROR", "Build stage deadline expired")
+        return int(remaining)
+
     def operation(self, label, argv, cwd, environment, timeout_seconds=None, control_input=None):
         self.guard()
         if self.retained:
             raise ValueError("cannot launch another command with an unresolved child")
-        remaining = int(self.recipe["timeout_seconds"] - (time.monotonic() - self.beginning))
-        if remaining < 1:
-            raise BuildStopped("ERROR", "Build stage deadline expired")
+        remaining = self.seconds_left()
+        release = self.prefix in {"b04", "b05"}
         result = execute(argv, cwd, environment, self.work / slug(label), min(timeout_seconds or remaining, remaining),
-                         self.deadline, control_input)
+                         self.deadline, control_input, stop_on_timeout=release)
         if result["retained"]:
             self.cleanup = "unknown"
             self.retained.append({"kind": "process", **result["process"], "operation": label})
         log = self.add_log(label, Path(result["log"]).read_bytes())
         self.record["commands"].append({"label": label, "argv": [redact(arg) for arg in argv],
                                         "exit": result["exit"], "duration_ms": result["duration_ms"], "log": log})
+        if release and result["status"] == "timeout":
+            raise BuildStopped("ERROR", f"{label} timed out")
         return result | {"published_log": log}
 
     def command(self, identifier, argv, cwd, environment, *, observe=None, collect=None, control_input=None):

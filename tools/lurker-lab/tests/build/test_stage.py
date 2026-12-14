@@ -1,5 +1,6 @@
 from datetime import timedelta
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,6 +17,30 @@ class StageControls(unittest.TestCase):
         self.root = Path(temporary.name)
         recipe = {"timeout_seconds": 60, "assertions": [{"id": "exit", "comparison": "exact", "expected": 0}]}
         self.stage = Stage(self.root, "B04", recipe, utc_text(utc_now() + timedelta(minutes=2)))
+
+    def test_release_deadline_stops_compiler_and_child_only(self):
+        compiler = """
+import signal, subprocess, sys, time
+child = subprocess.Popen([sys.executable, "-c", "import time;time.sleep(60)"])
+def finish(*args):
+    print(child.wait(timeout=1), flush=True)
+    sys.exit(1)
+signal.signal(signal.SIGTERM, finish)
+time.sleep(60)
+"""
+        other = subprocess.Popen([sys.executable, "-c", "import time;time.sleep(60)"])
+        try:
+            self.stage.deadline = utc_text(utc_now() + timedelta(seconds=2))
+            with self.assertRaisesRegex(BuildStopped, "timed out"):
+                self.stage.run(lambda stage: stage.operation("compiler", [sys.executable, "-c", compiler],
+                                                             self.root, {}))
+            self.assertEqual(self.stage.record["status"], "ERROR")
+            self.assertEqual(self.stage.retained, [])
+            self.assertEqual((self.stage.result_root / "logs/b04-compiler.txt").read_text().strip(), "-15")
+            self.assertIsNone(other.poll())
+        finally:
+            other.kill()
+            other.wait()
 
     def test_verified_exit_and_closed_input(self):
         def launch(stage):

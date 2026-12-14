@@ -212,13 +212,13 @@ def stop_child(process):
     except ProcessLookupError:
         return
     try:
-        process.wait(timeout=5)
+        process.wait(timeout=1)
     except subprocess.TimeoutExpired:
         try:
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
-        process.wait()
+        process.wait(timeout=2)
 
 
 def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=None):
@@ -410,4 +410,6 @@ def main():
 
 
 if __name__ == "__main__":
+    # Pass release-worker cancellation to the current isolated build group.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     sys.exit(main())
