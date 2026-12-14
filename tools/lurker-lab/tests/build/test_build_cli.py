@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from lurker_lab.build import cli
 from lurker_lab.common.records import read_json
-from lurker_lab.common.ssh import RemoteCommandError
+from lurker_lab.common.ssh import RemoteCommandError, RemoteError
 
 
 class BuildCliTests(unittest.TestCase):
@@ -40,22 +40,27 @@ class BuildCliTests(unittest.TestCase):
                     hosts={k: vars(v) for k, v in cli.load_site(site).hosts.items()})
         self.enterContext(patch.object(cli, "prepare", return_value=folder))
         self.enterContext(patch.object(cli, "read_plan", return_value=plan))
-        ssh = self.enterContext(patch("lurker_lab.build.coordinator.SSH", side_effect=RemoteCommandError("sudo", 1)))
+        # An unreachable host that reconnects and rejects sudo has the same
+        # prerequisite problem as one that was reachable on its first probe.
+        replies = [RemoteError("disconnected")] + [RemoteCommandError("sudo", 1) for _ in range(11)]
+        self.enterContext(patch("lurker_lab.common.contact.time.sleep"))
+        ssh = self.enterContext(patch("lurker_lab.build.coordinator.SSH", side_effect=replies))
         output = self.enterContext(contextlib.redirect_stdout(io.StringIO()))
         self.assertEqual(cli.main(["all", "--config", str(site), "--repo", ".", "--commit", "HEAD",
                                    "--output", plan["output"]]), 2)
         self.assertEqual(output.getvalue().splitlines()[0], folder.name)
-        self.assertEqual(ssh.call_count, 11)
+        self.assertEqual(ssh.call_count, 12)
         results = folder / "results.json"
         self.assertEqual(len(read_json(results)["hosts"]), 11)
+        self.assertEqual({item["status"] for item in read_json(results)["hosts"].values()}, {"BLOCKED"})
         self.assertEqual(read_json(root / "packages/manifest.json")["packages"], {})
         report = folder / "report.html"
         original = report.read_bytes()
         self.assertEqual(cli.main(["collect", "--config", str(site), "--operation", folder.name]), 2)
         self.assertEqual(report.read_bytes(), original)
-        self.assertEqual(ssh.call_count, 11)
+        self.assertEqual(ssh.call_count, 12)
         report.unlink()
         site.unlink()
         self.assertEqual(cli.main(["report", "--results", str(results)]), 2)
         self.assertEqual(original, report.read_bytes())
-        self.assertEqual(ssh.call_count, 11)
+        self.assertEqual(ssh.call_count, 12)

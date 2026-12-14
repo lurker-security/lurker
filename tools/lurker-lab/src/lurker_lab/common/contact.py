@@ -49,7 +49,7 @@ def contacts(pool, hosts, deadline, transport):
             if first:
                 raise first.pop()
             response = probe(name, cutoff if until else None)
-            if isinstance(response, RemoteError):
+            if isinstance(response, RemoteError) and not isinstance(response, RemoteCommandError):
                 raise response
             return True, response
 
