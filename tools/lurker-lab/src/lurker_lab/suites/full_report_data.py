@@ -6,7 +6,7 @@ from hashlib import sha256
 from lurker_lab.common.inventory import HOST_IDS
 from .qualification_scope import PLATFORMS
 from .report_data import REASONS
-from .schema import QA_STATUSES, timestamp
+from .schema import QA_STATUSES
 
 
 COLUMNS = QA_STATUSES
@@ -31,13 +31,14 @@ def history_by_key(rounds):
     return records
 
 
-def case_row(key, category, history, labels):
+def case_row(key, category, history, labels, current):
     host, procedure, *dimensions = key.split("/")
-    # A plan without a publication must never erase a published result.
-    latest = next((r for r in reversed(history) if "revision" in r), None)
+    latest = next((r for r in reversed(history) if (r["round"], r.get("revision")) == current), None)
     if latest:
         status = "ERROR" if latest["status"] in {"MISSING", "INVALID"} else latest["status"]
         observation = latest["first_step"] or latest.get("blocker") or latest.get("detail") or REASONS[latest["reason"]]
+    elif any("revision" in r for r in history):
+        status, observation = "NOT RUN", "Outside the displayed snapshot. See history for previous results."
     elif history:
         status, observation = "NOT RUN", "Selected in a plan with no published snapshot."
     else:
@@ -67,7 +68,12 @@ def full_report_data(scope, labels, rounds, supplements):
                 "host": run["hosts"][0], "scope": run["round"] + " · revision " + str(revision["revision"]),
                 "status": status, "details": details, "note": revision["cutoff"],
                 "file": "campaigns/" + run["round"] + "/round.json", "sha256": run["plan_sha256"]})
-    cases = [case_row(key, scope.get(key, "Historical"), history.get(key, []), labels)
+    # read_rounds orders by creation time and then by round ID.
+    active = next((run for kind in ("qualification", "pilot") for run in reversed(rounds)
+                   if run["kind"] == kind and run["revisions"]), None)
+    snapshot = active["revisions"][-1] if active else None
+    current = (active["round"], snapshot["revision"]) if active else None
+    cases = [case_row(key, scope.get(key, "Historical"), history.get(key, []), labels, current)
              for key in sorted(scope.keys() | history.keys())]
     registered = [row for row in cases if row["category"] == "Registered"]
     hosts = []
@@ -91,7 +97,7 @@ def full_report_data(scope, labels, rounds, supplements):
             "exceptions": sorted((r for r in registered if r["status"] in priority),
                                  key=lambda r: (priority[r["status"]], r["key"])),
             "groups": groups, "rounds": list(reversed(rounds)), "published": len(snapshots),
-            "cutoff": max((s["cutoff"] for s in snapshots), key=timestamp, default=None),
+            "active": active, "snapshot": snapshot, "cutoff": snapshot["cutoff"] if snapshot else None,
             "products": len({r["product_commit"] for r in rounds if r["revisions"]}),
             "kinds": {key: kinds[key] for key in ("pilot", "qualification", "campaign")},
             "catalog_count": len(scope)}

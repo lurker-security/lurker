@@ -190,12 +190,13 @@ footer { padding: 1.5rem 0 3rem; border-top: 1px solid var(--rule) }
 </dl>
 <div class="bar" aria-hidden="true">{% for label in columns if totals.counts[label] %}
 <span class="{{ label|replace(' ', '-') }}" style="flex:{{ totals.counts[label] }}"></span>{% endfor %}</div>
-<p>Latest published result for each exact case key across {{ products }} product revisions. Executed includes passes and failures. Each run has its own verdict.</p>
+{% if active %}<p><b>{{ active.kind|capitalize }}</b> · <a href="#run-{{ active.round }}">{{ active.round }}</a> · Revision {{ snapshot.revision }} · {{ status(snapshot.verdict) }}</p>
+{% else %}<p>No published qualification or pilot.</p>{% endif %}
 <p><b>{{ "Selected runs" if filtered else "Supplied plans" }}</b> · {{ kinds.pilot }} development pilots · {{ kinds.qualification }} qualification runs · {{ kinds.campaign }} campaign plans</p>
 <details><summary>How coverage and retries are counted</summary>
 <p>BLOCKED means a prerequisite prevented completion. ERROR means the automation could not establish the outcome. History keeps the original MISSING and INVALID labels.</p>
 <p>NOT RUN means there is no recorded start. RUNNING requires a recorded start. Planned, optional, pilot-only and historical entries appear outside the registered totals.</p>
-<p>For a repeated key, use the last publication of the most recently started run with a published result. An unpublished retry stays in the history. Results can refer to different products, recipes and installations. Check the recorded digests before comparing runs.</p>
+<p>The overview uses one published qualification. If none exists, it shows one pilot. Cases outside that snapshot show NOT RUN. History retains all attempts.</p>
 </details></section>
 <section id="hosts"><h2>Results by host</h2>{{ count_table(hosts, "Host", true) }}</section>
 <section id="suites"><h2>Results by suite</h2>{{ count_table(families, "Suite") }}
