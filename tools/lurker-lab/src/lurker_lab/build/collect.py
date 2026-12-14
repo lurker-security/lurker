@@ -24,20 +24,32 @@ def matches(path, size, sha):
 
 
 def fetch(host, remote, destination, record, timeout):
-    size, sha = integer(record["bytes"]), digest(record["sha256"])
-    parent = private_directory(destination.parent)
-    if destination.exists() or destination.is_symlink():
-        if matches(destination, size, sha):
-            return
-        raise ValueError("refusing to replace previously collected bytes")
-    capacity = allocation_capacity({"transfer": (parent, size)})
+    fetch_files(host, [(remote, destination, record)], timeout)
+
+
+def fetch_files(host, files, timeout):
+    """Fetch one directory's files in order. Receipt sizes delimit the byte stream."""
+    pending = []
+    for remote, destination, record in files:
+        size, sha = integer(record["bytes"]), digest(record["sha256"])
+        if destination.exists() or destination.is_symlink():
+            if not matches(destination, size, sha):
+                raise ValueError("refusing to replace previously collected bytes")
+            continue
+        pending.append((remote, destination, size, sha))
+    if not pending:
+        return
+    parent = private_directory(pending[0][1].parent)
+    expected = sum(row[2] for row in pending)
+    capacity = allocation_capacity({"transfer": (parent, expected * (2 if len(pending) > 1 else 1))})
     if not capacity["ready"]:
         raise BuildStopped("BLOCKED", "Insufficient storage for collection " + str(capacity))
+    command = shlex.join(["/bin/cat", *(str(row[0]) for row in pending)])
     with tempfile.TemporaryDirectory(dir=parent, prefix=".receive-") as directory:
         staged = Path(directory) / "partial"
         with staged.open("xb") as stream:
             try:
-                result = subprocess.run([*ssh_options(), host.ssh, shlex.join(["/bin/cat", str(remote)])],
+                result = subprocess.run([*ssh_options(), host.ssh, command],
                                         stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.PIPE, timeout=timeout)
             except subprocess.TimeoutExpired as error:
                 raise RemoteError("Build file transfer timed out") from error
@@ -47,10 +59,27 @@ def fetch(host, remote, destination, record, timeout):
                 raise ValueError("remote Build file unavailable")
             stream.flush()
             os.fsync(stream.fileno())
-        if not matches(staged, size, sha):
-            raise ValueError("received Build file differs from its native digest")
-        os.link(staged, destination)
-        staged.unlink()
+        if staged.stat().st_size != expected:
+            raise ValueError("received Build files differ from their native sizes")
+        with staged.open("rb") as stream:
+            for index, (_, destination, size, sha) in enumerate(pending):
+                part = staged
+                if len(pending) > 1:
+                    part = Path(directory) / str(index)
+                    with part.open("xb") as output:
+                        remaining = size
+                        while remaining:
+                            data = stream.read(min(remaining, 1024**2))
+                            if not data:
+                                raise ValueError("truncated Build log")
+                            output.write(data)
+                            remaining -= len(data)
+                        output.flush()
+                        os.fsync(output.fileno())
+                if not matches(part, size, sha):
+                    raise ValueError("received Build file differs from its native digest")
+                os.link(part, destination)
+                part.unlink()
         sync_directory(parent)
 
 
@@ -59,12 +88,14 @@ def collect(root, plan, host, remote, result, timeout):
     if (result["operation"] != plan["operation"] or result["host"] != name
             or result["status"] not in {"PASS", "FAIL", "ERROR", "BLOCKED"}):
         raise ValueError("terminal Build result differs from the requested operation")
+    logs = []
     for stage in result["stages"]:
         for item in stage["logs"]:
             path = item["path"]
             if not re.fullmatch(r"logs/[a-z0-9-]+\.txt", path):
                 raise ValueError("invalid native log path")
-            fetch(host, remote / path, root / "hosts" / name / path, item, timeout())
+            logs.append((remote / path, root / "hosts" / name / path, item))
+    fetch_files(host, logs, timeout())
     if result["status"] != "PASS":
         return
     if plan.get("controls"):
