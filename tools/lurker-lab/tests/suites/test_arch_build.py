@@ -10,7 +10,7 @@ import unittest
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
 from lurker_lab.build.deb_build import ASSETS, payload_expectations
-from lurker_lab.build.arch_build import build_arch
+from lurker_lab.build.linux_build import build_linux
 import test_arch_package as native_fixtures
 import test_rpm_package as native_os
 import test_workspace as fixtures
@@ -74,7 +74,7 @@ class NativeArchBuilderControls(unittest.TestCase):
     def test_native_arch_is_published_only_after_header_and_cpio_match(self):
         self.seed_package()
         state = {'staged': self.stage}
-        result = self.case().run(lambda case: build_arch(case, self.inputs, self.identity, state, self.assets))
+        result = self.case().run(lambda case: build_linux(case, self.inputs, self.identity, state, self.assets, "arch"))
         self.assertEqual(result['status'], 'PASS')
         self.assertEqual(state['candidate']['files'], self.expected)
         self.assertEqual(state['candidate']['glibc_floor'], '2.39')
@@ -85,13 +85,13 @@ class NativeArchBuilderControls(unittest.TestCase):
         self.contents['usr/lib/lurker/bin/lurker'] = b'changed inert product bytes'
         self.seed_package()
         state = {'staged': self.stage}
-        result = self.case().run(lambda case: build_arch(case, self.inputs, self.identity, state, self.assets))
+        result = self.case().run(lambda case: build_linux(case, self.inputs, self.identity, state, self.assets, "arch"))
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'native-package-valid'))
         self.assertNotIn('candidate', state)
 
     def test_successful_wrapper_with_no_package_is_a_fixed_failed_assertion(self):
         (self.source/'scripts/build-linux-package.py').write_text('raise SystemExit(0)\n')
         state = {'staged': self.stage}
-        result = self.case().run(lambda case: build_arch(case, self.inputs, self.identity, state, self.assets))
+        result = self.case().run(lambda case: build_linux(case, self.inputs, self.identity, state, self.assets, "arch"))
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'native-package-valid'))
         self.assertNotIn('candidate', state)

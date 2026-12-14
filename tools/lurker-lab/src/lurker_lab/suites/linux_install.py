@@ -114,11 +114,8 @@ def install_linux(case, inputs, identity, state, assets, transaction_id, lock, k
     if saved:
         candidate = state["candidate"]
     else:
-        from lurker_lab.build.rpm_build import build_rpm
-        from lurker_lab.build.arch_build import build_arch
-        from lurker_lab.build.gentoo_build import build_gentoo
-        builder = {'rpm': build_rpm, 'arch': build_arch, 'gentoo': build_gentoo}[kind]
-        candidate = builder(case, inputs, identity, state, assets)
+        from lurker_lab.build.linux_build import build_linux
+        candidate = build_linux(case, inputs, identity, state, assets, kind)
     packet = {name: candidate[name] for name in ('sha256', 'bytes', 'files', 'version', 'architecture', 'distribution', 'glibc_floor')}
     packet.update(package=str(candidate['path']), source_commit=inputs.product['commit'])
     request = {'schema': 1, 'action': 'prepare', 'transaction': transaction_id, 'lock': lock, 'candidate': packet}

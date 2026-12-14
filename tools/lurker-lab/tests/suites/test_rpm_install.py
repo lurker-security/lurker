@@ -33,7 +33,8 @@ class RpmLifecycleProtocolControls(unittest.TestCase):
         self.existing, self.uncertain, self.prepare_timeout, self.wrong_attempt, self.busy_remove = False, False, False, False, False
         self.install_exit = 0
 
-    def builder(self, case, inputs, identity, state, assets):
+    def builder(self, case, inputs, identity, state, assets, kind):
+        self.assertEqual(kind, self.builder_name[6:])
         case.check('native-package-exit', 0)
         case.artifact_sha256 = self.sha
         case.check('native-package-valid', True)
@@ -94,7 +95,7 @@ class RpmLifecycleProtocolControls(unittest.TestCase):
         with patch.object(case, '_operation', side_effect=lambda *args, **kwargs: self.operation(case, original, *args, **kwargs)), \
              patch('lurker_lab.suites.linux_install.administrator_python', return_value='/usr/bin/python3.15'), \
              patch('lurker_lab.suites.linux_install.os.path.lexists', side_effect=lexists), \
-             patch('lurker_lab.build.' + self.builder_name[6:] + '_build.' + self.builder_name, side_effect=self.builder):
+             patch('lurker_lab.build.linux_build.build_linux', side_effect=self.builder):
             value = case.run(lambda current: self.installer(current, self.inputs, self.identity, self.state, {}, self.transaction, {'token': 'inert-control'})
                              if identifier == 'B05' else self.cycler(current, self.inputs, self.identity, self.state))
         return case, value
