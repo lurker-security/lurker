@@ -3,7 +3,7 @@
 Use this contract for E11. Keep the required cases in FILE_CRYPTO.md.
 Test missing GnuPG and missing OpenSSL in separate native configurations.
 Require each declared dependency error. Require embedded age to restore the pinned PDF in each configuration.
-Keep B05 admission and the physical Mac happy-case-only restriction.
+Keep B05 admission. Apply the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac).
 Do not remove, rename, or replace host executables to create an absent dependency.
 
 ## Discovery observation
@@ -321,8 +321,7 @@ Require its destination to be a real discovery candidate. Do not rename a host e
 Require only Python and the basic retained tool for each VM variant.
 Missing GnuPG requires retained OpenSSL. Missing OpenSSL requires retained GnuPG.
 Do not require the absent backend, GnuPG post-quantum or passphrase capabilities, CMS providers, or external age.
-Block the physical Mac before checking installation, input bytes, or administrator Python.
-Keep both blocked Mac variants in the specified coverage.
+On macOS, isolate tool discovery for the test process only. Verify that all search paths for the missing tool are inaccessible to that process. A PATH change alone is insufficient. Keep system files and settings intact. If the suite cannot verify isolation, report the specific blocker before running that variant.
 
 `isolation_loader.py` keeps native loader stdout and stderr separate.
 Journal each query, process identity, and bounded output under the private case work directory.
@@ -353,7 +352,6 @@ Fixed public PDF input seeding and its unchanged-tree retirement are implemented
 The shared private observer, typed supervisor, fixed command sequence, and changed-root retirement are implemented.
 `file_dependencies_recipe.py` defines two independent E11 variants with 27 ordered assertions each.
 Both variants require the verified installation and the pinned PDF. In the current build pilot, B05 supplies the installation evidence.
-The recipes specify the physical Mac negative-policy block.
 The worker adapter, installed-source binding, independent prerequisites, and operation registration are implemented.
 Obtain installed-product receipts through the complete qualification plan when B05 permits execution.
 The full qualification catalog remains incomplete. Native inert controls do not qualify the product.
@@ -361,7 +359,6 @@ Never execute a product or a copied backend as root.
 Keep credentials out of arguments, environment values, configuration records, and public logs.
 Retain the original process and root when a timeout leaves ownership uncertain.
 Require both E11 configurations and their predefined receipts for installed-product acceptance.
-Policy-block intentional dependency absence on the physical Mac before any mutation.
 
 ## Tool controls
 
@@ -412,7 +409,7 @@ Run `test_isolation_admission.py` for forged identity, missing native root proof
 Run `test_isolation_commands.py`, `test_isolation_execution.py`, and `test_isolation_execution_root.py` for fixed commands and private-work bounds.
 Run `test_isolation_case.py` and `test_isolation_case_facts.py` for credential reuse, repeat refusal, and predefined facts.
 Run `test_isolation_retirement.py` and `test_isolation_case_operation.py` for process ownership, cleanup, metadata observation, and both source profiles.
-Run `test_file_dependencies_recipe.py` for both variants, B05 admission, ordered assertions, and Mac policy.
+Run `test_file_dependencies_recipe.py` for both variants, B05 admission, ordered assertions and Mac isolation.
 Run `test_isolation_case_native.py` with both native manifests and `LURKER_LAB_PUBLIC_INPUT` on an assigned VM.
 It compiles `tests/fixtures/isolation-case.c` as an inert CLI at the installed entry boundary.
 The fixture exercises private prompts and file lifecycle. It does not implement encryption.
@@ -421,7 +418,7 @@ It checks both dependency configurations, the four-command sequence, direct publ
 Require unchanged host devices and release the machine lock only after both private roots retire.
 This supplies harness and native loader evidence. It does not supply installed Lurker or cryptographic qualification evidence.
 Run `test_isolation_runtime.py`, `test_isolation_loader.py`, and `test_isolation_transaction.py` for source binding, channel separation, and cleanup ownership.
-Run `test_file_dependencies.py` for passing and failed adapter assertions, independent tools, Mac policy, timeout precedence, and retained cleanup.
+Run `test_file_dependencies.py` for passing and failed adapter assertions, independent tools, Mac isolation, timeout precedence, and retained cleanup.
 Run `test_file_dependencies_native.py` with the same three assigned native inputs.
 It uses the actual worker adapter, runtime queries, administrator programs, private prompts, and retirement.
 It replaces only the installed CLI boundary with the inert C fixture and its declared inventory.
