@@ -31,32 +31,26 @@ class NativeSequenceTests(unittest.TestCase):
 
     def simulate(self, folder, label, args):
         self.calls.append(label)
-        if args[0] == "compare":
-            self.assertEqual([path.name for path in args[1:]], ["round-1", "round-2", "round-3"])
-            atomic_json(folder / "compare.log", {"differences": []})
-            return 2
-        pilot = args[0] == "pilot"
-        directory = args[4]
-        self.assertEqual((directory / "manifest.json").exists(), not pilot)
-        path = self.output / ("pilots" if pilot else "rounds") / label
+        self.assertEqual(args[0], "all")
+        path = self.output / "rounds" / label
         path.mkdir(parents=True)
-        hosts = [label] if pilot else acceptance.HOST_IDS
-        assignments = freeze_packages(directory, path / "packages", hosts)
-        atomic_json(path / "packages.json", assignments)
+        self.inputs = freeze_packages(args[4], path / "packages")
         page = self.output / "full-report/index.html"
         page.parent.mkdir(exist_ok=True)
         page.write_bytes(b"report")
-        return 1 if label == "debian" else 2
+        return 1
 
-    def test_failed_pilot_preserved_through_three_rounds_and_replay(self):
+    def test_one_round_preserves_failure_without_pilots_or_retries(self):
         def replay(path):
-            return dict(round=path.name, verdict="FAIL" if path.name == "debian" else "INCOMPLETE", hosts=[], counts={})
+            hosts = {name: {"package": item["sha256"], "command_audit": {"absent_receipts": 0, "out_of_scope": []}}
+                     for name, item in self.inputs.items()}
+            return dict(round=path.name, verdict="FAIL", hosts=hosts, suite="a"*40)
 
-        with patch.object(acceptance, "invoke", self.simulate), patch.object(acceptance, "replay_snapshot", replay), \
-                patch.object(acceptance, "full_report", return_value=b"report"):
+        with (patch.object(acceptance, "invoke", self.simulate), patch.object(acceptance, "read_repeat", replay),
+              patch.object(acceptance, "full_report", return_value=b"report")):
             result = acceptance.run(self.config, self.packages)
             self.assertEqual(result["exit"], 1)
-            self.assertEqual(self.calls, [*acceptance.ORDER, "round-1", "round-2", "round-3", "compare"])
-            self.assertEqual(set(self.calls[:11]), set(SUFFIX))
+            self.assertEqual(self.calls, ["round"])
+            self.assertEqual(set(result["command_audit"]), set(SUFFIX))
             with self.assertRaisesRegex(ValueError, "fresh"):
                 acceptance.run(self.config, self.packages)
