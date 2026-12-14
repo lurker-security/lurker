@@ -7,7 +7,7 @@ import platform
 import secrets
 
 from lurker_lab.common.records import atomic_bytes
-from lurker_lab.environment.dragonfly_mapper import LOAD
+from lurker_lab.common.dragonfly_mapper import LOAD
 from .bsd_directory_access import bsd_directory_access_and_features
 from .bundles import regular_bytes
 from .directory_lifecycle import exercise_directory_lifecycle

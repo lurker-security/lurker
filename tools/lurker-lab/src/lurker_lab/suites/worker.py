@@ -59,6 +59,7 @@ from .netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT
 from .inputs_transfer import unpack_inputs
 from lurker_lab.common.physical_mac import hardware_problem
 from .preflight import observe_inputs
+from .dragonfly_modules import prepare_mapper
 from .native_report import publish_host_report
 from .netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
 from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
@@ -594,6 +595,11 @@ def execute(request, job, *, resume=None):
             if missing:
                 current.block("setup", {"capability": "native-case-tools", "missing": missing})
             required = required_capabilities(recipe)
+            mapper = identity.system == "DragonFly" and ("setting.dragonfly.device-mapper" in required
+                        or recipe["operation"] in {"cli-storage", "helper-storage", "desktop-storage", "sqlite-profile"})
+            if mapper:
+                # Preflight is read-only. Check the current boot during case preparation.
+                required = required - {"setting.dragonfly.device-mapper"}
             if required:
                 capabilities = {item['id']: item['status'] for item in observed['capabilities']}
                 unavailable = {name: capabilities.get(name, 'missing') for name in sorted(required)
@@ -618,6 +624,8 @@ def execute(request, job, *, resume=None):
                     private_directory(target)
                 except (OSError, ValueError):
                     current.block("setup", {"capability": "private-cargo-target", "path": str(target)})
+            if mapper:
+                prepare_mapper(current, identity, environment)
             if qa and recipe["operation"] == "package-install":
                 return install_assignment(current, context)
             if qa and "campaign" in selection and recipe["operation"] == selection["campaign"]:

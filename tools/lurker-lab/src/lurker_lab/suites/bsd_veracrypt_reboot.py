@@ -9,7 +9,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 from lurker_lab.common.records import atomic_bytes
-from lurker_lab.environment.dragonfly_mapper import LOAD as LOAD_DRAGONFLY_MAPPER
+from lurker_lab.common.dragonfly_mapper import LOAD as LOAD_DRAGONFLY_MAPPER
 from .bsd_file_lifecycle import bsd_file_reboot_recipe
 from .bsd_vault_workload import verify_bsd_vault_payload
 from .bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
