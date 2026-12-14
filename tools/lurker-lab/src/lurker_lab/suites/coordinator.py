@@ -116,6 +116,9 @@ def round_host(frozen, name):
     record = load_json(frozen["files"]["inventory.json"])["hosts"][name]
     if record["id"] != name or name not in frozen["plan"]["hosts"]:
         raise ValueError("host differs from the frozen round assignment")
+    # Historical permissions cannot authorize a new launch.
+    record.pop("reboot_guest", None)
+    record.pop("allow_disruptive_tests", None)
     return Host(**(record | {"devices": tuple(record["devices"])}))
 
 
@@ -233,7 +236,7 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
 
     try:
         if observe_only and not envelope_path.exists():
-            return {"status": "unavailable", "reason": "historical round has no dispatched worker"}
+            return {"status": "unavailable", "reason": "observation only, no dispatched worker"}
         if not envelope_path.exists():
             problem = prepare(hardware_problem, transport, host, identity)
             if problem:
@@ -477,6 +480,7 @@ def _collect_round(root, site, *, wait, resume_only=False):
     publication_lock = Lock()
     plan = frozen["plan"]
     package_round = plan["schema"] == 3
+    saved = load_json(frozen["files"]["inventory.json"])["hosts"]
 
     def one(host):
         previous = Path(root) / "collection" / (host.id + ".json")
@@ -502,7 +506,9 @@ def _collect_round(root, site, *, wait, resume_only=False):
         target = replace(original, ssh=host.ssh, allow_reboot=original.allow_reboot and host.allow_reboot,
                          allow_physical_device_tests=original.allow_physical_device_tests and host.allow_physical_device_tests,
                          allow_hardware_stress_tests=original.allow_hardware_stress_tests and host.allow_hardware_stress_tests)
-        mode = {"observe_only": True} if resume_only and not package_round else {}
+        legacy = "allow_hardware_stress_tests" not in saved[host.id]
+        withdrawn = any(device not in host.devices for device in original.devices)
+        mode = {"observe_only": True} if legacy or withdrawn or (resume_only and not package_round) else {}
         state = observe_host(root, frozen, target, identity, wait=wait, **mode)
         options = {"wait": wait} if package_round else {}
         return collect_host(root, frozen, target, identity, state, publication_lock=publication_lock, **options)

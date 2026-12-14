@@ -146,7 +146,9 @@ Exclude disabled cases from the host plan and totals. Record the restrictions
 in the report. Reject an explicit request for an excluded case before SSH.
 Save permissions with the round. Withdrawing permission prevents a pending
 launch or reboot. It does not stop a worker already in progress.
-Keep completed evidence available for collection.
+Keep completed evidence available for collection. If a disk assignment is
+withdrawn or a round uses the old permission fields, collect existing
+results only. Start a new round to use the current permissions.
 
 ### Protect the physical Mac
 

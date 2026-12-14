@@ -250,6 +250,29 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.assertTrue(record["connected"])
         self.assertEqual(record["attempts"], 2)
 
+    def test_old_permissions_and_withdrawn_devices_only_allow_observation(self):
+        from json import loads
+        self.start()
+        prefix = "lurker_lab.suites.coordinator."
+        for legacy in (True, False):
+            inventory = loads(self.frozen["files"]["inventory.json"])
+            record = inventory["hosts"]["debian"]
+            if legacy:
+                for flag in ("allow_reboot", "allow_hardware_stress_tests", "allow_physical_device_tests"):
+                    del record[flag]
+                record.update(reboot_guest=True, allow_disruptive_tests=True)
+            else:
+                record["devices"] = [{"kind": "guest-disk", "serial": "withdrawn"}]
+            files = self.frozen["files"] | {"inventory.json": json_bytes(inventory)}
+            frozen = self.frozen | {"files": files}
+            with (patch(prefix + "verify_archive", return_value=frozen),
+                  patch(prefix + "inspect_hosts", return_value=({"debian": self.identity}, {})),
+                  patch(prefix + "remote_job", return_value={"status": "absent"}) as job,
+                  patch(prefix + "publish_snapshot"), patch(prefix + "publish_full_report"),
+                  patch("lurker_lab.suites.candidates.publish_candidates", return_value=None)):
+                collect_round(self.root, self.site, wait=False)
+            self.assertEqual([call.args[4] for call in job.call_args_list], ["observe"])
+
     def test_revoked_physical_permission_stops_a_pending_launch(self):
         self.start()
         host = replace(self.host, devices=({"kind": "physical-sample"},), allow_physical_device_tests=False)
