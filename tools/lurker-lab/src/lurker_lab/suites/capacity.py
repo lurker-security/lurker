@@ -116,7 +116,7 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work = 2 * recipe['parameters']['image_mib'] * MIB
     elif operation == 'macos-native-reopen' and recipe['parameters']['backend'] == 'veracrypt':
         work = 2 * recipe['parameters']['image_mib'] * MIB
-    elif operation == 'macos-partition-storage':
+    elif operation in {'macos-partition-storage', 'macos-device-policy'}:
         work = PARTITION_IMAGE_BYTES
     elif operation == 'macos-directory-storage':
         work, temporary = 512 * MIB, 256 * MIB
