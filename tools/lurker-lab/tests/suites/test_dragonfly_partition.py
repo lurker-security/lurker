@@ -74,6 +74,23 @@ class DragonFlyPartitionTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 dragonfly_disk_geometry(invalid, DATA, partition=True)
 
+    def test_isolated_guard_checks_the_same_gpt_and_kernel_extent_on_a_vnode(self):
+        scope = {}
+        source = administrator_dragonfly_partition_source().rsplit('\ntry:\n', 1)[0]
+        exec(compile(source, 'DragonFly GPT guard', 'exec'), scope)
+        disk, part = '/dev/vn4', '/dev/vn4s1'
+        output = {('/sbin/gpt', 'show', '-g', disk): LAYOUT.replace(DISK, disk),
+                  ('/sbin/gpt', 'show', '-u', disk): LAYOUT.replace(DISK, disk).replace(IDENTITY, scope['HAMMER2_GPT_TYPE']),
+                  ('/sbin/diskinfo', '-x', disk): f'{disk} blksize=512 offset=0x000000000000 size=0x000040000000 1024.00 MB\n',
+                  ('/sbin/diskinfo', '-x', part): GEOMETRY.replace(DATA, part)}
+        scope.update(dragonfly_disk_output=lambda *args: output[args],
+                     dragonfly_device_node=lambda path: {'rdev': {disk: 0x1e110827, part: 0x1e120827}[path]})
+        identify = scope['dragonfly_partition_identity']
+        self.assertEqual(identify(disk, 1024**3, IDENTITY)['source'], part)
+        output['/sbin/diskinfo', '-x', part] = GEOMETRY.replace(DATA, part).replace('100000', '200000')
+        with self.assertRaisesRegex(ValueError, 'extent'):
+            identify(disk, 1024**3, IDENTITY)
+
     def test_slice_and_whole_disk_share_a_unit_and_driver(self):
         whole = dragonfly_disk_unit(0x1e111917)
         self.assertEqual(dragonfly_disk_unit(0x1e121917), whole)

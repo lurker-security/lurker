@@ -12,7 +12,7 @@ from .bundles import load_json
 from .dragonfly_mapper_identity import dragonfly_mapper_dependencies, parse_dragonfly_mapper_dependencies
 from .dragonfly_partition import (DISK_UNIT_MASK, HAMMER2_GPT_TYPE, SECTOR_BYTES, dragonfly_assigned_partition,
                                   dragonfly_device_node, dragonfly_disk_geometry, dragonfly_disk_output,
-                                  dragonfly_disk_unit, dragonfly_gpt_partition)
+                                  dragonfly_disk_unit, dragonfly_gpt_partition, dragonfly_partition_identity)
 from .freebsd_state import parse_mounts
 from .mounted_identity import mount_unescape
 from .pkg_guard import boot_fields, boot_matches, guard_owner, root_path
@@ -163,7 +163,7 @@ def administrator_dragonfly_partition_source():
     source += ''.join(f'{name}={globals()[name]!r}\n' for name in constants)
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches, guard_owner,
                  dragonfly_disk_geometry, dragonfly_gpt_partition, dragonfly_device_node, dragonfly_disk_unit,
-                 dragonfly_disk_output, dragonfly_assigned_partition, mount_unescape, parse_mounts,
+                 dragonfly_disk_output, dragonfly_partition_identity, dragonfly_assigned_partition, mount_unescape, parse_mounts,
                  parse_dragonfly_mapper_dependencies, dragonfly_mapper_dependencies, dragonfly_open_device,
                  dragonfly_partition_use, dragonfly_partition_header_digests, observe_dragonfly_partition)
     source += '\n'.join(inspect.getsource(function) for function in functions)
