@@ -60,7 +60,8 @@ After package changes, the worker saves the completed transaction and starts
 again in the selected Python interpreter. It checks the saved package versions
 before it continues. It preserves the original changes and does not repeat installation.
 
-The command prints `setup_operation=OPERATION_ID` before dispatch.
+`inspect` prints JSON. `recover` and `reboot` report their own results.
+`apply` and `verify` print `setup_operation=OPERATION_ID` before dispatch.
 Keep this ID. The coordinator saves the manifest, transferred inputs, receipts,
 and results under `output_root/setup/OPERATION_ID/`.
 
@@ -150,3 +151,79 @@ prerequisite. The stock image can update packages and restart during its first
 boot. Wait for that work to finish before you start setup.
 The helper does not supply a clean Mac or cloud fixtures for NetBSD, OpenBSD,
 and DragonFly BSD.
+
+## Host administration boundary
+
+The administrator supplies eleven running hosts with verified SSH and passwordless sudo.
+Setup can install prerequisites and configure the OS within its assigned scope.
+Use the physical Mac for macOS product testing. A clean setup guest cannot replace it.
+
+Leave infrastructure to the administrator. None of the three tools may require
+hypervisor or cloud credentials, create or resize VMs or enlarge a root disk,
+partition or filesystem. This includes commands inside a host. Report the path
+and required and available space. Stop the affected operation.
+
+During development, an authorized agent may create disposable VMs, add disk space, or otherwise prepare the project lab. Perform that work as a separate lab administration operation. Keep lab-specific commands and assumptions out of the shipped setup and test workflows.
+
+## Setup safeguards
+
+Use a persistent host lock before changing a machine. Record its owner,
+operation, host, boot and worker identity. Preserve it across an authorized
+reboot. A disconnect does not justify a second installation.
+Check space on the source, work, cache, install and result filesystems before
+bootstrap. The worker currently measures capacity after bootstrap and input
+transfer. A low-space block can therefore follow changes to the host.
+
+Verify the worker and Git bundle digests and the requested commit and tree.
+Preserve local edits and branches on repeat runs. Record the actual and
+requested revisions when they differ. Probe each capability as its user.
+
+Use administrator-controlled executables for privileged operations. Run builds and user tool managers as the login user.
+Use a separate verified source tree for any setup step that requires product build files.
+If SSH fails after a change, read the operation record after reconnection. Check the actual state before a retry.
+If ownership is uncertain, retain the lock. Never reset a disk, a developer checkout, or a machine to recover a setup job.
+
+## Setup receipt and qualification interface
+
+Write versioned UTF-8 JSON under the host result root. Publish the receipt by atomic rename.
+Copy the verified receipt to the coordinator. Keep its digest with the setup operation.
+
+| Record | Required data |
+| --- | --- |
+| Identity | Schema version, setup operation ID, host ID, machine and boot identities, login UID, OS release, and architecture |
+| Inputs | Tools commit, product commit, tree ID, inventory digest, profile digest, and the applicable package selections |
+| Checkout | Requested revision, actual developer checkout path and revision, and presence of local changes |
+| Changes | Step ID, original value, requested value, observed value, owner, and result |
+| Capabilities | Capability ID, probe identity, expected value, observed value, status, and action for a blocked capability |
+| Packages and tools | Installed version, resolved path, source identity, and digest where specified by the profile |
+
+For each required capability, report `ready` or `blocked`. Record an unreachable host separately on the coordinator.
+Use the receipt within Setup for verification and recovery of the same
+operation. Record capability changes. Never require a setup receipt, matching
+output root, package list or setup dependency lock for Build or Test Suites.
+
+The [independent tools](../TEST_SUITES/SCOPE.md#independent-tools) inspect
+the assigned host directly. Build checks the requested build and packaging
+inputs. QA verifies only the package and the prerequisites of the selected
+operations. A missing device or display blocks only dependent work.
+
+## Setup acceptance
+
+Test the installed tool on all eleven profiles independently of Build and QA.
+Use disposable stock systems to verify initial installation. Use an existing
+machine to check its present capabilities. Only the physical Mac can supply
+macOS product test results.
+
+- Reject invalid inventories and duplicate machines. Check alternate accounts,
+  aliases, paths and roots. Test with Git and Python present and, where
+  possible, absent. Transfer a commit available only on the coordinator.
+- Check Xcode tools, Homebrew and the required Mac runtimes. With standard
+  input closed, require a specific block for an approval that is missing.
+- Repeat Apply after editing the checkout. Require zero changes and preservation
+  of the edit. On a disposable host, remove a managed prerequisite. Require
+  Verify to detect it and Apply to restore it.
+- Interrupt SSH during installation. Verify a single completed installation
+  after recovery. Verify lock ownership across an authorized guest reboot.
+  Check that low space stops affected work and identifies the filesystem.
+- Retain the image identity, both setup runs, verification and receipts
+  outside Git. A stock installation test places no condition on package QA.

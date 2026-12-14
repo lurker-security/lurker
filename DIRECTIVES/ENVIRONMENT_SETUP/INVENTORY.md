@@ -55,10 +55,10 @@ go = "/opt/homebrew/bin/go"
 | Field | Rule |
 | --- | --- |
 | `version`, `output_root`, `parallel_hosts` | Require version 1. Resolve the local output path from the site file. Accept 1 to 11 concurrent hosts. |
-| `source_root`, `cache_root`, `work_root`, `result_root` | Require four distinct, disjoint directories on each host. Expand only a leading `~/` for the SSH account. Otherwise require absolute remote paths. |
-| `build_jobs` | Require a positive integer. Use this limit for each native build. |
+| `source_root`, `cache_root`, `work_root`, `result_root` | Use disjoint roots. Package QA does not require `source_root`. Expand only a leading `~/` for the SSH account. Otherwise require absolute remote paths. |
+| `build_jobs` | Require a positive integer. Use this limit for each native build. Package QA ignores this field and permits its omission. |
 | `hosts.ID.ssh` | Require one SSH alias for each ID in the example. Reject options, whitespace, and duplicate aliases. |
-| `tools` | Accept absolute paths for `git`, `python`, `uv`, `rustup`, `cargo`, `rustc`, `go`, `java`, `maven`, `cmake`, and `gpg`. Verify each configured path. |
+| `tools` | Accept absolute paths for `git`, `python`, `uv`, `rustup`, `cargo`, `rustc`, `go`, `java`, `maven`, `cmake`, `gpg` and `openssl`. Verify each configured path. |
 | `fixture_cache` | Optional local directory. Resolve from the site file. Load inputs by their frozen digest. The default is `output_root/fixtures`. |
 | `baseline_snapshot` | Optional path to `reports/REVISION/snapshot.json` in a previous verified round. Resolve from the site file. Keep that round available when planning. The new round saves the comparison inputs for offline replay. |
 | `hosts.ID.devices` | Optional array of assigned disposable devices. Omit to use only new image-backed devices. Use the identity fields below. |
@@ -131,15 +131,15 @@ Use separate disk serials for the whole-disk and partition assignments when you 
 Use the native kernel name and machine type. On Linux, also read `ID` from `os-release`.
 Accept a machine name alias only if the target profile lists it.
 Verify the native machine identity after login. Two aliases for one machine invalidate the inventory.
-Use [the existing inventory](hosts.json) for the project lab.
+The separate [source job tool](../TEST_SUITES/REMOTE.md) uses [hosts.json](hosts.json).
 
 ## Setup recipes
 
-Supply one versioned setup recipe per target with the future runner.
+Use the [Setup profiles](../../tools/lurker-lab/src/lurker_lab/environment/profiles/) for the eleven targets.
 Include the supported OS releases, package names, versions, repository snapshots, source digests, tool paths, and capability probes.
 Include native compilers, Rust, Python, backend toolchains, packaging tools, and test dependencies.
 Include the FUSE, formatter, display, and driver prerequisites for that profile.
-Bind each recipe and its dependency lock to the suite revision.
+Record the Setup revision, profile digest and resolved installation inputs.
 
 1. Start with SSH, a POSIX shell, the native package manager, and passwordless sudo.
 2. Test the SSH connection in batch mode with host key verification.
@@ -149,9 +149,9 @@ Bind each recipe and its dependency lock to the suite revision.
 6. Install missing bootstrap tools with fixed package-manager arguments.
 7. Resolve each configured tool path before a search of the profile's default paths.
 8. Use the project's managed Python and Rust where available. Use the official BSD package exceptions.
-9. Install missing dependencies from the locked recipe. Verify their versions and capabilities.
+9. Install missing dependencies from the selected profile. Verify their versions and capabilities.
 10. Record each change and its owner. Repeat setup to verify that it makes no further changes.
 
 Keep build tools in the login account. Use verified administrator-owned programs for elevated operations.
-An unavailable pinned package, unapproved Mac extension, or required reboot on the Mac blocks the affected cases.
+An unavailable pinned package, unapproved Mac extension, or required reboot on the Mac blocks the affected setup capabilities.
 Report the failed probe. Continue independent cases.

@@ -44,13 +44,13 @@ VM configuration and storage capacity to the administrator.
 
 | Use | What the administrator must provide |
 | --- | --- |
-| Install the selected command | Provide Unix and Python 3.11 or later. Use uv to install the verified `lurker-lab` wheel and its [dependencies](../../tools/lurker-lab/pyproject.toml). See the [installation procedure](TOOL.md#prepare-the-coordinator). The separate Build command is pending implementation. |
+| Install the selected command | Provide Unix and Python 3.11 or later. Use uv to install the verified `lurker-lab` wheel and its [dependencies](../../tools/lurker-lab/pyproject.toml). See the [installation procedure](TOOL.md#prepare-the-coordinator). |
 | Send a source revision | Supply Git and the selected local commit for Setup operations that provide a clone and for Build. The [approved QA interface](../TEST_SUITES/SCOPE.md#independent-tools) requires no product repository or Git. |
 | Connect to the targets | Install the OpenSSH client. Provide a network route, SSH alias, verified server key, and credentials for each of the eleven hosts. Login must work without a prompt. Each remote login must be a non-root account with passwordless sudo to root. |
 | Keep test times correct | Synchronize the clocks of the coordinator and targets. Before a new test run takes the host lock, it checks the target clock over SSH. If the difference is more than 60 seconds, correct the clocks and run the command again. |
 | Select hosts and paths | Provide a private site file outside Git. Map each of the eleven host IDs to its SSH alias. Set the remote paths, local `output_root`, and number of concurrent hosts. See the [inventory fields and example](INVENTORY.md#site-file). |
 | Save operation results | Give the operator writable temporary space and a private output directory (mode `0700`). Require Unix permissions, locks and atomic rename. Allow space for the selected inputs, logs and retained results. Separate output roots are valid. |
-| Supply QA inputs | Provide the target packages and any assigned [reader fixtures](../TEST_SUITES/FIXTURES.md#reader-fixtures). The suite includes the PDFs. Retain the complete QA round for offline replay. |
+| Supply QA inputs | Provide the target packages. The suite includes the PDFs and [reader fixtures](../TEST_SUITES/FIXTURES.md#reader-fixtures). Retain the complete QA round for offline replay. |
 
 Use `lurker-env inspect --config /path/to/site.toml` to inspect hosts when requested. Build and QA check their own requirements directly.
 
@@ -66,6 +66,5 @@ A missing build tool alone cannot block a product test.
 - **Host access.** Build as the login user. Verify batch SSH, nonzero login UID and scoped noninteractive sudo. Install elevated tools into administrator-controlled paths. Provide a distinct login identity for access checks. Make a private graphical session available for native desktop tests.
 - **Workspace.** Allocate separate source, work, cache and results roots. Check free space on each volume used for extraction, linking, staging and fixtures. Serialize jobs per host, measure capacity before choosing concurrency and use only identified scratch media. Reconcile mounts, devices, workers and test-installed packages when releasing the host.
 - **Readiness.** Resolve the compiler, package manager, selected engine build tools and native filesystem tools as the identity that will use them. Verify kernel/module versions, driver permissions and display access. Record the selected revisions and hashes. Use the [host inventory](INVENTORY.md) for paths and assignments.
-
 
 For a local development build **on the target**, use `cargo build --locked --release -p lurker-cli`, or build both `lurker-helper` and `lurker-desktop` together. Use the native packaging guide for a full candidate with private engines. For the macOS DMG Python dependencies, use `uv venv build/macos-dmg-tools` and `uv pip install --python build/macos-dmg-tools/bin/python -r scripts/requirements-macos-dmg.txt`.
