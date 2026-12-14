@@ -38,6 +38,7 @@ from .package_transfer import transfer_package
 from lurker_lab.common.physical_mac import hardware_problem
 from .qa_planner import prepare_qa
 from .publication import publish_snapshot
+from .progress import record_progress
 from .round_reboot import continue_reboot_case
 from .schema import digest, integer, timestamp
 
@@ -191,7 +192,10 @@ def wait_worker(transport, request, envelope, local, plan, initial):
             raise
         else:
             progress.update(connected=True, reason=None, last_contact=utc_text(utc_now()))
-            if state["status"] in WAITING:
+            observed = record_progress(state, plan, transport.host.id, local)
+            if observed:
+                progress["worker"] = observed
+            elif state["status"] in WAITING:
                 print(transport.host.id + " qualification " + WAITING[state["status"]], flush=True)
             return state["status"] not in WAITING, state
         finally:
@@ -320,6 +324,8 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
                 raise
             except RemoteError as error:
                 state = {"status": "ssh-observation-pending", "reason": str(error), "lock_retained": True}
+        if not wait:
+            record_progress(state, plan, host.id, local)
         if wait and state["status"] in WAITING:
             state = wait_worker(transport, request, envelope, local, plan, state)
         resumed = set()

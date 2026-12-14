@@ -552,6 +552,14 @@ def execute(request, job, *, resume=None):
             candidate["hosts"][host.id], plan, plan_sha, facts, job, context, observed,
             lambda recipe: case_capacity(roots, job, environment, host.id, recipe))
         atomic_json(facts / "evidence/candidate-admission.json", admission)
+    progress_root = job if resume is None else job / reboot_stage_name(resume["case_key"])
+
+    def progress(current):
+        atomic_json(progress_root / "progress.json", {
+            "schema": 1, "round": plan["round"], "host": host.id, "updated": utc_text(utc_now()),
+            "completed": len(outcomes), "planned": planned_count, "current_key": current,
+            "last_key": next(reversed(outcomes), None)})
+
     for row in rows:
         recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
         artifact = source["sha256"] if recipe["artifact_kind"] == "source" else None
@@ -644,6 +652,7 @@ def execute(request, job, *, resume=None):
             if recipe["operation"] == "package-install":
                 record_installed_package(current, identity, profile["sha256"], state)
 
+        progress(row["key"])
         try:
             outcome = case.run(run, report_script_errors=True)
         except RebootCasePending as pending:
@@ -664,8 +673,7 @@ def execute(request, job, *, resume=None):
         state["retained"].extend(case.retained)
         if case.cleanup in {"unknown", "retained"}:
             state["pending_cleanup"].append(case.prefix)
-        atomic_json(job / "progress.json", {"schema": 1, "round": plan["round"], "host": host.id,
-                                           "completed": len(outcomes), "planned": planned_count, "last_key": row["key"]})
+    progress(None)
     if restoration is not None:
         case, restore = restoration
         try:

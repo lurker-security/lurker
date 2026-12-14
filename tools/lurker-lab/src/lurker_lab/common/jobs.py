@@ -8,7 +8,7 @@ import platform
 import subprocess
 
 from .linux_process_birth import linux_process_boot, linux_process_stat
-from .records import atomic_bytes, atomic_json, read_json, reject_constant, sha256_file, unique_object
+from .records import atomic_bytes, atomic_json, bounded_regular_file, load_json, read_json, reject_constant, sha256_file, unique_object
 from .source import private_directory
 
 
@@ -122,7 +122,12 @@ def observe_job(root):
             return {"status": "process-check-pending", "worker": record, "root": str(root),
                     "reason": "native process observation reached its time limit"}
         if alive:
-            return {"status": "running", "worker": record, "root": str(root)}
+            state = {"status": "running", "worker": record, "root": str(root)}
+            try:
+                state["progress"] = load_json(bounded_regular_file(root / "progress.json", 8192))
+            except (OSError, ValueError):
+                pass  # Progress is optional and cannot change process identity.
+            return state
         return {"status": "stopped", "worker": record, "root": str(root),
                 "reason": "worker process is absent or replaced; ownership requires reconciliation"}
     return {"status": "uncertain", "root": str(root), "reason": "launch claim has no observable worker identity"}

@@ -22,6 +22,7 @@ from .freebsd_reboot_case import REBOOT_KEYS
 from .freebsd_shutdown import FIXTURE_ROOT, NativeShutdown, exercise, reboot_and_observe, verify_shutdown
 from .power_campaign import power_key, power_recipe
 from .qualification_scope import reboot_scope_keys
+from .progress import record_progress
 from .reboot_policy import PLATFORM_REBOOT_KEYS
 from .schema import timestamp
 
@@ -199,12 +200,15 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
 
     def resolve_phase(first):
         if not wait:
-            return first()
+            result = first()
+            record_progress(result, plan, host.id, folder)
+            return result
         end = time.monotonic() + (timestamp(plan['deadline']) - utc_now()).total_seconds()
         initial = [first]
 
         def attempt():
             result = initial.pop()() if initial else observe(timeout=min(30, max(0, end - time.monotonic())))
+            record_progress(result, plan, host.id, folder)
             if package and result['status'] == 'absent' and intent.exists():
                 raise ValueError('unconfirmed reboot continuation, refusing a second launch')
             return result['status'] not in {'running', 'process-check-pending', 'ssh-observation-pending'}, result

@@ -213,6 +213,24 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.assertEqual(action.call_count, 3)
         self.assertEqual([item.args[0] for item in sleep.call_args_list], [30, 30])
 
+    def test_running_observation_reports_only_a_case_from_this_host_and_round(self):
+        from lurker_lab.suites.progress import record_progress
+        plan = self.frozen["plan"]
+        rows = [row for row in plan["plan"] if row["host"] == self.host.id]
+        progress = dict(schema=1, host=self.host.id, round=plan["round"], updated=plan["created"],
+                        current_key=rows[0]["key"], completed=0, planned=len(rows))
+        job = private_directory(self.root / "job")
+        atomic_json(job / "worker.json", {"pid": 10})
+        atomic_json(job / "progress.json", progress)
+        with patch("lurker_lab.common.jobs.live_identity", return_value=True):
+            state = observe_job(job)
+        with redirect_stdout(StringIO()) as output:
+            self.assertEqual(record_progress(state, plan, self.host.id, self.root), progress)
+            for field in ({"host": "ubuntu"}, {"round": "other"}, {"current_key": "foreign"}, {"completed": -1}):
+                self.assertIsNone(record_progress(dict(state, progress=progress | field), plan, self.host.id, self.root))
+        self.assertIn(rows[0]["key"], output.getvalue())
+        self.assertEqual(read_json(self.root / "progress.json"), progress)
+
     def test_lost_launch_reply_reconnects_to_original_job(self):
         from lurker_lab.common.ssh import RemoteError
 
