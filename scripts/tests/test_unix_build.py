@@ -208,12 +208,13 @@ class UnixBuild(unittest.TestCase):
     def test_interrupt_terminates_owned_child_and_records_cancelled(self):
         work = self.root / "interrupted"
         work.mkdir()
-        child = mock.Mock(pid=987654321)
-        child.poll.return_value = None
+        child = mock.Mock(pid=987654321, returncode=None)
         child.wait.side_effect = [KeyboardInterrupt(), 0]
         with mock.patch.object(builder.subprocess, "Popen", return_value=child), mock.patch.object(builder.os, "killpg") as kill:
             result = builder.execute([("compile", ["compiler"])], work, 1, "a" * 40)
-        kill.assert_called_once_with(child.pid, builder.signal.SIGTERM)
+        self.assertEqual(kill.call_args_list, [mock.call(child.pid, builder.signal.SIGTERM),
+                                               mock.call(child.pid, builder.signal.SIGKILL)])
+        child.wait.assert_called_with(timeout=2)
         self.assertEqual("cancelled", result["status"])
         self.assertEqual(130, result["stages"][0]["exit_code"])
 

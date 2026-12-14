@@ -205,20 +205,17 @@ def recipe(args, system, selected, artifacts, cache, work, module):
 def stop_child(process):
     # A live/unreaped direct child reserves this process-group ID. Never signal
     # a saved PID from another invocation or a process already reaped by poll.
-    if process is None or process.poll() is not None:
+    if process is None or process.returncode is not None:
         return
     try:
         os.killpg(process.pid, signal.SIGTERM)
+        # Keep the leader unreaped until the entire group has stopped. A child
+        # compiler can ignore TERM even if its parent exits immediately.
+        time.sleep(1)
+        os.killpg(process.pid, signal.SIGKILL)
     except ProcessLookupError:
-        return
-    try:
-        process.wait(timeout=1)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        process.wait(timeout=2)
+        pass
+    process.wait(timeout=2)
 
 
 def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=None):
