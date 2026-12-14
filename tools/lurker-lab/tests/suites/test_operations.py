@@ -376,7 +376,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 self.assertEqual(required_tools(recipe), tools[backend])
                 self.assertEqual(required_capabilities(recipe), capabilities[backend])
 
-    def test_truncation_variants_keep_independent_admission_and_report_mac_policy_before_crypto_setup(self):
+    def test_truncation_variants_require_only_the_selected_backend_on_every_host(self):
         from pathlib import Path
         from lurker_lab.common.inventory import HOST_IDS
         from lurker_lab.suites.file_truncated_recipe import file_truncated_recipe
@@ -392,8 +392,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                     result = execute_case(case, context)
                 self.assertEqual(result, (case, context['inputs'], context['identity'], context['state'],
                                           Path(context['archive']) / 'fixtures' / recipe['parameters']['input']['sha256']))
-                self.assertEqual(required_tools(recipe), {'python'} if host == 'macos' else tools[backend])
-                self.assertEqual(required_capabilities(recipe), set() if host == 'macos' else capabilities[backend])
+                self.assertEqual(required_tools(recipe), tools[backend])
+                self.assertEqual(required_capabilities(recipe), capabilities[backend])
 
     def test_missing_backend_variants_pass_the_original_lock_and_require_only_the_retained_basic_tool(self):
         from pathlib import Path
@@ -411,7 +411,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                     result = execute_case(case,context)
                 self.assertEqual(result,(case,context['inputs'],context['identity'],context['state'],
                     Path('/private/inputs/fixtures')/recipe['parameters']['input']['sha256'],context['lock']))
-                self.assertEqual(required_tools(recipe),{'python'} if host=='macos' else {'python','openssl' if missing=='gnupg' else 'gpg'})
+                self.assertEqual(required_tools(recipe),{'python','openssl' if missing=='gnupg' else 'gpg'})
                 self.assertEqual(required_capabilities(recipe),set())
                 self.assertEqual(recipe['requires'],[key_for(host,'B05')])
 
