@@ -495,7 +495,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                          observe=lambda result: {'exit': result['exit'], 'output': Path(result['log']).read_text()})
 
         withheld = {'netbsd'} if late else set()
-        cutoff = started + timedelta(days=7, seconds=-60)
+        cutoff = started + timedelta(hours=12, seconds=-60)
         with self.console_round(started, lambda: cutoff, withheld.__contains__,
                                 run_host, catalog, drop_launch_reply='debian', qualification=True, package=True) as control, ExitStack() as context:
             if mixed:
