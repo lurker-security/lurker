@@ -102,7 +102,8 @@ Use these upper time limits per operation. Measure elapsed time with the monoton
 | SSH connection or native inventory probe | 30 s |
 | Lurker installation | 2 h |
 | Source validation stage (Build only) | 2 h |
-| Complete Build operation, including pending hosts | 4 h |
+| Complete source validation (`lurker-build validate`) | 4 h |
+| Release build and packaging (`lurker-build all`), including pending hosts | 45 min |
 | CLI action, payload phase or ordinary close | 10 min |
 | Reboot and reconnect on an assigned guest | 15 min |
 | Evidence copy per host | 1 h |

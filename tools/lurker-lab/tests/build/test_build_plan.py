@@ -40,7 +40,9 @@ class BuildPlanTests(unittest.TestCase):
             output = root / "packages"
             operation = prepare(site, repo, "HEAD", output, version=tool_identity())
             plan = read_plan(operation)
-            self.assertEqual(datetime.fromisoformat(plan["deadline"]) - datetime.fromisoformat(plan["created"]), timedelta(hours=4))
+            for record, limit in ((plan, timedelta(minutes=45)), (source, timedelta(hours=4))):
+                elapsed = datetime.fromisoformat(record["deadline"]) - datetime.fromisoformat(record["created"])
+                self.assertEqual(elapsed, limit)
             self.assertEqual(plan["lockfile_sha256"], hashlib.sha256(b"committed").hexdigest())
             self.assertEqual(plan["version"], "1.2.3")
             self.assertEqual(plan["controls"], [])

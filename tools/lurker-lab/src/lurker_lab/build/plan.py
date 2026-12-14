@@ -57,8 +57,9 @@ def prepare(site, repo, revision, output, *, version=None):
         identifier = now.strftime("build-%Y%m%dT%H%M%SZ-") + secrets.token_hex(16)
         hosts = {name: asdict(site.hosts[name]) | {"devices": [], "reboot_guest": False}
                  for name in sorted(HOST_IDS)}
+        limit = timedelta(minutes=45) if output is not None else timedelta(hours=4)
         value = {"schema": 1, "operation": identifier, "created": utc_text(now),
-                 "deadline": utc_text(now + timedelta(hours=4)), "product": product, "version": release,
+                 "deadline": utc_text(now + limit), "product": product, "version": release,
                  "tools": tools | {"commit": version["commit"]}, "hosts": hosts, "assets": assets,
                  "lockfile_sha256": hashlib.sha256(content("Cargo.lock")).hexdigest(),
                  "controls": list(CONTROLS) if output is None else [],
