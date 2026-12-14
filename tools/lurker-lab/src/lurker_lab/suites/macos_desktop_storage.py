@@ -49,6 +49,8 @@ class MacDesktopStorage(MacStorageLifecycle):
         blocked = self.server.readiness(self.identity.uid)
         if not blocked and not self.server.post_approved():
             blocked = 'posted-input-approval-unavailable'
+        if not blocked and not self.server.listen_approved():
+            blocked = 'input-monitoring-approval-unavailable'
         if not blocked and not self.server.screen_capture_approved():
             blocked = 'screen-recording-approval-unavailable'
         if blocked:
@@ -151,7 +153,8 @@ class MacDesktopStorage(MacStorageLifecycle):
             try:
                 owner = MacWindowInput(self.server, child, self.desktop['binary'], window)
                 self.ui = MacStorageControls(owner, self.compiled, self.directory, self.desktop['sha256'])
-                self.workflow(secret.decode('ascii'))
+                with owner.delivery.watch(owner):
+                    self.workflow(secret.decode('ascii'))
                 return True
             except Exception as failure:
                 error = failure

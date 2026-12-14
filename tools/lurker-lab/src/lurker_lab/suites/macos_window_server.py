@@ -39,6 +39,7 @@ class MacWindowServer:
         self.keys = {name: ref.in_dll(cg, 'kCGWindow' + name).value
                      for name in ('OwnerPID', 'Layer', 'Number', 'Bounds', 'Alpha')}
         self.trusted = bind(ax, 'AXIsProcessTrusted', ct.c_bool)
+        self.listen_approved = bind(cg, 'CGPreflightListenEventAccess', ct.c_bool)
         self.post_approved = bind(cg, 'CGPreflightPostEventAccess', ct.c_bool)
         self.screen_capture_approved = bind(cg, 'CGPreflightScreenCaptureAccess', ct.c_bool)
         self.ax_pid = bind(ax, 'AXUIElementGetPid', integer, ref, ct.POINTER(integer))

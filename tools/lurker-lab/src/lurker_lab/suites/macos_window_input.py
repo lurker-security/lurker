@@ -1,7 +1,9 @@
 """Send native input to a single original macOS desktop process."""
 
+from contextlib import ExitStack
 import ctypes as ct
 
+from .macos_window_delivery import MacInputDelivery
 from .macos_window_server import bind
 
 
@@ -16,6 +18,7 @@ class MacWindowInput:
         self.server, self.child, self.binary, self.window = server, child, binary, window.copy()
         graphics = ct.CDLL('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
         ref = ct.c_void_p
+        self.delivery = MacInputDelivery(graphics)
         self.approved = bind(graphics, 'CGPreflightPostEventAccess', ct.c_bool)
         self.mouse = bind(graphics, 'CGEventCreateMouseEvent', ref, ref, ct.c_uint32, CGPoint, ct.c_uint32)
         self.key = bind(graphics, 'CGEventCreateKeyboardEvent', ref, ref, ct.c_uint16, ct.c_bool)
@@ -32,11 +35,13 @@ class MacWindowInput:
                 return current
         raise ValueError('Mac desktop input lost the original window')
 
-    def dispatch(self, down, up, target):
-        if not down or not up or self.target() != target:
+    def dispatch(self, target, *events):
+        if not all(events) or self.target() != target or not self.approved():
             raise ValueError('Mac desktop input could not preserve the original target')
-        self.post(self.child.pid, down)
-        self.post(self.child.pid, up)
+        self.delivery.tag(events)
+        for event in events:
+            self.post(self.child.pid, event)
+        self.delivery.confirm()
 
     def click(self, x, y):
         if not self.approved():
@@ -49,19 +54,28 @@ class MacWindowInput:
         # kCGEventLeftMouseDown, kCGEventLeftMouseUp, kCGMouseButtonLeft
         with self.server.owned(self.mouse(None, 1, point, 0)) as down:
             with self.server.owned(self.mouse(None, 2, point, 0)) as up:
-                self.dispatch(down, up, target)
+                self.dispatch(target, down, up)
+
+    def shortcut(self, name):
+        # winit forwards Command as a separate modifier event to Slint.
+        code = {'select-all': 0, 'manage': 19, 'submit': 36, 'tab': 48}[name]
+        target = self.target()
+        command = 1 << 20
+        sequence = [(code, True, 0), (code, False, 0)]
+        if name != 'tab':
+            sequence = [(55, True, command), (code, True, command), (code, False, command), (55, False, 0)]
+        with ExitStack() as stack:
+            events = []
+            for key, down, mask in sequence:
+                event = stack.enter_context(self.server.owned(self.key(None, key, down)))
+                if not event:
+                    raise ValueError('Mac keyboard event is unavailable')
+                self.flags(event, mask)
+                events.append(event)
+            self.dispatch(target, *events)
 
     def select_all(self):
-        if not self.approved():
-            raise PermissionError('Mac posted-input approval is unavailable')
-        target = self.target()
-        # Command-A replaces the shipping default without using the clipboard.
-        with self.server.owned(self.key(None, 0, True)) as down:
-            with self.server.owned(self.key(None, 0, False)) as up:
-                if down and up:
-                    self.flags(down, 1 << 20)
-                    self.flags(up, 1 << 20)
-                self.dispatch(down, up, target)
+        self.shortcut('select-all')
 
     def text(self, value):
         if not self.approved():
@@ -75,6 +89,8 @@ class MacWindowInput:
             units = (ct.c_uint16 * length).from_buffer_copy(words)
             with self.server.owned(self.key(None, 0, True)) as down:
                 with self.server.owned(self.key(None, 0, False)) as up:
-                    if down:
+                    if down and up:
+                        self.flags(down, 0)
+                        self.flags(up, 0)
                         self.unicode(down, length, units)
-                    self.dispatch(down, up, target)
+                    self.dispatch(target, down, up)
