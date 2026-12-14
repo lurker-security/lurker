@@ -27,6 +27,33 @@ The former combined `run` command is retired. Use the
 [Build command](../ENVIRONMENT_SETUP/BUILD_IMPLEMENTATION_PLAN.md#outcome)
 to produce a new package. QA does not run B01–B04, R05 or Y03.
 
+## Run the native acceptance sequence
+
+For release qualification, use the [acceptance script](../../tools/lurker-lab/tests/suites/run_native_acceptance.py)
+from the same revision as the installed suite. Copy the script outside the
+checkout. Use the Python interpreter from the installed suite environment.
+Use a fresh private output directory in the site file. Supply the portable
+package directory with its original manifest.
+
+```sh
+python -I run_native_acceptance.py --config site.toml --packages ./packages </dev/null
+```
+
+The script copies verified files without the manifest for S01 and E01
+pilots. It runs Debian, FreeBSD, the physical Mac and the other eight hosts.
+It then runs `lurker-test all` three times with the original manifest and
+compares the rounds offline. It checks the package digests, replays each
+snapshot and compares the full HTML report byte for byte.
+
+Read `OUTPUT_ROOT/acceptance/result.json` for the verdicts, comparison and
+report digest. The same directory contains the command arguments, exit
+codes and logs. A product failure or incomplete result stays in the record
+and does not cancel the next independent run. An invalid command result,
+changed inputs or a replay error stops the sequence. Keep the original
+output. Never restart an interrupted sequence to fill an existing result.
+Use the original round ID for collection. Run separate campaigns only on
+assigned resources.
+
 ## Compare three complete rounds
 
 Run the same `all` command three times. Keep the same hosts, packages, test
