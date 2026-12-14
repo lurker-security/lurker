@@ -116,14 +116,15 @@ class NativeX11InputOwnerTests(unittest.TestCase):
         owner = self.owner(app, window, binary=self.fixture)
         self.assertEqual(owner.checkpoint(), {'window': window, 'selection_verified': False, 'input_count': 0})
         self.assertTrue(owner.children_idle())
-        owner.dispatch({'action': 'focus'})
+        owner.dispatch({'action': 'key', 'key': 'select-all'})
+        owner.dispatch({'action': 'key', 'key': 'copy'})
         self.assertEqual(owner.checkpoint(expected_selection=b'private-field'),
-                         {'window': window, 'selection_verified': True, 'input_count': 1})
+                         {'window': window, 'selection_verified': True, 'input_count': 2})
         with self.assertRaises(DesktopInputUnavailable):
             owner.checkpoint(expected_selection=b'private-fiel')
         with self.assertRaisesRegex(DesktopInputUnavailable, 'prior-command-unresolved'):
             owner.dispatch({'action': 'click', 'x': 20, 'y': 30})
-        self.assertEqual(len(self.tracked), 1)
+        self.assertEqual(len(self.tracked), 2)
         self.assertNotIn('private-field', repr(owner.states))
         self.assertEqual(controls.controls.NativeX11ProbeTests.observe(self, app, 'close')[0], 0)
         self.assertEqual(app.wait(timeout=5), 0)

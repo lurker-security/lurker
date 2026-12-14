@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
+#include <X11/keysym.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,15 +30,20 @@ int main(int argc, char **argv) {
     Atom ping = XInternAtom(display, "_NET_WM_PING", False);
     Atom protocols[] = {ping, deletion};
     XSetWMProtocols(display, window, protocols, !strcmp(mode, "no-close") ? 1 : 2);
-    XSelectInput(display, window, StructureNotifyMask);
+    XSelectInput(display, window, StructureNotifyMask | KeyPressMask);
     XMapWindow(display, window);
     Atom clipboard = XInternAtom(display, "CLIPBOARD", False);
     Atom utf8 = XInternAtom(display, "UTF8_STRING", False);
-    if (form) XSetSelectionOwner(display, clipboard, window, CurrentTime);
+    int selected = 0;
     XFlush(display);
     for (;;) {
         XEvent event;
         XNextEvent(display, &event);
+        if (form && event.type == KeyPress && !event.xkey.send_event && (event.xkey.state & ControlMask)) {
+            KeySym key = XLookupKeysym(&event.xkey, 0);
+            if (key == XK_a) selected = 1;
+            if (key == XK_c && selected) XSetSelectionOwner(display, clipboard, window, event.xkey.time);
+        }
         if (form && event.type == SelectionRequest) {
             XSelectionRequestEvent *request = &event.xselectionrequest;
             XEvent reply = {0};
