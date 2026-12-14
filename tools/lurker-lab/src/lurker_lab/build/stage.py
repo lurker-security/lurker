@@ -49,7 +49,10 @@ class Stage:
     def block(self, reason, probe):
         self.guard()
         self.add_evidence("prerequisite", probe)
-        self.stop = BuildStopped("BLOCKED", str(probe.get("capability", reason)))
+        problem = str(probe.get("capability", reason))
+        if detail := probe.get("error") or probe.get("problem"):
+            problem += " — " + redact(str(detail))[:2048]
+        self.stop = BuildStopped("BLOCKED", problem)
         raise self.stop
 
     def add_evidence(self, label, value):
@@ -57,6 +60,11 @@ class Stage:
         if path.exists():
             raise ValueError("duplicate Build observation")
         atomic_json(path, value)
+        if label == "macos-build-commands":
+            for command in value.values():
+                if command.get("exit"):
+                    self.record["failed_logs"] = list(command["logs"].values())
+                    break
         if label == "native-package-audit" and value.get("error"):
             detail = redact(str(value["error"]))[:4096]
             self.record["audit_error"] = detail
@@ -120,6 +128,18 @@ class Stage:
                               "duration_ms": duration_ms, "log": log})
         if status != "PASS":
             problem = identifier
+            if identifier in {"native-build-exit", "native-package-exit"} and exit_value:
+                problem += f" (exit {exit_value})"
+                paths = self.record.get("failed_logs") or [log]
+                for item in reversed(self.record["logs"]):
+                    if item["path"] in paths and item["bytes"]:
+                        try:
+                            with (self.result_root / item["path"]).open("rb") as stream:
+                                stream.seek(max(0, item["bytes"] - 2048))
+                                problem += " — " + stream.read(2048).decode(errors="replace").strip()
+                        except OSError:
+                            problem += " — failed command log unavailable"
+                        break
             if identifier == "native-package-valid" and self.record.get("audit_error"):
                 problem += " — " + self.record["audit_error"]
             self.stop = BuildStopped(status, problem)

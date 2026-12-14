@@ -76,6 +76,25 @@ time.sleep(60)
         log, = stage.record["logs"]
         self.assertEqual((stage.result_root / log["path"]).read_text(), "bad mode, token=[redacted]")
 
+    def test_native_exit_reports_only_the_redacted_failed_log(self):
+        for platform in ("macos", "unix"):
+            recipe = {"assertions": [{"id": "native-build-exit", "expected": 0, "comparison": "exact"}]}
+            stage = Stage(self.root / platform, "B04", recipe, self.stage.deadline)
+            log = stage.add_log("compiler", b"compiler detail, token=private")
+            if platform == "macos":
+                stage.add_evidence("macos-build-commands", {
+                    "veracrypt": {"exit": 1, "logs": {"native.log": log}}})
+                log = stage.add_log("native-build-exit", b"")
+            with self.assertRaisesRegex(BuildStopped, "exit 1.*compiler detail"):
+                stage.check("native-build-exit", 1, exit_value=1, log=log)
+            self.assertEqual(stage.stop.status, "FAIL")
+            self.assertNotIn("private", str(stage.stop))
+
+    def test_blocked_probe_includes_the_prerequisite_error(self):
+        with self.assertRaisesRegex(BuildStopped, "go-runtime-license.*license missing"):
+            self.stage.block("setup", {"capability": "go-runtime-license", "error": "license missing"})
+        self.assertEqual(self.stage.stop.status, "BLOCKED")
+
     def test_empty_stage_is_an_error(self):
         with self.assertRaises(BuildStopped):
             self.stage.run(lambda stage: None)
