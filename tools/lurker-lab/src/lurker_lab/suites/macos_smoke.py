@@ -1,10 +1,7 @@
-"""Run the installed Mac help command with read-only native storage checks."""
-
-from pathlib import Path
+"""Exercise the installed Mac CLI with read-only native storage checks."""
 
 from lurker_lab.common.records import read_json, sha256_file
-from .installed import installed_candidate, private_environment
-from .linux_smoke import help_commands
+from .freebsd_smoke import exercise_cli
 from .schema import fields
 
 
@@ -34,21 +31,6 @@ def capture_state(case, inputs, environment, label, *, cleanup=False):
 
 
 def cli_smoke(case, inputs, identity, state):
-    if identity.system != 'Darwin' or case.recipe['parameters'].get('happy_only') is not True:
-        raise ValueError('the Mac smoke adapter requires its native happy-only recipe')
-    binary = installed_candidate(case, state)
-    environment = private_environment(case, inputs)
-    command, before = capture_state(case, inputs, environment, 'storage-before')
-    if case.retained:
-        case.check('storage-inventory-readable', False, argv=command['argv'], exit_value=command['exit'],
-                   duration_ms=command['duration_ms'], log=command['published_log'], failure_reason='timeout')
-    if before['valid'] is not True:
-        case.block('setup', {'capability': 'native-storage-inventory', 'error': before['error']})
-    case.check('storage-inventory-readable', True)
-    result = case.command('help-exit', [binary, '--help'], case.work, environment)
-    case.check('help-subcommands', help_commands(Path(result['log']).read_text()))
-    command, after = capture_state(case, inputs, environment, 'storage-after')
-    case.check('storage-unchanged', after == before and not case.retained, argv=command['argv'], exit_value=command['exit'],
-               duration_ms=command['duration_ms'], log=command['published_log'],
-               failure_reason='timeout' if case.retained else 'assertion')
-    case.cleanup = 'clean'
+    if identity.system != 'Darwin' or case.recipe['host'] != 'macos':
+        raise ValueError('the Mac smoke adapter requires its native recipe')
+    return exercise_cli(case, inputs, state, capture_state)

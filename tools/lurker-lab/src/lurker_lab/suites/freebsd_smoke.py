@@ -41,7 +41,7 @@ def capture_state(case, inputs, identity, environment, label):
 
 
 def exercise_cli(case, inputs, state, capture):
-    """Share the fixed CLI sequence; each BSD supplies its native observer."""
+    """Run the fixed CLI sequence with the native storage observer."""
     binary = installed_candidate(case, state)
     environment = private_environment(case, inputs)
     command, before = capture(case, inputs, environment, "storage-before")
@@ -58,8 +58,9 @@ def exercise_cli(case, inputs, state, capture):
                duration_ms=result["duration_ms"], log=result["published_log"])
     case.check("unknown-exit", result["exit"])
     command, after = capture(case, inputs, environment, "storage-after")
-    case.check("storage-unchanged", after == before, argv=command["argv"], exit_value=command["exit"],
-               duration_ms=command["duration_ms"], log=command["published_log"])
+    case.check("storage-unchanged", after == before and not case.retained, argv=command["argv"], exit_value=command["exit"],
+               duration_ms=command["duration_ms"], log=command["published_log"],
+               failure_reason="timeout" if case.retained else "assertion")
     case.cleanup = "clean"
 
 

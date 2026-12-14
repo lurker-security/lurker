@@ -15,14 +15,16 @@ OPERATIONS = {"workspace-check", "workspace-tests", "script-tests", "release-bui
 
 
 class PilotCatalogTests(unittest.TestCase):
-    def test_physical_mac_integration_recipes_explicitly_exclude_rejection_routes(self):
+    def test_physical_mac_pilot_includes_unknown_subcommand(self):
         recipes = {item["id"]: item for item in pilot_recipes("macos", "1" * 64)}
-        for identifier, excluded in (("S01", "unknown-"), ("E01", "wrong-")):
-            recipe = recipes[identifier]
-            self.assertTrue(recipe["parameters"]["happy_only"])
-            self.assertTrue(recipe["key"].endswith("/happy-only"))
-            self.assertFalse(any(item["id"].startswith(excluded) for item in recipe["assertions"]))
-        self.assertNotIn("unknown", recipes["S01"]["parameters"])
+        smoke = recipes["S01"]
+        self.assertTrue(smoke["key"].endswith("/default"))
+        self.assertEqual(smoke["parameters"]["unknown"], "lurker-lab-unrecognized-subcommand")
+        self.assertEqual([item["id"] for item in smoke["assertions"][-3:]],
+                         ["unknown-completed", "unknown-exit", "storage-unchanged"])
+        self.assertTrue(recipes["E01"]["parameters"]["happy_only"])
+        self.assertTrue(recipes["E01"]["key"].endswith("/happy-only"))
+        self.assertFalse(any(item["id"].startswith("wrong-") for item in recipes["E01"]["assertions"]))
         self.assertNotIn("wrong_diagnostic", recipes["E01"]["parameters"])
         self.assertNotIn("private_diagnostics", recipes["E01"]["parameters"])
         self.assertEqual(recipes["B04"]["parameters"]["version"], recipes["B05"]["parameters"]["version"])
