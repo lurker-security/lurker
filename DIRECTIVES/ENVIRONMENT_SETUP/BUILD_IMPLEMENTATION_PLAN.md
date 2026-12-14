@@ -102,6 +102,16 @@ collection, verification and any subsequent retry.
 | Fedora | In `scripts/linux_private_elf.py`, identify the `zlib-ng-compat` RPM that owns the bundled library. Match its architecture and verify the `zlib-ng` notice against its source and version. Do not assume a package name returns one row. | Accept a valid x86_64 library with both x86_64 and i686 packages installed. Reject an unrelated or absent notice. |
 | NetBSD | In `scripts/build-bsd-package.py`, set the public build information file to mode `0644` before `pkg_create`. Keep the worker’s private `077` umask. | Verify that `+BUILD_INFO` has mode `0644` in the package. The audit must still reject `0600`. Keep private logs private. |
 
+For Fedora, also check the Go runtime notices if the compiler RPM omits
+them from `GOROOT`. Match the source RPM and architecture. Check the
+installed notice bytes against the RPM file digests.
+
+On the physical Mac, honor the selected LLVM path. Keep compiled VeraCrypt
+and wxWidgets objects separate when the compiler, architecture or SDK changes.
+If a compiler fails before the DMG command starts, record the failed command
+and its log. Retain the lock if the build could have attached a disk image
+and the cleanup result is uncertain.
+
 ### 2. Enforce one 45-minute limit per target
 
 For `lurker-build all`, start the target's clock at dispatch. Save its
@@ -266,13 +276,13 @@ targets built successfully. The command does not rebuild or replace files.
 
 ## Definition of done
 
-- [ ] Pass the focused checks in steps 1–4. Verify one deadline per target,
+- [x] Pass the focused checks in steps 1–4. Verify one deadline per target,
   no surviving owned compiler after timeout, incremental publication,
   accurate errors, recovery without a rebuild and safe cleanup.
-- [ ] Install the wheel outside the source tree. Check entry points, imports
+- [x] Install the wheel outside the source tree. Check entry points, imports
   and worker contents. Verify the portable mapping for all eleven targets
   without a previous operation directory.
-- [ ] Verify the [independent execution checks](COMMON.md#deterministic-execution)
+- [x] Verify the [independent execution checks](COMMON.md#deterministic-execution)
   with closed standard input and no model, Setup or QA history required.
   Check that a retry starts zero release commands on passing targets.
 - [ ] Account for all eleven targets across the original and retry operations.
@@ -283,6 +293,6 @@ targets built successfully. The command does not rebuild or replace files.
 - [ ] Independently check the portable directory after relocation. Verify
   each file against the manifest. The [QA plan](../TEST_SUITES/IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse)
   owns acceptance without the manifest. Build must finish independently.
-- [ ] Update the [operator index](README.md#build-and-packaging), CLI help
+- [x] Update the [operator index](README.md#build-and-packaging), CLI help
   and inventory guidance to match the delivered commands, inputs, exit
   codes and recovery procedure. Keep the Setup interface unchanged.
