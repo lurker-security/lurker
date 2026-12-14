@@ -78,6 +78,26 @@ class StorageOptionControls(unittest.TestCase):
                               recipe['parameters']['private_diagnostics']['refuse']['existing-destination'])
 
     @unittest.skipIf(os.getuid() == 0, 'native case requires a login user')
+    def test_mac_drivers_and_tools_follow_the_fixture(self):
+        from lurker_lab.suites.worker import required_capabilities, required_tools
+        for suite in ('storage-options', 'macos-platform'):
+            catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite=suite)
+            for row in rows:
+                if row['id'] not in {'V04', 'V05', 'V06', 'V07', 'V08', 'M02', 'M04', 'M06'}:
+                    continue
+                recipe = catalog['recipes'][row['recipe_sha256']]
+                backend = row['key'].split('/')[2]
+                directory = backend in {'gocryptfs', 'cryfs', 'cryptomator'}
+                capabilities = set()
+                if row['id'] not in {'V07', 'V08', 'M06'}:
+                    if directory:
+                        capabilities = {'macos.fuse-t-installation'}
+                    elif backend == 'veracrypt':
+                        capabilities = {'macos.macfuse-installation'}
+                with self.subTest(key=row['key']):
+                    self.assertEqual(required_capabilities(recipe), capabilities)
+                    self.assertEqual(required_tools(recipe), {'python', 'cc'} if directory else {'python'})
+
     def test_mac_uses_the_installed_cli_on_all_private_refusal_fixtures(self):
         identity = SimpleNamespace(host_id='macos', system='Darwin', uid=os.getuid())
         expected = set(refusal_scope_keys('macos'))

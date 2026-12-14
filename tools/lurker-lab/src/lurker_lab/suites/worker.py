@@ -75,7 +75,7 @@ from .openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSA
                                     REBOOT_OPERATION as OPENBSD_RAID1C_REBOOT)
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
-from .qualification_scope import filesystem_scope
+from .qualification_scope import DIRECTORY_ENGINES, filesystem_scope
 from .receipts import host_record
 from .round_reboot import reboot_stage_name
 from .schema import digest, fields, schema
@@ -111,6 +111,12 @@ def required_capabilities(recipe):
     if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'openbsd':
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'macos':
+        if recipe['id'] in {'V04', 'V05', 'V06'}:
+            backend = recipe['parameters']['backend']
+            if backend in DIRECTORY_ENGINES:
+                return {'macos.fuse-t-installation'}
+            if backend == 'veracrypt':
+                return {'macos.macfuse-installation'}
         return set()
     if recipe['operation'] in {'openbsd-preferences', OPENBSD_DIRECTORY_REBOOT, OPENBSD_SOFTRAID_METADATA,
                                OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL, OPENBSD_RAID1C_REBOOT}:
@@ -138,7 +144,8 @@ def required_capabilities(recipe):
         return {'macos.fuse-t-installation'}
     if recipe['operation'] == 'macos-veracrypt-keyfile':
         return {'macos.macfuse-installation'}
-    if recipe['operation'] in {'macos-veracrypt-profile', 'macos-veracrypt-storage'}:
+    if recipe['operation'] in {'macos-veracrypt-profile', 'macos-veracrypt-storage',
+                               'macos-native-guardian', 'macos-ufs2-rename'}:
         return {'macos.macfuse-installation'}
     if recipe['operation'] == 'macos-partition-storage':
         return {'macos.macfuse-installation'} if recipe['parameters']['backend'] == 'veracrypt' else set()
@@ -258,7 +265,9 @@ def required_tools(recipe):
         return set()
     if operation == 'macos-veracrypt-keyfile':
         return {'python'}
-    if operation == 'macos-veracrypt-profile':
+    if operation == 'storage-option-refusal' and recipe['host'] == 'macos':
+        return {'python', 'cc'} if recipe['parameters'].get('backend') in DIRECTORY_ENGINES else {'python'}
+    if operation in {'macos-veracrypt-profile', 'macos-native-guardian', 'macos-ufs2-rename', 'macos-device-policy'}:
         return {'python'}
     if operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
         return {'python', 'cc'} if recipe['id'] == 'V01' else {'python'}
