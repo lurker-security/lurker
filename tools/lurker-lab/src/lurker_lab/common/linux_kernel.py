@@ -7,7 +7,7 @@ import subprocess
 
 from lurker_lab.common.records import atomic_json, sha256_file
 from .probes import capability
-from .protected_install import trusted_path
+from .component_proof import trusted_path
 
 
 MODULES = ("dm_crypt", "btrfs", "ext4", "xfs", "exfat", "fuse", "ufs", "hammer2", "zfs", "apfs")
@@ -92,14 +92,19 @@ def ufs_boot_configuration(path=Path("/proc/config.gz")):
     return {"source": str(path), "available": True, "options": observed}
 
 
-def probe(identity, journal):
+def probe(identity, journal, *, required=None):
     if identity.system != "Linux":
         return []
     modinfo = next((path for path in map(Path, ("/usr/sbin/modinfo", "/sbin/modinfo", "/usr/bin/modinfo"))
                     if path.is_file() and os.access(path, os.X_OK)), None)
-    records = [headers(identity.release)] + [module(name, identity.release, modinfo) for name in MODULES]
-    ufs = next(record for record in records if record["id"] == "kernel.module.ufs")
-    ufs["observed"]["boot_configuration"] = ufs_boot_configuration()
+    records = [headers(identity.release)] if required is None else []
+    for name in MODULES:
+        if required is not None and "kernel.module." + name not in required:
+            continue
+        row = module(name, identity.release, modinfo)
+        if name == "ufs":
+            row["observed"]["boot_configuration"] = ufs_boot_configuration()
+        records.append(row)
     atomic_json(Path(journal) / "linux-kernel.json", {"schema": 1, "release": identity.release, "capabilities": records,
                                                    "scope": "Installed module cohort and exposed loaded-source identities; no filesystem write qualification."})
     return records

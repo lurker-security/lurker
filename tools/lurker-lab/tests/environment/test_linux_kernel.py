@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.environment.linux_kernel import matching_release, module, ufs_boot_configuration
+from lurker_lab.common.linux_kernel import matching_release, module, ufs_boot_configuration
 
 
 class LinuxKernelTests(unittest.TestCase):
@@ -37,8 +37,8 @@ class LinuxKernelTests(unittest.TestCase):
     def test_missing_or_unqueryable_native_module_is_blocked(self):
         record = module("hammer2", "6.12.118-cloud", None)
         self.assertEqual(record["status"], "blocked")
-        with patch("lurker_lab.environment.linux_kernel.trusted_path"), \
-             patch("lurker_lab.environment.linux_kernel.subprocess.run", side_effect=subprocess.CalledProcessError(1, ['modinfo'])):
+        with patch("lurker_lab.common.linux_kernel.trusted_path"), \
+             patch("lurker_lab.common.linux_kernel.subprocess.run", side_effect=subprocess.CalledProcessError(1, ['modinfo'])):
             self.assertEqual(module("hammer2", "6.12.118-cloud", "/sbin/modinfo")["status"], "blocked")
         with self.assertRaisesRegex(ValueError, "unrecognized"):
             module("arbitrary-module", "6.12.118-cloud", None)
@@ -55,8 +55,8 @@ class LinuxKernelTests(unittest.TestCase):
                 if str(path) == "/lib/modules/6.12.118-cloud":
                     return Path("/verified-cohort")
                 return original(path, **kwargs)
-            with patch("lurker_lab.environment.linux_kernel.trusted_path"), \
-                 patch("lurker_lab.environment.linux_kernel.subprocess.run", side_effect=query), \
+            with patch("lurker_lab.common.linux_kernel.trusted_path"), \
+                 patch("lurker_lab.common.linux_kernel.subprocess.run", side_effect=query), \
                  patch.object(Path, "resolve", resolve):
                 record = module("ufs", "6.12.118-cloud", "/sbin/modinfo")
             self.assertEqual(record["status"], "blocked")
@@ -71,11 +71,11 @@ class LinuxKernelTests(unittest.TestCase):
                 def query(argv, **kwargs):
                     value = "(builtin)" if argv[-2] == "filename" else ""
                     return subprocess.CompletedProcess(argv, 0, value, "")
-                with patch("lurker_lab.environment.linux_kernel.trusted_path"), \
-                     patch("lurker_lab.environment.linux_kernel.subprocess.run", side_effect=query), \
+                with patch("lurker_lab.common.linux_kernel.trusted_path"), \
+                     patch("lurker_lab.common.linux_kernel.subprocess.run", side_effect=query), \
                      patch.object(Path, "read_text", return_value=entries), \
                      patch.object(Path, "exists", return_value=False), \
-                     patch("lurker_lab.environment.linux_kernel.sha256_file", return_value="a" * 64):
+                     patch("lurker_lab.common.linux_kernel.sha256_file", return_value="a" * 64):
                     record = module(name, "6.12.118-cloud", "/sbin/modinfo")
                 self.assertEqual(record["status"], expected)
 

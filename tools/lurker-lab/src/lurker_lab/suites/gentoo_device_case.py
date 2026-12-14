@@ -8,7 +8,7 @@ import secrets
 import shutil
 
 from lurker_lab.common.records import atomic_bytes, json_bytes
-from lurker_lab.environment.linux_kernel import ufs_boot_configuration
+from lurker_lab.common.linux_kernel import ufs_boot_configuration
 from .bundles import load_json
 from .capacity import allocation_capacity
 from .gentoo_device_recipe import gentoo_device_recipe

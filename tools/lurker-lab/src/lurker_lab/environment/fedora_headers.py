@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 
 from lurker_lab.common.records import atomic_json
-from .linux_kernel import headers
+from lurker_lab.common.linux_kernel import headers
 from .packages import command
 from .protected_install import trusted_path
 from .rpm_packages import DNF

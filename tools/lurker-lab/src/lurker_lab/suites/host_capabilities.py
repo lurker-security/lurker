@@ -7,9 +7,10 @@ import stat
 import subprocess
 
 from lurker_lab.common.records import read_json, sha256_file
-from lurker_lab.environment import age_probe, cms_probe, gnupg_probe, linux_kernel
+from lurker_lab.environment import age_probe, cms_probe, gnupg_probe
+from lurker_lab.common import linux_kernel
 from lurker_lab.common.probes import capability
-from lurker_lab.environment.protected_install import trusted_path
+from lurker_lab.common.component_proof import trusted_path
 from lurker_lab.common.component_proof import observe_installation
 
 
@@ -112,7 +113,7 @@ def native_capabilities(host, identity, owner, environment, journal, required):
         access = os.access("/dev/fuse", os.R_OK | os.W_OK)
         records.append(capability("fuse.device-access", {"accessible": True}, {"accessible": access}, access))
     if identity.system == "Linux":
-        measure(["kernel.module." + name for name in linux_kernel.MODULES], lambda: linux_kernel.probe(identity, journal))
+        measure(["kernel.module." + name for name in linux_kernel.MODULES], lambda: linux_kernel.probe(identity, journal, required=required))
         measure(["host.linux-filesystem"], lambda: filesystem_helper(identity.system, environment))
         measure(["host.linux-ufs2"], lambda: corrected_driver(environment))
     elif identity.system == "FreeBSD":

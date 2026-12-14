@@ -7,7 +7,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 from lurker_lab.common.records import atomic_json, sha256_file
-from .linux_kernel import headers
+from lurker_lab.common.linux_kernel import headers
 from .packages import command
 from .protected_install import trusted_path
 

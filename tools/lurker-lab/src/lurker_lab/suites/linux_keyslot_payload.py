@@ -7,7 +7,7 @@ import platform
 import sys
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.environment.protected_install import trusted_path
+from lurker_lab.common.component_proof import trusted_path
 from .catalog import DIMENSIONS, LINUX, assertion, key_for
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged

@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from lurker_lab.environment.linux_kernel import module
+from lurker_lab.common.linux_kernel import module
 from lurker_lab.common.component_proof import observe_installation
 
 from .linux_install import native_action

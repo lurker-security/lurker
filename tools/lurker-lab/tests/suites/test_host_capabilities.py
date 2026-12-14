@@ -12,6 +12,15 @@ class HostCapabilityTests(unittest.TestCase):
         return probes.native_capabilities(SimpleNamespace(tools={"python": "/bin/python"}),
                                           SimpleNamespace(system=system), {"token": "test"}, {}, None, set(names))
 
+    def test_kernel_check_only_reads_the_selected_runtime_modules(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        identity = SimpleNamespace(system="Linux", release="test")
+        with patch.object(probes.linux_kernel, "headers", side_effect=AssertionError("build headers")), \
+             patch.object(probes.linux_kernel, "module", return_value={"id": "kernel.module.fuse"}) as module:
+            rows = probes.native_capabilities(None, identity, None, {}, root, {"kernel.module.fuse"})
+        self.assertIn({"id": "kernel.module.fuse"}, rows)
+        self.assertEqual([call.args[:2] for call in module.call_args_list], [("fuse", "test")])
+
     def test_missing_helper_does_not_discard_other_capabilities(self):
         with patch.object(probes, "trusted_path", side_effect=FileNotFoundError("helper")), \
              patch.object(probes.linux_kernel, "probe", return_value=[{"id": "kernel.module.fuse", "status": "ready"}]), \
