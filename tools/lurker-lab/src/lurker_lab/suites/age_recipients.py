@@ -7,6 +7,7 @@ from pathlib import Path
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_metadata import recipient_profile
 from .age_passphrase import file_observation, remove_private_files, terminal_check
+from .file_catalog import require_file_recipe
 from .installed import installed_candidate, private_environment
 
 
@@ -31,11 +32,7 @@ def fixture_command(case, inputs, environment, label, argv, assertion):
 
 
 def age_recipients(case, inputs, identity, state, fixture):
-    happy_only = case.recipe['parameters'].get('happy_only') is True
-    if identity.system == 'Darwin' and not happy_only:
-        raise ValueError('the physical Mac requires a frozen happy-only age recipe')
-    if identity.system not in {'Linux', 'FreeBSD', 'DragonFly', 'NetBSD', 'OpenBSD', 'Darwin'}:
-        raise ValueError('this age adapter requires an admitted Unix package installation')
+    require_file_recipe(case.recipe, identity, "E02")
     missing = sorted(name for name in ('age', 'age-keygen') if not inputs.tools.get(name))
     if missing:
         case.block('setup', {'capability': 'file.age-pq', 'missing': missing})
@@ -113,26 +110,25 @@ def age_recipients(case, inputs, identity, state, fixture):
                 matching = restored.get('regular') is True and restored.get('sha256') == expected['sha256'] and restored.get('bytes') == len(data)
                 case.check(match, matching and destination.read_bytes() == data)
                 case.check(privacy, restored['private'])
-        if not happy_only:
-            key, recipient = payload / 'classical.identity', payload / 'classical.recipient'
-            fixture_command(case, inputs, environment, 'classical-keygen',
-                            [inputs.tools['age-keygen'], '-pq=false', '-o', str(key)], 'classical-fixture-ready')
-            fixture_command(case, inputs, environment, 'classical-recipient',
-                            [inputs.tools['age-keygen'], '-y', '-o', str(recipient), str(key)], 'classical-fixture-ready')
-            public = recipient.read_bytes().strip() if file_observation(recipient).get('regular') is True else b''
-            case.check('classical-fixture-ready', file_observation(key)['private'] and public.startswith(b'age1')
-                       and not public.startswith((b'age1pq1', b'age1tagpq1')))
-            original.update({path: sha256_file(path) for path in (key, recipient)})
-            result = case.private_operation('classical-encrypt',
-                [binary, 'encrypt', '--type', 'age', '--public-key', str(recipient), str(source), str(rejected)],
-                case.work, environment, inputs)
-            terminal_check(case, 'classical-encrypt-terminal-protocol', result)
-            case.check('classical-encrypt-exit', result['exit'])
-            case.check('classical-diagnostic', result['diagnostics'].get('pq-required') is True)
-            case.check('classical-output-absent', not os.path.lexists(rejected))
-            staging = sum(len(list(path.glob('.lurker-file-*'))) for path in (payload, Path(environment['TMPDIR']), Path(environment['HOME'])))
-            case.add_evidence('private-staging', {'count': staging})
-            case.check('private-staging-absent', staging == 0)
+        key, recipient = payload / 'classical.identity', payload / 'classical.recipient'
+        fixture_command(case, inputs, environment, 'classical-keygen',
+                        [inputs.tools['age-keygen'], '-pq=false', '-o', str(key)], 'classical-fixture-ready')
+        fixture_command(case, inputs, environment, 'classical-recipient',
+                        [inputs.tools['age-keygen'], '-y', '-o', str(recipient), str(key)], 'classical-fixture-ready')
+        public = recipient.read_bytes().strip() if file_observation(recipient).get('regular') is True else b''
+        case.check('classical-fixture-ready', file_observation(key)['private'] and public.startswith(b'age1')
+                   and not public.startswith((b'age1pq1', b'age1tagpq1')))
+        original.update({path: sha256_file(path) for path in (key, recipient)})
+        result = case.private_operation('classical-encrypt',
+            [binary, 'encrypt', '--type', 'age', '--public-key', str(recipient), str(source), str(rejected)],
+            case.work, environment, inputs)
+        terminal_check(case, 'classical-encrypt-terminal-protocol', result)
+        case.check('classical-encrypt-exit', result['exit'])
+        case.check('classical-diagnostic', result['diagnostics'].get('pq-required') is True)
+        case.check('classical-output-absent', not os.path.lexists(rejected))
+        staging = sum(len(list(path.glob('.lurker-file-*'))) for path in (payload, Path(environment['TMPDIR']), Path(environment['HOME'])))
+        case.add_evidence('private-staging', {'count': staging})
+        case.check('private-staging-absent', staging == 0)
         case.check('source-unchanged', all(file_observation(path).get('sha256') == value for path, value in original.items())
                    and sha256_file(fixture) == expected['sha256'])
     finally:

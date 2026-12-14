@@ -7,6 +7,7 @@ import secrets
 import stat
 
 from lurker_lab.common.records import atomic_bytes, sha256_file
+from .file_catalog import require_file_recipe
 from .installed import installed_candidate, private_environment
 
 
@@ -53,11 +54,7 @@ def terminal_check(case, identifier, result):
 
 
 def age_passphrase(case, inputs, identity, state, fixture):
-    happy_only = case.recipe["parameters"].get("happy_only") is True
-    if identity.system == "Darwin" and not happy_only:
-        raise ValueError("the physical Mac requires a frozen happy-only age recipe")
-    if identity.system not in {"Linux", "FreeBSD", "DragonFly", "NetBSD", "OpenBSD", "Darwin"}:
-        raise ValueError("this age adapter requires an admitted Unix package installation")
+    require_file_recipe(case.recipe, identity, "E01")
     binary = installed_candidate(case, state)
     expected = case.recipe["parameters"]["input"]
     fixture = Path(fixture)
@@ -99,20 +96,19 @@ def age_passphrase(case, inputs, identity, state, fixture):
         matching = decrypted.get("regular") is True and decrypted.get("bytes") == len(data) and decrypted.get("sha256") == expected["sha256"]
         case.check("restored-byte-match", matching and restored.read_bytes() == data)
         case.check("restored-private", decrypted["private"])
-        if not happy_only:
-            wrong_credential = secrets.token_urlsafe(32).encode("ascii")
-            if wrong_credential == credential:
-                raise ValueError("private case credentials unexpectedly match")
-            result = case.private_terminal_operation("age-wrong-decrypt", [binary, "decrypt", "--type", "age", "--passphrase", str(cipher), str(wrong)],
-                                             case.work, environment, inputs, ["Passphrase: "], [wrong_credential])
-            terminal_check(case, "wrong-decrypt-terminal-protocol", result)
-            case.check("wrong-decrypt-completed", result["status"] == "completed")
-            case.check("wrong-decrypt-exit", result["exit"])
-            case.check("wrong-diagnostic", result['diagnostics'].get('wrong') is True)
-            case.check("wrong-output-absent", not os.path.lexists(wrong))
-            staging = sum(len(list(directory.glob(".lurker-file-*"))) for directory in (payload, Path(environment["TMPDIR"]), Path(environment["HOME"])))
-            case.add_evidence("wrong-private-staging", {"count": staging})
-            case.check("wrong-private-staging-absent", staging == 0)
+        wrong_credential = secrets.token_urlsafe(32).encode("ascii")
+        if wrong_credential == credential:
+            raise ValueError("private case credentials unexpectedly match")
+        result = case.private_terminal_operation("age-wrong-decrypt", [binary, "decrypt", "--type", "age", "--passphrase", str(cipher), str(wrong)],
+                                         case.work, environment, inputs, ["Passphrase: "], [wrong_credential])
+        terminal_check(case, "wrong-decrypt-terminal-protocol", result)
+        case.check("wrong-decrypt-completed", result["status"] == "completed")
+        case.check("wrong-decrypt-exit", result["exit"])
+        case.check("wrong-diagnostic", result['diagnostics'].get('wrong') is True)
+        case.check("wrong-output-absent", not os.path.lexists(wrong))
+        staging = sum(len(list(directory.glob(".lurker-file-*"))) for directory in (payload, Path(environment["TMPDIR"]), Path(environment["HOME"])))
+        case.add_evidence("wrong-private-staging", {"count": staging})
+        case.check("wrong-private-staging-absent", staging == 0)
         case.check("source-unchanged", file_observation(source).get("sha256") == expected["sha256"] and sha256_file(fixture) == expected["sha256"])
     finally:
         if not case.retained:

@@ -1,10 +1,12 @@
 import unittest
+from types import SimpleNamespace
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.assertions import validate_expected
 from lurker_lab.suites.catalog import BITCOIN, PILOT_IDS, pilot_recipes, qualification_catalog
 from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, GPG_WRONG_PASSPHRASE, age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe, gpg_mixed_recipe
 from lurker_lab.suites.schema import case_key
+from lurker_lab.suites.file_catalog import require_file_recipe
 from lurker_lab.suites.file_catalog import CMS_CERTIFICATE_LABELS, CMS_KEY_LENGTH_DIAGNOSTIC, CMS_WRONG_PASSPHRASE, cms_mixed_recipe, cms_recipient_recipe, cms_shared_recipe
 
 
@@ -189,19 +191,22 @@ class FileCatalogTests(unittest.TestCase):
             for item in recipe['assertions']:
                 validate_expected(item['comparison'], item['expected'])
 
-    def test_mac_recipe_excludes_all_intentional_rejections(self):
-        recipe = age_recipient_recipe('macos')
-        self.assertTrue(recipe['parameters']['happy_only'])
-        self.assertTrue(recipe['key'].endswith('/happy-only'))
-        self.assertEqual(recipe['parameters']['private_diagnostics'], {})
-        self.assertFalse(any(item['id'].startswith('classical-') for item in recipe['assertions']))
+    def test_each_age_refusal_requires_a_frozen_diagnostic_and_absent_output(self):
+        for host in HOST_IDS:
+            recipe = age_recipient_recipe(host)
+            self.assertTrue(recipe['key'].endswith('/default'))
+            self.assertEqual(recipe['parameters']['private_diagnostics'], {'classical-encrypt': {'pq-required': CLASSICAL_DIAGNOSTIC}})
+            identifiers = [item['id'] for item in recipe['assertions']]
+            self.assertIn('classical-output-absent', identifiers)
+            self.assertIn('private-staging-absent', identifiers)
 
-    def test_vm_refusal_has_a_frozen_diagnostic_class_and_absence_assertions(self):
-        recipe = age_recipient_recipe('debian')
-        self.assertFalse(recipe['parameters']['happy_only'])
-        self.assertEqual(recipe['parameters']['private_diagnostics'], {'classical-encrypt': {'pq-required': CLASSICAL_DIAGNOSTIC}})
-        self.assertIn('classical-output-absent', [item['id'] for item in recipe['assertions']])
-        self.assertIn('private-staging-absent', [item['id'] for item in recipe['assertions']])
+    def test_mac_rejects_a_reduced_or_foreign_file_recipe_before_execution(self):
+        identity = SimpleNamespace(host_id='macos', system='Darwin')
+        reduced = age_recipient_recipe('macos')
+        reduced['key'] = reduced['key'].removesuffix('/default') + '/happy-only'
+        for recipe in (reduced, age_recipient_recipe('debian')):
+            with self.assertRaisesRegex(ValueError, 'assigned native recipe'):
+                require_file_recipe(recipe, identity, 'E02')
 
     def test_recipes_are_independent_and_do_not_change_pilot_or_qualification(self):
         first = age_recipient_recipe('debian')

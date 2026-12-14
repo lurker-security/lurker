@@ -1,6 +1,5 @@
 from dataclasses import replace
 from pathlib import Path
-import platform
 import sys
 from types import SimpleNamespace
 import unittest
@@ -65,11 +64,12 @@ class NativeAgeCaseTests(unittest.TestCase):
         with patch("lurker_lab.suites.age_passphrase.installed_candidate", side_effect=self.installed), \
              patch("lurker_lab.suites.age_passphrase.secrets.token_urlsafe", side_effect=[RIGHT, WRONG]) as credentials, \
              patch.object(case, "private_terminal_operation", wraps=case.private_terminal_operation) as terminal:
-            system = "Darwin" if host == "macos" else platform.system()
-            result = case.run(lambda item: age_passphrase(item, self.inputs, SimpleNamespace(system=system), {}, self.payload))
+            system = "Darwin" if host == "macos" else "Linux"
+            result = case.run(lambda item: age_passphrase(item, self.inputs, SimpleNamespace(host_id=host, system=system), {}, self.payload))
             if host == "macos":
-                self.assertEqual(credentials.call_count, 1)
-                self.assertEqual([call.args[0] for call in terminal.call_args_list], ["age-encrypt", "age-decrypt"])
+                self.assertEqual(credentials.call_count, 2)
+                self.assertEqual([call.args[0] for call in terminal.call_args_list],
+                                 ["age-encrypt", "age-decrypt", "age-wrong-decrypt"])
         for root in (case.work, case.result_root):
             for path in root.rglob("*"):
                 if path.is_file():
@@ -92,10 +92,15 @@ class NativeAgeCaseTests(unittest.TestCase):
         result = self.execute()
         self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
 
-    def test_mac_policy_runs_only_the_successful_round_trip_and_owned_file_cleanup(self):
+    def test_mac_requires_wrong_passphrase_refusal_and_private_cleanup(self):
         result = self.execute(host="macos")
         self.assertEqual((result["status"], result["cleanup"]), ("PASS", "clean"))
-        self.assertFalse(any(step["id"].startswith("wrong-") for step in result["steps"]))
+        self.assertIn("wrong-private-staging-absent", [step["id"] for step in result["steps"]])
+
+    def test_mac_rejects_a_wrong_passphrase_success(self):
+        self.binary.write_text(self.binary.read_text().replace("SystemExit(7)", "SystemExit(0)"))
+        result = self.execute(host="macos")
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "wrong-decrypt-exit"))
 
     def test_wrong_credential_cannot_leave_partial_plaintext_and_still_pass(self):
         self.binary.write_text(self.binary.read_text().replace("# WRONG_OUTPUT", "destination.write_bytes(b'partial plaintext')"))

@@ -15,18 +15,19 @@ OPERATIONS = {"workspace-check", "workspace-tests", "script-tests", "release-bui
 
 
 class PilotCatalogTests(unittest.TestCase):
-    def test_physical_mac_pilot_includes_unknown_subcommand(self):
+    def test_physical_mac_pilot_includes_unknown_subcommand_and_wrong_passphrase(self):
         recipes = {item["id"]: item for item in pilot_recipes("macos", "1" * 64)}
         smoke = recipes["S01"]
         self.assertTrue(smoke["key"].endswith("/default"))
         self.assertEqual(smoke["parameters"]["unknown"], "lurker-lab-unrecognized-subcommand")
         self.assertEqual([item["id"] for item in smoke["assertions"][-3:]],
                          ["unknown-completed", "unknown-exit", "storage-unchanged"])
-        self.assertTrue(recipes["E01"]["parameters"]["happy_only"])
-        self.assertTrue(recipes["E01"]["key"].endswith("/happy-only"))
-        self.assertFalse(any(item["id"].startswith("wrong-") for item in recipes["E01"]["assertions"]))
-        self.assertNotIn("wrong_diagnostic", recipes["E01"]["parameters"])
-        self.assertNotIn("private_diagnostics", recipes["E01"]["parameters"])
+        age = recipes["E01"]
+        self.assertTrue(age["key"].endswith("/default"))
+        self.assertEqual(age["parameters"]["private_diagnostics"], {"age-wrong-decrypt": {"wrong": "Decrypting age file:"}})
+        self.assertEqual([item["id"] for item in age["assertions"][-8:-2]],
+                         ["wrong-decrypt-terminal-protocol", "wrong-decrypt-completed", "wrong-decrypt-exit",
+                          "wrong-diagnostic", "wrong-output-absent", "wrong-private-staging-absent"])
         self.assertEqual(recipes["B04"]["parameters"]["version"], recipes["B05"]["parameters"]["version"])
 
     def test_all_eleven_native_profiles_expand_the_same_fixed_pilot_ids(self):
