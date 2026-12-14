@@ -81,7 +81,7 @@ Keep the existing [SSH job runner](REMOTE.md) available for its current callers.
 
 ## Verify the all-host report
 
-1. Install the wheel on a clean coordinator. Run `lurker-test full-report --destination ./preview` outside the checkout. Compare all keys with the [case inventory](TEST_CASES.html). Require eleven hosts and NOT RUN for each case.
+1. Install the wheel on the coordinator. Run `lurker-test full-report --destination ./preview`. Compare all keys with the [case inventory](TEST_CASES.html). Require eleven hosts and NOT RUN for each case.
 2. Collect a partial round. Compare the selected keys and statuses with the published results. Check that all other keys remain visible. Deliver a late result. Check the updated row, the earlier revision and the unchanged original files.
 3. Render the same [input records](REPORT.md#all-host-report) on a second system with the same tool version. Reverse the order of the site directories. Change the time zone and the Python hash seed. Require identical HTML bytes and valid internal links.
 4. Supply conflicting copies of one run or damage a receipt. Require an error and the previous page. Keep the original test verdicts.
@@ -158,10 +158,10 @@ and an independent case. No new product case or weaker assertion is allowed.
 
 - Replace checkout preparation in `worker.py` and `preflight.py` with
   [direct host and case checks](SCOPE.md#check-readiness-without-changing-the-host-configuration).
-  Remove checkout capacity, product build tools, P10 header checks,
-  `source_clean()` and post-reboot Git checks. Do not require source paths
-  or build job settings in the QA inventory. Permit a compiler only where
-  a selected test must build an observation probe.
+  Keep the development tools and checkouts in place. Omit checks for
+  checkout capacity, build headers, source changes and post-reboot Git
+  state. Source paths and build job settings are optional in QA. Check
+  for a compiler only when a selected test needs an observation probe.
 - Extract shared observations from `environment/` into `common/`. Review
   `host_capabilities.py`, `component_proof.py`, native adapters and reboot
   helpers. Preserve [version rules](RECIPES.md#host-version-policy),
@@ -185,8 +185,8 @@ and an independent case. No new product case or weaker assertion is allowed.
 **Check.** Extend `test_worker.py`, `test_preflight.py`, `test_host_capabilities.py`
 and `test_candidate_installation.py`. Exercise absent, matching and changed
 installations. Check a missing driver and an unrelated package change.
-Test safe restoration after a failure. Verify command traces without Git,
-Cargo, product sources, installers for prerequisites or Setup records.
+Test safe restoration after a failure. Check command traces for zero
+product checkouts, builds or prerequisite installations.
 
 #### 4. Complete unattended coordination and reporting
 
@@ -211,12 +211,10 @@ Cargo, product sources, installers for prerequisites or Setup records.
 
 1. Start with the supplied package files. The portable manifest is optional.
    Verify [package admission](CONTROL_TESTS.md#planned-controls-for-candidate-reuse) offline.
-2. Copy the files to a coordinator
-   with the installed suite and private inventory. Use prepared hosts without
-   a product checkout. Make Git, product compilers and package builders
-   unavailable to QA. Permit only case-specific test tools. Supply no setup,
-   build or test history. Run the complete applicable suite once
-   against the same files on all eleven hosts, including the physical Mac.
+2. Use the existing coordinator, private inventory and development hosts.
+   Leave checkouts, compilers and other tools available. Run the applicable
+   suite once on all eleven hosts, including the physical Mac. Use the
+   supplied package for each host. No prior Setup or Build report is required.
 3. Record one round ID, its report and the verified package digest
    per host. Verify zero product checkouts, source tests, builds, package creation
    and prerequisite installations. Verify fresh fixtures, original assertions,

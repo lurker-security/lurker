@@ -31,12 +31,14 @@ Build can use any suitable source checkout. Tests must accept [native packages](
 from Build or another producer. Record the package SHA-256 and suite revision
 separately. Record an unknown product revision when the producer did not supply one.
 
-**P06 superseded.** Remove the product checkout requirement for every QA round.
-The installed test tool must run without Git, product source, a source bundle,
-`Cargo.lock` or a build directory on the coordinator or workers. Ship test scripts,
-probes and fixed test data with the suite. Keep a private workspace per round.
-A case can compile its own observer if necessary. Never compile Lurker, a
-product component or a source test in a QA round.
+**Developer hosts.** Use the existing development environment. Leave source
+checkouts, Git, compilers and package tools in place. If a new package is
+necessary, run Build separately. Give QA the resulting package files.
+QA uses the same bytes throughout the round. Do not fetch source, check out
+a revision, run product source tests, build Lurker or create a replacement
+package during QA. A test can compile its own observer. Ship the test
+scripts, probes and fixed inputs with the suite. Use a private workspace
+for each round.
 
 ## Host selection for this phase
 

@@ -20,6 +20,10 @@ class PackagePlannerTests(unittest.TestCase):
             root = Path(directory)
             site = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml")
             site = replace(site, output_root=root / "output", fixture_cache=root / "cache")
+            # Development tools may be configured. QA must not invoke them to rebuild a package.
+            debian = site.hosts["debian"]
+            self.assertIn("source_root", debian.roots)
+            site.hosts["debian"] = replace(debian, tools={"git": "/usr/bin/git", "cargo": "/usr/bin/cargo"})
             package = root / "input/debian/example.deb"
             package.parent.mkdir(parents=True)
             package.write_bytes(b"opaque until native inspection")
@@ -47,6 +51,8 @@ class PackagePlannerTests(unittest.TestCase):
             transfer = pack_inputs(archive, root / "inputs.tar.gz")
             frozen = unpack_inputs(root / "inputs.tar.gz", transfer["sha256"], root / "worker")
             self.assertEqual(frozen["catalog"]["kind"], "qa")
+            self.assertNotIn("source.bundle", frozen["files"])
+            self.assertFalse(any(r["phase"] in {"source", "build"} for r in frozen["catalog"]["recipes"].values()))
             self.assertTrue(read_json(archive / "fixtures.json")["reader_seeds"]["available"])
             self.assertEqual(len(frozen["plan"]["plan"]), 1886 - 56 - 57)
             self.assertFalse(any(row["id"] in {"V10", "F06", "N06", "Y07"} for row in frozen["plan"]["plan"]))
