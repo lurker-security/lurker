@@ -708,29 +708,24 @@ class QualificationCandidateTests(unittest.TestCase):
         compile(source, '<dragonfly-fat32-lifecycle-observer>', 'exec')
         self.assertIn("CASE_ID='V01'", source)
 
-    def test_mac_worker_loss_reports_policy_without_starting_a_backend(self):
-        from lurker_lab.suites.cases import CaseBlocked
-        from lurker_lab.suites.macos_preferences import macos_preferences_case
-
+    def test_mac_worker_loss_requires_the_installed_candidate_and_private_apfs_image(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-preferences')
         losses = [row for row in rows if row['id'] == 'R03']
         self.assertEqual({row['key'] for row in losses}, set(bsd_macos_worker_loss_keys('macos')))
+        self.assertEqual({row['key'].split('/')[2] for row in losses}, {'cryfs', 'gocryptfs', 'cryptomator'})
         for row in losses:
             recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(row['requires'], [])
-            self.assertEqual(required_capabilities(recipe), set())
-            case = Mock(recipe=recipe, planned=row)
-            case.block.side_effect = CaseBlocked('setup')
-            identity = SimpleNamespace(host_id='macos', system='Darwin', uid=501)
-            with (patch('lurker_lab.suites.macos_image_case.platform.system', return_value='Darwin'),
-                  patch('lurker_lab.suites.macos_image_case.os.getuid', return_value=501),
-                  patch('lurker_lab.suites.macos_image_case.os.geteuid', return_value=501),
-                  patch('lurker_lab.suites.macos_preferences.MacPreferencesLifecycle') as lifecycle,
-                  self.assertRaises(CaseBlocked)):
-                macos_preferences_case(case, None, identity, {})
-            lifecycle.assert_not_called()
-            case.block.assert_called_once_with('setup', {'policy': 'physical-mac-happy-only',
-                                                        'capability': 'directory-worker-loss'})
+            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            self.assertEqual(required_capabilities(recipe), {'macos.fuse-t-installation'})
+            self.assertEqual(required_tools(recipe), {'python', 'cc'})
+            self.assertTrue(row['key'].endswith('/default'))
+            self.assertEqual(recipe['operation'], 'macos-directory-storage')
+            self.assertEqual(recipe['parameters']['filesystem'], 'apfs')
+            checks = row['assertions']
+            self.assertLess(checks.index('plain-apfs-image-admitted'), checks.index('create-exit'))
+            self.assertLess(checks.index('fault-target-exited'), checks.index('fault-close-reported'))
+            self.assertLess(checks.index('fault-session-archived'), checks.index('append-exit'))
+            self.assertEqual(checks[-3:], ['apfs-backing-retired', 'installed-source-unchanged', 'cleanup-complete'])
 
     def test_directory_metadata_selects_the_default_backing_for_each_reader(self):
         hosts = sorted(DIRECTORY_METADATA_HOSTS)
