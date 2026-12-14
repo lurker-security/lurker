@@ -1,6 +1,7 @@
 """Map one verified classification to the canonical summary and detail views."""
 
 import hashlib
+import re
 import os
 from pathlib import Path
 from urllib.parse import quote
@@ -87,6 +88,28 @@ def step_row(value, bundle, view_root, archive_root):
             "log_url": local_link(bundle, log, view_root, archive_root) if log is not None else None}
 
 
+CAPABILITY_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
+
+
+def blocked_observation(bundle, receipt, stem):
+    name = f"evidence/{stem}-blocked-probe.json"
+    if name not in receipt["evidence"]:
+        return None
+    try:
+        probe = bundle.json(name)
+    except FileNotFoundError:
+        # Older portable exports contain case receipts without their probes.
+        return None
+    capability = probe.get("capability") if isinstance(probe, dict) else None
+    if not isinstance(capability, str) or not CAPABILITY_ID.fullmatch(capability):
+        return None
+    unavailable = probe.get("unavailable") or probe.get("missing")
+    if not isinstance(unavailable, (dict, list)):
+        return capability
+    names = sorted({value for value in unavailable if isinstance(value, str) and CAPABILITY_ID.fullmatch(value)})
+    return f"{capability} ({', '.join(names)})" if names else capability
+
+
 def case_row(case, bundle, view_root, archive_root):
     value = case.observation
     row = {"anchor": "case-" + hashlib.sha256(case.key.encode()).hexdigest(),
@@ -109,6 +132,7 @@ def report_data(round_record, plan_sha256, snapshot, evidence, bundles, presenta
     results = results_record(round_record, plan_sha256, snapshot, evidence, scope)
     outcomes = QA_STATUSES if round_record.get("schema") == 3 else OUTCOMES
     selected = [item for item in evidence if scope == "round" or item.host == scope]
+    details = {row["key"]: row.get("detail") for row in results["cases"]}
     host_totals = {host["host"]: host for host in results["hosts"]}
     hosts, cases = [], []
     for item in selected:
@@ -149,9 +173,15 @@ def report_data(round_record, plan_sha256, snapshot, evidence, bundles, presenta
                       "manifest": local_link(bundle, "manifest.json", view_root, archive_root) if bundle is not None else None})
         if "functional_verdict" in total:
             hosts[-1]["functional_verdict"] = total["functional_verdict"]
-        cases.extend(case_row(case, bundle, view_root, archive_root) for case in item.cases)
+        for case in item.cases:
+            row = case_row(case, bundle, view_root, archive_root)
+            if snapshot["schema"] == 2 and case.status == "BLOCKED" and case.observation:
+                stem = hashlib.sha256(case.key.encode()).hexdigest()
+                row["first"] = details[case.key] or blocked_observation(bundle, case.observation, stem) or row["first"]
+            cases.append(row)
     priority = {status: index for index, status in enumerate(("FAIL", "ERROR", "INVALID", "BLOCKED", "MISSING", "RUNNING", "NOT RUN"))}
-    exceptions = sorted((case for case in cases if case["status"] != "PASS"), key=lambda case: (priority[case["status"]], case["key"]))
+    ordinary = {"PASS", "RUNNING", "NOT RUN"} if snapshot["schema"] == 2 else {"PASS"}
+    exceptions = sorted((case for case in cases if case["status"] not in ordinary), key=lambda case: (priority[case["status"]], case["key"]))
     limits = list(presentation["limits"])
     if presentation["kind"] == "pilot":
         limits.insert(0, "Development pilot. The selected cases appear in the detailed report.")

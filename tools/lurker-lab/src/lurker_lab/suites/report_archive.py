@@ -11,31 +11,9 @@ from .bundles import VerifiedBundle, load_json, manifest_record, regular_bytes
 from .classification import CaseResult, HostEvidence, case_path, check_assignment, package_revision, verified_in_place
 from .publication import revisions
 from .receipts import host_record
-from .report_data import REASONS, presentation_record
+from .report_data import REASONS, blocked_observation, presentation_record
 from .schema import QA_STATUSES, STATUSES, digest, round_plan, timestamp
 from .snapshots import results_record, snapshot_record
-
-
-CAPABILITY_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
-
-
-def blocked_observation(bundle, receipt, stem):
-    name = f"evidence/{stem}-blocked-probe.json"
-    if name not in receipt["evidence"]:
-        return None
-    try:
-        probe = bundle.json(name)
-    except FileNotFoundError:
-        # Older portable exports contain case receipts without their probes.
-        return None
-    capability = probe.get("capability") if isinstance(probe, dict) else None
-    if not isinstance(capability, str) or not CAPABILITY_ID.fullmatch(capability):
-        return None
-    unavailable = probe.get("unavailable") or probe.get("missing")
-    if not isinstance(unavailable, (dict, list)):
-        return capability
-    names = sorted({value for value in unavailable if isinstance(value, str) and CAPABILITY_ID.fullmatch(value)})
-    return f"{capability} ({', '.join(names)})" if names else capability
 
 
 def case_logs(root, host, bundle, receipt):

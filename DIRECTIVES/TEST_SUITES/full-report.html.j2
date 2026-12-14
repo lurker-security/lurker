@@ -36,7 +36,7 @@
 <div class="attempt">{{ status(a.status) }} <a href="#run-{{ a.round }}">{{ a.round }}</a>
 {% if a.revision is defined %}
 <small>Revision {{ a.revision }} · {{ a.cutoff }}</small>
-{{ a.reason }}{% if a.first_step %} · <code>{{ a.first_step }}</code>{% endif %}{% if a.get("blocker") %} · {{ a.blocker }}{% endif %}
+{{ a.reason }}{% if a.first_step %} · <code>{{ a.first_step }}</code>{% endif %}{% if a.get("blocker") or a.get("detail") %} · {{ a.get("blocker") or a.detail }}{% endif %}
 {% if a.cleanup is defined %}<small>Cleanup {{ a.cleanup }} · {{ a.duration_ms }} ms</small>{% endif %}
 {% if a.logs is defined %}
 {% for log in a.logs %}<small><a href="{{ log.url }}">Full log · {{ log.name }}</a> · {{ log.bytes }} bytes</small>

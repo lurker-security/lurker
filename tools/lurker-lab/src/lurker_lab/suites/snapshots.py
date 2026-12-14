@@ -94,6 +94,17 @@ def results_record(round_record, plan_sha256, snapshot, evidence, scope="round")
               "verdict": verdict(cases, any(host["verdict"] == "INCOMPLETE" for host in hosts)),
               "counts": counts(cases, statuses), "hosts": hosts, "cases": [case.public() for case in cases]}
     if snapshot["schema"] == 2:
+        by_key = {case["key"]: case for case in result["cases"]}
+        reused = {h["host"] for h in hosts if h.get("installation") == "verified-in-place"}
+        for row in round_record["plan"]:
+            case = by_key.get(row["key"])
+            if not case or case["reason"] != "dependency":
+                continue
+            missing = [key + " (" + by_key[key]["status"] + ")" for key in row["requires"]
+                       if by_key[key]["status"] != "PASS" and not (
+                           row["host"] in reused and key.split("/")[1] == "B05" and row["id"] != "B06")]
+            if missing:
+                case["detail"] = "Requires " + ", ".join(missing)
         result["functional_verdict"] = next(status for status in ("FAIL", "INCOMPLETE", "PASS")
                                             if any(h["functional_verdict"] == status for h in hosts))
     if sum(result["counts"][name] for name in statuses) != result["counts"]["planned"]:

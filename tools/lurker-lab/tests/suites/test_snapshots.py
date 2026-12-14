@@ -30,11 +30,13 @@ class SnapshotTests(unittest.TestCase):
         cases = (CaseResult("debian/B05", "BLOCKED", "setup"),
                  CaseResult("debian/B06", "BLOCKED", "dependency"),
                  CaseResult("debian/S01", "PASS", "ok"))
-        self.plan["plan"] = [dict(host="debian", key=c.key) for c in cases]
+        self.plan["plan"] = [dict(host="debian", key=c.key, id=c.key.split("/")[1], requires=["debian/B05"])
+                             for c in cases]
         self.evidence = [replace(self.evidence[0], cases=cases, reused=True)]
         result = self.render()
         self.assertEqual((result["functional_verdict"], result["verdict"]), ("PASS", "INCOMPLETE"))
         self.assertEqual(result["counts"]["BLOCKED"], 2)
+        self.assertEqual(result["cases"][1]["detail"], "Requires debian/B05 (BLOCKED)")
         self.evidence[0] = replace(self.evidence[0], reused=False)
         self.assertEqual(self.render()["functional_verdict"], "INCOMPLETE")
         for status, expected in (("FAIL", "FAIL"), ("ERROR", "INCOMPLETE"), ("BLOCKED", "INCOMPLETE")):
