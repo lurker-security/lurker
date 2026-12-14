@@ -76,7 +76,7 @@ def publish_snapshot(root, inputs, cutoff):
         frozen = verify_archive(root)
         existing = revisions(root)
         revision = existing[-1] + 1 if existing else 1
-        snapshot = {"schema": 1, "round": frozen["plan"]["round"], "revision": revision,
+        snapshot = {"schema": 2 if frozen["plan"]["schema"] == 3 else 1, "round": frozen["plan"]["round"], "revision": revision,
                     "plan_sha256": frozen["plan_sha256"], "cutoff": cutoff, "inputs": inputs}
         contents, results = snapshot_files(root, frozen, snapshot)
         parent = private_directory(root / "reports")

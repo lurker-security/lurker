@@ -79,6 +79,11 @@ A host with any FAIL is FAIL. Otherwise a host with any ERROR, BLOCKED, unfinish
 A host passes only when all its planned cases pass and its final inventory meets its declared cleanup contract.
 Apply the same priority to the eleven host verdicts. Preserve incomplete counts on a failed round.
 Use exit 0 for PASS, 1 for FAIL and 2 for INCOMPLETE. Use 64 for invalid invocation or an invalid site file.
+Show a separate `functional_verdict` for package QA. Only for a verified
+matching installation, exclude the unexecuted B05 installation and B06
+removal blocks from this second verdict. Require a nonempty selection and
+clean final inventory. Keep both blocks in the qualification verdict,
+counts and exit code. Never give credit for an installer that did not run.
 An offline report command returns the verdict of its selected snapshot.
 
 Replay archived reports with their original schema and template. In a new consolidated view, map legacy MISSING and INVALID to ERROR.

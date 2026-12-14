@@ -24,6 +24,24 @@ class SnapshotTests(unittest.TestCase):
     def render(self, scope="round"):
         return results_record(self.plan, "1" * 64, self.snapshot, self.evidence, scope)
 
+    def test_in_place_functional_verdict_never_awards_lifecycle_credit(self):
+        self.plan.update(schema=3, hosts=["debian"])
+        self.snapshot.update(schema=2, inputs=self.snapshot["inputs"][:1])
+        cases = (CaseResult("debian/B05", "BLOCKED", "setup"),
+                 CaseResult("debian/B06", "BLOCKED", "dependency"),
+                 CaseResult("debian/S01", "PASS", "ok"))
+        self.plan["plan"] = [dict(host="debian", key=c.key) for c in cases]
+        self.evidence = [replace(self.evidence[0], cases=cases, reused=True)]
+        result = self.render()
+        self.assertEqual((result["functional_verdict"], result["verdict"]), ("PASS", "INCOMPLETE"))
+        self.assertEqual(result["counts"]["BLOCKED"], 2)
+        self.evidence[0] = replace(self.evidence[0], reused=False)
+        self.assertEqual(self.render()["functional_verdict"], "INCOMPLETE")
+        for status, expected in (("FAIL", "FAIL"), ("ERROR", "INCOMPLETE"), ("BLOCKED", "INCOMPLETE")):
+            changed = cases[:2] + (replace(cases[2], status=status),)
+            self.evidence[0] = replace(self.evidence[0], cases=changed, reused=True)
+            self.assertEqual(self.render()["functional_verdict"], expected)
+
     def test_round_and_host_totals_share_classified_keys(self):
         result = self.render()
         self.assertEqual(result["verdict"], "INCOMPLETE")

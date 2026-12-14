@@ -37,6 +37,7 @@ progress { width: 6rem; accent-color: #1d686c; display: block }
 <nav aria-label="Report views"><a href="index.html">Summary</a> · <a href="detail.html">Detailed report</a></nav>
 <h1>Lurker test report</h1>
 <p><strong class="{{ verdict }}">{{ verdict }}</strong> · {{ scope }} · Revision {{ revision }}</p>
+{% if functional_verdict is defined %}<p>Functional tests <strong>{{ functional_verdict }}</strong> · Qualification includes package installation and removal.</p>{% endif %}
 <dl><dt>Round</dt><dd>{{ round_id }}</dd><dt>Product commit</dt><dd><code>{{ product_commit or "See host packages" }}</code></dd>
 <dt>Suite commit</dt><dd><code>{{ suite_commit }}</code></dd><dt>Evidence cutoff</dt><dd>{{ cutoff }}</dd></dl>
 </header>
@@ -47,7 +48,7 @@ progress { width: 6rem; accent-color: #1d686c; display: block }
 <h2>Hosts</h2>
 <div class="scroll"><table><thead><tr><th>Host</th><th>Platform</th><th>Verdict</th><th>Cases executed</th><th>Outcomes</th><th>Build / package</th><th>Cleanup</th><th>Elapsed</th></tr></thead>
 <tbody>{% for h in hosts %}<tr>
-<th scope="row">{{ h.id }}</th><td>{{ h.platform }}</td><td class="{{ h.verdict }}">{{ h.verdict }}</td>
+<th scope="row">{{ h.id }}</th><td>{{ h.platform }}</td><td class="{{ h.verdict }}">{{ h.verdict }}{% if h.functional_verdict is defined %}<br>Functional {{ h.functional_verdict }}{% endif %}</td>
 <td>{% if h.planned %}<progress value="{{ h.executed }}" max="{{ h.planned }}" aria-label="Cases executed on {{ h.id }}"></progress>{{ h.executed }} / {{ h.planned }}{% else %}No cases{% endif %}</td>
 <td>{{ h.outcomes }}</td><td>{{ h.build }}<br><code>{{ h.digest }}</code>{% if not product_commit %}<br>Product commit <code>{{ h.product_revision or "unknown" }}</code>{% endif %}</td><td>{{ h.cleanup }}</td><td>{{ h.elapsed }}</td></tr>{% endfor %}</tbody></table></div>
 <h2>Exceptions</h2>

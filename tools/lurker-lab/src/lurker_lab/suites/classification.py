@@ -40,6 +40,7 @@ class HostEvidence:
     manifest_sha256: str | None = None
     error: str | None = None
     product_revision: str | None = None
+    reused: bool = False
 
 
 def unavailable(round_record, host, invalid=False, error=None):
@@ -220,7 +221,7 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff, *, a
     ordered = tuple(resolved[case.key] for case in cases)
     if round_record["schema"] == 3:
         ordered = tuple(qa_outcome(case) for case in ordered)
-    return HostEvidence(host, inventory, ordered, bundle.manifest_sha256, product_revision=revision)
+    return HostEvidence(host, inventory, ordered, bundle.manifest_sha256, product_revision=revision, reused=bool(reused))
 
 
 def qa_outcome(case):

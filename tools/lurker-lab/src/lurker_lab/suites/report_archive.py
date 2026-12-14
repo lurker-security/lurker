@@ -8,7 +8,7 @@ from urllib.parse import quote
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from .bundles import VerifiedBundle, load_json, manifest_record, regular_bytes
-from .classification import CaseResult, HostEvidence, case_path, check_assignment, package_revision
+from .classification import CaseResult, HostEvidence, case_path, check_assignment, package_revision, verified_in_place
 from .publication import revisions
 from .receipts import host_record
 from .report_data import REASONS, presentation_record
@@ -80,6 +80,7 @@ def published_host(root, plan, plan_hash, source, rows, *, private_logs=False, a
             check_assignment(inventory, assignment)
             revision = package_revision(bundle, assignment, host, plan["plan"])
     details = {}
+    reused = False
     for case in cases:
         if case.status in ("MISSING", "INVALID") or case.reason in ("RESULT_ABSENT", "RESULT_INTEGRITY_ERROR"):
             continue
@@ -103,8 +104,10 @@ def published_host(root, plan, plan_hash, source, rows, *, private_logs=False, a
         if private_logs:
             details[case.key]["logs"] = case_logs(root, host, bundle, receipt)
         if case.status == "BLOCKED":
+            if plan["schema"] == 3 and verified_in_place(receipt, inventory["packages"], bundle.json):
+                reused = True
             details[case.key]["blocker"] = blocked_observation(bundle, receipt, Path(name).stem)
-    return HostEvidence(host, inventory, cases, stamp, product_revision=revision), details
+    return HostEvidence(host, inventory, cases, stamp, product_revision=revision, reused=reused), details
 
 
 def read_revision(root, plan, plan_hash, revision, *, private_logs=False):

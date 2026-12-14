@@ -138,6 +138,8 @@ def report_data(round_record, plan_sha256, snapshot, evidence, bundles, presenta
                     build = action + " from " + candidate["origin_round"]
                 else:
                     build = "Candidate blocked. " + candidate["problem"]
+        if total.get("installation") == "verified-in-place":
+            build = "Verified existing installation. Install and removal untested."
         totals = total["counts"]
         hosts.append({"id": item.host, "platform": platform, "verdict": total["verdict"],
                       "executed": totals["PASS"] + totals["FAIL"], "planned": totals["planned"],
@@ -145,6 +147,8 @@ def report_data(round_record, plan_sha256, snapshot, evidence, bundles, presenta
                       "product_revision": item.product_revision,
                       "build": build, "digest": package, "cleanup": cleanup, "elapsed": elapsed,
                       "manifest": local_link(bundle, "manifest.json", view_root, archive_root) if bundle is not None else None})
+        if "functional_verdict" in total:
+            hosts[-1]["functional_verdict"] = total["functional_verdict"]
         cases.extend(case_row(case, bundle, view_root, archive_root) for case in item.cases)
     priority = {status: index for index, status in enumerate(("FAIL", "ERROR", "INVALID", "BLOCKED", "MISSING", "RUNNING", "NOT RUN"))}
     exceptions = sorted((case for case in cases if case["status"] != "PASS"), key=lambda case: (priority[case["status"]], case["key"]))
@@ -158,4 +162,6 @@ def report_data(round_record, plan_sha256, snapshot, evidence, bundles, presenta
                "hosts": hosts, "cases": cases, "exceptions": exceptions[:20], "omitted": max(0, len(exceptions) - 20),
                "filesystems": list(FILESYSTEMS), "matrix": [{"host": item.host, "cells": presentation["matrix"][item.host]} for item in selected],
                "limits": limits, "comparison": ["No comparable baseline"]}
+    if "functional_verdict" in results:
+        context["functional_verdict"] = results["functional_verdict"]
     return results, context

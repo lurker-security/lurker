@@ -7,7 +7,11 @@ from .schema import QA_STATUSES, STATUSES, digest, fields, integer, schema, sequ
 
 def snapshot_record(value, round_record, plan_sha256):
     fields(value, "schema round revision plan_sha256 cutoff inputs")
-    schema(value["schema"])
+    if round_record.get("schema") == 3:
+        if integer(value["schema"], 1) > 2:
+            raise ValueError("unsupported QA snapshot schema")
+    else:
+        schema(value["schema"])
     integer(value["revision"], 1)
     if value["round"] != round_record["round"] or value["plan_sha256"] != plan_sha256:
         raise ValueError("snapshot differs from the frozen round")
@@ -75,11 +79,23 @@ def results_record(round_record, plan_sha256, snapshot, evidence, scope="round")
             continue
         unresolved = item.inventory is not None and item.inventory["cleanup"] in {"unknown", "retained"}
         hosts.append({"host": item.host, "verdict": verdict(item.cases, unresolved), "counts": counts(item.cases, statuses)})
+        if snapshot["schema"] == 2:
+            functional = item.cases
+            if item.reused:
+                # Keep both unexecuted lifecycle checks in the qualification verdict.
+                functional = [case for case in item.cases if not (
+                    case.status == "BLOCKED" and (case.key.split("/")[1], case.reason)
+                    in {("B05", "setup"), ("B06", "dependency")})]
+                hosts[-1]["installation"] = "verified-in-place"
+            hosts[-1]["functional_verdict"] = verdict(functional, unresolved)
         cases.extend(item.cases)
-    result = {"schema": 1, "round": round_record["round"], "scope": scope,
+    result = {"schema": snapshot["schema"], "round": round_record["round"], "scope": scope,
               "revision": snapshot["revision"], "plan_sha256": plan_sha256, "cutoff": snapshot["cutoff"],
               "verdict": verdict(cases, any(host["verdict"] == "INCOMPLETE" for host in hosts)),
               "counts": counts(cases, statuses), "hosts": hosts, "cases": [case.public() for case in cases]}
+    if snapshot["schema"] == 2:
+        result["functional_verdict"] = next(status for status in ("FAIL", "INCOMPLETE", "PASS")
+                                            if any(h["functional_verdict"] == status for h in hosts))
     if sum(result["counts"][name] for name in statuses) != result["counts"]["planned"]:
         raise ValueError("classified aggregate count mismatch")
     return result

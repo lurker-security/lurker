@@ -166,6 +166,8 @@ def main(argv=None):
             result = collect_round(available[0], site, wait=not args.no_wait, resume_only=True)
             print("qualification_report=" + str(available[0] / "reports" / str(result["revision"]) / "index.html"), flush=True)
         summary = {name: result[name] for name in ("round", "revision", "verdict", "counts")}
+        if "functional_verdict" in result:
+            summary["functional_verdict"] = result["functional_verdict"]
         sys.stdout.write(json_bytes(summary).decode())
         return exit_code(result["verdict"])
     except (OSError, ValueError, KeyError, TypeError, RecursionError, RuntimeError, subprocess.SubprocessError) as error:

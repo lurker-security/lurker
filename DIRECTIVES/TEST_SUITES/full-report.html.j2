@@ -190,7 +190,7 @@ footer { padding: 1.5rem 0 3rem; border-top: 1px solid var(--rule) }
 </dl>
 <div class="bar" aria-hidden="true">{% for label in columns if totals.counts[label] %}
 <span class="{{ label|replace(' ', '-') }}" style="flex:{{ totals.counts[label] }}"></span>{% endfor %}</div>
-{% if active %}<p><b>{{ active.kind|capitalize }}</b> · <a href="#run-{{ active.round }}">{{ active.round }}</a> · Revision {{ snapshot.revision }} · {{ status(snapshot.verdict) }}</p>
+{% if active %}<p><b>{{ active.kind|capitalize }}</b> · <a href="#run-{{ active.round }}">{{ active.round }}</a> · Revision {{ snapshot.revision }} · {{ status(snapshot.verdict) }}{% if snapshot.functional_verdict is defined %} · Functional {{ status(snapshot.functional_verdict) }}{% endif %}</p>
 {% else %}<p>No published qualification or pilot.</p>{% endif %}
 <p><b>{{ "Selected runs" if filtered else "Supplied plans" }}</b> · {{ kinds.pilot }} development pilots · {{ kinds.qualification }} qualification runs · {{ kinds.campaign }} campaign plans</p>
 <details><summary>How coverage and retries are counted</summary>
@@ -253,7 +253,7 @@ footer { padding: 1.5rem 0 3rem; border-top: 1px solid var(--rule) }
 {% for label in columns + ["MISSING", "INVALID"] if label in r.counts %}{{ label }} {{ r.counts[label] }} {% endfor %}</div>{% else %}{{ status("NOT RUN") }}{% endfor %}</td>
 <td>{% for r in run.revisions|reverse %}{% for h in r.hosts %}
 <details><summary>r{{ r.revision }} · {{ h.host }} · {{ h.verdict }}</summary>
-{{ h.platform or "No platform observation" }}<br>Cleanup {{ h.cleanup or "unavailable" }}
+{{ h.platform or "No platform observation" }}<br>{% if h.functional_verdict is defined %}Functional {{ h.functional_verdict }} · {{ h.get("installation", "") }}<br>{% endif %}Cleanup {{ h.cleanup or "unavailable" }}
 {% if not run.product_commit %}<small>Product commit</small><code>{{ h.get("product_revision") or "unknown" }}</code>{% endif %}
 {% for sha in h.packages %}<small>Package SHA-256</small><code>{{ sha }}</code>{% endfor %}</details>
 {% endfor %}{% else %}{{ run.hosts|join(", ") }}{% endfor %}</td></tr>
