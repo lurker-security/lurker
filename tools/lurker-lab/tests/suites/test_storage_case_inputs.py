@@ -95,7 +95,10 @@ class StorageCaseInputControls(unittest.TestCase):
         planned={'key':recipe['key'],'recipe_sha256':hashlib.sha256(json_bytes(recipe)).hexdigest(),
                  'assertions':[step['id'] for step in recipe['assertions']]}
         case=Case(self.case.plan,planned,recipe,'1'*64,self.root/'desktop-results',self.root/'desktop-work')
-        for step in recipe['assertions'][:4]:case.check(step['id'],True)
+        self.assertEqual(planned['assertions'][:4], ['installed-artifact-match', 'installed-desktop-admitted',
+                                                    'installed-helper-admitted', 'pinned-inputs-match'])
+        for step in planned['assertions'][:3]:
+            case.check(step, True)
         target=prepare_storage_case_inputs(case,self.archive)
         self.assertEqual({path.name:path.read_bytes() for path in target.iterdir()},self.content)
         self.assertEqual(case.steps[-1]['id'],'pinned-inputs-match')
