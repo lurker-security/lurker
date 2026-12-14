@@ -54,7 +54,7 @@ class PackagePlannerTests(unittest.TestCase):
             self.assertNotIn("source.bundle", frozen["files"])
             self.assertFalse(any(r["phase"] in {"source", "build"} for r in frozen["catalog"]["recipes"].values()))
             self.assertTrue(read_json(archive / "fixtures.json")["reader_seeds"]["available"])
-            self.assertEqual(len(frozen["plan"]["plan"]), 1886 - 56 - 54)
+            self.assertEqual(len(frozen["plan"]["plan"]), 1886 - 56 - 32)
             self.assertFalse(any(row["id"] in {"V10", "F06", "N06", "Y07"} for row in frozen["plan"]["plan"]))
             self.assertTrue(any(limit.startswith("No disposable disk assigned on ") and "freebsd" in limit
                                 for limit in frozen["presentation"]["limits"]))

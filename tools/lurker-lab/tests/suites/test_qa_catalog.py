@@ -23,14 +23,23 @@ class PermissionSelection(unittest.TestCase):
         hosts = {name: dict(allow_reboot=name != "macos", allow_hardware_stress_tests=name != "macos",
                             allow_physical_device_tests=False, devices=[]) for name in HOST_IDS}
         catalog, rows = assigned_catalog(hosts, {})
-        self.assertEqual(len(rows), 1886 - 54)
+        self.assertEqual(len(rows), 1886 - 32)
         self.assertEqual(sum("allow_reboot" in required_permissions(r) for r in catalog["recipes"].values()), 56)
         self.assertEqual({row["host"] for row in rows if row["id"] == "V01"}, set(HOST_IDS))
         partitions = [r for r in catalog["recipes"].values()
                       if r["host"].endswith("bsd") and r["fixture"].startswith("assigned-")]
-        self.assertEqual(sorted(r["id"] for r in partitions), ["V02", "V02", "V02", "Y07"])
+        freebsd = [r for r in partitions if r["host"] == "freebsd"]
+        self.assertEqual(sorted(r["id"] for r in freebsd), ["F02"] * 4 + ["V01"] * 18)
+        from lurker_lab.suites.freebsd_guardian_storage import freebsd_guardian_storage_recipe
+        for recipe in freebsd:
+            self.assertIn(recipe["key"].replace("/device/", "/file/"), recipe["requires"])
+            if recipe["id"] == "V01":
+                params = recipe["parameters"]
+                self.assertEqual(recipe, freebsd_guardian_storage_recipe(params["backend"], params["filesystem"], "device"))
+        other = [r for r in partitions if r["host"] != "freebsd"]
+        self.assertEqual(sorted((r["host"], r["id"]) for r in other),
+                         [("dragonflybsd", "V02")] * 3 + [("dragonflybsd", "Y07")])
         for recipe in partitions:
-            self.assertEqual(recipe["host"], "dragonflybsd")
             self.assertIs(recipe["parameters"]["native_virtual_disk"], True)
         dragonfly = hosts["dragonflybsd"]
         with self.assertRaisesRegex(ValueError, "allow_reboot"):

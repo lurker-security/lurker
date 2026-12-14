@@ -19,6 +19,7 @@ from .bsd_veracrypt_profile import ENGINE
 from .bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namespace, verify_bsd_vault_payload
 from .bundles import load_json
 from .catalog import assertion, key_for
+from .execution_order import with_file_prerequisite
 from .freebsd_guardian_file import close_proven, guardian_case_key, partition_assignments, partition_fixture
 from .freebsd_fuse_filesystem import (FREEBSD_FUSE_FILESYSTEMS, decode_freebsd_ext4_filesystem,
                                       decode_freebsd_fuse_filesystem, decode_freebsd_hammer2_filesystem)
@@ -92,13 +93,14 @@ def freebsd_guardian_storage_recipe(backend, filesystem, source='file'):
     if veracrypt_partition:
         checks.append(assertion('original-headers-preserved'))
     checks.extend(assertion(name) for name in ('installed-source-unchanged', 'cleanup-complete'))
-    return {'schema': 1, 'key': key, 'id': 'V01', 'host': 'freebsd', 'suite': 'storage',
+    recipe = {'schema': 1, 'key': key, 'id': 'V01', 'host': 'freebsd', 'suite': 'storage',
             'operation': operation,
             'artifact_kind': 'installed', 'timeout_seconds': 2700, 'requires': [key_for('freebsd', 'B05')],
             'fixture': 'assigned-gpt-partition' if device else 'private-files',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'backend': backend, 'filesystem': filesystem, 'inputs': storage_sources(),
                            **({'assigned_partition': True, 'native_virtual_disk': True} if device else {})}, 'assertions': checks}
+    return with_file_prerequisite(recipe)
 
 
 def freebsd_partition_storage_binding(packet, source, target, filesystem, partition, *, backend):
