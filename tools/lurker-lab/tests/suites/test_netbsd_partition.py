@@ -8,9 +8,10 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import ObserverError
-from lurker_lab.suites.netbsd_partition import assigned_partition
+from lurker_lab.suites.netbsd_partition import assigned_partition, wedge_extent
 from lurker_lab.suites.netbsd_partition_case import NetBsdPartitionCase, netbsd_partition_recipe
 from lurker_lab.suites.netbsd_partition_fixture import administrator_wedge_source, wedge_fixture
+from lurker_lab.suites.qa_catalog import assigned_catalog
 from lurker_lab.suites.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
 
@@ -26,6 +27,32 @@ ATA = ('Model: QA fixture, Rev: 1, Serial #: qa-disk-1\nDevice type: ATA, fixed\
 
 
 class NetBsdPartitionControls(unittest.TestCase):
+    def test_an_ffs_wedge_on_vnd_cannot_replace_the_assigned_ata_disk(self):
+        # The CGD device path checks the parent that dkctl reports.
+        listing = 'dk3 at vnd0: private\ndk3: 131072 blocks at 2048, type: ffs\n'
+        with self.assertRaisesRegex(ValueError, 'ATA disk'):
+            wedge_extent(listing, 'dk3')
+        self.native['/sbin/sysctl', '-n', 'hw.disknames'] = 'ld0 ld1 dk0 dk1 dk2 vnd0 dk3\n'
+        with self.assertRaisesRegex(ValueError, 'assigned serial'):
+            assigned_partition(ASSIGNMENT)
+        self.assertEqual(self.lookups, [('/sbin/sysctl', '-n', 'hw.disknames')])
+
+    def test_cgd_files_stay_available_without_the_nine_device_cases(self):
+        def keys(devices):
+            _, rows = assigned_catalog({'netbsd': {'devices': devices}}, {})
+            return {row['key'] for row in rows}
+
+        files = keys([])
+        self.assertTrue(any('/V01/' in key and '/file/' in key for key in files))
+        self.assertFalse(any('/device/' in key for key in files))
+        self.assertEqual(keys([ASSIGNMENT | {'kind': 'physical-sample'}]), files)
+        assigned = keys([ASSIGNMENT | {'kind': 'guest-disk'}])
+        wedges = {netbsd_partition_recipe()['key']}
+        wedges.update(netbsd_partition_recipe('V01', filesystem=name)['key']
+                      for name in ('ufs1', 'ufs2', 'ntfs', 'fat32', 'hammer2', 'ext4', 'exfat', 'zfs'))
+        self.assertEqual({key for key in assigned if '/device/' in key}, wedges)
+        self.assertTrue(files <= assigned)
+
     def test_create_and_each_open_refuse_a_replaced_or_active_wedge_before_invoking_the_cli(self):
         fixture = NetBsdPartitionCase.__new__(NetBsdPartitionCase)
         fixture.case = Mock()
