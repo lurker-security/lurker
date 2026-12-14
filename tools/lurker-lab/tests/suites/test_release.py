@@ -116,6 +116,17 @@ shutil.copyfile(''' + repr(str(self.seed)) + ''',output/"package.tar.gz")
         case.add_log.assert_called_once_with('native-build-failed-stage', data)
         case.add_log.reset_mock()
         self.assertEqual(failed_build_stage(case, result | {'process': {'pid': 43085}}, cache, output, commit, self.identity), 'console-log')
+        with log.open("wb") as stream:
+            stream.seek(17 * 1024**2)
+            stream.write(data)
+        with log.open("rb") as stream:
+            stage["log_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
+        record.write_bytes(json_bytes(dict(schema=1, source_commit=commit, status="failed", stages=[stage])))
+        console.write_text(json.dumps(stage) + "\n" + json.dumps(summary) + "\n")
+        self.assertEqual(failed_build_stage(case, result, cache, output, commit, self.identity), "stage-log")
+        diagnostic = case.add_log.call_args.args[1]
+        self.assertEqual(len(diagnostic), 16384)
+        self.assertTrue(diagnostic.endswith(data))
         for status, code, expected in (("resource-stop", 70, "BLOCKED"), ("timeout", 124, "ERROR")):
             stage.update(status=status, exit_code=code, diagnostic="/build needs 10 free bytes, 2 available")
             record.write_bytes(json_bytes(dict(schema=1, source_commit=commit, status="failed", stages=[stage])))

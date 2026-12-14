@@ -1,14 +1,14 @@
 """Build the complete Unix release and admit only a verified staging artifact."""
 
 import hashlib
+import os
+import stat
 from pathlib import Path
 import re
 import subprocess
 
-from lurker_lab.common.records import atomic_bytes, read_json, sha256_file
+from lurker_lab.common.records import atomic_bytes, bounded_regular_file, load_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.common.records import bounded_regular_file
-from lurker_lab.common.records import load_json
 from lurker_lab.build.opensuse_go import opensuse_go_notices
 from lurker_lab.common.validation import digest
 from lurker_lab.build.staging_cleanup import retire_unix_staging
@@ -45,16 +45,24 @@ def failed_build_stage(case, result, cache, output, commit, identity):
         log = record.with_name(name + '.log')
         if stage['log'] != str(log):
             return result['published_log']
-        data = bounded_regular_file(log, 16 * 1024**2)
-        if hashlib.sha256(data).hexdigest() != stage['log_sha256']:
-            return result['published_log']
+        with os.fdopen(os.open(log, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                return result['published_log']
+            checksum = hashlib.sha256()
+            tail = b""
+            for block in iter(lambda: stream.read(1024**2), b""):
+                checksum.update(block)
+                tail = (tail + block)[-16384:]
+            if checksum.hexdigest() != stage['log_sha256']:
+                return result['published_log']
     except (OSError, ValueError, IndexError, KeyError, TypeError, RecursionError):
         return result['published_log']
-    diagnostic = data[-16384:].decode('utf-8', errors='replace').encode()
+    diagnostic = tail.decode('utf-8', errors='replace').encode()
     published = case.add_log('native-build-failed-stage', diagnostic)
     case.add_evidence('native-build-failed-stage', {'stage': name, 'status': stage['status'],
                       'exit': stage['exit_code'], 'source_sha256': stage['log_sha256'],
-                      'source_bytes': len(data), 'tail_only': len(data) > 16384, 'log': published})
+                      'source_bytes': info.st_size, 'tail_only': info.st_size > 16384, 'log': published})
     if stage["status"] == "resource-stop" and stage["exit_code"] == 70:
         raise BuildStopped("BLOCKED", stage.get("diagnostic", "Insufficient storage during build"))
     if stage["status"] == "timeout" and stage["exit_code"] == 124:
@@ -70,9 +78,10 @@ def build_unix(case, inputs, identity, cache_root, state):
         raise ValueError("staging verifier differs from the frozen suite archive")
     cache = private_directory(cache_root)
     output = case.work / "staged"
+    seconds = case.seconds_left() if isinstance(case, Stage) else RELEASE_SECONDS
     argv = [inputs.tools["python"], str(inputs.source / "scripts/build-unix.py"),
             "--source-commit", inputs.product["commit"], "--output", str(output), "--cache-root", str(cache),
-            "--jobs", str(inputs.jobs), "--stage-timeout", str(case.seconds_left() if isinstance(case, Stage) else RELEASE_SECONDS), "--minimum-free-mib", "2048"]
+            "--jobs", str(inputs.jobs), "--stage-timeout", str(seconds), "--minimum-free-mib", "2048"]
     for backend in case.recipe["parameters"]["backends"]:
         argv.extend(["--select", backend])
     environment = inputs.environment | {"PYTHONDONTWRITEBYTECODE": "1"}
