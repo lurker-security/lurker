@@ -106,11 +106,17 @@ For Fedora, also check the Go runtime notices if the compiler RPM omits
 them from `GOROOT`. Match the source RPM and architecture. Check the
 installed notice bytes against the RPM file digests.
 
+For Linux host libraries, check the ELF class, architecture and OS ABI.
+If a 32-bit provider comes first, continue the search for the native provider.
+Apply this rule to direct dependencies and libraries in JAR files. Reject an
+incompatible bundled library. Fail if no compatible host provider is available.
+
 On the physical Mac, honor the selected LLVM path. Keep compiled VeraCrypt
 and wxWidgets objects separate when the compiler, architecture or SDK changes.
 If a compiler fails before the DMG command starts, record the failed command
 and its log. Retain the lock if the build could have attached a disk image
-and the cleanup result is uncertain.
+and the cleanup result is uncertain. Stage the prebuilt Cryptomator launcher
+with mode `0755` before signing. Keep its private source permissions unchanged.
 
 ### 2. Enforce one 45-minute limit per target
 
@@ -285,12 +291,12 @@ targets built successfully. The command does not rebuild or replace files.
 - [x] Verify the [independent execution checks](COMMON.md#deterministic-execution)
   with closed standard input and no model, Setup or QA history required.
   Check that a retry starts zero release commands on passing targets.
-- [ ] Account for all eleven targets across the original and retry operations.
+- [x] Account for all eleven targets across the original and retry operations.
   Verify one accepted native package per target, zero Lurker installations
   and zero QA operations. Keep the revision, digest, native audit and command
   trace for each package. Leave unresolved targets open. Do not claim a
   single-revision build if the revisions differ.
-- [ ] Independently check the portable directory after relocation. Verify
+- [x] Independently check the portable directory after relocation. Verify
   each file against the manifest. The [QA plan](../TEST_SUITES/IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse)
   owns acceptance without the manifest. Build must finish independently.
 - [x] Update the [operator index](README.md#build-and-packaging), CLI help
