@@ -1,4 +1,5 @@
 from dataclasses import replace
+from datetime import datetime, timedelta
 import hashlib
 from pathlib import Path
 import subprocess
@@ -39,6 +40,7 @@ class BuildPlanTests(unittest.TestCase):
             output = root / "packages"
             operation = prepare(site, repo, "HEAD", output, version=tool_identity())
             plan = read_plan(operation)
+            self.assertEqual(datetime.fromisoformat(plan["deadline"]) - datetime.fromisoformat(plan["created"]), timedelta(hours=4))
             self.assertEqual(plan["lockfile_sha256"], hashlib.sha256(b"committed").hexdigest())
             self.assertEqual(plan["version"], "1.2.3")
             self.assertEqual(plan["controls"], [])

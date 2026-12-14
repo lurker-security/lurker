@@ -102,11 +102,11 @@ Use these upper time limits per operation. Measure elapsed time with the monoton
 | SSH connection or native inventory probe | 30 s |
 | Lurker installation | 2 h |
 | Source validation stage (Build only) | 2 h |
-| Native build and packaging per target (Build only) | 24 h |
+| Complete Build operation, including pending hosts | 4 h |
 | CLI action, payload phase or ordinary close | 10 min |
 | Reboot and reconnect on an assigned guest | 15 min |
 | Evidence copy per host | 1 h |
-| Entire round, including pending hosts | 7 days |
+| Entire QA round, including pending hosts | 12 h |
 
 Give each operation its own start time and deadline. Persist the absolute UTC round deadline for restart.
 Close observation of a stalled operation at its deadline. Follow ROUND.md for retained resources.

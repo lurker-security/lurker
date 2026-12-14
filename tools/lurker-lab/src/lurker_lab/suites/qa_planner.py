@@ -82,7 +82,7 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
         prefix = "round" if kind == "qualification" else kind
         identifier = prefix + "-" + now.strftime("%Y%m%dT%H%M%SZ-") + secrets.token_hex(16)
         plan = {"schema": 3, "round": identifier, "created": utc_text(now),
-                "deadline": utc_text(now + timedelta(days=7)), "suite_commit": version["commit"],
+                "deadline": utc_text(now + timedelta(hours=12)), "suite_commit": version["commit"],
                 "product_commit": None, "product_tree": None, "hosts": hosts, "plan": rows}
         for name in ("inventory", "fixtures", "packages"):
             plan[name + "_sha256"] = hashlib.sha256(inputs[name + ".json"]).hexdigest()

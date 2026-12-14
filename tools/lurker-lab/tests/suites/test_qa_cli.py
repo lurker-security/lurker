@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -34,6 +35,8 @@ class PackageCommandTests(unittest.TestCase):
             self.assertEqual(ssh.call_count, len(HOST_IDS))
             self.assertEqual(retries.call_count, len(HOST_IDS))
             archive, = (root / "results/rounds").iterdir()
+            plan = read_json(archive / "round.json")
+            self.assertEqual(datetime.fromisoformat(plan["deadline"]) - datetime.fromisoformat(plan["created"]), timedelta(hours=12))
             result = read_json(archive / "reports/1/results.json")
             self.assertEqual(result, replay_snapshot(archive, 1))
             self.assertEqual(len(result["cases"]), 1905)

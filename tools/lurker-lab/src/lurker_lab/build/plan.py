@@ -58,7 +58,7 @@ def prepare(site, repo, revision, output, *, version=None):
         hosts = {name: asdict(site.hosts[name]) | {"devices": [], "reboot_guest": False}
                  for name in sorted(HOST_IDS)}
         value = {"schema": 1, "operation": identifier, "created": utc_text(now),
-                 "deadline": utc_text(now + timedelta(days=7)), "product": product, "version": release,
+                 "deadline": utc_text(now + timedelta(hours=4)), "product": product, "version": release,
                  "tools": tools | {"commit": version["commit"]}, "hosts": hosts, "assets": assets,
                  "lockfile_sha256": hashlib.sha256(content("Cargo.lock")).hexdigest(),
                  "controls": list(CONTROLS) if output is None else [],
