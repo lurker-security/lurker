@@ -226,8 +226,10 @@ def package_info(path):
         return {"manager": "dpkg", "name": name, "version": output(["dpkg-query", "-W", "-f=${Version}", name]).strip(),
                 "licenses": "See the packaged copyright notice", "url": "https://sources.debian.org/"}
     if shutil.which("rpm"):
-        fields = output(["rpm", "-qf", "--qf", "%{NAME}\n%{VERSION}-%{RELEASE}\n%{LICENSE}\n%{URL}\n", path]).splitlines()
-        return dict(zip(("name", "version", "licenses", "url"), fields), manager="rpm")
+        query = "%{NAME}\n%{VERSION}-%{RELEASE}\n%{LICENSE}\n%{URL}\n%{ARCH}\n%{SOURCERPM}\n"
+        fields = output(["rpm", "-qf", "--qf", query, path]).splitlines()
+        return dict(zip(("name", "version", "licenses", "url", "arch", "source_rpm"), fields, strict=True),
+                    manager="rpm")
     database = Path("/var/db/pkg")
     if database.is_dir():
         for contents in database.glob("*/*/CONTENTS"):
@@ -251,22 +253,24 @@ def rpm_zlib_notices(package):
     if package["licenses"] != "Zlib" or not re.fullmatch(r"[A-Za-z0-9.+_-]+", package["version"]):
         return {}
     source = f"zlib-ng-{package['version']}.src.rpm"
-    query = "%{NAME}\t%{VERSION}-%{RELEASE}\t%{SOURCERPM}\t%{LICENSE}\n"
-    expected = [package["version"], source, package["licenses"]]
+    arch = package.get("arch", "")
+    if package.get("source_rpm") != source or not re.fullmatch(r"[A-Za-z0-9_]+", arch):
+        return {}
+    query = "%{NAME}\t%{VERSION}-%{RELEASE}\t%{SOURCERPM}\t%{LICENSE}\t%{ARCH}\n"
+    expected = "\t".join(["zlib-ng", package["version"], source, package["licenses"], arch])
+    sibling = "zlib-ng." + arch
     try:
-        producer = output(["rpm", "-q", "--qf", query, "zlib-ng-compat"]).strip()
-        sibling = output(["rpm", "-q", "--qf", query, "zlib-ng"]).strip()
-        if producer != "\t".join(["zlib-ng-compat", *expected]) or sibling != "\t".join(["zlib-ng", *expected]):
+        if output(["rpm", "-q", "--qf", query, sibling]).strip() != expected:
             return {}
-        paths = output(["rpm", "-q", "--licensefiles", "zlib-ng"]).splitlines()
+        paths = output(["rpm", "-q", "--licensefiles", sibling]).splitlines()
         notices = {}
         for name in paths:
             path = Path(name)
             if (path.parent != Path("/usr/share/licenses/zlib-ng") or path.is_symlink()
                     or not path.is_file() or path.resolve(strict=True) != path):
                 continue
-            owner = output(["rpm", "-qf", "--qf", query, path]).strip()
-            if owner == sibling:
+            owners = output(["rpm", "-qf", "--qf", query, path]).splitlines()
+            if expected in owners:
                 notices[path] = {"name": "zlib-ng", "version": package["version"], "source_rpm": source,
                                  "licenses": package["licenses"]}
         return notices

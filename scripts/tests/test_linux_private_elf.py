@@ -137,26 +137,35 @@ class PrivateElfTests(unittest.TestCase):
             elf.library_notices(package, self.root)
 
     def test_fedora_zlib_notice_requires_matching_source_rpm_license_and_owner(self):
-        package = {"manager": "rpm", "name": "zlib-ng-compat", "version": "2.3.3-6.fc45", "licenses": "Zlib"}
         source = "zlib-ng-2.3.3-6.fc45.src.rpm"
-        donor = "\t".join(("zlib-ng", package["version"], source, "Zlib"))
-        producer = donor.replace("zlib-ng\t", "zlib-ng-compat\t", 1)
+        fields = f"zlib-ng-compat\n2.3.3-6.fc45\nZlib\n(url)\nx86_64\n{source}\n"
+        with mock.patch.object(shutil, "which", side_effect=lambda name: name == "rpm"), \
+             mock.patch.object(elf, "output", return_value=fields) as query:
+            package = elf.package_info(self.helper)
+            self.assertEqual(query.call_args.args[0][-1], self.helper.resolve())
+        donor = "\t".join(("zlib-ng", package["version"], source, "Zlib", "x86_64"))
+        other = donor.replace("x86_64", "i686")
         path = Path("/usr/share/licenses/zlib-ng/LICENSE.md")
         payloads = (
-            (producer, donor, donor, True),
-            (producer, donor.replace(source, "foreign.src.rpm"), donor, False),
-            (producer, donor.replace("Zlib", "MIT"), donor, False),
-            (producer, donor, producer, False),
+            (donor, donor, True),
+            (donor, other + "\n" + donor, True),
+            (donor, other, False),
+            (donor.replace(source, "foreign.src.rpm"), donor, False),
+            (donor.replace("Zlib", "MIT"), donor, False),
+            (donor, donor.replace("zlib-ng\t", "zlib-ng-compat\t"), False),
         )
-        for owner, sibling, file_owner, accepted in payloads:
+        self.assertEqual(elf.rpm_zlib_notices(package | {"source_rpm": "foreign.src.rpm"}), {})
+        for sibling, file_owner, accepted in payloads:
             with self.subTest(sibling=sibling, file_owner=file_owner), \
-                 mock.patch.object(elf, "output", side_effect=[owner, sibling, str(path) + "\n", file_owner]), \
+                 mock.patch.object(elf, "output", side_effect=[sibling, str(path) + "\n", file_owner]) as rpm, \
                  mock.patch.object(Path, "is_file", return_value=True), \
                  mock.patch.object(Path, "is_symlink", return_value=False), \
                  mock.patch.object(Path, "resolve", autospec=True, side_effect=lambda path, strict: path):
                 notices = elf.rpm_zlib_notices(package)
                 self.assertEqual(bool(notices), accepted)
                 if accepted:
+                    for call in rpm.call_args_list[:2]:
+                        self.assertEqual(call.args[0][-1], "zlib-ng.x86_64")
                     self.assertEqual(notices[path]["source_rpm"], source)
                     self.assertEqual(notices[path]["name"], "zlib-ng")
 
