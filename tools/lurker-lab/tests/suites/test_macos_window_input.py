@@ -13,6 +13,7 @@ class MacWindowInputTests(unittest.TestCase):
         self.child.poll.return_value = None
         self.window = {'pid': 123, 'window': 321, 'width': 800, 'height': 600}
         self.geometry = self.window | {'x': -100, 'y': 300}
+        self.server.focused.return_value = True
         self.server.visible.return_value = self.geometry
         self.server.executable.return_value = '/app/lurker-desktop'
         with patch('lurker_lab.suites.macos_window_input.ct.CDLL'):
@@ -31,6 +32,13 @@ class MacWindowInputTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'original window'):
             self.controls.click(0, 0)
         self.controls.post.assert_not_called()
+
+    def test_focus_loss_between_character_events_withholds_remaining_input(self):
+        self.controls.key.side_effect = [10, 11, 12, 13]
+        self.server.focused.side_effect = [True, True, False]
+        with self.assertRaisesRegex(ValueError, 'original window'):
+            self.controls.text('ab')
+        self.assertEqual(self.controls.post.call_args_list, [call(123, 10), call(123, 11)])
 
     def test_missing_approval_or_invalid_bounds_prevents_dispatch(self):
         self.controls.approved.return_value = False

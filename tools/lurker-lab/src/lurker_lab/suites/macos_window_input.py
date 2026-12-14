@@ -27,7 +27,8 @@ class MacWindowInput:
         pid = self.child.pid
         if self.child.poll() is None and self.server.executable(pid) == self.binary:
             current = self.server.visible(pid, position=True)
-            if current and all(current.get(field) == value for field, value in self.window.items()):
+            if (current and all(current.get(field) == value for field, value in self.window.items())
+                    and self.server.focused(pid) is True):
                 return current
         raise ValueError('Mac desktop input lost the original window')
 
