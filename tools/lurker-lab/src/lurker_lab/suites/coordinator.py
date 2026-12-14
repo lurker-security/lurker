@@ -29,6 +29,7 @@ from lurker_lab.common.guest_reboot import same_machine
 from .bundles import load_json
 from .collection import collection_lock, ingest
 from lurker_lab.common.commands import utc_now, utc_text
+from .disruptive import is_disruptive
 from .evidence_transfer import unpack_bundle
 from .frozen import verify_archive
 from .full_report import publish_full_report
@@ -211,6 +212,15 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
     transport = SSH(host)
     roots = host.resolved_roots(identity.home)
 
+    def check_launch_permission():
+        if host.allow_disruptive_tests is True or plan["schema"] != 3:
+            return
+        for row in plan["plan"]:
+            if row["host"] == host.id:
+                recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
+                if recipe["operation"] != "guest-reboot-policy" and is_disruptive(recipe):
+                    raise ValueError(f"hosts.{host.id}.allow_disruptive_tests does not permit this frozen plan")
+
     def prepare(action, *args):
         return prepare_call(transport, identity, plan, wait, action, *args)
 
@@ -235,6 +245,7 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
                     raise ValueError("qualification dispatch identity or request changed")
                 observation_only = True
         else:
+            check_launch_permission()
             if request_path.exists():
                 request = read_json(request_path)
                 if request["identity"] != identity.record():
@@ -294,6 +305,7 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
             atomic_json(local / "state.json", state)
             return state
         if state["status"] == "absent":
+            check_launch_permission()
             if plan["schema"] == 3:
                 intent = local / "launch-intent.json"
                 if intent.exists():

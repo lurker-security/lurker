@@ -232,6 +232,18 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.assertTrue(record["connected"])
         self.assertEqual(record["attempts"], 2)
 
+    def test_revoked_permission_prevents_a_pending_launch_but_allows_collection(self):
+        self.start()
+        row = {"host": "debian", "recipe_sha256": "fault"}
+        frozen = self.frozen | {"plan": self.frozen["plan"] | {"schema": 3, "plan": [row]},
+                                "catalog": {"recipes": {"fault": {"operation": "io-error"}}}}
+        terminal = {"status": "terminal"}
+        with patch("lurker_lab.suites.coordinator.remote_job", side_effect=[{"status": "absent"}, terminal]) as job:
+            refused = observe_host(self.root, frozen, self.host, self.identity, wait=False)
+            self.assertIn("allow_disruptive_tests", refused["reason"])
+            self.assertEqual(observe_host(self.root, frozen, self.host, self.identity, wait=False), terminal)
+        self.assertEqual([call.args[4] for call in job.call_args_list], ["observe-claim", "observe-claim"])
+
     def test_package_worker_missing_after_lost_reply_is_never_launched_twice(self):
         from lurker_lab.common.ssh import RemoteError
         prefix = "lurker_lab.suites.coordinator."
