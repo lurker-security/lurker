@@ -37,6 +37,15 @@ class PackageOnlyCatalog(unittest.TestCase):
                 self.assertEqual(row["assertions"], original["assertions"])
                 self.assertTrue(set(original["requires"]).issubset(row["requires"]))
 
+    def test_filtered_pilots_always_finalize_installs(self):
+        from lurker_lab.suites.execution_order import execution_order
+
+        for selection in (["S01", "E01"], ["B05"], ["B06"]):
+            catalog, rows = qa_catalog(reboot_hosts=set(), cases=selection)
+            for host in HOST_IDS:
+                ordered = execution_order([row for row in rows if row["host"] == host], catalog["recipes"])
+                self.assertEqual([row["id"] for row in ordered], ["B05", *sorted(set(selection) - {"B05", "B06"}), "B06"])
+
     def test_device_selection_keeps_file_dependency(self):
         for host in ("openbsd", "netbsd"):
             key = next(row["key"] for row in self.original[1]

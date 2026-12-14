@@ -4,7 +4,7 @@ import hashlib
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from .catalog import qualification_catalog
+from .catalog import key_for, qualification_catalog
 from .execution_order import execution_order, with_file_prerequisite
 from .schema import plan_row
 
@@ -94,6 +94,9 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",)):
         selected[key] = row
         recipes[row["recipe_sha256"]] = recipe
         pending.extend(row["requires"])
+        # B05 hands ownership of its installation transaction to B06.
+        if row["id"] == "B05":
+            pending.append(key_for(row["host"], "B06"))
     ordered = [selected[key] for key in sorted(selected)]
     for host in sorted(hosts):
         if not execution_order([row for row in ordered if row["host"] == host], recipes):

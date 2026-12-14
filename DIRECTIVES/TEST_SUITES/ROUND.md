@@ -84,6 +84,9 @@ The command runs offline. It needs no SSH configuration, source checkout or Lurk
 Select one host or use `--host all`. Repeat `--suite` to combine named suites.
 Use `--suite all` alone for the complete product selection.
 Repeat `--case` to select IDs or exact keys. The planner adds required cases.
+If the selection includes B05, the planner also includes B06. B06 runs
+last to test the package cycle and restore the initial state when safe.
+A matching pre-existing installation stays in place.
 A missing package blocks dependent work. The worker cannot use an unrelated local installation.
 
 ```sh
