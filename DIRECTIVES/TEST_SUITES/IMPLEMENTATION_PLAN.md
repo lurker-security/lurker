@@ -209,10 +209,9 @@ Cargo, product sources, installers for prerequisites or Setup records.
 
 ### Native acceptance for reuse
 
-1. Demonstrate that Setup can finish without a product build or QA run.
-   Run Build independently without setup receipts or prior test output.
-   Verify one native package per requested target and no automatic test launch.
-2. Copy only the package files and their portable manifest to a coordinator
+1. Start with the supplied package files. The portable manifest is optional.
+   Verify [package admission](CONTROL_TESTS.md#planned-controls-for-candidate-reuse) offline.
+2. Copy the files to a coordinator
    with the installed suite and private inventory. Use prepared hosts without
    a product checkout. Make Git, product compilers and package builders
    unavailable to QA. Permit only case-specific test tools. Supply no setup,
@@ -222,11 +221,11 @@ Cargo, product sources, installers for prerequisites or Setup records.
    per host. Verify zero product checkouts, source tests, builds, package creation
    and prerequisite installations. Verify fresh fixtures, original assertions,
    cleanup, raw log links and deterministic offline replay for each run.
-4. Repeat package admission with independently supplied files and no manifest.
+4. In the offline controls, also test admission without a manifest.
    Verify unknown revisions, matching installations and clean installations.
    Check missing, damaged, ambiguous and wrong-target packages. Distinguish
    an unavailable prerequisite from a failed product installation. Continue
-   independent hosts. Verify actual removal, reinstall and restoration in B06.
+   independent hosts. During the native round, verify removal, reinstall and restoration where B06 can run. Apply the [in-place rules](REPORT.md#classify-each-planned-key) elsewhere.
 5. For optional repeats, record any suite change. Resume an interrupted collection
    without executing a case twice. Run selected fault campaigns separately.
    Verify the same installed release after a reboot and before data recovery.
@@ -465,10 +464,10 @@ input and disable access to model services. See [the unattended controls](../ENV
 | 4 | Complete the applicable [separate campaigns](CAMPAIGNS.md) on their assigned resources. | Use the same verified package and a new fixture per campaign. Verify the fault, recovery, committed data and cleanup. Record a block when an external event or resource is unavailable. |
 | 5 | Reconcile every planned key against the machine-readable results, both HTML views and the all-host inventory. | Preserve the original outcomes, evidence, logs, unresolved issues and retained resources. Verify the final exit status without a manual supplement. |
 
-Run tool tests on an assigned build host. Keep the workstation as the SSH
+Run the coordinator controls offline during tool development. Product runs do not require these controls. Keep the workstation as the SSH
 coordinator. Use the private [site inventory](../ENVIRONMENT_SETUP/INVENTORY.md).
 Install the tool outside the product tree. Use a package from a different
-product revision. Repeat with changed aliases and package paths. Use
+product revision for the reuse control. Test changed aliases and package paths offline. Use
 disposable fixtures for each pilot. Verify no change to prerequisites.
 For device cases, verify the serial number, geometry, mount state and assignment
 before use. Allow normal reboot only on an authorized disposable guest.

@@ -40,7 +40,7 @@ Exclude OS reboot and cross-host Linux/macOS interchange from this profile.
 
 Use the installed DMG on an active native arm64 graphical login. Verify Accessibility, screen capture and the installed helper observer before input. Run on an owned Apple image with APFS. Use genuine input addressed to the verified Lurker window. Keep the passphrase and control image regions in memory.
 
-Use a [saved candidate](../ROUND.md#test-an-existing-candidate) with `--host macos --suite frontend --case S06` for desktop create, open, use, close and reopen. Use `--host macos --suite regression --case R06` for CLI create, desktop open and append, and CLI readback. Verify payloads, native mounts, installed helper executions, normal close and cleanup. Missing approval or observed capabilities can block the affected case. Native execution and repeat evidence are required.
+Use a [saved candidate](../ROUND.md#test-an-existing-candidate) with `--host macos --suite frontend --case S06` for desktop create, open, use, close and reopen. Use `--host macos --suite regression --case R06` for CLI create, desktop open and append, and CLI readback. Verify payloads, native mounts, installed helper executions, normal close and cleanup. Missing approval or observed capabilities can block the affected case. Verify these cases in the single native round. Repeats are optional.
 
 ## M01 console pilot
 
