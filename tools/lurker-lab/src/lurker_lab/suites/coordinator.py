@@ -473,7 +473,8 @@ def _collect_round(root, site, *, wait, resume_only=False):
             identity = identities[host.id]
         original = round_host(frozen, host.id)
         # Use the current transport, but keep the original paths and worker inputs.
-        target = replace(original, ssh=host.ssh, reboot_guest=original.reboot_guest and host.reboot_guest)
+        target = replace(original, ssh=host.ssh, reboot_guest=original.reboot_guest and host.reboot_guest,
+                         allow_disruptive_tests=original.allow_disruptive_tests and host.allow_disruptive_tests)
         mode = {"observe_only": True} if resume_only and not package_round else {}
         state = observe_host(root, frozen, target, identity, wait=wait, **mode)
         options = {"wait": wait} if package_round else {}

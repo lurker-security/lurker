@@ -38,7 +38,7 @@ class RoundRebootTests(unittest.TestCase):
     def test_interrupted_resume_observes_the_same_claim_without_relaunch(self):
         from lurker_lab.common.ssh import RemoteError
         from lurker_lab.suites.round_reboot import continue_reboot_case
-        host = SimpleNamespace(id='freebsd', reboot_guest=True)
+        host = SimpleNamespace(id='freebsd', reboot_guest=True, allow_disruptive_tests=True)
         plan = {'schema': 3, 'round': 'round', 'plan': [{'key': V10_KEY}], 'deadline': '2099-01-01T00:00:00Z'}
         state = {'result': {'case_key': V10_KEY, 'host': host.id, 'round': plan['round']}}
         args = (self.root, None, host, {'job_root': str(self.job), 'bootstrap': 'python'}, self.request, state, plan)
@@ -59,7 +59,7 @@ class RoundRebootTests(unittest.TestCase):
         from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
         from lurker_lab.suites.round_reboot import continue_reboot_case
 
-        host = SimpleNamespace(id='dragonflybsd', reboot_guest=True)
+        host = SimpleNamespace(id='dragonflybsd', reboot_guest=True, allow_disruptive_tests=True)
         key = PLATFORM_REBOOT_KEYS[host.id]
         plan = {'round': 'round', 'plan': [{'key': key}]}
         state = {'result': {'case_key': key, 'host': host.id, 'round': plan['round']}}
@@ -78,7 +78,7 @@ class RoundRebootTests(unittest.TestCase):
     def test_y07_resume_after_v10_preserves_the_original_lock_and_never_relaunches(self, launch, boot, lock, capture):
         from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
 
-        host = SimpleNamespace(id='dragonflybsd', reboot_guest=True)
+        host = SimpleNamespace(id='dragonflybsd', reboot_guest=True, allow_disruptive_tests=True)
         key = PLATFORM_REBOOT_KEYS[host.id]
         original = self.request['identity'] | {'host_id': host.id, 'system': 'DragonFly', 'release': '6.5-DEVELOPMENT'}
         request = self.request | {'identity': original}

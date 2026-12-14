@@ -12,8 +12,9 @@ from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from lurker_lab.common.source import private_directory, transfer_file
 from lurker_lab.common.ssh import Identity, RemoteError, identify
 from lurker_lab.common.guest_reboot import (
-    capture, launch_locked_reboot, observe_new_boot, owner_record, require_reboot_assignment, same_machine,
+    capture, launch_locked_reboot, observe_new_boot, owner_record, same_machine,
 )
+from .disruptive import require_qa_reboot
 from .bundles import load_json, regular_bytes
 from .catalog import LINUX
 from lurker_lab.common.commands import utc_now
@@ -161,7 +162,7 @@ def run_reboot_case(root, transport, host, request, job, checkpoint):
 
 
 def continue_reboot_case(root, transport, host, envelope, request, state, plan, *, wait):
-    require_reboot_assignment(host)
+    require_qa_reboot(host)
     terminal = state['result']
     key = terminal['case_key']
     per_case = terminal.get('checkpoint_schema') == 2

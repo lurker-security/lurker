@@ -14,7 +14,7 @@ from test_power_event import PowerFixture
 class ObserverTests(PowerFixture, unittest.TestCase):
     def setUp(self):
         super().setUp()
-        self.host = SimpleNamespace(id="debian", reboot_guest=True)
+        self.host = SimpleNamespace(id="debian", reboot_guest=True, allow_disruptive_tests=True)
         self.local = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.request = {"identity": self.before.record(), "round": "first", "token": "a"*64}
         self.identify = self.enterContext(patch.object(observer, "identify"))
@@ -28,6 +28,12 @@ class ObserverTests(PowerFixture, unittest.TestCase):
 
     def test_unexplained_boot_blocks(self):
         self.assertEqual(self.observe()["status"], "BLOCKED")
+
+    def test_disabled_disruption_no_ticket(self):
+        self.host.allow_disruptive_tests = False
+        with self.assertRaisesRegex(ValueError, "allow_disruptive_tests"):
+            self.observe()
+        self.assertEqual(list(self.local.iterdir()), [])
 
     def test_no_assignment_no_ticket(self):
         self.host.reboot_guest = False
