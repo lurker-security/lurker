@@ -125,8 +125,7 @@ def native_capabilities(host, identity, owner, environment, journal, required):
         measure([name for name in required if name.startswith("macos.")],
                 lambda: macos.capabilities(identity, host.tools["python"]))
     elif identity.system == "DragonFly":
-        from lurker_lab.environment import dragonfly
-        from lurker_lab.common import dragonfly_mapper
+        from lurker_lab.common import dragonfly, dragonfly_mapper
 
         def mapper():
             observed = dragonfly_mapper.snapshot(identity)

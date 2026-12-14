@@ -3,6 +3,7 @@
 from pathlib import Path
 import stat
 
+from lurker_lab.common.dragonfly import last_setting
 from lurker_lab.common.records import atomic_json
 from .packages import command
 
@@ -40,17 +41,6 @@ device)
 *) exit 64;;
 esac
 '''
-
-
-def last_setting(path, key):
-    value = None
-    source = Path(path)
-    if source.exists():
-        for line in source.read_text().splitlines():
-            name, separator, item = line.partition("=")
-            if separator and name.strip() == key:
-                value = item.strip()
-    return value
 
 
 def snapshot():
