@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.environment.report_runtime import inputs, RUNTIMES
+from lurker_lab.common.runtime_inputs import inputs, RUNTIMES
 
 
 CHECK = """

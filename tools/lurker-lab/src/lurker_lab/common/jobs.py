@@ -61,7 +61,7 @@ def launch_job(root, request_path, request_digest, tools_path, tools_digest, mod
     if runtime is not None:
         if module == "lurker_lab.build.worker":
             raise ValueError("Build does not load a Setup report runtime")
-        from lurker_lab.environment.report_runtime import inventory
+        from lurker_lab.common.runtime_inputs import inventory
         if (runtime["python"] != request["python"]
                 or sha256_file(Path(request["python"]).resolve()) != runtime["context"]["python"]["sha256"]
                 or inventory(runtime["site"]) != runtime["files"]):

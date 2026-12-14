@@ -5,7 +5,7 @@ import hashlib
 from importlib.metadata import distribution
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from lurker_lab.environment.report_runtime import inputs
+from lurker_lab.common.runtime_inputs import inputs
 
 
 def include_renderer(path):
