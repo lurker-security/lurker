@@ -222,7 +222,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <p><strong>Core</strong> covers shared behavior across the eleven hosts. FreeBSD and OpenBSD support the V03 reader tests. V10, R04 and R05 exclude macOS. R08 applies to hosts with a supported binary keyfile route, which excludes NetBSD.</p>
 <p><strong>Platform family</strong> covers shared Linux checks. Arch Linux D01 and Ubuntu D03 share the writable UFS1 procedure. <strong>Platform specific</strong> covers individual distributions and operating systems.</p>
 <p><strong>Selected</strong> counts unique package QA variants for this configuration before host checks. <strong>Excluded</strong> shows available variants that require additional permission or an assigned disk. Neither count is a test result.</p>
-<p><strong>Build only</strong> lists source and package production checks. An <strong>alias</strong> shares a test with another case in the full run. A <strong>pilot</strong> runs separately. Planned cases and optional USB entries have no executable qualification case.</p>
+<p><strong>Build only</strong> lists source and package production checks. An <strong>alias</strong> shares a test with another case in the full run. Planned cases and optional USB entries have no executable qualification case.</p>
 <p>See the <a href="PLAN.md">selection rules</a> and <a href="COMPLETION_CHECKLIST.md">completion checklist</a>.</p>
 </details>
 <p id="empty" hidden>No variants match. Select a scope or reset the filters.</p>
@@ -240,7 +240,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <div class="body"><p class="action">{{ actions[case][0] }}</p><p class="criterion"><strong>Expected</strong> {{ actions[case][1] }}</p><ul class="variants">
 {% for row in groups[case] %}
 <li class="variant" data-host="{{ row.host }}" data-scope="{{ row.category }}" data-status="{{ row.status }}"><span class="state {{ row.category }}">{{ filters[row.category] }}</span> <code class="key">{{ row.key }}</code>
-<div class="meta">{{ hosts[row.host] }}{% if row.recipe %} · {{ row.recipe.operation }} · {{ row.recipe.fixture }} <button type="button" class="checks" data-list="{{ row.index }}" aria-haspopup="dialog">{{ row.count }} checks</button>{% endif %}</div>
+<div class="meta">{{ hosts[row.host] }}{% if row.recipe %} · {{ row.recipe.operation }} · {% if row.recipe.parameters.get("native_virtual_disk") %}Native virtual disk or assigned partition{% else %}{{ row.recipe.fixture }}{% endif %} <button type="button" class="checks" data-list="{{ row.index }}" aria-haspopup="dialog">{{ row.count }} checks</button>{% endif %}</div>
 <small>{{ row.note }}{% if row.suites %} Named suites · {{ row.suites|join(", ") }}{% endif %}</small></li>
 {% endfor %}
 </ul></div></details>

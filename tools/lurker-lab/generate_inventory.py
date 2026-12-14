@@ -33,7 +33,7 @@ FILES = {
 }
 FILTERS = {
     "selected": "Selected", "excluded": "Excluded", "build": "Build only", "alias": "Alias",
-    "pilot": "Pilot only", "optional": "Optional USB", "planned": "Planned",
+    "optional": "Optional USB", "planned": "Planned",
 }
 
 
@@ -104,13 +104,11 @@ def variants(site, checks):
         elif status == "registered":
             primary = {"L05": "V02", "Y01": "S03"}[case]
             category, note = "alias", f"Covered by {primary} in the full selection."
-        elif status == "pilot":
-            note = "Available separately through the named suite."
         elif status == "optional":
             note = "Planned USB case. Requires explicit permission and assigned media."
         else:
             note = "No executable case yet."
-        if not recipe and status in ("registered", "pilot"):
+        if not recipe and status == "registered":
             raise ValueError("missing executable recipe for " + key)
         index, assertions = None, []
         if recipe:

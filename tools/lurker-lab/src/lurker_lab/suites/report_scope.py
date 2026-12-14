@@ -2,7 +2,6 @@
 
 from lurker_lab.common.inventory import HOST_IDS
 from .bundles import load_json
-from .desktop_recipe import macos_desktop_recipe
 from .operations import supported_operations
 from .qualification_candidates import qualification_candidates
 from .qualification_scope import (metadata_scope_keys, reboot_scope_keys, refusal_scope_keys,
@@ -32,5 +31,4 @@ def report_scope():
     usb = set(storage_scope_keys("macos", mac_usb_assigned=True)) - set(storage_scope_keys("macos"))
     for key in usb:
         scope.setdefault(key, "Optional")
-    scope.setdefault(macos_desktop_recipe("macos")["key"], "Pilot only")
     return dict(sorted(scope.items()))
