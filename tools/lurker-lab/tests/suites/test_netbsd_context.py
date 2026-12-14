@@ -35,8 +35,25 @@ class NetbsdContextControls(unittest.TestCase):
         self.assertTrue(actual['valid'])
         self.assertEqual(actual['dependencies'], self.native['dependencies'])
         self.assertEqual(len(self.commands), 6)
-        self.assertTrue(all(command[0] in {'/usr/sbin/pkg_admin', '/usr/sbin/pkg_info', '/usr/sbin/pkg_create', '/usr/bin/uname'}
+        self.assertIn(['/usr/sbin/pkg_info', '-V'], self.commands)
+        self.assertTrue(all(command[0] in {'/usr/sbin/pkg_admin', '/usr/sbin/pkg_info', '/usr/bin/uname'}
                             for command in self.commands))
+
+    def test_package_qa_requires_no_builder_but_checks_the_pkgtools_version(self):
+        self.assertNotIn('/usr/sbin/pkg_create', self.native['native_tools'])
+        with self.assertRaisesRegex(ValueError, 'pkgtools context'):
+            self.verify(self.native | {'pkgtools_version': '20260101'})
+
+    def test_legacy_builder_digest_is_still_verified_and_other_tools_are_refused(self):
+        tools = self.native['native_tools']
+        tools['/usr/sbin/pkg_create'] = self.sha
+        self.assertTrue(self.verify()['valid'])
+        tools['/usr/sbin/pkg_create'] = '0'*64
+        with self.assertRaisesRegex(ValueError, 'tool bytes'):
+            self.verify()
+        tools['/usr/sbin/other'] = self.sha
+        with self.assertRaisesRegex(ValueError, 'complete tools'):
+            self.verify()
 
     def test_missing_tools_dependency_paths_or_sudo_boundary_cannot_pass(self):
         for key, value in [('native_tools', {}), ('paths', {}), ('system', 'FreeBSD'), ('schema', True)]:

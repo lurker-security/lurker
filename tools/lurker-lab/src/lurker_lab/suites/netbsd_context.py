@@ -9,7 +9,7 @@ from lurker_lab.common.netbsd_metadata import validate_dependencies
 from .schema import digest, fields
 
 
-NATIVE_TOOLS = ('/usr/sbin/pkg_admin', '/usr/sbin/pkg_info', '/usr/sbin/pkg_create',
+NATIVE_TOOLS = ('/usr/sbin/pkg_admin', '/usr/sbin/pkg_info',
                 '/usr/sbin/pkg_add', '/usr/sbin/pkg_delete', '/usr/bin/cksum')
 
 
@@ -18,15 +18,20 @@ def verify_context(native, query):
     # anything selected by a candidate path, environment or package script.
     fields(native, 'schema system release architecture pkgtools_version database refcount_database dependencies paths native_tools')
     validate_dependencies(native['dependencies'])
+    # Earlier combined transactions also sealed the builder. Keep checking
+    # that digest on recovery without requiring a builder for package QA.
+    tools = NATIVE_TOOLS
+    if isinstance(native['native_tools'], dict) and '/usr/sbin/pkg_create' in native['native_tools']:
+        tools += ('/usr/sbin/pkg_create',)
     if (type(native['schema']) is not int or native['schema'] != 1 or native['system'] != 'NetBSD'
             or platform.system() != 'NetBSD' or native['release'] != platform.release()
             or native['architecture'] not in {'x86_64', 'aarch64'} or not isinstance(native['native_tools'], dict)
-            or set(native['native_tools']) != set(NATIVE_TOOLS) or not isinstance(native['paths'], dict)
+            or set(native['native_tools']) != set(tools) or not isinstance(native['paths'], dict)
             or not 1 <= len(native['paths']) <= 10000 or '/usr/pkg/bin/sudo' not in native['paths']):
         raise ValueError('NetBSD native context lacks its complete tools, platform or dependency inventory')
 
     def check_tools():
-        for value in NATIVE_TOOLS:
+        for value in tools:
             if sha256_file(root_path(value)) != digest(native['native_tools'][value]):
                 raise ValueError('NetBSD native package tool bytes changed')
 
@@ -46,7 +51,7 @@ def verify_context(native, query):
     if (output(['/usr/sbin/pkg_admin', 'config-var', 'PKG_DBDIR']) != str(database)
             or output(['/usr/sbin/pkg_admin', 'config-var', 'PKG_REFCOUNT_DBDIR']) != str(refcount)
             or output(['/usr/bin/uname', '-p']) != native['architecture']
-            or output(['/usr/sbin/pkg_create', '-V']) != native['pkgtools_version']):
+            or output(['/usr/sbin/pkg_info', '-V']) != native['pkgtools_version']):
         raise ValueError('NetBSD package database, architecture or pkgtools context changed')
     owners = set()
     for original, record in sorted(native['paths'].items()):
