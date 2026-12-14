@@ -134,7 +134,7 @@ claim requires Create plus Read/Write. Test Btrfs and XFS separately.
 
 Use the existing pinned five-payload write/append/verify procedure and namespace
 harness. Record ordinary worker exits, driver/library/tool hashes, identity
-checks and final cleanup. No Buran reboot, power cut or broad stress campaign is
+checks and final cleanup. No physical Mac reboot, power cut or broad stress campaign is
 part of this proposal. Desktop interaction remains excluded.
 
 ## Stop conditions

@@ -7,11 +7,9 @@ physical partition route.
 
 ## Why this is separate work
 
-The completed package tests prove successful ordinary writes, normal closes and
-reopens with matching data. They do not independently demonstrate every storage
-layer's cache synchronization or its handling of a failed lower-layer flush.
-Retain those passing results under their real scope; do not turn them into a
-power-loss guarantee or retroactively label them failed.
+Matching data after ordinary writes, closes and reopens cannot establish
+that every layer forwards a flush, reports a lower-layer failure or preserves
+data after a power loss.
 
 The guardian requests a checked backing barrier before reporting successful
 storage release. That guarantee needs a correct path through the encryption
@@ -81,7 +79,7 @@ userspace request tracing are the starting point.
 4. Exercise an ordinary controlled flush-error case with the existing disposable
    fault-control approach. Confirm the error reaches the caller/guardian and
    prevents positive storage release. Do not create a kernel fault-injection
-   framework or cut power to Buran.
+   framework or cut power to the physical Mac.
 5. If needed, evaluate the smallest userspace correction using the established
    callback and the documented macOS source synchronization operation. Preserve
    Linux behavior, authorization and exact source ownership. Do not infer that

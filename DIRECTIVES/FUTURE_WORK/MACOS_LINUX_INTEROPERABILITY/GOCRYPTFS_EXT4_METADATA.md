@@ -1,8 +1,6 @@
 # gocryptfs metadata on ext4 backing storage
 
-Status: deferred improvement. The current configured workflow is qualified;
-full attribute preservation and automatic repair of affected existing vaults
-are not claimed.
+Full attribute preservation and repair of existing vaults remain deferred.
 
 ## Storage roles and the observed failure
 
@@ -16,22 +14,14 @@ ext4 storage accessed through a macOS driver
     -> files used by the application
 ```
 
-The default macFUSE ext4 backing configuration returned ENOTEMPTY when removing
-nominally empty plaintext directories. Ciphertext enumeration showed an
-AppleDouble companion beside `gocryptfs.diriv`. The pinned gocryptfs Rmdir code
-rejects a directory containing more than its expected IV file; its limited
-`.DS_Store` handling does not establish a general AppleDouble repair procedure.
+On ext4, an AppleDouble companion beside `gocryptfs.diriv` can cause
+`ENOTEMPTY` when removing an apparently empty plaintext directory.
+The pinned gocryptfs Rmdir code expects only the IV file. Its limited
+`.DS_Store` handling does not repair AppleDouble entries.
 
-A fresh backing mounted with the documented `noapplexattr` option passed all
-15 namespace/syscall operations, normal close/reopen, protected-byte hashes and
-deleted-name absence. This includes the latest installed package's closing run
-`20261128T163746Z-029af34e`.
-
-Pristine upstream independently reproduced the default failure using native
-macFUSE plaintext, including when opening the exact ciphertext previously
-created through the CLI's FSKit mount. Both routes passed on the fresh configured
-backing. The upstream transport difference remains explicit: this was not an
-unmodified-upstream FSKit comparison.
+The [Mac backing fixture](../../../tools/lurker-lab/src/lurker_lab/suites/macos_backing.py)
+uses `noapplexattr` for new ext4 images. This does not migrate existing
+ciphertext or establish complete attribute preservation.
 
 ## Source findings and their limits
 

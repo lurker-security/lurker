@@ -7,4 +7,4 @@ assignment. Start work only when the user requests the relevant next phase.
 
 | Area | Purpose | Status |
 | --- | --- | --- |
-| [macOS and Linux interoperability](MACOS_LINUX_INTEROPERABILITY/README.md) | Improve gocryptfs on ext4, assess physical VeraCrypt Btrfs/XFS, and verify the storage and interoperability prerequisites | Deferred by the user on 2026-11-29 |
+| [macOS and Linux interoperability](MACOS_LINUX_INTEROPERABILITY/README.md) | Improve gocryptfs on ext4, assess physical VeraCrypt Btrfs/XFS, and verify the storage and interoperability prerequisites | Deferred |
