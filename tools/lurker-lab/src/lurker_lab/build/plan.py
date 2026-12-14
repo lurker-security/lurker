@@ -51,8 +51,12 @@ def prepare(site, repo, revision, output, *, version=None):
         release = tomllib.loads(content("Cargo.toml").decode())["workspace"]["package"]["version"]
         if not isinstance(release, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", release):
             raise ValueError("invalid native package version")
-        assets = {name: hashlib.sha256(content(name)).hexdigest()
-                  for name in sorted(set(MAC_ASSETS) | set(LINUX_ASSETS))} if output is not None else {}
+        assets = {}
+        if output is not None:
+            names = sorted(set(MAC_ASSETS) | set(LINUX_ASSETS))
+            present = subprocess.check_output(["git", "-C", str(repo), "ls-tree", "-r", "--name-only",
+                                               product["commit"], "--", *names]).decode().splitlines()
+            assets = {name: hashlib.sha256(content(name)).hexdigest() for name in names if name in present}
         tools = package_tools(work / "tools.zip", version)
         now = utc_now()
         identifier = now.strftime("build-%Y%m%dT%H%M%SZ-") + secrets.token_hex(16)

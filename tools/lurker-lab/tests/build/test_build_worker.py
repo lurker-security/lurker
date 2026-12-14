@@ -54,6 +54,14 @@ class BuildWorkerControls(unittest.TestCase):
         self.produce.assert_not_called()
         self.lock.release.assert_called_once()
 
+    def test_only_missing_target_assets_block_checkout(self):
+        missing = next(iter(worker.LINUX_ASSETS))
+        del self.request["assets"][missing]
+        result = worker.execute(self.request, self.job)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn(missing, result["problem"])
+        self.checkout.assert_not_called()
+
     def test_blocked_before_checkout(self):
         self.space.side_effect = BuildStopped("BLOCKED", "insufficient storage")
         result = worker.execute(self.request, self.job)

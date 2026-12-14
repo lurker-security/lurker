@@ -22,7 +22,10 @@ class BuildPlanTests(unittest.TestCase):
             root = Path(directory)
             repo = root / "repo"
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            missing = "extras/macos/dmg-background.tiff"
             for name in [*ASSETS, *MAC_ASSETS, "Cargo.lock"]:
+                if name == missing:
+                    continue
                 path = repo / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b"committed")
@@ -44,6 +47,7 @@ class BuildPlanTests(unittest.TestCase):
                 elapsed = datetime.fromisoformat(record["deadline"]) - datetime.fromisoformat(record["created"])
                 self.assertEqual(elapsed, limit)
             self.assertEqual(plan["lockfile_sha256"], hashlib.sha256(b"committed").hexdigest())
+            self.assertEqual(set(plan["assets"]), (set(ASSETS) | set(MAC_ASSETS)) - {missing})
             self.assertEqual(plan["version"], "1.2.3")
             self.assertEqual(plan["controls"], [])
             self.assertEqual(len(plan["hosts"]), 11)

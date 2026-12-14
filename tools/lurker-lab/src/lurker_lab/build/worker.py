@@ -96,6 +96,11 @@ def execute(request, job):
         temporary = prepare_temporary()
         atomic_json(job / "temporary.json", temporary)
         source = bool(request.get("controls"))
+        names = MAC_ASSETS if host.id == "macos" else LINUX_ASSETS if identity.system == "Linux" else ()
+        if not source:
+            missing = sorted(set(names) - request["assets"].keys())
+            if missing:
+                raise BuildStopped("BLOCKED", "Missing packaging inputs " + ", ".join(missing))
         selected, env, runtimes = observe(job, host, identity, roots, request["python"], temporary["path"], report,
                                          source=source)
         space = partial(check_space, job, roots, temporary["path"], env, report=report)
@@ -104,7 +109,6 @@ def execute(request, job):
         if source:
             validate_sources(job, inputs, identity, roots, request, report, space)
         else:
-            names = MAC_ASSETS if host.id == "macos" else LINUX_ASSETS if identity.system == "Linux" else ()
             assets = {name: request["assets"][name] for name in names}
             path, record = produce(job, inputs, identity, Path(roots["cache_root"]) / "product-builds",
                                    assets, runtimes, request["version"], request["deadline"], report, space)
