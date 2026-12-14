@@ -8,7 +8,6 @@ import stat
 from .age_passphrase import terminal_check
 from .catalog import assertion, key_for
 from .credential_smoke import keyfile_snapshot
-from .file_objects import identity as file_identity
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import DISKUTIL, MacImageLifecycle, admit_image_case, held_image_mount, image_identity
 from .macos_veracrypt_evidence import mounted_dos_volume, veracrypt_listing
@@ -126,19 +125,6 @@ class MacVeraCryptKeyfile(MacImageLifecycle):
         else:
             self.case.check(label + '-exit', result['exit'])
 
-    def closed_ciphertext(self):
-        info = file_identity(self.source.lstat())
-        if not self.source_unchanged() or info['bytes'] != VERACRYPT_FILE_BYTES:
-            raise ValueError('The closed VeraCrypt image changed identity or size')
-        fd = os.open(self.source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
-        with os.fdopen(fd, 'rb') as image:
-            if file_identity(os.fstat(fd)) != info:
-                raise ValueError('The closed image changed before the digest check')
-            digest = hashlib.file_digest(image, 'sha256').hexdigest()
-            if file_identity(os.fstat(fd)) != info or file_identity(self.source.lstat()) != info:
-                raise ValueError('The closed image changed during the digest check')
-        return info | {'sha256': digest}
-
     def exercise(self, _passphrase):
         case = self.case
         self.baseline = self.listing('engine-before')
@@ -167,12 +153,12 @@ class MacVeraCryptKeyfile(MacImageLifecycle):
             if label == 'open' and negative:
                 if mount_root_metadata(point.lstat()) != underlay or any(point.iterdir()):
                     raise ValueError('The private mount directory changed after close')
-                before = self.closed_ciphertext()
+                before = self.closed_ciphertext(VERACRYPT_FILE_BYTES)
                 self.keyfile_command('changed-keyfile', 'changed-keyfile', [str(self.source), self.mountpoint],
                                      (paths['changed.bin'], keys['changed.bin']))
                 case.check('changed-keyfile-no-mount', self.detached('refusal-closed') and not os.path.ismount(point)
                            and mount_root_metadata(point.lstat()) == underlay and not any(point.iterdir()))
-                after = self.closed_ciphertext()
+                after = self.closed_ciphertext(VERACRYPT_FILE_BYTES)
                 case.add_evidence('changed-keyfile-ciphertext', {'before': before, 'after': after})
                 case.check('changed-keyfile-ciphertext-stable', before == after)
         case.check('binary-keyfiles-unchanged', {name: keyfile_snapshot(path) for name, path in paths.items()} == keys)

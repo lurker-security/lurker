@@ -1,10 +1,12 @@
-"""Positive M02 VeraCrypt file cases with the native Mac guardian."""
+"""Check VeraCrypt file lifecycles and Apple image refusals with the native Mac guardian."""
 
 import base64
 import os
 from pathlib import Path
 
+from .age_passphrase import terminal_check
 from .bundles import load_json
+from .file_objects import object_snapshot
 from .catalog import assertion, key_for
 from .macos_guardian_evidence import (GUARDIAN_PREFIX, GUARDIAN_TOOLS, guardian_capabilities,
                                       guardian_ready, guardian_session, mount_record, private_session, registry_sessions,
@@ -29,18 +31,26 @@ def macos_guardian_recipe(filesystem, negative=False):
     if filesystem not in ROUTES or type(negative) is not bool:
         raise ValueError('M02 requires a native Btrfs or XFS file route')
     size, mib = ROUTES[filesystem]
-    variant = 'negative-policy-blocked' if negative else 'default'
+    variant = 'apple-refusal' if negative else 'default'
     checks = [assertion('installed-artifact-match'), assertion('native-guardian-admitted'),
               assertion('native-inventory-readable'), assertion('create-terminal-protocol'), assertion('create-exit', 0),
               assertion('private-vault-created'), assertion('create-left-no-attachment'), assertion('open-terminal-protocol'),
               assertion('open-exit', 0), assertion('native-guardian-mount-identified'), assertion('volume-before-close'),
-              assertion('close-exit', 0), assertion('guardian-and-provider-released'), assertion('cleanup-complete')]
+              assertion('close-exit', 0), assertion('guardian-and-provider-released')]
+    diagnostics = {}
+    if negative:
+        diagnostics['apple-create'] = {'ineligible': 'This filesystem has no qualified native Apple-image device route on macOS.'}
+        checks.extend((assertion('apple-create-terminal-protocol'), assertion('apple-create-exit', 1),
+                       assertion('apple-route-refused'), assertion('apple-resources-absent'),
+                       assertion('apple-publication-absent'), assertion('original-ciphertext-unchanged')))
+    checks.append(assertion('cleanup-complete'))
     return {'schema': 1, 'key': f'macos/M02/veracrypt/{filesystem}/inner/file/login-user/cli/passphrase/aes/{variant}',
             'host': 'macos', 'id': 'M02', 'suite': 'storage', 'operation': OPERATION,
             'artifact_kind': 'installed', 'timeout_seconds': 900, 'requires': [key_for('macos', 'B05')],
             'fixture': 'private-files', 'privilege': 'login-user', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'backend': 'veracrypt', 'filesystem': filesystem, 'size_gb': size, 'image_mib': mib,
-                           'volume_encrypted': False, 'negative': negative, 'happy_only': True}, 'assertions': checks}
+                           'volume_encrypted': False, 'negative': negative,
+                           'private_diagnostics': diagnostics}, 'assertions': checks}
 
 
 class MacVeraCryptLifecycle(MacImageLifecycle):
@@ -152,13 +162,32 @@ class MacGuardianLifecycle(MacVeraCryptLifecycle):
         case.check('native-guardian-mount-identified', True)
         self.close('close', 'volume-before-close')
         case.check('guardian-and-provider-released', self.detached('guardian-closed'))
+        if case.recipe['parameters']['negative']:
+            self.refuse_apple()
+
+    def refuse_apple(self):
+        case, parameters = self.case, self.case.recipe['parameters']
+        target = self.source.with_name('apple.dmg')
+        parent = object_snapshot(target.parent)
+        if not parent['valid'] or parent['kind'] != 'directory' or os.path.lexists(target):
+            raise ValueError('The Apple image refusal needs a fresh private target')
+        expected_bytes = parameters['image_mib'] * 1024**2
+        before = self.closed_ciphertext(expected_bytes)
+        argv = [self.binary, 'create', '--type', 'apple', '--filesystem', self.filesystem, str(target), parameters['size_gb']]
+        result = case.private_operation('apple-create', argv, case.work, self.environment, self.inputs, timeout_seconds=90)
+        terminal_check(case, 'apple-create-terminal-protocol', result)
+        case.check('apple-create-exit', result['exit'])
+        case.check('apple-route-refused', result['diagnostics'].get('ineligible') is True)
+        case.check('apple-resources-absent', self.detached('apple-refused'))
+        case.check('apple-publication-absent', not os.path.lexists(target) and object_snapshot(target.parent) == parent)
+        after = self.closed_ciphertext(expected_bytes)
+        case.add_evidence('apple-refusal-ciphertext', {'before': before, 'after': after})
+        case.check('original-ciphertext-unchanged', before == after)
 
 
 def macos_guardian_case(case, inputs, identity, state):
     filesystem, negative = (case.recipe['parameters'][name] for name in ('filesystem', 'negative'))
     admit_image_case(case, identity, macos_guardian_recipe(filesystem, negative))
-    if negative:
-        case.block('setup', {'capability': 'physical-mac-happy-only', 'operation': 'ineligible-apple-image'})
     MacGuardianLifecycle(case, inputs, state, identity, filesystem).run()
 
 

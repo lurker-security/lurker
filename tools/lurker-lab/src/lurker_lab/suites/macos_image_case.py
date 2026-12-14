@@ -111,6 +111,19 @@ class MacImageLifecycle:
     def source_unchanged(self):
         return self.source_identity == image_identity(self.source, os.getuid())
 
+    def closed_ciphertext(self, expected_bytes):
+        info = file_identity(self.source.lstat())
+        if not self.source_unchanged() or info['bytes'] != expected_bytes:
+            raise ValueError('The closed VeraCrypt image changed identity or size')
+        fd = os.open(self.source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        with os.fdopen(fd, 'rb') as image:
+            if file_identity(os.fstat(fd)) != info:
+                raise ValueError('The closed image changed before the digest check')
+            digest = hashlib.file_digest(image, 'sha256').hexdigest()
+            if file_identity(os.fstat(fd)) != info or file_identity(self.source.lstat()) != info:
+                raise ValueError('The closed image changed during the digest check')
+        return info | {'sha256': digest}
+
     def apple_create_profile(self):
         original = file_identity(self.source.lstat())
         if (not self.source_unchanged()

@@ -325,7 +325,9 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(frozen['catalog']['kind'], 'macos-platform-pilot')
         self.assertEqual({row['key'].split('/')[3] for row in included}, {'btrfs', 'xfs', 'ufs2'})
         self.assertEqual({row['key'].split('/')[5] for row in included}, {'file'})
-        self.assertEqual(len(cases) - len(included), 4)
+        self.assertEqual(len(cases) - len(included), 2)
+        self.assertEqual({row['key'].split('/')[3] for row in included if row['key'].endswith('/apple-refusal')},
+                         {'btrfs', 'xfs'})
 
     def test_macos_directory_selection_uses_only_native_backing_routes_and_pinned_payload(self):
         root = self.prepare(host='macos', suite='macos-directory')

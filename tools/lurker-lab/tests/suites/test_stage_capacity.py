@@ -166,11 +166,12 @@ class CaseCapacityTests(unittest.TestCase):
         recipe = {'operation': 'macos-native-guardian', 'phase': 'exercise', 'parameters': parameters}
         with patch('lurker_lab.common.capacity.volume', side_effect=lambda path: observed(path, 4 * GIB)):
             positive = case_capacity(self.roots, '/lab/job', self.environment, 'macos', recipe)
-            blocked = case_capacity(self.roots, '/lab/job', self.environment, 'macos',
+            refusal = case_capacity(self.roots, '/lab/job', self.environment, 'macos',
                                     recipe | {'parameters': parameters | {'negative': True}})
         self.assertFalse(positive['ready'])
         self.assertEqual(positive['paths']['work']['additional_bytes'], 4352 * 1024**2)
-        self.assertTrue(blocked['ready'])
+        self.assertFalse(refusal['ready'])
+        self.assertEqual(refusal['paths']['work'], positive['paths']['work'])
 
     def test_mac_v01_budgets_the_image_for_every_veracrypt_filesystem(self):
         with patch('lurker_lab.common.capacity.volume', side_effect=observed):

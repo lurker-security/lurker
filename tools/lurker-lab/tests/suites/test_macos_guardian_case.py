@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
@@ -29,8 +30,41 @@ class MacGuardianCaseControls(unittest.TestCase):
                 self.assertEqual(positive['key'].split('/')[2:6], ['veracrypt', filesystem, 'inner', 'file'])
                 self.assertGreaterEqual(positive['parameters']['image_mib'], minimum)
                 self.assertEqual(positive['requires'][0].split('/')[1], 'B05')
-                self.assertEqual(refusal['key'].split('/')[-1], 'negative-policy-blocked')
+                self.assertEqual(refusal['key'].split('/')[-1], 'apple-refusal')
+                self.assertEqual(positive['assertions'][:-1], refusal['assertions'][:len(positive['assertions'])-1])
                 self.assertTrue(refusal['parameters']['negative'])
+
+    def test_apple_creation_requires_the_route_diagnostic_no_publication_and_unchanged_vault(self):
+        for fs in ('btrfs', 'xfs'):
+            for fault, failed in [('none', None), ('diagnostic', 'apple-route-refused'), ('exit', 'apple-create-exit'),
+                                  ('target', 'apple-publication-absent'), ('stage', 'apple-publication-absent'),
+                                  ('attachment', 'apple-resources-absent'), ('changed', 'original-ciphertext-unchanged')]:
+                with self.subTest(filesystem=fs, fault=fault):
+                    work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+                    lifecycle = object.__new__(MacGuardianLifecycle)
+                    lifecycle.source, lifecycle.filesystem = work / 'vault.hc', fs
+                    lifecycle.binary, lifecycle.environment, lifecycle.inputs = '/installed/lurker', {}, Mock()
+                    lifecycle.case = case = Mock(work=work, recipe=macos_guardian_recipe(fs, True))
+                    lifecycle.detached = Mock(return_value=fault != 'attachment')
+                    lifecycle.closed_ciphertext = Mock(side_effect=['original', 'different' if fault == 'changed' else 'original'])
+
+                    def private(label, argv, *args, **kwargs):
+                        self.assertEqual(label, 'apple-create')
+                        self.assertEqual(argv[1:-1], ['create', '--type', 'apple', '--filesystem', fs, str(work / 'apple.dmg')])
+                        if fault == 'target':
+                            (work / 'apple.dmg').symlink_to('absent')
+                        if fault == 'stage':
+                            (work / '.lurker-stage').mkdir()
+                        return dict(protocol_valid=True, status='completed', argv=argv, exit=0 if fault == 'exit' else 1,
+                                    duration_ms=0, published_log=None, diagnostics={'ineligible': fault != 'diagnostic'})
+
+                    case.private_operation.side_effect = private
+                    lifecycle.refuse_apple()
+                    expected = case.recipe['assertions'][-7:-1]
+                    observed = [(call.args[0], call.args[1]) for call in case.check.call_args_list]
+                    self.assertEqual([name for name, _ in observed], [item['id'] for item in expected])
+                    self.assertEqual([name for (name, value), item in zip(observed, expected) if value != item['expected']],
+                                     [] if failed is None else [failed])
 
     def test_cleanup_does_not_close_an_unidentified_native_provider(self):
         lifecycle = object.__new__(MacGuardianLifecycle)
