@@ -9,7 +9,7 @@ import re
 import tempfile
 
 from lurker_lab.common.records import reject_constant, unique_object
-from lurker_lab.environment.netbsd_zfs_shutdown import RECEIPT_NAME, REQUEST_NAME
+from lurker_lab.common.netbsd_zfs_shutdown import RECEIPT_NAME, REQUEST_NAME
 from .bsd_mounts import parse_native_mounts
 from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
