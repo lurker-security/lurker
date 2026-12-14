@@ -10,6 +10,8 @@ class IsolationAuthorityControls(unittest.TestCase):
                     'NetBSD': 'netbsd_guard', 'OpenBSD': 'openbsd_guard'}
         for system, name in expected.items():
             self.assertTrue(native_guards(system).__name__.endswith('.' + name))
+        from lurker_lab.common import openbsd_guard
+        self.assertIs(native_guards('OpenBSD'), openbsd_guard)
         with self.assertRaisesRegex(ValueError, 'no administrator adapter'):
             native_guards('Darwin')
 
