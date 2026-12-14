@@ -40,19 +40,13 @@ O05 also tries creation on a fresh path. Each case uses its own fixture and veri
 
 Use `--suite bsd-file-storage` for the two CRYPTO file cases. Verify the [native OpenBSD formatters and drivers](../../ENVIRONMENT_SETUP/HOSTS.md#host-customizations). The suite matches the live CRYPTO member to the original file. It checks the data partition boundaries and confirms that the native writer has that partition open for the assigned mount. After each reopen, it checks the original filesystem serial. After the last close, it checks that the mount, CRYPTO disk, writer, and vnode are gone.
 
-Standing control `openbsd-exchange-partitions-repeat.LZBd4hSx` verified both formats on separate plain scratch partitions. The follow-up control `openbsd-crypto-exchange-release.Csj112nV` used live CRYPTO with release check `f3b17047`. On each filesystem, the login wrote and renamed a file. After a normal close, the control reopened the CRYPTO device and read the original bytes. The filesystem serial and partition boundaries matched. The control verified that the original mount, CRYPTO disk, vnode, and open device references were gone. It removed the scratch files and released the host lock. The installed CRYPTO cases require a successful native package installation.
-
 ## V01 VeraCrypt on NTFS and exFAT
 
 Use `--suite bsd-file-storage` for the two VeraCrypt file cases. The suite identifies the original file in the private engine's native listing. It checks that the listed vnode covers the volume file in the new auxiliary mount. It checks the inner partition boundaries, filesystem serial, and native writer. Use an explicit VeraCrypt open for the first mount and Auto for the two reopens. After the final close, compare both original header digests and verify that the native inventory and session list match their initial state.
 
-Standing control `openbsd-veracrypt-exchange.DSfuDuqc` tested the native observer on NTFS and exFAT scratch partitions. The partitions used a volume file in an auxiliary FUSE mount. The observer rejected an incorrect volume size on both routes. The login wrote and renamed a file and read back the same bytes. The control unmounted both levels, detached the vnodes, and released the host lock. The installed VeraCrypt cases require a successful native package installation.
-
 ## V01 RAID1C on NTFS and exFAT
 
 Use `--suite bsd-file-storage` for the two RAID1C file cases. Use a new pair of files for each filesystem. The suite matches both original file identities to the two online array slots. It checks the inner partition boundaries, filesystem serial, and native writer. Use the explicit RAID1C mount first. Use Auto with the original descriptor for the append and verify phases. After each close, verify that the native inventory and session list match their initial state.
-
-Stock control `openbsd-raid1c-exchange-repeat.mYEeCOhw` used a staged CLI from product `829a66f6`. For each filesystem, the login wrote and renamed a file. Auto reopened the original pair, and the login read back the same bytes. Both members, the partition boundaries, and the filesystem serial matched. Normal close restored the native inventory. The control removed the scratch files and released the host lock. The installed RAID1C cases require a successful native package installation.
 
 ## V01 device selection
 
@@ -68,15 +62,11 @@ Use `--suite openbsd-device-storage` for CRYPTO on FFSv1, FFSv2, NTFS, and exFAT
 
 The suite checks the original disk before each payload phase. It checks the physical RAID member, the mapped partition, and the filesystem identity. Use an explicit CRYPTO open first and Auto for the append and verify phases. After each close, verify that the original disk is idle.
 
-Stock control `openbsd-crypto-disks.jaJPudXP` used a staged CLI from product `829a66f6`. All four formats passed create, write, two reopens, append, and verify on the assigned disk. The SCSI serial and disklabel identifier matched across the reopens. Normal close released the mapping after every phase. The control restored the native mount, vnode, and softraid inventories and released the host lock. The installed cases require a successful native package installation.
-
 ## V01 RAID1C on two assigned whole disks
 
 Use `--suite openbsd-device-storage` for RAID1C on FFSv1, FFSv2, NTFS, and exFAT. Supply [two OpenBSD SCSI assignments](../../ENVIRONMENT_SETUP/INVENTORY.md#assigned-resources). The create subcommand overwrites data on both disks. Before create, the suite verifies that both assigned disks are distinct and idle.
 
 The suite checks both native RAID1C member headers and the new persistent descriptor. It uses an explicit RAID1C mount for the write phase and Auto for the append and verify phases. Both original disks must be online in the same array. After the final close, the suite removes the descriptor it verified for this test and checks that the initial descriptor inventory is restored.
-
-Stock control `openbsd-raid1c-disks.Sd8Q6E4u` used a staged CLI from product `829a66f6`. All four filesystems passed create, write, append, verify, and both Auto reopens. Every close returned both disks to idle state. The control removed each test descriptor, restored the native inventory, and released the host lock. The installed cases require a successful native package installation.
 
 ## V01 VeraCrypt on an assigned data partition
 
@@ -84,12 +74,6 @@ Use `--suite openbsd-device-storage` for VeraCrypt on FFSv1, FFSv2, NTFS, and ex
 
 The suite checks that the private engine's listing names the original partition. It matches the auxiliary volume's inode to the native vnode. It checks the filesystem on the inner partition before each close. After the final close, compare both original header digests and verify that the assigned partition is idle.
 
-Stock control `openbsd-gpt-admission.9PwVVjVg` rejected the reserved GPT slice and rejected the assigned partition while a native descriptor was open. It read both header regions without changing the partition.
-
-Stock control `openbsd-native-veracrypt-partition.qub935GY` ran the compiled private engine directly on the assigned partition. For each filesystem, the login wrote and renamed a file and read back the same bytes after reopen. Both encrypted header digests matched throughout the run. The control dismounted the volume, restored the native inventory, and released the host lock. The installed cases require a package that passes the native dependency check.
-
 ## V02 on plain NTFS
 
 Use `--suite bsd-directory-storage` for CryFS on FFSv1, FFSv2, and NTFS. The NTFS case formats a new scratch image before it attaches a vnode. It checks the volume serial, the writable FUSE mount, and the process that holds the original device. The test login owns the ciphertext directory. The plaintext mount uses a separate directory.
-
-Standing control `openbsd-plain-ntfs-fixture.EXfVhi2F` used fixture code from `83af6f58`. The login wrote and read fixed bytes. The volume serial, mount identity, and writer stayed the same. The control unmounted the image, detached the vnode, and released the host lock. Separate FFSv1 and FFSv2 controls verified the original image and mount before cleanup. Suite `b56b4089` adds the installed CryFS case. That case requires a successful native package installation.
