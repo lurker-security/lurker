@@ -10,7 +10,7 @@ from lurker_lab.suites.qa_catalog import assigned_catalog, qa_catalog
 class DisruptiveSelection(unittest.TestCase):
     def test_only_assigned_hosts_include_reboots(self):
         enabled = {"debian", "freebsd"}
-        hosts = {name: dict(reboot_guest=name != "macos", allow_disruptive_tests=name in enabled)
+        hosts = {name: dict(allow_reboot=name != "macos", allow_disruptive_tests=name in enabled)
                  for name in HOST_IDS}
         catalog, rows = assigned_catalog(hosts, {})
         reboots = [row for row in rows if row["id"] in {"V10", "F06", "N06", "Y07"}]
@@ -25,7 +25,7 @@ class DisruptiveSelection(unittest.TestCase):
 
     def test_explicit_disabled_case_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "allow_disruptive_tests"):
-            assigned_catalog({"debian": {"reboot_guest": True}}, {"cases": ["V10"]})
+            assigned_catalog({"debian": {"allow_reboot": True}}, {"cases": ["V10"]})
 
 
 

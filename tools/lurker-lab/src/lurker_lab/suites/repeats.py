@@ -31,7 +31,7 @@ def runtime_inputs(host, preflight, assignment):
     platform["kernel"] = host["kernel"]
     tools = sorted((tool["name"], tool["version"], tool["sha256"]) for tool in host["tools"])
     settings = {"allow_disruptive_tests": assignment.get("allow_disruptive_tests", False),
-                "devices": assignment["devices"], "reboot_guest": assignment["reboot_guest"],
+                "devices": assignment["devices"], "allow_reboot": assignment.get("allow_reboot", assignment.get("reboot_guest", False)),
                 "tool_ready": preflight["tool_ready"], "capabilities": {}}
     for record in preflight["capabilities"]:
         name = record["id"]
@@ -82,11 +82,14 @@ def read_repeat(root):
         raise ValueError("comparison requires complete package rounds on eleven targets")
     inventory = load_json(frozen["files"]["inventory.json"])
     hosts = inventory["hosts"]
+    # Translate older permissions only for offline comparison.
+    hosts = {name: row if "allow_reboot" in row else row | {"allow_reboot": row["reboot_guest"]}
+             for name, row in hosts.items()}
     if any("allow_disruptive_tests" in entry for entry in hosts.values()):
         catalog, rows = assigned_catalog(hosts, {})
     else:
         # Historical rounds included unassigned reboot cases as policy blocks.
-        catalog, rows = qa_catalog(reboot_hosts={name for name, row in hosts.items() if row["reboot_guest"]}, historical=True)
+        catalog, rows = qa_catalog(reboot_hosts={name for name, row in hosts.items() if row["allow_reboot"]}, historical=True)
     if ("selection" in inventory or set(inventory["hosts"]) != set(HOST_IDS)
             or catalog != frozen["catalog"] or rows != plan["plan"]):
         raise ValueError("repeat selection differs from the complete QA catalog")

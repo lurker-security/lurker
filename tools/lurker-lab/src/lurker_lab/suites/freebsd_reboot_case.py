@@ -38,7 +38,7 @@ def freebsd_reboot_case(case, context):
     inputs, identity, state = (context[name] for name in ('inputs', 'identity', 'state'))
     if case.recipe != freebsd_reboot_recipe(case.recipe['id']) or identity.host_id != 'freebsd':
         raise ValueError('FreeBSD reboot requires its frozen native recipe')
-    if not context['reboot_guest']:
+    if not context['allow_reboot']:
         case.block('setup', {'capability': 'disposable-reboot-guest', 'policy': 'site-reboot-guest-unassigned'})
     if 'reboot_result' not in context:
         installed_candidate(case, state)

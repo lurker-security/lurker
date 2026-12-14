@@ -12,7 +12,7 @@ from .power_campaign import power_recipe
 
 def run_power(case, context, *, checkpoint=None, result=None):
     identity, inputs, state = context["identity"], context["inputs"], context["state"]
-    if (case.recipe != power_recipe(identity.host_id) or not context["reboot_guest"]
+    if (case.recipe != power_recipe(identity.host_id) or not context["allow_reboot"]
             or not 0 < identity.uid == os.getuid() == os.geteuid()):
         raise ValueError("power campaign requires its assigned disposable target")
     recovering = checkpoint is not None

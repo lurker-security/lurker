@@ -18,7 +18,7 @@ class RebootCLITests(unittest.TestCase):
     def test_reboot_dispatch_returns_its_native_verdict(self):
         config = Path(__file__).resolve().parents[2] / "examples/site.toml"
         site = load_site(config)
-        hosts = site.hosts | {"archlinux": replace(site.hosts["archlinux"], reboot_guest=True)}
+        hosts = site.hosts | {"archlinux": replace(site.hosts["archlinux"], allow_reboot=True)}
         site = replace(site, hosts=hosts)
         with patch("lurker_lab.environment.cli.load_site", return_value=site), \
              patch("lurker_lab.environment.cli.inspect_hosts", return_value=({"archlinux": "identity"}, {})), \

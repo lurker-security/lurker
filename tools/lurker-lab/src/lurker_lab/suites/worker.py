@@ -394,7 +394,7 @@ def execute(request, job, *, resume=None):
                 raise ValueError("native reboot result differs from the resumed boot")
             if power_key(host.id, checkpoint["case_key"]):
                 from .power_event import verify_cut
-                if (not host.reboot_guest or not request["round"].startswith("campaign-")
+                if (not host.allow_reboot or not request["round"].startswith("campaign-")
                         or not same_machine(before, identity) or identity.release != before.release
                         or lock.inspect() != owner):
                     raise ValueError("power-loss continuation lost its original target")
@@ -466,7 +466,7 @@ def execute(request, job, *, resume=None):
             if plan["hosts"] != sorted(HOST_IDS) or set(inventory["hosts"]) != set(HOST_IDS):
                 raise ValueError("native qualification requires the complete eleven-host assignment")
             usb = any(device["kind"] == "physical-sample" for device in inventory["hosts"]["macos"]["devices"])
-            reboot_hosts = {name for name, entry in inventory['hosts'].items() if entry['reboot_guest']}
+            reboot_hosts = {name for name, entry in inventory['hosts'].items() if entry['allow_reboot']}
             expected_catalog, expected_rows = qualification_catalog(lockfile_sha256, mac_usb_assigned=usb, reboot_hosts=reboot_hosts)
             matrix = {name: filesystem_scope(name, mac_usb_assigned=usb and name == "macos") for name in plan["hosts"]}
             if frozen["presentation"]["kind"] != "qualification" or frozen["presentation"]["matrix"] != matrix:
@@ -475,7 +475,7 @@ def execute(request, job, *, resume=None):
             expected_catalog, expected_rows = candidate_catalog(
                 plan["hosts"], lockfile_sha256, {name: supported_operations(name) for name in HOST_IDS},
                 suites=candidate["suites"], cases=candidate["cases"],
-                reboot_hosts={name for name, entry in inventory["hosts"].items() if entry["reboot_guest"]})
+                reboot_hosts={name for name, entry in inventory["hosts"].items() if entry["allow_reboot"]})
         else:
             expected_catalog, expected_rows = development_catalog(
                 plan["hosts"], lockfile_sha256,
@@ -529,7 +529,7 @@ def execute(request, job, *, resume=None):
         selected_assets = MACOS_ASSETS if host.id == "macos" else LINUX_ASSETS
     context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
                "confirmed_boot_history": tuple(boot_ids),
-               "assigned_devices": host.devices, "reboot_guest": host.reboot_guest,
+               "assigned_devices": host.devices, "allow_reboot": host.allow_reboot,
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     if qa:
@@ -583,7 +583,7 @@ def execute(request, job, *, resume=None):
                 return
             if qa and "problem" in assignment:
                 current.block("setup", {"capability": "assigned-package", **assignment})
-            if qa and selection.get("campaign") == "power-loss" and not host.reboot_guest:
+            if qa and selection.get("campaign") == "power-loss" and not host.allow_reboot:
                 current.block("setup", {"capability": "disposable-power-loss-target"})
             if admission is not None:
                 if admission["status"] != "ready":

@@ -55,7 +55,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         return prepare_round(site, repo, revision, hosts, select, version=version, identifier=identifier, suite=suite)
     suites = (suite,) if isinstance(suite, str) else tuple(suite)
     registered = {host: supported_operations(host) for host in HOST_IDS}
-    reboot_hosts = {host.id for host in site.hosts.values() if host.reboot_guest}
+    reboot_hosts = {host.id for host in site.hosts.values() if host.allow_reboot}
     select = partial(candidate_catalog, hosts, registered=registered, suites=suites, cases=case_keys,
                      reboot_hosts=reboot_hosts)
     manifests = ([Path(candidate_manifest)] if isinstance(candidate_manifest, (str, Path))
@@ -69,7 +69,7 @@ def prepare_qualification(site, repo, revision, *, version=None, identifier=None
     if set(site.hosts) != set(HOST_IDS):
         raise ValueError("full qualification requires all eleven configured host IDs")
     usb = any(device["kind"] == "physical-sample" for device in site.hosts["macos"].devices)
-    reboot_hosts = {host.id for host in site.hosts.values() if host.reboot_guest}
+    reboot_hosts = {host.id for host in site.hosts.values() if host.allow_reboot}
     return prepare_round(site, repo, revision, sorted(HOST_IDS),
                          partial(qualification_catalog, mac_usb_assigned=usb, reboot_hosts=reboot_hosts),
                          version=version, identifier=identifier, mac_usb_assigned=usb)

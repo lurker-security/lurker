@@ -121,7 +121,7 @@ rule applies to all eleven hosts. Omission means `false`.
 [hosts.debian]
 ssh = "qa-debian"
 allow_disruptive_tests = true
-reboot_guest = true
+allow_reboot = true
 
 [hosts.macos]
 ssh = "qa-mac"
@@ -133,7 +133,7 @@ allow_disruptive_tests = false
   case or campaign before SSH. Keep ordinary refusal and worker recovery tests.
 - **True** permits supported disruptive cases on that host. Keep the device
   checks and case prerequisites. For a normal reboot or external power cut,
-  also assign a disposable guest with `reboot_guest = true`.
+  also assign a disposable guest with `allow_reboot = true`.
 
 This rule covers reboots, shutdowns, power cuts, full-storage and I/O fault
 campaigns, physical media changes and deliberate CPU or memory exhaustion.

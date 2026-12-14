@@ -109,7 +109,7 @@ missing tool and no live installer before it releases the lock.
 
 ## Start an assigned guest on its installed kernel
 
-Set `reboot_guest = true` only for a disposable guest in the private inventory.
+Set `allow_reboot = true` only for a disposable guest in the private inventory.
 Supply the exact expected kernel release. The command requires a separate host
 selection and keeps the machine lock across the restart.
 

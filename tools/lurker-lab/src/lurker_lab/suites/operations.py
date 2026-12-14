@@ -215,7 +215,7 @@ def execute_case(case, context):
     if operation in SOURCE:
         return SOURCE[operation](case, inputs)
     if operation == GUEST_REBOOT_POLICY:
-        return guest_reboot_policy(case, identity, context['reboot_guest'])
+        return guest_reboot_policy(case, identity, context['allow_reboot'])
     if operation == FREEBSD_REBOOT:
         return freebsd_reboot_case(case, context)
     if operation == BSD_VERACRYPT_REBOOT:

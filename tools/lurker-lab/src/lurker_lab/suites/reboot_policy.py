@@ -49,10 +49,10 @@ def apply_reboot_assignments(catalog, rows, reboot_hosts):
     return catalog | {'recipes': recipes}, sorted(result, key=lambda row: row['key'])
 
 
-def guest_reboot_policy(case, identity, reboot_guest):
+def guest_reboot_policy(case, identity, allow_reboot):
     expected = unassigned_reboot_recipe(identity.host_id, case.planned['key'])
     if case.recipe['artifact_kind'] == 'none':
         expected['artifact_kind'] = 'none'
-    if reboot_guest is not False or case.recipe != expected:
+    if allow_reboot is not False or case.recipe != expected:
         raise ValueError('The reboot policy requires the original host assignment without a reboot guest')
     case.block('setup', {'capability': 'disposable-reboot-guest', 'policy': 'site-reboot-guest-unassigned'})

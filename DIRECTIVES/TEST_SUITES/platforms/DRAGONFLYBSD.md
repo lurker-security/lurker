@@ -76,7 +76,7 @@ Stock pilot `pilot-20261211T035840Z-3154998d` used product `223bfa40` and suite 
 
 ### Y07 combined directory reboot
 
-Set `hosts.dragonflybsd.allow_disruptive_tests = true` and `hosts.dragonflybsd.reboot_guest = true` only for a disposable guest that will accept SSH after a normal reboot. Y07 also requires the [assigned data partition](#assigned-data-partition). **The test formats that partition once.** Select the saved PKG from the original build.
+Set `hosts.dragonflybsd.allow_disruptive_tests = true` and `hosts.dragonflybsd.allow_reboot = true` only for a disposable guest that will accept SSH after a normal reboot. Y07 also requires the [assigned data partition](#assigned-data-partition). **The test formats that partition once.** Select the saved PKG from the original build.
 
 ```sh
 lurker-test pilot --config "$site" --packages ./packages \

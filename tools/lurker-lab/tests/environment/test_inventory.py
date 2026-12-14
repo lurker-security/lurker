@@ -39,6 +39,13 @@ class InventoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown defaults field"):
             self.parse(text.replace("[defaults]", "[defaults]\nallow_disruptive_tests = true"))
 
+    def test_reboot_is_explicit_and_false_by_default(self):
+        text = EXAMPLE.read_text()
+        self.assertFalse(any(host.allow_reboot for host in self.parse(text).selected()))
+        for value in ('allow_reboot = "true"', 'allow_reboot = 1', 'reboot_guest = true'):
+            with self.assertRaises(ValueError):
+                self.parse(text.replace("[hosts.debian]", "[hosts.debian]\n" + value))
+
     def test_invalid_inputs(self):
         text = EXAMPLE.read_text()
         changes = (
@@ -49,7 +56,7 @@ class InventoryTests(unittest.TestCase):
             ('qa-debian', '-oProxyCommand=oops'),
             ('build_jobs = 2', 'build_jobs = true'),
             ('parallel_hosts = 2', 'parallel_hosts = 12'),
-            ('[hosts.macos]\nssh = "qa-mac"', '[hosts.macos]\nssh = "qa-mac"\nreboot_guest = true'),
+            ('[hosts.macos]\nssh = "qa-mac"', '[hosts.macos]\nssh = "qa-mac"\nallow_reboot = true'),
             ('~/lurker-lab/cache', '~/lurker-lab/../cache'),
             ('/opt/homebrew/bin/uv', 'uv'),
             ('[hosts.debian]\nssh = "qa-debian"', '[hosts.debian]\nssh = "qa-debian"\ntools = "python"'),

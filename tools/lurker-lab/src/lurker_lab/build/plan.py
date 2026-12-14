@@ -105,7 +105,7 @@ def prepare(site, repo, revision, output, *, version=None, previous=None):
         tools = package_tools(work / "tools.zip", version)
         now = utc_now()
         identifier = now.strftime("build-%Y%m%dT%H%M%SZ-") + secrets.token_hex(16)
-        hosts = {name: asdict(site.hosts[name]) | {"devices": [], "reboot_guest": False}
+        hosts = {name: asdict(site.hosts[name]) | {"devices": [], "allow_reboot": False}
                  for name in sorted(HOST_IDS)}
         limit = timedelta(seconds=RELEASE_SECONDS) if output is not None else timedelta(hours=4)
         value = {"schema": 1, "operation": identifier, "created": utc_text(now),

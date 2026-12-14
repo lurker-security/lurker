@@ -30,7 +30,7 @@ class CombinedRebootTests(unittest.TestCase):
         recipe = dragonfly_combined_reboot_recipe()
         self.case = Mock(recipe=recipe, planned={'key': recipe['key']}, work=self.root, cleanup='not-needed', retained=[])
         self.context = dict(inputs=Mock(), identity=SimpleNamespace(host_id='dragonflybsd', system='DragonFly',
-                            uid=os.getuid(), boot='old', sudo='sudo', release='native'), state={}, lock={}, archive={}, reboot_guest=True,
+                            uid=os.getuid(), boot='old', sudo='sudo', release='native'), state={}, lock={}, archive={}, allow_reboot=True,
                             assigned_devices=[dict(kind='guest-disk', transport='ata', partition_uuid='partition')])
         self.enterContext(patch('platform.system', return_value='DragonFly'))
 
@@ -38,7 +38,7 @@ class CombinedRebootTests(unittest.TestCase):
         self.case.block.side_effect = ValueError('blocked')
         self.case.operation.return_value = dict(exit=0, status='completed')
         with patch(MODULE + 'CombinedReboot') as fixture:
-            for change, reason in (({'reboot_guest': False}, 'setup'), ({'assigned_devices': []}, 'device'),
+            for change, reason in (({'allow_reboot': False}, 'setup'), ({'assigned_devices': []}, 'device'),
                                    ({'assigned_devices': self.context['assigned_devices'] * 2}, 'device')):
                 with self.assertRaisesRegex(ValueError, 'blocked'):
                     dragonfly_combined_reboot_case(self.case, self.context | change)

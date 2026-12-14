@@ -102,7 +102,7 @@ Campaign `debian-browser-profile.u9cTT2` ran Firefox ESR 153.9.0 on stock Debian
 
 Use C06 only on an isolated disposable target with persistent work, result,
 and lock directories. Arrange the external controller first. Set
-`reboot_guest = true` only for that target in the campaign configuration.
+`allow_reboot = true` only for that target in the campaign configuration.
 Use a separate configuration for ordinary rounds. The example assumes that
 the FreeBSD entry refers to the disposable target.
 

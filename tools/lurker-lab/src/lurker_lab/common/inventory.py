@@ -16,7 +16,7 @@ ROOT_NAMES = ("source_root", "cache_root", "work_root", "result_root")
 TOOL_NAMES = {
     "git", "python", "uv", "rustup", "cargo", "rustc", "go", "java", "maven", "cmake", "gpg", "openssl",
 }
-HOST_FIELDS = {*ROOT_NAMES, "ssh", "build_jobs", "tools", "devices", "reboot_guest", "allow_disruptive_tests"}
+HOST_FIELDS = {*ROOT_NAMES, "ssh", "build_jobs", "tools", "devices", "allow_reboot", "allow_disruptive_tests"}
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,7 @@ class Host:
     tools: dict[str, str]
     build_jobs: int
     devices: tuple[dict, ...]
-    reboot_guest: bool
+    allow_reboot: bool = False
     allow_disruptive_tests: bool = False
 
     def resolved_roots(self, home: str) -> dict[str, str]:
@@ -176,9 +176,9 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         validate_roots(roots, host_id)
         tools = dict(default_tools, **tools_table(raw.get("tools", {}), f"hosts.{host_id}.tools"))
         jobs = 1 if package_qa else positive_integer(merged.get("build_jobs"), f"hosts.{host_id}.build_jobs")
-        reboot = raw.get("reboot_guest", False)
+        reboot = raw.get("allow_reboot", False)
         if type(reboot) is not bool or (host_id == "macos" and reboot):
-            raise ValueError(f"invalid hosts.{host_id}.reboot_guest")
+            raise ValueError(f"invalid hosts.{host_id}.allow_reboot")
         disruptive = raw.get("allow_disruptive_tests", False)
         if type(disruptive) is not bool:
             raise ValueError(f"invalid hosts.{host_id}.allow_disruptive_tests")

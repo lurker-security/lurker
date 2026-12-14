@@ -78,7 +78,7 @@ value again before you run the NTFS cases.
 
 ## ZFS shutdown hook for N06
 
-Install this hook on the assigned disposable NetBSD guest. Use the native CGD and ZFS modules and the base system `zpool` and `zfs` commands. In the site file, set `hosts.netbsd.reboot_guest = true`. Make sure that normal shutdown runs the scripts in `/etc/rc.d` and that SSH starts again after reboot.
+Install this hook on the assigned disposable NetBSD guest. Use the native CGD and ZFS modules and the base system `zpool` and `zfs` commands. In the site file, set `hosts.netbsd.allow_reboot = true`. Make sure that normal shutdown runs the scripts in `/etc/rc.d` and that SSH starts again after reboot.
 
 From the suite checkout on that guest, use the Python from the development environment. Use the same suite revision that the coordinator uses.
 

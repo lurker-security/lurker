@@ -56,7 +56,7 @@ def assigned_catalog(assignments, selection):
     """Apply the same frozen host permissions at planning and worker validation."""
     hosts = sorted(assignments)
     enabled = {name for name, host in assignments.items() if host.get("allow_disruptive_tests") is True}
-    reboot = {name for name, host in assignments.items() if host["reboot_guest"] and name != "macos"}
+    reboot = {name for name, host in assignments.items() if host["allow_reboot"] and name != "macos"}
     if "campaign" in selection:
         from .campaign_catalog import campaign_catalog
         campaign = selection["campaign"]

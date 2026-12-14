@@ -13,6 +13,7 @@ build_jobs = 2
 # Set to true only for a target that can tolerate disruption.
 [hosts.archlinux]
 ssh = "qa-arch"
+# allow_reboot = false
 # allow_disruptive_tests = false
 [hosts.debian]
 ssh = "qa-debian"

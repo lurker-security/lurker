@@ -25,7 +25,7 @@ class GuestRebootTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
 
     def fixture(self, temporary):
-        host = replace(load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["archlinux"], reboot_guest=True)
+        host = replace(load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["archlinux"], allow_reboot=True)
         site = SimpleNamespace(output_root=Path(temporary), sha256="inventory")
         before = Identity(host.id, "Linux", "x86_64", "old-kernel", "arch", "", 1401, "/home/tester", "machine", "boot-1", "/usr/bin/sudo")
         return site, host, before
@@ -93,7 +93,7 @@ class GuestRebootTests(unittest.TestCase):
     def test_unassigned_guests_and_macos_are_rejected_before_any_connection(self):
         with tempfile.TemporaryDirectory() as temporary:
             site, host, before = self.fixture(temporary)
-            for target, identity in ((replace(host, reboot_guest=False), before),
+            for target, identity in ((replace(host, allow_reboot=False), before),
                                      (replace(host, id="macos"), replace(before, system="Darwin"))):
                 with self.subTest(target=target.id), patch("lurker_lab.environment.guest_reboot.SSH") as ssh:
                     with self.assertRaisesRegex(ValueError, "assigned disposable guest"):
@@ -202,7 +202,7 @@ class GuestRebootTests(unittest.TestCase):
             lock.inspect.return_value = owner
             with patch('lurker_lab.common.guest_reboot.observe', return_value={'status': 'running'}) as observe:
                 with self.assertRaisesRegex(ValueError, 'assigned disposable guest'):
-                    launch_locked_reboot(transport, replace(host, reboot_guest=False), before, lock, owner, 'identity', '/work/reboot')
+                    launch_locked_reboot(transport, replace(host, allow_reboot=False), before, lock, owner, 'identity', '/work/reboot')
                 with self.assertRaisesRegex(ValueError, 'original operation lock'):
                     launch_locked_reboot(transport, host, before, lock, owner | {'boot': 'foreign'}, 'identity', '/work/reboot')
                 lock.inspect.return_value = owner | {'operation': 'other'}

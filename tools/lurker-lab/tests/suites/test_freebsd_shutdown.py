@@ -52,12 +52,12 @@ class FreeBSDShutdownConsoleTests(unittest.TestCase):
 
     def test_unassigned_guest_and_paths_outside_fixture_stop_before_ssh(self):
         target = FIXTURE_ROOT / 'assigned' / 'mount'
-        host = SimpleNamespace(id='freebsd', reboot_guest=False)
+        host = SimpleNamespace(id='freebsd', allow_reboot=False)
         site = SimpleNamespace(selected=lambda _: [host])
         with patch('lurker_lab.suites.freebsd_shutdown.SSH') as ssh:
             with self.assertRaisesRegex(ValueError, 'assigned disposable guest'):
                 run_shutdown(site, target, 'a' * 64, 'b' * 40, 30)
-            host.reboot_guest = True
+            host.allow_reboot = True
             host.allow_disruptive_tests = False
             with self.assertRaisesRegex(ValueError, 'allow_disruptive_tests'):
                 run_shutdown(site, target, 'a' * 64, 'b' * 40, 30)
@@ -75,7 +75,7 @@ class FreeBSDShutdownConsoleTests(unittest.TestCase):
     def check_resume(self, saved, expected_root):
         with TemporaryDirectory() as tmp:
             operation = '20261212T000000Z-a1b2c3d4'
-            host = SimpleNamespace(id='freebsd', reboot_guest=True, allow_disruptive_tests=True,
+            host = SimpleNamespace(id='freebsd', allow_reboot=True, allow_disruptive_tests=True,
                                    resolved_roots=lambda _: {'work_root': '/native/work'})
             site = SimpleNamespace(selected=lambda _: [host], output_root=Path(tmp), sha256='a' * 64)
             before = Identity('freebsd', 'FreeBSD', 'amd64', '15.1-RELEASE', None, None, 1001,

@@ -106,7 +106,7 @@ def start_vault(case, identity, frontend, fixture, payloads):
 
 def begin_storage_reboot_case(case, context):
     inputs, identity = context['inputs'], context['identity']
-    if not context['reboot_guest']:
+    if not context['allow_reboot']:
         case.block('setup', {'capability': 'disposable-reboot-guest', 'policy': 'site-reboot-guest-unassigned'})
     after_reboot = 'reboot_result' in context
     if after_reboot:

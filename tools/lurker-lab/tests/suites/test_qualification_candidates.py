@@ -1341,13 +1341,13 @@ class QualificationCandidateTests(unittest.TestCase):
         recipe = catalog['recipes'][row['recipe_sha256']]
         case = Mock(recipe=recipe, planned=row)
         case.block.side_effect = CaseBlocked('setup')
-        context = {'inputs': None, 'identity': SimpleNamespace(host_id='debian'), 'state': {}, 'reboot_guest': False}
+        context = {'inputs': None, 'identity': SimpleNamespace(host_id='debian'), 'state': {}, 'allow_reboot': False}
         with self.assertRaises(CaseBlocked):
             execute_case(case, context)
         case.block.assert_called_once_with('setup', {'capability': 'disposable-reboot-guest',
                                                     'policy': 'site-reboot-guest-unassigned'})
         with self.assertRaisesRegex(ValueError, 'without a reboot guest'):
-            execute_case(case, context | {'reboot_guest': True})
+            execute_case(case, context | {'allow_reboot': True})
         mirror = next(key for key in reboot_scope_keys('openbsd') if '/raid1c/' in key)
         incomplete = [row for row in original_rows if row['key'] != mirror]
         with patch('lurker_lab.suites.qualification_candidates.qualification_candidates',

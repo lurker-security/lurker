@@ -15,7 +15,7 @@ Use one site file with all eleven assignments. Supply a directory of
 The directory can contain a manifest. Keep the same packages for repeated runs.
 Set [disruptive test permission](SCOPE.md#disruptive-tests) per host.
 All reboot procedures below require both `allow_disruptive_tests = true`
-and `reboot_guest = true` on the assigned disposable guest.
+and `allow_reboot = true` on the assigned disposable guest.
 Each new test run creates a new round ID. Record this ID before you close the console.
 
 ```sh
@@ -347,7 +347,7 @@ Monitor free space during the job. Stop new allocations at the recipe limit.
 
 ### Linux vault reboot in a round
 
-The `linux-reboot` selection runs V10 on LUKS2, LUKS1, and VeraCrypt files with a Btrfs filesystem. It also runs V10 on CryFS, Cryptomator, and gocryptfs directory vaults on a plain Btrfs image. In the site file, set `reboot_guest = true` for the disposable Linux guest. The guest must have a normal shutdown command and must accept SSH connections again after it starts.
+The `linux-reboot` selection runs V10 on LUKS2, LUKS1, and VeraCrypt files with a Btrfs filesystem. It also runs V10 on CryFS, Cryptomator, and gocryptfs directory vaults on a plain Btrfs image. In the site file, set `allow_reboot = true` for the disposable Linux guest. The guest must have a normal shutdown command and must accept SSH connections again after it starts.
 
 ```sh
 lurker-test pilot --config site.toml --packages ./packages \
@@ -366,7 +366,7 @@ Collect the original pilot with its saved reboot request. A new pilot checks the
 
 The `netbsd-reboot` selection runs V10 on a CGD file with FFSv2 and a CryFS directory on a plain FFSv2 image. To run one case, give its full case key with `--case`.
 
-In the site file, set `hosts.netbsd.reboot_guest = true` for the assigned disposable NetBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
+In the site file, set `hosts.netbsd.allow_reboot = true` for the assigned disposable NetBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
 
 ```sh
 lurker-test pilot --config site.toml --packages ./packages \
@@ -381,7 +381,7 @@ If the coordinator stops after the reboot request, wait for SSH on the guest. Us
 
 ### OpenBSD CRYPTO reboot in a round
 
-Set `hosts.openbsd.reboot_guest = true` for the assigned disposable OpenBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
+Set `hosts.openbsd.allow_reboot = true` for the assigned disposable OpenBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
 
 ```sh
 lurker-test pilot --config site.toml --packages ./packages \
@@ -395,7 +395,7 @@ If the coordinator stops after the reboot request, wait for SSH on the guest. Co
 
 ### OpenBSD RAID1C reboot in a round
 
-Set `hosts.openbsd.reboot_guest = true` for the assigned disposable OpenBSD guest. Use a verified TGZ with the guest's matching runtime inventory. Reserve space for two 512 MiB files in the case work directory.
+Set `hosts.openbsd.allow_reboot = true` for the assigned disposable OpenBSD guest. Use a verified TGZ with the guest's matching runtime inventory. Reserve space for two 512 MiB files in the case work directory.
 
 ```sh
 lurker-test pilot --config site.toml --packages ./packages \
@@ -411,7 +411,7 @@ If the coordinator stops after requesting the reboot, use `lurker-test collect` 
 
 ### OpenBSD CryFS reboot in a round
 
-Set `hosts.openbsd.reboot_guest = true` for the assigned disposable OpenBSD guest. Use a saved TGZ with a runtime inventory that matches this guest.
+Set `hosts.openbsd.allow_reboot = true` for the assigned disposable OpenBSD guest. Use a saved TGZ with a runtime inventory that matches this guest.
 
 ```sh
 lurker-test pilot --config site.toml --packages ./packages \
@@ -425,7 +425,7 @@ To run CRYPTO and CryFS in the same package installation, give both case keys. E
 
 ### DragonFly BSD LUKS1 reboot in a round
 
-Set `hosts.dragonflybsd.reboot_guest = true` for the assigned disposable DragonFly guest. Make sure that the guest accepts SSH connections after a normal reboot.
+Set `hosts.dragonflybsd.allow_reboot = true` for the assigned disposable DragonFly guest. Make sure that the guest accepts SSH connections after a normal reboot.
 
 ```sh
 lurker-test pilot --config site.toml --packages ./packages \
@@ -440,7 +440,7 @@ If the coordinator stops after the reboot request, wait for SSH on the guest. Co
 ### FreeBSD GELI reboot in a round
 
 Use the saved package to run F06 on GELI and XFS and V10 on GELI and UFS2.
-Set `hosts.freebsd.reboot_guest = true` for the assigned disposable guest.
+Set `hosts.freebsd.allow_reboot = true` for the assigned disposable guest.
 Have the guest administrator enable the FreeBSD shutdown service for one private test mountpoint under `/var/db/lurker-lab/freebsd-shutdown-fixture/`.
 The service plan must list that mountpoint for the `root` account.
 Before the run, create the mountpoint with mode `0700` and give ownership to the SSH login account.
@@ -460,7 +460,7 @@ If collection stops after a reboot request, use `lurker-test collect --config si
 
 ### BSD VeraCrypt file reboot
 
-Use the saved package and an assigned disposable guest with `reboot_guest = true`. Use a guest that keeps `/var/tmp` across a normal reboot and starts SSH again. Select one of these keys.
+Use the saved package and an assigned disposable guest with `allow_reboot = true`. Use a guest that keeps `/var/tmp` across a normal reboot and starts SSH again. Select one of these keys.
 
 | Host | Selection | Full case key |
 | --- | --- | --- |
@@ -474,7 +474,7 @@ After an interruption, use `lurker-test collect` with the current site file and 
 
 ### FreeBSD and DragonFly directory vault reboot
 
-Set `reboot_guest = true` for the assigned FreeBSD or DragonFly BSD guest. Select each directory route by its full V10 key. On FreeBSD, use `--suite freebsd-reboot` and replace `ENGINE` in `freebsd/V10/ENGINE/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default` with `cryfs`, `cryptomator`, `gocryptfs`, or `pefs`. On DragonFly BSD, use `--suite dragonfly-reboot` and replace `ENGINE` in `dragonflybsd/V10/ENGINE/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default` with `cryfs`, `cryptomator`, or `gocryptfs`.
+Set `allow_reboot = true` for the assigned FreeBSD or DragonFly BSD guest. Select each directory route by its full V10 key. On FreeBSD, use `--suite freebsd-reboot` and replace `ENGINE` in `freebsd/V10/ENGINE/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default` with `cryfs`, `cryptomator`, `gocryptfs`, or `pefs`. On DragonFly BSD, use `--suite dragonfly-reboot` and replace `ENGINE` in `dragonflybsd/V10/ENGINE/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default` with `cryfs`, `cryptomator`, or `gocryptfs`.
 
 The test writes the payload to a directory vault on a plain filesystem image. After a normal reboot, the test verifies release of the old mounts and devices. It remounts the original image, checks the original UFS2 or HAMMER2 identity, opens the original vault, and compares the five hashes. The tests share one saved package installation. Use the current site file and original round ID to collect after an interruption.
 
@@ -482,7 +482,7 @@ For the [DragonFly Y07 combined reboot](platforms/DRAGONFLYBSD.md#y07-combined-d
 
 ### Standalone FreeBSD reboot
 
-Use `lurker-test freebsd-shutdown --case V10` for the standalone GELI and UFS2 reboot pilot. Set `hosts.freebsd.reboot_guest = true` for the assigned disposable guest. Supply the private mountpoint, the exact product commit and installed CLI digest, and the seconds necessary for other shutdown services. The guest administrator must enable the installed FreeBSD shutdown service for that mountpoint. The pilot checks that the configured service can close the vault. It starts a normal reboot with the vault open, verifies the new boot, and compares all five hashes after reopen. The existing F06 selection uses GELI and XFS.
+Use `lurker-test freebsd-shutdown --case V10` for the standalone GELI and UFS2 reboot pilot. Set `hosts.freebsd.allow_reboot = true` for the assigned disposable guest. Supply the private mountpoint, the exact product commit and installed CLI digest, and the seconds necessary for other shutdown services. The guest administrator must enable the installed FreeBSD shutdown service for that mountpoint. The pilot checks that the configured service can close the vault. It starts a normal reboot with the vault open, verifies the new boot, and compares all five hashes after reopen. The existing F06 selection uses GELI and XFS.
 
 If the coordinator exits after it requests the reboot, keep the original operation directory and use the current site file. Read the operation ID from the directory printed by the command.
 

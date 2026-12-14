@@ -189,7 +189,7 @@ def owner_record(identity, token, operation):
 
 
 def require_reboot_assignment(host):
-    if host.id == "macos" or not host.reboot_guest:
+    if host.id == "macos" or host.allow_reboot is not True:
         raise ValueError("guest reboot requires an assigned disposable guest; macOS is excluded")
 
 

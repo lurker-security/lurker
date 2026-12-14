@@ -13,7 +13,7 @@ from lurker_lab.suites.round_reboot import run_reboot_case
 
 class WorkerTests(unittest.TestCase):
     def test_never_dispatches_normal_reboot(self):
-        host = SimpleNamespace(id="freebsd", reboot_guest=True)
+        host = SimpleNamespace(id="freebsd", allow_reboot=True)
         checkpoint = {"before": {}, "case_key": worker.power_recipe(host.id)["key"]}
         with tempfile.TemporaryDirectory() as root, \
                 patch("lurker_lab.suites.power_observer.observe_power_cut", return_value={"status": "BLOCKED"}) as cut, \
@@ -33,7 +33,7 @@ class WorkerTests(unittest.TestCase):
         cli = "/usr/lib/lurker/bin/lurker"
         state = {"installed": {"path": cli, "files": {cli[1:]: {"sha256": "f"*64}}, "sha256": "e"*64}}
         context = {"identity": SimpleNamespace(uid=1000, host_id="debian", system="Linux"), "state": state,
-                   "inputs": SimpleNamespace(tools={"python": "/usr/bin/python3"}, environment={}), "reboot_guest": True}
+                   "inputs": SimpleNamespace(tools={"python": "/usr/bin/python3"}, environment={}), "allow_reboot": True}
         observed = {"admin_owned": True, "bytes_match": True}
         self.enterContext(patch("lurker_lab.suites.installed.observe_files", return_value=observed))
         self.enterContext(patch.object(worker, "installed_package_unchanged", return_value=observed))
