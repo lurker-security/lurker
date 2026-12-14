@@ -6,6 +6,8 @@ import platform
 import secrets
 import subprocess
 
+from lurker_lab.common.macos_images import native_plist
+from lurker_lab.common.pkg_inputs import administrator_file
 from lurker_lab.common.records import sha256_file
 from .desktop_mismatch_driver import private_home_state
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
@@ -14,8 +16,9 @@ from .installed_helper import installed_package_unchanged
 from .macos_desktop_smoke import installed_desktop, owned_window
 from .macos_guard import trusted_path
 from .macos_helper_observer import MacHelperObserver
-from .macos_start_text import approved_capture_probe, build_capture_probe, capture_approved
-from .macos_storage_controls import MacStorageControls
+from .macos_keyfile_case import ENGINE
+from .macos_veracrypt_evidence import veracrypt_listing
+from .macos_storage_controls import MacStorageControls, admit_input
 from .macos_storage_smoke import MacStorageLifecycle
 from .macos_window_input import MacWindowInput
 from .macos_window_lifecycle import run_desktop
@@ -25,7 +28,19 @@ from .storage_commands import STORAGE_COMMANDS
 from .storage_smoke import storage_original_command_terminal
 
 
-WRITABLE = ('one-rw-collapsed', 'one-rw-expanded')
+def only_owned_volume(images, containers, other, source):
+    """Exclude other rows before acting on the sole stock Manage item."""
+    if not isinstance(images, list) or not isinstance(containers, list) or other:
+        return False
+    for container in containers:
+        for volume in container.get('Volumes', []):
+            if volume.get('FileVault') and not volume.get('Locked') and not volume.get('Roles'):
+                return False
+    active = [item for item in images if item.get('image-encrypted')]
+    if source is None:
+        return not active
+    return (len(active) == 1 and active[0].get('image-path') == str(source)
+            and active[0].get('writeable') is True and active[0].get('owner-uid', os.getuid()) == os.getuid())
 
 
 class MacDesktopStorage(MacStorageLifecycle):
@@ -46,29 +61,27 @@ class MacDesktopStorage(MacStorageLifecycle):
     def run(self):
         case = self.case
         self.server = MacWindowServer()
-        blocked = self.server.readiness(self.identity.uid)
-        if not blocked and not self.server.post_approved():
-            blocked = 'posted-input-approval-unavailable'
-        if not blocked and not self.server.screen_capture_approved():
-            blocked = 'screen-recording-approval-unavailable'
-        if blocked:
-            case.block('display', {'capability': 'macos-desktop-session', 'reason': blocked})
-        self.directory = case.work / 'window-capture'
-        try:
-            self.compiled = build_capture_probe(self.directory, lambda argv: case.operation(
-                'compile-display-observer', argv, case.work, self.environment, timeout_seconds=90))
-        except (OSError, ValueError):
-            case.check('display-observer-compiled', False, failure_reason='timeout' if case.retained else 'assertion')
-        case.check('display-observer-compiled', True)
-        case.add_evidence('display-observer', self.compiled)
-        if not capture_approved(approved_capture_probe(self.compiled, self.directory)):
-            case.block('display', {'capability': 'macos-control-screen-recording'})
+        admit_input(case, self.server, self.identity.uid)
         with MacHelperObserver(self.desktop['binary'], self.helper_path, case.recipe['timeout_seconds']) as self.observer:
             if self.observer.terminal.wait(0.5) or self.observer.process.poll() is not None:
                 case.block('setup', {'capability': 'macos-helper-eslogger'})
             super().run()
 
-    def action(self, name, before, point, observe, expected, *, cleanup=False):
+    def row_matches(self, name, source=None, *, cleanup=False):
+        images = native_plist(self.native(name + '-images', ['/usr/bin/hdiutil', 'info', '-plist'], cleanup=cleanup))
+        apfs = native_plist(self.native(name + '-apfs', ['/usr/sbin/diskutil', 'apfs', 'list', '-plist'], cleanup=cleanup))
+        engine, _ = administrator_file(self.helper_path.parents[2] / ENGINE,
+                                       self.state['installed']['files'][ENGINE]['sha256'])
+        operation = self.case.cleanup_operation if cleanup else self.case.operation
+        result = operation(name + '-vera', [engine, '-t', '--list', '--verbose', '--non-interactive'],
+                           self.case.work, self.environment, timeout_seconds=30)
+        if result['status'] != 'completed' or self.case.retained:
+            raise ValueError('Mac volume registry unavailable')
+        with Path(result['log']).open('rb') as stream:
+            other = veracrypt_listing(result['exit'], stream.read(1024**2 + 1))
+        return only_owned_volume(images.get('images'), apfs.get('Containers'), other, source)
+
+    def action(self, name, dispatch, *, cleanup=False):
         case = self.case
         case.guard()
         if (self.actions[len(self.phases):len(self.phases)+1] != (name,) or self.observer.terminal.is_set()
@@ -76,54 +89,41 @@ class MacDesktopStorage(MacStorageLifecycle):
             raise ValueError('Mac storage input lost its ordered helper observation')
         self.pending = True
         start = self.observer.mark()
-        self.ui.click(*point)
-        after = self.ui.wait(observe, *expected)
+        dispatch()
+        self.observer.wait_refresh(self.desktop_pid, start)
+        self.ui.verify()
         self.phases.append((name, start, self.observer.mark()))
         self.pending = False
-        case.add_evidence(name + '-ui', {'before': before, 'after': after, 'cleanup': cleanup})
+        case.add_evidence(name + '-ui', {'input_delivered': True, 'refresh_requested': True, 'cleanup': cleanup})
         if not cleanup:
-            case.check(name + '-input-completed', after in expected)
-        return after
+            case.check(name + '-input-completed', True)
 
     def close_row(self, phase, *, cleanup=False):
-        if self.observe('before-ui-close-' + phase, cleanup=cleanup) != self.volume:
-            raise ValueError('Mac desktop lost its original mounted image')
-        ui = self.ui
-        if ui.wait(ui.manage, *WRITABLE) == 'one-rw-collapsed':
-            ui.click(600, 180)
-        before = ui.wait(ui.manage, 'one-rw-expanded')
-        return self.action('close-' + phase, before, (1070, 245), ui.manage, ('empty-disabled',), cleanup=cleanup)
+        if (not self.source_unchanged() or not self.row_matches('row-' + phase, self.source, cleanup=cleanup)
+                or self.observe('before-ui-close-' + phase, cleanup=cleanup) != self.volume):
+            raise ValueError('Mac desktop lost its sole original mounted image')
+        self.action('close-' + phase, self.ui.close_row, cleanup=cleanup)
 
     def workflow(self, secret):
         ui, case = self.ui, self.case
+        self.observer.wait_refresh(self.desktop_pid)
+        if not self.row_matches('startup'):
+            raise ValueError('Mac desktop requires an empty initial volume list')
         if not self.handoff:
-            location, filename, password, confirm = ui.locate_create()
-            ui.wait(ui.create, 'empty-disabled')
-            ui.field(600, location, str(self.source.parent) + '/')
-            ui.field(600, filename, self.source.name)
-            ui.field(900, filename, '0.5')
-            ui.field(600, password, secret)
-            ui.field(600, confirm, secret)
-            before = ui.wait(ui.create, 'matches-enabled')
+            ui.create(self.source, secret, secret)
             if os.path.lexists(self.source):
                 raise ValueError('Mac desktop image target already exists')
-            self.action('create', before, (1090, 788), ui.create, ('empty-disabled',))
+            self.action('create', lambda: ui.submit('create'))
             self.bind_created_image()
 
-        ui.click(80, 159)
-        ui.wait(ui.manage, 'empty-unavailable')
-        ui.click(600, 530)
+        ui.manage()
         for phase in (('append',) if self.handoff else ('write', 'append', 'verify')):
-            ui.wait(ui.manage, 'empty-disabled')
             if not self.source_unchanged() or not self.detached('before-ui-open-' + phase):
                 raise ValueError('Mac desktop requires its original detached image')
-            ui.field(600, 492, str(self.source))
-            ui.field(600, 630, secret)
-            ui.field(600, 744, self.mountpoint)
-            before = ui.wait(ui.manage, 'empty-enabled')
-            opened = self.action('open-' + phase, before, (1070, 806), ui.manage, WRITABLE)
+            ui.unlock(self.source, secret, self.mountpoint)
+            self.action('open-' + phase, lambda: ui.submit('unlock'))
             self.observe_open(phase)
-            case.check('open-' + phase + '-volume-list-updated', opened in WRITABLE)
+            case.check('open-' + phase + '-volume-list-updated', self.row_matches('opened-' + phase, self.source))
             try:
                 self.payload(phase)
                 if phase == 'write':
@@ -135,9 +135,9 @@ class MacDesktopStorage(MacStorageLifecycle):
                     except Exception as error:
                         case.add_evidence('failure-ui-close-refused', {'error_type': type(error).__name__})
                 raise
-            closed = self.close_row(phase)
+            self.close_row(phase)
             self.observe_close(phase)
-            case.check('close-' + phase + '-volume-list-refreshed', closed == 'empty-disabled')
+            case.check('close-' + phase + '-volume-list-refreshed', self.row_matches('closed-' + phase))
         if not self.handoff:
             case.check('source-identity-stable', self.source_unchanged())
 
@@ -150,9 +150,16 @@ class MacDesktopStorage(MacStorageLifecycle):
             nonlocal error
             try:
                 owner = MacWindowInput(self.server, child, self.desktop['binary'], window)
-                self.ui = MacStorageControls(owner, self.compiled, self.directory, self.desktop['sha256'])
-                self.workflow(secret.decode('ascii'))
-                return True
+                self.desktop_pid = child.pid
+                self.ui = MacStorageControls(owner, self.desktop['sha256'])
+                with owner.delivery.watch(owner):
+                    self.workflow(secret.decode('ascii'))
+                counts = owner.delivery.counts
+                case.add_evidence('mac-input-delivery', counts)
+                # One manual-entry activation and one row expansion, plus a
+                # source click, unlock and lock per cycle. S06 also creates.
+                clicks = 5 if self.handoff else 12
+                return counts['keyboard'] > 0 and counts['mouse_down'] == counts['mouse_up'] == clicks
             except Exception as failure:
                 error = failure
                 return False
@@ -164,12 +171,12 @@ class MacDesktopStorage(MacStorageLifecycle):
         result = run_desktop(self.desktop, root, self.server, workflow=workflow, environment=self.environment)
         case.add_evidence('desktop-input', result)
         observed = result['observations']
-        closed = (owned_window(observed) and observed['normal_close_sent'] and observed['desktop_exit'] == 0
+        closed = (owned_window(observed) and observed['focused_window'] and observed['normal_close_sent'] and observed['desktop_exit'] == 0
                   and result['cleanup'] == 'clean' and not result['retained'])
         proof = None
         if closed:
             try:
-                proof = self.observer.finish(observed['process']['pid'], self.phases)
+                proof = self.observer.finish(observed['process']['pid'], self.phases, refresh=True)
             except (OSError, ValueError, subprocess.SubprocessError):
                 pass
         case.add_evidence('helper-execution', proof or {'valid': False})

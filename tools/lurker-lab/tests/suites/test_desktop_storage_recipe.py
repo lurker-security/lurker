@@ -35,7 +35,8 @@ class DesktopStorageRecipeControls(unittest.TestCase):
             self.assertIn('pid-coregraphics', recipe['parameters']['input_channel'])
             self.assertIn('eslogger', recipe['parameters']['helper_observation'])
             ids = [step['id'] for step in recipe['assertions']]
-            self.assertLess(ids.index('display-observer-compiled'), ids.index('source-parent-admitted'))
+            self.assertNotIn('display-observer-compiled', ids)
+            self.assertLess(ids.index('display-input-approved'), ids.index('source-parent-admitted'))
 
     def test_fixture_admission_binds_the_complete_desktop_recipe_and_original_lock(self):
         from lurker_lab.suites.storage_fixture_case import LinuxStorageFixture

@@ -20,6 +20,7 @@ class MacWindowLifecycleTests(unittest.TestCase):
         self.server.executable.return_value = str(self.binary)
         self.server.visible.return_value = {'pid': 123, 'window': 42, 'width': 500, 'height': 600}
         self.server.normal_close.return_value = True
+        self.server.focused.return_value = True
         self.child = Mock()
         self.child.pid = 123
         self.child.returncode = None
@@ -49,7 +50,7 @@ class MacWindowLifecycleTests(unittest.TestCase):
         result = desktop.run_desktop(self.request, self.root, self.server)
         self.assertEqual((result['status'], result['cleanup']), ('passed', 'clean'))
         self.assertEqual(result['observations']['desktop_exit'], 0)
-        self.assertEqual(result['observations']['font_readability'], 'unverified')
+        self.assertTrue(result['observations']['focused_window'])
         self.assertEqual(self.launch.call_args.kwargs['env']['SLINT_BACKEND'], 'winit-software')
         self.server.normal_close.assert_called_once_with(self.server.visible.return_value, str(self.binary))
         self.child.wait.assert_called_once_with(timeout=15)
@@ -68,7 +69,7 @@ class MacWindowLifecycleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             desktop.run_desktop(self.request, self.root, self.server, workflow=workflow)
         with self.assertRaises(ValueError):
-            desktop.run_desktop(self.text_request(), self.root, self.server, workflow=workflow, environment={})
+            desktop.run_desktop(self.request | {'capture': {}}, self.root, self.server, workflow=workflow, environment={})
         self.launch.assert_not_called()
         with self.assertRaisesRegex(ValueError, 'original failure'):
             desktop.run_desktop(self.request, self.root, self.server, workflow=workflow, environment={'HOME': 'private'})
@@ -99,36 +100,11 @@ class MacWindowLifecycleTests(unittest.TestCase):
         self.server.readiness.assert_not_called()
         self.launch.assert_not_called()
 
-    def text_request(self, *, approved=True, references=None):
-        self.enterContext(patch.object(desktop, 'approved_capture_probe', return_value=self.root / 'window-capture'))
-        self.enterContext(patch.object(desktop, 'capture_approved', return_value=approved))
-        self.enterContext(patch.object(desktop, 'startup_references', return_value=references))
-        return self.request | {'capture': {'source_sha256': '1' * 64, 'binary_sha256': '2' * 64}}
-
-    def test_text_prerequisites_stop_before_app_launch(self):
-        for approved, expected in ((False, 'screen-recording-approval-unavailable'), (True, 'startup-reference-unavailable')):
-            with self.subTest(approved=approved):
-                result = desktop.run_desktop(self.text_request(approved=approved, references={}), self.root, self.server)
-                self.assertEqual((result['status'], result['reason']), ('blocked', expected))
-                self.launch.assert_not_called()
-
-    def test_text_failure_still_normally_closes_the_original_app(self):
-        request = self.text_request(references={(500, 600, 500, 600, 1): {}})
-        text = {'status': 'unreadable'}
-        with patch.object(desktop, 'observe_start_text', return_value=text) as observe:
-            result = desktop.run_desktop(request, self.root, self.server)
-        self.assertEqual((result['status'], result['cleanup'], result['reason']), ('failed', 'clean', 'startup-text-unreadable'))
-        self.assertEqual(result['observations']['startup_text'], text)
-        observe.assert_called_once_with(self.root / 'window-capture', self.root, self.server.visible.return_value,
-                                        {(500, 600, 500, 600, 1): {}})
-        self.server.normal_close.assert_called_once_with(self.server.visible.return_value, str(self.binary))
-
-    def test_startup_frame_cannot_pass_after_the_original_window_changes(self):
-        request = self.text_request(references={(500, 600, 500, 600, 1): {}})
-        window = self.server.visible.return_value
-        replacement = window | {'window': window['window'] + 1}
-        self.server.visible.side_effect = [window, window, replacement, replacement]
-        with patch.object(desktop, 'observe_start_text', return_value={'status': 'readable'}):
-            result = desktop.run_desktop(request, self.root, self.server)
-        self.assertEqual((result['status'], result['cleanup'], result['reason']), ('failed', 'retained', 'startup-capture-failed'))
-        self.server.normal_close.assert_not_called()
+    def test_lost_focus_withholds_input_and_still_closes_the_owned_window(self):
+        self.server.focused.return_value = False
+        workflow = Mock()
+        result = desktop.run_desktop(self.request, self.root, self.server, workflow=workflow, environment={'HOME': 'private'})
+        self.assertEqual((result['status'], result['reason']), ('failed', 'desktop-window-not-focused'))
+        workflow.assert_not_called()
+        self.server.normal_close.assert_called_once()
+        self.child.wait.assert_called_once()

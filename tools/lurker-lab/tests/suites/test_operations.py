@@ -83,7 +83,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                         "macos-preferences", "macos-directory-storage", "macos-veracrypt-storage", "macos-ext4-storage",
                                                         "macos-partition-storage",
                                                         "macos-veracrypt-keyfile", "macos-veracrypt-profile", "cli-storage",
-                                                            "helper-storage", "sqlite-profile", "macos-desktop-mismatch-policy"})
+                                                            "helper-storage", "sqlite-profile", "macos-desktop-mismatch"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 
@@ -173,23 +173,19 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
         self.assertNotIn('desktop-mismatch', supported_operations('macos'))
 
-    def test_shared_mac_s07_records_policy_without_launching_the_desktop(self):
-        from lurker_lab.suites.cases import CaseBlocked
+    def test_mac_s07_uses_installed_desktop_and_original_lock(self):
         from lurker_lab.suites.desktop_mismatch_recipe import macos_desktop_mismatch_recipe
+        from lurker_lab.suites.worker import required_tools
 
         recipe = macos_desktop_mismatch_recipe()
+        case = SimpleNamespace(recipe=recipe)
         identity = SimpleNamespace(host_id='macos', system='Darwin')
-        context = {'inputs': None, 'identity': identity, 'state': {}}
-        with (patch('lurker_lab.suites.desktop_mismatch.platform.system', return_value='Darwin'),
-              patch('lurker_lab.suites.desktop_mismatch.installed_desktop') as launch,
-              patch('lurker_lab.suites.desktop_mismatch.desktop_prerequisites') as display):
-            case = SimpleNamespace(recipe=recipe, planned={'key': recipe['key']}, block=Mock(side_effect=CaseBlocked))
-            with self.assertRaises(CaseBlocked):
-                execute_case(case, context)
-            case.block.assert_called_once_with('setup', {'capability': 'intentional-negative-desktop-tests',
-                                                        'policy': 'physical-mac-happy-only'})
-            launch.assert_not_called()
-            display.assert_not_called()
+        context = {'inputs': object(), 'identity': identity, 'state': {}, 'lock': object()}
+        self.assertEqual(required_tools(recipe), {'python'})
+        self.assertEqual(recipe['requires'][0].split('/')[:2], ['macos', 'B05'])
+        with patch('lurker_lab.suites.operations.macos_desktop_mismatch') as execute:
+            execute_case(case, context)
+            execute.assert_called_once_with(case, context['inputs'], identity, context['state'], context['lock'])
             identity.host_id = 'freebsd'
             with self.assertRaisesRegex(ValueError, 'not implemented'):
                 execute_case(case, context)
@@ -285,7 +281,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'],
                                                context['archive'], context['lock'])
             self.assertEqual(required_tools(case.recipe), {'python'})
-            self.assertEqual(required_capabilities(case.recipe), {'macos.xcode-tools'})
+            self.assertEqual(required_capabilities(case.recipe), set())
 
     def test_helper_storage_requires_the_same_native_crypto_capability_as_cli_storage(self):
         from lurker_lab.suites.worker import required_capabilities

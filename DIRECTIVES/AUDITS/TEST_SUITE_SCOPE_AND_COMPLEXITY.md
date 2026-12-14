@@ -190,7 +190,7 @@ The remaining 131 keys belong to macOS. All 22 macOS evidence bundles for
 this product came from a VM. **No physical Mac result was established for
 this revision.** Forty Mac variants deliberately stop under the existing
 positive-only policy. Full S05 also lacks an approved
-[startup text reference](../TEST_SUITES/recipes/macos-startup-text.json). The two optional
+startup text reference at that revision. The two optional
 physical USB variants are outside the 1,960 keys and remain deferred with OCR.
 
 ## Completion criterion

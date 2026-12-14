@@ -13,9 +13,10 @@ class MacWindowInputTests(unittest.TestCase):
         self.child.poll.return_value = None
         self.window = {'pid': 123, 'window': 321, 'width': 800, 'height': 600}
         self.geometry = self.window | {'x': -100, 'y': 300}
+        self.server.focused.return_value = True
         self.server.visible.return_value = self.geometry
         self.server.executable.return_value = '/app/lurker-desktop'
-        with patch('lurker_lab.suites.macos_window_input.ct.CDLL'):
+        with patch('lurker_lab.suites.macos_window_input.ct.CDLL'), patch('lurker_lab.suites.macos_window_input.MacInputDelivery'):
             self.controls = MacWindowInput(self.server, self.child, '/app/lurker-desktop', self.window)
         self.controls.approved.return_value = True
 
@@ -32,6 +33,13 @@ class MacWindowInputTests(unittest.TestCase):
             self.controls.click(0, 0)
         self.controls.post.assert_not_called()
 
+    def test_focus_loss_between_character_events_withholds_remaining_input(self):
+        self.controls.key.side_effect = [10, 11, 12, 13]
+        self.server.focused.side_effect = [True, True, False]
+        with self.assertRaisesRegex(ValueError, 'original window'):
+            self.controls.text('ab')
+        self.assertEqual(self.controls.post.call_args_list, [call(123, 10), call(123, 11)])
+
     def test_missing_approval_or_invalid_bounds_prevents_dispatch(self):
         self.controls.approved.return_value = False
         with self.assertRaises(PermissionError):
@@ -46,11 +54,22 @@ class MacWindowInputTests(unittest.TestCase):
         self.controls.post.assert_not_called()
 
     def test_select_all_uses_command_a_only_on_the_original_child(self):
-        self.controls.key.side_effect = [10, 11]
+        self.controls.key.side_effect = [9, 10, 11, 12]
         self.controls.select_all()
-        self.assertEqual(self.controls.key.call_args_list, [call(None, 0, True), call(None, 0, False)])
-        self.assertEqual(self.controls.flags.call_args_list, [call(10, 1 << 20), call(11, 1 << 20)])
-        self.assertEqual(self.controls.post.call_args_list, [call(123, 10), call(123, 11)])
+        self.assertEqual(self.controls.key.call_args_list, [call(None, 55, True), call(None, 0, True),
+                                                           call(None, 0, False), call(None, 55, False)])
+        self.assertEqual(self.controls.flags.call_args_list, [call(9, 1 << 20), call(10, 1 << 20),
+                                                             call(11, 1 << 20), call(12, 0)])
+        self.assertEqual(self.controls.post.call_args_list, [call(123, i) for i in range(9, 13)])
+        self.controls.delivery.tag.assert_called_once_with((9, 10, 11, 12))
+        self.controls.delivery.confirm.assert_called_once()
+
+    def test_delivery_failure_stops_before_the_next_character(self):
+        self.controls.key.side_effect = [10, 11]
+        self.controls.delivery.confirm.side_effect = ValueError('no delivery')
+        with self.assertRaisesRegex(ValueError, 'no delivery'):
+            self.controls.text('ab')
+        self.assertEqual(self.controls.post.call_count, 2)
 
     def test_unicode_input_uses_private_event_data(self):
         self.controls.key.side_effect = [10, 11]

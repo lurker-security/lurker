@@ -11,7 +11,7 @@ from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
 from lurker_lab.suites import macos_desktop_smoke as desktop
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.desktop_recipe import desktop_smoke_recipe, macos_desktop_recipe
+from lurker_lab.suites.desktop_recipe import desktop_smoke_recipe
 from test_schema import plan
 
 
@@ -27,7 +27,7 @@ class MacDesktopSmokeTests(unittest.TestCase):
         self.observed = {'window': {'pid': 42, 'window': 100, 'width': 800, 'height': 700},
                          'process': {'pid': 42, 'signature': 'birth', 'signature_tz': 'UTC'},
                          'software_backend_requested': True, 'normal_close_sent': True, 'desktop_exit': 0,
-                         'font_readability': 'unverified'}
+                         'focused_window': True}
         self.value = {'schema': 1, 'status': 'passed', 'cleanup': 'clean', 'reason': 'ok',
                       'retained': [], 'observations': self.observed}
 
@@ -78,7 +78,7 @@ class MacDesktopSmokeTests(unittest.TestCase):
 
     def test_missing_accessibility_blocks_with_specific_evidence(self):
         self.value.update(status='blocked', reason='accessibility-approval-unavailable',
-                          observations={'font_readability': 'unverified'})
+                          observations={'focused_window': False})
         result = self.run_case()
         self.assertEqual((result['status'], result['reason'], result['cleanup']), ('BLOCKED', 'display', 'clean'))
         self.assertEqual(self.capture.call_count, 1)
@@ -92,36 +92,14 @@ class MacDesktopSmokeTests(unittest.TestCase):
         self.assertEqual(self.case.retained[0]['pid'], 42)
         self.assertEqual(self.capture.call_count, 1)
 
-    def select_full_startup(self):
-        self.assign_recipe(macos_desktop_recipe('macos', startup_text=True))
-        self.enterContext(patch.object(desktop, 'build_capture_probe',
-                                       return_value={'source_sha256': 'a'*64, 'binary_sha256': 'b'*64}))
-        self.observed['font_readability'] = 'readable'
-        self.observed['startup_text'] = {'status': 'readable', 'readable': True, 'frame_sha256': 'c'*64,
-                                         'frame': {'pid': 42, 'window': 100, 'points_width': 800, 'points_height': 700,
-                                                   'sha256': 'c'*64},
-                                         'shape_matches': {'heading': True, 'description': True}}
-
-    def test_full_startup_requires_and_records_the_valid_frame_for_its_window(self):
-        self.select_full_startup()
-        result = self.run_case()
-        self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
-        self.assertEqual([step['id'] for step in result['steps']], self.case.planned['assertions'])
-
-    def test_full_startup_reports_failed_text_and_keeps_cleanup(self):
-        self.select_full_startup()
-        self.value.update(status='failed', reason='startup-text-unreadable')
-        self.observed['font_readability'] = 'unreadable'
-        self.observed['startup_text'] |= {'status': 'unreadable', 'readable': False}
+    def test_window_identity_alone_does_not_prove_focus(self):
+        self.observed['focused_window'] = False
         result = self.run_case()
         self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'clean'))
-        self.assertEqual(result['steps'][-1]['id'], 'startup-text-readable')
+        self.assertEqual(result['steps'][-1]['id'], 'focused-window-confirmed')
 
-    def test_full_startup_blocks_on_missing_reference_after_a_verified_close(self):
-        self.select_full_startup()
-        self.value.update(status='blocked', reason='startup-reference-geometry-unavailable')
-        self.observed['font_readability'] = 'unverified'
-        self.observed['startup_text'] = {'status': 'reference-unavailable'}
+    def test_missing_native_focus_observation_rejects_the_receipt(self):
+        del self.observed['focused_window']
         result = self.run_case()
-        self.assertEqual((result['status'], result['reason'], result['cleanup']), ('BLOCKED', 'setup', 'clean'))
-        self.assertEqual(self.capture.call_count, 2)
+        self.assertEqual(result['steps'][-1]['id'], 'display-result-valid')
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))

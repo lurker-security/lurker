@@ -597,7 +597,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             else:
                 additions.append(desktop_mismatch_recipe(host))
         if suite == "macos-startup":
-            additions.append(macos_desktop_recipe(host, startup_text=True))
+            additions.append(macos_desktop_recipe(host))
         if suite in {"file", "implemented"}:
             additions.extend(factory(host) for factory in (
                 age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe,

@@ -1193,9 +1193,9 @@ class QualificationCandidateTests(unittest.TestCase):
 
         _, rows = candidate_catalog(['macos'], '1' * 64, self.registered, suites=['macos-startup'], cases=['S05'], reboot_hosts=set())
         [row] = rows
-        self.assertTrue(row['key'].endswith('/macos-startup-text'))
+        self.assertTrue(row['key'].endswith('/macos-accessible-window'))
         self.assertEqual(row['requires'], [])
-        self.assertIn('startup-text-readable', row['assertions'])
+        self.assertIn('focused-window-confirmed', row['assertions'])
 
     def test_uncovered_procedures_and_distinct_file_recipes_are_reported(self):
         catalog, rows = qualification_candidates("1" * 64, self.registered)
@@ -1208,9 +1208,14 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertNotIn('B01–B06, S01–S04, S08 or E01–E11 recipes', gaps)
         self.assertNotIn("full S05 procedures", gaps)
         [mac_window] = [row for row in rows if row['host'] == 'macos' and row['id'] == 'S05']
-        self.assertTrue(mac_window['key'].endswith('/macos-startup-text'))
-        self.assertIn('startup-text-readable', mac_window['assertions'])
-        for identifier, label in (('S06', 'S06–S07 procedures'), ('R06', 'R01–R08 procedures')):
+        self.assertTrue(mac_window['key'].endswith('/macos-accessible-window'))
+        self.assertIn('focused-window-confirmed', mac_window['assertions'])
+        missing_focus = mac_window | {"assertions": [item for item in mac_window['assertions']
+                                                       if item != 'focused-window-confirmed']}
+        self.assertIn('1 full S05 procedures, starting with macos/S05',
+                      other_qualification_gaps([missing_focus if row == mac_window else row for row in rows]))
+        for identifier, label in (('S06', 'S06–S07 procedures'), ('S07', 'S06–S07 procedures'),
+                                  ('R06', 'R01–R08 procedures')):
             self.assertNotIn(label, gaps)
             [mac] = [row for row in rows if row['host'] == 'macos' and row['id'] == identifier]
             self.assertIn('1 ' + label + ', starting with macos/' + identifier,

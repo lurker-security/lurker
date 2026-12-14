@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from lurker_lab.suites.macos_helper_events import HelperEvent, helper_phase_evidence, project_event
+from lurker_lab.suites.macos_helper_events import HelperEvent, helper_phase_evidence, project_event, refusal_evidence
 
 
 DESKTOP = '/private/app/Contents/MacOS/lurker-desktop'
@@ -58,3 +58,38 @@ class MacHelperEventTests(unittest.TestCase):
         self.events[1] = HelperEvent(22, (43, 9), status=0)
         with self.assertRaisesRegex(ValueError, 'execution count'):
             helper_phase_evidence(self.events, 42, PHASES)
+
+    def test_refresh_requires_original_desktop_query_after_last_helper_exit(self):
+        queries = [HelperEvent(at, (at, 3), (42, 7), refresh=True) for at in (5, 13, 38)]
+        proof = helper_phase_evidence(queries + self.events, 42, PHASES, refresh=True)
+        self.assertEqual(proof['helper_processes_exited'], 2)
+        for last in (HelperEvent(38, (38, 3), (42, 5), refresh=True),
+                     HelperEvent(36, (36, 3), (42, 7), refresh=True)):
+            with self.assertRaisesRegex(ValueError, 'did not refresh'):
+                helper_phase_evidence(queries[:2] + [last] + self.events, 42, PHASES, refresh=True)
+
+    def test_extra_complete_execution_between_valid_phases_fails(self):
+        extra = [HelperEvent(22, (43, 12), (42, 7)), HelperEvent(23, (43, 12), status=0)]
+        with self.assertRaisesRegex(ValueError, 'outside'):
+            helper_phase_evidence(self.events + extra, 42, PHASES)
+
+    def test_only_desktop_hdiutil_exec_is_a_volume_query(self):
+        desktop = process(DESKTOP, 42, 7)
+        target = process('/usr/bin/hdiutil', 43, 9) | {'parent_audit_token': desktop['audit_token']}
+        record = {'schema_version': 1, 'mach_time': 11, 'process': desktop, 'event': {'exec': {'target': target}}}
+        self.assertTrue(project_event(json.dumps(record).encode(), DESKTOP, HELPER).refresh)
+        record['process'] = process(HELPER, 41, 7)
+        self.assertIsNone(project_event(json.dumps(record).encode(), DESKTOP, HELPER))
+
+    def test_refusal_needs_exact_controls_bracketing_original_session(self):
+        control = (51, 3)
+        events = [HelperEvent(1, (22, 2), control), HelperEvent(2, (22, 2), status=0),
+                  HelperEvent(3, (23, 5), (42, 7), refresh=True), self.events[-1],
+                  HelperEvent(51, (24, 5), control), HelperEvent(52, (24, 5), status=0)]
+        proof = refusal_evidence(events, 42, 51, (22, 24))
+        self.assertEqual(proof['desktop_helper_executions'], 0)
+        wrong = HelperEvent(51, (24, 5), (51, 4))
+        for rejected in (events[1:], events + self.events[:2], events[:4] + [wrong, events[-1]],
+                         events[:2] + events[3:], events[:-1] + [HelperEvent(52, (24, 4), status=0)]):
+            with self.assertRaises(ValueError):
+                refusal_evidence(rejected, 42, 51, (22, 24))

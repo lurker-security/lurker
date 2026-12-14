@@ -44,7 +44,7 @@ def other_qualification_gaps(rows):
     lifecycle = {"owned-window-visible", "software-backend-selected", "normal-close-sent", "desktop-exit",
                  "desktop-run-passed", "installed-source-unchanged", "storage-unchanged"}
     full_windows = {row["host"] for row in rows if row["id"] == "S05" and lifecycle.issubset(row["assertions"])
-                    and (row["host"] == "macos" or "owned-window-responsive" in row["assertions"])}
+                    and ("focused-window-confirmed" if row["host"] == "macos" else "owned-window-responsive") in row["assertions"]}
     frontend = {f"{host}/{identifier}" for host in HOST_IDS for identifier in ("S06", "S07")}
     regression = {f"{host}/R{i:02d}" for host in HOST_IDS for i in range(1, 9)
                   if i not in (2, 3, 7, 8) and (host != "macos" or i not in (4, 5))}

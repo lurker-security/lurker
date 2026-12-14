@@ -138,6 +138,29 @@ On OpenBSD, use numeric syscall arguments in `kdump` and request only syscall an
 
 The stock DragonFly BSD kernel can end tracing when the helper's child executes setuid `sudo`. The native trace then lacks the exec return and later helper records. Before S06 or R06 prepares a vault, read `kern.ktrace_suid`. If the value is `0` or unavailable, record a setup block for the missing exec observation. If the value is `1`, still verify the exact helper execution and exit in every phase. Preserve the kernel tracing settings. S07 uses its independent mismatch trace and does not require this setting.
 
+### macOS input and helper execution
+
+Use the [Mac session check](DESKTOP_WINDOW.md#macos-window-lifecycle) first.
+Use the installed desktop and its helper. Verify the package, process and executable.
+Require a 1340 by 860 point content area. Allow up to 80 more points for the title bar.
+Before each event group, check the console, executable, original unique visible window and Accessibility focus.
+Use a passive event tap restricted to that PID. Give each posted event a private random tag.
+Require each tag in order. Reject a missing, foreign or repeated event. Never read the event text.
+Withhold private input and application output. Do not use the clipboard or capture the screen.
+
+The stock Slint build does not provide an Accessibility tree for the form.
+Use Tab and Command-A from the initial focus scope. Set Location, Filename, Size, Passphrase and Confirm in order.
+Use the installed Create button. Use Command-2 for Manage. Activate manual path entry.
+Set the source, passphrase and mount point. Use the installed unlock button.
+Use the sole Manage row for close. Recheck the mounted identity before each close.
+Refuse other encrypted images, active APFS entries and VeraCrypt sessions.
+
+Use the kernel clock and audit tokens to bind each installed helper execution and exit to the original desktop.
+Require a desktop volume query at startup and after each successful action.
+Compare the native image and volume inventories. Verify payloads across each close and reopen.
+Retain uncertain resources. A delivered event alone cannot prove a storage action.
+See [the Mac refusal procedure](DESKTOP_CREATE_MISMATCH.md#macos-create-refusal) for S07.
+
 ### macOS helper execution control
 
 Run this command from the repository root on the assigned Mac. Activate the development environment first.
@@ -149,7 +172,7 @@ LURKER_LAB_NATIVE_MAC_HELPER=1 PYTHONPATH=tools/lurker-lab/src \
 
 The control uses two private test programs. It starts the native `eslogger` process with `sudo -n`. It selects the two executable paths and reads the exec and exit events through a pipe. It uses the same kernel clock for the commands and events. It verifies the original parent process, one helper execution in each phase, both helper exits, and the original parent exit.
 
-Read the executable paths, audit token process IDs and versions, event times, and exit status. Discard the raw events. Publish the phase counts and exit count. Stop if the observer stops early, the record layout changes, or a required event is missing. Use the installed macOS case for product acceptance once the scripted desktop actions and native storage checks are available.
+Read the executable paths, audit token process IDs and versions, event times, and exit status. Discard the raw events. Publish the phase counts and exit count. Stop if the observer stops early, the record layout changes, or a required event is missing. Use the installed Mac cases for product acceptance.
 
 Upstream input implementation:
 https://github.com/jordansissel/xdotool/blob/master/cmd_type.c
