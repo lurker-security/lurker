@@ -57,7 +57,6 @@ The BSD VeraCrypt build ships both the wxWidgets exception and its full
 Library GPL text from the pinned wxWidgets archive. The backend manifest
 records both SHA-256 digests, and Unix staging requires both entries.
 
-
 DragonFly VeraCrypt candidate packages use `--select veracrypt` explicitly
 with `scripts/build-unix.py`. Add `--select luks1` to include both native routes.
 The corresponding artifact kind is `veracrypt-dragonfly`. Use
@@ -91,15 +90,13 @@ Archive ownership and file checks also apply. Other runtime files and package
 tools must still match their recorded hashes. An older candidate with no
 relink input record still requires an exact runtime hash match.
 
-During tests, keep the package database and install prefix both isolated.
-OpenBSD `pkg_add -B` relocates payload paths and needs an explicit
-`PKG_DBDIR` for database isolation. Seed the alternate root with the
-distribution runtime dependencies before checking native install, and
-verify the original database and install paths independently.
-
+OpenBSD package QA installs into the host prefix and updates the native
+database at `/var/db/pkg`. The transaction uses a private local candidate
+and temporary directory. It does not use `pkg_add -B`. Verify the initial
+installation and restore its state after testing. Keep the local candidate
+transaction separate from the release signature checks.
 
 See the [FreeBSD and OpenBSD VeraCrypt build](bsd-veracrypt.md) for native compiler inputs, patches and private dependencies.
-
 
 ## OpenBSD package signing
 
