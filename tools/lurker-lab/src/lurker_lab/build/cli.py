@@ -20,27 +20,28 @@ class Parser(argparse.ArgumentParser):
 
 
 def main(argv=None):
-    parser = Parser(prog="lurker-build", description=__doc__)
+    parser = Parser(prog="lurker-build", description=__doc__,
+                    epilog="Each release has 45 minutes from dispatch. Exit codes are 0 for success, "
+                           "1 for a failed build or check, 2 for incomplete work and 64 for invalid input.")
     commands = parser.add_subparsers(dest="command", required=True)
     build = commands.add_parser("all", help="build one native release per target")
-    build.add_argument("--config", type=Path, required=True)
-    build.add_argument("--repo", type=Path, required=True)
-    build.add_argument("--commit", required=True)
-    build.add_argument("--output", type=Path, required=True)
-    retry = commands.add_parser("retry", help="reuse verified packages and build only unfinished targets")
+    retry = commands.add_parser("retry", help="reuse verified packages and build only unfinished targets",
+                                description="Collect the previous release first. Keep its packages and records "
+                                            "in place. Use the same package version.")
     retry.add_argument("--operation", required=True, help="previous release operation ID")
-    retry.add_argument("--config", type=Path, required=True)
-    retry.add_argument("--repo", type=Path, required=True)
-    retry.add_argument("--commit", required=True)
-    retry.add_argument("--output", type=Path, required=True, help="new empty package directory")
     validate = commands.add_parser("validate", help="run source controls only, without a release build")
-    validate.add_argument("--config", type=Path, required=True)
-    validate.add_argument("--repo", type=Path, required=True)
-    validate.add_argument("--commit", required=True)
     validate.set_defaults(output=None)
-    resume = commands.add_parser("collect", help="resume an existing operation by ID")
-    resume.add_argument("--config", type=Path, required=True)
-    resume.add_argument("--operation", required=True)
+    resume = commands.add_parser("collect", help="recover results without launching a new release",
+                                 description="Use the original destination. Allow up to five minutes per "
+                                             "target to retrieve completed releases.")
+    resume.add_argument("--operation", required=True, help="operation ID printed before dispatch")
+    for command in (build, retry, validate, resume):
+        command.add_argument("--config", type=Path, required=True, help="eleven-host site TOML file")
+    for command in (build, retry, validate):
+        command.add_argument("--repo", type=Path, required=True, help="local Lurker Git repository")
+        command.add_argument("--commit", required=True, help="Git revision to freeze without local edits")
+    for command in (build, retry):
+        command.add_argument("--output", type=Path, required=True, help="new or empty package directory")
     audit = commands.add_parser("verify", help="check receipts, replay HTML and verify relocated package bytes offline")
     audit.add_argument("--operation-dir", type=Path, required=True)
     audit.add_argument("--packages", type=Path, required=True)
