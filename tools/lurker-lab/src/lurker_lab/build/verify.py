@@ -44,7 +44,7 @@ def verify_host(root, name, plan, item, packages, directory):
             raise ValueError("relocated package differs from recorded release")
     elif name in packages:
         raise ValueError("nonpassing target contributed a package")
-    return {"status": item["status"], "problem": item.get("problem"), "release_commands": counts["native-build-exit"],
+    return {"status": item["status"], "verification": "PASS", "problem": item.get("problem"), "release_commands": counts["native-build-exit"],
             "packaging_commands": counts["native-package-exit"], "sha256": packages.get(name, {}).get("sha256"),
             "lock_retained": item.get("lock_retained")}
 
@@ -71,7 +71,8 @@ def verify(root, directory):
         try:
             hosts[name] = verify_host(root, name, plan, item, packages, directory)
         except (OSError, ValueError, TypeError, KeyError) as error:
-            hosts[name] = {"status": item["status"], "verification_error": str(error)}
+            hosts[name] = {"status": "ERROR", "build_status": item["status"],
+                           "verification": "ERROR", "verification_error": str(error)}
     code = exit_code(results)
     if code == 0 and any("verification_error" in host for host in hosts.values()):
         code = 2
