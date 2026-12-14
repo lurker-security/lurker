@@ -528,8 +528,9 @@ Use private pipes or the tested terminal prompt for credentials.
 Commit the job identity on the host before launch. Use one launch token per host and round.
 On reconnect, read the persisted token and worker state before any dispatch decision.
 Follow the [adaptive polling plan](IMPLEMENTATION_PLAN.md#adaptive-ssh-polling). Keep the last observed case state while SSH is unavailable.
-The planned automatic retries and [six case statuses](REPORT.md#classify-each-planned-key) require a runner update.
-For an older runner that exits after an interruption, use `collect` with the same round ID.
+Each worker writes a receipt on its host when a case finishes. During normal polling, the coordinator prints the last reported case, count and time and saves them in `launch/HOST/progress.json`.
+A pending snapshot can show RUNNING for that case. Only verified evidence can establish a completed result. If a worker dies before it publishes the bundle, local receipts may be absent from the central report. Apply the [six case statuses](REPORT.md#classify-each-planned-key).
+If the coordinator exits, use `collect` with the same round ID.
 Collect terminal receipts without rerunning tests. Preserve the first failed observation.
 Use a new round ID for a new test attempt.
 

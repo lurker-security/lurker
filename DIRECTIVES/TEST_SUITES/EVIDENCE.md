@@ -5,9 +5,9 @@ Use UTC timestamps in RFC 3339 format with a final Z. Use nonnegative integer mi
 Use lowercase SHA-256 hex for file digests. Use full Git object IDs for revisions.
 Use relative POSIX paths for evidence. Reject absolute paths, traversal, links and paths outside the evidence root.
 
-## Package-only round after migration
+## Package-only round
 
-Use a new version of the round record for [independent QA](SCOPE.md#independent-tools).
+Use schema 3 of the round record for [independent QA](SCOPE.md#independent-tools).
 Keep all existing integrity, host, assertion and log checks. Bind the plan to
 the suite revision and to the [package inputs](BUILD.md#candidate-reuse-across-runs)
 for each host. Record the native file name, target, length and SHA-256, or the
@@ -16,7 +16,7 @@ and installed file observations separately. Allow an unknown product commit
 and tree. Never invent a revision. Do not require source inputs, a setup receipt,
 a producing report or prior B04 and B05 receipts.
 
-Keep the following schema 1 and 2 definitions for existing archives. Use their
+Keep the following round schema 1 and 2 definitions for existing archives. Use their
 original validation rules for replay. Never convert old results into new runs.
 
 ## Record types
@@ -67,6 +67,10 @@ Keep secret SSH credentials outside the archive. A public report can identify a 
 Store `snapshot.json` beside each revision's HTML files. Resolve every host input by its recorded manifest digest.
 
 Write `results.json` next to both HTML views on each host and on the coordinator.
+Each worker renders only its own views. The coordinator renders all host views and the round views.
+For new package rounds use schema 2 for the snapshot and results. Keep schema 1 readers for replay.
+A pending snapshot input can include `current_key` and `updated` together. Verify the key belongs to that host in the plan.
+Use the recorded UTC time for the RUNNING observation. A progress count cannot prove a terminal result.
 Use the following fields for the [six case statuses](REPORT.md#classify-each-planned-key). The two views use the same data.
 Version the changed results, receipt and snapshot records separately from the round plan. Retain the original readers for offline replay.
 Keep transfer states such as `missing` and `invalid` internal. They do not determine a case status on their own.
@@ -79,10 +83,10 @@ Verify the observation against the frozen plan before use. Replay it without a n
 | Field | Type and meaning |
 | --- | --- |
 | `schema`, `round`, `scope`, `revision` | Version 2, round ID, host ID or `round`, and positive integer revision |
-| `plan_sha256`, `cutoff`, `verdict` | Plan digest, evidence time and verdict from REPORT.md |
+| `plan_sha256`, `cutoff`, `verdict`, `functional_verdict` | Plan digest, evidence time, qualification verdict and functional verdict from REPORT.md |
 | `counts` | Object with integer fields `planned`, `NOT RUN`, `RUNNING`, `PASS`, `FAIL`, `BLOCKED` and `ERROR` |
-| `hosts` | Ordered array of host ID, verdict and counts objects. Use fields `host`, `verdict` and `counts`. |
-| `cases` | Ordered array with one object per planned key. Use `key`, `status`, `reason`, `receipt_sha256`? and `first_step`?. |
+| `hosts` | Ordered array of host ID, verdict and counts objects. Use `host`, `verdict`, `functional_verdict` and `counts`. Include `installation` with value `verified-in-place` only for a verified matching installation. |
+| `cases` | Ordered array with one object per planned key. Use `key`, `status`, `reason`, `receipt_sha256`? and `first_step`?. Include `detail` when available. Identify unsatisfied direct dependencies by key and status. |
 
 Compute aggregates from verified evidence. The host's rendered totals cannot override a receipt.
 For a missing receipt, use null for its digest. For a blocked dependency without an executed step, use null for its first step.

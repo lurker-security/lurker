@@ -116,7 +116,7 @@ controls. Test both the installed wheel and the transferred worker archive.
   Retain `candidates.py` for historical evidence only. Do not call
   `publish_candidates()` when collecting a new QA round.
 - In `planner.py`, `frozen.py` and `schema.py`, version the [package-only
-  records](EVIDENCE.md#package-only-round-after-migration). Freeze one
+  records](EVIDENCE.md#package-only-round). Freeze one
   assignment or specific input problem per host. Remove `source.bundle`,
   `Cargo.lock`, product Git objects and producing receipts from required
   inputs. Preserve the original validation rules for earlier schemas.

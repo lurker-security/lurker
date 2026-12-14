@@ -44,7 +44,7 @@ A separate observation cannot supply or replace a native case result.
 
 ## Classify each planned key
 
-This is the approved contract for the next report version. The current runner still uses the earlier format.
+Use these statuses for [package rounds](EVIDENCE.md#package-only-round). Retain original statuses in historical archives.
 Use exactly one status per key at each snapshot. Only NOT RUN and RUNNING are temporary for a selected key.
 
 | Status | Meaning | Required evidence |
@@ -52,7 +52,7 @@ Use exactly one status per key at each snapshot. Only NOT RUN and RUNNING are te
 | NOT RUN | The case has not started. | Catalog or plan with no recorded start. |
 | RUNNING | The worker started the case. | Recorded case start without a terminal result. |
 | PASS | All required assertions and cleanup checks passed. | Verified complete receipt. |
-| FAIL | A product or build assertion failed. | First failed assertion, expected value and actual observation. |
+| FAIL | An installed product or package assertion failed. | First failed assertion, expected value and actual observation. |
 | BLOCKED | A known prerequisite, device, display or dependency prevented execution. | Failed check or dependency, with the specific reason. |
 | ERROR | The automation could not execute the test or establish its outcome. | Script, worker, transfer or verification error with the specific reason. |
 
