@@ -13,6 +13,7 @@ from .bsd_reader_admin import bounded_regular_file
 from .bsd_file_lifecycle import observe_pathconf_feature
 from .bsd_storage_access import unrelated_bsd_access_denied
 from .bundles import load_json
+from .cases import ObserverError
 from .catalog import assertion, key_for
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
@@ -100,6 +101,11 @@ class NetBsdPartitionCase:
         return observation if result['exit'] == 0 and not self.case.retained else None
 
     def terminal(self, label, operands, prompts, credential):
+        # NetBSD can reassign a dk number between normal closes.
+        closed = self.observe('closed', label + '-before-command')
+        if closed != {'partition': self.partition, 'parameters': self.parameters,
+                      'mountpoint': self.mountpoint, 'mapping': None}:
+            raise ObserverError('the original idle CGD wedge could not be verified before ' + label)
         result = self.case.private_terminal_operation(label, [*self.sudo, self.binary, *operands], self.case.work,
                                                       self.environment, self.inputs, prompts, [credential] * len(prompts),
                                                       timeout_seconds=600)

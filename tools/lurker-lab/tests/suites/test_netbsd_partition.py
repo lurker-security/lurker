@@ -5,10 +5,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from lurker_lab.suites.cases import ObserverError
 from lurker_lab.suites.netbsd_partition import assigned_partition
-from lurker_lab.suites.netbsd_partition_case import netbsd_partition_recipe
+from lurker_lab.suites.netbsd_partition_case import NetBsdPartitionCase, netbsd_partition_recipe
 from lurker_lab.suites.netbsd_partition_fixture import administrator_wedge_source, wedge_fixture
 from lurker_lab.suites.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
@@ -25,6 +26,23 @@ ATA = ('Model: QA fixture, Rev: 1, Serial #: qa-disk-1\nDevice type: ATA, fixed\
 
 
 class NetBsdPartitionControls(unittest.TestCase):
+    def test_create_and_each_open_refuse_a_replaced_or_active_wedge_before_invoking_the_cli(self):
+        fixture = NetBsdPartitionCase.__new__(NetBsdPartitionCase)
+        fixture.case = Mock()
+        fixture.partition = {'source': '/dev/dk2', 'partition_uuid': PARTITION}
+        fixture.mountpoint = '/fixture'
+        for label in ('create', 'write', 'append', 'verify'):
+            fixture.parameters = None if label == 'create' else {'inode': 45}
+            closed = {'partition': fixture.partition, 'mountpoint': fixture.mountpoint,
+                      'mapping': None, 'parameters': fixture.parameters}
+            for change in ({'partition': fixture.partition | {'partition_uuid': DISK}}, {'mapping': {'unit': 'cgd0'}},
+                           {'mountpoint': '/other'}, {'parameters': {'inode': 46}}):
+                with self.subTest(label=label, change=change), self.assertRaises(ObserverError):
+                    fixture.observe = Mock(return_value=closed | change)
+                    fixture.terminal(label, [], [], b'')
+                fixture.observe.assert_called_once_with('closed', label + '-before-command')
+                fixture.case.private_terminal_operation.assert_not_called()
+
     def test_wedge_parent_can_be_opened_without_exposing_its_private_files(self):
         module = 'lurker_lab.suites.netbsd_partition_fixture.'
         owner = {'uid': os.getuid()}
