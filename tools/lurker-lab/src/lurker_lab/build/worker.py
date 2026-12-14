@@ -65,6 +65,19 @@ def validate(request, job, local):
     return host, identity, roots
 
 
+def compiler_data_limit():
+    """Use the OpenBSD login class allowance in this detached worker only."""
+    import resource
+
+    soft, hard = resource.getrlimit(resource.RLIMIT_DATA)
+    limit = 4 * 1024**3
+    if hard != resource.RLIM_INFINITY:
+        limit = min(limit, hard)
+    if soft != resource.RLIM_INFINITY and soft < limit:
+        resource.setrlimit(resource.RLIMIT_DATA, (limit, hard))
+    return {"initial": soft, "hard": hard, "effective": resource.getrlimit(resource.RLIMIT_DATA)[0]}
+
+
 def execute(request, job):
     local = LocalTransport()
     report = {"schema": 1, "operation": request["operation"], "host": request["host"]["id"],
@@ -78,6 +91,8 @@ def execute(request, job):
         owner = HostLock(local, identity, request["token"], request["operation"])
         owner.acquire()
         lock = owner
+        if identity.system == "OpenBSD":
+            report["compiler_data_limit"] = compiler_data_limit()
         temporary = prepare_temporary()
         atomic_json(job / "temporary.json", temporary)
         source = bool(request.get("controls"))

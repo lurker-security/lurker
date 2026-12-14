@@ -31,6 +31,19 @@ class BuildWorkerControls(unittest.TestCase):
         self.checkout = self.enterContext(patch.object(worker, "checkout"))
         self.produce = self.enterContext(patch.object(worker, "produce"))
 
+    def test_openbsd_compiler_limit_respects_login_policy(self):
+        import resource
+        gib = 1024**3
+        for soft, hard, expected in ((gib, 8*gib, 4*gib), (gib, 2*gib, 2*gib),
+                                     (gib, resource.RLIM_INFINITY, 4*gib), (6*gib, 8*gib, 6*gib)):
+            with (patch.object(resource, "getrlimit", side_effect=[(soft, hard), (expected, hard)]),
+                  patch.object(resource, "setrlimit") as change):
+                self.assertEqual(worker.compiler_data_limit()["effective"], expected)
+                if soft == expected:
+                    change.assert_not_called()
+                else:
+                    change.assert_called_once_with(resource.RLIMIT_DATA, (expected, hard))
+
     def test_source_operation_cannot_produce_a_release(self):
         self.request["controls"] = list(worker.CONTROLS)
         with patch.object(worker, "validate_sources", side_effect=BuildStopped("FAIL", "B01")) as run:
