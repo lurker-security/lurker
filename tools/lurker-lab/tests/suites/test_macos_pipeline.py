@@ -54,6 +54,7 @@ class MacPipelineControls(unittest.TestCase):
         self.assertEqual(list(commands), ['veracrypt', 'folders', 'cryptomator', 'products', 'launcher', 'dmg'])
         self.assertEqual(commands['veracrypt'][-2:], ['--fuse-runtime', 'macfuse'])
         self.assertIn('aarch64-apple-darwin', commands['products'])
+        self.assertEqual(commands['dmg'][-6:-4], ['--prebuilt-dir', str(self.root / 'references')])
         self.assertEqual(commands['dmg'][-4:], ['--folder-backends', 'gocryptfs', 'cryfs', 'cryptomator'])
         self.assertNotIn('--test', commands['cryptomator'])
         self.assertTrue(all('sudo' not in argv and '/Applications' not in argv for argv in commands.values()))

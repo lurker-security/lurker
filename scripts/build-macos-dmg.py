@@ -87,6 +87,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--folder-backends", nargs="*", default=[], choices=["gocryptfs", "cryfs", "cryptomator"],
                         help="Include these already-built private directory backends")
+    parser.add_argument("--prebuilt-dir", type=Path, help="Package the verified release binaries and launcher")
     options = parser.parse_args()
     if sys.platform != "darwin":
         raise SystemExit("Build the macOS DMG on macOS with Rust and Xcode command-line tools.")
@@ -97,8 +98,10 @@ def main():
     architecture = {"aarch64-apple-darwin": "arm64", "x86_64-apple-darwin": "x86_64"}.get(host)
     if architecture is None:
         raise SystemExit(f"Unsupported native macOS build target: {host}")
-    run("cargo", "build", "--release", "--locked", "--target", host, "-p", "lurker-desktop", "-p", "lurker-helper", "-p", "lurker-cli")
-    binaries = Path(metadata["target_directory"]) / host / "release"
+    binaries = options.prebuilt_dir
+    if binaries is None:
+        run("cargo", "build", "--release", "--locked", "--target", host, "-p", "lurker-desktop", "-p", "lurker-helper", "-p", "lurker-cli")
+        binaries = Path(metadata["target_directory"]) / host / "release"
     backend_root = Path(metadata["target_directory"]) / "release/macos-backends"
     provenance_file = backend_root / "provenance.json"
     if not provenance_file.is_file():
@@ -169,9 +172,12 @@ def main():
                         if path.parent.name == "bin":
                             java_executables.append(path)
                 launcher = helper_dir / "lurker-cryptomator"
-                run("xcrun", "clang", "-arch", architecture, "-mmacosx-version-min=12.0",
-                    "-Os", "-Wall", "-Wextra", "-Werror",
-                    ROOT / "native/macos/cryptomator-launcher.c", "-o", launcher)
+                if options.prebuilt_dir is not None:
+                    shutil.copy2(binaries / launcher.name, launcher)
+                else:
+                    run("xcrun", "clang", "-arch", architecture, "-mmacosx-version-min=12.0",
+                        "-Os", "-Wall", "-Wextra", "-Werror",
+                        ROOT / "native/macos/cryptomator-launcher.c", "-o", launcher)
                 native_targets.append(launcher)
             else:
                 manifest = json.loads((folder_root / f"{backend}.json").read_text())

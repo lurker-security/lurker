@@ -69,7 +69,7 @@ def build_commands(request, references):
         ('cryptomator', script('build-cryptomator.py', ['--java-home', request['environment']['JAVA_HOME'], '--maven', tools['maven'], '--output', str(target / 'release/backends/cryptomator')])),
         ('products', [tools['cargo'], 'build', '--release', '--locked', '--target', triple, '--jobs', jobs, '-p', 'lurker-desktop', '-p', 'lurker-helper', '-p', 'lurker-cli']),
         ('launcher', ['/usr/bin/xcrun', 'clang', '-arch', architecture, '-mmacosx-version-min=12.0', '-Os', '-Wall', '-Wextra', '-Werror', str(source / 'native/macos/cryptomator-launcher.c'), '-o', str(Path(references) / 'lurker-cryptomator')]),
-        ('dmg', script('build-macos-dmg.py', ['--folder-backends', 'gocryptfs', 'cryfs', 'cryptomator'])),
+        ('dmg', script('build-macos-dmg.py', ['--prebuilt-dir', str(references), '--folder-backends', 'gocryptfs', 'cryfs', 'cryptomator'])),
     ]
 
 
