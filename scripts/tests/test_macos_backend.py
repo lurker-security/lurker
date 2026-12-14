@@ -1,6 +1,7 @@
 """Tests for source verification and private Mach-O dependency boundaries."""
 import importlib.util
 import io
+import json
 from pathlib import Path
 import tarfile
 import tempfile
@@ -174,6 +175,24 @@ class MacBackendTests(unittest.TestCase):
                 (modified / "input.txt").write_text("unapproved\n")
                 with self.assertRaisesRegex(RuntimeError, "source input changed"):
                     backend.source("fixture", cache, offline=True, patches=(approved_patch,))
+
+    def test_backend_cache_isolates_compilers_and_sdks_without_removing_compatible_objects(self):
+        spec = importlib.util.spec_from_file_location("macos_build", Path(__file__).parents[1] / "build-macos-backends.py")
+        builder = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {"macos_backend": backend}):
+            spec.loader.exec_module(builder)
+        with tempfile.TemporaryDirectory() as temporary:
+            cache = Path(temporary)
+            original = {"architecture": "arm64", "sdk": "27.2", "compiler": "Homebrew clang 19"}
+            stamp = cache / "wx-built.json"
+            stamp.write_text(json.dumps(original | {"flags": ["WXSTATIC=FULL"]}))
+            self.assertEqual(builder.toolchain_suffix(cache, original), "")
+            changed = original | {"compiler": "Apple clang 21"}
+            suffix = builder.toolchain_suffix(cache, changed)
+            self.assertTrue(suffix)
+            self.assertEqual(suffix, builder.toolchain_suffix(cache, changed))
+            self.assertNotEqual(suffix, builder.toolchain_suffix(cache, changed | {"sdk": "27.3"}))
+            self.assertEqual(builder.toolchain_suffix(cache, original), "")
 
     def test_runtime_source_caches_keep_distinct_native_object_trees(self):
         with tempfile.TemporaryDirectory() as temporary:
