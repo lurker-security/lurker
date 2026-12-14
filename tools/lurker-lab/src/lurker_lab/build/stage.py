@@ -57,6 +57,10 @@ class Stage:
         if path.exists():
             raise ValueError("duplicate Build observation")
         atomic_json(path, value)
+        if label == "native-package-audit" and value.get("error"):
+            detail = redact(str(value["error"]))[:4096]
+            self.record["audit_error"] = detail
+            self.add_log("native-package-audit", detail.encode())
 
     def add_log(self, label, data):
         name = "logs/" + self.prefix + "-" + slug(label) + ".txt"
@@ -115,7 +119,10 @@ class Stage:
         checks.append(item | {"observed": observed, "status": status, "exit": exit_value,
                               "duration_ms": duration_ms, "log": log})
         if status != "PASS":
-            self.stop = BuildStopped(status, identifier)
+            problem = identifier
+            if identifier == "native-package-valid" and self.record.get("audit_error"):
+                problem += " — " + self.record["audit_error"]
+            self.stop = BuildStopped(status, problem)
             raise self.stop
         return observed
 

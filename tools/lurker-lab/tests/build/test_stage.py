@@ -61,6 +61,21 @@ time.sleep(60)
         self.assertEqual(self.stage.record["status"], "FAIL")
         self.assertEqual(self.stage.record["checks"][0]["observed"], 17)
 
+    def test_auditor_reason_is_redacted_and_available_without_ssh(self):
+        stage = Stage(self.root, "B05", {"timeout_seconds": 10, "assertions": [
+            {"id": "native-package-valid", "comparison": "exact", "expected": True}]}, self.stage.deadline)
+
+        def audit(case):
+            case.add_evidence("native-package-audit", {"valid": False, "error": "bad mode, token=private"})
+            case.check("native-package-valid", False, exit_value=1)
+
+        with self.assertRaisesRegex(BuildStopped, "bad mode"):
+            stage.run(audit)
+        self.assertEqual(stage.record["status"], "FAIL")
+        self.assertNotIn("private", str(stage.record))
+        log, = stage.record["logs"]
+        self.assertEqual((stage.result_root / log["path"]).read_text(), "bad mode, token=[redacted]")
+
     def test_empty_stage_is_an_error(self):
         with self.assertRaises(BuildStopped):
             self.stage.run(lambda stage: None)
