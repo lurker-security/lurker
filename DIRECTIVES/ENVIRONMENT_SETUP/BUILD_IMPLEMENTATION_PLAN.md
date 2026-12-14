@@ -19,7 +19,7 @@ QA installation. A Build result gives no QA credit.
 
 The coordinator prints the operation ID before dispatch. It writes the
 results and logs under `OUTPUT_ROOT/builds/OPERATION_ID`. Save that directory.
-If the coordinator stops, resume the original operation. To reproduce its
+If the coordinator stops, collect the original operation by ID. To reproduce its
 HTML offline, use the saved results file.
 
 ```sh
@@ -38,7 +38,7 @@ indicates incomplete work. Exit 64 indicates invalid input.
 | [Independent tools](../TEST_SUITES/SCOPE.md#independent-tools) and [deterministic execution](COMMON.md#deterministic-execution) | Inputs, operation boundaries, unattended execution and replay. No model or agent may participate from command start through exit or recovery. |
 | [Coordinator requirements](COMMON.md#coordinator-requirements), [inventory](INVENTORY.md#site-file) and [host profiles](HOSTS.md) | SSH, passwordless sudo, native identity, host assignments and tools. Record additional coordinator requirements there. |
 | [Package interface](packaging/package-interface.md) | The complete file exchange with QA. Implement one writer and one reader against these examples. |
-| [Procedure ownership](../TEST_SUITES/BUILD.md#what-needs-a-build), [capacity and assertions](../TEST_SUITES/BUILD.md#build-stages-and-capacity) and [limits](../TEST_SUITES/PLAN.md#dependencies-and-limits) | Preserve the existing source, release and package checks. Separate them from installation. |
+| [Procedure ownership](../TEST_SUITES/BUILD.md#what-needs-a-build) and [capacity and assertions](../TEST_SUITES/BUILD.md#build-stages-and-capacity) | Preserve the existing source, release and package checks. Separate them from installation. |
 | [Development policy](../LLM/DEVELOPMENT.md) and [cross-platform policy](../PLAN/CROSS_PLATFORMS.md) | Approved native backends, platform boundaries and builder restrictions. |
 | [QA migration](../TEST_SUITES/IMPLEMENTATION_PLAN.md#migration-order) | Coordinate the shared files and removal of the old combined path. QA can start with independently supplied packages. |
 
@@ -48,95 +48,149 @@ create or manage a VM, resize storage or change persistent host configuration.
 Keep the Lurker application and its expected behavior unchanged. Do not add
 product cases or extend platform support during this work.
 
-## Implementation order
+## Remaining work in priority order
 
-Paths below are relative to [the Python package](../../tools/lurker-lab/src/lurker_lab/)
-unless stated otherwise. Keep the existing distribution. Mirror new modules
-in [the tool tests](../../tools/lurker-lab/tests/). Commit each small change
-with its direct tests. Use one owner for shared files. For parallel native
-development follow the [host assignment rules](../TEST_SUITES/COMPLETION_CHECKLIST.md#work-assignments).
-Give each host one private brief. Keep site data, notes and output outside Git.
+The command, worker, native builders and package interface exist. Correct
+the defects below first. Then remove duplicate work. Keep the normal path
+short. Check the target, prepare one checkout, compile once, package, verify,
+transfer and clean up. Do not add a framework, service or automatic rebuild.
 
-### 1. Separate the code and the file interface
+Use [build/](../../tools/lurker-lab/src/lurker_lab/build/) for orchestration,
+[common/](../../tools/lurker-lab/src/lurker_lab/common/) for shared file
+checks and [scripts/](../../scripts/) for native builders. Keep installation
+in QA and provisioning in Setup. Keep the existing CLI and manifest format.
 
-- Add `build/` and the `lurker-build` entry point in
-  [pyproject.toml](../../tools/lurker-lab/pyproject.toml). Give Build its own
-  argument parser, coordinator, detached worker and results. Extend the
-  explicit worker list in `common/jobs.py`. Keep worker input closed.
-- Reuse `common/inventory.py`, `ssh.py`, `lock.py`, `source.py` and
-  `records.py`. Share package identity, read-only native inspection and file
-  checks with QA through `common/`. Keep creation in `build/` and changes to
-  the installed product in `suites/`. Keep provisioning in `environment/`.
-  Remove operational imports across these boundaries, including generated
-  Python commands and worker archives. Preserve existing Setup behavior.
-- Write the manifest from package observations before any installation.
-  Replace the dependency on `suites/candidates.py`, which currently needs a
-  producing round and successful B04 and B05 receipts. Do not change those
-  historical readers. Use a shared file example to test both tools separately.
+Commit each small change with its direct [tests](../../tools/lurker-lab/tests/build/).
+Use one owner for shared files. For parallel native development follow the
+[host assignment rules](../TEST_SUITES/COMPLETION_CHECKLIST.md#work-assignments).
+Give one development agent per host a complete private brief before launch.
+Keep site data, notes and output outside Git. Scripts alone run the operation.
 
-**Check.** Install the wheel outside the source tree. Supply no previous
-operation directory. Check entry points, imports and worker contents. Verify
-the package mapping for all eleven targets. Move a sample directory and
-verify that the reader still finds the same files.
+### 1. Correct native build failures
 
-### 2. Prepare the run and dispatch
-
-1. Validate the site, revision and output before SSH. Refuse a destination
-   that would mix runs or replace files. Resolve the revision once. Freeze
-   the commit, tree, source bundle, `Cargo.lock` digest, tool version,
-   selected controls, packaging inputs, target list and deadlines. Support a
-   local commit absent from the upstream repository. Exclude uncommitted edits.
-2. Save the immutable request and print its operation ID before dispatch.
-   Allow up to eleven concurrent targets within `parallel_hosts`. Use the
-   target's `build_jobs` limit for native compilation. Isolate host failures.
-3. Verify SSH identity, native OS, distribution, architecture, login and
-   required privileges. Reject duplicate or wrong machines. Record actual
-   versions. Check required capabilities and documented compatibility
-   limits. Do not require a setup profile release, exact installer package
-   inventory, desktop session or test devices for a release build.
-4. Take the existing host lock. Use private paths. Check available space
-   before checkout, compilation, packaging and transfer. Count allocations
-   on a shared filesystem together. Report the path, required bytes and
-   available bytes for a shortage. Stop affected work safely.
-5. Transfer verified tools and inputs. Start one detached worker under a
-   saved token. Check out the frozen commit in an isolated directory.
-   Verify commit, tree, source cleanliness and lockfile. Preserve the
-   editable development clone, including any local changes.
-
-**Check.** Use a fixed clock and the existing local SSH substitute. Reject a
-bad global input before dispatch. Simulate one unavailable host, a duplicate
-identity, a wrong target and low space independently. Confirm that the
-unaffected hosts complete. Check that the worker rejects a changed bundle.
-
-### 3. Extract release creation and verification
-
-Start at `suites/operations.py`, `worker.py`, `preflight.py` and `workspace.py`.
-Move the Build operations and their tests in small steps. Reuse the native
-[scripts](../../scripts/). Do not run a QA pilot to create a package.
-
-- Check only the requirements of the selected build. Include the P10 Linux
-  `pkg-config` probes for `fuse`, `fuse3`, `xkbcommon`, `xkbcommon-x11`,
-  `wayland-client` and `fontconfig`. Keep `bsd_build_prerequisites.py` and
-  the Mac DMG tool checks on their applicable targets. Report a missing
-  tool or library before the affected build.
-- Keep B01–B03, R05 and DragonFly Y03 under explicit Build source validation.
-  Keep these checks out of default `all`. Preserve their target restrictions,
-  individual results, skip rules and logs. A source check must never start
-  a second release build. Report its result separately.
-- Retain B04 and the package creation and audit part of B05. Remove all
-  dependencies on B05 installation, B06 and product cases. Record each
-  stage, command, exit status, duration and log digest. Verify the staged
-  inventory independently of the package builder. Verify the final
-  package against the staged inputs and native distribution rules.
-- Review the adapters by native format. Share code across targets that
-  use the same format.
-
-| Targets | Existing modules under `suites/` | Native procedure and checks |
+| Target | Change | Check |
 | --- | --- | --- |
-| All Unix targets | `release.py`, `unix_stage.py`, `build_cleanup.py` | [Unix staging](packaging/unix-packaging.md) and [staging controls](../TEST_SUITES/BUILD.md#unix-staging-controls). Preserve the verified archive and clean only owned duplicate output. |
+| Physical Mac | In `build/workspace.py` and `build/prerequisites.py`, honor explicit tool paths. Include Homebrew's Rustup bin directory in discovery. Use the same Cargo and Rust compiler for the checks and the build. | With a minimal SSH PATH, find both tools under `/opt/homebrew/opt/rustup/bin`. A missing tool must block only this target. Show the paths checked. |
+| Fedora | In `scripts/linux_private_elf.py`, identify the `zlib-ng-compat` RPM that owns the bundled library. Match its architecture and verify the `zlib-ng` notice against its source and version. Do not assume a package name returns one row. | Accept a valid x86_64 library with both x86_64 and i686 packages installed. Reject an unrelated or absent notice. |
+| NetBSD | In `scripts/build-bsd-package.py`, set the public build information file to mode `0644` before `pkg_create`. Keep the worker’s private `077` umask. | Verify that `+BUILD_INFO` has mode `0644` in the package. The audit must still reject `0600`. Keep private logs private. |
+
+### 2. Enforce one 45-minute limit per target
+
+For `lurker-build all`, start the target's clock at dispatch. Save its
+absolute deadline. A queued host gets its own 45 minutes. The current
+coordinator cutoff alone can leave native commands running.
+
+- In `build/plan.py`, `dispatch.py` and `worker.py`, use the same deadline
+  for that target across SSH, preparation, compilation, packaging, verification
+  and normal transfer. Pass only the time left to each operation. A reconnect,
+  restart or stage change must never reset the clock.
+- Remove the 24-hour allowances in `build/pipeline.py`, `release.py` and
+  `macos_release.py` on this path. Apply the limit inside the native builders
+  even if the coordinator disconnects. Keep shorter command limits where needed.
+  Leave `validate`, Setup and QA time limits unchanged.
+- At expiry, stop new work. Stop and reap only the processes that belong to
+  this build, including child compilers. Bound cleanup. Report the timed-out
+  stage as ERROR and preserve any earlier FAIL. Release the lock only after
+  confirmed exit. If ownership or exit is uncertain, retain the lock and
+  report the reason. Do not change shared QA timeout behavior.
+
+**Check.** Use a fixed clock and a local child process. Exercise a stalled
+transfer, a compiler with a child, a disconnected coordinator and a queued
+host. Verify the original deadline, termination of owned work and survival
+of unrelated processes. Check that other hosts finish independently.
+
+### 3. Publish each verified package and preserve failures
+
+- In `build/collect.py`, `coordinator.py` and `report.py`, check the length
+  and digest of each transfer. Publish the verified file by atomic rename.
+  After each success, have one writer atomically replace `manifest.json`
+  from verified local receipts in target ID order. Never wait for the last
+  host to publish earlier successes. Exclude failed and partial packages.
+- Use [adaptive polling](../TEST_SUITES/IMPLEMENTATION_PLAN.md#adaptive-ssh-polling)
+  per host. Preserve the operation ID, token, machine identity and deadline.
+  After an interruption, reconcile verified files and receipts. Allow bounded
+  retrieval of completed output after the deadline. Never repeat an uncertain
+  launch or restart compilation. Show unresolved work and retained locks.
+- Return the original redacted compiler or package audit error with the
+  stage, exit status and relevant log. Include the actual prerequisite that
+  failed. For insufficient storage, show the path, required bytes and
+  available bytes. Stop the affected target and report BLOCKED.
+- In `build/verify.py`, keep the original build result intact. Show a
+  separate unsuccessful verification verdict and reason if the package,
+  receipt or log fails verification. Never present that verification as PASS.
+- Keep `results.json`, `report.html` and per-target logs under the operation
+  directory. Print their paths and the package directory. For each target
+  show the source and tool revisions, identity, stages, durations, first
+  problem, log links, package path, size, SHA-256, cleanup and retained
+  resources. Exclude credentials and private site contents.
+- Use PASS for verified success, FAIL for a failed build or package check,
+  BLOCKED for an unmet prerequisite and ERROR for automation or evidence
+  errors. Preserve a failure if cleanup also fails. Return 1 for any FAIL,
+  otherwise 2 for blocked, unresolved or erroneous work, otherwise 0.
+  Return 64 for invalid invocation or global input.
+
+**Check.** Use the existing local SSH substitute. Complete two transfers
+concurrently while a third host stalls. Interrupt the coordinator and check
+that both packages remain selectable. Interrupt between file and manifest
+publication. Resume collection twice and verify identical entries and one
+build per target. Drop a launch reply and interrupt a copy. Reject corrupt
+bytes. Verify a failed native audit has a useful log. Alter a relocated
+package and require a nonzero verification exit. Replay unchanged results
+twice offline and compare the HTML bytes.
+
+### 4. Remove duplicate work
+
+- Resolve the source revision once. Freeze the commit, tree, bundle,
+  `Cargo.lock` digest, tool version, selected controls, packaging inputs and
+  target list. Permit a local commit. Exclude uncommitted edits. Reject
+  invalid global input or a nonempty destination before dispatch. In
+  `build/plan.py`, isolate missing platform assets to the targets that use
+  them. A missing Mac asset must leave Unix builds available.
+- Keep one detached worker per target within `parallel_hosts`. Honor
+  `build_jobs`. Verify SSH identity, native OS, distribution, architecture,
+  login and required privileges. Reject duplicate machines. Keep the host
+  lock. Check space on each volume before allocation. Sum allocations on
+  shared volumes. Never resize storage.
+- Check the isolated checkout against the frozen source and check for
+  changes before packaging. Remove repeated Git probes when no intervening
+  step can change the checkout. Preserve the developer's clone.
+- Check only the capabilities the selected builder uses. Record versions.
+  Do not require a Setup receipt, exact installer inventory, desktop session
+  or test devices. Keep the Linux `pkg-config` checks for `fuse`, `fuse3`,
+  `xkbcommon`, `xkbcommon-x11`, `wayland-client` and `fontconfig`.
+- On FreeBSD and OpenBSD, consolidate duplicate VeraCrypt tool and library
+  probes. Keep standalone native checks. Accept `llvm-readelf` only where
+  the builder can use it. On Gentoo, remove the unused `emerge` requirement
+  for bundle creation. On openSUSE, use the selected Go installation and
+  package metadata to find the license across supported directory layouts.
+- In `build/pipeline.py`, call `build_linux` with the format directly.
+  Remove the forwarding functions in `arch_build.py`, `rpm_build.py` and
+  `gentoo_build.py`. Keep independent checks for each package format.
+- Transfer redacted logs together per host. Keep individual log names,
+  digests and report links. After verified collection, remove only owned
+  temporary checkouts and redundant copies. Preserve required archives,
+  logs, failure evidence, shared caches and files needed for recovery.
+
+**Check.** Exercise missing tools, a missing platform asset, low space,
+duplicate hosts and a changed source bundle separately. Verify that unrelated
+targets finish. Check that log transfer count does not grow with log count.
+Confirm that cleanup leaves shared files and recovery evidence intact.
+
+## Native checks to retain
+
+Keep B01–B03, R05 and DragonFly Y03 in explicit source validation only.
+Preserve their applicability, assertions, skip rules and logs. For `all`,
+run B04 and the applicable package creation and audit part of B05 once.
+Verify the staged inventory independently. Compare the native package with
+the staged inputs and distribution rules. Record each command, exit status,
+duration and log digest. Leave installation, B06 and product tests to QA.
+
+| Targets | Current files in `build/` or `common/` | Native procedure and checks |
+| --- | --- | --- |
+| All Unix targets | `release.py`, `unix_stage.py`, `staging_cleanup.py` | [Unix staging](packaging/unix-packaging.md) and [staging controls](../TEST_SUITES/BUILD.md#unix-staging-controls). Preserve the verified archive and clean only owned duplicate output. |
 | Debian, Ubuntu | `deb_build.py`, `deb_package.py` | [DEB](packaging/unix-packaging.md#debian-and-ubuntu-packages). Verify payload, control data and desktop integration. |
-| Arch Linux, Fedora, openSUSE Leap | `linux_build.py`, `arch_build.py`, `rpm_build.py` | [Linux packages](packaging/linux-native-packaging.md), [Arch checks](../TEST_SUITES/BUILD.md#arch-package-controls) and [RPM checks](../TEST_SUITES/BUILD.md#linux-rpm-controls). |
-| Gentoo | `gentoo_build.py`, `gentoo_package.py` | [Portage](packaging/linux-native-packaging.md#gentoo-portage) and [bundle audit](../TEST_SUITES/BUILD.md#gentoo-package-controls). Publish the verified local repository and prebuilt payload together. |
+| Arch Linux, Fedora, openSUSE Leap | `linux_build.py`, `arch_package.py`, `rpm_package.py` | [Linux packages](packaging/linux-native-packaging.md), [Arch checks](../TEST_SUITES/BUILD.md#arch-package-controls) and [RPM checks](../TEST_SUITES/BUILD.md#linux-rpm-controls). |
+| Gentoo | `linux_build.py`, `gentoo_package.py` | [Portage](packaging/linux-native-packaging.md#gentoo-portage) and [bundle audit](../TEST_SUITES/BUILD.md#gentoo-package-controls). Publish the verified local repository and prebuilt payload together. |
 | FreeBSD, DragonFly BSD | `pkg_build.py`, `pkg_package.py` | [BSD packaging](packaging/bsd-packaging.md) and [PKG checks](../TEST_SUITES/BUILD.md#unix-staging-controls). |
 | NetBSD, OpenBSD | `bsd_build.py`, `netbsd_build.py`, `openbsd_build.py` | [NetBSD checks](../TEST_SUITES/BUILD.md#netbsd-package-controls) and [OpenBSD checks](../TEST_SUITES/BUILD.md#openbsd-package-controls). Keep each system's native metadata and dependencies. |
 | Physical Mac | `macos_release.py`, `macos_pipeline.py`, `macos_dmg.py` | [Mac packaging](packaging/macos-backends.md) and [DMG audit](../TEST_SUITES/BUILD.md#mac-release-controls). B04 already makes the DMG. Verify the detached private copy and signatures. Leave installation and product launch to QA. |
@@ -145,44 +199,6 @@ Preserve the [private runtime requirements](packaging/cryptomator.md),
 applicable [BSD VeraCrypt rules](packaging/bsd-veracrypt.md), source pins,
 patches, license files and signing checks. Do not request signing credentials
 interactively. Record any missing required signing input.
-
-**Check.** Move or extend the relevant `test_*_build.py`, `test_*_package.py`,
-`test_release.py`, `test_unix_stage.py`, `test_workspace.py` and Mac release
-tests. Detect changed contents, wrong architecture or version, missing
-components and a failed builder. Count release and package creation commands.
-Check zero installs, removals, product tests and Setup calls.
-
-### 4. Recover, collect and publish
-
-- Use [adaptive polling](../TEST_SUITES/IMPLEMENTATION_PLAN.md#adaptive-ssh-polling)
-  independently per host. Persist the original token, request, deadline and
-  machine identity. On a lost reply or interrupted transfer, observe the
-  same operation and retry collection. Never start another build to recover
-  output. On restart resume the recorded operation by ID. Do not repeat an
-  uncertain launch. Keep unresolved work and locks visible in the results.
-- Transfer the package and redacted logs. Check length and digest at both
-  ends. Publish a verified package by atomic rename. Write `manifest.json`
-  in target order after collection. Keep rejected or partial bytes out of
-  the package selection. Retain original evidence and prior results.
-- Keep `results.json`, `report.html` and per-target logs under the Build
-  operation in the site output root. Print the paths and package directory.
-  Show one result per target with source and tool revisions, native identity,
-  stages, first problem, logs, package path, size, SHA-256, cleanup and any
-  retained resources. Link each stage to its available log. Keep credentials
-  and private site contents out of published files.
-- Use PASS for verified success, FAIL for a failed build or package check,
-  BLOCKED for a known unmet prerequisite and ERROR for an automation or
-  evidence failure. Preserve a verified failure if cleanup also fails.
-  Return 1 for any FAIL, otherwise 2 for blocked, unresolved or erroneous
-  work, otherwise 0. Return 64 for invalid invocation or global input.
-  Report incomplete targets even if another target failed.
-
-**Check.** Drop a launch reply and interrupt a package copy. Confirm one
-release build per target and successful reconnection without a second
-command. Stop the coordinator separately and resume the same operation.
-Verify bounded exit for an unreachable host. Corrupt one transfer and check
-that its file stays out of the published packages. Render the same saved
-results twice offline and compare the report bytes.
 
 ## Run source checks separately
 
@@ -222,6 +238,12 @@ targets built successfully. The command does not rebuild or replace files.
 
 ## Definition of done
 
+- [ ] Pass the focused checks in steps 1–4. Verify one deadline per target,
+  no surviving owned compiler after timeout, incremental publication,
+  accurate errors, recovery without a rebuild and safe cleanup.
+- [ ] Install the wheel outside the source tree. Check entry points, imports
+  and worker contents. Verify the portable mapping for all eleven targets
+  without a previous operation directory.
 - [ ] Run the installed command on all eleven prepared targets with no Setup
   or QA history. Close standard input and disable model access. Verify the
   [independent execution checks](COMMON.md#deterministic-execution) and the
