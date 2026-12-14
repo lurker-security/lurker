@@ -4,7 +4,7 @@
 
 Install [lurker-lab](../../tools/lurker-lab/) on the coordinator.
 Use a new or empty package directory. The command is available for
-verification. Native acceptance on all eleven targets is still open.
+verification. The command below starts a fresh build on all eleven targets.
 
 ```sh
 lurker-build all --config site.toml --repo ./lurker --commit PRODUCT_COMMIT --output ./packages
@@ -65,6 +65,21 @@ Use one owner for shared files. For parallel native development follow the
 [host assignment rules](../TEST_SUITES/COMPLETION_CHECKLIST.md#work-assignments).
 Give one development agent per host a complete private brief before launch.
 Keep site data, notes and output outside Git. Scripts alone run the operation.
+
+### Continue an incomplete qualification
+
+Keep every verified PASS. Check the saved receipt, target, revision, size
+and SHA-256 against the package. Reuse the original bytes. Recover a missing
+manifest from verified records. Never rebuild a passing target to complete
+a report, repeat QA or retry another target.
+
+Collect outstanding results first. Retry only failed, blocked or interrupted
+targets that still need a package. Confirm that prior work has stopped.
+Reuse a verified completed stage when possible. Preserve all original
+results and record the actual revision for each package.
+
+The current `all` command starts every target. Do not use it for retries.
+`collect` retrieves existing work. It cannot start a replacement build.
 
 ### 1. Correct native build failures
 
@@ -244,14 +259,14 @@ targets built successfully. The command does not rebuild or replace files.
 - [ ] Install the wheel outside the source tree. Check entry points, imports
   and worker contents. Verify the portable mapping for all eleven targets
   without a previous operation directory.
-- [ ] Run the installed command on all eleven prepared targets with no Setup
-  or QA history. Close standard input and disable model access. Verify the
-  [independent execution checks](COMMON.md#deterministic-execution) and the
-  failure controls above. Keep one result for every target.
-- [ ] For a complete successful run, verify eleven native packages from the
-  selected revision, one release per target, zero Lurker installations and
-  zero QA operations. Retain the digest, native audit and command trace for
-  each. A blocked target leaves its native acceptance open.
+- [ ] Verify the [independent execution checks](COMMON.md#deterministic-execution)
+  with closed standard input and no model, Setup or QA history required.
+  Check that a retry starts zero release commands on passing targets.
+- [ ] Account for all eleven targets across the original and retry operations.
+  Verify one accepted native package per target, zero Lurker installations
+  and zero QA operations. Keep the revision, digest, native audit and command
+  trace for each package. Leave unresolved targets open. Do not claim a
+  single-revision build if the revisions differ.
 - [ ] Independently check the portable directory after relocation. Verify
   each file against the manifest. The [QA plan](../TEST_SUITES/IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse)
   owns acceptance without the manifest. Build must finish independently.
