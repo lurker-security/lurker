@@ -50,7 +50,13 @@ Use the fixed binary block from `namespace_bytes()` and its fixed reversed block
 Each block is 32,794 bytes. Verify its frozen digest before use.
 Use the four initial payload files or five final payload files for protection, as selected by the caller.
 Record all actual file metadata and hashes before and after the namespace actions.
-Use the bounded AppleDouble rule from MOUNTED_PAYLOAD.md on macOS.
+On macOS, allow a `._NAME` AppleDouble sidecar only for an expected NAME.
+Require the four initial bytes `00 05 16 07` and at most 1 MiB. Record each
+accepted sidecar. Reject unexpected files.
+
+On verified FreeBSD exFAT FUSE mounts, use a fixed whole-second modification
+time for the two temporary namespace files. The driver discards fractional
+seconds on rename. Preserve the checks on protected payload metadata.
 
 Keep the journal outside the tested mount, on a different filesystem.
 Store the native worker birth, fixed action order, current action, observations, and first failure.
