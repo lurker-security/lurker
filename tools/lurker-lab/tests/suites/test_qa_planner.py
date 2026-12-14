@@ -30,7 +30,7 @@ class PackagePlannerTests(unittest.TestCase):
             package.unlink()
             with zipfile.ZipFile(archive / "tools.zip") as tools:
                 self.assertFalse(any(name.startswith("lurker_lab/build/") for name in tools.namelist()))
-                self.assertNotIn("lurker_lab/environment/worker.py", tools.namelist())
+                self.assertFalse(any(name.startswith("lurker_lab/environment/") for name in tools.namelist()))
             command = ("import sys;sys.path.insert(0,sys.argv[1]);"
                        "from lurker_lab.suites import worker;"
                        "from lurker_lab.common.version import tools_identity;"

@@ -4,21 +4,8 @@ import os
 from pathlib import Path
 import subprocess
 
+from lurker_lab.common.probes import observe
 from lurker_lab.common.records import atomic_json, sha256_file
-
-
-def observe(path, arguments, environment):
-    record = {"path": path}
-    if not path:
-        return record
-    try:
-        result = subprocess.run([path, *arguments], env=environment, capture_output=True, text=True, timeout=30)
-        record.update(exit=result.returncode, version=(result.stdout + result.stderr).strip()[:4000])
-        if result.returncode == 0:
-            record["sha256"] = sha256_file(Path(path).resolve())
-    except (OSError, subprocess.TimeoutExpired) as error:
-        record["error"] = str(error)
-    return record
 
 
 def command(name, argv, environment, journal, *, source=None, executable=None):

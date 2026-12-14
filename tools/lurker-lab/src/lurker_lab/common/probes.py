@@ -3,6 +3,9 @@
 import os
 from pathlib import Path
 import shutil
+import subprocess
+
+from .records import sha256_file
 
 
 def tool_environment(host, profile=None, alias_directory=None):
@@ -42,3 +45,17 @@ def resolve_tool(name, host, environment):
 def capability(name, expected, observed, ready, action=""):
     return {"id": name, "probe": name + "/1", "expected": expected, "observed": observed,
             "status": "ready" if ready else "blocked", "action": "" if ready else action}
+
+
+def observe(path, arguments, environment):
+    record = {"path": path}
+    if not path:
+        return record
+    try:
+        result = subprocess.run([path, *arguments], env=environment, capture_output=True, text=True, timeout=30)
+        record.update(exit=result.returncode, version=(result.stdout + result.stderr).strip()[:4000])
+        if result.returncode == 0:
+            record["sha256"] = sha256_file(Path(path).resolve())
+    except (OSError, subprocess.TimeoutExpired) as error:
+        record["error"] = str(error)
+    return record

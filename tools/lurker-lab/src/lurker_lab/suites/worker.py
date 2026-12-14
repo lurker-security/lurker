@@ -15,7 +15,6 @@ from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256
 from lurker_lab.common.source import checkout_source, observe_checkout, private_directory
 from lurker_lab.common.ssh import IDENTITY_PROBE, Identity, parse_identity
 from lurker_lab.common.version import tools_identity
-from lurker_lab.environment.profiles import load_profile
 from lurker_lab.common.guest_reboot import confirm_locked_handoff, owner_record, same_machine
 from lurker_lab.common.local import LocalTransport
 from .bundles import load_json, publish_manifest
@@ -417,7 +416,10 @@ def execute(request, job, *, resume=None):
     if json_bytes(inventory["hosts"][host.id]) != json_bytes(request["host"]):
         raise ValueError("native host assignment differs from the frozen inventory")
     qa = plan["schema"] == 3
-    profile = None if qa else load_profile(host.id)
+    profile = None
+    if not qa:
+        from .planner import load_profile
+        profile = load_profile(host.id)
     if not qa and load_json(frozen["files"]["profiles.json"])["hosts"][host.id] != profile:
         raise ValueError("native host profile differs from the frozen plan")
     if (host.tools.get("python", request["python"]) != request["python"]

@@ -9,7 +9,7 @@ from unittest.mock import patch
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.ssh import Identity
 from lurker_lab.environment.profiles import load_profile
-from lurker_lab.suites import preflight
+from lurker_lab.suites import legacy_preflight as preflight, preflight as qa
 
 
 class PreparedHostTests(unittest.TestCase):
@@ -40,7 +40,7 @@ class PreparedHostTests(unittest.TestCase):
         with patch.object(preflight, "select_tools", side_effect=AssertionError("no setup profile")), \
              patch.object(preflight, "build_checks", side_effect=AssertionError("no build checks")), \
              patch.dict(os.environ, {"CARGO_HOME": "/absent"}):
-            result = preflight.observe_inputs(self.host, None, self.identity, {"cache_root": self.root / "cache"},
+            result = qa.observe_inputs(self.host, None, self.identity, {"cache_root": self.root / "cache"},
                                               {}, self.root, sys.executable, set(), set(), False)
         self.assertEqual(result["tool_ready"], {"python": True})
         self.assertNotIn("CARGO_HOME", result["environment"])

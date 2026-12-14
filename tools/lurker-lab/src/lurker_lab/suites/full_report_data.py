@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from hashlib import sha256
 
 from lurker_lab.common.inventory import HOST_IDS
-from .planner import PLATFORMS
+from .qualification_scope import PLATFORMS
 from .report_data import REASONS
 from .schema import QA_STATUSES, timestamp
 

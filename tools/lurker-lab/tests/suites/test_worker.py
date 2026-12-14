@@ -65,7 +65,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         archive = prepare_qa(self.fixture.site, packages, version=fixtures.tool_identity())
         request = self.packet(archive)
         count = sum(row["host"] == "debian" for row in read_json(archive / "round.json")["plan"])
-        with (patch("lurker_lab.suites.worker.load_profile", side_effect=AssertionError("no setup profile")),
+        with (patch("lurker_lab.suites.planner.load_profile", side_effect=AssertionError("no setup profile")),
               patch("lurker_lab.suites.worker.retire_build_target", side_effect=AssertionError("no build")),
               patch("lurker_lab.suites.worker.case_capacity", side_effect=AssertionError("no case execution"))):
             result = self.check_blocked_preflight(request, count, host_ready=True, package_round=True)

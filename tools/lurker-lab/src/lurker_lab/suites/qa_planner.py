@@ -24,11 +24,9 @@ from .worker_dependencies import include_renderer
 
 
 def qa_tools(version):
-    # Setup probes remain available to the native readers. Never transfer
-    # the provisioning entry points or release builders with a QA plan.
-    excluded = {"environment/cli.py", "environment/worker.py", "environment/coordinator.py"}
+    excluded = {"suites/legacy_preflight.py", "suites/planner.py"}
     return version | {"files": {path: stamp for path, stamp in version["files"].items()
-                                if not path.startswith("build/") and path not in excluded}}
+                                if not path.startswith(("build/", "environment/")) and path not in excluded}}
 
 
 def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cases=(), campaign=None):
