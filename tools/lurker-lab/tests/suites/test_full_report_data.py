@@ -48,7 +48,7 @@ class FullReportDataTests(unittest.TestCase):
         self.assertNotIn(other, rows)
         excluded, = data["additional"]
         self.assertEqual((excluded["key"], excluded["category"], excluded["status"]),
-                         (other, "Outside selection", "NOT RUN"))
+                         (other, "EXCLUDED", "NOT RUN"))
         self.assertEqual(rows[key]["history"][0]["status"], "PASS")
         self.assertEqual(data["active"]["round"], "full")
 

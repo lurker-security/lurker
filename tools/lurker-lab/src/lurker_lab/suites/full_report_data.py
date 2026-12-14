@@ -79,7 +79,7 @@ def full_report_data(scope, labels, rounds, supplements):
         selected = set(active["keys"])
         for row in cases:
             if row["category"] == "Registered" and row["key"] not in selected:
-                row["category"] = "Outside selection"
+                row["category"] = "EXCLUDED"
     registered = [row for row in cases if row["category"] == "Registered"]
     hosts = []
     for host in HOST_IDS:
