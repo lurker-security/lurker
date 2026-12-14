@@ -130,3 +130,10 @@ class MacDesktopMismatchTest(unittest.TestCase):
         result = self.exercise()
         self.assertEqual(result['status'], 'FAIL')
         self.assertEqual(result['steps'][-1]['id'], 'mismatch-submit-delivered')
+
+    def test_changed_helper_is_not_executed_for_second_control(self):
+        self.ui.submit.side_effect = lambda action: self.helper.write_bytes(b'changed')
+        result = self.exercise()
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
+        self.observer.control.assert_called_once()
+        self.observer.finish.assert_not_called()

@@ -97,8 +97,13 @@ class MacHelperObserver:
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if child.wait(timeout=10) != 0:
             raise ValueError('Mac helper control failed')
-        self.wait_for(lambda events: any(e.process[0] == child.pid and e.status == 0 and e.time >= start
-                                         for e in events), 5)
+
+        def completed(events):
+            return any(begin.parent and begin.parent[0] == os.getpid() and not begin.refresh
+                       and begin.process[0] == child.pid and begin.time >= start
+                       and any(end.process == begin.process and end.status == 0 and not end.desktop_exit
+                               and end.time > begin.time for end in events) for begin in events)
+        self.wait_for(completed, 5)
         return child.pid
 
     def finish(self, desktop_pid, phases, *, refresh=False, controls=None):

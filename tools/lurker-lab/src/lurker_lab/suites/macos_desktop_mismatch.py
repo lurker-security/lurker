@@ -63,8 +63,11 @@ def macos_desktop_mismatch(case, inputs, identity, state, owner):
     desktop = installed_desktop(case, state) | {'uid': identity.uid}
     helper = Path(desktop['binary']).with_name('lurker-helper')
     record = state['installed']['files'].get('Contents/MacOS/lurker-helper', {})
-    case.check('installed-helper-admitted', record.get('mode') == 0o755
-               and sha256_file(trusted_path(helper)) == record.get('sha256'))
+
+    def admitted_helper():
+        return record.get('mode') == 0o755 and sha256_file(trusted_path(helper)) == record.get('sha256')
+
+    case.check('installed-helper-admitted', admitted_helper())
     server = MacWindowServer()
     admit_input(case, server, identity.uid)
     environment = private_environment(case, inputs)
@@ -107,13 +110,15 @@ def macos_desktop_mismatch(case, inputs, identity, state, owner):
             case.block('setup', {'capability': 'macos-helper-eslogger'})
         case.cleanup = 'unknown'
         try:
+            if not admitted_helper():
+                raise ValueError('Mac helper changed before the first control')
             first = observer.control(environment)
             result = run_desktop(desktop, root, server, workflow=workflow, environment=environment)
             observed = result['observations']
             case.add_evidence('desktop-input', result)
             closed = (owned_window(observed) and observed['normal_close_sent'] and observed['desktop_exit'] == 0
                       and result['cleanup'] == 'clean' and not result['retained'])
-            if closed:
+            if closed and admitted_helper():
                 second = observer.control(environment)
                 proof = observer.finish(observed['process']['pid'], [], controls=(first, second))
         except (OSError, ValueError, subprocess.SubprocessError) as error:
