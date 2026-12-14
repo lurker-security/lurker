@@ -15,6 +15,7 @@ from lurker_lab.common.source import private_directory, transfer_file
 from lurker_lab.common.ssh import SSH, RemoteCommandError, identify
 from lurker_lab.common.validation import timestamp
 from .collect import collect
+from .retire import retire
 from .stage import BuildStopped, redact
 
 
@@ -137,6 +138,10 @@ def dispatch(root, plan, host, identity):
             atomic_json(receipt, result)
         save(lock=result["lock_retained"])
         collect(root, plan, host, job / "output", result, timeout)
+        if result["status"] == "PASS" and result.get("package") and "checkout_identity" in result:
+            source_root = host.resolved_roots(identity.home)["source_root"]
+            retire(transport, request, job, source_root, result, timeout())
+            save(scratch="removed")
         atomic_json(folder / "collected.json", result)
         return True, result
 

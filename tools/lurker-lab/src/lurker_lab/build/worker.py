@@ -109,6 +109,8 @@ def execute(request, job):
         if source:
             validate_sources(job, inputs, identity, roots, request, report, space)
         else:
+            info = inputs.source.lstat()
+            report["checkout_identity"] = [info.st_dev, info.st_ino]
             assets = {name: request["assets"][name] for name in names}
             path, record = produce(job, inputs, identity, Path(roots["cache_root"]) / "product-builds",
                                    assets, runtimes, request["version"], request["deadline"], report, space)
