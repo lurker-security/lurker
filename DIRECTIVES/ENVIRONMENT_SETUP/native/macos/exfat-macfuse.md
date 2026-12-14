@@ -38,8 +38,7 @@ make -j1
 otool -L fuse/mount.exfat-fuse
 ```
 
-The reviewed Buran executable links `/usr/local/lib/libfuse.2.dylib` and
-`/usr/lib/libSystem.B.dylib`. Install it using the trusted system `install`
+Verify the linked macFUSE and system libraries. Install the executable using the trusted system `install`
 program as `/usr/local/libexec/lurker-filesystems/fuse-exfat-macfuse`, owned by
 root:wheel, mode 0755. Retain its source revision, patch and binary hashes,
 license and build provenance with the host prerequisite. Do not run a

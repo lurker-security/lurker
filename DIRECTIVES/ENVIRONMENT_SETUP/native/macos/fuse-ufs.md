@@ -96,7 +96,7 @@ or discover them relative to its CLI/app. Stage the following files in a private
 build directory, then copy them into that administrator-owned host directory:
 
 - `fuse-ufs`: the patched release executable, mode 0755.
-- `ufs2tool`: this directory's `ufs2tool.sh`, copied with mode 0755.
+- `ufs2tool`: `native/macos/ufs2tool.sh`, copied with mode 0755.
 - `ufs2tool-runtime/`: the complete .NET build output, including `.dll`,
   `.deps.json`, `.runtimeconfig.json` and dependencies.
 - Original license notices from all three pinned sources.
@@ -106,5 +106,4 @@ to install the reviewed files and keep the host directory administrator-owned;
 never execute a user-writable private driver or formatter with sudo.
 
 The development launcher uses the separately installed Homebrew .NET 8 runtime;
-this stage is not a relocatable or offline-qualified release package. The
-qualified host is Apple-silicon Buran, macOS 27.2.1 with macFUSE 5.5.0.
+this stage is not a relocatable or offline-qualified release package.
