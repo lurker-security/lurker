@@ -8,6 +8,7 @@ from pathlib import Path
 import plistlib
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -20,9 +21,9 @@ from macos_backend import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(*arguments, capture=False):
+def run(*arguments, capture=False, umask=-1):
     return subprocess.run(
-        [str(arg) for arg in arguments], cwd=ROOT, check=True,
+        [str(arg) for arg in arguments], cwd=ROOT, check=True, umask=umask,
         text=True, stdout=subprocess.PIPE if capture else None,
     ).stdout
 
@@ -31,6 +32,21 @@ def stage_executable(source, destination):
     # A private build umask must not restrict the signed app to its builder.
     shutil.copyfile(source, destination)
     destination.chmod(0o755)
+
+
+def prepare_app_modes(path):
+    """Make the staged app readable after an administrator copies it."""
+    info = path.lstat()
+    if stat.S_ISLNK(info.st_mode):
+        return
+    if stat.S_ISDIR(info.st_mode):
+        path.chmod(0o755)
+        for child in path.iterdir():
+            prepare_app_modes(child)
+    elif not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError(f"Unexpected special file or hard link in app: {path}")
+    elif not info.st_mode & 0o111:
+        path.chmod(0o644)
 
 
 def signing_entitlements(target, helpers, java_executables, backend_plist, java_plist):
@@ -250,7 +266,7 @@ def main():
             plistlib.dump(info, file)
         (app / "Contents/PkgInfo").write_bytes(b"APPL????")
         shutil.copyfile(ROOT / "LICENSE", resources / "LICENSE.txt")
-        (resources / "LICENSE.txt").chmod(0o644)
+        prepare_app_modes(app)
         run("plutil", "-lint", app / "Contents/Info.plist")
         # Sign inner dylibs before executables; sign the outer bundle last.
         signing_targets = sorted(native_targets, key=lambda path: path.suffix != ".dylib")
@@ -267,8 +283,9 @@ def main():
         for target in signing_targets:
             exception = signing_entitlements(target, helper_dir, java_executables,
                                                backend_entitlements, java_entitlements)
+            # codesign creates the resource seal after we set the app modes.
             run("codesign", "--force", "--sign", identity, "--options", "runtime",
-                "--timestamp=none" if identity == "-" else "--timestamp", *exception, target)
+                "--timestamp=none" if identity == "-" else "--timestamp", *exception, target, umask=0o022)
         run("codesign", "--verify", "--deep", "--strict", "--verbose=2", app)
 
         (image / "Applications").symlink_to("/Applications", target_is_directory=True)

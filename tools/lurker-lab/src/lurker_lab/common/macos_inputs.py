@@ -153,13 +153,15 @@ def verify_cryptomator(source, root, architecture, inventory):
 def input_record(path, observed, architecture, executable=False):
     if 'symlink' in observed or observed == {'directory': True}:
         return dict(observed)
+    # Bind the destination mode before signing, independent of the checkout umask.
+    mode = observed['mode'] if observed['mode'] & 0o111 else 0o644
     with Path(path).open('rb') as stream:
         magic = stream.read(4)
     if magic in MACHO_MAGIC:
-        return {'native': inspect_macho(path, architecture), 'mode': 0o755 if executable else observed['mode']}
+        return {'native': inspect_macho(path, architecture), 'mode': 0o755 if executable else mode}
     if executable:
         raise ValueError('native backend or product is not a Mach-O executable')
-    return dict(observed)
+    return dict(observed, mode=mode)
 
 
 def snapshot_inputs(source, target, references, architecture, commit, assets):

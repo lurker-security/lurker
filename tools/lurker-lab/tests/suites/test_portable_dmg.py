@@ -9,6 +9,7 @@ from unittest.mock import patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites import portable_dmg as dmg
 from lurker_lab.suites import portable_dmg_profile as profile
+from lurker_lab.suites.macos_copy import copy_app_files
 from test_mach_o import image, linkage
 import test_macos_app
 
@@ -177,6 +178,18 @@ class DistributionTests(unittest.TestCase):
         self.assertIsNone(result["native"]["source_commit"])
         self.assertIsNone(result["native"]["dmg_inputs"]["source_commit"])
         self.assertIsNone(result["product_commit"])
+
+    @unittest.skipIf(os.getuid() == 0, "copy source requires a nonroot user")
+    def test_detached_signed_app_keeps_readable_resources_in_protected_copy(self):
+        self.prepare_image()
+        result = dmg.inspect_package(self.image, self.identity, self.scratch)
+        protected = self.scratch / "protected"
+        copy_app_files(self.scratch / "Lurker.app", protected, result["files"], os.getuid())
+        self.assertEqual(result["files"], profile.tree_files(protected))
+        for name in ("backend-licenses/cryptomator/CRYPTOMATOR-NOTICES.md",
+                     "backend-sources/cryptomator/dependencies.lock.json"):
+            self.assertEqual((protected / profile.RESOURCES / name).stat().st_mode & 0o777, 0o644)
+        self.assertEqual((protected / profile.CRYPTO / "lurker-cryptomator").stat().st_mode & 0o777, 0o755)
 
     def test_bad_signature_still_detaches(self):
         self.prepare_image()

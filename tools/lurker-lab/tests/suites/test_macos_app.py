@@ -71,6 +71,17 @@ class MacAppAuditTests(unittest.TestCase):
                     self.inspect()
                 path.write_bytes(before)
 
+    def test_signed_tree_cannot_inherit_private_or_executable_notice_modes(self):
+        name = 'Contents/Resources/backend-licenses/cryfs/conan.lock'
+        path = self.put(name, b'bound notice')
+        self.expected[name] = tree_files(self.root)[name]
+        self.assertTrue(self.inspect()['valid'])
+        for mode in (0o600, 0o640, 0o755):
+            path.chmod(mode)
+            self.expected[name]['mode'] = mode
+            with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, 'permissions.*conan.lock'):
+                self.inspect()
+
     def test_extra_files_links_and_unsafe_modes_are_rejected(self):
         extra = self.put('Contents/Resources/unplanned.txt', b'extra')
         with self.assertRaises(ValueError):
