@@ -1,6 +1,5 @@
 from dataclasses import replace
 import os
-import platform
 import sys
 from types import SimpleNamespace
 import unittest
@@ -46,7 +45,7 @@ class CredentialSmokeTests(unittest.TestCase):
             current.artifact_sha256 = "3" * 64
             current.check("installed-artifact-match", True)
             return str(self.binary)
-        identity = SimpleNamespace(host_id=host, system="Darwin" if host == "macos" else platform.system())
+        identity = SimpleNamespace(host_id=host, system="Darwin" if host == "macos" else "Linux")
         with patch("lurker_lab.suites.credential_smoke.installed_candidate", side_effect=installed), \
              patch("lurker_lab.suites.credential_smoke.installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}):
             result = case.run(lambda current: credential_smoke(current, self.inputs, identity, {}))
@@ -80,10 +79,17 @@ class CredentialSmokeTests(unittest.TestCase):
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "keyfile-private-32-bytes"))
         self.assertFalse((case.work / "passphrase").exists())
 
-    def test_mac_happy_only_policy_does_not_attempt_an_existing_keyfile(self):
+    def test_mac_checks_refusal_and_preserves_the_original_keyfile(self):
         result, case = self.execute("macos")
         self.assertEqual(result["status"], "PASS")
-        self.assertFalse((case.work / "keyfile-repeat").exists())
+        self.assertTrue((case.work / "keyfile-repeat").is_dir())
+        self.assertEqual([step["id"] for step in result["steps"][7:10]],
+                         ["keyfile-repeat-terminal-protocol", "keyfile-repeat-exit", "keyfile-original-preserved"])
+
+    def test_mac_rejects_a_successful_second_creation_even_if_bytes_match(self):
+        self.binary.write_text(self.binary.read_text().replace("# REPEAT", "raise SystemExit(0)"))
+        result, _ = self.execute("macos")
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "keyfile-repeat-exit"))
 
     def test_native_keyfile_observer_rejects_a_link_without_reading_it(self):
         path = self.fixture.root / "private.key"
@@ -97,13 +103,13 @@ class CredentialSmokeTests(unittest.TestCase):
         os.link(path, link)
         self.assertIsNone(keyfile_snapshot(path))
 
-    def test_recipe_uses_installed_cli_on_every_host_and_keeps_mac_refusal_out(self):
+    def test_every_installed_cli_recipe_checks_the_existing_keyfile(self):
         for host in HOST_IDS:
             recipe = credential_smoke_recipe(host)
             self.assertEqual(recipe["key"].split("/")[7], "cli")
             self.assertEqual(recipe["requires"][0].split("/")[1], "B05")
-            self.assertEqual(recipe["parameters"]["happy_only"], host == "macos")
-            self.assertEqual(len(recipe["assertions"]), 9 if host == "macos" else 12)
+            self.assertTrue(recipe["key"].endswith("/default"))
+            self.assertEqual(len(recipe["assertions"]), 12)
 
 
 if __name__ == "__main__":
