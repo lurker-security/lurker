@@ -14,7 +14,7 @@ from .storage_source_digest import VERACRYPT_HEADER_REGION
 PARTITION_IMAGE_BYTES = 768 * 1024**2
 
 
-def macos_partition_image(inventory, before, image):
+def macos_partition_image(inventory, before, image, *, mounted_at=None):
     matches = [item for item in inventory['images'] if item['image'] == str(image)]
     if (len(matches) != 1 or any(item['image'] == str(image) for item in before['images'])
             or [item for item in inventory['images'] if item['image'] != str(image)] != before['images']):
@@ -36,9 +36,10 @@ def macos_partition_image(inventory, before, image):
             or sum(row.get('Content') == 'EFI' for row in parts) != len(parts) - 1
             or any(not re.fullmatch(re.escape(whole) + r's[1-9][0-9]*', part['DeviceIdentifier']) for part in parts)
             or not partition_ids <= attached
-            or any(row.get('MountPoint') for row in (root, *parts))
-            or any(item['mount'] is not None and item['device'].removeprefix('/dev/') in {whole, *partition_ids}
-                   for item in attachment)):
+            or not re.fullmatch(r'disk[0-9]+', whole)
+            or any(row.get('MountPoint') != (mounted_at if row is data[0] else None) for row in (root, *parts))
+            or any(item['mount'] != (mounted_at if item['device'] == '/dev/' + data[0]['DeviceIdentifier'] else None)
+                   for item in attachment if item['device'].removeprefix('/dev/') in {whole, *partition_ids})):
         raise ValueError('Mac device test requires one verified data partition and at most one EFI partition')
     return {'whole': whole, 'partition': data[0]['DeviceIdentifier'], 'bytes': data[0]['Size'],
             'content': data[0]['Content'], 'siblings': [row for row in parts if row not in data]}
@@ -51,7 +52,7 @@ def macos_partition_only(inventory, before, partition, *volumes):
     return set(inventory['disks']['all']) == set(before['disks']['all']) | members
 
 
-def macos_partition_details(topology, parent_packet, part_packet, *, content):
+def macos_partition_details(topology, parent_packet, part_packet, *, content, mounted_at=None):
     parent, part = native_plist(parent_packet), native_plist(part_packet)
     whole, identifier = topology['whole'], topology['partition']
     source = '/dev/' + identifier
@@ -63,22 +64,28 @@ def macos_partition_details(topology, parent_packet, part_packet, *, content):
             or part.get('DeviceNode') != source or part.get('DeviceIdentifier') != identifier
             or part.get('ParentWholeDisk') != whole or part.get('WholeDisk') is not False or part.get('Internal') is not False
             or part.get('PartitionMapPartition') is not True or part.get('WritableMedia') is not True
-            or part.get('MountPoint') not in {None, ''} or part.get('Mounted') is True
+            or part.get('MountPoint') not in ((None, '') if mounted_at is None else (mounted_at,))
+            or (mounted_at is None and part.get('Mounted') is True)
+            or (mounted_at is not None and (part.get('Mounted') is not True or part.get('FilesystemType') != 'hfs'
+                                            or part.get('WritableVolume') is not False or content != 'Apple_HFS'))
             or any(owner.get(key) is True for owner in (parent, part) for key in ('SystemImage', 'OSInternalMedia'))
             or part.get('Content') != content or topology['content'] != content
             or type(length) is not int or length != topology['bytes'] or length < 512 * 1024**2
             or type(sector) is not int or sector != 512 or type(offset) is not int
             or offset <= 0 or offset % sector or length % sector or offset + length > PARTITION_IMAGE_BYTES):
-        raise ValueError('Mac device test requires an unmounted writable data partition on its original virtual disk')
+        raise ValueError('Mac device test requires the expected mount state and writable data partition on its original virtual disk')
     uuid = uuid_identity(part.get('DiskUUID'))
     if not int(uuid.replace('-', ''), 16):
         raise ValueError('Mac test data partition has no GPT UUID')
     return topology | {'source': source, 'uuid': uuid, 'offset': offset, 'sector_bytes': sector}
 
 
-def macos_partition_node(path):
+def macos_partition_node(path, *, whole=False):
+    pattern = r'/dev/disk[0-9]+' if whole else r'/dev/disk[0-9]+s[1-9][0-9]*'
+    if not re.fullmatch(pattern, path):
+        raise ValueError('Mac virtual disk has an invalid node name')
     info = Path(path).lstat()
-    if (not re.fullmatch(r'/dev/disk[0-9]+s[1-9][0-9]*', path) or not stat.S_ISBLK(info.st_mode)
+    if (not stat.S_ISBLK(info.st_mode)
             or not info.st_rdev or info.st_uid not in {0, os.getuid()}):
         raise ValueError('Mac test data partition lacks its original block node')
     return (info.st_dev, info.st_ino, info.st_rdev, info.st_mode, info.st_uid)

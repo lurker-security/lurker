@@ -84,7 +84,8 @@ from .macos_veracrypt_profile import macos_veracrypt_profile_recipe
 from .veracrypt_listing import VERACRYPT_CIPHERS, VERACRYPT_CREDENTIALS
 from .macos_keyfile_case import macos_keyfile_recipe
 from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_recipe
-from .macos_guardian_case import ROUTES as MACOS_GUARDIAN_ROUTES, macos_device_policy_recipe, macos_guardian_recipe
+from .macos_guardian_case import ROUTES as MACOS_GUARDIAN_ROUTES, macos_guardian_recipe
+from .macos_device_refusal import macos_device_policy_recipe
 from .macos_directory_case import ROUTES as MACOS_DIRECTORY_ROUTES, macos_directory_recipe
 from .macos_preferences import macos_directory_profile_recipe, macos_preferences_recipe, macos_worker_loss_policy_recipe
 from .macos_reopen import macos_reopen_recipe

@@ -189,16 +189,3 @@ def macos_guardian_case(case, inputs, identity, state):
     filesystem, negative = (case.recipe['parameters'][name] for name in ('filesystem', 'negative'))
     admit_image_case(case, identity, macos_guardian_recipe(filesystem, negative))
     MacGuardianLifecycle(case, inputs, state, identity, filesystem).run()
-
-
-def macos_device_policy_recipe():
-    return {'schema': 1, 'key': 'macos/M06/none/none/inner/device/mixed/cli/none/none/negative-policy-blocked',
-            'host': 'macos', 'id': 'M06', 'suite': 'storage', 'operation': 'macos-device-policy',
-            'artifact_kind': 'none', 'timeout_seconds': 60, 'requires': [], 'fixture': 'assigned-device',
-            'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'not-needed', 'parameters': {'happy_only': True},
-            'assertions': [assertion('device-policy-admitted')]}
-
-
-def macos_device_policy(case, identity):
-    admit_image_case(case, identity, macos_device_policy_recipe())
-    case.block('setup', {'capability': 'physical-mac-happy-only', 'operation': 'device-create-refusals'})

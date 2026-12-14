@@ -1,5 +1,6 @@
-"""Check the positive M04 same-parent directory rename on native UFS2."""
+"""Check same-parent rename and cross-parent move refusal on native UFS2."""
 
+import errno
 import hashlib
 import os
 from pathlib import Path
@@ -21,20 +22,24 @@ DATA = b'Lurker M04 same-parent UFS2 rename\n'
 SOURCE_NAME = 'before-rename'
 TARGET_NAME = 'after-rename'
 CHECKED_MAGIC = {bytes.fromhex('19015419'), bytes.fromhex('19540119')}
+OTHER_PARENT = 'other-parent'
 PAYLOAD = 'contents.txt'
 SIDECAR = '._' + PAYLOAD
 
 
 def macos_ufs_rename_recipe(negative=False):
     if type(negative) is not bool:
-        raise ValueError('M04 requires an explicit positive or policy-blocked route')
+        raise ValueError('M04 requires an explicit positive or negative route')
     variant = 'negative-policy-blocked' if negative else 'same-parent'
     checks = [assertion('installed-artifact-match'), assertion('native-ufs2-admitted'),
               assertion('native-inventory-readable'), assertion('create-terminal-protocol'), assertion('create-exit', 0),
               assertion('private-vault-created'), assertion('create-left-no-attachment')]
     for label in ('open', 'reopen'):
         checks.extend((assertion(label + '-terminal-protocol'), assertion(label + '-exit', 0),
-                       assertion(label + '-ufs2-identified'), assertion(label + '-renamed-bytes-match'),
+                       assertion(label + '-ufs2-identified')))
+        if negative and label == 'open':
+            checks.append(assertion('cross-parent-move-refused'))
+        checks.extend((assertion(label + '-renamed-bytes-match'),
                        assertion(label + '-volume-before-close'), assertion(label + '-close-exit', 0),
                        assertion(label + '-released')))
     checks.append(assertion('cleanup-complete'))
@@ -43,7 +48,7 @@ def macos_ufs_rename_recipe(negative=False):
             'artifact_kind': 'installed', 'timeout_seconds': 600, 'requires': [key_for('macos', 'B05')],
             'fixture': 'private-files', 'privilege': 'login-user', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'backend': 'veracrypt', 'filesystem': 'ufs2', 'size_gb': '0.5', 'image_mib': 512,
-                           'volume_encrypted': False, 'negative': negative, 'happy_only': True}, 'assertions': checks}
+                           'volume_encrypted': False, 'negative': negative, 'happy_only': not negative}, 'assertions': checks}
 
 
 def read_renamed_file(parent, name, device, limit):
@@ -116,6 +121,43 @@ def renamed_payload(mountpoint, device, *, prepare=False):
         os.close(root)
 
 
+def cross_parent_move(case, mountpoint, device, *, prepare):
+    """Attempt one move between two verified directories on the same mount."""
+    root = open_mount_directory(mountpoint)
+    try:
+        if os.fstat(root).st_dev != device:
+            raise ValueError('cross-parent directory move lost the original mount')
+        if prepare:
+            os.mkdir(OTHER_PARENT, mode=0o700, dir_fd=root)
+        other = os.open(OTHER_PARENT, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
+        try:
+            info = os.fstat(other)
+            if info.st_dev != device or info.st_uid != os.getuid() or os.listdir(other):
+                raise ValueError('cross-parent destination is not the empty owned directory')
+            if prepare:
+                source = os.stat(TARGET_NAME, dir_fd=root, follow_symlinks=False)
+                if not stat.S_ISDIR(source.st_mode) or source.st_dev != device or source.st_uid != os.getuid():
+                    raise ValueError('cross-parent source changed before the move')
+                error = None
+                try:
+                    os.rename(TARGET_NAME, TARGET_NAME, src_dir_fd=root, dst_dir_fd=other)
+                except OSError as failure:
+                    error = failure.errno
+                case.add_evidence('cross-parent-move', {'errno': error, 'source_inode': source.st_ino,
+                                                       'destination_parent_inode': info.st_ino,
+                                                       'target_present': TARGET_NAME in os.listdir(other)})
+                case.check('cross-parent-move-refused', error in {errno.EOPNOTSUPP, errno.ENOTSUP})
+                os.fsync(other)
+                os.fsync(root)
+            if os.listdir(other) or not os.path.samestat(info, os.stat(OTHER_PARENT, dir_fd=root, follow_symlinks=False)):
+                raise ValueError('cross-parent destination changed')
+            return info.st_ino
+        finally:
+            os.close(other)
+    finally:
+        os.close(root)
+
+
 class MacUfsRenameLifecycle(MacVeraCryptLifecycle):
     def __init__(self, case, inputs, state, identity):
         super().__init__(case, inputs, state, identity, 'ufs2')
@@ -169,10 +211,16 @@ class MacUfsRenameLifecycle(MacVeraCryptLifecycle):
             self.terminal(label, 'mount', [str(self.source), self.mountpoint], passphrase)
             self.volume = self.observe(label + '-mounted')
             case.check(label + '-ufs2-identified', True)
-            observation = renamed_payload(self.mountpoint, self.volume['mount_device'], prepare=label == 'open')
+            device = self.volume['mount_device']
+            observation = renamed_payload(self.mountpoint, device, prepare=label == 'open')
             case.add_evidence(label + '-same-parent-rename', observation)
+            if case.recipe['parameters']['negative']:
+                parent = cross_parent_move(case, self.mountpoint, device, prepare=label == 'open')
+                preserved = renamed_payload(self.mountpoint, device)
+                case.add_evidence(label + '-after-move', preserved | {'other_parent_inode': parent})
+                observation = observation | {'other_parent_inode': parent, 'preserved': preserved == observation}
             case.check(label + '-renamed-bytes-match', observation['payload_sha256'] == hashlib.sha256(DATA).hexdigest()
-                       and (previous is None or observation == previous))
+                       and observation.get('preserved', True) and (previous is None or observation == previous))
             previous = observation
             self.close(label + '-close', label + '-volume-before-close')
             case.check(label + '-released', self.detached(label + '-after-close'))
@@ -182,6 +230,4 @@ class MacUfsRenameLifecycle(MacVeraCryptLifecycle):
 def macos_ufs_rename_case(case, inputs, identity, state):
     negative = case.recipe['parameters']['negative']
     admit_image_case(case, identity, macos_ufs_rename_recipe(negative))
-    if negative:
-        case.block('setup', {'capability': 'physical-mac-happy-only', 'operation': 'cross-parent-ufs2-refusal'})
     MacUfsRenameLifecycle(case, inputs, state, identity).run()

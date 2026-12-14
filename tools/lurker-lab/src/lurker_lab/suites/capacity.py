@@ -110,18 +110,17 @@ def case_capacity(roots, job, environment, host_id, recipe):
         image = freebsd_geli_image_bytes(recipe["parameters"]["filesystem"])
         copies = 1 if operation == "freebsd-guardian-device" else 2
         allocations["guardian-fixture"] = (FREEBSD_GUARDIAN_FIXTURE_ROOT, copies * image + 256 * MIB)
-    elif (operation in {'macos-veracrypt-storage', 'macos-veracrypt-keyfile', 'macos-native-guardian'}
-          or operation == 'macos-ufs2-rename' and not recipe['parameters']['negative']):
+    elif operation in {'macos-veracrypt-storage', 'macos-veracrypt-keyfile', 'macos-native-guardian', 'macos-ufs2-rename'}:
         work = 2 * recipe['parameters']['image_mib'] * MIB
     elif operation == 'macos-native-reopen' and recipe['parameters']['backend'] == 'veracrypt':
         work = 2 * recipe['parameters']['image_mib'] * MIB
-    elif operation == 'macos-partition-storage':
+    elif operation in {'macos-partition-storage', 'macos-device-policy'}:
         work = PARTITION_IMAGE_BYTES
     elif operation == 'macos-directory-storage':
         work, temporary = 512 * MIB, 256 * MIB
     elif (operation in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal'}
           or operation == 'bsd-veracrypt-profile' and not recipe.get('parameters', {}).get('assigned_partition')
-          or host_id == 'macos' and operation in {'cli-storage', 'helper-storage', 'desktop-storage'}):
+          or host_id == 'macos' and operation in {'cli-storage', 'helper-storage', 'desktop-storage', 'storage-option-refusal'}):
         work = GIB
     elif operation == "desktop-storage":
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)

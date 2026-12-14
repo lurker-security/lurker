@@ -1,19 +1,52 @@
+import errno
 import hashlib
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
-from lurker_lab.suites.macos_ufs_rename import DATA, macos_ufs_rename_recipe, renamed_payload
+from lurker_lab.suites.cases import CaseFailed
+from lurker_lab.suites.macos_ufs_rename import DATA, cross_parent_move, macos_ufs_rename_recipe, renamed_payload
 
 
 class MacUfsRenameControls(unittest.TestCase):
-    def test_positive_case_and_policy_block_have_distinct_scope_keys(self):
+    def test_positive_and_negative_cases_have_distinct_scope_keys(self):
         positive = macos_ufs_rename_recipe()
         negative = macos_ufs_rename_recipe(negative=True)
         self.assertEqual(positive['key'].split('/')[2:6], ['veracrypt', 'ufs2', 'inner', 'file'])
         self.assertEqual(positive['key'].split('/')[-1], 'same-parent')
         self.assertEqual(negative['key'].split('/')[-1], 'negative-policy-blocked')
         self.assertFalse(positive['parameters']['negative'])
+        self.assertFalse(negative['parameters']['happy_only'])
+        self.assertIn('cross-parent-move-refused', [item['id'] for item in negative['assertions']])
+
+    def test_cross_parent_move_requires_the_native_refusal_and_an_empty_target(self):
+        def check(name, passed):
+            if not passed:
+                raise CaseFailed(name)
+
+        for error in (errno.EOPNOTSUPP, errno.EIO, None):
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as directory:
+                mount = Path(directory).resolve()
+                device = mount.stat().st_dev
+                original = renamed_payload(str(mount), device, prepare=True)
+                case = Mock()
+                case.check.side_effect = check
+                if error:
+                    self.enterContext(patch('os.rename', side_effect=OSError(error, 'native refusal')))
+                if error != errno.EOPNOTSUPP:
+                    with self.assertRaises(CaseFailed):
+                        cross_parent_move(case, str(mount), device, prepare=True)
+                else:
+                    parent = cross_parent_move(case, str(mount), device, prepare=True)
+                    self.assertEqual(original, renamed_payload(str(mount), device))
+                    self.assertEqual(parent, cross_parent_move(case, str(mount), device, prepare=False))
+                    (mount / 'other-parent/leak').touch()
+                    with self.assertRaisesRegex(ValueError, 'empty owned'):
+                        cross_parent_move(case, str(mount), device, prepare=False)
+                case.add_evidence.assert_called_once()
+                self.assertEqual(case.add_evidence.call_args.args[1]['errno'], error)
+                self.doCleanups()
 
     def test_same_parent_rename_preserves_inode_and_bytes_on_reopen(self):
         with tempfile.TemporaryDirectory() as directory:

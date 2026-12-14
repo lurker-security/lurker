@@ -56,7 +56,8 @@ from .macos_image_case import macos_image_case
 from .macos_desktop_storage import macos_desktop_storage
 from .macos_storage_smoke import macos_storage_smoke
 from .macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
-from .macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_device_policy, macos_guardian_case
+from .macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_guardian_case
+from .macos_device_refusal import macos_device_policy
 from .macos_directory_case import OPERATION as MACOS_DIRECTORY_BACKING, macos_directory_case
 from .macos_directory_storage import OPERATION as MACOS_DIRECTORY_STORAGE, macos_directory_storage_case
 from .macos_preferences import OPERATION as MACOS_PREFERENCES, macos_preferences_case
@@ -402,7 +403,7 @@ def execute_case(case, context):
     if operation == MACOS_PREFERENCES:
         return macos_preferences_case(case, inputs, identity, state)
     if operation == 'macos-device-policy':
-        return macos_device_policy(case, identity)
+        return macos_device_policy(case, inputs, identity, state, context['lock'])
     if operation == 'desktop-mismatch':
         return desktop_mismatch(case, inputs, identity, state, context['lock'])
     if operation == 'macos-desktop-mismatch-policy':

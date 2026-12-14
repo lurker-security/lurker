@@ -185,10 +185,11 @@ class CaseCapacityTests(unittest.TestCase):
                         self.assertEqual(report['paths']['work']['additional_bytes'], GIB)
 
     def test_mac_partition_refuses_insufficient_space_for_the_full_image(self):
-        result = self.measure('macos-partition-storage', phase='exercise', free=GIB, host='macos')
-        self.assertFalse(result['ready'])
-        self.assertEqual(result['paths']['work']['additional_bytes'], 768 * MIB)
-        self.assertEqual(result['filesystems']['1']['required_bytes'], 896 * MIB + RESERVE)
+        for operation in ('macos-partition-storage', 'macos-device-policy'):
+            result = self.measure(operation, phase='exercise', free=GIB, host='macos')
+            self.assertFalse(result['ready'])
+            self.assertEqual(result['paths']['work']['additional_bytes'], 768 * MIB)
+            self.assertEqual(result['filesystems']['1']['required_bytes'], 896 * MIB + RESERVE)
 
     def test_x11_accounts_for_native_keyboard_temporary_files_without_blocking_other_cases(self):
         def native(path):

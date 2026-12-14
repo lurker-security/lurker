@@ -48,34 +48,18 @@ def macos_partition_storage_recipe(backend):
                            'inputs': storage_sources()}, 'assertions': checks})
 
 
-class MacPartitionStorage(MacImageLifecycle):
-    listing = MacVeraCryptKeyfile.listing
+class MacVirtualPartition(MacImageLifecycle):
+    """Create and identify the private GPT fixture for V01 and M06."""
 
-    def __init__(self, case, inputs, state, identity, owner, archive):
-        super().__init__(case, inputs, state, case.recipe['parameters']['backend'])
-        self.filesystem = case.recipe['parameters']['filesystem']
-        self.identity, self.owner, self.package, self.archive = identity, owner, state, archive
-        self.sudo = identity.sudo
-        self.mountpoint = str(self.source.parent / 'plain/mount')
-        self.partition = self.apfs_uuid = self.idle_inventory = self.baseline = self.idle_mounts = None
-        self.closing = False
-        try:
-            self.admin = administrator_python()
-        except (OSError, ValueError):
-            case.block('setup', {'capability': 'native-mac-administrator-python'})
-        if self.backend == 'veracrypt':
-            self.engine = Path(self.binary).parents[2] / ENGINE
-            self.engine_sha256 = state['installed']['files'][ENGINE]['sha256']
-
-    def observe_partition(self, label, content, *, current=None, cleanup=False):
+    def observe_partition(self, label, content, *, current=None, cleanup=False, mounted_at=None):
         if not self.source_unchanged():
             raise ValueError('Mac data partition lost its original private image')
         if current is None:
             current = self.inventory(label + '-inventory', cleanup=cleanup)
-        topology = macos_partition_image(current, self.before, self.source)
+        topology = macos_partition_image(current, self.before, self.source, mounted_at=mounted_at)
         whole = self.native(label + '-whole', [DISKUTIL, 'info', '-plist', '/dev/' + topology['whole']], cleanup=cleanup)
         part = self.native(label + '-part', [DISKUTIL, 'info', '-plist', '/dev/' + topology['partition']], cleanup=cleanup)
-        partition = macos_partition_details(topology, whole, part, content=content)
+        partition = macos_partition_details(topology, whole, part, content=content, mounted_at=mounted_at)
         node = macos_partition_node(partition['source'])
         if not self.source_unchanged():
             raise ValueError('Mac data partition image changed during the native observation')
@@ -84,10 +68,11 @@ class MacPartitionStorage(MacImageLifecycle):
     def mounts(self, label, *, cleanup=False):
         return sorted(self.native(label, ['/sbin/mount'], cleanup=cleanup).splitlines())
 
-    def prepare_partition(self):
+    def prepare_partition(self, *, seed=None):
+        options = ['-srcfolder', str(seed), '-format', 'UDRW'] if seed is not None else []
         self.native('create-fixture-image', [HDIUTIL, 'create', '-size', str(PARTITION_IMAGE_BYTES // 1024**2) + 'm',
                                              '-layout', 'GPTSPUD', '-fs', 'HFS+', '-volname', 'LurkerQA',
-                                             '-nospotlight', str(self.source)])
+                                             '-nospotlight', *options, str(self.source)])
         descriptor = os.open(self.source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
         try:
             info = os.fstat(descriptor)
@@ -110,6 +95,26 @@ class MacPartitionStorage(MacImageLifecycle):
             raise ValueError('Mac device test requires an isolated virtual GPT disk')
         self.case.add_evidence('virtual-partition', self.partition)
         self.case.check('virtual-data-partition-admitted', True)
+
+
+class MacPartitionStorage(MacVirtualPartition):
+    listing = MacVeraCryptKeyfile.listing
+
+    def __init__(self, case, inputs, state, identity, owner, archive):
+        super().__init__(case, inputs, state, case.recipe['parameters']['backend'])
+        self.filesystem = case.recipe['parameters']['filesystem']
+        self.identity, self.owner, self.package, self.archive = identity, owner, state, archive
+        self.sudo = identity.sudo
+        self.mountpoint = str(self.source.parent / 'plain/mount')
+        self.partition = self.apfs_uuid = self.idle_inventory = self.baseline = self.idle_mounts = None
+        self.closing = False
+        try:
+            self.admin = administrator_python()
+        except (OSError, ValueError):
+            case.block('setup', {'capability': 'native-mac-administrator-python'})
+        if self.backend == 'veracrypt':
+            self.engine = Path(self.binary).parents[2] / ENGINE
+            self.engine_sha256 = state['installed']['files'][ENGINE]['sha256']
 
     def observe_apfs(self, label, current, *, locked, cleanup):
         topo = image_topology(current, self.before, str(self.source))
