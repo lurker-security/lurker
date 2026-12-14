@@ -47,7 +47,9 @@ def dispatch(root, plan, host, identity):
     work = Path(host.resolved_roots(identity.home)["work_root"])
     job = work / "builds" / plan["operation"]
     transport = SSH(host)
-    deadline = time.monotonic() + (timestamp(plan["deadline"]) - utc_now()).total_seconds()
+    cutoff = plan.get("collect_until", plan["deadline"])
+    deadline = time.monotonic() + (timestamp(cutoff) - utc_now()).total_seconds()
+    transport.deadline = deadline
 
     def timeout():
         remaining = deadline - time.monotonic()
@@ -60,6 +62,8 @@ def dispatch(root, plan, host, identity):
         atomic_json(progress, state)
 
     def attempt():
+        if "collect_until" in plan and not state["intent"]:
+            raise ValueError("collection cannot launch a Build")
         save(attempts=state["attempts"] + 1)
         if identify(transport) != identity:
             raise BuildStopped("BLOCKED", "native machine changed before dispatch or recovery")

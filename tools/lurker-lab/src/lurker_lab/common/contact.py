@@ -35,7 +35,7 @@ def contacts(pool, hosts, deadline, transport):
     pending = {name for name, reply in replies.items()
                if isinstance(reply, RemoteError) and not isinstance(reply, RemoteCommandError)}
 
-    def resolve(name, *, wait=True):
+    def resolve(name, *, wait=True, until=None):
         if name not in pending:
             return identities.get(name), problems.get(name)
         if not wait:
@@ -50,7 +50,8 @@ def contacts(pool, hosts, deadline, transport):
                 raise response
             return True, response
 
-        recovered = poll(retry, end, now=time.monotonic, sleep=time.sleep)
+        cutoff = end if until is None else time.monotonic() + (timestamp(until) - utc_now()).total_seconds()
+        recovered = poll(retry, cutoff, now=time.monotonic, sleep=time.sleep)
         with lock:
             replies[name] = recovered
             valid, errors = inspect_hosts(hosts.values(), Recorded)

@@ -70,7 +70,7 @@ def main(argv=None):
         with collection_lock(root):
             plan = read_plan(root)
             code = 2
-            records = coordinate(root, plan, site)
+            records = coordinate(root, plan, site, collecting=args.command == "collect")
             code = publish(root, plan, records)
             print(root / "results.json", root / "report.html", *([plan["output"]] if plan["output"] else []), sep="\n")
             return code

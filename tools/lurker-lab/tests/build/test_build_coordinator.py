@@ -1,4 +1,5 @@
 from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -12,6 +13,26 @@ from lurker_lab.common.ssh import NATIVE_IDENTITIES, RemoteError
 
 
 class CoordinatorTests(unittest.TestCase):
+    def test_queued_target_has_its_own_deadline_and_collection_cannot_reset_it(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        plan = dict(output="packages")
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        clock = self.enterContext(patch.object(coordinator, "utc_now", return_value=start))
+        first = coordinator.assignment(root / "one", plan, False)
+        clock.return_value += timedelta(minutes=30)
+        second = coordinator.assignment(root / "two", plan, False)
+        self.assertEqual(first["deadline"], "2026-01-01T00:45:00.000Z")
+        self.assertEqual(second["deadline"], "2026-01-01T01:15:00.000Z")
+        self.assertEqual(coordinator.assignment(root / "one", plan, False), first)
+        with self.assertRaisesRegex(ValueError, "no dispatched"):
+            coordinator.assignment(root / "two", plan, True)
+        atomic_json(root / "one/progress.json", {"intent": True})
+        atomic_json(root / "one/request.json", first)
+        clock.return_value += timedelta(hours=2)
+        recovery = coordinator.assignment(root / "one", plan, True)
+        self.assertEqual(recovery["deadline"], first["deadline"])
+        self.assertEqual(recovery["collect_until"], "2026-01-01T02:35:00.000Z")
+
     def test_eleven_hosts_duplicate_retry_and_recovery(self):
         site = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml")
         plan = dict(operation="operation", deadline="2099-01-01T00:00:00Z",

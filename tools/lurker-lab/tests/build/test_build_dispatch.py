@@ -1,12 +1,13 @@
 from dataclasses import asdict
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from lurker_lab.build import dispatch
 from lurker_lab.common.inventory import Host
-from lurker_lab.common.ssh import Identity, RemoteError
+from lurker_lab.common.ssh import Identity, RemoteError, RemoteTimeout, SSH
 
 
 class DispatchTests(unittest.TestCase):
@@ -36,6 +37,23 @@ class DispatchTests(unittest.TestCase):
 
     def invoke(self):
         return dispatch.dispatch(self.root, self.plan, self.host, self.identity)
+
+    def test_ssh_upload_uses_only_remaining_seconds(self):
+        ssh = SSH(self.host)
+        ssh.deadline = 100
+        with patch("lurker_lab.common.ssh.time.monotonic", return_value=98), \
+                patch("lurker_lab.common.ssh.subprocess.run", side_effect=subprocess.TimeoutExpired("ssh", 2)) as run:
+            with self.assertRaises(RemoteTimeout):
+                ssh.run(["cat"], data=b"upload", timeout=300)
+            self.assertEqual(run.call_args.kwargs["timeout"], 2)
+
+    def test_late_collection_can_only_observe_the_existing_job(self):
+        self.remote.side_effect = [KeyboardInterrupt(), self.terminal]
+        with self.assertRaises(KeyboardInterrupt):
+            self.invoke()
+        self.plan["collect_until"] = "2099-01-01T00:05:00Z"
+        self.assertEqual(self.invoke(), self.result)
+        self.assertEqual([call.args[4] for call in self.remote.call_args_list], ["launch", "observe-claim"])
 
     def test_lost_launch_and_copy(self):
         self.remote.side_effect = [RemoteError("lost"), self.terminal, self.terminal]

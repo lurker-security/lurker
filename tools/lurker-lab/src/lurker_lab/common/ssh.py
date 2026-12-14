@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shlex
 import subprocess
+import time
 
 from .inventory import Host
 
@@ -41,8 +42,13 @@ def ssh_options():
 class SSH:
     def __init__(self, host: Host):
         self.host = host
+        self.deadline = None
 
     def run(self, argv, *, data=None, timeout=60, check=True):
+        if self.deadline is not None:
+            timeout = min(timeout, self.deadline - time.monotonic())
+            if timeout <= 0:
+                raise RemoteTimeout(f"{self.host.id}: SSH deadline expired")
         command = [
             *ssh_options(),
             self.host.ssh, shlex.join(list(map(str, argv))),

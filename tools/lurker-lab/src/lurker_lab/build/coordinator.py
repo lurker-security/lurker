@@ -1,16 +1,40 @@
 """Run independent native Build assignments under one frozen plan."""
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.contact import contacts
 from lurker_lab.common.inventory import HOST_IDS, Host
-from lurker_lab.common.records import read_json
+from lurker_lab.common.records import atomic_json, read_json
+from lurker_lab.common.source import private_directory
 from lurker_lab.common.ssh import SSH
 from .dispatch import dispatch
 from .stage import redact
 
 
-def coordinate(root, plan, site):
+def assignment(folder, plan, collecting):
+    if not plan.get("output"):
+        return plan
+    clock = private_directory(folder) / "deadline.json"
+    if collecting:
+        progress = folder / "progress.json"
+        if not progress.exists() or not read_json(progress)["intent"]:
+            raise ValueError("no dispatched Build to collect")
+        # Keep the original request intact, including for older operations.
+        deadline = read_json(folder / "request.json")["deadline"]
+        if clock.exists() and read_json(clock) != deadline:
+            raise ValueError("Build deadline changed")
+        return plan | {"deadline": deadline, "collect_until": utc_text(utc_now() + timedelta(minutes=5))}
+    if clock.exists():
+        return plan | {"deadline": read_json(clock)}
+    limit = timedelta(minutes=45)
+    deadline = utc_text(utc_now() + limit)
+    atomic_json(clock, deadline)
+    return plan | {"deadline": deadline}
+
+
+def coordinate(root, plan, site, *, collecting=False):
     hosts = {name: Host(**(plan["hosts"][name] | {"ssh": site.hosts[name].ssh})) for name in HOST_IDS}
     results = {}
     for name in hosts:
@@ -27,11 +51,12 @@ def coordinate(root, plan, site):
     def run(name):
         host = hosts[name]
         try:
-            identity, problem = resolve(name)
+            current = assignment(root / "hosts" / name, plan, collecting)
+            identity, problem = resolve(name, until=current.get("collect_until", current["deadline"]))
             if problem:
                 return dict(host=name, operation=plan["operation"], status="BLOCKED", stages=[], package=None,
                             problem=redact(problem).replace(host.ssh, "[host]"))
-            return dispatch(root, plan, host, identity)
+            return dispatch(root, current, host, identity)
         except Exception as error:
             return dict(host=name, operation=plan["operation"], status="ERROR", stages=[], package=None,
                         problem=redact(str(error)).replace(host.ssh, "[host]"))
