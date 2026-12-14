@@ -44,19 +44,15 @@ class MacDesktopStorageTest(unittest.TestCase):
                                 side_effect=lambda case, archive: case.check('pinned-inputs-match', True)))
         self.server = self.enterContext(patch.object(mac, 'MacWindowServer')).return_value
         self.server.readiness.return_value = None
-        self.compile = self.enterContext(patch.object(mac, 'build_capture_probe', return_value={}))
-        self.enterContext(patch.object(mac, 'approved_capture_probe'))
-        self.enterContext(patch.object(mac, 'capture_approved', return_value=True))
+        self.rows = self.enterContext(patch.object(mac.MacDesktopStorage, 'row_matches', return_value=True))
         self.observer = self.enterContext(patch.object(mac, 'MacHelperObserver')).return_value.__enter__.return_value
         self.observer.terminal.wait.return_value = self.observer.terminal.is_set.return_value = False
         self.observer.process.poll.return_value = None
         self.observer.mark.side_effect = iter(range(1, 50))
-        self.observer.finish.side_effect = lambda pid, phases: {
+        self.observer.finish.side_effect = lambda pid, phases, refresh: {
             'phases': [{'name': name, 'executions': 1} for name, _, _ in phases], 'helper_processes_exited': len(phases)}
         self.enterContext(patch.object(mac, 'MacWindowInput'))
         self.ui = self.enterContext(patch.object(mac, 'MacStorageControls')).return_value
-        self.ui.locate_create.return_value = [310, 385, 650, 720]
-        self.ui.wait.side_effect = lambda observe, *states: states[0]
         self.desktop = self.enterContext(patch.object(mac, 'run_desktop', side_effect=self.desktop_run))
         self.enterContext(patch.object(mac.MacStorageLifecycle, 'inventory', return_value={'valid': True}))
         self.enterContext(patch.object(mac.MacStorageLifecycle, 'source_unchanged', return_value=True))
@@ -77,7 +73,7 @@ class MacDesktopStorageTest(unittest.TestCase):
         status = 'passed' if workflow(Mock(pid=51), window) else 'failed'
         return {'cleanup': 'clean', 'retained': [], 'status': status, 'observations': {
             'window': window, 'process': {'pid': 51, 'signature': 'original', 'signature_tz': 'UTC'},
-            'normal_close_sent': True, 'desktop_exit': 0}}
+            'focused_window': True, 'normal_close_sent': True, 'desktop_exit': 0}}
 
     def admit_cli(self, owner):
         self.case.check('installed-artifact-match', True)
@@ -119,11 +115,14 @@ class MacDesktopStorageTest(unittest.TestCase):
         self.cli.command.assert_not_called()
         self.assertEqual(self.payloads, ['write', 'namespace', 'append', 'verify'])
         self.assertEqual(tuple(p[0] for p in self.observer.finish.call_args.args[1]), mac.STORAGE_COMMANDS)
-        fields = [c.args[2] for c in self.ui.field.call_args_list]
-        self.assertEqual(fields[1:3], ['image.dmg', '0.5'])
-        self.assertEqual([fields[i] for i in (4, 6, 9, 12)], [fields[3]] * 4)
+        source, secret, confirmation = self.ui.create.call_args.args
+        self.assertEqual(source.name, 'image.dmg')
+        self.assertEqual(secret, confirmation)
+        self.assertEqual([c.args[:2] for c in self.ui.unlock.call_args_list], [(source, secret)] * 3)
+        self.assertEqual(self.observer.wait_refresh.call_count, 8)
+        self.assertTrue(self.observer.finish.call_args.kwargs['refresh'])
         for path in self.case.result_root.rglob('*.json'):
-            self.assertNotIn(fields[3].encode(), path.read_bytes())
+            self.assertNotIn(secret.encode(), path.read_bytes())
 
     def test_handoff_only_appends_with_the_desktop(self):
         result = self.exercise('R06')
@@ -131,7 +130,7 @@ class MacDesktopStorageTest(unittest.TestCase):
         self.assertEqual([c.args[0] for c in self.cli.command.call_args_list],
                          ['create', 'open-write', 'close-write', 'open-verify', 'close-verify'])
         self.assertEqual(tuple(p[0] for p in self.observer.finish.call_args.args[1]), ('open-append', 'close-append'))
-        self.assertEqual(self.ui.field.call_args_list[1].args[2].encode(), self.cli.command.call_args_list[0].args[3])
+        self.assertEqual(self.ui.unlock.call_args.args[1].encode(), self.cli.command.call_args_list[0].args[3])
         self.assertEqual(self.payloads, ['write', 'namespace', 'append', 'verify'])
 
     def test_missing_approval_blocks_before_fixture_or_cli(self):
@@ -139,12 +138,11 @@ class MacDesktopStorageTest(unittest.TestCase):
         result = self.exercise('R06')
         self.assertEqual((result['status'], result['reason']), ('BLOCKED', 'display'))
         self.assertFalse((self.case.work / 'payload').exists())
-        self.compile.assert_not_called()
         self.cli.command.assert_not_called()
         self.desktop.assert_not_called()
 
-    def test_no_screen_recording_prevents_fixture_preparation(self):
-        self.server.screen_capture_approved.return_value = False
+    def test_no_input_monitoring_prevents_fixture_preparation(self):
+        self.server.listen_approved.return_value = False
         result = self.exercise()
         self.assertEqual((result['status'], result['reason']), ('BLOCKED', 'display'))
         self.desktop.assert_not_called()
@@ -158,10 +156,10 @@ class MacDesktopStorageTest(unittest.TestCase):
         self.assertFalse((self.case.work / 'payload').exists())
 
     def test_partial_input_is_not_replayed_or_replaced_with_cli(self):
-        self.ui.click.side_effect = ValueError('dispatch interrupted')
+        self.ui.submit.side_effect = ValueError('dispatch interrupted')
         result = self.exercise()
         self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
-        self.ui.click.assert_called_once()
+        self.ui.submit.assert_called_once()
         self.cli.command.assert_not_called()
 
     def test_payload_failure_keeps_first_failure_and_closes_original_row_once(self):
@@ -178,3 +176,26 @@ class MacDesktopStorageTest(unittest.TestCase):
         self.assertEqual(result['steps'][-1]['id'], 'helper-executions-proven')
         self.assertTrue((self.case.work / 'payload').is_dir())
         self.assertEqual(self.cli.command.call_count, 3)
+
+    def test_foreign_volume_prevents_all_input(self):
+        self.rows.return_value = False
+        self.observer.finish.side_effect = ValueError('no phases')
+        result = self.exercise()
+        self.assertEqual(result['status'], 'FAIL')
+        self.ui.create.assert_not_called()
+        self.ui.close_row.assert_not_called()
+
+    def test_unverified_refresh_stops_before_next_action(self):
+        self.observer.wait_refresh.side_effect = [None, ValueError('lost query')]
+        result = self.exercise()
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
+        self.ui.manage.assert_not_called()
+
+    def test_manage_requires_the_sole_original_writable_image(self):
+        image = {'image-encrypted': True, 'writeable': True, 'image-path': '/mine'}
+        self.assertTrue(mac.only_owned_volume([image], [], [], '/mine'))
+        for images, containers, other in [
+                ([image, image], [], []), ([image | {'writeable': False}], [], []),
+                ([image | {'image-path': '/other'}], [], []), ([image], [], [{}]),
+                ([image], [{'Volumes': [{'FileVault': True, 'Locked': False}]}], [])]:
+            self.assertFalse(mac.only_owned_volume(images, containers, other, '/mine'))

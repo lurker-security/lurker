@@ -41,7 +41,6 @@ class MacWindowServer:
         self.trusted = bind(ax, 'AXIsProcessTrusted', ct.c_bool)
         self.listen_approved = bind(cg, 'CGPreflightListenEventAccess', ct.c_bool)
         self.post_approved = bind(cg, 'CGPreflightPostEventAccess', ct.c_bool)
-        self.screen_capture_approved = bind(cg, 'CGPreflightScreenCaptureAccess', ct.c_bool)
         self.ax_pid = bind(ax, 'AXUIElementGetPid', integer, ref, ct.POINTER(integer))
         self.application = bind(ax, 'AXUIElementCreateApplication', ref, integer)
         self.attribute = bind(ax, 'AXUIElementCopyAttributeValue', integer, ref, ref, ct.POINTER(ref))

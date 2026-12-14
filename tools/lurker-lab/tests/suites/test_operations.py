@@ -285,7 +285,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'],
                                                context['archive'], context['lock'])
             self.assertEqual(required_tools(case.recipe), {'python'})
-            self.assertEqual(required_capabilities(case.recipe), {'macos.xcode-tools'})
+            self.assertEqual(required_capabilities(case.recipe), set())
 
     def test_helper_storage_requires_the_same_native_crypto_capability_as_cli_storage(self):
         from lurker_lab.suites.worker import required_capabilities

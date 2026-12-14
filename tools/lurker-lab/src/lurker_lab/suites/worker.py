@@ -84,8 +84,6 @@ from lurker_lab.common.native_inputs import NativeInputs
 
 
 def required_capabilities(recipe):
-    if recipe['operation'] == 'desktop-storage' and recipe['host'] == 'macos':
-        return {'macos.xcode-tools'}
     if (recipe['operation'] in {'dragonfly-preferences', 'openbsd-preferences'}
             and recipe['id'] == 'V09' and recipe['parameters']['backend'] == 'cryfs'):
         return {'file.cms-shared'} | ({'setting.openbsd.memory-maps'} if recipe['host'] == 'openbsd'
