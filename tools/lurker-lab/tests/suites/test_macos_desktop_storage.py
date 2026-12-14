@@ -51,7 +51,7 @@ class MacDesktopStorageTest(unittest.TestCase):
         self.observer.mark.side_effect = iter(range(1, 50))
         self.observer.finish.side_effect = lambda pid, phases, refresh: {
             'phases': [{'name': name, 'executions': 1} for name, _, _ in phases], 'helper_processes_exited': len(phases)}
-        self.enterContext(patch.object(mac, 'MacWindowInput'))
+        self.input = self.enterContext(patch.object(mac, 'MacWindowInput')).return_value
         self.ui = self.enterContext(patch.object(mac, 'MacStorageControls')).return_value
         self.desktop = self.enterContext(patch.object(mac, 'run_desktop', side_effect=self.desktop_run))
         self.enterContext(patch.object(mac.MacStorageLifecycle, 'inventory', return_value={'valid': True}))
@@ -70,6 +70,8 @@ class MacDesktopStorageTest(unittest.TestCase):
     def desktop_run(self, request, root, server, *, workflow, environment):
         window = {'pid': 51, 'window': 4, 'width': 1340, 'height': 888}
         self.assertTrue('HOME' in environment)
+        clicks = 5 if self.case.recipe['id'] == 'R06' else 12
+        self.input.delivery.counts = {'keyboard': 205, 'mouse_down': clicks, 'mouse_up': clicks}
         status = 'passed' if workflow(Mock(pid=51), window) else 'failed'
         return {'cleanup': 'clean', 'retained': [], 'status': status, 'observations': {
             'window': window, 'process': {'pid': 51, 'signature': 'original', 'signature_tz': 'UTC'},

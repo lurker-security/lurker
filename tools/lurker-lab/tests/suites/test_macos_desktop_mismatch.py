@@ -46,13 +46,15 @@ class MacDesktopMismatchTest(unittest.TestCase):
         self.observer.process.poll.return_value = None
         self.observer.control.side_effect = [45, 46]
         self.observer.finish.return_value = {'control_executions': 2, 'control_exits': 2, 'desktop_helper_executions': 0}
-        self.enterContext(patch.object(mac, 'MacWindowInput'))
+        self.input = self.enterContext(patch.object(mac, 'MacWindowInput')).return_value
         self.ui = self.enterContext(patch.object(mac, 'MacStorageControls')).return_value
         self.desktop = self.enterContext(patch.object(mac, 'run_desktop', side_effect=self.desktop_run))
 
     def desktop_run(self, request, root, server, *, workflow, environment):
         window = {'pid': 51, 'window': 4, 'width': 1340, 'height': 888}
         self.assertTrue('HOME' in environment)
+        pairs = len(str(self.case.work / 'target' / 'refused.dmg')) + 3 + 4 * 32
+        self.input.delivery.counts = {'keyboard': pairs * 2 + 44, 'mouse_down': 1, 'mouse_up': 1}
         status = 'passed' if workflow(Mock(pid=51), window) else 'failed'
         return {'cleanup': 'clean', 'retained': [], 'status': status, 'observations': {
             'window': window, 'process': {'pid': 51, 'signature': 'original', 'signature_tz': 'UTC'},
@@ -122,3 +124,9 @@ class MacDesktopMismatchTest(unittest.TestCase):
         result = self.exercise()
         self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
         self.assertEqual(result['steps'][-1]['id'], 'storage-unchanged')
+
+    def test_missing_click_cannot_pass_on_helper_silence(self):
+        self.ui.submit.side_effect = lambda action: self.input.delivery.counts.update(mouse_down=0, mouse_up=0)
+        result = self.exercise()
+        self.assertEqual(result['status'], 'FAIL')
+        self.assertEqual(result['steps'][-1]['id'], 'mismatch-submit-delivered')

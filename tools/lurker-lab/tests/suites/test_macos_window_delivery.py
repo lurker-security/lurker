@@ -25,6 +25,7 @@ class MacInputDeliveryTests(unittest.TestCase):
             d.observe(None, 10, 8, None)
             d.observe(None, 11, 9, None)
         self.assertEqual(d.get_tag.call_args.args, (9, USER_DATA))
+        self.assertEqual(d.counts, {'keyboard': 2, 'mouse_down': 0, 'mouse_up': 0})
         d.remove.assert_called_once()
         d.invalidate.assert_called_once()
 

@@ -34,7 +34,8 @@ def mismatch_input(ui, directory, original):
     first, second = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
     if first == second:
         raise ValueError('Mac desktop mismatch needs two different values')
-    ui.create(directory / 'refused.dmg', first, second)
+    source = directory / 'refused.dmg'
+    ui.create(source, first, second)
     ui.replace(first, advance=False)
     ui.replace(second, advance=False)
     if empty_target(directory) != original:
@@ -43,6 +44,10 @@ def mismatch_input(ui, directory, original):
     # keyboard validation path too, even when the button is disabled.
     ui.submit('mismatch')
     ui.verify()
+    # One down/up pair per character, six Tabs, seven Command-A chords
+    # and one Command-Return chord. The tap records no text or key codes.
+    characters = len(str(directory) + '/') + len(source.name) + len('0.5') + 2 * (len(first) + len(second))
+    return {'keyboard': 2 * characters + 6 * 2 + 8 * 4, 'mouse_down': 1, 'mouse_up': 1}
 
 
 def macos_desktop_mismatch(case, inputs, identity, state, owner):
@@ -82,10 +87,12 @@ def macos_desktop_mismatch(case, inputs, identity, state, owner):
             input_owner = MacWindowInput(server, child, desktop['binary'], window)
             ui = MacStorageControls(input_owner, desktop['sha256'])
             with input_owner.delivery.watch(input_owner):
-                mismatch_input(ui, directory, original)
+                expected_counts = mismatch_input(ui, directory, original)
                 entered = True
-            delivered = True
-            return True
+            counts = input_owner.delivery.counts
+            case.add_evidence('mac-input-delivery', counts)
+            delivered = counts == expected_counts
+            return delivered
         except Exception as error:
             case.add_evidence('mac-input-error', {'error_type': type(error).__name__})
             return False

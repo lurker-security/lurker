@@ -38,11 +38,14 @@ class MacInputDelivery:
                 or self.get_tag(event, USER_DATA) != self.awaiting.pop(0)):
             # A disabled tap or intervening input invalidates the whole sequence.
             self.invalid = True
+        else:
+            self.counts[{1: 'mouse_down', 2: 'mouse_up'}.get(kind, 'keyboard')] += 1
         return event
 
     @contextmanager
     def watch(self, owner):
         pid = owner.target()['pid']
+        self.counts = {'keyboard': 0, 'mouse_down': 0, 'mouse_up': 0}
         callback = CALLBACK(self.observe)
         with ExitStack() as stack:
             owned = owner.server.owned

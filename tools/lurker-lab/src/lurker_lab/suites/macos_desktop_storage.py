@@ -154,7 +154,12 @@ class MacDesktopStorage(MacStorageLifecycle):
                 self.ui = MacStorageControls(owner, self.desktop['sha256'])
                 with owner.delivery.watch(owner):
                     self.workflow(secret.decode('ascii'))
-                return True
+                counts = owner.delivery.counts
+                case.add_evidence('mac-input-delivery', counts)
+                # One manual-entry activation and one row expansion, plus a
+                # source click, unlock and lock per cycle. S06 also creates.
+                clicks = 5 if self.handoff else 12
+                return counts['keyboard'] > 0 and counts['mouse_down'] == counts['mouse_up'] == clicks
             except Exception as failure:
                 error = failure
                 return False
