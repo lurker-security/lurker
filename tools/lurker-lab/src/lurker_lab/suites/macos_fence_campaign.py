@@ -1,5 +1,6 @@
 """C07 checks the Cryptomator underlay after unexpected FSKit detach."""
 
+import ctypes
 import os
 from pathlib import Path
 import signal
@@ -12,7 +13,7 @@ from .directory_preferences import case_sessions
 from .macos_directory_storage import OPERATION
 from .macos_fence_payload import fence_payload
 from .macos_preferences import macos_preferences_recipe
-from .macos_worker_loss import MacWorkerLoss, wait_until
+from .macos_worker_loss import MacWorkerLoss, WorkerUnavailable, wait_until
 from .storage_case_inputs import require_sqlite_runtime
 
 
@@ -50,7 +51,33 @@ class MacFenceCampaign(MacWorkerLoss):
     def prepare_payload(self, archive):
         require_sqlite_runtime(self.case, self.inputs, self.environment)
 
+    def prepare_image_prerequisites(self):
+        super().prepare_image_prerequisites()
+        try:
+            self.rename = self.processes.system.renameatx_np
+            self.rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+        except AttributeError as error:
+            raise WorkerUnavailable('C07 requires exclusive directory renames') from error
+
+    def move_protected(self, source, target):
+        held = open_mount_directory(str(self.mount_parent))
+        try:
+            if (mount_root_metadata(os.fstat(held)) != self.parent or source.parent != target.parent
+                    or source.parent != self.mount_parent or self.probe.mount_present(self.mountpoint)
+                    or not denied(source, self.underlay)):
+                raise ValueError('C07 lost the original protected directory')
+            # RENAME_EXCL from <sys/stdio.h> also rejects an empty destination.
+            if self.rename(held, os.fsencode(source.name), held, os.fsencode(target.name), 4):
+                raise OSError(ctypes.get_errno(), 'exclusive C07 directory move failed')
+            if not denied(target, self.underlay):
+                raise ValueError('C07 directory identity or permissions changed during the move')
+        finally:
+            os.close(held)
+
     def original_directory(self, point):
+        self.parent = mount_root_metadata(self.mount_parent.lstat())
+        if self.parent['mode'] != 0o40700 or self.parent['uid'] != self.identity.uid:
+            raise ValueError('C07 requires a private mountpoint parent')
         held = open_mount_directory(str(point))
         try:
             before = mount_root_metadata(os.fstat(held))
@@ -73,9 +100,7 @@ class MacFenceCampaign(MacWorkerLoss):
         moved = point.with_name('original-underlay')
         self.detached_guardian(binding, 'before-replacement')
         case.check('plaintext-denied', denied(point, self.underlay))
-        if os.path.lexists(moved):
-            raise ValueError('C07 original directory destination is occupied')
-        point.rename(moved)
+        self.move_protected(point, moved)
         point.mkdir(mode=0o700)
         replacement = mount_root_metadata(point.lstat())
         self.detached_guardian(binding, 'with-replacement')
@@ -96,10 +121,10 @@ class MacFenceCampaign(MacWorkerLoss):
                                           'replacement_before': replacement, 'replacement_after': current})
         case.check('both-directories-unchanged', current == replacement and not os.listdir(point)
                    and denied(moved, self.underlay))
+        if mount_root_metadata(self.mount_parent.lstat()) != self.parent or mount_root_metadata(point.lstat()) != replacement:
+            raise ValueError('C07 replacement changed before removal')
         point.rmdir()
-        if os.path.lexists(point) or mount_root_metadata(moved.lstat()) != original:
-            raise ValueError('C07 lost the protected directory before recovery')
-        moved.rename(point)
+        self.move_protected(moved, point)
         self.detached_guardian(binding, 'before-recovery')
 
     def workload(self, passphrase):

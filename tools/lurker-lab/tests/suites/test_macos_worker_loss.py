@@ -185,6 +185,7 @@ class FenceCampaignControls(MacWorkerFixture):
                           side_effect=lambda current, *_: current.check('sqlite-runtime-ready', True)):
             self.prepare('cryptomator', recipe=fence.fence_recipe(), lifecycle=fence.MacFenceCampaign)
         self.point = Path(self.life.mountpoint)
+        self.life.rename = self.rename
         self.life.processes.token.return_value = b'monitor'
         self.life.processes.interrupt.side_effect = self.detach
         self.enterContext(patch.object(fence, 'fence_payload', self.records))
@@ -199,11 +200,21 @@ class FenceCampaignControls(MacWorkerFixture):
         self.events.append(('records', phase))
         yield self.writer
 
+    def rename(self, source_fd, source, target_fd, target, flags):
+        self.assertEqual(source_fd, target_fd)
+        self.assertEqual(flags, 4)
+        if os.fsdecode(target) in os.listdir(target_fd):
+            raise FileExistsError('occupied')
+        os.rename(source, target, src_dir_fd=source_fd, dst_dir_fd=target_fd)
+        return 0
+
     def detach(self, token):
         self.events.append(('interrupt', token))
         self.active = False
         self.point.chmod(0 if self.damage != 'plaintext' else 0o700)
         self.record('backend-result.json', self.result)
+        if self.damage == 'occupied':
+            self.point.with_name('original-underlay').mkdir()
         if self.damage == 'guardian':
             self.life.processes.token.return_value = b'replaced'
 
@@ -254,6 +265,15 @@ class FenceCampaignControls(MacWorkerFixture):
                     self.tokens.side_effect = ValueError('no proof')
                 self.assertEqual(self.exercise()['status'], 'BLOCKED')
                 self.life.processes.interrupt.assert_not_called()
+
+    def test_an_occupied_destination_does_not_replace_an_empty_directory(self):
+        self.prepare_campaign()
+        self.damage = 'occupied'
+        result = self.exercise()
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
+        self.assertEqual(self.point.lstat().st_ino, self.life.underlay['inode'])
+        self.assertTrue(self.point.with_name('original-underlay').is_dir())
+        self.assertNotIn(('replacement-close-cli', None), self.events)
 
     def test_unexpected_fault_or_changed_fence_never_authorizes_reopen(self):
         for damage in ('plaintext', 'replacement', 'original', 'restored', 'guardian', 'signal', 'diagnostic'):
