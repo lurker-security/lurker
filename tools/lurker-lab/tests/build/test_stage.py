@@ -76,6 +76,15 @@ time.sleep(60)
         log, = stage.record["logs"]
         self.assertEqual((stage.result_root / log["path"]).read_text(), "bad mode, token=[redacted]")
 
+    def test_mac_distribution_error_reaches_the_coordinator(self):
+        recipe = {"assertions": [{"id": "staged-manifest-valid", "expected": True, "comparison": "exact"}]}
+        stage = Stage(self.root / "mac", "B04", recipe, self.stage.deadline)
+        stage.add_evidence("macos-distribution-result", {"valid": False, "error": "app input changed permissions"})
+        with self.assertRaisesRegex(BuildStopped, "app input changed permissions"):
+            stage.check("staged-manifest-valid", False, exit_value=1)
+        self.assertEqual(stage.stop.status, "FAIL")
+        self.assertEqual(stage.record["logs"][0]["path"], "logs/b04-macos-distribution-result.txt")
+
     def test_native_exit_reports_only_the_redacted_failed_log(self):
         for platform in ("macos", "unix"):
             recipe = {"assertions": [{"id": "native-build-exit", "expected": 0, "comparison": "exact"}]}

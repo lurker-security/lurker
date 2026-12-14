@@ -65,10 +65,10 @@ class Stage:
                 if command.get("exit"):
                     self.record["failed_logs"] = list(command["logs"].values())
                     break
-        if label == "native-package-audit" and value.get("error"):
+        if label in {"native-package-audit", "macos-distribution-result"} and value.get("error"):
             detail = redact(str(value["error"]))[:4096]
             self.record["audit_error"] = detail
-            self.add_log("native-package-audit", detail.encode())
+            self.add_log(label, detail.encode())
 
     def add_log(self, label, data):
         name = "logs/" + self.prefix + "-" + slug(label) + ".txt"
@@ -140,7 +140,7 @@ class Stage:
                         except OSError:
                             problem += " — failed command log unavailable"
                         break
-            if identifier == "native-package-valid" and self.record.get("audit_error"):
+            if identifier in {"native-package-valid", "staged-manifest-valid"} and self.record.get("audit_error"):
                 problem += " — " + self.record["audit_error"]
             self.stop = BuildStopped(status, problem)
             raise self.stop
