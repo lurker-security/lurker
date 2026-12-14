@@ -59,6 +59,12 @@ def coordinate(root, plan, site, *, collecting=False):
         folder = root / "hosts" / name
         path = folder / "collected.json"
         origin = plan.get("reused", {}).get(name)
+        progress = folder / "progress.json"
+        if collecting and output is not None and not origin and not path.exists() and progress.exists():
+            state = read_json(progress)
+            if not state["intent"] and state.get("blocked", {}).get("status") == "BLOCKED":
+                results[name] = state["blocked"]
+                continue
         if origin and not path.exists():
             raise ValueError(f"{name}: original receipt missing, refusing rebuild")
         if path.exists():
@@ -91,6 +97,11 @@ def coordinate(root, plan, site, *, collecting=False):
         for future in as_completed(jobs):
             name = jobs[future]
             accept(name, future.result())
+            if output is not None and results[name]["status"] == "BLOCKED":
+                progress = root / "hosts" / name / "progress.json"
+                state = read_json(progress) if progress.exists() else dict(intent=False, lock=False, attempts=0)
+                if not state["intent"]:
+                    atomic_json(progress, state | {"blocked": results[name]})
             if name in packages:
                 checkpoint()
     for name in pending:

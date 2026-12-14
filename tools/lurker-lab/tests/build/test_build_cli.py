@@ -51,6 +51,9 @@ class BuildCliTests(unittest.TestCase):
         self.assertEqual(read_json(root / "packages/manifest.json")["packages"], {})
         report = folder / "report.html"
         original = report.read_bytes()
+        self.assertEqual(cli.main(["collect", "--config", str(site), "--operation", folder.name]), 2)
+        self.assertEqual(report.read_bytes(), original)
+        self.assertEqual(ssh.call_count, 11)
         report.unlink()
         site.unlink()
         self.assertEqual(cli.main(["report", "--results", str(results)]), 2)
