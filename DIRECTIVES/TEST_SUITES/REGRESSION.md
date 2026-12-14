@@ -1,7 +1,7 @@
 # Application and recovery regressions
 
 Use a fresh owned fixture for each case. Apply the fixed selection below, even when the changed file belongs to another component.
-Use the installed product unless the row specifies a component control.
+Use the installed product. R05 belongs to [Build source validation](BUILD.md#what-needs-a-build) and has no package QA row.
 
 | ID | Selection and action | Pass condition |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Use the installed product unless the row specifies a component control.
 | R02 | On each default directory vault, replace a small preferences file through write, fsync, rename and parent sync. Repeat after reopen. | Read exactly the last committed bytes. Verify an unrelated file and the file count. No temporary plaintext remains. |
 | R03 | On each supervised directory engine, stop only the identified test worker after a committed write. Request an ordinary close. | Report the abnormal exit or missing terminal result. Preserve the failed session evidence. After documented recovery, verify the committed bytes. |
 | R04 | On each Linux distribution and BSD, invoke `session-close` on the default native file backend. Supply its explicit type and absolute source. | With consumers stopped, the authorized hook exits zero without a prompt. A busy attempt gives an error and preserves the mount. |
-| R05 | Run the bounded-close control from `crates/lurker-cli/src/session_close.rs` on the R04 hosts. | A deadline expires with the worker still alive. The CLI contract reserves 124 for an unfinished close. Record the worker observation. |
+| R05 | Build only. Run the bounded-close control from `crates/lurker-cli/src/session_close.rs` on the R04 hosts. | A deadline expires with the worker still alive. The CLI contract reserves 124 for an unfinished close. Record the worker observation. |
 | R06 | On each host, use the desktop to reopen a default file vault made by the CLI. Append through the mounted filesystem. Close in the desktop. | The CLI reopens the same bytes. Verify actual helper identity and normal close at both boundaries. |
 | R07 | On each host, supply a password with leading/trailing spaces and Unicode. Test empty input and cancellation in the applicable prompt. | The exact valid password unlocks the vault. Invalid or cancelled input leaves no new published target. Logs contain no secret. |
 | R08 | On each keyfile-capable disk backend, create with a binary keyfile. Use a clone of the keyfile, then a changed keyfile. | Identical bytes unlock. Changed bytes within the consumed range fail. Verify payload and final inventory. |
@@ -60,7 +60,7 @@ Supply a held native descriptor for the assigned plaintext mount. Run `first`, c
 The write phases sync the temporary file, replace the preferences file by rename, then sync its parent. The second phase first verifies the original bytes and the sentinel. The last phase checks that exactly two files remain and verifies both digests.
 Require one R02 case for each directory engine in the host profile on its default backing filesystem. Count each case by its full key before dispatch.
 On macOS, record valid AppleDouble metadata for the two published files. Count the two payload files and reject any extra entry for the temporary file.
-Use `test_mounted_preferences.py` for the file-operation and ordering controls. Run `lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host macos --suite macos-preferences` for the installed gocryptfs, CryFS, and Cryptomator cases on the default native APFS backing. The worker identifies the writable FSKit mount and runs the three phases as the test login. It records the two file digests and verifies normal close after each phase.
+Use `test_mounted_preferences.py` for the file-operation and ordering controls. Run `lurker-test pilot --config site.toml --packages ./packages --host macos --suite macos-preferences` for the installed gocryptfs, CryFS, and Cryptomator cases on the default native APFS backing. The worker identifies the writable FSKit mount and runs the three phases as the test login. It records the two file digests and verifies normal close after each phase.
 
 On a Linux test host, select `--suite linux-preferences`. Verify native FUSE access and the installed Btrfs tools. The suite creates a private plain Btrfs image and checks the original loop device. It runs the directory engines and all three phases as the test login. It verifies normal close, then releases the Btrfs backing and removes the image.
 
@@ -99,9 +99,7 @@ On DragonFly BSD, select the same suite. The suite creates the default LUKS1 fil
 
 ## R05 bounded close control
 
-Select `--suite regression` on Linux or BSD. Run the exact Rust test `session_close::tests::timeout_leaves_worker_alive_to_complete` from the frozen product checkout. The test starts an isolated child, observes that the deadline expires, then waits for the same child to exit successfully.
-
-The receipt requires one completed test with the expected name and a successful Cargo result. Keep its command, output and binary observations with the case. The public `session-close` command reserves exit 124 for an unfinished close. The component control observes the child wait behavior. Use R04 for installed native close evidence.
+Build can run `session_close::tests::timeout_leaves_worker_alive_to_complete` in a source checkout. Package QA uses R04 to verify installed native close behavior.
 
 ## R07 credential entry
 
@@ -120,7 +118,7 @@ On the shared Mac, select `--suite macos-preferences` for the file-backed VeraCr
 ## Separate campaigns
 
 The ordinary round uses orderly shutdown on assigned guests.
-Keep abrupt power loss on disposable guest copies in the separate `scripts/test-vm-powerloss.py` campaign.
+Use the [separate power-loss campaign](CAMPAIGNS.md#abrupt-power-loss) on an assigned disposable target with an external controller.
 Keep full storage and injected I/O errors in the bounded campaigns in [separate campaigns](CAMPAIGNS.md).
 Do not schedule those campaigns from the eleven-host entry point.
 Show these scope limits in the report. A passing ordinary round has no crash-durability claim.

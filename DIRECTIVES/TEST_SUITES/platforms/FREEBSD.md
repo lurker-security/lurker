@@ -136,13 +136,13 @@ Stock repeat `pilot-20261211T063946Z-f598e051` used product `ff6bfb9f` and suite
 | F05 | Keep a Cryptomator mount busy, then release it and close normally. | Managed close retains the JVM on busy refusal. Native FSID and FUSE loop completion precede disposal. |
 | F06 | On an assigned guest, run the configured shutdown cohort with a mounted GELI/XFS file. | Verify the enabled shutdown service and its watchdog budget before reboot. Require a new boot identity and five matching hashes. |
 
-Run the F01–F05, R02, V03, and GELI V09 development selection with the private site file and the product revision. The suite verifies the bundled Bitcoin PDF against the [storage fixture table](../FIXTURES.md). Install the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the site fixture cache.
+Run the F01–F05, R02, V03, and GELI V09 development selection with the private site file and supplied package. The suite verifies the bundled Bitcoin PDF against the [storage fixture table](../FIXTURES.md). Install the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the site fixture cache.
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host freebsd --suite freebsd-profile
+lurker-test pilot --config site.toml --packages ./packages --host freebsd --suite freebsd-profile
 ```
 
-The selection builds and installs the native package and runs the smoke cases. F01 checks three new GELI images. It reads each original image after the installed CLI creates it. It checks the encrypted sector size and AES-XTS password profile. It confirms native release before it removes the image. The selection restores the initial package state after the cases.
+The selection verifies the supplied package, installs it when needed, and runs the smoke cases. F01 checks three new GELI images. It reads each original image after the installed CLI creates it. It checks the encrypted sector size and AES-XTS password profile. It confirms native release before it removes the image. The selection restores the initial package state after the cases.
 
 The selection uses a 4 GiB image for Btrfs and a 512 MiB image for XFS or UFS2. The larger Btrfs image supplies room for the native NTFS-to-Btrfs converter. The capacity check covers the full fixture size before the script creates it.
 

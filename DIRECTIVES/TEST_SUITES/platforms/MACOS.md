@@ -48,10 +48,10 @@ Use the assigned physical Mac. Check the current tools, drivers, permissions and
 Use the installed suite and the site's macOS SSH configuration.
 
 ```sh
-lurker-test pilot --config "$SITE" --repo "$PRODUCT" --commit "$PRODUCT_COMMIT" --host macos --suite macos-images
+lurker-test pilot --config "$SITE" --packages ./packages --host macos --suite macos-images
 ```
 
-The pilot builds the DMG, verifies the installed app, runs two M01 cases, and restores the initial package state.
+The pilot uses the supplied DMG, verifies the installed app, runs two M01 cases, and restores the initial package state.
 Each M01 case uses a new 256 MiB image file in its private work directory.
 Use the installed CLI as the login user.
 Send the test passphrase through the private console channel.
