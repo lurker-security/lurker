@@ -15,9 +15,10 @@ class MacUfsRenameControls(unittest.TestCase):
         negative = macos_ufs_rename_recipe(negative=True)
         self.assertEqual(positive['key'].split('/')[2:6], ['veracrypt', 'ufs2', 'inner', 'file'])
         self.assertEqual(positive['key'].split('/')[-1], 'same-parent')
-        self.assertEqual(negative['key'].split('/')[-1], 'negative-policy-blocked')
+        self.assertEqual(negative['key'].split('/')[-1], 'cross-parent-refusal')
         self.assertFalse(positive['parameters']['negative'])
-        self.assertFalse(negative['parameters']['happy_only'])
+        self.assertNotIn('happy_only', negative['parameters'])
+        self.assertTrue(negative['parameters']['negative'])
         self.assertIn('cross-parent-move-refused', [item['id'] for item in negative['assertions']])
 
     def test_cross_parent_move_requires_the_native_refusal_and_an_empty_target(self):

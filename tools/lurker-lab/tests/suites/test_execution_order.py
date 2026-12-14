@@ -105,7 +105,7 @@ class NativeExecutionOrderTests(unittest.TestCase):
                         self.assertLess(ids.index("Y05"), position["monitor-loss"])
                     if host == "macos":
                         variants = [row["key"].split("/")[-1] for row in ordered if row["id"] == "M04"]
-                        self.assertEqual(variants, ["same-parent", "negative-policy-blocked"])
+                        self.assertEqual(variants, ["same-parent", "cross-parent-refusal"])
 
     def test_historical_combined_selections_remain_schedulable(self):
         from lurker_lab.common.inventory import HOST_IDS

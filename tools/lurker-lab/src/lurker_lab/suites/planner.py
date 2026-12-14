@@ -149,7 +149,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "macos-images": "build, macOS M01 Apple and APFS file cases, Apple, native APFS and VeraCrypt V09 profiles, S01 and age passphrase cases",
                      "macos-storage": "build, V01 Apple, APFS and VeraCrypt files, V01 APFS and VeraCrypt virtual GPT partitions, and V02 directory engines on plain APFS, ext4, exFAT, UFS2, NTFS and ZFS",
                      "macos-reopen": "build, macOS M05 on six backends with M01, M03 and M04 prerequisites, S01 and age passphrase cases",
-                     "macos-platform": "build, macOS M02 through M04 file-backed cases, M06 policy blocks, S01 and age passphrase cases",
+                     "macos-platform": "build, macOS M02 through M04 file-backed cases, M06 private GPT refusals, S01 and age passphrase cases",
                      "macos-directory": "build, macOS M03 gocryptfs and CryFS directory cases, S01 and age passphrase cases",
                      "macos-preferences": "build, Mac R01 SQLite, R02 preferences, R07 password entry, R08 VeraCrypt keyfiles, S01 and age passphrase cases",
                      "linux-preferences": "build, Linux R02 preferences on three installed directory engines, S01 and age passphrase cases",

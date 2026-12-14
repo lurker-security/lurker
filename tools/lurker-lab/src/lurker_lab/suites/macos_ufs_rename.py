@@ -30,7 +30,7 @@ SIDECAR = '._' + PAYLOAD
 def macos_ufs_rename_recipe(negative=False):
     if type(negative) is not bool:
         raise ValueError('M04 requires an explicit positive or negative route')
-    variant = 'negative-policy-blocked' if negative else 'same-parent'
+    variant = 'cross-parent-refusal' if negative else 'same-parent'
     checks = [assertion('installed-artifact-match'), assertion('native-ufs2-admitted'),
               assertion('native-inventory-readable'), assertion('create-terminal-protocol'), assertion('create-exit', 0),
               assertion('private-vault-created'), assertion('create-left-no-attachment')]
@@ -48,7 +48,7 @@ def macos_ufs_rename_recipe(negative=False):
             'artifact_kind': 'installed', 'timeout_seconds': 600, 'requires': [key_for('macos', 'B05')],
             'fixture': 'private-files', 'privilege': 'login-user', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'backend': 'veracrypt', 'filesystem': 'ufs2', 'size_gb': '0.5', 'image_mib': 512,
-                           'volume_encrypted': False, 'negative': negative, 'happy_only': not negative}, 'assertions': checks}
+                           'volume_encrypted': False, 'negative': negative}, 'assertions': checks}
 
 
 def read_renamed_file(parent, name, device, limit):

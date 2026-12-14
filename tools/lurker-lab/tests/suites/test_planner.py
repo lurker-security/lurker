@@ -318,14 +318,21 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             self.assertEqual(required.split('/')[1:4], prefix)
         self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'qualification')
 
-    def test_macos_platform_selection_freezes_owned_files_and_explicit_policy_exclusions(self):
+    def test_macos_platform_selection_freezes_owned_files_and_virtual_refusals(self):
         frozen = verify_archive(self.prepare(host='macos', suite='macos-platform'))
         cases = [row for row in frozen['plan']['plan'] if row['id'] in {'M02', 'M04', 'M06'}]
-        included = [row for row in cases if not row['key'].endswith('/negative-policy-blocked')]
+        included = [row for row in cases if row['id'] != 'M06']
         self.assertEqual(frozen['catalog']['kind'], 'macos-platform-pilot')
         self.assertEqual({row['key'].split('/')[3] for row in included}, {'btrfs', 'xfs', 'ufs2'})
         self.assertEqual({row['key'].split('/')[5] for row in included}, {'file'})
-        self.assertEqual(len(cases) - len(included), 2)
+        self.assertEqual(len(cases), 7)
+        self.assertEqual({row['key'].split('/')[-1] for row in included if row['id'] == 'M04'},
+                         {'same-parent', 'cross-parent-refusal'})
+        [device] = [row for row in cases if row['id'] == 'M06']
+        self.assertTrue(device['key'].endswith('/device-create-refusals'))
+        recipe = frozen['catalog']['recipes'][device['recipe_sha256']]
+        self.assertEqual(recipe['fixture'], 'private-virtual-gpt-partition')
+        self.assertEqual(recipe['artifact_kind'], 'installed')
         self.assertEqual({row['key'].split('/')[3] for row in included if row['key'].endswith('/apple-refusal')},
                          {'btrfs', 'xfs'})
 

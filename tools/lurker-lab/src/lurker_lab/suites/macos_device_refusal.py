@@ -28,7 +28,7 @@ def macos_device_policy_recipe():
         checks.extend((assertion(label + '-terminal-protocol'), assertion(label + '-exit', 1),
                        assertion(label + '-diagnostic'), assertion(label + '-preserved')))
     checks.extend((assertion('installed-source-unchanged'), assertion('cleanup-complete')))
-    return {'schema': 1, 'key': 'macos/M06/none/none/inner/device/mixed/cli/none/none/negative-policy-blocked',
+    return {'schema': 1, 'key': 'macos/M06/none/none/inner/device/mixed/cli/none/none/device-create-refusals',
             'host': 'macos', 'id': 'M06', 'suite': 'storage', 'operation': 'macos-device-policy',
             'artifact_kind': 'installed', 'timeout_seconds': 900, 'requires': [key_for('macos', 'B05')],
             'fixture': 'private-virtual-gpt-partition', 'privilege': 'mixed', 'phase': 'exercise',
