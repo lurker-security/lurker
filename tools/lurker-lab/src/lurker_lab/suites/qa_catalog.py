@@ -5,7 +5,7 @@ import hashlib
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from .catalog import key_for, qualification_catalog
-from .permissions import has_assigned_disk, required_permissions
+from .permissions import missing_permission
 from .execution_order import execution_order, with_file_prerequisite
 from .schema import plan_row
 
@@ -97,12 +97,7 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
             continue
         recipe = qa_recipe(catalog["recipes"][row["recipe_sha256"]])
         if permissions is not None:
-            host = permissions[row["host"]]
-            missing = next((flag + " = true" for flag in required_permissions(recipe)
-                            if host.get(flag) is not True), None)
-            if (not missing and row["host"].endswith("bsd") and recipe["fixture"].startswith("assigned-")
-                    and "devices" in host and not has_assigned_disk(row["host"], host)):
-                missing = "an assigned disposable disk"
+            missing = missing_permission(recipe, permissions[row["host"]])
             if missing:
                 excluded[row["key"]] = excluded[row["id"]] = missing
                 continue

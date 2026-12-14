@@ -20,6 +20,19 @@ def has_assigned_disk(name, host):
     ) for device in host.get("devices", ()))
 
 
+def missing_permission(recipe, host):
+    """Return the explicit opt-in or fixture assignment needed before dispatch."""
+    for flag in required_permissions(recipe):
+        if host.get(flag) is not True:
+            return flag + " = true"
+    name = recipe["host"]
+    if (name.endswith("bsd") and recipe["fixture"].startswith("assigned-")
+            and recipe["parameters"].get("native_virtual_disk") is not True
+            and "devices" in host and not has_assigned_disk(name, host)):
+        return "an assigned disposable disk"
+    return None
+
+
 def require_power_target(host):
     if host.id == "macos" or host.allow_hardware_stress_tests is not True:
         raise ValueError("power loss requires allow_hardware_stress_tests on a disposable Linux or BSD target")

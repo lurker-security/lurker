@@ -35,6 +35,18 @@ class PermissionSelection(unittest.TestCase):
                 hosts[name]["devices"] = [{"kind": "guest-disk"}]
         self.assertEqual(len(assigned_catalog(hosts, {})[1]), 1886)
 
+    def test_private_virtual_disk_exempts_only_the_external_disk_requirement(self):
+        from lurker_lab.suites.permissions import missing_permission
+        recipe = {"operation": "dragonfly-combined-reboot", "host": "dragonflybsd",
+                  "fixture": "assigned-gpt-partition", "parameters": {"native_virtual_disk": True}}
+        host = {"devices": [], "allow_physical_device_tests": False}
+        self.assertEqual(missing_permission(recipe, host), "allow_reboot = true")
+        host["allow_reboot"] = True
+        self.assertIsNone(missing_permission(recipe, host))
+        self.assertEqual(missing_permission(recipe | {"parameters": {}}, host), "an assigned disposable disk")
+        self.assertEqual(missing_permission(recipe | {"fixture": "physical-sample"}, host),
+                         "allow_physical_device_tests = true")
+
     def test_physical_sample_requires_opt_in_and_adapter_support(self):
         from lurker_lab.suites.permissions import has_assigned_disk
         media = {"devices": [{"kind": "physical-sample"}]}
