@@ -124,6 +124,15 @@ class OpenBSDSoftraidDiskCase:
         return self.native(f'device-mount-statfs-{self.mount_observations}', administrator_mount_source(), {'path': path})
 
     def terminal(self, label, operands, password):
+        check = label + '-before-command'
+        if self.backend == 'raid1c' and label != 'create':
+            current = self.mirror_native(check, 'descriptor', baseline=self.initial_descriptors)
+            expected = {'assigned': self.assigned, 'descriptor': self.descriptor}
+        else:
+            current = self.observe_idle(check)
+            expected = {'assigned': self.assigned, 'descriptors': self.initial_descriptors}
+        if current != expected:
+            raise ValueError('OpenBSD assigned disk or mirror descriptor changed before the command')
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if label == 'create' else ['Passphrase: ']
         result = self.case.private_terminal_operation(label, [*self.sudo, self.binary, *operands], self.case.work,
                                                       self.environment, self.inputs, prompts, [password] * len(prompts),
