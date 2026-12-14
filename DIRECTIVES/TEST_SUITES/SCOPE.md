@@ -134,6 +134,10 @@ allow_physical_device_tests = false
   `physical-sample` device. Never search for a replacement device.
   A guest disk and a private disk image are separate fixture types.
 
+Exclude BSD cases that need an assigned disk if the host has no permitted
+disk assignment. Keep tests on private images. If the operator assigns a disk
+but the worker cannot verify it, record BLOCKED and leave the disk intact.
+
 Keep ordinary refusals and worker recovery tests. Full storage and I/O errors
 on bounded private fixtures do not require hardware stress permission.
 Run [fault campaigns](CAMPAIGNS.md) separately with `--disposable`.

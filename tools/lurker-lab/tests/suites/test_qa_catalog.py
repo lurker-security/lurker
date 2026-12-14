@@ -19,6 +19,29 @@ class PermissionSelection(unittest.TestCase):
         self.assertEqual({row["host"] for row in rows if row["id"] == "V04"}, set(HOST_IDS))
         self.assertTrue(all(list(required_permissions(catalog["recipes"][row["recipe_sha256"]])) == ["allow_reboot"] for row in reboots))
 
+    def test_no_assigned_disks_preserves_image_tests_and_ordinary_reboots(self):
+        hosts = {name: dict(allow_reboot=name != "macos", allow_hardware_stress_tests=name != "macos",
+                            allow_physical_device_tests=False, devices=[]) for name in HOST_IDS}
+        catalog, rows = assigned_catalog(hosts, {})
+        self.assertEqual(len(rows), 1886 - 58)
+        self.assertEqual(sum("allow_reboot" in required_permissions(r) for r in catalog["recipes"].values()), 55)
+        self.assertEqual({row["host"] for row in rows if row["id"] == "V01"}, set(HOST_IDS))
+        self.assertFalse(any(r["host"].endswith("bsd") and r["fixture"].startswith("assigned-")
+                             for r in catalog["recipes"].values()))
+        with self.assertRaisesRegex(ValueError, "assigned disposable disk"):
+            assigned_catalog({"dragonflybsd": hosts["dragonflybsd"]}, {"cases": ["Y07"]})
+        for name in hosts:
+            if name.endswith("bsd"):
+                hosts[name]["devices"] = [{"kind": "guest-disk"}]
+        self.assertEqual(len(assigned_catalog(hosts, {})[1]), 1886)
+
+    def test_physical_sample_requires_opt_in_and_adapter_support(self):
+        from lurker_lab.suites.permissions import has_assigned_disk
+        media = {"devices": [{"kind": "physical-sample"}]}
+        self.assertFalse(has_assigned_disk("freebsd", media))
+        media["allow_physical_device_tests"] = True
+        self.assertEqual({name for name in HOST_IDS if has_assigned_disk(name, media)}, {"freebsd", "netbsd"})
+
     def test_future_stress_case_requires_opt_in(self):
         recipe = {"operation": "stress", "fixture": "none", "parameters": {"hardware_stress": True}}
         self.assertEqual(list(required_permissions(recipe)), ["allow_hardware_stress_tests"])

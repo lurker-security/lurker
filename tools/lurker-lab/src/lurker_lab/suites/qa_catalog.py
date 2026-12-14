@@ -5,7 +5,7 @@ import hashlib
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from .catalog import key_for, qualification_catalog
-from .permissions import required_permissions
+from .permissions import has_assigned_disk, required_permissions
 from .execution_order import execution_order, with_file_prerequisite
 from .schema import plan_row
 
@@ -98,9 +98,13 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
         recipe = qa_recipe(catalog["recipes"][row["recipe_sha256"]])
         if permissions is not None:
             host = permissions[row["host"]]
-            denied = next((flag for flag in required_permissions(recipe) if host.get(flag) is not True), None)
-            if denied:
-                excluded[row["key"]] = excluded[row["id"]] = denied
+            missing = next((flag + " = true" for flag in required_permissions(recipe)
+                            if host.get(flag) is not True), None)
+            if (not missing and row["host"].endswith("bsd") and recipe["fixture"].startswith("assigned-")
+                    and "devices" in host and not has_assigned_disk(row["host"], host)):
+                missing = "an assigned disposable disk"
+            if missing:
+                excluded[row["key"]] = excluded[row["id"]] = missing
                 continue
         row = with_file_prerequisite(row | {"requires": recipe["requires"], "suite": recipe["suite"]})
         recipe = recipe | {"requires": row["requires"]}
@@ -115,7 +119,7 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
     for case in cases:
         matches = [key for key, (row, _) in available.items() if case in (key, row["id"])]
         if not matches and case in excluded:
-            raise ValueError(f"{case} requires {excluded[case]} = true on the selected host")
+            raise ValueError(f"{case} requires {excluded[case]} on the selected host")
         if not matches:
             raise ValueError("unavailable QA selection: " + case)
         pending.extend(matches)

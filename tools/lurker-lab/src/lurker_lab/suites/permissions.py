@@ -13,6 +13,13 @@ def required_permissions(recipe):
         yield "allow_physical_device_tests"
 
 
+def has_assigned_disk(name, host):
+    return any(device["kind"] == "guest-disk" or (
+        name in {"freebsd", "netbsd"} and device["kind"] == "physical-sample"
+        and host.get("allow_physical_device_tests") is True
+    ) for device in host.get("devices", ()))
+
+
 def require_power_target(host):
     if host.id == "macos" or host.allow_hardware_stress_tests is not True:
         raise ValueError("power loss requires allow_hardware_stress_tests on a disposable Linux or BSD target")

@@ -46,8 +46,10 @@ class PackagePlannerTests(unittest.TestCase):
             transfer = pack_inputs(archive, root / "inputs.tar.gz")
             frozen = unpack_inputs(root / "inputs.tar.gz", transfer["sha256"], root / "worker")
             self.assertEqual(frozen["catalog"]["kind"], "qa")
-            self.assertEqual(len(frozen["plan"]["plan"]), 1886 - 56)
+            self.assertEqual(len(frozen["plan"]["plan"]), 1886 - 56 - 57)
             self.assertFalse(any(row["id"] in {"V10", "F06", "N06", "Y07"} for row in frozen["plan"]["plan"]))
+            self.assertTrue(any(limit.startswith("No disposable disk assigned on ") and "freebsd" in limit
+                                for limit in frozen["presentation"]["limits"]))
             for name in ("Normal reboots", "Hardware stress tests", "Physical device tests"):
                 self.assertTrue(any(limit.startswith(name + " disabled on") for limit in frozen["presentation"]["limits"]))
             self.assertFalse(any(name.startswith(("packages/", "source", "profiles")) for name in frozen["files"]))

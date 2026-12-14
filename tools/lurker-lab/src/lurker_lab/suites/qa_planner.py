@@ -17,6 +17,7 @@ from .baseline import freeze_baseline
 from lurker_lab.common.commands import utc_now, utc_text
 from .fixtures import add_reader_bundle, qualification_fixtures
 from .frozen import freeze_archive
+from .permissions import has_assigned_disk
 from .qa_catalog import assigned_catalog
 from .qualification_scope import PLATFORMS, filesystem_scope
 from .worker_dependencies import include_renderer
@@ -70,6 +71,9 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
             disabled = [name for name in hosts if not host_records[name][flag]]
             if disabled:
                 presentation["limits"].append(label + " disabled on " + ", ".join(disabled) + ".")
+        unassigned = [name for name in hosts if name.endswith("bsd") and not has_assigned_disk(name, host_records[name])]
+        if unassigned and campaign is None:
+            presentation["limits"].append("No disposable disk assigned on " + ", ".join(unassigned) + ".")
         package_tools(work / "tools.zip", version)
         renderer = include_renderer(work / "tools.zip")
         template = source_path(Path(__file__).resolve().parents[1], "_assets/report.html.j2")
