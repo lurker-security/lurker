@@ -42,7 +42,30 @@ prerequisites for a new test. Keep logs and private site files outside Git.
 
 ## Test Suites acceptance
 
-- [ ] Implement and verify the Mac cases under the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac). In new plans, implement the 40 variants blocked by policy at `cc96147a` for S07, E10–E11, V04–V08, R03, R07–R08, M02, M04 and M06. Include the omitted refusal steps in S01, S02, S08, E01, E02, E05, E06, E08 and E09. Preserve all earlier results. A policy block supplies no evidence of a successful refusal.
+### Review items
+
+Keep the original review numbers. Local controls and fixture probes give no
+product credit. Preserve earlier evidence, including blocks and failures.
+
+| ID | Implemented scope | Verification |
+| --- | --- | --- |
+| 1 | Set readable file modes before signing the Mac app. Check executable and resource modes independently. | The Mac-only rebuild passed the signed image and copy checks. |
+| 2 | Run all 40 formerly blocked Mac variants for S07, E10–E11, V04–V08, R03, R07–R08, M02, M04 and M06. | The planner selects them with all three [Mac permissions](SCOPE.md#protect-the-physical-mac) off. Verify native refusals and recovery. |
+| 3 | Restore assertions in S01, S02, S08, E01, E02, E05, E06, E08 and E09. | Verify all 11 variants against the installed package. |
+| 4 | Use native window, input, helper and storage observations. Use no pixel comparisons or OCR. | Check S05–S07 and R06 on the native desktops. |
+| 6 | Keep [C07](CAMPAIGNS.md#physical-mac-cryptomator-fence) separate from R03. Require worker identity before the fault and deny plaintext writes after detach. | Block the fault if the worker cannot be verified. Require native evidence for recovery. |
+| 7 | Bundle the sealed BSD reader images. Verify the archive and member hashes. | Keep seven V03 variants available without a private cache. |
+| 8 | Generate the [inventory](TEST_CASES.html) from the selection rules and ordered assertions. | Compare with the planner after each catalog change. |
+| 10 | Use private native disks for 22 FreeBSD and four DragonFly cases. | Keep 11 DragonFly, nine NetBSD and 12 OpenBSD cases optional without a qualifying assignment. |
+| 11 | Check [Mac graphical access](platforms/MACOS.md#desktop-lifecycle-and-cli-handoff) in the worker login. | Verify the active console, Accessibility, input access and helper observation as applicable. No screen capture is required. |
+| 12 | Reconcile the interrupted round on all eleven hosts. | The host owners checked workers, storage, installation state and locks. They preserved the original evidence. |
+| 14 | Permit development tools and existing source trees. | Check that QA uses the supplied package with zero product checkouts or builds. |
+
+### Native acceptance
+
+- [ ] Verify the current Mac cases on the physical machine. Keep all test images
+  private. Preserve the first result for each case. A previous policy block
+  supplies no evidence of a successful refusal.
 
 - [ ] Verify an independently prepared host without installer records. Check
   required versions, patches, configuration and permissions directly. Confirm
@@ -343,7 +366,7 @@ Gentoo pilots `pilot-20261211T205509Z-2a64fec2` and `pilot-20261211T205934Z-b179
 
 The separate stock OpenBSD control passed S05 with the retained TGZ for product `8b362243` and suite `f324fd65`. The normal console later produced a separate verified TGZ on product `60a38e99`.
 
-#### macOS startup text
+#### Earlier macOS startup text pilot
 
 Stock Mac pilot `pilot-20261212T045049Z-f2fea675` exercised full S05 with suite `198637fe` and the saved DMG for product `ff6bfb9f`. It verified the installed binary and software renderer configuration. The native capture probe compiled. The test blocked before it launched the app because Accessibility approval was missing. A separate native preflight also recorded missing Screen Recording approval. The worker restored package absence and released the lock. The round ran zero Lurker builds, and offline replay verified the blocked report. Current Mac S05 checks the focused native window and normal close without capture.
 

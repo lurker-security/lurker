@@ -154,7 +154,7 @@ lurker-test pilot --config site.toml --packages ./packages --host debian --suite
 The default `smoke` selection has four cases per target. B05 checks installation,
 S01 and E01 exercise the installed product, and B06 checks the package cycle.
 The `file` selection has 19 cases per host. The `frontend` selection has nine.
-A policy block remains in the planned count.
+The plan excludes cases disabled by host permissions. A missing runtime prerequisite blocks the affected selected case.
 S05 checks the installed window, native response and normal close.
 Require a reply from the original X11 window on Linux and BSD. On the Mac, check the original window and its focus through Accessibility.
 

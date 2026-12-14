@@ -30,8 +30,9 @@ Random test credentials and native encryption randomness are permitted. Compare 
 
 Set [host permissions](SCOPE.md#host-permissions) separately for normal reboots, hardware stress and physical devices. Each defaults to false.
 Follow the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac) for all macOS tests.
-Some current recipes still omit refusal checks or return the old policy block.
-Track these gaps in the [completion checklist](COMPLETION_CHECKLIST.md#test-suites-acceptance).
+The Mac selection includes the refusal and recovery cases on private fixtures.
+See the [implementation and verification status](COMPLETION_CHECKLIST.md#test-suites-acceptance).
+Historical policy blocks give no credit for these cases.
 
 ## Using the specifications
 
