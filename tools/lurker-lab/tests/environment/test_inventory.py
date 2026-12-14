@@ -26,6 +26,19 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(site.hosts["debian"].resolved_roots("/home/other")["source_root"], "/home/other/lurker-lab/source")
         self.assertEqual(len(site.selected()), 11)
 
+    def test_disruptive_tests_require_per_host_boolean_opt_in(self):
+        text = EXAMPLE.read_text()
+        self.assertFalse(any(host.allow_disruptive_tests for host in self.parse(text).selected()))
+        for name in HOST_IDS:
+            header = f"[hosts.{name}]"
+            site = self.parse(text.replace(header, header + "\nallow_disruptive_tests = true"))
+            self.assertEqual([host.id for host in site.selected() if host.allow_disruptive_tests], [name])
+        for bad in ('"true"', '1', '[]'):
+            with self.assertRaisesRegex(ValueError, "hosts.macos.allow_disruptive_tests"):
+                self.parse(text.replace('[hosts.macos]', '[hosts.macos]\nallow_disruptive_tests = ' + bad))
+        with self.assertRaisesRegex(ValueError, "unknown defaults field"):
+            self.parse(text.replace("[defaults]", "[defaults]\nallow_disruptive_tests = true"))
+
     def test_invalid_inputs(self):
         text = EXAMPLE.read_text()
         changes = (

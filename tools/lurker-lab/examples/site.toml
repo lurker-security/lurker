@@ -9,8 +9,11 @@ work_root = "~/lurker-lab/work"
 result_root = "~/lurker-lab/results"
 build_jobs = 2
 
+# Optional in each host table. Omission disables disruptive QA on that host.
+# Set to true only for a target that can tolerate disruption.
 [hosts.archlinux]
 ssh = "qa-arch"
+# allow_disruptive_tests = false
 [hosts.debian]
 ssh = "qa-debian"
 [hosts.ubuntu]

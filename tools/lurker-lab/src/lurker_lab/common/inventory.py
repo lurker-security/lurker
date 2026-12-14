@@ -16,7 +16,7 @@ ROOT_NAMES = ("source_root", "cache_root", "work_root", "result_root")
 TOOL_NAMES = {
     "git", "python", "uv", "rustup", "cargo", "rustc", "go", "java", "maven", "cmake", "gpg", "openssl",
 }
-HOST_FIELDS = {*ROOT_NAMES, "ssh", "build_jobs", "tools", "devices", "reboot_guest"}
+HOST_FIELDS = {*ROOT_NAMES, "ssh", "build_jobs", "tools", "devices", "reboot_guest", "allow_disruptive_tests"}
 
 
 @dataclass(frozen=True)
@@ -28,6 +28,7 @@ class Host:
     build_jobs: int
     devices: tuple[dict, ...]
     reboot_guest: bool
+    allow_disruptive_tests: bool = False
 
     def resolved_roots(self, home: str) -> dict[str, str]:
         resolved = {
@@ -178,8 +179,11 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         reboot = raw.get("reboot_guest", False)
         if type(reboot) is not bool or (host_id == "macos" and reboot):
             raise ValueError(f"invalid hosts.{host_id}.reboot_guest")
+        disruptive = raw.get("allow_disruptive_tests", False)
+        if type(disruptive) is not bool:
+            raise ValueError(f"invalid hosts.{host_id}.allow_disruptive_tests")
         devices = device_list(raw.get("devices", []), f"hosts.{host_id}.devices")
-        hosts[host_id] = Host(host_id, alias, roots, tools, jobs, devices, reboot)
+        hosts[host_id] = Host(host_id, alias, roots, tools, jobs, devices, reboot, disruptive)
     fixture = local_path(data.get("fixture_cache", str(output / "fixtures")), path.parent, "fixture_cache")
     baseline = None
     if "baseline_snapshot" in data:
