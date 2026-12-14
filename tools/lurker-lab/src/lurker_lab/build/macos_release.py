@@ -8,7 +8,7 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.common.artifact_file import publish_artifact
 from lurker_lab.common.validation import digest
 from lurker_lab.build.source_check import source_clean
-from .stage import BuildStopped
+from .stage import BuildStopped, RELEASE_SECONDS
 
 
 BUILD_JOBS = ('source-commit', 'source-tree', 'source-clean', 'veracrypt', 'folders', 'cryptomator', 'products', 'launcher', 'dmg')
@@ -58,7 +58,7 @@ def retain_uncertain(case, journal):
 
 def checked_worker(case, identifier, argv, inputs, observe, journal):
     try:
-        result = case.operation(identifier, argv, inputs.source, inputs.environment)
+        result = case.operation(identifier, argv, inputs.source, inputs.environment, timeout_seconds=RELEASE_SECONDS)
     except BuildStopped:
         if journal.exists():
             retain_uncertain(case, journal)

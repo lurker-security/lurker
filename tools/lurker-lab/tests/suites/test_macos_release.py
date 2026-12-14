@@ -73,8 +73,8 @@ class MacReleaseProtocolControls(unittest.TestCase):
         self.assertEqual(state['staged']['kind'], 'macos-dmg')
         self.assertEqual(sha256_file(state['staged']['archive']), result['artifact_sha256'])
         self.assertTrue(any(path.endswith('-staged.dmg') for path in result['evidence']))
-        self.assertLessEqual(self.worker_calls[0][1]['timeout_seconds'], 86400)
-        self.assertLessEqual(self.worker_calls[1][1]['timeout_seconds'], 7200)
+        self.assertLessEqual(self.worker_calls[0][1]['timeout_seconds'], 2700)
+        self.assertLessEqual(self.worker_calls[1][1]['timeout_seconds'], 2700)
 
     def test_unavailable_packaging_sdk_blocks_before_any_builder(self):
         _, result, state = self.run_case(runtimes={})
