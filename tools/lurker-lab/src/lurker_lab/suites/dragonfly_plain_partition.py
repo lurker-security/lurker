@@ -77,7 +77,8 @@ def dragonfly_plain_partition_operation(request, *, allow_reboot=False, virtual_
     backing = base / 'backing'
     pairs = {'single': (backing / 'data', base / 'payload')}
     if allow_reboot:
-        pairs = {name: (backing / ('data-' + name), base / ('payload-' + name)) for name in DIRECTORY_ENGINES}
+        # Keep each complete mountpoint within the 80-byte statfs field.
+        pairs = {name: (backing / ('data-' + name), base / name) for name in DIRECTORY_ENGINES}
     payloads = [pair[1] for pair in pairs.values()]
     if action == 'prepare':
         try:

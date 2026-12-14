@@ -62,6 +62,15 @@ class DragonFlyRebootPartitionTests(unittest.TestCase):
     def operation(self, action):
         return self.scope['dragonfly_plain_partition_operation'](self.request | {'action': action}, allow_reboot=True)
 
+    def test_all_real_reboot_mountpoints_fit_dragonfly_statfs(self):
+        paths = program(administrator_preferences_observer_source(allow_confirmed_reboot=True))
+        points = set()
+        for engine in DIRECTORY_ENGINES:
+            _, point = paths['dragonfly_preferences_paths'](self.transaction + '-' + engine)
+            self.assertLess(len(os.fsencode(point)), 80)
+            points.add(point)
+        self.assertEqual(len(points), len(DIRECTORY_ENGINES))
+
     def test_three_engine_paths_and_one_reopen_without_formatting(self):
         # Simulate only the root uid of the unprivileged test's fake DATA mount.
         metadata = self.scope['mount_root_metadata']
