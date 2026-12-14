@@ -40,6 +40,7 @@ class CoordinatorTests(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         contacted = []
         started = []
+        connections = {}
 
         def probe(host):
             name = host.id
@@ -51,7 +52,8 @@ class CoordinatorTests(unittest.TestCase):
             values = dict(system=system, arch=arch, ID=distro or "", machine=machine, release="1", uid="1000",
                           home="/home/test", boot="1", sudo="/bin/sudo", sudo_uid="0")
             raw = "".join(f"{key}\t{value}\n" for key, value in values.items()).encode()
-            return SimpleNamespace(shell=lambda script: SimpleNamespace(stdout=raw))
+            connections[name] = SimpleNamespace(shell=lambda script: SimpleNamespace(stdout=raw))
+            return connections[name]
 
         def start(root, plan, host, identity):
             started.append(host.id)
@@ -73,6 +75,7 @@ class CoordinatorTests(unittest.TestCase):
         self.assertEqual(records["netbsd"]["status"], "ERROR")
         self.assertEqual(records["freebsd"]["status"], "PASS")
         sleep.assert_called_once_with(30)
+        self.assertGreater(connections["freebsd"].deadline, 0)
         self.assertEqual(len(started), 8)
         for key in ("ubuntu", "gentoo"):
             self.assertNotIn(key, started)

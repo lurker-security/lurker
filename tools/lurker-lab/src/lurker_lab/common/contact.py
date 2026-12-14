@@ -14,9 +14,12 @@ def contacts(pool, hosts, deadline, transport):
     end = time.monotonic() + (timestamp(deadline) - utc_now()).total_seconds()
     lock = Lock()
 
-    def probe(name):
+    def probe(name, cutoff=None):
         try:
-            return transport(hosts[name]).shell(IDENTITY_PROBE)
+            connection = transport(hosts[name])
+            if cutoff is not None:
+                connection.deadline = cutoff
+            return connection.shell(IDENTITY_PROBE)
         except RemoteError as error:
             return error
 
@@ -45,7 +48,7 @@ def contacts(pool, hosts, deadline, transport):
         def retry():
             if first:
                 raise first.pop()
-            response = probe(name)
+            response = probe(name, cutoff if until else None)
             if isinstance(response, RemoteError):
                 raise response
             return True, response
