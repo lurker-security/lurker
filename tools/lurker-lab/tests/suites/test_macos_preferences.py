@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.macos_directory_storage import MacDirectoryStorage
 from lurker_lab.suites.macos_preferences import (OPERATION, PHASES, MacPreferencesLifecycle,
@@ -116,17 +117,49 @@ class MacPreferencesTests(unittest.TestCase):
             self.assertEqual(required_capabilities(recipe), {'macos.fuse-t-installation'})
             self.assertTrue(all(phase + '-preferences-match' in row['assertions'] for phase in PHASES))
 
-    def test_policy_case_is_visible_without_installed_or_fskit_dependencies(self):
+    def test_mac_credentials_use_a_fresh_installed_cryfs_vault_for_refusals(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite='macos-preferences')
         selected = {row['key'].split('/')[-1]: catalog['recipes'][row['recipe_sha256']] for row in rows if row['id'] == 'R07'}
-        self.assertEqual(set(selected), {'happy-only', 'negative-policy-blocked'})
-        happy = selected['happy-only']
-        blocked = selected['negative-policy-blocked']
-        self.assertIn('credential-open-detached', [item['id'] for item in happy['assertions']])
-        self.assertEqual(blocked['requires'], [])
-        self.assertEqual(required_tools(blocked), set())
-        self.assertEqual(required_capabilities(blocked), set())
-        self.assertEqual(blocked['parameters']['negative_policy'], 'physical-mac-happy-only')
+        self.assertEqual(set(selected), {'happy-only', 'credential-refusals'})
+        happy, refusal = selected['happy-only'], selected['credential-refusals']
+        self.assertEqual(refusal['requires'], happy['requires'])
+        self.assertEqual(required_tools(refusal), {'python', 'cc'})
+        self.assertEqual(required_capabilities(refusal), {'macos.fuse-t-installation'})
+        checks = [item['id'] for item in refusal['assertions']]
+        self.assertLess(checks.index('credential-open-detached'), checks.index('trimmed-password-exit'))
+        self.assertEqual(checks[-2:], ['cancelled-create-publication-absent', 'cleanup-complete'])
+
+    def test_cryfs_refusals_use_private_input_and_detect_publication_or_changed_identity(self):
+        for damage in ('none', 'cancelled', 'replaced', 'session'):
+            with self.subTest(damage=damage):
+                lifecycle, point, _ = self.retained_fence()
+                point.chmod(0o700)
+                lifecycle.backend, lifecycle.inputs = 'cryfs', Mock()
+                lifecycle.backing = lifecycle.backing_identity()
+                case = lifecycle.case
+                case.recipe = {'id': 'R07', 'parameters': {'terminal_input': 'passphrase-entry'}}
+                values = []
+
+                def terminal(label, argv, cwd, env, inputs, prompts, credentials, **options):
+                    self.assertEqual(argv[1:4], ['create' if label == 'cancelled-create' else 'mount', '--type', 'cryfs'])
+                    self.assertEqual((prompts, options['credential_mode']), (['Passphrase: '], 'passphrase-entry'))
+                    values.extend(credentials)
+                    if label == 'cancelled-create':
+                        if damage == 'cancelled':
+                            Path(argv[-1]).mkdir()
+                        elif damage == 'replaced':
+                            lifecycle.source.rename(case.work / 'saved')
+                            lifecycle.source.mkdir()
+                        elif damage == 'session':
+                            sessions.return_value = [{'source': str(lifecycle.source)}]
+                    return dict(protocol_valid=True, status='completed', exit=1, argv=argv, duration_ms=0, published_log=None)
+
+                secret = '  Credential 密碼  '.encode()
+                case.private_terminal_operation.side_effect = terminal
+                with patch('lurker_lab.suites.directory_preferences.case_sessions', return_value=[]) as sessions:
+                    lifecycle.refuse_credentials(secret, mount_root_metadata(lifecycle.source.stat()), mount_root_metadata(point.stat()))
+                self.assertEqual(values, [secret.strip(), b'', None])
+                case.check.assert_called_with('cancelled-create-publication-absent', damage == 'none')
 
     def test_keyfile_refusal_is_reported_without_running_the_shared_mac_case(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite='macos-preferences')

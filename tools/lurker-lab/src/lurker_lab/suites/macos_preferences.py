@@ -165,6 +165,10 @@ class MacPreferencesLifecycle(MacImageLifecycle):
                     self.native('preferences-close-owned', self.close_arguments(), cleanup=True)
                 if not self.closed('preferences-cleanup-after', cleanup=True):
                     return {'clean': False, 'problem': 'preferences mount release is unresolved'}
+            if (self.backend == 'cryfs' and self.case.recipe['id'] == 'R07'
+                    and (directory_preferences.case_sessions(self.source, self.mountpoint)
+                         or directory_preferences.case_sessions(self.source.with_name('cancelled'), self.mountpoint))):
+                return {'clean': False, 'problem': 'CryFS session ownership is unresolved'}
             if (self.case.status == 'FAIL' and self.backend == 'cryptomator' and self.source_identity is not None
                     and not self.restore_detached_fence()):
                 return {'clean': False, 'problem': 'preferences fence restoration is unresolved'}
@@ -248,7 +252,9 @@ class MacPreferencesLifecycle(MacImageLifecycle):
         if case.recipe['id'] == 'V09':
             self.profile(mount_root_metadata(cipher), backing_directory, passphrase)
             return
-        Path(self.mountpoint).mkdir(mode=0o700)
+        point = Path(self.mountpoint)
+        point.mkdir(mode=0o700)
+        underlay = mount_root_metadata(point.lstat())
         for phase in ('credential-open',) if credential_entry else PHASES:
             self.terminal(phase, 'mount', [str(self.source), self.mountpoint], passphrase)
             self.volume = self.observe(phase + '-mounted')
@@ -258,6 +264,25 @@ class MacPreferencesLifecycle(MacImageLifecycle):
             self.close(phase + '-close', phase + '-volume-before-close')
             case.check(phase + '-detached', self.closed(phase + '-released'))
             self.volume = None
+        if credential_entry and case.recipe['parameters']['credential_refusals']:
+            self.refuse_credentials(passphrase, mount_root_metadata(cipher), underlay)
+
+    def refuse_credentials(self, secret, cipher, underlay):
+        point = Path(self.mountpoint)
+
+        def released(name):
+            return (self.closed(name + '-closed') and self.backing_identity() == self.backing
+                    and mount_root_metadata(self.source.lstat()) == cipher
+                    and mount_root_metadata(point.lstat()) == underlay
+                    and not directory_preferences.case_sessions(self.source, point)
+                    and not directory_preferences.case_sessions(self.source.with_name('cancelled'), point))
+
+        def argv(action, operands):
+            return [self.binary, action, '--type', self.backend, *map(str, operands)]
+
+        if not released('credential-before-refusals'):
+            raise ValueError('The original closed CryFS fixture changed')
+        directory_preferences.credential_refusals(self, self.source, point, secret, argv, released)
 
 
 def macos_preferences_case(case, inputs, identity, state):
@@ -267,10 +292,8 @@ def macos_preferences_case(case, inputs, identity, state):
         case.block('setup', {'policy': 'physical-mac-happy-only', 'capability': 'directory-worker-loss'})
     expected = macos_preferences_recipe(backend)
     if case.recipe['id'] == 'R07':
-        if case.recipe['parameters'].get('negative_policy') == 'physical-mac-happy-only':
-            admit_image_case(case, identity, macos_credential_refusal_recipe(expected))
-            case.block('setup', {'policy': 'physical-mac-happy-only', 'capability': 'credential-refusal-cases'})
-        expected = directory_credential_recipe(expected)
+        expected = (macos_credential_refusal_recipe(expected) if case.recipe['parameters']['credential_refusals']
+                    else directory_credential_recipe(expected))
     elif case.recipe['id'] == 'V09':
         expected = macos_directory_profile_recipe(backend)
     admit_image_case(case, identity, expected)

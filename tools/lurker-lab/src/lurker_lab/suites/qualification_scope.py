@@ -151,7 +151,7 @@ def credential_scope_keys(host):
     key = cryfs.replace('/R02/', '/R07/')
     if host == 'macos':
         base = key.removesuffix('/default')
-        return base + '/happy-only', base + '/negative-policy-blocked'
+        return base + '/happy-only', base + '/credential-refusals'
     return key,
 
 
