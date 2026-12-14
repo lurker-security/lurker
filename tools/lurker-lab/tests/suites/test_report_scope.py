@@ -8,6 +8,12 @@ from lurker_lab.suites.report_scope import report_labels, report_scope
 
 
 class FullReportScopeTests(unittest.TestCase):
+    def test_inventory_matches_the_public_package_selection_and_ordered_checks(self):
+        import subprocess
+        import sys
+        root = Path(__file__).resolve().parents[2]
+        subprocess.run([sys.executable, "-B", "generate_inventory.py", "--check"], cwd=root, check=True)
+
     def test_every_published_catalog_variant_has_one_row_before_any_host_runs(self):
         inventory = Path(__file__).resolve().parents[4] / "DIRECTIVES/TEST_SUITES/TEST_CASES.html"
         variants = re.findall(r'data-status="(\w+)".*?<code class="key">([^<]+)</code>',

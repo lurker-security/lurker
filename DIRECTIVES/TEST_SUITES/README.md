@@ -9,6 +9,15 @@ The package commands are available. Native acceptance is in progress.
 
 Open the [HTML test case inventory](TEST_CASES.html) to search procedures by host, inspect each variant’s checks, and find planned cases and separate campaigns.
 
+From `tools/lurker-lab`, run `python generate_inventory.py` after you change
+a recipe, selection rule or procedure. Use `python generate_inventory.py --check`
+to compare the committed example with the planner. Use
+`python generate_inventory.py --config /path/to/site.toml --output /path/to/index.html`
+for a private site. This reads the permissions and disk assignments. It does not
+contact the hosts or read test results. The page shows the selected tests before
+runtime checks. Build checks, duplicate names and unavailable variants have
+separate filters.
+
 Open `OUTPUT_ROOT/full-report/index.html` for the [all-host report](ROUND.md#read-the-all-host-report). The coordinator updates it after collection. Before the first run, use `lurker-test full-report --destination ./preview` and open `preview/index.html`. The same template shows every case in both reports.
 
 Use the [package console](ROUND.md#package-console) for full runs and

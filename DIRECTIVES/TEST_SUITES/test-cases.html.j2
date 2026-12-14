@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lurker test case inventory</title>
+<style>
+:root { color-scheme:light; --ink:#122e39; --muted:#485e70; --line:#d2dfe3; --action:#006970; --wash:#e8f5f2; }
+* { box-sizing:border-box; }
+body { margin:0; font:15px/1.5 system-ui,sans-serif; color:var(--ink); background:white; }
+main, .wrap { max-width:100rem; padding:0 clamp(1rem,3vw,3rem); margin:auto; }
+header { background:var(--ink); color:white; }
+header .wrap, nav .wrap, .fields, .scope, .cohort-heading { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1.2rem; }
+header .wrap { justify-content:space-between; padding-block:1.35rem; }
+h1,h2,h3,p { margin:0; }
+h1 { font-size:clamp(1.5rem,3vw,2.15rem); line-height:1.18; letter-spacing:-.035em; }
+h1 span { color:#8de3d4; }
+.summary { font-size:.9rem; }
+.summary small { color:#cfe1e7; }
+nav { border-bottom:1px solid var(--line); }
+nav .wrap { row-gap:0; }
+nav a { padding:.85rem 0 .7rem; font-size:.91rem; font-weight:650; text-decoration:none; border-bottom:3px solid transparent; }
+nav a:hover, nav a[aria-current] { border-color:var(--action); color:var(--ink); }
+nav .reports { margin-left:auto; display:flex; gap:1.1rem; flex-wrap:wrap; }
+a { color:var(--action); text-underline-offset:.17em; }
+a:hover { text-decoration-thickness:.15em; }
+main { padding-bottom:4rem; }
+h2 { font-size:1.55rem; letter-spacing:-.025em; line-height:1.24; }
+h3 { font-size:1.05rem; }
+main > section { padding-top:1.35rem; }
+.intro { color:var(--muted); max-width:58rem; margin:.45rem 0 1rem; }
+.filters { margin-top:.85rem; }
+.fields { align-items:end; gap:.6rem .8rem; }
+.fields label { flex:1 1 9rem; min-width:0; font-size:.84rem; font-weight:650; }
+.fields label:nth-child(3) { flex-grow:1.25; }
+.fields label:first-child { flex:1.8 1 14rem; }
+input,select,button { font:inherit; color:inherit; }
+input[type=search],select { display:block; width:100%; margin-top:.2rem; border:1px solid #9eafb8; background:white; border-radius:4px; padding:.45rem .55rem; height:2.45rem; font-size:.9rem; font-weight:400; }
+button,summary,select,.scope label { cursor:pointer; }
+#clear,dialog button:not(.checks) { padding:.4rem .9rem; min-height:2.45rem; border:1px solid #a0b4bd; border-radius:4px; background:white; }
+#clear:hover,dialog button:hover { background:var(--wash); }
+:focus-visible { outline:3px solid #0c8982; outline-offset:2px; }
+.scope { padding-top:.8rem; font-size:.88rem; row-gap:.5rem; }
+.scope label { display:flex; align-items:center; gap:.35rem; }
+.scope input { margin:0; width:1rem; height:1rem; accent-color:var(--action); }
+.scope span { color:var(--muted); font-variant-numeric:tabular-nums; }
+#result { margin-left:auto; font-weight:650; }
+#guide { font-size:.86rem; margin:.35rem 0; }
+#guide p { margin:.5rem 0; max-width:75rem; }
+#empty { margin:1rem 0; }
+.cohort-heading { margin:1.25rem 0 .6rem; padding:.65rem .8rem; background:var(--ink); color:white; justify-content:space-between; }
+.cohort-heading h3 { font-size:1.05rem; }
+.family { margin:.85rem 0 1.6rem; }
+.family-head { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:.5rem; background:#eef4f5; padding:.5rem .75rem; }
+.family-head h4 { margin:0; font-size:.98rem; }
+.family-head a { font-size:.85rem; }
+.procedure { border-bottom:1px solid var(--line); background:white; }
+.procedure summary { display:flex; align-items:baseline; gap:.75rem; padding:.7rem .75rem; font-weight:550; list-style:none; }
+.procedure summary::-webkit-details-marker { display:none; }
+.procedure summary:before { content:'+'; font:700 1.05rem/1 monospace; color:var(--action); }
+.procedure[open] > summary:before { content:'−'; }
+.procedure[open] > summary, .procedure summary:hover { background:var(--wash); }
+.id,.key,code { font-family:ui-monospace,Consolas,monospace; }
+.id { font-size:.85rem; color:var(--action); }
+.count { margin-left:auto; color:var(--muted); font-variant-numeric:tabular-nums; font-size:.82rem; text-align:right; }
+.body { padding:.1rem .85rem .8rem clamp(.85rem,3vw,2.3rem); }
+.body p { max-width:64rem; margin:.6rem 0; }
+.criterion { color:var(--muted); }
+.variant strong { margin-right:.45rem; font-size:.9rem; }
+.variant .key { display:block; margin:.22rem 0; color:var(--muted); }
+.checks { font-weight:650; }
+.nojs .interactive { display:none; }
+@media(max-width:53rem){
+  nav .wrap, nav .reports { gap:0 1rem; margin:0; }
+  nav a { padding:.45rem 0; font-size:.83rem; }
+  header .wrap { gap:.5rem; padding-block:1rem; }
+  .fields label:first-child { flex-basis:100%; }
+  .fields label,.fields label:nth-child(3) { flex:1 1 42%; }
+  #clear { flex:1 1 42%; }
+  #result { width:100%; margin:0; }
+  .scope { font-size:.82rem; column-gap:1rem; }
+  .scope label { min-height:1.6rem; }
+  .body { padding-inline:0; }
+  .count { font-size:.76rem; }
+}
+.criterion strong { color:var(--ink); padding-right:.35rem; }
+.variants { list-style:none; padding:0; margin:.85rem 0 0; }
+.variant { border-top:1px solid var(--line); padding:.55rem 0; }
+.key { font-size:.82rem; overflow-wrap:anywhere; }
+.state { display:inline-block; font-size:.74rem; font-weight:650; color:#174f53; background:#e3f2ee; padding:.05rem .35rem; border-radius:3px; margin-right:.25rem; }
+.state.planned,.state.optional,.state.excluded { background:#fff0d6; color:#774400; }
+.state.pilot,.state.alias,.state.build { background:#ede9fa; color:#51387d; }
+.meta,small { color:var(--muted); font-size:.82rem; overflow-wrap:anywhere; }
+small { display:block; }
+.checks { border:0; padding:.15rem .35rem; color:var(--action); background:transparent; text-decoration:underline; text-underline-offset:.15em; }
+table { border-collapse:collapse; width:100%; background:white; margin:1rem 0; font-size:.91rem; table-layout:fixed; }
+th,td { border-bottom:1px solid var(--line); text-align:left; vertical-align:top; padding:.6rem .75rem; overflow-wrap:anywhere; }
+th { background:#eaf0f1; }
+#campaigns th:first-child { width:20%; } #campaigns th:last-child { width:24%; }
+#controls th:first-child { width:4em; }
+#controls .reuse th:first-child { width:42%; }
+#components th:first-child { width:22%; }
+details.reference > summary { cursor:pointer; font-weight:650; padding:.4rem 0; color:var(--action); }
+dialog { width:min(52rem,94vw); max-height:85vh; padding:1.3rem; border:1px solid #71878c; border-radius:6px; color:var(--ink); }
+dialog::backdrop { background:#122c3690; }
+dialog header { background:white; padding:0; color:inherit; display:flex; align-items:start; justify-content:space-between; gap:1rem; }
+dialog h2 { font-size:1.65rem; }
+dialog code,dialog li { overflow-wrap:anywhere; }
+dialog li { margin:.55rem 0; }
+dialog li span { color:var(--muted); display:block; font-size:.84rem; }
+[hidden] { display:none !important; }
+.nojs .filters,.nojs .checks { display:none; }
+#filter-toggle { display:none; }
+@media(max-width:40rem){
+  nav .wrap { gap:0 1rem; } nav a { font-size:.82rem; }
+  nav .reports { width:100%; border-top:1px solid var(--line); }
+  main > section { padding-top:1rem; }
+  h2 { font-size:1.3rem; }
+  .scope { display:grid; grid-template-columns:1fr 1fr; }
+  #result { grid-column:1/-1; }
+  #filter-toggle { display:flex; justify-content:space-between; align-items:center; background:#edf4f5; border:0; width:100%; text-align:left; padding:.55rem; font-weight:600; color:var(--action); }
+  #filter-toggle[aria-expanded=false] ~ .fields, #filter-toggle[aria-expanded=false] ~ .scope label { display:none; }
+  #filter-toggle[aria-expanded=true] { margin-bottom:.5rem; }
+  .procedure summary { gap:.55rem; }
+  th,td { padding:.45rem .3rem; } table { font-size:.83rem; }
+}
+@media print { body { background:white; } header, header .summary small, h1 span { color:#15252c; background:white; padding:0; } nav,.filters,.checks,dialog { display:none; } }
+.scroll { overflow:auto; max-height:84vh; border:1px solid var(--line); }
+#matrix > p { margin:.25rem 0 .7rem; font-size:.86rem; color:var(--muted); }
+.matrix { margin:0; border-spacing:0; border-collapse:separate; width:100%; min-width:68rem; font-size:.87rem; font-variant-numeric:tabular-nums; }
+.matrix th,.matrix td { padding:.42rem .16rem; text-align:center; vertical-align:middle; overflow-wrap:normal; }
+.matrix tr > :first-child { text-align:left; width:24%; padding-left:.75rem; border-right:1px solid var(--line); position:sticky; left:0; background:white; }
+.matrix.single { min-width:0; }
+.matrix.single tr > :first-child { width:74%; }
+.matrix thead tr:first-child th { background:#e8eff1; font-size:.8rem; }
+.matrix thead { position:sticky; top:0; z-index:2; }
+.matrix thead tr > :first-child { z-index:1; }
+.matrix thead a { display:block; padding:.2rem 0; line-height:1.25; text-decoration:none; }
+.matrix thead a:hover { text-decoration:underline; }
+.matrix .group > *, .matrix .grand > * { font-weight:650; }
+.matrix tr.group > * { color:#285260; background:#edf4f5; }
+.matrix tr.grand > *, .matrix tr.cohort > * { color:white; background:var(--ink); }
+.matrix .cohort th { text-align:left; }
+.matrix .cohort span { font-weight:400; font-size:.8rem; margin-left:.8rem; }
+.matrix .case > * { padding:0; }
+.matrix .case td { color:#83949c; }
+.matrix .case:hover > *, .matrix .case:focus-within > * { background:#f0f8f7; }
+.matrix button { border:0; width:100%; min-height:2.35rem; padding:.35rem .15rem; background:none; color:var(--action); font-weight:600; line-height:1.35; }
+.matrix th button { text-align:left; display:flex; gap:.6rem; align-items:baseline; color:var(--ink); }
+.matrix .case td:last-child { background:#f2f7f7; }
+.matrix button:hover, .matrix button:focus-visible { background:#d5f1ed; color:#004649; text-decoration:underline; outline-offset:-3px; }
+.matrix button .state { margin:.2rem auto 0; display:block; width:fit-content; font-size:.7rem; }
+#case-view { width:min(64rem,96vw); padding:0; }
+#case-view header { position:sticky; top:0; padding:1rem; border-bottom:1px solid var(--line); align-items:center; }
+#case-view h2 { font-size:1.25rem; }
+#case-body { padding:1rem; }
+#case-body p { margin:.5rem 0; }
+#case-body h3 { margin-top:1rem; }
+#case-body .scroll { max-height:none; margin:.7rem 0 1rem; }
+#case-body .matrix { table-layout:auto; min-width:max-content; }
+#case-body .matrix th,#case-body .matrix td { padding:.25rem .7rem; }
+#case-body .matrix tbody tr:hover > * { background:var(--wash); }
+body:has(dialog[open]) { overflow:hidden; }
+@media(max-width:53rem){
+  .matrix { min-width:63rem; font-size:.81rem; }
+  .matrix tr > :first-child { width:10rem; padding-left:.45rem; }
+  .matrix th button { display:block; padding:.4rem 0; }
+  .matrix .id,.matrix .cohort span { display:block; margin:0; font-size:.76rem; }
+  .matrix button { min-height:2.7rem; }
+  .matrix .group th { line-height:1.25; }
+  #case-view header,#case-body { padding:.75rem; }
+  #case-view h2 { font-size:1.1rem; }
+}
+@media print {
+  .scroll { overflow:visible; max-height:none; border:0; }
+  .matrix { min-width:0; font-size:8pt; }
+  .matrix thead th { font-size:7pt; }
+  .matrix tr > :first-child,.matrix thead { position:static; }
+  .matrix tr { break-inside:avoid; }
+  .matrix tr.grand > *,.matrix tr.cohort > * { color:var(--ink); }
+}
+</style>
+</head>
+<body class="nojs">
+<header><div class="wrap">
+<h1><span>Lurker</span> / Test inventory</h1>
+<div class="summary"><b>{{ totals.selected }} selected · {{ totals.selected + totals.excluded }} available · {{ hosts|length }} hosts</b>
+<small>{{ groups|length }} case IDs across all scopes · {{ "Site permissions" if custom else "Example permissions" }}</small></div>
+</div></header>
+<nav aria-label="Inventory views"><div class="wrap">
+<a class="interactive" href="#matrix">Coverage matrix</a><a href="#catalog">Case catalog</a><a class="interactive" href="#hosts">By host</a>
+<a href="#campaigns">Special campaigns</a><a href="#controls">Infrastructure</a><a href="#components">Components</a>
+<!-- Site report links -->
+</div></nav>
+<main>
+<section id="inventory">
+<h2 id="view-title">Case catalog</h2>
+<form id="filters" class="filters" role="search" aria-label="Filter cases">
+<button type="button" id="filter-toggle" aria-expanded="false" aria-controls="fields scope">Search and filter <span>+</span></button>
+<div id="fields" class="fields">
+<label>Search<input id="q" type="search" placeholder="Case ID, action, engine or filesystem"></label>
+<label>Cohort<select id="cohort"><option value="">All cohorts</option>
+<option value="core">Core</option><option value="family">Platform family</option>
+<option value="specific">Platform specific</option></select></label>
+<label>Category<select id="family"><option value="">All categories</option></select></label>
+<label>Host<select id="host"><option value="">All hosts</option>
+{% for host, name in hosts.items() %}
+<option value="{{ host }}">{{ name }}</option>
+{% endfor %}
+</select></label>
+<button type="reset" id="clear">Reset</button>
+</div>
+<div id="scope" class="scope" role="group" aria-label="Variant scope">
+{% for scope, title in filters.items() if totals[scope] %}
+<label><input type="checkbox" name="scope" value="{{ scope }}"{% if scope == "selected" %} checked{% endif %}>{{ title }} <span>{{ totals[scope] }}</span></label>
+{% endfor %}
+<output id="result" aria-live="polite"></output>
+</div>
+</form>
+<details class="reference" id="guide">
+<summary>Scope and exceptions</summary>
+<p><strong>Core</strong> covers shared behavior across the eleven hosts. FreeBSD and OpenBSD support the V03 reader tests. V10, R04 and R05 exclude macOS. R08 applies to hosts with a supported binary keyfile route, which excludes NetBSD.</p>
+<p><strong>Platform family</strong> covers shared Linux checks. Arch Linux D01 and Ubuntu D03 share the writable UFS1 procedure. <strong>Platform specific</strong> covers individual distributions and operating systems.</p>
+<p><strong>Selected</strong> counts unique package QA variants for this configuration before host checks. <strong>Excluded</strong> shows available variants that require additional permission or an assigned disk. Neither count is a test result.</p>
+<p><strong>Build only</strong> lists source and package production checks. An <strong>alias</strong> shares a test with another case in the full run. A <strong>pilot</strong> runs separately. Planned cases and optional USB entries have no executable qualification case.</p>
+<p>See the <a href="PLAN.md">selection rules</a> and <a href="COMPLETION_CHECKLIST.md">completion checklist</a>.</p>
+</details>
+<p id="empty" hidden>No variants match. Select a scope or reset the filters.</p>
+<section id="matrix" hidden>
+<p>Select a case for its procedure, a count for its variants, or a host for its inventory. A dash means no matching variant.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Coverage matrix">
+<table id="coverage" class="matrix" aria-label="Variant counts by case and host"></table>
+</div>
+</section>
+<section id="catalog" aria-label="Case catalog">
+{% for prefix, title in labels.families.items() %}
+<section class="family" id="family-{{ prefix }}"><div class="family-head"><h3>{{ title }}</h3><a href="{{ files[prefix] }}.md">Specification</a></div>
+{% for case, name in labels.procedures.items() if case.startswith(prefix) %}
+<details class="procedure" id="{{ case }}"><summary><span class="id">{{ case }}</span><span>{{ name }}</span><span class="count">{{ groups[case]|length }}</span></summary>
+<div class="body"><p class="action">{{ actions[case][0] }}</p><p class="criterion"><strong>Expected</strong> {{ actions[case][1] }}</p><ul class="variants">
+{% for row in groups[case] %}
+<li class="variant" data-host="{{ row.host }}" data-scope="{{ row.category }}" data-status="{{ row.status }}"><span class="state {{ row.category }}">{{ filters[row.category] }}</span> <code class="key">{{ row.key }}</code>
+<div class="meta">{{ hosts[row.host] }}{% if row.recipe %} · {{ row.recipe.operation }} · {{ row.recipe.fixture }} <button type="button" class="checks" data-list="{{ row.index }}" aria-haspopup="dialog">{{ row.count }} checks</button>{% endif %}</div>
+<small>{{ row.note }}{% if row.suites %} Named suites · {{ row.suites|join(", ") }}{% endif %}</small></li>
+{% endfor %}
+</ul></div></details>
+{% endfor %}
+</section>
+{% endfor %}
+</section>
+</section>
+{% macro table(columns, rows) %}
+<table><thead><tr>{% for heading in columns %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead><tbody>
+{% for row in rows %}
+<tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table>
+{% endmacro %}
+<section id="campaigns"><h2>Special campaigns</h2>
+<p class="intro">These runs have their own fixtures, evidence, and cleanup. Select them separately from the eleven-host round. A normal reboot belongs to V10. A power cut belongs to the disposable-host campaign. See the <a href="CAMPAIGNS.md">campaign procedures</a>.</p>
+<p>Available campaign selections · {% for key in commands %}<code>{{ key }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+{{ table(["Campaign", "Action and acceptance"], campaigns) }}
+</section>
+<section id="controls"><h2>Test infrastructure</h2>
+<p class="intro">T01–T19 check readiness, dispatch, collection and reporting with controlled inputs. Use T04-preflight for the current readiness test. See the <a href="CONTROL_TESTS.md">control specifications</a>.</p>
+{{ table(["ID", "Input or event", "Expected observation"], controls) }}
+<details class="reference"><summary>Checks for saved-package reuse</summary><div class="reuse">{{ table(["Input or event", "Expected observation"], reuse) }}</div></details>
+</section>
+<section id="components"><h2>Component checks</h2>
+<p class="intro">The build procedures run the workspace and script tests. Native component checks and standalone programs also have their own entry points.</p>
+<table><thead><tr><th scope="col">Scope</th><th scope="col">Tests</th></tr></thead><tbody>
+<tr><td>Workspace</td><td>B01–B03 include the Rust workspace and Python script checks. The <a href="WORKSPACE.md">targeted verification list</a> adds opt-in native keyslot, credential, userspace, and Mac CLI and helper checks.</td></tr>
+<tr><td>Native guardian</td><td>The <a href="GUARDIAN.md">guardian controls</a> check protocol bytes and supervised lifecycle behavior.</td></tr>
+<tr><td>Existing test programs</td><td>The <a href="HARNESS_MAP.md">script map</a> connects standalone filesystem, credential, desktop, backend, package and recovery programs to their procedures.</td></tr>
+<tr><td>Lab tooling</td><td>The <a href="../../tools/lurker-lab/tests/suites/">suite tests</a> check preflight, execution, collection and reporting.</td></tr>
+</tbody></table>
+</section>
+</main>
+<dialog id="case-view" aria-labelledby="case-title">
+<header><h2 id="case-title"></h2><form method="dialog"><button>Close</button></form></header>
+<div id="case-body"></div>
+</dialog>
+<dialog id="detail" aria-labelledby="detail-title"><header><h2 id="detail-title">Ordered checks</h2><form method="dialog"><button>Close</button></form></header>
+<code id="detail-key"></code><ol id="detail-list"></ol></dialog>
+<script id="assertions" type="application/json">[
+{% for group in checks %}
+{{ group|tojson }}{{ "," if not loop.last }}
+{% endfor %}
+]</script>
+<script>
+'use strict';
+const find = selector => document.querySelector(selector);
+const filters = find('#filters');
+const hosts = Array.from(find('#host').options).slice(1);
+const scopes = Array.from(filters.querySelectorAll('[name=scope]'));
+const catalog = find('#catalog');
+const cohortNames = {core:'Core', family:'Platform family', specific:'Platform specific'};
+const sections = [
+  ['core','B'], ['core','S'], ['core','E'], ['core','V'], ['core','R'],
+  ['family','L'], ['family','D','Selected Linux distributions'],
+  ['specific','D'], ['specific','F'], ['specific','N'], ['specific','O'], ['specific','Y'], ['specific','M']
+];
+const sharedUFS = ['D01','D03'];
+const packageTitles = {
+  D01:'Linux package and writable UFS1', D03:'Linux package and writable UFS1',
+  D02:'Linux package and UFS2 helper', D04:'Linux package and UFS2 namespace',
+  D05:'Linux package and UFS2 access control', D06:'Linux package and UFS1 device'
+};
+const engines = {luks:'LUKS2', luks1:'LUKS1', apple:'Apple image', apfs:'APFS', veracrypt:'VeraCrypt',
+  cryptomator:'Cryptomator', cryfs:'CryFS', softraid:'CRYPTO', raid1c:'RAID1C', geli:'GELI',
+  pefs:'PEFS', cgd:'CGD', gnupg:'GnuPG', openssl:'OpenSSL'};
+const terms = {...engines, btrfs:'Btrfs', fat32:'FAT32', exfat:'exFAT', ntfs:'NTFS', hammer2:'HAMMER2',
+  ufs1:'UFS1', ufs2:'UFS2', xfs:'XFS', zfs:'ZFS', aes:'AES', cli:'CLI', 'cli-desktop-cli':'CLI → desktop → CLI',
+  'file-backed-dir':'file-backed directory', 'device-backed-dir':'device-backed directory', mixed:'mixed privileges'};
+const numbers = new Intl.NumberFormat('en-US');
+function count(n, noun) {
+  return numbers.format(n) + ' ' + noun + (n === 1 ? '' : 's');
+}
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function readVariant(element) {
+  const {host, scope:status} = element.dataset;
+  const parts = element.querySelector('.key').textContent.split('/');
+  const dimensions = parts.slice(2).filter(value => value !== 'none' && value !== 'default');
+  const label = hosts.find(item => item.value === host).text;
+  const description = dimensions.map(value => terms[value] || value.replaceAll('-', ' '));
+  element.prepend(node('strong', [label, ...description].join(' · ')));
+  const engine = parts[2] && parts[2] !== 'none' ? engines[parts[2]] || parts[2] : '';
+  return {element, host, hostLabel:label, engine, status, text:element.textContent.toLowerCase()};
+}
+
+// The matrix, case list and host inventory share the embedded catalog and assertion lists.
+const cases = Array.from(catalog.querySelectorAll('.procedure'), element => {
+  const id = element.id;
+  const original = element.querySelector('summary span:nth-child(2)');
+  const title = packageTitles[id] || original.textContent;
+  const category = element.closest('.family').querySelector('h3').textContent;
+  const text = [id, title, original.textContent, category, element.querySelector('.action').textContent,
+    element.querySelector('.body > ol')?.textContent,
+    element.querySelector('.criterion').textContent].join(' ').toLowerCase();
+  original.textContent = title;
+  return {id, title, text, element, rows:Array.from(element.querySelectorAll('.variant'), readVariant)};
+});
+for (const scope of scopes) {
+  const total = cases.reduce((n, item) => n + item.rows.filter(row => row.status === scope.value).length, 0);
+  scope.parentElement.querySelector('span').textContent = numbers.format(total);
+}
+
+const groups = sections.map(([cohort, family, label]) => {
+  const source = find('#family-' + family);
+  const title = label || source.querySelector('h3').textContent;
+  const items = cases.filter(item => item.id.startsWith(family) &&
+    (family !== 'D' || sharedUFS.includes(item.id) === (cohort === 'family')));
+  const element = node('section', '', 'family');
+  element.id = label ? 'family-UFS1' : source.id;
+  const heading = node('div', '', 'family-head');
+  heading.append(node('h4', title), source.querySelector('a').cloneNode(true));
+  element.append(heading, ...items.map(item => item.element));
+  if (!label) find('#family').add(new Option(title, family));
+  return {cohort, family, title, items, element};
+});
+catalog.replaceChildren();
+const cohorts = Object.entries(cohortNames).map(([id, name]) => {
+  const heading = node('div', '', 'cohort-heading');
+  const amount = node('span', '');
+  heading.append(node('h3', name), amount);
+  const members = groups.filter(group => group.cohort === id);
+  catalog.append(heading, ...members.map(group => group.element));
+  return {heading, amount, members};
+});
+
+function button(label, description, activate) {
+  const trigger = node('button', label);
+  trigger.type = 'button';
+  trigger.setAttribute('aria-label', description);
+  trigger.setAttribute('aria-haspopup', 'dialog');
+  trigger.addEventListener('click', activate);
+  return trigger;
+}
+
+function showCase(items, host) {
+  const body = find('#case-body');
+  const heading = find('#case-title');
+  const id = items.map(item => item.id).join(' / ');
+  heading.textContent = id + ' · ' + items[0].title;
+  const rows = items.flatMap(item => item.matches).filter(row => !host || row.host === host.value);
+  const platforms = hosts.filter(option => rows.some(row => row.host === option.value));
+  const scope = host ? host.text : count(platforms.length,'host');
+  body.replaceChildren(node('b', scope + ' · ' + count(rows.length,'variant')));
+  const spec = items[0].element.closest('.family').querySelector('a').cloneNode(true);
+  body.append(' · ', spec);
+  for (const item of items) {
+    if (items.length > 1) body.append(node('h3',item.id + ' · ' + item.rows[0].hostLabel));
+    for (const child of item.element.querySelectorAll('.body > :not(.variants)')) {
+      body.append(child.cloneNode(true));
+    }
+  }
+  const backends = [...new Set(rows.map(row => row.engine))].filter(Boolean).sort();
+  if (platforms.length > 1 && backends.length > 1) {
+    const scroll = node('div', '', 'scroll');
+    const table = node('table', '', 'matrix');
+    table.setAttribute('aria-label','Variant counts by host and engine');
+    const head = table.createTHead().insertRow();
+    for (const label of ['Host', ...backends]) head.append(node('th', label));
+    const grid = table.createTBody();
+    for (const platform of platforms) {
+      const tr = grid.insertRow();
+      tr.append(node('th', platform.text));
+      const matched = rows.filter(row => row.host === platform.value);
+      for (const engine of backends) {
+        tr.insertCell().textContent = matched.filter(row => row.engine === engine).length || '–';
+      }
+    }
+    scroll.append(table);
+    body.append(scroll);
+  }
+  const list = node('ul', '', 'variants');
+  for (const row of rows) list.append(row.element.cloneNode(true));
+  body.append(list);
+  find('#case-view').showModal();
+  find('#case-view').scrollTop = 0;
+}
+
+function renderMatrix(host) {
+  const table = find('#coverage');
+  const columns = hosts.filter(option => !host || option.value === host);
+  table.classList.toggle('single', Boolean(host));
+  table.replaceChildren();
+  const header = table.createTHead().insertRow();
+  header.append(node('th', 'Test case'));
+  for (const option of columns) {
+    const link = node('a', option.text);
+    link.href = '#hosts/' + option.value;
+    link.title = 'Open the ' + option.text + ' inventory';
+    const cell = node('th', '');
+    cell.append(link);
+    header.append(cell);
+  }
+  if (!host) header.append(node('th', 'Total'));
+  const totals = (parent, label, items, style) => {
+    const tr = parent.insertRow();
+    tr.className = style;
+    tr.append(node('th',label));
+    const rows = items.flatMap(item => item.matches);
+    for (const option of columns) {
+      tr.insertCell().textContent = rows.filter(row => row.host === option.value).length || '–';
+    }
+    if (!host) tr.insertCell().textContent = numbers.format(rows.length);
+  };
+  totals(table.tHead, 'Selected variants', cases, 'grand');
+  for (const cohort of cohorts) {
+    if (cohort.heading.hidden) continue;
+    const body = table.createTBody();
+    const heading = body.insertRow();
+    heading.className = 'cohort';
+    const label = node('th',cohort.heading.querySelector('h3').textContent);
+    label.colSpan = header.cells.length;
+    label.append(node('span',cohort.amount.textContent));
+    heading.append(label);
+    for (const group of cohort.members) {
+      if (!group.total) continue;
+      const active = group.items.filter(item => item.matches.length);
+      // D01 and D03 use the same UFS1 file procedure, with separate package checks.
+      const shared = group.family === 'D' && group.cohort === 'family';
+      totals(body,group.title,group.items,'group');
+      const lines = shared ? [active] : active.map(item => [item]);
+      for (const items of lines) {
+        const tr = body.insertRow();
+        tr.className = 'case';
+        const id = items.map(item => item.id).join(' / ');
+        const title = items[0].title;
+        const name = node('th','');
+        name.scope = 'row';
+        const open = button('', id + ' ' + title, () => showCase(items));
+        open.append(node('span',id,'id'),node('span',title));
+        name.append(open);
+        tr.append(name);
+        const rows = items.flatMap(item => item.matches);
+        for (const option of host ? columns : [...columns, null]) {
+          const matched = option ? rows.filter(row => row.host === option.value) : rows;
+          const cell = tr.insertCell();
+          if (!matched.length) {
+            cell.textContent = '–';
+            continue;
+          }
+          const selection = option ? option.text : 'All hosts';
+          const applicable = option ? items.filter(item => item.matches.some(row => row.host === option.value)) : items;
+          const caption = applicable.map(item => item.id).join(' / ') + ' · ' + selection + ' · ' + count(matched.length,'variant');
+          const drill = button(matched.length, caption, () => showCase(applicable, option));
+          const breakdown = [];
+          for (const scope of scopes) {
+            const n = matched.filter(row => row.status === scope.value).length;
+            if (!n) continue;
+            const label = n + ' ' + (scope.value === 'optional' ? 'USB' : scope.value);
+            breakdown.push(label);
+            if (scope.value !== 'selected' && option) drill.append(node('span',label,'state ' + scope.value));
+          }
+          drill.title = caption + ' · ' + breakdown.join(' · ');
+          cell.append(drill);
+        }
+      }
+    }
+  }
+}
+
+let view;
+let previousHost = '';
+function filterCases() {
+  const words = find('#q').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const host = find('#host').value;
+  const family = find('#family').value;
+  const cohort = find('#cohort').value;
+  const selected = new Set(scopes.filter(input => input.checked).map(input => input.value));
+  let total = 0;
+  let ids = 0;
+  for (const group of groups) {
+    const included = (!cohort || cohort === group.cohort) && (!family || family === group.family);
+    group.total = 0;
+    for (const item of group.items) {
+      const remaining = words.filter(word => !item.text.includes(word));
+      item.matches = item.rows.filter(row => {
+        const show = included && selected.has(row.status) && (!host || host === row.host) &&
+          remaining.every(word => row.text.includes(word));
+        row.element.hidden = !show;
+        return show;
+      });
+      const n = item.matches.length;
+      item.element.hidden = !n;
+      item.element.querySelector('.count').textContent = count(n, 'variant');
+      if (words.length) item.element.open = n > 0 && (n < 12 || words.includes(item.id.toLowerCase()));
+      if (n) ids++;
+      group.total += n;
+    }
+    group.element.hidden = !group.total;
+    total += group.total;
+  }
+  for (const section of cohorts) {
+    const subtotal = section.members.reduce((sum, group) => sum + group.total, 0);
+    section.heading.hidden = !subtotal;
+    section.amount.textContent = count(subtotal, 'variant');
+  }
+  find('#result').textContent = count(ids, 'case ID') + ' · ' + count(total, 'variant');
+  find('#empty').hidden = total > 0;
+  const matrix = view === 'matrix';
+  catalog.hidden = matrix;
+  find('#matrix').hidden = !matrix || !total;
+  if (matrix && total) renderMatrix(host);
+  const heading = matrix ? 'Coverage matrix' : 'Case catalog';
+  find('#view-title').textContent = view === 'hosts' ? find('#host').selectedOptions[0].text + ' inventory' : heading;
+}
+
+function showView() {
+  const target = location.hash.slice(1);
+  const [name, host] = target.split('/');
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  const anchor = document.getElementById(target);
+  const direct = anchor && catalog.contains(anchor) && anchor !== catalog;
+  if (view === 'hosts' && name !== 'hosts') find('#host').value = previousHost;
+  if (view !== 'hosts' && name === 'hosts') previousHost = find('#host').value;
+  const views = ['catalog', 'hosts', 'campaigns', 'controls', 'components'];
+  view = direct ? 'catalog' : views.includes(name) ? name : 'matrix';
+  const byHost = view === 'hosts';
+  find('#host').options[0].disabled = byHost;
+  if (byHost) {
+    find('#host').value = hosts.find(option => option.value === host)?.value || find('#host').value || hosts[0].value;
+  } else if (direct) {
+    filters.reset();
+    for (const scope of scopes) scope.checked = true;
+  }
+  for (const link of document.querySelectorAll('nav a[href^="#"]')) {
+    if (link.hash === '#' + view) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  for (const section of document.querySelectorAll('main > section')) {
+    section.hidden = section.id === 'inventory' ? !['matrix','catalog','hosts'].includes(view) : section.id !== view;
+  }
+  filterCases();
+  if (direct) {
+    if (anchor.matches('details')) anchor.open = true;
+    anchor.scrollIntoView();
+  } else window.scrollTo(0, 0);
+}
+find('#case-view').addEventListener('close', () => find('#case-body').replaceChildren());
+find('#filter-toggle').addEventListener('click', event => {
+  const toggle = event.currentTarget;
+  const expand = toggle.getAttribute('aria-expanded') === 'false';
+  toggle.setAttribute('aria-expanded', String(expand));
+  toggle.querySelector('span').textContent = expand ? '−' : '+';
+});
+find('#q').addEventListener('input', filterCases);
+filters.addEventListener('change', event => {
+  if (view === 'hosts' && event.target === find('#host')) {
+    history.replaceState(null, '', '#hosts/' + event.target.value);
+  }
+  filterCases();
+});
+filters.addEventListener('submit', event => event.preventDefault());
+filters.addEventListener('reset', () => {
+  const host = find('#host').value;
+  requestAnimationFrame(() => {
+    if (view === 'hosts') find('#host').value = host;
+    for (const item of cases) item.element.open = item.element.id === location.hash.slice(1);
+    filterCases();
+  });
+});
+window.addEventListener('hashchange', showView);
+showView();
+const dialog = document.querySelector('#detail');
+const checkLists = JSON.parse(document.querySelector('#assertions').textContent);
+document.addEventListener('click', event => {
+  const trigger = event.target.closest('.checks');
+  if (!trigger) return;
+  document.querySelector('#detail-key').textContent = trigger.closest('.variant').querySelector('.key').textContent;
+  const list = document.querySelector('#detail-list');
+  list.replaceChildren();
+  for (const [name, comparison, expected] of checkLists[Number(trigger.dataset.list)]) {
+    const item = document.createElement('li');
+    const id = document.createElement('code');
+    id.textContent = name;
+    const value = document.createElement('span');
+    value.textContent = 'Compare using ' + comparison + ' · Expected ' + JSON.stringify(expected);
+    item.append(id, value);
+    list.append(item);
+  }
+  dialog.showModal();
+});
+document.body.classList.remove('nojs');
+</script>
+</body>
+</html>
