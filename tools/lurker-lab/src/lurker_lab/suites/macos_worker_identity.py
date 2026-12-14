@@ -122,7 +122,10 @@ def installed_paths(installed, backend):
     app = Path(installed['path']).parents[2]
     helper = 'Contents/Helpers/' + ('lurker-cryptomator' if backend == 'cryptomator' else backend)
     worker = 'Contents/Resources/backends/cryptomator/runtime/bin/java' if backend == 'cryptomator' else helper
-    for name in sorted({'Contents/MacOS/lurker', helper, worker}):
+    programs = {'Contents/MacOS/lurker', helper, worker}
+    if backend == 'cryptomator':
+        programs.add('Contents/Resources/backends/cryptomator/lurker-cryptomator')
+    for name in sorted(programs):
         record = installed['files'][name]
         if record['mode'] not in {0o555, 0o755} or sha256_file(trusted_path(app / name)) != record['sha256']:
             raise ValueError('installed worker or monitor executable changed')
@@ -143,12 +146,17 @@ def worker_tokens(native, binding, installed, root):
         raise ValueError('monitor command does not own this session')
     child = native.child(parent)
     token, ppid, argv = native.observe(child, binding['worker'], worker)
-    tail = {'cryfs': ['--foreground', '-o', 'backend=fskit'],
-            'gocryptfs': ['-fg', '-q', '-passfile', '/dev/stdin'],
-            'cryptomator': ['-m', 'org.lurker.cryptomator/org.lurker.cryptomator.Main', 'mount']}[binding['backend']]
-    tail += [binding['source'], binding['mountpoint']]
+    if binding['backend'] == 'cryptomator':
+        # The installed launcher execs the bundled shell script, then the private JVM.
+        args = ['--enable-native-access=org.cryptomator.jfuse.linux.amd64,org.cryptomator.jfuse.linux.aarch64,org.cryptomator.jfuse.mac',
+                '-Xmx256m', '-Xss5m', '-Dfile.encoding=UTF-8', '--module-path', str(Path(worker).parents[2] / 'mods'),
+                '--add-modules', 'ALL-MODULE-PATH', '-m', 'org.lurker.cryptomator/org.lurker.cryptomator.Main', 'mount']
+    elif binding['backend'] == 'cryfs':
+        args = ['--foreground', '-o', 'backend=fskit']
+    else:
+        args = ['-fg', '-q', '-passfile', '/dev/stdin']
     if (ppid != parent or child != binding['worker']['pid'] or monitor == token
-            or not argv or argv[0] != worker or argv[-len(tail):] != tail
+            or argv != [worker, *args, binding['source'], binding['mountpoint']]
             or native.token(parent) != monitor or native.token(child) != token):
         raise ValueError('native child does not own the mounted test vault')
     return monitor, token

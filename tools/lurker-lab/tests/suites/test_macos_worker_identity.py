@@ -31,7 +31,9 @@ class MacWorkerIdentityTests(unittest.TestCase):
         child = [worker]
         if backend == 'cryptomator':
             monitor.append('9')
-            child.extend(['-Xmx256m', '-m', 'org.lurker.cryptomator/org.lurker.cryptomator.Main', 'mount'])
+            child.extend(['--enable-native-access=org.cryptomator.jfuse.linux.amd64,org.cryptomator.jfuse.linux.aarch64,org.cryptomator.jfuse.mac',
+                          '-Xmx256m', '-Xss5m', '-Dfile.encoding=UTF-8', '--module-path', '/app/mods', '--add-modules',
+                          'ALL-MODULE-PATH', '-m', 'org.lurker.cryptomator/org.lurker.cryptomator.Main', 'mount'])
         elif backend == 'cryfs':
             child.extend(['--foreground', '-o', 'backend=fskit'])
         else:
@@ -51,7 +53,7 @@ class MacWorkerIdentityTests(unittest.TestCase):
             self.native.observe.assert_called_with(101, self.binding['worker'], self.paths.return_value[1])
 
     def test_reject_changed_monitor_child_and_mount_arguments_before_signal(self):
-        for command, position in ((0, 2), (0, 3), (0, 5), (1, 0), (1, 3), (1, -1), (1, -2)):
+        for command, position in ((0, 2), (0, 3), (0, 5), (1, 0), (1, 3), (1, 6), (1, -1), (1, -2)):
             with self.subTest(command=command, position=position), self.assertRaises(ValueError):
                 self.commands('cryptomator')[command][position] = '/other'
                 self.observe()
@@ -64,6 +66,13 @@ class MacWorkerIdentityTests(unittest.TestCase):
         self.native.token.side_effect = [b'monitor', b'reused']
         with self.assertRaises(ValueError):
             self.observe()
+        self.native.interrupt.assert_not_called()
+
+    def test_unexpected_worker_options_block_the_fault(self):
+        for backend in ('cryptomator', 'gocryptfs', 'cryfs'):
+            with self.subTest(backend=backend), self.assertRaises(ValueError):
+                self.commands(backend)[1].insert(1, '--unplanned')
+                self.observe()
         self.native.interrupt.assert_not_called()
 
     def test_reject_unverified_task_or_ambiguous_children(self):
@@ -96,6 +105,24 @@ class MacWorkerIdentityTests(unittest.TestCase):
         for invalid in (b'', count + b'/app/cli\0\0/app/cli\0mount', count + b'\0/app/cli\0mount\0'):
             with self.assertRaises(ValueError):
                 identity.arguments(invalid)
+
+
+class InstalledPrograms(unittest.TestCase):
+    def test_cryptomator_requires_both_launchers_and_the_private_runtime(self):
+        root = '/Applications/Lurker.app/'
+        script = 'Contents/Resources/backends/cryptomator/lurker-cryptomator'
+        files = {name: {'mode': 0o755, 'sha256': 'original'} for name in (
+            'Contents/MacOS/lurker', 'Contents/Helpers/lurker-cryptomator',
+            'Contents/Resources/backends/cryptomator/runtime/bin/java', script)}
+        installed = {'layout': 'macos', 'path': root + 'Contents/MacOS/lurker', 'files': files}
+        with (patch.object(identity, 'trusted_path', side_effect=lambda path: path),
+              patch.object(identity, 'sha256_file', return_value='original')):
+            self.assertEqual(identity.installed_paths(installed, 'cryptomator'),
+                             (root + 'Contents/Helpers/lurker-cryptomator',
+                              root + 'Contents/Resources/backends/cryptomator/runtime/bin/java'))
+            files[script]['sha256'] = 'changed'
+            with self.assertRaises(ValueError):
+                identity.installed_paths(installed, 'cryptomator')
 
 
 if __name__ == '__main__':
