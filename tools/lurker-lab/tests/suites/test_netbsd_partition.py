@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import ObserverError
 from lurker_lab.suites.netbsd_partition import assigned_partition, wedge_extent
-from lurker_lab.suites.netbsd_partition_case import NetBsdPartitionCase, netbsd_partition_recipe
+from lurker_lab.suites.netbsd_partition_case import NetBsdPartitionCase, netbsd_partition_case, netbsd_partition_recipe
 from lurker_lab.suites.netbsd_partition_fixture import administrator_wedge_source, wedge_fixture
 from lurker_lab.suites.qa_catalog import assigned_catalog
 from lurker_lab.suites.qualification_scope import storage_scope_keys
@@ -36,6 +36,24 @@ class NetBsdPartitionControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'assigned serial'):
             assigned_partition(ASSIGNMENT)
         self.assertEqual(self.lookups, [('/sbin/sysctl', '-n', 'hw.disknames')])
+
+    def test_package_worker_requires_the_paired_file_before_admitting_each_wedge(self):
+        catalog, rows = assigned_catalog({'netbsd': {'devices': [ASSIGNMENT | {'kind': 'guest-disk'}]}}, {})
+        self.enterContext(patch('platform.system', return_value='NetBSD'))
+        self.enterContext(patch('os.getuid', return_value=1300))
+        self.enterContext(patch('os.geteuid', return_value=1300))
+        identity = Mock(system='NetBSD', sudo='/usr/pkg/bin/sudo', host_id='netbsd', uid=1300)
+        for row in rows:
+            if row['id'] == 'V01' and '/device/' in row['key']:
+                recipe = catalog['recipes'][row['recipe_sha256']]
+                case = Mock(recipe=recipe, planned=row, plan={'schema': 3})
+                case.block.side_effect = RuntimeError('missing wedge')
+                with self.subTest(key=row['key']):
+                    with self.assertRaisesRegex(RuntimeError, 'missing wedge'):
+                        netbsd_partition_case(case, None, identity, None, None, None, [])
+                    case.recipe = recipe | {'requires': recipe['requires'][:1]}
+                    with self.assertRaisesRegex(ValueError, 'recipe'):
+                        netbsd_partition_case(case, None, identity, None, None, None, [])
 
     def test_cgd_files_stay_available_without_the_nine_device_cases(self):
         def keys(devices):

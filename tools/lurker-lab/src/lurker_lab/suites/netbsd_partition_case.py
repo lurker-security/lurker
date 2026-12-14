@@ -15,6 +15,7 @@ from .bsd_storage_access import unrelated_bsd_access_denied
 from .bundles import load_json
 from .cases import ObserverError
 from .catalog import assertion, key_for
+from .execution_order import with_file_prerequisite
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata
@@ -229,9 +230,12 @@ class NetBsdPartitionCase:
 
 def netbsd_partition_case(case, inputs, identity, state, archive, owner, assignments):
     filesystem = case.recipe['parameters'].get('filesystem', 'ufs2')
+    expected = netbsd_partition_recipe(case.recipe['id'], filesystem=filesystem)
+    if case.plan['schema'] == 3:
+        expected = with_file_prerequisite(expected)
     if (identity.system != platform.system() or identity.system != 'NetBSD' or identity.host_id != 'netbsd'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
-            or case.recipe != netbsd_partition_recipe(case.recipe['id'], filesystem=filesystem)
+            or case.recipe != expected
             or case.planned['key'] != case.recipe['key'] or identity.sudo != '/usr/pkg/bin/sudo'):
         raise ValueError('the CGD partition case requires its original NetBSD login and recipe')
     selected = [device for device in assignments if 'partition_uuid' in device and device['transport'] in {'ata', 'sata'}]
