@@ -75,6 +75,11 @@ def full_report_data(scope, labels, rounds, supplements):
     current = (active["round"], snapshot["revision"]) if active else None
     cases = [case_row(key, scope.get(key, "Historical"), history.get(key, []), labels, current)
              for key in sorted(scope.keys() | history.keys())]
+    if active and active["kind"] == "qualification":
+        selected = set(active["keys"])
+        for row in cases:
+            if row["category"] == "Registered" and row["key"] not in selected:
+                row["category"] = "Outside selection"
     registered = [row for row in cases if row["category"] == "Registered"]
     hosts = []
     for host in HOST_IDS:

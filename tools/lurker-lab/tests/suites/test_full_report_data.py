@@ -44,7 +44,11 @@ class FullReportDataTests(unittest.TestCase):
         data = full_report_data(scope, report_labels(), [run, pilot], {})
         rows = {r["key"]: r for host in data["hosts"] for r in host["rows"]}
         self.assertEqual(rows[key]["status"], "FAIL")
-        self.assertEqual(rows[other]["status"], "NOT RUN")
+        self.assertEqual(data["totals"]["total"], 1)
+        self.assertNotIn(other, rows)
+        excluded, = data["additional"]
+        self.assertEqual((excluded["key"], excluded["category"], excluded["status"]),
+                         (other, "Outside selection", "NOT RUN"))
         self.assertEqual(rows[key]["history"][0]["status"], "PASS")
         self.assertEqual(data["active"]["round"], "full")
 

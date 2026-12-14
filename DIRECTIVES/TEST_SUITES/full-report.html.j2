@@ -196,7 +196,7 @@ footer { padding: 1.5rem 0 3rem; border-top: 1px solid var(--rule) }
 <details><summary>How coverage and retries are counted</summary>
 <p>BLOCKED means a prerequisite prevented completion. ERROR means the automation could not establish the outcome. History keeps the original MISSING and INVALID labels.</p>
 <p>NOT RUN means there is no recorded start. RUNNING requires a recorded start. Planned, optional, pilot-only and historical entries appear outside the registered totals.</p>
-<p>The overview uses one published qualification. If none exists, it shows one pilot. Cases outside that snapshot show NOT RUN. History retains all attempts.</p>
+<p>For a published qualification, totals include only the registered cases in that plan. Other catalog entries remain visible below. Without a qualification, totals cover the entire registered inventory and show results from one published pilot if available. Cases outside that snapshot show NOT RUN. History retains all attempts.</p>
 </details></section>
 <section id="hosts"><h2>Results by host</h2>{{ count_table(hosts, "Host", true) }}</section>
 <section id="suites"><h2>Results by suite</h2>{{ count_table(families, "Suite") }}
