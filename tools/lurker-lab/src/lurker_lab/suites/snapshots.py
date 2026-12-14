@@ -6,7 +6,10 @@ from .schema import QA_STATUSES, STATUSES, digest, fields, integer, schema, sequ
 
 
 def snapshot_record(value, round_record, plan_sha256):
-    fields(value, "schema round revision plan_sha256 cutoff inputs")
+    native = "native_host" in value
+    fields(value, "schema round revision plan_sha256 cutoff inputs" + (" native_host" if native else ""))
+    if native and value["native_host"] not in round_record["hosts"]:
+        raise ValueError("unknown native report host")
     if round_record.get("schema") == 3:
         if integer(value["schema"], 1) > 2:
             raise ValueError("unsupported QA snapshot schema")

@@ -51,7 +51,8 @@ def snapshot_files(root, frozen, snapshot):
     results = {}
     previous = load_json(frozen["files"]["baseline.json"]) if "baseline.json" in frozen["files"] else None
     profiles = comparison_profiles(frozen) if previous is not None else None
-    for scope in ["round", *frozen["plan"]["hosts"]]:
+    scopes = [snapshot["native_host"]] if "native_host" in snapshot else ["round", *frozen["plan"]["hosts"]]
+    for scope in scopes:
         prefix = "" if scope == "round" else "hosts/" + scope + "/"
         result, context = report_data(frozen["plan"], frozen["plan_sha256"], snapshot, evidence, bundles,
                                       frozen["presentation"], destination / prefix, root, scope)
@@ -70,7 +71,7 @@ def revisions(root):
     return sorted(int(path.name) for path in reports.iterdir() if re.fullmatch(r"[1-9][0-9]*", path.name))
 
 
-def publish_snapshot(root, inputs, cutoff):
+def publish_snapshot(root, inputs, cutoff, *, native_host=None):
     root = Path(root)
     with collection_lock(root):
         frozen = verify_archive(root)
@@ -78,6 +79,8 @@ def publish_snapshot(root, inputs, cutoff):
         revision = existing[-1] + 1 if existing else 1
         snapshot = {"schema": 2 if frozen["plan"]["schema"] == 3 else 1, "round": frozen["plan"]["round"], "revision": revision,
                     "plan_sha256": frozen["plan_sha256"], "cutoff": cutoff, "inputs": inputs}
+        if native_host is not None:
+            snapshot["native_host"] = native_host
         contents, results = snapshot_files(root, frozen, snapshot)
         parent = private_directory(root / "reports")
         destination = parent / str(revision)
@@ -94,7 +97,7 @@ def publish_snapshot(root, inputs, cutoff):
         finally:
             if temporary.exists():
                 shutil.rmtree(temporary)
-        return results["round"]
+        return results[native_host or "round"]
 
 
 def replay_snapshot(root, revision=None, scope="round"):

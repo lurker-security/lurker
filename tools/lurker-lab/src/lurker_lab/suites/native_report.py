@@ -35,7 +35,7 @@ def publish_host_report(archive, host, facts, destination, cutoff):
               for name in plan["hosts"]]
     # The coordinator can create the round just ahead of the target clock.
     # The snapshot starts at the round boundary. The receipts keep their native times.
-    publish_snapshot(local, inputs, max(cutoff, plan["created"], key=timestamp))
+    publish_snapshot(local, inputs, max(cutoff, plan["created"], key=timestamp), native_host=host)
     results = replay_snapshot(local, scope=host)
     closed = verify_bundle(local / "hosts" / host / base.manifest_sha256, plan["round"], host, plan_sha, base.manifest_sha256)
     for name in sorted(closed.files):

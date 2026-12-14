@@ -30,6 +30,20 @@ class NativeHostPublicationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already exists"):
             publish_host_report(self.fixture.root, "debian", self.facts, self.destination, self.fixture.plan["deadline"])
 
+    def test_worker_renders_only_its_own_host_even_in_an_eleven_host_round(self):
+        from lurker_lab.common.inventory import HOST_IDS
+        self.fixture.freeze_hosts(sorted(HOST_IDS), "all-hosts")
+        self.fixture.native_input()
+        result = publish_host_report(self.fixture.root, "debian", self.fixture.incoming_path(),
+                                     self.destination, self.fixture.plan["deadline"])
+        root = self.destination / "native" / self.fixture.plan["round"]
+        reports = root / "reports/1"
+        self.assertFalse((reports / "index.html").exists())
+        self.assertEqual([path.name for path in (reports / "hosts").iterdir()], ["debian"])
+        self.assertEqual(replay_snapshot(root, scope="debian"), result["results"])
+        with self.assertRaisesRegex(ValueError, "unknown report scope"):
+            replay_snapshot(root, scope="ubuntu")
+
     def test_changed_native_html_invalidates_the_whole_transfer(self):
         result = publish_host_report(self.fixture.root, "debian", self.facts, self.destination, self.fixture.plan["deadline"])
         report = self.destination / result["report"]
