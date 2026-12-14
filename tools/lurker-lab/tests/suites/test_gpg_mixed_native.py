@@ -28,5 +28,5 @@ class NativeGnuPGMixedControls(unittest.TestCase):
     def test_native_two_recipient_mixed_envelope_seven_restorations_and_wrong_credential_refusal(self):
         self.verify('debian')
 
-    def test_native_happy_only_mac_policy_on_this_vm(self):
+    def test_mac_recipe_with_native_crypto_and_wrong_credential(self):
         self.verify('macos')

@@ -55,5 +55,5 @@ class NativeCMSRecipientControls(unittest.TestCase):
     def test_native_two_kem_recipients_and_four_independent_restorations(self):
         self.verify('debian')
 
-    def test_native_happy_only_mac_policy_on_this_vm(self):
+    def test_mac_recipe_with_native_crypto(self):
         self.verify('macos')

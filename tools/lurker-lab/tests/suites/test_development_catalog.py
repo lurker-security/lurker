@@ -496,8 +496,6 @@ class DevelopmentCatalogTests(unittest.TestCase):
             if recipe["id"] in {"E10", "E11"}:
                 self.assertFalse(recipe["parameters"]["negative_tests_permitted"])
                 self.assertTrue(recipe["key"].endswith("/negative-policy-blocked"))
-            elif recipe["suite"] == "file":
-                self.assertTrue(recipe["parameters"]["happy_only"])
 
     def test_default_selection_preserves_the_existing_fixed_pilot(self):
         registered = supported_operations("debian")

@@ -6,6 +6,7 @@ import stat
 
 from .age_passphrase import terminal_check
 from .credential_recipe import credential_smoke_recipe
+from .helper_recipe import helper_system
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .private_cleanup import cleanup_private_trees
@@ -37,7 +38,7 @@ def keyfile_snapshot(path):
 
 def credential_smoke(case, inputs, identity, state):
     expected = credential_smoke_recipe(identity.host_id)
-    if case.recipe != expected or (identity.system == "Darwin" and not expected["parameters"]["happy_only"]):
+    if case.recipe != expected or identity.system != helper_system(identity.host_id):
         raise ValueError("credential generation requires its frozen native recipe")
     binary = installed_candidate(case, state)
     environment = private_environment(case, inputs)
@@ -58,12 +59,11 @@ def credential_smoke(case, inputs, identity, state):
         terminal_check(case, "passphrase-terminal-protocol", result)
         case.check("passphrase-exit", result["exit"])
         case.check("passphrase-format", result["generated_passphrase_valid"])
-        if not expected["parameters"]["happy_only"]:
-            result = case.private_operation("keyfile-repeat", [binary, "generate-keyfile", str(keyfile)],
-                                            case.work, environment, inputs)
-            terminal_check(case, "keyfile-repeat-terminal-protocol", result)
-            case.check("keyfile-repeat-exit", result["exit"])
-            case.check("keyfile-original-preserved", keyfile_snapshot(keyfile) == original)
+        result = case.private_operation("keyfile-repeat", [binary, "generate-keyfile", str(keyfile)],
+                                        case.work, environment, inputs)
+        terminal_check(case, "keyfile-repeat-terminal-protocol", result)
+        case.check("keyfile-repeat-exit", result["exit"])
+        case.check("keyfile-original-preserved", keyfile_snapshot(keyfile) == original)
         observed = installed_package_unchanged(state)
         case.add_evidence("installed-source-final", observed)
         case.check("installed-source-unchanged", observed.get("bytes_match") is True and observed.get("admin_owned") is True)

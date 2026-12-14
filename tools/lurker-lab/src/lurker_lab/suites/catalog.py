@@ -54,8 +54,6 @@ def key_for(host, identifier, *, backend=None):
         values.update(backend=backend, source='file', credential='passphrase', frontend='cli')
     if identifier == 'E11':
         values.update(backend=backend, source='file', privilege='mixed', credential='passphrase', frontend='cli', variant='missing-dependency')
-    if host == "macos" and identifier in {"S01", "S02", "S08", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09"}:
-        values["variant"] = "happy-only"
     if host == 'macos' and identifier in {'E10', 'E11'}:
         values['variant'] = 'negative-policy-blocked'
     return "/".join([host, identifier, *(values[name] for name in DIMENSIONS)])
@@ -99,11 +97,6 @@ def pilot_recipes(host, lockfile_sha256):
         for recipe in recipes:
             if recipe["id"] == "B04":
                 recipe["parameters"]["version"] = "0.1.0"
-            if recipe["id"] in {"S01", "E01"}:
-                recipe["parameters"]["happy_only"] = True
-                prefix, parameter = ("unknown-", "unknown") if recipe["id"] == "S01" else ("wrong-", "private_diagnostics")
-                recipe["assertions"] = [item for item in recipe["assertions"] if not item["id"].startswith(prefix)]
-                recipe["parameters"].pop(parameter)
     return recipes
 
 

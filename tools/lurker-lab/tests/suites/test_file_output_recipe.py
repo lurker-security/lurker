@@ -16,7 +16,7 @@ class FileOutputRecipeControls(unittest.TestCase):
                 parts = case_key(recipe['key'])
                 self.assertEqual(parts[2], backend)
                 self.assertEqual(parts[5:9], ['file', 'login-user', 'cli', 'passphrase'])
-                self.assertEqual(parts[-1], 'happy-only' if host == 'macos' else 'default')
+                self.assertEqual(parts[-1], 'default')
                 self.assertEqual(recipe['requires'], [key_for(host, 'B05')])
                 keys.add(recipe['key'])
                 identifiers = [item['id'] for item in recipe['assertions']]
@@ -40,13 +40,14 @@ class FileOutputRecipeControls(unittest.TestCase):
             for suffix in ('distinct-private-inode', 'original-inode-preserved', 'bytes-match', 'source-unchanged'):
                 self.assertIn(action + '-force-' + suffix, identifiers)
 
-    def test_physical_mac_policy_contains_no_refusal_operations_or_diagnostics(self):
-        recipe = file_output_recipe('macos', 'openssl')
-        self.assertTrue(recipe['parameters']['happy_only'])
-        self.assertEqual(recipe['parameters']['refusals'], [])
-        self.assertEqual(recipe['parameters']['private_diagnostics'], {})
-        self.assertFalse(any('refuse' in item['id'] for item in recipe['assertions']))
-        self.assertIn('decrypt-force-bytes-match', [item['id'] for item in recipe['assertions']])
+    def test_mac_freezes_all_sixteen_refusals_for_every_backend(self):
+        for backend in ('age', 'gnupg', 'openssl'):
+            recipe = file_output_recipe('macos', backend)
+            kinds = ['existing', 'same', 'hardlink', 'symlink-input', 'symlink-other', 'dangling', 'directory', 'fifo']
+            self.assertEqual(recipe['parameters']['refusals'], kinds)
+            expected = {f'{action}-refuse-{kind}' for action in ('encrypt', 'decrypt') for kind in kinds}
+            self.assertEqual(set(recipe['parameters']['private_diagnostics']), expected)
+            self.assertIn('decrypt-force-bytes-match', [item['id'] for item in recipe['assertions']])
 
     def test_recipe_data_is_private_to_each_variant_and_pilot_stays_fixed(self):
         first = file_output_recipe('debian', 'gnupg')

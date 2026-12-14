@@ -2,7 +2,6 @@
 
 from dataclasses import replace
 import inspect
-import platform
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -99,7 +98,7 @@ class CMSRecipientCaseTests(unittest.TestCase):
             recipe.update(cms_recipient_recipe(host))
             recipe['parameters']['input'] = self.expected
         self.case = self.fixture.case('E01', configure, host=host)
-        identity = SimpleNamespace(system='Darwin' if host == 'macos' else platform.system())
+        identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
         with patch('lurker_lab.suites.cms_recipients.installed_candidate', side_effect=self.installed):
             result = self.case.run(lambda case: cms_recipients(case, self.inputs, identity, {}, self.payload))
         self.assertIn(result['cleanup'], {'clean', 'not-needed'})
@@ -114,7 +113,7 @@ class CMSRecipientCaseTests(unittest.TestCase):
         result = self.execute()
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
 
-    def test_mac_policy_keeps_only_happy_operations(self):
+    def test_mac_checks_both_certificate_recipient_profiles(self):
         result = self.execute('macos')
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
 

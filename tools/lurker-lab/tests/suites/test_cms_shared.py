@@ -4,7 +4,6 @@ from dataclasses import replace
 import inspect
 import json
 from pathlib import Path
-import platform
 import sys
 from types import SimpleNamespace
 import unittest
@@ -129,7 +128,7 @@ class CMSSharedCaseTests(unittest.TestCase):
             recipe.update(cms_shared_recipe(host))
             recipe['parameters']['input'] = self.expected
         self.case = self.fixture.case('E01', configure, host=host)
-        identity = SimpleNamespace(system='Darwin' if host == 'macos' else platform.system())
+        identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
         with patch('lurker_lab.suites.cms_shared.installed_candidate', side_effect=self.installed), \
              patch('lurker_lab.suites.cms_shared.secrets.token_urlsafe', return_value=PASSWORD), \
              patch('lurker_lab.suites.cms_shared.secrets.token_bytes', return_value=KEY):
@@ -157,10 +156,16 @@ class CMSSharedCaseTests(unittest.TestCase):
         result = self.execute()
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
 
-    def test_happy_only_mac_policy_omits_invalid_key_request_and_fixture(self):
+    def test_mac_requires_the_invalid_key_length_refusal(self):
         result = self.execute('macos')
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
-        self.assertFalse((self.case.work / 'invalid-key').exists())
+        self.assertTrue((self.case.work / 'invalid-key').is_dir())
+        self.assertIn('invalid-key-diagnostic', [step['id'] for step in result['steps']])
+
+    def test_mac_rejects_partial_output_after_an_invalid_key(self):
+        self.binary.write_text(self.binary.read_text().replace('# FAILED_OUTPUT', "destination.write_bytes(b'partial')"))
+        result = self.execute('macos')
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'invalid-key-output-absent'))
 
     def test_wrong_hex_decoding_fails_cross_representation_restoration(self):
         self.binary.write_text(self.binary.read_text().replace('# WRONG_HEX', 'secret=bytes(32)'))

@@ -7,6 +7,7 @@ import stat
 
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
+from .file_catalog import require_file_recipe
 from .gpg_recipient_metadata import recipient_profile
 from .gpg_recipient_restore import restore_recipient
 from .gpg_recipients_fixture import GnuPGRecipients, PRIVATE_STDOUT
@@ -27,8 +28,7 @@ def listed_fingerprint(path, fingerprint):
 
 
 def gpg_recipients(case, inputs, identity, state, fixture):
-    if identity.system == 'Darwin' and case.recipe['parameters'].get('happy_only') is not True:
-        raise ValueError('the physical Mac requires a frozen happy-only file recipe')
+    require_file_recipe(case.recipe, identity, 'E04')
     if os.geteuid() == 0 or not inputs.tools.get('gpg'):
         case.block('setup', {'capability': 'login-user-gnupg-pq', 'available': False})
     binary = installed_candidate(case, state)

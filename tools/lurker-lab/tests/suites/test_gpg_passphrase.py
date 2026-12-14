@@ -1,6 +1,5 @@
 from dataclasses import replace
 from pathlib import Path
-import platform
 import sys
 from types import SimpleNamespace
 import unittest
@@ -91,10 +90,10 @@ class GnuPGPassphraseCaseTests(unittest.TestCase):
             recipe.update(gpg_passphrase_recipe(host))
             recipe['parameters']['input'] = self.expected
         self.case = self.fixture.case('E01', configure, host=host)
-        system = 'Darwin' if host == 'macos' else platform.system()
+        identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
         with patch('lurker_lab.suites.gpg_passphrase.installed_candidate', side_effect=self.installed), \
              patch('lurker_lab.suites.gpg_passphrase.secrets.token_urlsafe', side_effect=SECRETS):
-            result = self.case.run(lambda item: gpg_passphrase(item, self.inputs, SimpleNamespace(system=system), {}, self.payload))
+            result = self.case.run(lambda item: gpg_passphrase(item, self.inputs, identity, {}, self.payload))
         roots = [self.case.result_root] + ([] if retained else [self.case.work])
         for root in roots:
             for path in root.rglob('*'):
@@ -114,7 +113,7 @@ class GnuPGPassphraseCaseTests(unittest.TestCase):
         self.assertEqual(result['steps'][-1]['id'], 'cleanup-complete')
         self.assertEqual(self.payload.read_bytes(), b'Public GnuPG protocol control.\n' * 20)
 
-    def test_happy_only_mac_policy_requires_no_negative_gpg_request(self):
+    def test_mac_recipe_checks_the_full_passphrase_and_keyfile_sequence(self):
         self.assertEqual(self.execute(host='macos')['status'], 'PASS')
 
     def test_missing_gnupg_blocks_this_case_before_an_installed_product_operation(self):

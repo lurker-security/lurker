@@ -1,6 +1,5 @@
 from dataclasses import replace
 from pathlib import Path
-import platform
 import sys
 import time
 from types import SimpleNamespace
@@ -91,18 +90,16 @@ class AgeRecipientCaseTests(unittest.TestCase):
         case.check('installed-artifact-match', True)
         return str(self.binary)
 
-    def execute(self, host='debian', happy_override=None):
+    def execute(self, host='debian'):
         def configure(recipe):
             recipe.clear()
             recipe.update(age_recipient_recipe(host))
             recipe['parameters']['input'] = self.expected
-            if happy_override is not None:
-                recipe['parameters']['happy_only'] = happy_override
         self.case = self.fixture.case('E01', configure, host=host)
-        system = 'Darwin' if host == 'macos' else platform.system()
+        system = 'Darwin' if host == 'macos' else 'Linux'
         with patch('lurker_lab.suites.age_recipients.installed_candidate', side_effect=self.installed), \
              patch.object(self.case, 'private_operation', wraps=self.case.private_operation) as operations:
-            result = self.case.run(lambda item: age_recipients(item, self.inputs, SimpleNamespace(system=system), {}, self.payload))
+            result = self.case.run(lambda item: age_recipients(item, self.inputs, SimpleNamespace(host_id=host, system=system), {}, self.payload))
         for root in (self.case.work, self.case.result_root):
             for path in root.rglob('*'):
                 if path.is_file():
@@ -123,15 +120,16 @@ class AgeRecipientCaseTests(unittest.TestCase):
                 self.assertTrue(argv[argv.index(option) + 1].endswith(name + '.identity'))
         self.assertEqual(result['steps'][-1]['id'], 'cleanup-complete')
 
-    def test_mac_uses_only_happy_commands_and_never_generates_the_classical_fixture(self):
+    def test_mac_generates_and_rejects_the_classical_recipient(self):
         result, operations = self.execute(host='macos')
-        self.assertEqual(result['status'], 'PASS')
-        self.assertFalse(any(call.args[0].startswith('classical-') for call in operations))
+        self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
+        self.assertEqual([call.args[0] for call in operations[-3:]],
+                         ['classical-keygen', 'classical-recipient', 'classical-encrypt'])
 
-    def test_mac_refuses_a_recipe_that_could_run_negative_cases(self):
-        with patch('lurker_lab.suites.age_recipients.installed_candidate', side_effect=AssertionError('must refuse first')):
-            with self.assertRaisesRegex(ValueError, 'happy-only'):
-                self.execute(host='macos', happy_override=False)
+    def test_mac_cannot_accept_classical_encryption(self):
+        self.binary.write_text(self.binary.read_text().replace('SystemExit(7)', 'SystemExit(0)'))
+        result, _ = self.execute(host='macos')
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'classical-encrypt-exit'))
 
     def test_duplicate_keys_do_not_prove_two_independent_recipients(self):
         self.keygen.write_text(self.keygen.read_text().replace('# DUPLICATE_IDENTITY', "data=data.replace(b'bob',b'alice')"))
@@ -156,7 +154,7 @@ class AgeRecipientCaseTests(unittest.TestCase):
 
         case = self.fixture.case('E01', configure)
         with patch('lurker_lab.suites.age_recipients.installed_candidate', side_effect=self.installed):
-            result = case.run(lambda item: age_recipients(item, self.inputs, SimpleNamespace(system=platform.system()), {}, self.payload))
+            result = case.run(lambda item: age_recipients(item, self.inputs, SimpleNamespace(host_id='debian', system='Linux'), {}, self.payload))
         self.assertEqual((result['status'], result['reason'], result['cleanup']), ('FAIL', 'timeout', 'unknown'))
         self.assertEqual(result['steps'][-1]['id'], 'recipient-fixtures-ready')
         key = case.work / 'payload/alice.identity'

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
+from .file_catalog import require_file_recipe
 from .cms_certificates import certificate_fixtures
 from .cms_metadata import envelope_profile
 from .cms_selection import select_provider, verified_selection
@@ -29,8 +30,7 @@ def recipient_profile_matches(profile, parameters, expected_bytes):
 
 
 def cms_recipients(case, inputs, identity, state, fixture):
-    if identity.system == 'Darwin' and case.recipe['parameters'].get('happy_only') is not True:
-        raise ValueError('the physical Mac requires a frozen happy-only CMS recipe')
+    require_file_recipe(case.recipe, identity, 'E07')
     selected = select_provider(inputs)
     if os.geteuid() == 0 or selected is None:
         case.block('setup', {'capability': 'file.cms-shared', 'native_reference_available': False})

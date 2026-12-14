@@ -55,6 +55,5 @@ class NativeAgeReferenceControls(unittest.TestCase):
     def test_actual_hybrid_keys_two_recipient_stanzas_four_restorations_and_cleanup(self):
         self.verify('debian')
 
-    def test_happy_only_policy_uses_actual_crypto_without_a_classical_rejection(self):
-        # Exercise policy on the assigned VM; this is not native Mac acceptance.
+    def test_mac_recipe_with_native_hybrid_and_classical_keys(self):
         self.verify('macos')

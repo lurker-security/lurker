@@ -3,7 +3,6 @@
 from dataclasses import replace
 import os
 from pathlib import Path
-import platform
 import sys
 from types import SimpleNamespace
 import unittest
@@ -12,7 +11,7 @@ from unittest.mock import patch
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.file_output import file_output
-from lurker_lab.suites.file_output_recipe import EXISTS, SAME_INPUT, file_output_recipe
+from lurker_lab.suites.file_output_recipe import EXISTS, REFUSALS, SAME_INPUT, file_output_recipe
 import test_workspace as fixtures
 
 
@@ -99,7 +98,7 @@ class OutputControl:
             recipe.update(file_output_recipe(host, backend))
             recipe['parameters']['input'] = self.expected
         self.case = self.fixture.case('E01', configure, host=host)
-        identity = SimpleNamespace(system='Darwin' if host == 'macos' else platform.system())
+        identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
         with patch('lurker_lab.suites.file_output.installed_candidate', side_effect=self.installed), \
              patch('lurker_lab.suites.file_output.secrets.token_urlsafe', return_value=PASSWORD) as generated:
             result = self.case.run(lambda case: file_output(case, self.inputs, identity, {}, self.payload))
@@ -131,13 +130,33 @@ class FileOutputCaseTests(unittest.TestCase):
     def test_cms_output_semantics_bind_exactly_two_query_pairs(self):
         self.require_pass('openssl')
 
-    def test_happy_only_policy_has_no_refusal_fixtures_on_each_backend(self):
+    def test_mac_checks_every_refusal_before_forced_replacement_on_each_backend(self):
         for backend in ('age', 'gnupg', 'openssl'):
             with self.subTest(backend=backend):
                 control = OutputControl(self)
                 result = control.execute(backend, 'macos')
                 self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
-                self.assertFalse(any('refuse' in item['id'] for item in result['steps']))
+                steps = [item['id'] for item in result['steps']]
+                self.assertEqual([name for name in steps if '-refuse-' in name and name.endswith('-objects-unchanged')],
+                                 [f'{action}-refuse-{kind}-objects-unchanged'
+                                  for action in ('encrypt', 'decrypt') for kind in REFUSALS])
+                self.assertIn('decrypt-force-original-inode-preserved', steps)
+                self.assertEqual(result['cleanup'], 'clean')
+
+    def test_mac_detects_a_backend_invocation_during_decryption_refusal(self):
+        self.control.change('# REFUSAL_NATIVE', "if action=='decrypt':native()")
+        result = self.control.execute('openssl', 'macos')
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'decrypt-refuse-existing-backend-unused'))
+
+    def test_mac_refuses_an_incomplete_rejection_list_before_installation(self):
+        recipe = file_output_recipe('macos', 'age')
+        recipe['parameters']['refusals'].pop()
+        case = SimpleNamespace(recipe=recipe)
+        identity = SimpleNamespace(host_id='macos', system='Darwin')
+        with patch('lurker_lab.suites.file_output.installed_candidate') as admission:
+            with self.assertRaisesRegex(ValueError, 'output refusal selection'):
+                file_output(case, self.control.inputs, identity, {}, self.control.payload)
+        admission.assert_not_called()
 
     def test_nonzero_refusal_must_preserve_original_bytes(self):
         self.control.change('# REFUSAL_DAMAGE', "source.write_bytes(b'damaged input')")

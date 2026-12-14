@@ -28,5 +28,5 @@ class NativeGnuPGPassphraseControls(unittest.TestCase):
     def test_actual_symmetric_profiles_first_line_credentials_five_restorations_and_cleanup(self):
         self.verify('debian')
 
-    def test_happy_only_policy_uses_actual_gnupg_without_touching_the_physical_mac(self):
+    def test_mac_recipe_with_native_gnupg(self):
         self.verify('macos')
