@@ -155,16 +155,23 @@ class CaseCapacityTests(unittest.TestCase):
         self.assertFalse(result["admission_enforced"])
         self.assertTrue(all(item["additional_bytes"] == 0 for item in result["paths"].values()))
 
+    def test_mac_changed_keyfile_uses_the_full_image_budget(self):
+        from lurker_lab.suites.macos_keyfile_case import macos_keyfile_recipe
+        with patch('lurker_lab.common.capacity.volume', side_effect=observed):
+            report = case_capacity(self.roots, '/lab/job', self.environment, 'macos', macos_keyfile_recipe(True))
+        self.assertEqual(report['paths']['work']['additional_bytes'], GIB)
+
     def test_native_mac_guardian_demand_uses_the_selected_image_size(self):
         parameters = {'image_mib': 2176, 'negative': False}
         recipe = {'operation': 'macos-native-guardian', 'phase': 'exercise', 'parameters': parameters}
         with patch('lurker_lab.common.capacity.volume', side_effect=lambda path: observed(path, 4 * GIB)):
             positive = case_capacity(self.roots, '/lab/job', self.environment, 'macos', recipe)
-            blocked = case_capacity(self.roots, '/lab/job', self.environment, 'macos',
+            refusal = case_capacity(self.roots, '/lab/job', self.environment, 'macos',
                                     recipe | {'parameters': parameters | {'negative': True}})
         self.assertFalse(positive['ready'])
         self.assertEqual(positive['paths']['work']['additional_bytes'], 4352 * 1024**2)
-        self.assertTrue(blocked['ready'])
+        self.assertFalse(refusal['ready'])
+        self.assertEqual(refusal['paths']['work'], positive['paths']['work'])
 
     def test_mac_v01_budgets_the_image_for_every_veracrypt_filesystem(self):
         with patch('lurker_lab.common.capacity.volume', side_effect=observed):

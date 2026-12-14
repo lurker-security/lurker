@@ -16,7 +16,7 @@ class FileDependencyRecipeControls(unittest.TestCase):
                 recipe = file_dependencies_recipe(host, missing)
                 parts = case_key(recipe['key'])
                 self.assertEqual(parts[2], missing)
-                self.assertEqual(parts[5:9], ['file', 'mixed', 'cli', 'passphrase'])
+                self.assertEqual(parts[5:9], ['file', 'login-user' if host == 'macos' else 'mixed', 'cli', 'passphrase'])
                 self.assertEqual(recipe['requires'], [key_for(host, 'B05')])
                 self.assertEqual(recipe['parameters']['retained_backend'], 'openssl' if missing == 'gnupg' else 'gnupg')
                 self.assertEqual(recipe['parameters']['dependency_diagnostic'], DEPENDENCY_DIAGNOSTICS[missing])
@@ -36,11 +36,14 @@ class FileDependencyRecipeControls(unittest.TestCase):
         for item in recipe['assertions']:
             validate_expected(item['comparison'], item['expected'])
 
-    def test_mac_has_an_explicit_negative_policy_block_without_omitting_coverage(self):
+    def test_mac_freezes_a_process_sandbox_and_requires_all_file_facts(self):
         for missing in DEPENDENCY_DIAGNOSTICS:
             recipe = file_dependencies_recipe('macos', missing)
-            self.assertFalse(recipe['parameters']['negative_tests_permitted'])
-            self.assertEqual(case_key(recipe['key'])[-1], 'negative-policy-blocked')
+            self.assertTrue(recipe['parameters']['negative_tests_permitted'])
+            self.assertEqual(case_key(recipe['key'])[-1], 'missing-dependency')
+            self.assertEqual(recipe['parameters']['io_profile'], 'macos-sandbox')
+            self.assertNotIn('root_schema', recipe['parameters'])
+            self.assertTrue(set(FILE_DEPENDENCY_FACTS) <= {item['id'] for item in recipe['assertions']})
             self.assertEqual(len(recipe['assertions']), 27)
 
     def test_mutation_cannot_change_other_cases_pilot_or_qualification(self):

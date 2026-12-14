@@ -9,9 +9,9 @@ import pwd
 from lurker_lab.common.records import sha256_file
 from .age_passphrase import file_observation
 from .elf_runtime import SYSTEMS
-from .file_dependencies_recipe import FILE_DEPENDENCY_FACTS
+from .file_dependencies_recipe import FILE_DEPENDENCY_FACTS, file_dependencies_recipe
 from .file_discovery import discovery_candidates
-from .installed import installed_candidate
+from .installed import installed_candidate, installed_under_lock
 from .installed_files import observe_files
 from .isolation_authority import administrator_python
 from .isolation_commands import DEPENDENCY_DIAGNOSTICS
@@ -19,6 +19,7 @@ from .isolation_input import public_input_packet
 from .isolation_loader import IsolationLoaderQuery
 from .isolation_runtime import freeze_file_root
 from .isolation_transaction import FileIsolationTransaction
+from .macos_file_dependencies import macos_file_dependencies
 
 
 def isolated_terminal_valid(command, whole, prepared, name, uid, gid):
@@ -59,26 +60,32 @@ def isolated_terminal_valid(command, whole, prepared, name, uid, gid):
 def file_dependencies(case, inputs, identity, state, fixture, lock):
     parameters = case.recipe['parameters']
     missing, retained = parameters['missing_backend'], parameters['retained_backend']
-    mac_policy = case.recipe['host'] == 'macos'
-    if (missing not in DEPENDENCY_DIAGNOSTICS or retained != ('openssl' if missing == 'gnupg' else 'gnupg')
-            or case.recipe['key'].split('/')[2] != missing or parameters['root_schema'] != 3
-            or parameters['io_profile'] != 'file' or parameters['dependency_diagnostic'] != DEPENDENCY_DIAGNOSTICS[missing]
-            or parameters['negative_tests_permitted'] is not (not mac_policy)):
-        raise ValueError('dependency-isolation recipe differs from its frozen variant or policy')
-    if identity.system == 'Darwin' and not mac_policy:
-        raise ValueError('physical Mac cannot execute an intentionally missing dependency')
-    if mac_policy:
-        case.block('setup', {'capability': 'intentional-negative-file-tests', 'available': False,
-                             'policy': 'physical-mac-happy-only'})
-    if (identity.system not in SYSTEMS or os.geteuid() == 0 or not inputs.tools.get('python')
+    mac = case.recipe['host'] == 'macos'
+    if (mac != (identity.system == 'Darwin') or missing not in DEPENDENCY_DIAGNOSTICS
+            or retained != ('openssl' if missing == 'gnupg' else 'gnupg')
+            or case.recipe['key'].split('/')[2] != missing
+            or parameters['dependency_diagnostic'] != DEPENDENCY_DIAGNOSTICS[missing]
+            or parameters['negative_tests_permitted'] is not True):
+        raise ValueError('dependency-isolation recipe differs from its frozen variant or platform')
+    if (identity.system not in SYSTEMS | {'Darwin'} or os.geteuid() == 0 or not inputs.tools.get('python')
             or not inputs.tools.get('gpg' if retained == 'gnupg' else retained)):
         case.block('setup', {'capability': 'login-user-retained-'+retained, 'available': False})
     if lock.get('uid') != os.getuid() or lock.get('host_id') != case.recipe['host'] or identity.uid != os.getuid():
         raise ValueError('dependency-isolation worker differs from its original login owner')
-    try:
-        python = administrator_python(identity.system)
-    except (OSError, ValueError) as error:
-        case.block('setup', {'capability': 'native-administrator-python', 'error_type': type(error).__name__})
+    if mac:
+        expected = file_dependencies_recipe('macos', missing)
+        if (identity.host_id != 'macos' or os.geteuid() != identity.uid or case.recipe['key'] != expected['key']
+                or state['installed'].get('layout') != 'macos' or not installed_under_lock(state, lock)
+                or parameters['io_profile'] != 'macos-sandbox'
+                or parameters['private_diagnostics'] != expected['parameters']['private_diagnostics']):
+            raise ValueError('The Mac E11 case requires the frozen login-user sandbox profile')
+    else:
+        if parameters['root_schema'] != 3 or parameters['io_profile'] != 'file':
+            raise ValueError('The native E11 case requires the frozen file root profile')
+        try:
+            python = administrator_python(identity.system)
+        except (OSError, ValueError) as error:
+            case.block('setup', {'capability': 'native-administrator-python', 'error_type': type(error).__name__})
     binary = installed_candidate(case, state)
     fixture, expected = Path(fixture), parameters['input']
     if not fixture.is_file():
@@ -87,6 +94,8 @@ def file_dependencies(case, inputs, identity, state, fixture, lock):
     case.add_evidence('pinned-input', observed)
     case.check('pinned-input-match', observed.get('regular') is True and observed.get('bytes') == expected['bytes']
                and observed.get('sha256') == expected['sha256'])
+    if mac:
+        return macos_file_dependencies(case, inputs, state, fixture, binary)
     try:
         packet = public_input_packet(fixture.read_bytes())
         query = IsolationLoaderQuery(case)

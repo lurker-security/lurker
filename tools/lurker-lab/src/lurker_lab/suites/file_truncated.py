@@ -36,16 +36,10 @@ def file_truncated(case, inputs, identity, state, fixture):
     backend = parameters['backend']
     if backend not in {'age', 'gnupg', 'openssl'} or case.recipe['key'].split('/')[2] != backend:
         raise ValueError('truncated case backend differs from its frozen variant')
-    mac_policy = case.recipe['host'] == 'macos'
-    if parameters.get('negative_tests_permitted') is not (not mac_policy):
-        raise ValueError('truncated case negative policy differs from its host')
-    if identity.system == 'Darwin' and not mac_policy:
-        raise ValueError('physical Mac cannot execute a negative file recipe')
-    if parameters['truncations'] != list(TRUNCATIONS):
+    if (case.recipe['host'] == 'macos') != (identity.system == 'Darwin'):
+        raise ValueError('truncated case host differs from the native platform')
+    if parameters.get('negative_tests_permitted') is not True or parameters['truncations'] != list(TRUNCATIONS):
         raise ValueError('truncated case vectors differ from the frozen selection')
-    if mac_policy:
-        case.block('setup', {'capability': 'intentional-negative-file-tests', 'available': False,
-                             'policy': 'physical-mac-happy-only'})
     selected = select_provider(inputs) if backend == 'openssl' else None
     if os.geteuid() == 0 or not inputs.tools.get('python') or (backend == 'gnupg' and not inputs.tools.get('gpg')):
         case.block('setup', {'capability': 'login-user-' + backend, 'available': False})

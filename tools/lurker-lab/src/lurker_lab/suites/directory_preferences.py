@@ -193,6 +193,23 @@ def case_sessions(vault, point):
     return selected
 
 
+def credential_refusals(lifecycle, vault, point, secret, cli_argv, released):
+    case = lifecycle.case
+    cancelled = vault.with_name('cancelled')
+    if os.path.lexists(cancelled):
+        raise ValueError('The cancellation target must be absent')
+    refused = ((secret.strip(), 'mount', [vault, point]), (b'', 'mount', [vault, point]),
+               (None, 'create', [cancelled]))
+    for name, (value, action, operands) in zip(REFUSALS, refused, strict=True):
+        result = case.private_terminal_operation(name, cli_argv(action, operands), case.work, lifecycle.environment,
+                                                 lifecycle.inputs, ['Passphrase: '], [value], timeout_seconds=120,
+                                                 credential_mode=case.recipe['parameters']['terminal_input'])
+        terminal_check(case, name + '-terminal-protocol', result)
+        case.check(name + '-exit', result['exit'])
+        case.check(name + '-publication-absent', not os.path.lexists(cancelled) and not os.path.ismount(point)
+                   and released(name))
+
+
 class DirectoryPreferences:
     compiled = None
     probe = None
@@ -352,18 +369,11 @@ class DirectoryPreferences:
         case.check('credential-open-detached', not os.path.ismount(self.point) and not self.session_remains()
                    and mount_root_metadata(self.point.lstat()) == underlay)
 
-        cancelled = self.vault.with_name('cancelled')
-        refused = ((secret.strip(), 'mount', [self.vault, self.point]), (b'', 'mount', [self.vault, self.point]),
-                   (None, 'create', [cancelled]))
-        for name, (value, action, operands) in zip(REFUSALS, refused, strict=True):
-            result = case.private_terminal_operation(name, self.cli_argv(action, operands), case.work, self.environment,
-                                                     self.inputs, ['Passphrase: '], [value], timeout_seconds=120,
-                                                     credential_mode=case.recipe['parameters']['terminal_input'])
-            terminal_check(case, name + '-terminal-protocol', result)
-            case.check(name + '-exit', result['exit'])
-            case.check(name + '-publication-absent', not os.path.lexists(cancelled) and not os.path.ismount(self.point)
-                       and not self.session_remains() and mount_root_metadata(self.point.lstat()) == underlay
-                       and mount_root_metadata(self.vault.lstat()) == self.cipher)
+        def released(_name):
+            return (not self.session_remains() and mount_root_metadata(self.point.lstat()) == underlay
+                    and mount_root_metadata(self.vault.lstat()) == self.cipher)
+
+        credential_refusals(self, self.vault, self.point, secret, self.cli_argv, released)
 
     def exercise_destination_refusal(self):
         case = self.case

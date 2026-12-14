@@ -137,7 +137,7 @@ def required_capabilities(recipe):
             return set()
         return {'macos.fuse-t-installation'}
     if recipe['operation'] == 'macos-veracrypt-keyfile':
-        return set() if recipe['parameters']['negative'] else {'macos.macfuse-installation'}
+        return {'macos.macfuse-installation'}
     if recipe['operation'] in {'macos-veracrypt-profile', 'macos-veracrypt-storage'}:
         return {'macos.macfuse-installation'}
     if recipe['operation'] == 'macos-partition-storage':
@@ -257,7 +257,7 @@ def required_tools(recipe):
     if operation == 'macos-preferences' and recipe['parameters'].get('negative_policy') == 'physical-mac-happy-only':
         return set()
     if operation == 'macos-veracrypt-keyfile':
-        return set() if recipe['parameters']['negative'] else {'python'}
+        return {'python'}
     if operation == 'macos-veracrypt-profile':
         return {'python'}
     if operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:

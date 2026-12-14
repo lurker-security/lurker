@@ -1272,9 +1272,9 @@ class QualificationCandidateTests(unittest.TestCase):
                          for row in rows]
         self.assertIn("1 R02 default directory routes, starting with " + default_hammer2, other_qualification_gaps(wrong_hammer2))
         self.assertNotIn("R07 credential entry routes", gaps)
-        mac_policy_key = "macos/R07/cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/negative-policy-blocked"
-        only_happy_mac = [row for row in rows if row["key"] != mac_policy_key]
-        self.assertIn("1 R07 credential entry routes, starting with " + mac_policy_key, other_qualification_gaps(only_happy_mac))
+        mac_refusal_key = "macos/R07/cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/credential-refusals"
+        only_happy_mac = [row for row in rows if row["key"] != mac_refusal_key]
+        self.assertIn("1 R07 credential entry routes, starting with " + mac_refusal_key, other_qualification_gaps(only_happy_mac))
         self.assertNotIn("R08 binary keyfile routes", gaps)
         missing_veracrypt = 'dragonflybsd/R08/veracrypt/hammer2/inner/file/mixed/cli/keyfile/aes/default'
         remaining = [row for row in rows if row['key'] != missing_veracrypt]

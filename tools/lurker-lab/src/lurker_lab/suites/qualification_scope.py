@@ -151,7 +151,7 @@ def credential_scope_keys(host):
     key = cryfs.replace('/R02/', '/R07/')
     if host == 'macos':
         base = key.removesuffix('/default')
-        return base + '/happy-only', base + '/negative-policy-blocked'
+        return base + '/happy-only', base + '/credential-refusals'
     return key,
 
 
@@ -159,7 +159,7 @@ def keyfile_regression_keys(host):
     if host not in HOST_IDS:
         raise ValueError('unknown qualification host')
     family = 'linux' if host in LINUX else host
-    variants = ('happy-only', 'negative-policy-blocked') if host == 'macos' else ('default',)
+    variants = ('happy-only', 'changed-keyfile') if host == 'macos' else ('default',)
     return tuple('/'.join((host, 'R08', backend, filesystem, role, source, privilege, 'cli', 'keyfile', 'aes', variant))
                  for backend, filesystem, role, source, privilege in default_storage_routes(family, alternate_privilege=False)
                  if role == 'inner' and backend in BINARY_KEYFILE_BACKENDS for variant in variants)
