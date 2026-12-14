@@ -79,7 +79,17 @@ class MacStorageRefusalControls(unittest.TestCase):
         case = fixture.case
         fixture.volume = fixture.source_identity = None
         fixture.encrypted_volume = backend == 'apfs'
-        fixture.observe = Mock(return_value={} if backend in DIRECTORY_ENGINES else {'uuid': 'native-id'})
+        root = {'device': 15, 'inode': 18}
+        fixture.observe = Mock(return_value={'root': root} if backend in DIRECTORY_ENGINES else {'uuid': 'native-id'})
+
+        def sessions(source, point):
+            if source != fixture.source:
+                return []
+            device, inode = fixture.source_identity
+            return [{'backend': backend, 'source': str(source), 'mountpoint': str(point),
+                     'source_identity': {'device': device, 'inode': inode}, 'mounted_directory': root}]
+
+        self.enterContext(patch('lurker_lab.suites.macos_refusal_checks.case_sessions', side_effect=sessions))
         fixture.native = Mock(return_value=plistlib.dumps({'encrypted': backend == 'apple'}))
         fixture.probe_locked = Mock(return_value='native-id')
 
@@ -148,6 +158,58 @@ class MacStorageRefusalControls(unittest.TestCase):
         fixture = self.vault('V04', 'cryptomator')
         fixture.case.private_terminal_operation.return_value['diagnostics'] = {'unrelated': True}
         with self.assertRaisesRegex(CaseFailed, 'wrong-diagnostic'):
+            fixture.exercise(SECRET)
+
+    def test_duplicate_uses_live_original_and_real_alias_then_reopens(self):
+        for backend in BACKENDS:
+            with self.subTest(backend=backend):
+                fixture = self.vault('V05', backend)
+                case, directory = fixture.case, backend in DIRECTORY_ENGINES
+                command = case.private_terminal_operation
+
+                def inspect(label, argv, work, environment, inputs, prompts, credentials, **kwargs):
+                    path, other = map(Path, argv[-2:])
+                    self.assertTrue(path.samefile(fixture.source))
+                    self.assertNotEqual(str(other), fixture.mountpoint)
+                    self.assertTrue(other.is_dir())
+                    self.assertEqual(credentials, [SECRET] if directory or backend == 'apfs' else [])
+                    if label == 'same-source':
+                        self.assertEqual(path, fixture.source)
+                    else:
+                        self.assertNotEqual(path, fixture.source)
+                        self.assertEqual(path.is_symlink(), directory)
+                        if not directory:
+                            self.assertEqual(path.lstat().st_nlink, 2)
+                    return command.return_value
+
+                command.side_effect = inspect
+                fixture.exercise(SECRET)
+                self.assertEqual([call.args[0] for call in command.call_args_list], ['same-source', 'alias-source'])
+                self.assertIsNone(fixture.duplicate)
+                self.assertEqual([row['id'] for row in case.pending], ['cleanup-complete'])
+
+    def test_duplicate_cannot_leave_a_second_mount_or_change_the_original_payload(self):
+        fixture = self.vault('V05', 'apple')
+        command = fixture.case.private_terminal_operation
+
+        def residue(label, argv, *args, **kwargs):
+            (Path(argv[-1]) / 'residue').touch()
+            return command.return_value
+
+        command.side_effect = residue
+        with self.assertRaisesRegex(CaseFailed, 'same-source-and-mount-unchanged'):
+            fixture.exercise(SECRET)
+        self.assertFalse(fixture.cleanup()['clean'])
+        fixture = self.vault('V05', 'cryfs')
+        command = fixture.case.private_terminal_operation
+
+        def change(label, argv, *args, **kwargs):
+            if label == 'alias-source':
+                (Path(fixture.mountpoint) / 'refusal-proof.bin').write_bytes(b'wrong')
+            return command.return_value
+
+        command.side_effect = change
+        with self.assertRaisesRegex(CaseFailed, 'alias-source-payload-unchanged'):
             fixture.exercise(SECRET)
 
     def test_existing_destinations_use_the_real_prompt_contract_and_no_force(self):

@@ -12,7 +12,7 @@ from .installed_helper import installed_package_unchanged
 from .macos_directory_storage import MacDirectoryImage
 from .macos_guardian_evidence import registry_sessions
 from .macos_image_case import MacImageLifecycle, image_identity
-from .macos_refusal_checks import DATA, payload_digest, wrong_passphrase
+from .macos_refusal_checks import DATA, duplicate_clear, duplicate_opens, payload_digest, wrong_passphrase
 from .macos_keyfile_case import MacVeraCryptKeyfile
 from .qualification_scope import DIRECTORY_ENGINES
 
@@ -60,6 +60,17 @@ def protect_destination(lifecycle, passphrase):
 
 
 class StorageRefusals:
+    duplicate = None
+
+    def cleanup(self):
+        if self.duplicate is not None:
+            try:
+                if not duplicate_clear(self) or os.path.lexists(self.duplicate[2]):
+                    return {'clean': False, 'problem': 'duplicate fixture ownership unresolved'}
+            except (OSError, ValueError):
+                return {'clean': False, 'problem': 'duplicate fixture identity unavailable'}
+        return super().cleanup()
+
     def resources(self, label):
         table = self.native(label + '-mounts', ['/sbin/mount']).decode('utf-8')
         if not table.strip():
@@ -95,6 +106,8 @@ class StorageRefusals:
             case.check(phase + '-mount-identified', self.volume.get('uuid') == uuid)
             digest = payload_digest(self, phase, write=phase == 'open')
             case.check(phase + '-payload-match', digest == hashlib.sha256(DATA).hexdigest())
+            if phase == 'open' and case.recipe['id'] == 'V05':
+                duplicate_opens(self, passphrase)
             self.close(phase + '-close', phase + '-volume-before-close')
             case.check(phase + '-released', self.closed_fixture(phase + '-closed'))
             self.volume = None

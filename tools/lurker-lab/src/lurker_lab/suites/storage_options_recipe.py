@@ -1,6 +1,7 @@
 """Freeze the installed V08 storage option refusals."""
 
 from .catalog import LINUX, assertion, key_for
+from .directory_duplicate import FOLDER_DIAGNOSTIC, PATHS
 from .qualification_scope import refusal_scope_keys
 from .storage_commands import default_storage_profile
 from .storage_recipe import storage_command_assertions
@@ -38,6 +39,15 @@ def mac_vault_checks(identifier, backend, directory):
     for phase in ('open', 'reopen'):
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
                        assertion(phase + '-mount-identified'), assertion(phase + '-payload-match')))
+        if phase == 'open' and identifier == 'V05':
+            checks.append(assertion('duplicate-fixture-ready'))
+            for label in PATHS:
+                if label == 'alias-source':
+                    checks.append(assertion('duplicate-alias-matches'))
+                checks.extend((assertion(label + '-terminal-protocol'), assertion(label + '-exit', 1),
+                               assertion(label + '-diagnostic'), assertion(label + '-and-mount-unchanged'),
+                               assertion(label + '-payload-unchanged')))
+            checks.append(assertion('duplicate-leaves-retired'))
         checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-released')))
         if phase == 'open' and identifier == 'V04':
@@ -51,7 +61,7 @@ def macos_storage_refusal_recipe(key):
     if key not in refusal_scope_keys('macos') or '/V08/' in key:
         raise ValueError('Shared Mac storage refusal requires a planned V04 through V07 case')
     _, identifier, backend, filesystem, role, _, privilege, *_ = key.split('/')
-    if identifier in {'V04', 'V07'}:
+    if identifier in {'V04', 'V05', 'V07'}:
         checks = [assertion('installed-artifact-match'), assertion('native-inventory-readable')]
         directory = role == 'backing'
         if directory:
@@ -64,7 +74,13 @@ def macos_storage_refusal_recipe(key):
             diagnostics = {'refuse': {'existing-destination': diagnostic}}
         else:
             checks.extend(mac_vault_checks(identifier, backend, directory))
-            diagnostics = {'wrong': WRONG[backend]}
+            if identifier == 'V04':
+                diagnostics = {'wrong': WRONG[backend]}
+            else:
+                duplicate = (FOLDER_DIAGNOSTIC if directory else
+                             'Disk image is already attached. Close it before opening again.' if backend == 'apfs' else
+                             'Container or mount point is already in use.')
+                diagnostics = {label: {'duplicate-vault': duplicate} for label in PATHS}
         if directory:
             checks.append(assertion('apfs-backing-retired'))
         checks.extend((assertion('installed-source-unchanged'), assertion('native-negative-procedure-completed'),

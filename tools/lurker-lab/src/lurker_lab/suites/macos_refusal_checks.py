@@ -8,6 +8,8 @@ import stat
 
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .age_passphrase import terminal_check
+from .directory_duplicate import PATHS
+from .directory_preferences import case_sessions
 from .file_objects import descriptor_snapshot
 from .macos_image_case import held_image_mount, private_image_digest
 from .mounted_identity import MountGuard
@@ -123,3 +125,68 @@ def wrong_passphrase(lifecycle, passphrase):
     after = ciphertext_digest(lifecycle)
     case.add_evidence('wrong-after', {'ciphertext': after, 'underlay': mount_root_metadata(point.lstat())})
     case.check('wrong-source-unchanged', before == after)
+
+
+def active_fixture(lifecycle, label):
+    volume = lifecycle.observe(label + '-volume')
+    if volume != lifecycle.volume:
+        raise ValueError('original Mac mount changed during refusal')
+    sessions = []
+    if lifecycle.backend in DIRECTORY_ENGINES:
+        sessions = case_sessions(lifecycle.source, lifecycle.mountpoint)
+        if (len(sessions) != 1 or sessions[0]['source'] != str(lifecycle.source)
+                or sessions[0]['mountpoint'] != lifecycle.mountpoint or sessions[0]['backend'] != lifecycle.backend
+                or sessions[0]['source_identity'] != dict(zip(('device', 'inode'), lifecycle.source_identity, strict=True))
+                or sessions[0]['mounted_directory'] != {key: volume['root'][key] for key in ('device', 'inode')}):
+            raise ValueError('directory vault is missing its original native session')
+    return lifecycle.resources(label), sessions
+
+
+def duplicate_clear(lifecycle):
+    point, underlay, alias = lifecycle.duplicate
+    return (not os.path.ismount(point) and mount_root_metadata(point.lstat()) == underlay and not list(point.iterdir())
+            and (lifecycle.backend not in DIRECTORY_ENGINES or not case_sessions(alias, point)))
+
+
+def alias_matches(lifecycle, alias, original):
+    source, record = lifecycle.source, lifecycle.source.lstat()
+    if (not os.path.samestat(original, alias.lstat()) or original.st_uid != os.getuid()
+            or (record.st_dev, record.st_ino) != lifecycle.source_identity or record.st_uid != os.getuid()):
+        return False
+    if lifecycle.backend in DIRECTORY_ENGINES:
+        return stat.S_ISDIR(record.st_mode) and alias.is_symlink() and os.readlink(alias) == source.name
+    return record.st_mode == 0o100600 and record.st_nlink == 2 and os.path.samestat(record, alias.lstat())
+
+
+def duplicate_opens(lifecycle, passphrase):
+    case, source = lifecycle.case, lifecycle.source
+    directory = lifecycle.backend in DIRECTORY_ENGINES
+    alias = source.with_name('alias' + source.suffix)
+    point = Path(lifecycle.mountpoint).with_name('duplicate')
+    point.mkdir(mode=0o700)
+    underlay = mount_root_metadata(point.lstat())
+    lifecycle.duplicate = point, underlay, alias
+    before = active_fixture(lifecycle, 'duplicate-before')
+    case.add_evidence('duplicate-mountpoint', underlay)
+    case.check('duplicate-fixture-ready', underlay['mode'] == 0o40700 and underlay['uid'] == os.getuid()
+               and not os.path.lexists(alias) and duplicate_clear(lifecycle))
+    for label, path in zip(PATHS, (source, alias), strict=True):
+        if path == alias:
+            if directory:
+                alias.symlink_to(source.name, target_is_directory=True)
+            else:
+                os.link(source, alias, follow_symlinks=False)
+            original = alias.lstat()
+            case.check('duplicate-alias-matches', alias_matches(lifecycle, alias, original))
+        try:
+            secret = passphrase if directory or lifecycle.backend == 'apfs' else None
+            refuse(lifecycle, label, [lifecycle.binary, 'mount', '--type', lifecycle.backend, str(path), str(point)], secret)
+        finally:
+            if path == alias and not case.retained and duplicate_clear(lifecycle) and alias_matches(lifecycle, alias, original):
+                alias.unlink()
+        case.check(label + '-and-mount-unchanged', duplicate_clear(lifecycle) and not os.path.lexists(alias)
+                   and active_fixture(lifecycle, label + '-after') == before)
+        case.check(label + '-payload-unchanged', payload_digest(lifecycle, label) == hashlib.sha256(DATA).hexdigest())
+    point.rmdir()
+    lifecycle.duplicate = None
+    case.check('duplicate-leaves-retired', not os.path.lexists(point) and not os.path.lexists(alias))
