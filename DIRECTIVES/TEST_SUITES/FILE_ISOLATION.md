@@ -13,11 +13,31 @@ GnuPG tries both `gpg` and `gpg2`. Both backends try fixed paths after PATH.
 Include the OpenSSL `eopenssl` name and versioned Homebrew paths in the observation.
 An empty PATH does not prove dependency absence.
 
-Inspect each candidate through directory descriptors without following symbolic links.
+On Linux and the BSDs, inspect each candidate through directory descriptors without following symbolic links.
 Reject a linked or non-directory ancestor. Count a dangling final link as present.
 Require all candidate entries to be absent for the missing backend.
 Record the frozen search path, candidate list, and present entries.
 Keep this observation separate from the installed CLI's dependency-error assertion.
+
+## Mac process isolation
+
+Run as the login user under the same host lock as the verified installation.
+Use `macos_file_isolation.py` to make one `/usr/bin/sandbox-exec` profile for each missing tool.
+Include the search paths, fixed paths, resolved links and an existing private control file.
+Deny read and execute access to these paths. Keep the other backend available.
+Run the probe before copying the CLI or making a passphrase.
+Block the variant if the probe cannot verify isolation. Keep the probe log.
+Do not change a host tool, system setting or the application bundle.
+
+Repeat the path checks in each process before it starts the retained tool or CLI.
+Require the login UID, search path and retained tool digest to match the probe.
+Check the private CLI copy against the admitted executable before use.
+Require the retained tool version, then the exact missing dependency error.
+Check for partial output, staging files and input changes before the age round trip.
+Require a private ciphertext and an exact, private copy of the PDF after decryption.
+Recheck the installed application. Remove only the owned private trees after all processes exit.
+
+Use the following ELF and protected root procedures on Linux and the BSDs.
 
 ## Runtime inputs
 
@@ -410,6 +430,9 @@ Run `test_isolation_commands.py`, `test_isolation_execution.py`, and `test_isola
 Run `test_isolation_case.py` and `test_isolation_case_facts.py` for credential reuse, repeat refusal, and predefined facts.
 Run `test_isolation_retirement.py` and `test_isolation_case_operation.py` for process ownership, cleanup, metadata observation, and both source profiles.
 Run `test_file_dependencies_recipe.py` for both variants, B05 admission, ordered assertions and Mac isolation.
+Run `test_macos_file_isolation.py` for the path, access and control file checks.
+Run `test_macos_file_dependencies.py` for the private terminal, refusal, recovery and cleanup checks.
+These controls simulate the Mac launcher. Require both native Mac receipts for acceptance.
 Run `test_isolation_case_native.py` with both native manifests and `LURKER_LAB_PUBLIC_INPUT` on an assigned VM.
 It compiles `tests/fixtures/isolation-case.c` as an inert CLI at the installed entry boundary.
 The fixture exercises private prompts and file lifecycle. It does not implement encryption.
