@@ -99,7 +99,7 @@ def desktop_mismatch(case, inputs, identity, state, owner):
     atomic_json(request_path, request)
     code = 'import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.desktop_mismatch_driver import main;raise SystemExit(main())'
     value = None
-    ready = False
+    ready = display_missing = False
     case.cleanup = 'unknown'
     try:
         operation = case.operation('desktop-mismatch-run', [inputs.tools['python'], '-I', '-B', '-c', code,
@@ -109,17 +109,30 @@ def desktop_mismatch(case, inputs, identity, state, owner):
         value = mismatch_result(root / 'result.json', identity.system)
         case.add_evidence('desktop-mismatch', value if value is not None else {'valid': False})
         case.check('display-result-valid', value is not None)
-        if value['status'] == 'blocked':
-            case.block('display', {'capability': 'native-desktop-session', 'reason': value['reason']})
         display = value['desktop']
-        case.check('private-input-completed', len(display.get('inputs', [])) == (20 if identity.system == 'FreeBSD' else 19)
-                   and all(item.get('status') == 'passed' for item in display['inputs']))
+        if (value['status'] == 'blocked' and display.get('status') == 'blocked'
+                and value['cleanup'] == 'clean' and not value['retained'] and value['helper_execution'] is None
+                and not display.get('inputs') and all(row.get('role') != 'desktop' for row in display['processes'])):
+            display_missing = True
+            return
+        prefix = ['scroll'] if identity.system == 'FreeBSD' else []
+        field = ['click', 'key', 'text']
+        read = ['click', 'key', 'key']
+        actions = prefix + field * 4 + read * 4 + (field + ['key', 'key']) * 2 + read + ['click'] + read * 2
+        commands = display.get('inputs', [])
+        case.check('private-input-completed', [item.get('action') for item in commands] == actions
+                   and all(item.get('status') == 'passed' for item in commands))
         flow = value.get('mismatch')
-        phases = flow.get('phases', []) if isinstance(flow, dict) else []
-        case.check('mismatch-controls-observed', [item.get('phase') for item in phases] ==
-                   ['initial-empty', 'unequal-confirmation', 'equal-confirmation-control', 'unequal-restored', 'create-refused']
-                   and [item.get('controls', {}).get('confirmation') for item in phases] == ['empty', 'mismatch', 'matches', 'mismatch', 'mismatch']
-                   and [item.get('controls', {}).get('create_enabled') for item in phases] == [False, False, True, False, False])
+        fields = [('password', 15), ('unequal-confirmation', 18), ('location', 21), ('filename', 24),
+                  ('equal-confirmation-control', 29), ('unequal-restored', 34), ('password-retained', 37),
+                  ('unequal-after-click', 41), ('password-after-click', 44)]
+        phases = [{'phase': name, 'input_count': count + len(prefix)} for name, count in fields]
+        window = display.get('observations', {}).get('window')
+        checks = [{'input_count': 0, 'window': window, 'selection_verified': False}]
+        checks += [{'input_count': phase['input_count'], 'window': window, 'selection_verified': True} for phase in phases]
+        case.check('mismatch-fields-confirmed', isinstance(flow, dict) and flow.get('phases') == phases
+                   and flow.get('target_directory_unchanged') is True and isinstance(window, dict)
+                   and display.get('states') == checks)
         case.check('target-directory-preserved', value['target_directory_unchanged'] is True)
         case.check('private-home-unchanged', value['private_home_unchanged'] is True)
         observed = display.get('observations', {})
@@ -161,9 +174,13 @@ def desktop_mismatch(case, inputs, identity, state, owner):
         else:
             _, after = capture_storage(case, inputs, identity, environment, 'storage-after', cleanup=True)
             same = after.get('valid') is True and after == before and not case.retained
-            pristine = value['status'] == 'blocked' or (value['private_home_unchanged'] and value['target_directory_unchanged'])
+            pristine = display_missing or (value['private_home_unchanged'] and value['target_directory_unchanged'])
             case.cleanup = 'clean' if same and pristine else 'retained'
             if case.cleanup != 'clean':
                 case.retained.append({'kind': 'desktop-mismatch-state', 'operation': str(root), 'reason': 'protocol'})
             if ready and case.status == 'PASS':
                 case.check('storage-unchanged', same and pristine)
+        if display_missing:
+            if case.cleanup == 'clean':
+                case.block('display', {'capability': 'native-desktop-session', 'reason': value['reason']})
+            case.check('private-input-completed', False)

@@ -50,7 +50,7 @@ def desktop_storage_recipe(host):
             'cleanup': 'release-desktop-and-owned-storage', 'assertions': [assertion(name) for name in names],
             'parameters': {'profile': profile, 'inputs': storage_sources(), 'frontend': 'desktop',
                 'display': 'macos-console' if mac else 'private-authenticated-x11',
-                'backend': 'winit-software', 'ui_profile': 'light-1340x860-100',
+                'backend': 'winit-software', 'ui_profile': 'light-1340x860-100' if mac else '1340x860-100',
                 'credential_storage': 'memory-only', 'input_channel': 'pid-coregraphics' if mac else 'private-x11-stdin', 'output_policy': 'withhold',
                 'helper_observation': ('exact-installed-path-eslogger-seven-phases' if mac else
                                        'exact-installed-path-ktrace-seven-phases' if host not in LINUX

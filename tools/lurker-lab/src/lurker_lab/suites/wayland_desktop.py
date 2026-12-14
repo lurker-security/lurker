@@ -27,6 +27,10 @@ def sway_result(argv, environment):
     return load_json(result.stdout)
 
 
+class DisplayUnavailable(Exception):
+    pass
+
+
 class PrivateWaylandDesktop:
     def __init__(self, case, environment, tools, desktop):
         self.case, self.tools, self.desktop = case, tools, desktop
@@ -58,7 +62,7 @@ class PrivateWaylandDesktop:
 
         def ready():
             if self.server.poll() is not None:
-                raise ValueError('private compositor stopped before it opened its display')
+                raise DisplayUnavailable('private compositor stopped before it opened its display')
             displays = [path for path in self.runtime.iterdir() if re.fullmatch(r'wayland-[0-9]+', path.name)]
             if not displays or not self.socket.exists():
                 return None
@@ -70,7 +74,10 @@ class PrivateWaylandDesktop:
                     raise ValueError('Wayland display socket has a different native owner')
             return displays[0].name
 
-        self.environment['WAYLAND_DISPLAY'] = self.wait_for(ready)
+        try:
+            self.environment['WAYLAND_DISPLAY'] = self.wait_for(ready)
+        except TimeoutError:
+            raise DisplayUnavailable('private compositor did not open its display') from None
         tree = self.ipc('get_tree')
         if tree.get('type') != 'root':
             raise ValueError('private Sway compositor has no native root')
@@ -102,7 +109,8 @@ class PrivateWaylandDesktop:
         return wayland_input_events(self.trace())
 
     def input(self):
-        if owned_wayland_window(self.ipc('get_tree'), self.app.pid) != self.window or self.events()['keys']:
+        if (self.app.poll() is not None or owned_wayland_window(self.ipc('get_tree'), self.app.pid) != self.window
+                or self.events() != {'keys': [], 'sent': [], 'closes': 0}):
             raise ValueError('original Wayland window or input baseline changed')
         # The headless seat initially has no keyboard. Give the application
         # time to bind the new keyboard before the fixed press and release.
@@ -114,16 +122,19 @@ class PrivateWaylandDesktop:
         if (result.returncode != 0 or len(sent) != 2 or [value[1] for value in sent] != [1, 0] or sent[0][0] != sent[1][0]):
             raise ValueError('native virtual keyboard did not send one press and release')
         def receive():
+            if self.app.poll() is not None:
+                raise ValueError('installed desktop exited during native input')
             keys = self.events()['keys']
             return keys if len(keys) >= 2 else None
 
         received = self.wait_for(receive)
-        if owned_wayland_window(self.ipc('get_tree'), self.app.pid) != self.window:
+        if self.app.poll() is not None or owned_wayland_window(self.ipc('get_tree'), self.app.pid) != self.window:
             raise ValueError('Wayland window changed during native input')
         return {'sent': sent, 'received': received}
 
     def close_app(self):
-        if not self.window or self.close_sent or owned_wayland_window(self.ipc('get_tree'), self.app.pid) != self.window:
+        if (not self.window or self.close_sent or self.app.poll() is not None
+                or owned_wayland_window(self.ipc('get_tree'), self.app.pid) != self.window):
             raise ValueError('native close requires the same live Wayland window')
         self.close_sent = True
         response = self.ipc('command', f'[con_id={self.window["id"]}] kill')
@@ -174,6 +185,7 @@ def run_wayland_desktop(case, inputs, identity, state, owner):
     case.add_evidence('native-wayland-tools', tools)
     case.check('native-wayland-tools-ready', all(sha256_file(value['path']) == value['sha256'] for value in tools.values()))
     session = PrivateWaylandDesktop(case, private_environment(case, inputs), tools, desktop)
+    unavailable = False
     try:
         session.start_server()
         case.check('private-wayland-display-ready', True)
@@ -185,11 +197,15 @@ def run_wayland_desktop(case, inputs, identity, state, owner):
         case.add_evidence('native-wayland-input', observed)
         case.check('original-wayland-window-received-input', observed['sent'] == observed['received'])
         status = session.close_app()
-        case.check('original-wayland-window-closed', status == 0 and session.events()['closes'] == 1
+        case.check('original-wayland-window-closed', status == 0
+                   and session.events() == {'keys': observed['sent'], 'sent': [], 'closes': 1}
+                   and software_toplevel_presented(session.trace(), closed=True)
                    and owned_wayland_window(session.ipc('get_tree'), session.app.pid) is None)
         installed = installed_package_unchanged(state)
         case.add_evidence('native-wayland-installed-final', installed)
         case.check('installed-source-unchanged', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
+    except DisplayUnavailable:
+        unavailable = True
     except (OSError, subprocess.SubprocessError, TimeoutError, ValueError) as error:
         case.add_evidence('wayland-operation-failure', {'error_type': type(error).__name__, 'problem': str(error)[:256]})
         case.check(case.recipe['assertions'][len(case.steps)]['id'], False)
@@ -203,4 +219,8 @@ def run_wayland_desktop(case, inputs, identity, state, owner):
             case.retained.append({'kind': 'private-wayland-session', 'operation': str(session.runtime), 'reason': 'protocol',
                                   'processes': [process.pid for process in (session.server, session.app)
                                                 if process is not None and process.poll() is None]})
+    if unavailable:
+        if clean:
+            case.block('display', {'capability': 'private-wayland-compositor'})
+        case.check('private-wayland-display-ready', False)
     case.check('cleanup-complete', clean)

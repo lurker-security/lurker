@@ -15,42 +15,19 @@ from lurker_lab.suites.x11_desktop_storage_input import X11DesktopStorageInput
 from lurker_lab.suites.x11_input_owner import DesktopInputUnavailable
 
 
-def create_state(confirmation, enabled=False):
-    return {'light_palette': True, 'create_enabled': enabled, 'create_disabled': not enabled, 'confirmation': confirmation}
-
-
-def manage_state(volume, unlock='unavailable'):
-    return {'light_palette': True, 'manage_selected': True, 'volume_state': volume, 'unlock_state': unlock,
-            'lock_enabled': volume == 'one-rw-expanded'}
-
-
 class InputOwner:
     def __init__(self):
         self.requests = []
-        self.create = [value for value in (create_state('empty'), create_state('matches', True), create_state('empty')) for _ in range(2)]
-        states = []
-        for phase in ('write', 'append', 'verify'):
-            if phase == 'write':
-                states.append(manage_state('empty'))
-            states += [manage_state('empty', 'disabled'), manage_state('empty', 'enabled')]
-            row = 'one-rw-collapsed' if phase == 'write' else 'one-rw-expanded'
-            states += [manage_state(row), manage_state(row), manage_state('one-rw-expanded'), manage_state('empty', 'disabled')]
-        self.manage = [value for value in states for _ in range(2)]
+        self.idle = True
 
     def dispatch(self, request):
         self.requests.append(request.copy())
 
-    def linux_create_state(self):
-        return self.create.pop(0).copy()
+    def checkpoint(self):
+        return {'input_count': len(self.requests)}
 
-    def freebsd_create_state(self):
-        return self.create.pop(0).copy()
-
-    def linux_manage_state(self):
-        return self.manage.pop(0).copy()
-
-    def netbsd_manage_state(self):
-        return self.manage.pop(0).copy()
+    def children_idle(self):
+        return self.idle
 
 
 class DesktopStorageInputControls(unittest.TestCase):
@@ -72,9 +49,28 @@ class DesktopStorageInputControls(unittest.TestCase):
         self.execution = SimpleNamespace(phase=self.executions.append)
         self.secret = b'Private-desktop-storage-passphrase-31827'
 
-    def flow(self, **changes):
+    def flow(self, *, simulate=True, **changes):
         with patch('lurker_lab.suites.x11_desktop_storage_input.STORAGE_FIXTURE_BASE', str(self.base)):
-            return X11DesktopStorageInput(self.owner, self.execution, self.claim, self.secret, timeout=0.1 + 1, **changes)
+            flow = X11DesktopStorageInput(self.owner, self.execution, self.claim, self.secret, timeout=1, **changes)
+        if simulate:
+            flow._transition_ready = lambda action: True
+        return flow
+
+    def test_publication_and_mount_leaf_checks_are_independent_of_input_completion(self):
+        flow = self.flow(simulate=False)
+        path = Path(self.claim['image'])
+        self.assertFalse(flow._transition_ready('create'))
+        path.symlink_to('/dev/null')
+        self.assertFalse(flow._transition_ready('create'))
+        path.unlink()
+        with path.open('xb') as stream:
+            stream.truncate(536870912)
+        path.chmod(0o600)
+        self.assertTrue(flow._transition_ready('create'))
+        self.assertFalse(flow._transition_ready('open-write'))
+        self.assertTrue(flow._transition_ready('close-write'))
+        (Path(self.claim['mountpoint']) / 'extra').touch()
+        self.assertFalse(flow._transition_ready('close-write'))
 
     def test_seven_actions_use_the_shipping_fields_and_only_expand_a_collapsed_owned_row(self):
         flow = self.flow()
@@ -156,9 +152,9 @@ class DesktopStorageInputControls(unittest.TestCase):
                          [(600, 530), (600, 500), (600, 602), (600, 722), (1070, 788)])
         self.assertEqual(self.executions, ['open-append'])
 
-    def test_missing_control_state_keeps_the_failed_action_unavailable_for_replay(self):
+    def test_pending_helper_keeps_the_failed_action_unavailable_for_replay(self):
         flow = self.flow()
-        self.owner.linux_create_state = lambda: create_state('empty')
+        self.owner.idle = False
         flow.timeout = 0.1
         with self.assertRaises(DesktopInputUnavailable):
             flow.create()
@@ -167,7 +163,7 @@ class DesktopStorageInputControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             flow.create()
         self.assertEqual(self.owner.requests, original)
-        self.assertEqual(self.executions, [])
+        self.assertEqual(self.executions, ['create'])
 
     def test_wrong_first_action_and_released_secret_cannot_dispatch_input(self):
         flow = self.flow()

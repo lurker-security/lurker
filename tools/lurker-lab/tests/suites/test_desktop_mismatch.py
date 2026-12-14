@@ -21,12 +21,20 @@ from lurker_lab.suites.schema import case_key
 from test_schema import plan
 
 
-PHASES = ['initial-empty', 'unequal-confirmation', 'equal-confirmation-control', 'unequal-restored', 'create-refused']
+WINDOW = {'pid': 9876, 'window': '0xabe', 'width': 1340, 'height': 860}
+PHASES = [('password', 15), ('unequal-confirmation', 18), ('location', 21), ('filename', 24),
+          ('equal-confirmation-control', 29), ('unequal-restored', 34), ('password-retained', 37),
+          ('unequal-after-click', 41), ('password-after-click', 44)]
+ACTIONS = (['click', 'key', 'text'] * 4 + ['click', 'key', 'key'] * 4 + ['click', 'key', 'text', 'key', 'key'] * 2
+           + ['click', 'key', 'key', 'click'] + ['click', 'key', 'key'] * 2)
 GOOD = {'schema': 1, 'scope': 'linux-desktop-mismatch', 'status': 'passed', 'reason': 'ok', 'cleanup': 'clean', 'retained': [],
-        'desktop': {'status': 'passed', 'cleanup': 'clean', 'retained': [], 'inputs': [{'status': 'passed'}] * 19,
-                    'observations': {'normal_close_sent': True, 'desktop_exit': 0}},
-        'mismatch': {'phases': [{'phase': name, 'controls': {'confirmation': state, 'create_enabled': enabled}}
-                    for name, state, enabled in zip(PHASES, ['empty', 'mismatch', 'matches', 'mismatch', 'mismatch'], [False, False, True, False, False])]},
+        'desktop': {'status': 'passed', 'cleanup': 'clean', 'retained': [],
+                    'inputs': [{'status': 'passed', 'action': action} for action in ACTIONS],
+                    'states': [{'window': WINDOW, 'input_count': 0, 'selection_verified': False}]
+                              + [{'window': WINDOW, 'input_count': n, 'selection_verified': True} for _, n in PHASES],
+                    'observations': {'window': WINDOW, 'normal_close_sent': True, 'desktop_exit': 0}},
+        'mismatch': {'phases': [{'phase': name, 'input_count': n} for name, n in PHASES],
+                     'target_directory_unchanged': True},
         'helper_execution': {'state': 'completed', 'unexpected_executions': 0, 'retirement': RETIREMENT, 'resources_closed': True},
         'private_home_unchanged': True, 'target_directory_unchanged': True, 'helper_processes_closed': True}
 
@@ -83,6 +91,7 @@ class MismatchReceiptControls(unittest.TestCase):
             current.check('installed-desktop-admitted', True)
             return descriptor
         def inventory(current, inputs, identity, environment, label, **kwargs):
+            self.assertIn(current.status, {'PASS', 'FAIL'})
             observed = after if label == 'storage-after' and after is not None else self.inventory
             current.add_evidence(label, observed)
             return None, observed
@@ -112,6 +121,21 @@ class MismatchReceiptControls(unittest.TestCase):
         argv = dispatched.call_args.args[1]
         self.assertEqual(argv[:4], [sys.executable, '-I', '-B', '-c'])
         self.assertEqual(argv[-3], str(self.inputs.tools_archive))
+
+    def test_missing_display_blocks_only_after_proving_inventory_preserved(self):
+        value = deepcopy(GOOD)
+        value.update(status='blocked', desktop={'status': 'blocked', 'processes': [], 'inputs': []},
+                     helper_execution=None, mismatch=None, private_home_unchanged=False, target_directory_unchanged=False)
+        result, _, _ = self.execute(value)
+        self.assertEqual((result['status'], result['reason'], result['cleanup']), ('BLOCKED', 'display', 'clean'))
+        result, _, _ = self.execute(value, after=self.inventory | {'devices': ['changed']})
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
+
+    def test_missing_selection_after_click_cannot_pass(self):
+        value = deepcopy(GOOD)
+        value['desktop']['states'][-1]['selection_verified'] = False
+        result, _, _ = self.execute(value)
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'mismatch-fields-confirmed'))
 
     def test_extra_helper_execution_cannot_pass_despite_clean_display(self):
         value = deepcopy(GOOD)

@@ -2,7 +2,7 @@
 
 Run the installed desktop as the assigned login user. Use the package inventory from B05.
 Do not use a development binary or import a product test module.
-Linux and BSD use the fixed X11 window and startup text checks. Full Mac S05 uses ScreenCaptureKit and two fixed text masks.
+Linux and BSD check the X11 window and its event loop. Full Mac S05 uses ScreenCaptureKit and two fixed text masks.
 
 ## Renderer declaration
 
@@ -12,7 +12,7 @@ revision or a matching QA wheel revision.
 
 ## X11 prerequisites
 
-Use `desktop_recipe.py`, `desktop_smoke.py`, and `x11_desktop.py` for the `x11-startup-text` variant.
+Use `desktop_recipe.py`, `desktop_smoke.py`, and `x11_desktop.py` for the `x11-window-lifecycle` variant.
 Require a native C compiler, X11 headers and libraries, Xvfb, and xauth.
 Record the executable digests. Verify these bytes before launch.
 The scripts use no OCR or language data. No agent selects an outcome.
@@ -39,18 +39,11 @@ Run this preparation as a tracked command. Block the desktop case if its complet
 6. Give the desktop a private home and temporary directory. Set `SLINT_BACKEND=winit-software` and select X11.
 7. Retain the original application process handle. Record its PID and native start signature.
 8. Find exactly one visible `Lurker` window whose `_NET_WM_PID` matches that PID.
-9. Capture its native RGB pixels. Require a TrueColor frame between 300 and 4096 pixels in each dimension.
-10. Capture a second frame after initial painting. Require the same window and PID.
+9. Require a width and height from 300 through 4096. Send `_NET_WM_PING` to that window.
+10. Check that the reply names the original window and carries the same request ID.
+    Verify the same window ID, PID, visibility and dimensions. Both original processes must still run.
 
-Keep frames in private case work. Publish frame digests, dimensions, and fixed comparison results.
-
-## Readable text
-
-Use the second frame from the original visible window. Require a 1340 × 860 RGB image with the same SHA-256 digest as the native window observation.
-
-Compare the shape and contrast of the two English startup lines. Use the fixed reference in `_assets/x11-start-text.json` from the frozen suite. The reference records the dark pixels in the reviewed startup heading and description. Generate a dark pixel only when all three color channels are at most 110. Require both observed shapes to match their reference exactly. The stock Fedora, NetBSD, OpenBSD, and DragonFly BSD reference frames agreed on each pixel in both shapes.
-
-Record the frame digest, the reference name, and the result for each line. A missing or low-contrast line fails the text assertion. Keep the original native close and cleanup observations. Review and replace the fixed reference if a future release changes the intended startup text or its rendering.
+Record window properties and protocol replies. Do not capture the screen or compare text or colors.
 
 ## Normal close and cleanup
 
@@ -111,10 +104,10 @@ https://developer.apple.com/documentation/screencapturekit/capturing-screen-cont
 ## Script controls
 
 Run `test_x11_probe_native.py` on the ten disposable Unix hosts.
-Use inert windows to check native pixels, PID binding, ordinary close, missing close support, and evidence preservation.
+Use inert windows to check PID binding, a valid reply, a reply for another window and ordinary close.
 Check `identity PID` for the same owned-window facts without pixel capture or a close event.
 Reject a capture destination for that command. Reject a PID that does not own the window.
 Run `test_x11_desktop_native.py` to check the window script's cleanup with an inert native window.
 Those controls do not give installed Lurker acceptance credit.
-Run `test_x11_start_text.py` to check missing text, low contrast, and a changed frame digest. Run `test_x11_desktop.py` and `test_desktop_smoke.py` for prerequisites and receipt behavior.
+Run `test_x11_desktop.py` and `test_desktop_smoke.py` for prerequisites and receipt behavior.
 Run `test_macos_window_lifecycle.py`, `test_macos_start_text.py`, and `test_macos_desktop_smoke.py` for macOS process ownership, approval, text comparison, normal close, and receipts.

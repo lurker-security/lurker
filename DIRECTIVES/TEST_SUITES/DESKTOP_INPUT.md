@@ -55,7 +55,7 @@ Keep the first observation unchanged when late output or exit becomes available.
 
 Use `X11InputOwner` from `x11_input_owner.py` with `run_desktop(request, workflow=fixed_script)`.
 The workflow is an internal script function. Do not load a function from an operator request.
-The ordinary X11 S05 entry point verifies the startup window and its readable text before any typed input.
+The X11 S05 entry point verifies the startup window and its event loop before any typed input.
 
 The input owner requires the original application and display process handles and birth records.
 Before each command, verify those records, the installed application bytes, the observer, the tools, and the authorization file.
@@ -64,7 +64,11 @@ Record the gated input child. Repeat the ownership checks before `observe()` rel
 Stop further dispatch after a command fails or remains unresolved.
 
 For a scripted input workflow, discard application stdout and stderr from launch.
-Capture initial frames before the workflow starts. Do not capture another frame after private input.
+Use window properties and protocol replies. Do not capture images.
+Call `checkpoint()` before scripted coordinates. Require the same 1340 × 860 window to answer a new ping.
+On the private S07 display only, copy the selected test field. Compare the UTF-8 selection with private stdin.
+Require the original window to have focus. The observer returns only window facts and a completion flag.
+Never copy a credential that can open a volume. Do not use a shared clipboard.
 Keep typed-command output in private pipes. Publish fixed command facts and terminal facts only.
 
 If input remains pending, write the first `result.json` with the failed observation and retained resources.
@@ -72,6 +76,8 @@ Keep the process owner alive. Drain every original input process and its pipes.
 After the original input finishes, attempt ordinary application close and display cleanup.
 Write the later cleanup facts to `eventual.json`. Do not replace the first result or change its failed verdict.
 An installed S06 or S07 case must still verify its complete frontend and storage acceptance conditions.
+If the display fails before application launch, retire any prepared or closed fixture and verify the native inventory.
+Record a display block only after clean release. Fail an application error or uncertain cleanup.
 
 ## Acceptance boundary
 
@@ -88,8 +94,8 @@ They do not execute installed Lurker or provide S06 or S07 acceptance credit.
 The frontend and implemented selections register Linux and BSD S06 and S07.
 On macOS, use native input for S06 and S07. For S07, verify that the installed desktop rejects unequal passwords without starting the helper for creation.
 The Linux and BSD S07 adapters use the fixed mismatch flow and native helper execution observation in DESKTOP_CREATE_MISMATCH.md.
-For S06, verify the actual control states, refreshed volume list, installed helper, mounted bytes, and final release.
-For S07, verify the unequal confirmation state, cancellation, absent target, and unchanged native storage inventory.
+For S06, verify each native transition, volume list, installed helper execution, mounted bytes, and final release.
+For S07, verify unequal field contents before and after the click, cancellation, absent target, and unchanged native storage inventory.
 Use fixed scripts. Do not require OCR, a model service, or an AI agent during execution.
 
 ## S06 helper execution observation

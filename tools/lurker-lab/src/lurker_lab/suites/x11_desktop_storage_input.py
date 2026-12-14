@@ -10,7 +10,7 @@ from .desktop_exec import DesktopAppendExecActivity, DesktopExecActivity
 from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from .dragonfly_storage_fixture import DRAGONFLY_FIXTURE_SCOPE
 from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
-from .linux_create_mismatch import CREATE_LAYOUTS, _field, _wait
+from .linux_create_mismatch import CREATE_LAYOUTS, _field
 from .linux_loop_identity import storage_source_record
 from .linux_storage_fixture import STORAGE_FIXTURE_BASE
 from lurker_lab.common.mount_paths import mount_root_metadata
@@ -73,6 +73,10 @@ class X11DesktopStorageInput:
         self.timeout, self.next_action, self.failed = timeout, 0, False
         self.actions = DesktopAppendExecActivity.PHASES if append_only else DesktopExecActivity.PHASES
         self.source_activated = False
+        self.row_selected = False
+        self._source = Path(claim['image'])
+        self._point = Path(claim['mountpoint'])
+        self._original = claim['mountpoint_identity'].copy()
         self.phases = []
 
     def _start(self, action):
@@ -80,6 +84,7 @@ class X11DesktopStorageInput:
             raise ValueError('desktop storage input cannot skip, repeat, or replace its original action')
         # A failure after any input must leave this action unavailable for replay.
         self.failed = True
+        self.owner.checkpoint()
 
     def _complete(self, action, before, after):
         self.phases.append({'phase': action, 'before': before, 'after': after, 'input_completed': True,
@@ -88,21 +93,33 @@ class X11DesktopStorageInput:
         self.failed = False
         return self.phases[-1].copy()
 
-    def _manage(self, volumes, unlock=None):
-        deadline, consecutive, previous = time.monotonic() + self.timeout, 0, None
-        method = {'NetBSD': 'netbsd_manage_state', 'OpenBSD': 'openbsd_manage_state'}.get(self.system, 'linux_manage_state')
-        observe = getattr(self.owner, method)
+    def _transition_ready(self, action):
+        if action == 'create':
+            try:
+                info = self._source.lstat()
+            except FileNotFoundError:
+                return False
+            return (info.st_mode == 0o100600 and info.st_size == 536870912 and info.st_nlink == 1
+                    and info.st_uid == os.getuid() and info.st_gid == os.getgid())
+        info = self._point.lstat()
+        if not stat.S_ISDIR(info.st_mode):
+            raise DesktopInputUnavailable('desktop-mount-leaf-replaced')
+        if action.startswith('open-'):
+            return info.st_dev != self._original['device']
+        return mount_root_metadata(info) == self._original and not any(self._point.iterdir())
+
+    def _settle(self, action):
+        # These checks only synchronize input. The caller still has to verify
+        # the complete source chain, native volume list, payload and release.
+        deadline = time.monotonic() + self.timeout
+        previous = False
         while time.monotonic() < deadline:
-            state = observe()
-            matches = (state['light_palette'] is True and state['manage_selected'] is True
-                       and state['volume_state'] in volumes and (unlock is None or state['unlock_state'] == unlock)
-                       and state['lock_enabled'] == (state['volume_state'] == 'one-rw-expanded'))
-            consecutive = consecutive + 1 if matches and state == previous else 1 if matches else 0
-            if consecutive == 2:
-                return state
-            previous = state
-            time.sleep(0.05)
-        raise DesktopInputUnavailable('desktop-storage-controls-did-not-settle')
+            ready = self._transition_ready(action) and self.owner.children_idle()
+            if ready and previous:
+                return self.owner.checkpoint()
+            previous = ready
+            time.sleep(0.2)
+        raise DesktopInputUnavailable('desktop-storage-transition-timeout')
 
     def _scroll(self, direction):
         self.owner.dispatch({'action': 'scroll', 'direction': direction, 'count': 10, 'x': 1000, 'y': 610})
@@ -112,18 +129,17 @@ class X11DesktopStorageInput:
         self.owner.dispatch({'action': 'key', 'key': 'create-view'})
         if self.system == 'FreeBSD':
             self._scroll('down')
-        method, location_y, size_y, password_y, confirm_y, _ = CREATE_LAYOUTS[self.system]
-        observe_create = getattr(self.owner, method)
-        _wait(observe_create, 'empty', False, self.timeout)
+        location_y, size_y, password_y, confirm_y, _ = CREATE_LAYOUTS[self.system]
+        self.owner.checkpoint()
         _field(self.owner, 600, location_y, self._location)
         _field(self.owner, 550, size_y, b'image')
         _field(self.owner, 900, size_y, b'0.5')
         _field(self.owner, 600, password_y, self._secret)
         _field(self.owner, 600, confirm_y, self._secret)
-        before = _wait(observe_create, 'matches', True, self.timeout)
+        before = self.owner.checkpoint()
         self.execution.phase('create')
         self.owner.dispatch({'action': 'click', 'x': 1090, 'y': 788})
-        after = _wait(observe_create, 'empty', False, self.timeout)
+        after = self._settle('create')
         return self._complete('create', before, after)
 
     def open(self, phase):
@@ -134,37 +150,38 @@ class X11DesktopStorageInput:
             if self.system == 'FreeBSD' and self.next_action > 0:
                 # The two FreeBSD views share the scroll offset after a create.
                 self._scroll('up')
-            self._manage({'empty'}, 'unavailable')
+            self.owner.checkpoint()
             self.owner.dispatch({'action': 'click', 'x': 600, 'y': 530})
             self.source_activated = True
         if self.system == 'OpenBSD':
             self._scroll('down')
-        self._manage({'empty'}, 'disabled')
+        self.owner.checkpoint()
         coordinates = {'NetBSD': (500, 602, 722, 788), 'OpenBSD': (422, 612, 725, 788)}
         image_y, secret_y, mount_y, unlock_y = coordinates.get(self.system, (492, 630, 744, 806))
         _field(self.owner, 600, image_y, self._image)
         _field(self.owner, 600, secret_y, self._secret)
         _field(self.owner, 600, mount_y, self._mount)
-        before = self._manage({'empty'}, 'enabled')
+        before = self.owner.checkpoint()
         self.execution.phase(action)
         self.owner.dispatch({'action': 'click', 'x': 1070, 'y': unlock_y})
         if self.system == 'OpenBSD':
             self._scroll('up')
-        after = self._manage({'one-rw-collapsed', 'one-rw-expanded'})
+        after = self._settle(action)
         return self._complete(action, before, after)
 
     def close(self, phase):
         action = 'close-' + phase
         self._start(action)
-        before = self._manage({'one-rw-collapsed', 'one-rw-expanded'})
-        if before['volume_state'] == 'one-rw-collapsed':
+        if not self.row_selected:
+            # The shipping desktop keeps its selected index across refreshes.
             self.owner.dispatch({'action': 'click', 'x': 600, 'y': 180})
+            self.row_selected = True
         if self.system in {'NetBSD', 'OpenBSD'}:
             self._scroll('up')
-        before = self._manage({'one-rw-expanded'})
+        before = self.owner.checkpoint()
         self.execution.phase(action)
         self.owner.dispatch({'action': 'click', 'x': 1070, 'y': 245})
-        after = self._manage({'empty'}, 'unavailable' if self.system == 'OpenBSD' else 'disabled')
+        after = self._settle(action)
         return self._complete(action, before, after)
 
     def release_secret(self):

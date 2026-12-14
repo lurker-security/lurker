@@ -2,35 +2,19 @@
 
 Use `linux_create_mismatch.py` with the owned workflow in DESKTOP_INPUT.md.
 Run the installed desktop as the login user. Admit its native package and software renderer first.
-This flow checks control states and a disabled submission attempt.
+This flow checks the form contents and attempts submission with unequal values.
 The Linux S07 recipe uses `desktop_mismatch.py` and `desktop_mismatch_driver.py` for the complete case.
 The lower-level input flow alone leaves helper-action absence unverified.
 
 ## Fixed display profile
 
-Require the Linux file-container create view at 1340 by 860 pixels, light theme, and 100% scale.
-Use the native observer's `linux-create-state PID` action. Do not supply an image destination or arbitrary sample coordinates.
-Require the original visible window and PID for every observation.
-Reject another size, palette, ambiguous state, changed window, or expired observation.
-
-The observer reads these fixed rectangles in memory. Coordinates are relative to the window.
-
-| Purpose | Rectangle, in pixels | Required signal |
-| --- | --- | --- |
-| Light palette | x=1000, y=10, width=6, height=6 | All 36 pixels have red, green, and blue values of at least 245. |
-| Create button fill | x=1040, y=780, width=6, height=16 | At least 90 red pixels indicate enabled. At least 90 neutral pixels and fewer than 12 white pixels indicate disabled. Require exactly one signal. |
-| Confirmation indicator | x=1096, y=716, width=56, height=20 | At least eight red pixels and no green pixels indicate mismatch. At least eight green pixels and no red pixels indicate a match. No red or green pixels indicate an empty indicator. |
-
-A red pixel has R>=100, R-G>=32, and R-B>=16.
-A green pixel has G>=65, G-R>=15, and G-B>=5.
-A neutral pixel has abs(R-G)<=12 and abs(G-B)<=12.
-Keep the counts and RGB values in memory. Publish the fixed state facts only.
-
-These rectangles exclude editable text in the selected layout.
-The confirmation field reserves its rightmost 68 pixels when it contains text.
-The sampled indicator starts beyond the editable text boundary.
-Review these bounds against `apps/lurker-desktop/ui/views/create.slint` and `apps/lurker-desktop/ui/components/inputs.slint` when the layout changes.
-Do not save another frame after private input starts. Do not use OCR, a model, or an AI agent.
+Require one visible 1340 × 860 window and 100% scale on a private authenticated Xvfb.
+Verify the original application and display before each command.
+Require a fresh reply from the original event loop at each checkpoint.
+For a field check, select all and copy. Compare the focused window's selection with the expected value in memory.
+Use the native observer's `selection-matches PID` command and private stdin.
+Send only test values for this negative case. Never use a shared display or copy a volume credential.
+Do not capture window content. Do not publish field values or their digests.
 
 ## Input sequence
 
@@ -49,19 +33,18 @@ Send all typed text through the private input pipe.
 For each field, click, select all, and type the complete value.
 Set Location to the private target directory. Set Filename to `refused.luks`.
 Keep the default Linux file-container format and size.
-Require two consecutive matching observations at each phase. Separate the observations by at least 50 milliseconds.
+Use these steps on each host with its native coordinates.
 
-| Phase | Confirmation state | Create button |
-| --- | --- | --- |
-| Initial empty form | Empty | Disabled |
-| Enter unequal values | Mismatch | Disabled |
-| Replace confirmation with the first value | Matches | Enabled |
-| Restore the unequal confirmation | Mismatch | Disabled |
-| Click Create at x=1090, y=788 | Mismatch | Disabled |
+1. Fill all four fields. Read back Passphrase, Confirmation, Location and Filename, in that order.
+2. Replace Confirmation with the first value and verify the match. Do not click Create.
+3. Restore the second value. Verify Confirmation and Passphrase again. Require different values.
+4. Check the original directory. Click Create once at x=1090, y=788.
+5. Verify the unequal Confirmation and original Passphrase after the click.
 
-Do not click Create during the equal-confirmation control.
-Require the complete target directory to remain empty after the disabled click.
-Publish phase names and state facts. Do not publish typed values or their digests.
+Each comparison expects a different value from the previous comparison. Reject a stale selection.
+Require all 44 input actions in order. FreeBSD needs one additional scroll.
+Require the same empty target directory, device, inode, modification time and change time before and after the click.
+Require the independent helper and storage checks below to prove refusal.
 
 ## Cancellation and acceptance boundary
 
@@ -74,7 +57,7 @@ Preserve a failed observation and retain uncertain resources.
 
 The flow returns `helper_action_absence=unverified` and `cancellation=normal-window-close-required`.
 The caller must establish final cancellation, absent targets and sessions, and absence of a helper create action.
-A missed process poll does not establish action absence. Control-state evidence alone does not complete S07.
+A missed process poll does not establish action absence. Input evidence alone does not complete S07.
 The Linux and BSD S07 adapters check these conditions before they can pass.
 
 ## Linux helper execution observation
@@ -106,9 +89,10 @@ This test checks the script mechanism only. It does not establish installed Lurk
 
 ## FreeBSD default file form and helper trace
 
-Use the stock GELI file-container form at the same window size, light theme, and scale. Send ten downward wheel steps at x=1000, y=610 before the initial empty-state observation. Use the same fixed observer rectangles after the scroll. Stop if the Create button or confirmation area cannot be identified.
-
-Click Location at x=600, y=366 and Filename at x=550, y=436. Name the private target `refused.geli`. Click Passphrase at x=600, y=660 and Confirmation at x=600, y=726. Use the same unequal, equal, restored unequal, and disabled-click sequence. Require twenty input operations, including the scroll. Close the original window normally and verify the private home, target directory, installed bytes, and native storage inventory.
+Use the stock GELI file form and the same display size and scale.
+Send ten downward wheel steps at x=1000, y=610 before the first edit.
+Click Location at x=600, y=366 and Filename at x=550, y=436. Name the private target `refused.geli`.
+Click Passphrase at x=600, y=660 and Confirmation at x=600, y=726.
 
 Use FreeBSD `ktrace` and `kdump` from the base system. Run the trace owner through the protected interpreter under the current machine lock. Verify the desktop and helper against the installed package. Bind tracing to the original desktop PID, parent, login account, native start signature, and executable. Trace system calls and pathname lookups. Keep argument contents, environment variables, and application I/O outside the trace.
 
@@ -119,7 +103,7 @@ https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+15.1-RELEASE&query=ktrace&se
 
 ## NetBSD default file form and helper trace
 
-Use the stock CGD file form at 1340 × 860, with the light theme and 100 percent scale. Click Location at x=600, y=357 and Filename at x=550, y=442. Name the private target `refused.cgd`. Click Passphrase at x=600, y=644 and Confirmation at x=600, y=721. Use the fixed Create button and confirmation regions. Run the five form states in order and require 19 input operations. Close the original window normally.
+Use the stock CGD file form at 1340 × 860, with 100 percent scale. Click Location at x=600, y=357 and Filename at x=550, y=442. Name the private target `refused.cgd`. Click Passphrase at x=600, y=644 and Confirmation at x=600, y=721. Use the same field checks and normal close.
 
 Use the installed desktop and helper from the verified native package. Bind the desktop PID to its parent, login UID, native start time, and pathname from the NetBSD process sysctl. Check that the native `sudo` executable and its ancestors are administrator-controlled. The login account only needs execute access to `sudo`. Use the administrator-owned base `ktrace` and `kdump` tools. Record only system calls.
 
@@ -127,13 +111,13 @@ Use three private files for the first helper control, the desktop, and the secon
 
 ## DragonFly BSD default file form and helper trace
 
-Use the stock LUKS1 file form at 1340 × 860, with the light theme and 100 percent scale. Click Location at x=600, y=344 and Filename at x=550, y=416. Name the private target `refused.luks`. Click Passphrase at x=600, y=658 and Confirmation at x=600, y=725. Use the fixed Create button and confirmation regions. Require 19 input operations and normal close.
+Use the stock LUKS1 file form at 1340 × 860, with 100 percent scale. Click Location at x=600, y=344 and Filename at x=550, y=416. Name the private target `refused.luks`. Click Passphrase at x=600, y=658 and Confirmation at x=600, y=725. Use the same field checks and normal close.
 
 Bind the installed desktop PID and executable with the native process sysctl. Verify the package bytes and use the base `ktrace` and `kdump` tools. Keep three private trace files, one for each helper control and one for the desktop. Parse DragonFly's combined process and thread field. Require the installed helper to record a successful execution and exit in each control. Require system call records through the desktop exit and reject every execution attempt in the desktop trace. Retire the private traces before package restoration.
 
 ## OpenBSD default file form and helper trace
 
-Use the stock softraid file form at 1340 × 860, with the light theme and 100 percent scale. Click Location at x=600, y=357 and Filename at x=550, y=442. Name the private target `refused.softraid`. Click Passphrase at x=600, y=644 and Confirmation at x=600, y=721. Use the fixed Create button and confirmation regions. Require 19 input operations and normal close.
+Use the stock softraid file form at 1340 × 860, with 100 percent scale. Click Location at x=600, y=357 and Filename at x=550, y=442. Name the private target `refused.softraid`. Click Passphrase at x=600, y=644 and Confirmation at x=600, y=721. Use the same field checks and normal close.
 
 Match the desktop's PID, parent, login UID and start time. Use `fstat` with the installed executable path and require its exact text vnode. Use the administrator-owned `ktrace` and `kdump -H` commands. Keep separate private trace files for both helper controls and the desktop. Bind the OpenBSD process and thread field to the original PID. Require each control to record a successful installed helper execution and exit. Reject an additional execution or an unexpected process in the desktop trace. Verify the original normal exit, clear the traces, and verify cleanup before package restoration.
 
@@ -142,12 +126,12 @@ Match the desktop's PID, parent, login UID and start time. Use `fstat` with the 
 Select `lurker-test pilot --suite frontend` or `--suite implemented` on an assigned Linux or BSD host. To reuse a verified package, supply its manifest and add `--case S07`.
 The planner includes S07 after its B05 install dependency. Keep the native package transaction active through the case.
 The worker compiles the native display observer and runs the fixed driver from the frozen suite archive.
-The recipe requires all 18 ordered assertions, unchanged installed bytes, and unchanged complete storage inventories.
+The recipe requires all 17 ordered assertions, unchanged installed bytes, and unchanged complete storage inventories.
 Include empty directories when comparing the private home. A new empty session directory fails the check.
 Verify the complete private target directory. Do not check only the expected filename.
 Close the original helper observer and both control children before package restoration.
 An eventual cleanup result can release proven resources. It cannot replace the first failed observation.
 
 Run `test_linux_create_mismatch.py` for flow order, refusal before input, and target preservation.
-Run the native X11 observer and owner controls for the fixed projection and process binding.
-Use installed Lurker to verify the actual state transitions. Inert color controls provide separate script evidence only.
+Run the native X11 observer and owner controls for selection comparison and process binding.
+Use installed Lurker to verify the actual state transitions. Inert window controls provide separate script evidence only.

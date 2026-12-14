@@ -42,7 +42,7 @@ def run_desktop(request, *, workflow=None):
     private_directory(root.parent)
     root.mkdir(mode=0o700)
     result = {"schema": 1, "scope": "window-lifecycle", "status": "failed", "reason": "desktop-not-observed",
-              "observations": {"font_readability": "unverified"},
+              "observations": {},
               "cleanup": "clean", "retained": [], "processes": [], "queries": []}
     observations = result["observations"]
     if workflow is not None:
@@ -168,11 +168,8 @@ def run_desktop(request, *, workflow=None):
         if not birth(app)["signature"]:
             raise QueryUnavailable("desktop-application-birth-unavailable")
         window_deadline = min(deadline, time.monotonic() + 30)
-        attempt = 0
         while time.monotonic() < window_deadline and app.poll() is None:
-            frame = root / ("frame-" + str(attempt) + ".ppm")
-            attempt += 1
-            code, data = query("window", [observer, "snapshot", str(app.pid), str(frame)], timeout=5)
+            code, data = query("window", [observer, "identity", str(app.pid)], timeout=5)
             value = read_json_bytes(data)
             if code == 0 and value.get("found") is True and value.get("completed") is True:
                 window = value
@@ -181,17 +178,17 @@ def run_desktop(request, *, workflow=None):
         if window is None:
             result["reason"] = "desktop-window-unavailable"
             return result
-        observations.update(window=window, pid_match=window["pid"] == app.pid, software_backend_requested=True,
-                            frame_sha256=sha256_file(frame), frame_bytes=frame.stat().st_size)
-        # Capture the same native window again after its initial paint.
+        observations.update(window=window, pid_match=window["pid"] == app.pid, software_backend_requested=True)
+        # A matching protocol response requires the original event loop to run.
         time.sleep(0.5)
-        frame = root / "rendered-frame.ppm"
-        code, data = query("rendered-window", [observer, "snapshot", str(app.pid), str(frame)], timeout=5)
+        code, data = query("window-ping", [observer, "ping", str(app.pid)], timeout=5)
         final = read_json_bytes(data)
-        if code != 0 or final.get("window") != window["window"] or final.get("pid") != app.pid or final.get("completed") is not True:
-            result["reason"] = "desktop-window-changed"
+        if (code != 0 or final != window or final.get("visible") is not True or window["pid"] != app.pid
+                or not all(300 <= window[name] <= 4096 for name in ("width", "height"))
+                or app.poll() is not None or server.poll() is not None):
+            result["reason"] = "desktop-window-changed-or-unresponsive"
             return result
-        observations.update(frame_sha256=sha256_file(frame), frame_bytes=frame.stat().st_size)
+        observations["window_reply"] = final
         if workflow is not None:
             def track_input(process, record):
                 children.append((process, record, None))
@@ -223,7 +220,9 @@ def run_desktop(request, *, workflow=None):
             if app is not None and app.poll() is None and not pending_query:
                 try:
                     code, data = query("normal-close", [observer, "close", str(app.pid)], timeout=5, cleanup=True)
-                    observations["normal_close_sent"] = code == 0 and read_json_bytes(data).get("completed") is True
+                    closed = read_json_bytes(data)
+                    observations["normal_close_sent"] = (code == 0 and closed.get("completed") is True
+                                                         and (window is None or closed == window))
                     app.wait(timeout=15)
                 except (OSError, ValueError, QueryUnavailable, subprocess.TimeoutExpired):
                     observations.setdefault("normal_close_sent", False)

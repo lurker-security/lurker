@@ -87,10 +87,8 @@ class NativeX11ProbeTests(unittest.TestCase):
         self.addCleanup(stop)
         return process
 
-    def observe(self, process, action="snapshot", *, wait=True):
+    def observe(self, process, action="identity", *, wait=True):
         argv = [self.observer, action, str(process.pid)]
-        if action == "snapshot":
-            argv.append(str(self.directory / "frame.ppm"))
         deadline = time.monotonic() + (3 if wait else 0)
         while True:
             result = subprocess.run(argv, env=self.environment, capture_output=True, timeout=5)
@@ -99,22 +97,18 @@ class NativeX11ProbeTests(unittest.TestCase):
                 return result.returncode, value
             time.sleep(0.05)
 
-    def test_snapshot_has_the_owned_window_and_exact_native_pixels(self):
+    def test_ping_requires_a_reply_from_the_same_window(self):
         process = self.launch()
-        code, value = self.observe(process)
-        self.assertEqual((code, value["pid"], value["visible"], value["width"], value["height"], value["completed"]),
-                         (0, process.pid, True, 640, 480, True))
-        frame = self.directory / "frame.ppm"
-        header = b"P6\n640 480\n255\n"
-        data = frame.read_bytes()
-        self.assertEqual(data[:len(header)], header)
-        self.assertEqual(len(data), len(header) + 640 * 480 * 3)
-        self.assertEqual(data[len(header):len(header) + 3], b"\x12\x34\x56")
-        # Expose delivery and painting are asynchronous. The frame still must
-        # consist of the native background and fixed drawn square only.
-        self.assertIn(data[len(header) + (40 * 640 + 40) * 3:len(header) + (40 * 640 + 40) * 3 + 3],
-                      (b"\x00\x22\x44", b"\x12\x34\x56"))
-        self.assertEqual(frame.stat().st_mode & 0o777, 0o600)
+        code, window = self.observe(process)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.observe(process, "ping"), (0, window))
+        self.assertEqual(list(self.directory.iterdir()), [])
+
+    def test_mismatched_ping_is_not_a_response(self):
+        process = self.launch("wrong-ping")
+        code, result = self.observe(process, "ping")
+        self.assertEqual((code, result["completed"]), (1, False))
+        self.assertIsNone(process.poll())
 
     def test_normal_close_is_delivered_as_a_client_event_and_the_child_exits_zero(self):
         process = self.launch()
@@ -137,7 +131,7 @@ class NativeX11ProbeTests(unittest.TestCase):
     def test_wrong_pid_cannot_be_read_or_closed(self):
         process = self.launch("wrong-pid")
         time.sleep(0.1)
-        for action in ("snapshot", "identity", "linux-create-state", "linux-manage-state", "close"):
+        for action in ("ping", "identity", "selection-matches", "close"):
             code, value = self.observe(process, action, wait=False)
             self.assertEqual((code, value), (2, {"found": False}))
         self.assertIsNone(process.poll())
@@ -151,13 +145,11 @@ class NativeX11ProbeTests(unittest.TestCase):
         self.assertIsNone(process.poll())
         self.assertFalse(self.marker.exists())
 
-    def test_snapshot_does_not_replace_existing_evidence(self):
-        process = self.launch()
-        frame = self.directory / "frame.ppm"
-        frame.write_bytes(b"previous immutable frame")
-        code, value = self.observe(process)
-        self.assertEqual((code, value["completed"]), (1, False))
-        self.assertEqual(frame.read_bytes(), b"previous immutable frame")
+    def test_probe_refuses_frame_capture(self):
+        result = subprocess.run([self.observer, "snapshot", "2", str(self.directory / "refused.ppm")],
+                                env=self.environment, capture_output=True, timeout=3)
+        self.assertEqual(result.returncode, 64)
+        self.assertEqual(list(self.directory.iterdir()), [])
 
     def test_invalid_pid_is_rejected_before_contacting_a_window(self):
         for pid in ("0", "-1", "2x", "999999999999999999999"):
@@ -171,114 +163,7 @@ class NativeX11ProbeTests(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout), (64, b""))
         self.assertFalse(frame.exists())
 
-    def test_fixed_create_state_reads_only_the_declared_color_signals_without_saved_pixels(self):
-        for mode, enabled, confirmation in (("create-empty", False, "empty"), ("create-mismatch", False, "mismatch"),
-                                             ("create-matches", True, "matches")):
-            with self.subTest(mode=mode):
-                self.marker = self.directory / (mode + "-closed")
-                process = self.launch(mode)
-                expected = {"light_palette": True, "create_enabled": enabled, "create_disabled": not enabled,
-                            "confirmation": confirmation}
-                deadline = time.monotonic() + 3
-                while True:
-                    code, value = self.observe(process, "linux-create-state")
-                    if value.get("controls") == expected or time.monotonic() >= deadline:
-                        break
-                    time.sleep(0.025)
-                self.assertEqual((code, value["completed"], value["controls"]), (0, True, expected))
-                self.assertFalse((self.directory / "frame.ppm").exists())
-                self.assertEqual(set(self.directory.iterdir()), set())
-                self.assertEqual(self.observe(process, "close")[0], 0)
-                self.assertEqual(process.wait(timeout=5), 0)
-                self.marker.unlink()
-
-    def test_fixed_create_state_refuses_unknown_geometry_and_palette(self):
-        process = self.launch()
-        code, value = self.observe(process, "linux-create-state")
-        self.assertEqual((code, value["completed"]), (1, False))
-        self.assertEqual(self.observe(process, "close")[0], 0)
-        self.assertEqual(process.wait(timeout=5), 0)
-        self.marker.unlink()
-        process = self.launch("create-dark")
-        deadline = time.monotonic() + 3
-        while True:
-            code, value = self.observe(process, "linux-create-state")
-            if value.get("controls", {}).get("light_palette") is False or time.monotonic() >= deadline:
-                break
-            time.sleep(0.025)
-        self.assertEqual((code, value["completed"], value["controls"]["light_palette"]), (1, False, False))
-        self.assertFalse((self.directory / "frame.ppm").exists())
-
-    def test_fixed_create_state_rejects_a_capture_destination(self):
-        frame = self.directory / "unexpected.ppm"
-        result = subprocess.run([self.observer, "linux-create-state", "2", str(frame)], env=self.environment,
-                                capture_output=True, timeout=3)
-        self.assertEqual((result.returncode, result.stdout), (64, b""))
-        self.assertFalse(frame.exists())
-
-    def test_fixed_create_state_rejects_a_blank_button_region(self):
-        process = self.launch("create-blank")
-        code, value = self.observe(process, "linux-create-state")
-        self.assertEqual((code, value["completed"]), (1, False))
-        self.assertTrue(value["controls"]["light_palette"])
-        self.assertFalse(value["controls"]["create_enabled"])
-        self.assertFalse(value["controls"]["create_disabled"])
-        self.assertEqual(self.observe(process, "close")[0], 0)
-        self.assertEqual(process.wait(timeout=5), 0)
-
-    def test_fixed_manage_states_have_no_image_output_or_editable_text_projection(self):
-        for mode, volume, unlock, lock in (
-                ('manage-empty-unavailable', 'empty', 'unavailable', False),
-                ('manage-empty-disabled', 'empty', 'disabled', False),
-                ('manage-empty-enabled', 'empty', 'enabled', False),
-                ('manage-collapsed', 'one-rw-collapsed', 'unavailable', False),
-                ('manage-expanded', 'one-rw-expanded', 'unavailable', True),
-                ('manage-netbsd-expanded', 'one-rw-expanded', 'unavailable', True)):
-            with self.subTest(mode=mode):
-                self.marker = self.directory / (mode + '-closed')
-                process = self.launch(mode)
-                expected = {'light_palette': True, 'manage_selected': True, 'volume_state': volume,
-                            'unlock_state': unlock, 'lock_enabled': lock}
-                layout = 'netbsd' if mode == 'manage-netbsd-expanded' else 'linux'
-                deadline = time.monotonic() + 3
-                while True:
-                    code, value = self.observe(process, layout + '-manage-state')
-                    if value.get('controls') == expected or time.monotonic() >= deadline:
-                        break
-                    time.sleep(0.025)
-                self.assertEqual((code, value['completed'], value['controls']), (0, True, expected))
-                if layout == 'netbsd':
-                    self.assertEqual(self.observe(process, 'linux-manage-state')[0], 1)
-                self.assertEqual(set(self.directory.iterdir()), set())
-                self.assertEqual(self.observe(process, 'close')[0], 0)
-                self.assertEqual(process.wait(timeout=5), 0)
-                self.marker.unlink()
-
-    def test_manage_state_refuses_a_readonly_or_second_row_and_other_geometry(self):
-        for mode in ('normal', 'create-empty', 'manage-readonly', 'manage-two-rows'):
-            with self.subTest(mode=mode):
-                self.marker = self.directory / (mode + '-closed')
-                process = self.launch(mode)
-                deadline = time.monotonic() + 3
-                while True:
-                    code, value = self.observe(process, 'linux-manage-state')
-                    if (not mode.startswith('manage-') or value.get('controls', {}).get('manage_selected') is True
-                            or time.monotonic() >= deadline):
-                        break
-                    time.sleep(0.025)
-                self.assertEqual((code, value['completed']), (1, False))
-                if mode.startswith('manage-'):
-                    self.assertTrue(value['controls']['manage_selected'])
-                    self.assertTrue(value['controls']['light_palette'])
-                    self.assertEqual(value['controls']['volume_state'], 'unrecognized')
-                self.assertFalse((self.directory / 'frame.ppm').exists())
-                self.assertEqual(self.observe(process, 'close')[0], 0)
-                self.assertEqual(process.wait(timeout=5), 0)
-                self.marker.unlink()
-
-    def test_manage_state_rejects_a_capture_destination(self):
-        frame = self.directory / 'unexpected.ppm'
-        result = subprocess.run([self.observer, 'linux-manage-state', '2', str(frame)], env=self.environment,
-                                capture_output=True, timeout=3)
-        self.assertEqual((result.returncode, result.stdout), (64, b''))
-        self.assertFalse(frame.exists())
+    def test_probe_rejects_obsolete_image_observers(self):
+        for action in ('snapshot', 'linux-create-state', 'linux-manage-state', 'netbsd-manage-state', 'openbsd-manage-state'):
+            result = subprocess.run([self.observer, action, '2'], env=self.environment, capture_output=True, timeout=3)
+            self.assertEqual((result.returncode, result.stdout), (64, b''))
