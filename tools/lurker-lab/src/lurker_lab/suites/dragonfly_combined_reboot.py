@@ -13,6 +13,7 @@ from .bundles import regular_bytes
 from .directory_lifecycle import exercise_directory_lifecycle
 from .dragonfly_directory_reboot import DragonFlyDirectoryReboot, dragonfly_directory_reboot_recipe
 from .dragonfly_plain_partition import same_reopened_assignment
+from .dragonfly_preferences import dragonfly_plain_assignment
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
 from .freebsd_reboot_case import RebootCasePending
 from .installed_helper import installed_package_unchanged
@@ -46,7 +47,7 @@ def dragonfly_combined_reboot_recipe():
     return base | {'id': 'Y07', 'key': PLATFORM_REBOOT_KEYS['dragonflybsd'], 'operation': OPERATION,
                    'suite': 'platform', 'fixture': 'assigned-gpt-partition', 'timeout_seconds': 600,
                    'parameters': base['parameters'] | {'backend': 'none', 'engines': list(DIRECTORY_ENGINES),
-                                                       'assigned_partition': True},
+                                                       'assigned_partition': True, 'native_virtual_disk': True},
                    'assertions': checks}
 
 
@@ -185,11 +186,8 @@ def dragonfly_combined_reboot_case(case, context):
             or case.recipe != expected or case.planned['key'] != expected['key']):
         raise ValueError('Y07 requires its original DragonFly login and recipe')
     after_reboot = begin_storage_reboot_case(case, context)
-    disks = [item for item in context['assigned_devices'] if item['kind'] == 'guest-disk'
-             and item['transport'] == 'ata' and 'partition_uuid' in item]
-    if len(disks) != 1:
-        case.block('device', {'capability': 'assigned-dragonfly-ata-gpt-partition', 'assignments': len(disks)})
-    fixture = CombinedReboot(case, inputs, identity, state, context['lock'], assignment=disks[0], after_reboot=after_reboot)
+    assignment = dragonfly_plain_assignment(case, context['assigned_devices'])
+    fixture = CombinedReboot(case, inputs, identity, state, context['lock'], assignment=assignment, after_reboot=after_reboot)
     fixture.engines = [fixture.engine(name) for name in DIRECTORY_ENGINES]
     if not after_reboot:
         prepare_storage_case_inputs(case, context['archive'])

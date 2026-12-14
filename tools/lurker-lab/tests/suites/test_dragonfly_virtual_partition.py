@@ -82,3 +82,53 @@ class VirtualPartitionTests(unittest.TestCase):
             self.lease.retire(partition)
         self.assertEqual([call.args[1] for call in ioctl.call_args_list], [0xc4184606])
         self.assertTrue(self.lease.image.exists())
+
+
+class VirtualDirectoryRecipes(unittest.TestCase):
+    def test_only_plain_device_backings_admit_a_private_partition(self):
+        from lurker_lab.suites.dragonfly_preferences import dragonfly_directory_lifecycle_recipe
+        from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+
+        for engine in DIRECTORY_ENGINES:
+            plain = dragonfly_directory_lifecycle_recipe(engine)
+            disk = dragonfly_directory_lifecycle_recipe(engine, assigned=True)
+            self.assertNotIn('native_virtual_disk', plain['parameters'])
+            self.assertIs(disk['parameters']['native_virtual_disk'], True)
+            self.assertEqual(disk['requires'], [*plain['requires'], plain['key']])
+            self.assertEqual(disk['key'], plain['key'].replace('/file-backed-dir/', '/device-backed-dir/'))
+            self.assertEqual(disk['assertions'], plain['assertions'])
+
+    def test_private_and_assigned_partitions_use_distinct_administrator_requests(self):
+        from lurker_lab.suites import dragonfly_preferences as adapter
+
+        identity = Mock(system='DragonFly', host_id='dragonflybsd', uid=os.getuid(), sudo='/usr/local/bin/sudo')
+        recipe = adapter.dragonfly_directory_lifecycle_recipe('cryfs', assigned=True)
+        case = Mock(recipe=recipe, work=Path('/test'), planned={'key': recipe['key']})
+        case.block.side_effect = ValueError('blocked')
+        inputs = Mock(tools={'cc': '/usr/bin/cc'})
+        prefix = 'lurker_lab.suites.directory_preferences.'
+        self.enterContext(patch('platform.system', return_value='DragonFly'))
+        self.enterContext(patch(prefix + 'installed_candidate', return_value='/usr/local/bin/lurker'))
+        self.enterContext(patch(prefix + 'private_environment', return_value={}))
+        self.enterContext(patch.object(adapter, 'root_path', return_value='/'))
+        self.enterContext(patch.object(adapter, 'administrator_python', return_value='python'))
+        self.enterContext(patch.object(adapter, 'case_mount_probe', return_value=({}, Mock())))
+        self.enterContext(patch.object(adapter, 'dragonfly_preferences_observer'))
+        mapper = self.enterContext(patch.object(adapter, 'prepare_mapper'))
+        run = self.enterContext(patch.object(adapter, 'run_bsd_directory_case', side_effect=lambda obj, _: obj))
+        disk = {'kind': 'guest-disk', 'transport': 'ata', 'partition_uuid': 'checked-by-root'}
+
+        def dispatch(devices):
+            return adapter.dragonfly_preferences_case(case, inputs, identity, {}, {'token': 'a' * 32}, assignments=devices)
+
+        for invalid in ([{}], [disk, disk], [disk | {'transport': 'usb'}], [disk | {'kind': 'physical-sample'}]):
+            with self.assertRaisesRegex(ValueError, 'blocked'):
+                dispatch(invalid)
+        run.assert_not_called()
+        mapper.assert_not_called()
+        for devices, assignment in (((), None), ([disk], disk)):
+            fixture = dispatch(devices)
+            self.assertEqual(fixture.backing_request('prepare')['assignment'], assignment)
+            self.assertIn('VIRTUAL_DISK=' + str(assignment is None), fixture.program)
+            compile(fixture.program, 'DragonFly partition administrator', 'exec')
+        self.assertEqual(mapper.call_count, 2)
