@@ -8,10 +8,11 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.ssh import Identity
-from lurker_lab.environment.guest_reboot import (
+from lurker_lab.environment.guest_reboot import run
+from lurker_lab.common.guest_reboot import (
     CONFIRM_HANDOFF, HANDOFF_REBOOT, HANDOFF_SCRIPTS, LINUX_CONFIRM_HANDOFF, LINUX_HANDOFF_REBOOT, LINUX_ROOT_HANDOFF_REBOOT,
     PREFLIGHT, REBOOT, ROOT_HANDOFF_REBOOT, ROOT_REBOOT,
-    confirm_locked_handoff, launch_locked_reboot, observe_new_boot, owner_record, run,
+    confirm_locked_handoff, launch_locked_reboot, observe_new_boot, owner_record,
 )
 
 
@@ -45,8 +46,8 @@ class GuestRebootTests(unittest.TestCase):
                  patch("lurker_lab.environment.guest_reboot.capture", return_value="native-fixture"), \
                  patch("lurker_lab.environment.guest_reboot.HostLock", side_effect=make_lock), \
                  patch("lurker_lab.environment.guest_reboot.tools_identity", return_value={"commit": "a" * 40}), \
-                 patch("lurker_lab.environment.guest_reboot.identify", return_value=after), \
-                 patch("lurker_lab.environment.guest_reboot.observe", return_value={"status": "running"}) as launch:
+                 patch("lurker_lab.common.guest_reboot.identify", return_value=after), \
+                 patch("lurker_lab.common.guest_reboot.observe", return_value={"status": "running"}) as launch:
                 result = run(site, host, before, expected_release=after.release)
                 self.assertEqual(result["status"], "ready")
                 self.assertFalse(result["lock_retained"])
@@ -80,8 +81,8 @@ class GuestRebootTests(unittest.TestCase):
                  patch("lurker_lab.environment.guest_reboot.capture", return_value="native-fixture"), \
                  patch("lurker_lab.environment.guest_reboot.HostLock", side_effect=make_lock), \
                  patch("lurker_lab.environment.guest_reboot.tools_identity", return_value={"commit": "a" * 40}), \
-                 patch("lurker_lab.environment.guest_reboot.identify", return_value=after), \
-                 patch("lurker_lab.environment.guest_reboot.observe", return_value={"status": "running"}) as launch:
+                 patch("lurker_lab.common.guest_reboot.identify", return_value=after), \
+                 patch("lurker_lab.common.guest_reboot.observe", return_value={"status": "running"}) as launch:
                 result = run(site, host, before, expected_release="7.3.7-arch1-1")
                 self.assertEqual(result["status"], "blocked")
                 again = run(site, host, after, resume=result["operation"])
@@ -118,8 +119,8 @@ class GuestRebootTests(unittest.TestCase):
                  patch("lurker_lab.environment.guest_reboot.capture", return_value="native-fixture"), \
                  patch("lurker_lab.environment.guest_reboot.HostLock", side_effect=make_lock), \
                  patch("lurker_lab.environment.guest_reboot.tools_identity", return_value={"commit": "a" * 40}), \
-                 patch("lurker_lab.environment.guest_reboot.identify", side_effect=[before, after]), \
-                 patch("lurker_lab.environment.guest_reboot.observe", return_value={"status": "running"}) as launch:
+                 patch("lurker_lab.common.guest_reboot.identify", side_effect=[before, after]), \
+                 patch("lurker_lab.common.guest_reboot.observe", return_value={"status": "running"}) as launch:
                 first = run(site, host, before, expected_release=after.release, timeout=0)
                 self.assertEqual(first["status"], "blocked")
                 lock.release.assert_not_called()
@@ -136,7 +137,7 @@ class GuestRebootTests(unittest.TestCase):
                  patch("lurker_lab.environment.guest_reboot.capture", return_value="native-fixture"), \
                  patch("lurker_lab.environment.guest_reboot.HostLock", return_value=lock), \
                  patch("lurker_lab.environment.guest_reboot.tools_identity", return_value={"commit": "a" * 40}), \
-                 patch("lurker_lab.environment.guest_reboot.observe") as launch:
+                 patch("lurker_lab.common.guest_reboot.observe") as launch:
                 result = run(site, host, before, expected_release="7.3.7-arch1-1")
             self.assertEqual(result["status"], "blocked")
             lock.acquire.assert_not_called()
@@ -150,7 +151,7 @@ class GuestRebootTests(unittest.TestCase):
             owner = owner_record(before, '1' * 32, 'qualification-round')
             transport, lock = Mock(), Mock()
             lock.inspect.return_value = owner
-            with patch('lurker_lab.environment.guest_reboot.identify', return_value=after):
+            with patch('lurker_lab.common.guest_reboot.identify', return_value=after):
                 passed = observe_new_boot(transport, before, before.release, lock, owner, timeout=0)
                 self.assertEqual(passed['status'], 'verified')
                 self.assertEqual(passed['after'], after.record())
@@ -176,7 +177,7 @@ class GuestRebootTests(unittest.TestCase):
                     owner = owner_record(before, '1' * 32, 'qualification-round')
                     transport, lock = Mock(), Mock()
                     lock.inspect.return_value = owner
-                    with patch('lurker_lab.environment.guest_reboot.observe') as observe:
+                    with patch('lurker_lab.common.guest_reboot.observe') as observe:
                         launch_locked_reboot(transport, host, before, lock, owner, 'probe', '/work/reboot', handoff=True)
                         self.assertEqual(observe.call_args.args[3], request_script)
                         self.assertEqual(observe.call_args.args[4][-3:], [before.release, before.boot, before.boot])
@@ -199,7 +200,7 @@ class GuestRebootTests(unittest.TestCase):
             owner = owner_record(before, '1' * 32, 'qualification-round')
             transport, lock = Mock(), Mock()
             lock.inspect.return_value = owner
-            with patch('lurker_lab.environment.guest_reboot.observe', return_value={'status': 'running'}) as observe:
+            with patch('lurker_lab.common.guest_reboot.observe', return_value={'status': 'running'}) as observe:
                 with self.assertRaisesRegex(ValueError, 'assigned disposable guest'):
                     launch_locked_reboot(transport, replace(host, reboot_guest=False), before, lock, owner, 'identity', '/work/reboot')
                 with self.assertRaisesRegex(ValueError, 'original operation lock'):

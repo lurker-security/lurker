@@ -11,7 +11,7 @@ from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from lurker_lab.common.source import private_directory, transfer_file
 from lurker_lab.common.ssh import Identity, RemoteError, identify
-from lurker_lab.environment.guest_reboot import (
+from lurker_lab.common.guest_reboot import (
     capture, launch_locked_reboot, observe_new_boot, owner_record, require_reboot_assignment, same_machine,
 )
 from .bundles import load_json, regular_bytes

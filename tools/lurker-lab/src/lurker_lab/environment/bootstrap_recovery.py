@@ -8,7 +8,7 @@ import zipfile
 
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from .bootstrap_jobs import observe
+from lurker_lab.common.bootstrap_jobs import observe
 
 
 READ_WORKERS = r'''

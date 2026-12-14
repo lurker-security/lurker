@@ -25,7 +25,7 @@ from lurker_lab.common.source import private_directory, transfer_file
 from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
 from lurker_lab.common.ssh import Identity, RemoteCommandError, RemoteError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.interpreter import resolve
-from lurker_lab.environment.guest_reboot import same_machine
+from lurker_lab.common.guest_reboot import same_machine
 from .bundles import load_json
 from .collection import collection_lock, ingest
 from lurker_lab.common.commands import utc_now, utc_text

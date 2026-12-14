@@ -4,7 +4,7 @@ import hashlib
 import re
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.environment.guest_reboot import same_machine
+from lurker_lab.common.guest_reboot import same_machine
 
 
 def power_ticket(checkpoint):

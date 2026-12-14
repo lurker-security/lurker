@@ -5,7 +5,8 @@ from pathlib import Path
 
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.ssh import RemoteError
-from . import bootstrap_jobs, homebrew_bootstrap, xcode_bootstrap
+from lurker_lab.common import bootstrap_jobs
+from . import homebrew_bootstrap, xcode_bootstrap
 
 
 RESOLVE = r'''

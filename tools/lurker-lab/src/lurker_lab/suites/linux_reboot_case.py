@@ -7,7 +7,7 @@ import secrets
 
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.common.dragonfly_mapper import LOAD as LOAD_DRAGONFLY_MAPPER
-from lurker_lab.environment.guest_reboot import PREFLIGHT
+from lurker_lab.common.guest_reboot import PREFLIGHT
 from lurker_lab.environment.netbsd_zfs_shutdown import HOOK as NETBSD_ZFS_HOOK, hook_command
 from .bsd_reader_admin import bounded_regular_file
 from .bundles import regular_bytes
