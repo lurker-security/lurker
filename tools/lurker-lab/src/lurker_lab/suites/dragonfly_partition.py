@@ -73,12 +73,39 @@ def dragonfly_disk_unit(rdev):
 
 
 def dragonfly_disk_output(path, *args):
-    command = str(root_path(path, single=True))
+    tool = root_path(path, single=path != '/usr/sbin/swapinfo')
+    if path == '/usr/sbin/swapinfo':
+        # The base system also installs swapinfo as pstat.
+        links = tool.stat().st_nlink
+        if links != 1 and (links != 2 or not tool.samefile(root_path('/usr/sbin/pstat'))):
+            raise ValueError('DragonFly swapinfo has an unexpected executable link')
+    command = str(tool)
     result = subprocess.run([command, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=20,
                             env={'LC_ALL': 'C', 'PATH': '/sbin:/bin:/usr/sbin:/usr/bin'})
     if result.returncode != 0 or result.stderr or len(result.stdout) > 1024**2:
         raise ValueError(f'DragonFly could not read {Path(path).name} inventory')
     return result.stdout.decode('utf-8', 'strict')
+
+
+def dragonfly_partition_identity(disk, size, partition_uuid):
+    disk_node = dragonfly_device_node(disk)
+    if dragonfly_disk_geometry(dragonfly_disk_output('/sbin/diskinfo', '-x', disk), disk) != (0, size, None):
+        raise ValueError('the original DragonFly disk does not match its assigned size')
+    offset, length, index = dragonfly_gpt_partition(dragonfly_disk_output('/sbin/gpt', 'show', '-g', disk),
+                                                   disk, size // SECTOR_BYTES, str(partition_uuid))
+    if dragonfly_gpt_partition(dragonfly_disk_output('/sbin/gpt', 'show', '-u', disk),
+                               disk, size // SECTOR_BYTES, HAMMER2_GPT_TYPE) != (offset, length, index):
+        raise ValueError('the DragonFly partition type and UUID describe different extents')
+    source = f'{disk}s{index}'
+    part_node = dragonfly_device_node(source)
+    geometry = dragonfly_disk_geometry(dragonfly_disk_output('/sbin/diskinfo', '-x', source), source, partition=True)
+    if (geometry != (offset, length, str(partition_uuid)) or length < 512 * 1024**2
+            or part_node['rdev'] == disk_node['rdev']
+            or dragonfly_disk_unit(part_node['rdev']) != dragonfly_disk_unit(disk_node['rdev'])):
+        raise ValueError('the original partition UUID or extent differs from native DragonFly geometry')
+    return {'disk': disk, 'disk_node': disk_node, 'disk_bytes': size,
+            'source': source, 'node': part_node, 'partition_uuid': str(partition_uuid),
+            'offset_bytes': offset, 'length_bytes': length, 'sector_bytes': SECTOR_BYTES}
 
 
 def dragonfly_assigned_partition(assignment):
@@ -102,25 +129,7 @@ def dragonfly_assigned_partition(assignment):
             raise ValueError('the DragonFly disk inventory is ambiguous')
         candidates = ['/dev/' + name for name in disks if re.fullmatch(r'ad(?:0|[1-9][0-9]{0,4})', name)]
         [disk] = [name for name in candidates if dragonfly_device_node(name)['rdev'] == serial_device]
-        disk_node = dragonfly_device_node(disk)
-        size = assignment['bytes']
-        if dragonfly_disk_geometry(dragonfly_disk_output('/sbin/diskinfo', '-x', disk), disk) != (0, size, None):
-            raise ValueError('the original DragonFly disk does not match its assigned size')
-        offset, length, index = dragonfly_gpt_partition(dragonfly_disk_output('/sbin/gpt', 'show', '-g', disk),
-                                                       disk, size // SECTOR_BYTES, str(partition_uuid))
-        if dragonfly_gpt_partition(dragonfly_disk_output('/sbin/gpt', 'show', '-u', disk),
-                                   disk, size // SECTOR_BYTES, HAMMER2_GPT_TYPE) != (offset, length, index):
-            raise ValueError('the DragonFly partition type and UUID describe different extents')
-        source = f'{disk}s{index}'
-        part_node = dragonfly_device_node(source)
-        geometry = dragonfly_disk_geometry(dragonfly_disk_output('/sbin/diskinfo', '-x', source), source, partition=True)
-        if (geometry != (offset, length, str(partition_uuid)) or length < 512 * 1024**2
-                or part_node['rdev'] == disk_node['rdev']
-                or dragonfly_disk_unit(part_node['rdev']) != dragonfly_disk_unit(disk_node['rdev'])):
-            raise ValueError('the original partition UUID or extent differs from native DragonFly geometry')
-        return {'disk': disk, 'disk_node': disk_node, 'disk_bytes': size, 'serial': assignment['serial'],
-                'source': source, 'node': part_node, 'partition_uuid': str(partition_uuid),
-                'offset_bytes': offset, 'length_bytes': length, 'sector_bytes': SECTOR_BYTES}
+        return dragonfly_partition_identity(disk, assignment['bytes'], partition_uuid) | {'serial': assignment['serial']}
 
     receipt = snapshot()
     if snapshot() != receipt:

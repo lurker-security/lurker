@@ -9,7 +9,7 @@ Keep disk encryption, ciphertext backing and plaintext FUSE mount identities in 
 | V01 | LUKS1 and private tcplay VeraCrypt on files and checked data partitions | ext4, ufs1, hammer2, ntfs, exfat |
 | V01 | Private VeraCrypt file, exchange profile | fat32 |
 | V02 | gocryptfs, CryFS and Cryptomator on file-backed native mounts | ext4, ufs1, hammer2, ntfs, exfat |
-| V02 | Each of the three directory engines on the assigned plain scratch disk | hammer2 |
+| V02 | Each directory engine on a private virtual disk or an assigned GPT partition | hammer2 |
 
 Use UFS1 for default LUKS1 fixtures and HAMMER2 for default VeraCrypt and directory fixtures.
 Test AES, Serpent and Twofish with passwords and binary keyfiles on both disk engines.
@@ -19,12 +19,12 @@ Btrfs, XFS, APFS, UFS2 and ZFS have no qualified disk workflow here.
 | ID | Procedure | Required result |
 | --- | --- | --- |
 | Y01 | Inspect LUKS1 and VeraCrypt profiles after create. Open each by explicit type and by Auto. | LUKS1 uses PBKDF2/SHA-256. VeraCrypt uses the tcplay profile. Confirm the actual filesystem and five hashes after normal close. |
-| Y02 | Create a default VeraCrypt HAMMER2 file. Use ordinary sync, rename, reopen and append. Repeat on the assigned data partition. | Verify the DATA label, owner, private root and native HAMMER2 mount. Preserve normal clustering settings. |
+| Y02 | Create a default VeraCrypt HAMMER2 file. Use ordinary sync, rename, reopen and append. Repeat on a data partition if the guest has an assignment. | Verify the DATA label, owner, private root and native HAMMER2 mount. Preserve normal clustering settings. |
 | Y03 | Build source validation only. Build the pinned gocryptfs and Go-FUSE with the active DragonFly patches. Run the named native adapter tests. | Match header layout, directory cookies, INIT size, padded writes, error replies and statfs units to native controls. Record each test name and exit. |
 | Y04 | Mount the installed Go engine on each of the five backings. Compare statfs capacity with the backing capacity. | Observe page-rounded capacity, caller UID for engine I/O and authorized native mount/close. Verify file and directory sync and all five reopened hashes. |
 | Y05 | Run the Go source/target replacement controls on disposable directories. | The held source and FSID still identify the original mount. The replacement sentinel remains intact. Refused startup creates no live mount. |
 | Y06 | For each directory engine, observe the worker during an installed helper lifecycle. Then test worker loss and monitor loss on separate owned fixtures. | Go and Cryptomator use the login UID. CryFS uses its trusted root engine and upstream allocator. An abnormal exit retains its failure evidence. Recover committed bytes. |
-| Y07 | Reboot one assigned guest with the three directory engines on its plain HAMMER2 test disk. | Verify the new boot identity. Reopen each original vault and verify five hashes per engine. |
+| Y07 | Reboot a permitted guest with all three directory engines on one plain HAMMER2 partition. | Verify the new boot identity. Reopen each original vault and verify five hashes per engine. |
 | Y08 | Create a FAT32 exchange file of at least 260 MiB. Reopen with the installed wrapper. | Verify the FAT capacity, cluster size of at least 4 KiB, aligned data region and caller ownership. |
 
 For Y03, [Build](../BUILD.md#what-needs-a-build) owns the nine named source controls in `native/folder/gocryptfs/dragonfly/adapter_test.go`. Exclude Y03 from all package selections.
@@ -56,15 +56,21 @@ Stock pilot `pilot-20261211T071054Z-c2098949` used product `223bfa40` and suite 
 
 For V01, the LUKS1 ext4 file reached a verified writable mount and failed at the first payload write. The LUKS1 ext4 partition, both VeraCrypt ext4 cases, and all four NTFS cases failed at vault creation. For V02, the three ext4 backings reached vault creation, which failed. The three NTFS backings could not start the native FUSE driver. The three gocryptfs cases on UFS1 and HAMMER2 failed their payload directory listing check.
 
+### Private virtual disk
+
+With no device assignment, the three V02 partition cases and Y07 use a private disk. Each case creates a 1026 MiB image under the protected fixture journal. The worker creates one 1 GiB GPT partition and uses `vnconfig` to attach the image to a new vnode. It checks the file identity, vnode binding, partition UUID, extent and native device numbers. It checks for other users before it formats the partition or removes the disk. After a normal unmount, it detaches the original vnode and removes only the verified image.
+
 ### Assigned data partition
 
-Supply one disposable ATA guest disk with 512-byte sectors. Give it one DragonFly HAMMER2 GPT data partition of at least 512 MiB. Use a GPT index from 1 to 127 as shown by DragonFly `gpt show`. The test overwrites the assigned partition.
+The ten V01 encrypted partition cases and the Y02 partition case require an assigned disk. The installed CLI does not accept a vnode as the parent of an encrypted GPT partition. An assignment also selects that disk for the V02 partition cases and Y07. If the worker cannot verify the assignment, it stops the case. It does not create a substitute disk.
+
+To assign a disk, supply one disposable ATA guest disk with 512-byte sectors. Give it one DragonFly HAMMER2 GPT data partition of at least 512 MiB. Use a GPT index from 1 to 127 as shown by DragonFly `gpt show`. The test overwrites the assigned partition.
 
 In the external site file, add one `[[hosts.dragonflybsd.devices]]` entry. Set `kind` to `guest-disk` and `transport` to `ata`. Set `serial` to the disk serial shown in `/dev/serno`, `bytes` to the whole disk size, and `partition_uuid` to the partition GUID shown by `gpt show -g`. Supply a disk that the system does not use for mounts, swap, or dump storage.
 
 Run `lurker-test pilot --config "$site" --packages ./packages --host dragonflybsd --suite dragonfly-device`. V01 runs LUKS1 and VeraCrypt on the assigned partition with HAMMER2, UFS1, ext4, exFAT, and NTFS. Y02 runs VeraCrypt with HAMMER2. Each V01 and Y02 partition case requires its matching file case to pass first. The suite checks the disk serial, GPT extent, kernel device number, and active use before it runs `create --force`. For LUKS1, it checks the metadata digest on the original partition and against the private native metadata copy. It also checks the two native mappings for that partition. For VeraCrypt, it checks both original header digests and the native encryption mapping. On each open it checks the DATA and cluster IDs for HAMMER2 and the live filesystem ID against the superblock for UFS1. After normal close it checks the original metadata and storage inventory.
 
-The same package cycle runs eighteen V02 directory cases. It runs gocryptfs, CryFS, and Cryptomator on separate HAMMER2, UFS1, exFAT, ext4, and NTFS images and on the assigned HAMMER2 partition. For each partition case, the script verifies the idle assignment and creates a plain DATA filesystem. It checks both accounts and the final hashes. It then closes the vault, unmounts DATA, and verifies that the partition is idle.
+The same package cycle runs eighteen V02 directory cases. It runs gocryptfs, CryFS, and Cryptomator on separate HAMMER2, UFS1, exFAT, ext4, and NTFS images and on a plain HAMMER2 partition. Each V02 partition case requires its matching HAMMER2 image case to pass first. The script verifies that the partition is idle and creates a plain DATA filesystem. It checks both accounts and the final hashes. It then closes the vault, unmounts DATA, and verifies that the partition is idle.
 
 Stock pilot `pilot-20261211T004258Z-fcc6463d` used product `223bfa40` and suite `35fb445d`. B04 measured 9,968,877,568 available bytes on the build filesystem and needed 12,616,466,432 bytes. Three source cases passed and seven cases stayed blocked, including both assigned partition cases. The worker released the host lock. Offline replay reproduced all seven report files. The lab reclaimed free blocks on its private HAMMER2 work volume before the repeat.
 
@@ -76,14 +82,16 @@ Stock pilot `pilot-20261211T035840Z-3154998d` used product `223bfa40` and suite 
 
 ### Y07 combined directory reboot
 
-Set `hosts.dragonflybsd.allow_reboot = true` only for a disposable guest that will accept SSH after a normal reboot. Y07 also requires the [assigned data partition](#assigned-data-partition). **The test formats that partition once.** Select the saved PKG from the original build.
+Set `hosts.dragonflybsd.allow_reboot = true` only for a disposable guest that will accept SSH after a normal reboot. Use the [private virtual disk](#private-virtual-disk) or an [assigned data partition](#assigned-data-partition). **The test formats the partition once.** Select the saved PKG from the original build.
 
 ```sh
 lurker-test pilot --config "$site" --packages ./packages \
   --host dragonflybsd --suite dragonfly-reboot --case Y07
 ```
 
-Y07 creates three private vaults on one plain HAMMER2 DATA filesystem. It writes, closes, reopens and appends the payload for each engine. The worker checks that all three original append mounts are still open and requests one normal reboot. On the confirmed new boot, it verifies the installed files, the release of all old mounts and sessions, and the original idle partition. It remounts DATA without formatting, compares the filesystem and cluster IDs, then reopens each original ciphertext directory and verifies five hashes per engine. After the last close it unmounts DATA and checks that the partition is idle.
+Y07 creates three private vaults on one plain HAMMER2 DATA filesystem. It writes, closes, reopens and appends the payload for each engine. The worker checks that all three original append mounts are still open and requests one normal reboot. On the confirmed new boot, it verifies the installed files and the release of all old mounts and sessions.
+
+For a virtual disk, the worker verifies the original image and the release of its old vnode. It attaches the same image once. The kernel can allocate a different vnode number. The worker verifies the original idle partition, remounts DATA without formatting and compares the filesystem and cluster IDs. It reopens each original ciphertext directory and verifies five hashes per engine. After the last close it unmounts DATA and checks that the partition is idle.
 
 After an interruption, use `lurker-test collect` with the original site and round ID. The coordinator observes the original request under the same lock. The five V10 cases in this suite each use an independent fixture and reboot.
 

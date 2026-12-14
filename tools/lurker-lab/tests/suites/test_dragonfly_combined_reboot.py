@@ -34,19 +34,27 @@ class CombinedRebootTests(unittest.TestCase):
                             assigned_devices=[dict(kind='guest-disk', transport='ata', partition_uuid='partition')])
         self.enterContext(patch('platform.system', return_value='DragonFly'))
 
-    def test_unassigned_guest_or_disk_cannot_start_fixture(self):
+    def test_disabled_reboot_or_invalid_assignment_cannot_start_fixture(self):
         self.case.block.side_effect = ValueError('blocked')
         self.case.operation.return_value = dict(exit=0, status='completed')
         with patch(MODULE + 'CombinedReboot') as fixture:
-            for change, reason in (({'allow_reboot': False}, 'setup'), ({'assigned_devices': []}, 'device'),
+            for change, reason in (({'allow_reboot': False}, 'setup'), ({'assigned_devices': [{}]}, 'device'),
                                    ({'assigned_devices': self.context['assigned_devices'] * 2}, 'device')):
                 with self.assertRaisesRegex(ValueError, 'blocked'):
                     dragonfly_combined_reboot_case(self.case, self.context | change)
                 self.assertEqual(self.case.block.call_args.args[0], reason)
             fixture.assert_not_called()
 
-    def test_shared_fixture_checks_all_open_mounts_and_resumes_only_verification(self):
+    def test_unassigned_guest_uses_one_private_disk_for_all_engines(self):
+        self.context['assigned_devices'] = []
+        self.exercise_shared_fixture(None)
+
+    def test_assigned_guest_keeps_its_original_disk_on_resume(self):
+        self.exercise_shared_fixture(self.context['assigned_devices'][0])
+
+    def exercise_shared_fixture(self, expected_disk):
         case = self.case
+        self.assertIs(case.recipe['parameters']['native_virtual_disk'], True)
         expected = list(case.recipe['assertions'])
         labels = set()
         mounted = set()
@@ -77,6 +85,7 @@ class CombinedRebootTests(unittest.TestCase):
             return resumed
 
         def initialize(fixture, case, inputs, identity, state, owner, *, assignment, after_reboot):
+            self.assertEqual(assignment, expected_disk)
             fixture.case, fixture.identity, fixture.environment, fixture.inputs = case, identity, {}, inputs
             fixture.transaction, fixture.owner, fixture.compiled = 'a' * 32, owner, {}
             fixture.backend, fixture.after_reboot = 'none', after_reboot

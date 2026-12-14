@@ -1,12 +1,14 @@
 """Verify stock DragonFly GPT identifiers and their independent kernel geometry."""
 
+import tempfile
 import unittest
 from pathlib import Path
 import stat
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from lurker_lab.suites.dragonfly_partition import dragonfly_disk_geometry, dragonfly_disk_unit, dragonfly_gpt_partition
+from lurker_lab.suites.dragonfly_partition import (dragonfly_disk_geometry, dragonfly_disk_output, dragonfly_disk_unit,
+                                                   dragonfly_gpt_partition)
 from lurker_lab.suites.dragonfly_partition_case import DragonFlyVeraCryptPartition
 from lurker_lab.suites.dragonfly_partition_guard import (administrator_dragonfly_partition_source, dragonfly_open_device,
                                                         dragonfly_partition_use)
@@ -34,6 +36,25 @@ GEOMETRY = (f"{DATA}       blksize=512  offset=0x000000100000 size=0x00003fdfbe0
 
 
 class DragonFlyPartitionTests(unittest.TestCase):
+    def test_only_the_native_pstat_link_is_accepted_for_swapinfo(self):
+        prefix = 'lurker_lab.suites.dragonfly_partition.'
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch(prefix + 'root_path', side_effect=lambda path, **kw: Path(tmp) / Path(path).name),
+              patch(prefix + 'subprocess.run', return_value=SimpleNamespace(returncode=0, stdout=b'ok', stderr=b'')) as run):
+            swap, pstat = Path(tmp) / 'swapinfo', Path(tmp) / 'pstat'
+            swap.touch()
+            self.assertEqual(dragonfly_disk_output('/usr/sbin/swapinfo', '-k'), 'ok')
+            pstat.hardlink_to(swap)
+            self.assertEqual(dragonfly_disk_output('/usr/sbin/swapinfo', '-k'), 'ok')
+            (Path(tmp) / 'other').hardlink_to(swap)
+            with self.assertRaisesRegex(ValueError, 'unexpected executable'):
+                dragonfly_disk_output('/usr/sbin/swapinfo', '-k')
+            pstat.unlink()
+            pstat.touch()
+            with self.assertRaisesRegex(ValueError, 'unexpected executable'):
+                dragonfly_disk_output('/usr/sbin/swapinfo', '-k')
+            self.assertEqual(run.call_count, 2)
+
     def test_gpt_requires_one_assigned_extent_and_both_headers(self):
         self.assertEqual(dragonfly_gpt_partition(LAYOUT, DISK, 2097152, IDENTITY), (1048576, LENGTH, 1))
         for invalid in (LAYOUT.replace('Primary GPT header', 'Unused'),
@@ -52,6 +73,23 @@ class DragonFlyPartitionTests(unittest.TestCase):
                         GEOMETRY.replace('storage_uuid=', 'fstype='), GEOMETRY.rstrip() + ' reserved=8\n'):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 dragonfly_disk_geometry(invalid, DATA, partition=True)
+
+    def test_isolated_guard_checks_the_same_gpt_and_kernel_extent_on_a_vnode(self):
+        scope = {}
+        source = administrator_dragonfly_partition_source().rsplit('\ntry:\n', 1)[0]
+        exec(compile(source, 'DragonFly GPT guard', 'exec'), scope)
+        disk, part = '/dev/vn4', '/dev/vn4s1'
+        output = {('/sbin/gpt', 'show', '-g', disk): LAYOUT.replace(DISK, disk),
+                  ('/sbin/gpt', 'show', '-u', disk): LAYOUT.replace(DISK, disk).replace(IDENTITY, scope['HAMMER2_GPT_TYPE']),
+                  ('/sbin/diskinfo', '-x', disk): f'{disk} blksize=512 offset=0x000000000000 size=0x000040000000 1024.00 MB\n',
+                  ('/sbin/diskinfo', '-x', part): GEOMETRY.replace(DATA, part)}
+        scope.update(dragonfly_disk_output=lambda *args: output[args],
+                     dragonfly_device_node=lambda path: {'rdev': {disk: 0x1e110827, part: 0x1e120827}[path]})
+        identify = scope['dragonfly_partition_identity']
+        self.assertEqual(identify(disk, 1024**3, IDENTITY)['source'], part)
+        output['/sbin/diskinfo', '-x', part] = GEOMETRY.replace(DATA, part).replace('100000', '200000')
+        with self.assertRaisesRegex(ValueError, 'extent'):
+            identify(disk, 1024**3, IDENTITY)
 
     def test_slice_and_whole_disk_share_a_unit_and_driver(self):
         whole = dragonfly_disk_unit(0x1e111917)

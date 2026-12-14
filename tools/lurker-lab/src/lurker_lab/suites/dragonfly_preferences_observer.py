@@ -19,7 +19,7 @@ def dragonfly_preferences_paths(transaction):
         if backend not in DIRECTORY_ENGINES:
             raise ValueError('DragonFly combined reboot requires a fixed directory engine')
         vault, mount = bsd_preferences_paths(DRAGONFLY_PLAIN_HAMMER2_BASE, token)
-        return vault.parent.with_name('data-' + backend) / 'vault', mount.parent.with_name('payload-' + backend) / 'mount'
+        return vault.parent.with_name('data-' + backend) / 'vault', mount.parent.with_name(backend) / 'mount'
     return bsd_preferences_paths(DRAGONFLY_PLAIN_HAMMER2_BASE, transaction)
 
 

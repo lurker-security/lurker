@@ -17,10 +17,12 @@ from .directory_preferences import (DirectoryPreferences, directory_destination_
                                     directory_wrong_credential_recipe)
 from .dragonfly_folder_roles import NATIVE_PROGRAM
 from .dragonfly_go_evidence import gocryptfs_caller_process, gocryptfs_capacity, gocryptfs_capacity_matches
+from .dragonfly_modules import prepare_mapper
 from .dragonfly_plain_fuse import DRAGONFLY_PLAIN_FUSE
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS, administrator_dragonfly_plain_backing_source
 from .dragonfly_plain_partition import administrator_dragonfly_plain_partition_source
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
+from .execution_order import with_file_prerequisite
 from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .pkg_guard import root_path
@@ -45,11 +47,21 @@ def dragonfly_directory_lifecycle_recipe(backend, filesystem='hammer2', *, assig
     base = directory_preferences_recipe('dragonflybsd', backend, filesystem, OPERATION)
     if assigned:
         base.update(key=base['key'].replace('/file-backed-dir/', '/device-backed-dir/'), fixture='assigned-gpt-partition')
-        base['parameters']['assigned_partition'] = True
+        base['parameters'].update(assigned_partition=True, native_virtual_disk=True)
     recipe = bsd_directory_lifecycle_recipe(base)
     if filesystem != 'hammer2':
         recipe['parameters']['filesystem'] = filesystem
-    return recipe
+    return with_file_prerequisite(recipe)
+
+
+def dragonfly_plain_assignment(case, assignments):
+    if assignments in ((), []) and case.recipe['parameters'].get('native_virtual_disk') is True:
+        return None
+    selected = [item for item in assignments if item.get('kind') == 'guest-disk'
+                and item.get('transport') == 'ata' and 'partition_uuid' in item]
+    if len(selected) != 1:
+        case.block('device', {'capability': 'assigned-dragonfly-ata-gpt-partition', 'assignments': len(selected)})
+    return selected[0]
 
 
 def dragonfly_directory_profile_recipe(backend):
@@ -87,9 +99,12 @@ class DragonFlyPreferences(DirectoryPreferences):
                         raise ValueError('DragonFly FUSE backing requires executable native tools')
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': f'dragonfly.{self.filesystem}-preferences-tools', 'problem': str(error)})
-        self.program = (administrator_dragonfly_plain_partition_source(allow_reboot=self.reboot_backing)
-                        if assignment is not None
-                        else administrator_dragonfly_plain_backing_source(self.filesystem, allow_reboot=self.reboot_backing))
+        self.partition_backing = case.recipe['parameters'].get('assigned_partition', False)
+        if self.partition_backing:
+            self.program = administrator_dragonfly_plain_partition_source(
+                allow_reboot=self.reboot_backing, virtual_disk=assignment is None)
+        else:
+            self.program = administrator_dragonfly_plain_backing_source(self.filesystem, allow_reboot=self.reboot_backing)
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment, after_reboot=after_reboot)
         _, self.point = dragonfly_preferences_paths(self.transaction)
         self.read = dragonfly_preferences_observer(owner, self.transaction, allow_confirmed_reboot=self.reboot_backing)
@@ -99,7 +114,7 @@ class DragonFlyPreferences(DirectoryPreferences):
 
     def backing_request(self, action):
         request = super().backing_request(action)
-        if self.assignment is not None:
+        if self.partition_backing:
             request['assignment'] = self.assignment
         return request
 
@@ -196,12 +211,11 @@ def dragonfly_preferences_case(case, inputs, identity, state, owner, archive=Non
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):
         raise ValueError('DragonFly preferences require the original assigned login and recipe')
-    assignment = None
-    if expected['parameters'].get('assigned_partition'):
-        selected = [item for item in assignments if item['kind'] == 'guest-disk'
-                    and item['transport'] == 'ata' and 'partition_uuid' in item]
-        if len(selected) != 1:
-            case.block('device', {'capability': 'assigned-dragonfly-ata-gpt-partition', 'assignments': len(selected)})
-        assignment = selected[0]
+    partition = expected['parameters'].get('assigned_partition')
+    assignment = dragonfly_plain_assignment(case, assignments) if partition else None
     crypto = offline_cryfs_crypto(case, inputs) if expected['id'] == 'V09' and expected['parameters']['backend'] == 'cryfs' else None
-    return run_bsd_directory_case(DragonFlyPreferences(case, inputs, identity, state, owner, crypto, assignment=assignment), archive)
+    lifecycle = DragonFlyPreferences(case, inputs, identity, state, owner, crypto, assignment=assignment)
+    if partition:
+        # The partition guard checks native device-mapper consumers before format.
+        prepare_mapper(case, identity, lifecycle.environment)
+    return run_bsd_directory_case(lifecycle, archive)
