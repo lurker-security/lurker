@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from lurker_lab.suites.dragonfly_plain_partition import administrator_dragonfly_plain_partition_source
 from lurker_lab.suites.dragonfly_preferences_observer import administrator_preferences_observer_source
@@ -45,6 +45,8 @@ class DragonFlyRebootPartitionTests(unittest.TestCase):
         identity = '12345678-1111-2222-3333-123456789012'
         if argv[0] == '/sbin/newfs_hammer2':
             return f'PFS "DATA"\n clid {identity}\n fsid {identity}\n'
+        if argv[0] == '/sbin/umount':
+            self.unmount()
         if argv[0] == '/sbin/mount':
             self.backing.rename(self.base / 'underlay')
             volume = self.base / 'volume'
@@ -52,6 +54,10 @@ class DragonFlyRebootPartitionTests(unittest.TestCase):
             volume.chmod(0o755)
             volume.rename(self.backing)
         return identity
+
+    def unmount(self):
+        self.backing.rename(self.base / 'volume')
+        (self.base / 'underlay').rename(self.backing)
 
     def operation(self, action):
         return self.scope['dragonfly_plain_partition_operation'](self.request | {'action': action}, allow_reboot=True)
@@ -71,8 +77,7 @@ class DragonFlyRebootPartitionTests(unittest.TestCase):
             self.assertEqual(str(point.parent), first['engines'][engine]['payload']['path'])
         with self.assertRaises(ValueError):
             paths['dragonfly_preferences_paths'](self.transaction + '-../../other')
-        self.backing.rename(self.base / 'volume')
-        (self.base / 'underlay').rename(self.backing)
+        self.unmount()
         with self.assertRaises(ValueError):
             self.operation('reopen')
         self.boot = 'second'
@@ -107,3 +112,81 @@ class DragonFlyRebootPartitionTests(unittest.TestCase):
     def test_ordinary_partition_rejects_reboot_action(self):
         with self.assertRaises(ValueError):
             self.scope['dragonfly_plain_partition_operation'](self.request | {'action': 'reopen'})
+
+    def virtual_fixture(self):
+        def mounts(_):
+            return [{'target': str(self.backing)}] if (self.base / 'underlay').exists() else []
+
+        metadata = self.scope['mount_root_metadata']
+        self.scope['mount_root_metadata'] = lambda info: metadata(info) | (
+            {'uid': 0} if info.st_mode == 0o40755 else {})
+        self.partition.update(disk='/dev/vn4', source='/dev/vn4s1', medium='virtual-disk',
+                              image={'inode': 44}, partition_uuid='b' * 32)
+        self.partition.pop('serial')
+        lease = Mock()
+        lease.create.return_value = self.partition
+        lease.observe.side_effect = lambda disk, image, identity: self.partition
+        self.scope.update(DragonFlyVirtualPartition=Mock(return_value=lease), parse_mounts=mounts,
+                          dragonfly_assigned_partition=Mock(side_effect=AssertionError('unexpected assigned device')),
+                          active_references=Mock(return_value={'processes': []}))
+        return lease
+
+    def virtual_operation(self, action):
+        return self.scope['dragonfly_plain_partition_operation'](
+            self.request | {'action': action, 'assignment': None}, allow_reboot=True, virtual_disk=True)
+
+    def test_reopen_reattaches_only_the_original_private_image_without_formatting(self):
+        lease = self.virtual_fixture()
+        first = self.virtual_operation('prepare')
+        self.assertEqual(self.virtual_operation('observe'), first)
+        self.unmount()
+        with self.assertRaisesRegex(ValueError, 'confirmed handoff'):
+            self.virtual_operation('reopen')
+        self.boot = 'second'
+        lease.verify_image.side_effect = ValueError('old binding')
+        with self.assertRaisesRegex(ValueError, 'old binding'):
+            self.virtual_operation('reopen')
+        lease.attach.assert_not_called()
+        lease.verify_image.side_effect = None
+        self.partition = self.partition | {'disk': '/dev/vn5', 'source': '/dev/vn5s1',
+                                           'node': {'device': 8, 'inode': 9, 'rdev': 10}}
+        lease.attach.return_value = self.partition
+        second = self.virtual_operation('reopen')
+        lease.attach.assert_called_once_with({'inode': 44}, 'b' * 32)
+        self.assertTrue(self.scope['same_reopened_assignment'](first, second))
+        self.assertEqual(self.commands.count('/sbin/newfs_hammer2'), 1)
+        self.assertEqual(self.commands.count('/sbin/mount'), 2)
+        self.assertEqual(self.virtual_operation('observe'), second)
+        self.assertEqual(self.virtual_operation('retire')['released_partition'], self.partition)
+        lease.retire.assert_called_once_with(self.partition)
+
+    def test_changed_image_or_assignment_refuses_before_second_mount(self):
+        lease = self.virtual_fixture()
+        with self.assertRaises(ValueError):
+            self.scope['dragonfly_plain_partition_operation'](
+                self.request | {'action': 'prepare'}, allow_reboot=True, virtual_disk=True)
+        lease.create.assert_not_called()
+        self.virtual_operation('prepare')
+        self.unmount()
+        self.boot = 'second'
+        lease.attach.return_value = self.partition | {'image': {'inode': 45}}
+        with self.assertRaisesRegex(ValueError, 'original GPT'):
+            self.virtual_operation('reopen')
+        self.assertEqual(self.commands.count('/sbin/mount'), 1)
+        with self.assertRaisesRegex(ValueError, 'confirmed handoff'):
+            self.virtual_operation('reopen')
+        self.assertEqual(lease.attach.call_count, 1)
+
+    def test_private_disk_refuses_low_space_or_a_live_mount_user(self):
+        lease = self.virtual_fixture()
+        with patch('os.statvfs', return_value=Mock(f_bavail=1, f_frsize=4096)):
+            blocked = self.virtual_operation('prepare')
+            self.assertEqual((blocked['status'], blocked['available_bytes']), ('blocked', 4096))
+            self.assertEqual(blocked['required_bytes'], 1026 * 1024**2)
+        lease.create.assert_not_called()
+        self.virtual_operation('prepare')
+        self.scope['active_references'].return_value = {'processes': [3]}
+        with self.assertRaisesRegex(ValueError, 'remaining process'):
+            self.virtual_operation('retire')
+        self.assertNotIn('/sbin/umount', self.commands)
+        lease.retire.assert_not_called()
