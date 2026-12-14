@@ -97,7 +97,7 @@ class HostCapabilityTests(unittest.TestCase):
             run.assert_not_called()
 
     def test_mac_checks_the_current_python_without_requesting_new_approvals(self):
-        with patch("lurker_lab.environment.macos.capabilities", return_value=[]) as check:
+        with patch("lurker_lab.common.macos.capabilities", return_value=[]) as check:
             self.observe("Darwin", ["macos.xcode-tools"])
             self.assertEqual(check.call_args.args[1], "/bin/python")
 

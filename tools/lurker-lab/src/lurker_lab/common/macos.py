@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from . import xcode_bootstrap
+from . import xcode
 from .probes import capability
 
 
@@ -37,8 +37,8 @@ def administrator_file(path):
 
 def capabilities(identity, python=None):
     records = []
-    xcode = xcode_bootstrap.inspect_local()
-    records.append(capability("macos.xcode-tools", {"ready": "yes"}, xcode, xcode["ready"] == "yes",
+    observed_xcode = xcode.inspect_local()
+    records.append(capability("macos.xcode-tools", {"ready": "yes"}, observed_xcode, observed_xcode["ready"] == "yes",
                               "Complete Xcode tools installation and console approvals. "
                               "Verify the macOS SDK and clang with xcrun."))
     for name, path in {

@@ -140,7 +140,7 @@ class WorkerTests(unittest.TestCase):
             atomic_json(root / "dependency-lock.json", native_lock)
             stack.enter_context(patch.dict(os.environ, dict(os.environ)))
             stack.enter_context(patch("lurker_lab.environment.worker.HostLock"))
-            stack.enter_context(patch("lurker_lab.environment.macos.capabilities", return_value=[]))
+            stack.enter_context(patch("lurker_lab.common.macos.capabilities", return_value=[]))
             replacements = {
                 "parse_identity": identity,
                 "measure_resources": ({}, []),

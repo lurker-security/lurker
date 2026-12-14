@@ -252,7 +252,7 @@ def execute(request, job):
             capabilities.append(capability("setting.freebsd." + name, expected, settings[name],
                                            settings[name] == expected, "Apply the managed FreeBSD setup settings."))
     if host.id == "macos":
-        from . import macos
+        from lurker_lab.common import macos
         python = toolchains.get('tools', {}).get('python')
         if not python:
             python = next((item['observed'].get('path') for item in capabilities if item['id'] == 'tool.python'), None)
