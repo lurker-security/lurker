@@ -45,7 +45,7 @@ class HostCapabilityTests(unittest.TestCase):
         paths[3].rename(root / "real")
         paths[3].symlink_to(root / "real")
         with patch.object(probes, "trusted_path", side_effect=[ValueError("unsafe"), None]) as trust, \
-             patch("lurker_lab.environment.linux_filesystem.marker",
+             patch("lurker_lab.common.filesystem_probes.linux_marker",
                    return_value={"exit": 0, "marker": "lurker-userspace-5"}) as marker:
             result = probes.filesystem_helper("Linux", {})
         self.assertEqual([call.args[0] for call in trust.call_args_list], [paths[2], root / "real"])
@@ -59,7 +59,7 @@ class HostCapabilityTests(unittest.TestCase):
         for path in paths:
             path.touch(mode=0o755)
         with patch.object(probes, "LINUX_FILESYSTEM_HELPERS", paths), patch.object(probes, "trusted_path"), \
-             patch("lurker_lab.environment.linux_filesystem.marker",
+             patch("lurker_lab.common.filesystem_probes.linux_marker",
                    return_value={"exit": 0, "marker": "lurker-userspace-4"}) as marker:
             result = probes.filesystem_helper("Linux", {})
         marker.assert_called_once_with(str(paths[0]), {})

@@ -36,11 +36,11 @@ def linux_filesystem_helper():
 
 def filesystem_helper(system, environment):
     if system == "Linux":
-        from lurker_lab.environment.linux_filesystem import marker
+        from lurker_lab.common.filesystem_probes import linux_marker as marker
         path = linux_filesystem_helper()
         name = "host.linux-filesystem"
     else:
-        from lurker_lab.environment.freebsd_guardian import marker
+        from lurker_lab.common.filesystem_probes import guardian_marker as marker
         path = "/usr/local/sbin/lklfuse-host-guardian"
         name = "host.freebsd-guardian"
         trusted_path(path)
@@ -50,7 +50,7 @@ def filesystem_helper(system, environment):
 
 
 def corrected_driver(environment):
-    from lurker_lab.environment.linux_ufs2 import SOURCE
+    from lurker_lab.common.filesystem_probes import UFS2_SOURCE as SOURCE
     # Upstream fuse-ufs also accepts --help. Verify the protected artifact and
     # both corrections before any case can mount through this binary.
     installed = observe_installation("linux-ufs2", "fuse-ufs")

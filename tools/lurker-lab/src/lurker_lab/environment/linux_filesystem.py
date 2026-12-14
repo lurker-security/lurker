@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from lurker_lab.common.filesystem_probes import linux_marker as marker
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import private_directory
 from .build_inputs import compatible_retained_inputs, fingerprint
@@ -15,12 +16,6 @@ from .sdk_steps import command
 ROLE = "linux-filesystem"
 RESERVE = 10 * 1024**3
 RECIPES = ["native/linux-userspace", "scripts/build-linux-userspace.py"]
-
-
-def marker(path, environment):
-    result = subprocess.run([path, "--lurker-userspace-version"], env=environment,
-                            capture_output=True, text=True, timeout=30)
-    return {"exit": result.returncode, "marker": result.stdout.strip()}
 
 
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):

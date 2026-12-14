@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from lurker_lab.common.filesystem_probes import UFS2_SOURCE as SOURCE, REVISION
 from lurker_lab.common.downloads import extract_sdk, fetch_pinned
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
@@ -14,9 +15,6 @@ from .sdk_steps import command
 
 
 ROLE = "linux-ufs2"
-REVISION = "ee5c4a447da98220a11edb69a225d51379afc4fb"
-SOURCE = {"version": REVISION, "url": "https://codeload.github.com/realchonk/fuse-ufs/tar.gz/" + REVISION,
-          "sha256": "b8b75a51a12f05090388f5aeff1f11b53f0482ab8299edfee7ccac40d4923243"}
 PATCHES = ["native/linux-ufs2/retained-prerequisites.patch", "native/linux-ufs2/fragment-boundary.patch"]
 RESERVE = 4 * 1024**3
 

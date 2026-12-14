@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 
+from lurker_lab.common.filesystem_probes import GUARDIAN_PROTOCOL, guardian_marker as marker
 from lurker_lab.common.jobs import live_identity
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
@@ -27,12 +28,7 @@ PINS = {"source_revision": "86dd3afb590eccc1903611bdaa8bac87757eb80d",
         "port_revision": "46cf3d9696491c61d91ecd22db11c7f7c1e62c24",
         "host_patch_sha256": "4fd6e10bbd70b132c0c0742acd574eec458d2f16725406c65a4f738e32ec10f6",
         "guardian_patch_sha256": "19552a495f841b3f0b86ec8ef5e16f0ecf1a1c0419a96f3f59c413a336cfeacb",
-        "protocol": "freebsd-lkl-host-io-1", "guardian_protocol": "freebsd-lkl-guardian-5"}
-
-
-def marker(path, environment):
-    result = subprocess.run([str(path), "--freebsd-guardian-version"], capture_output=True, text=True, env=environment, timeout=30)
-    return result.returncode == 0 and result.stdout.strip() == PINS["guardian_protocol"]
+        "protocol": "freebsd-lkl-host-io-1", "guardian_protocol": GUARDIAN_PROTOCOL}
 
 
 def verify_output(output, proof, environment):

@@ -8,6 +8,7 @@ import stat
 import subprocess
 import tempfile
 
+from lurker_lab.common.filesystem_probes import BINARY, find_formatter
 from lurker_lab.common.downloads import extract_sdk, fetch_pinned
 from lurker_lab.common.records import atomic_json, sha256_file
 from .probes import capability
@@ -16,7 +17,6 @@ from .sdk_steps import command
 
 
 ROLE = "linux-ufs-formatter"
-BINARY = "makefs-freebsd"
 REVISION = "607449619ef5f85b6a2b282e16182e342fdebeaa"
 SOURCE = {
     "url": "https://codeload.github.com/kusumi/makefs/tar.gz/" + REVISION,
@@ -25,24 +25,8 @@ SOURCE = {
     "version": REVISION,
 }
 BUILD_OPTIONS = ("USE_HAMMER2=0", "USE_EXFAT=0")
-SYSTEM_PATHS = ("/usr/bin", "/bin", "/usr/sbin", "/sbin", "/usr/local/bin", "/usr/local/sbin",
-                "/usr/pkg/bin", "/usr/pkg/sbin")
 FILE_BYTES = 64 * 1024**2
 FORMAT_MAGIC = {1: (8192, b"\x54\x19\x01\x00"), 2: (65536, b"\x19\x01\x54\x19")}
-
-
-def find_formatter():
-    """Use the installed CLI's search order and require a protected executable."""
-    for directory in SYSTEM_PATHS:
-        path = Path(directory) / BINARY
-        if not os.path.lexists(path):
-            continue
-        trusted_path(path)
-        canonical = path.resolve(strict=True)
-        if not canonical.is_file() or not os.access(canonical, os.X_OK):
-            raise ValueError("the selected makefs-freebsd is not an executable file")
-        return canonical
-    return None
 
 
 def probe_formatter(binary, environment, workspace):
