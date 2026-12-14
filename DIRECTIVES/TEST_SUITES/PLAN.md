@@ -50,7 +50,7 @@ Freeze alternative variants in the recipe. Examples include `direct`, `survivor-
 Use stable recipe labels for credentials. Never use credential values in a key.
 Reject duplicate keys, unknown IDs, cycles, an empty assertion list or a missing recipe before dispatch.
 
-Before SSH, compare the executable cases from all development selections with the required qualification scope. For a shared case key, require the same frozen recipe and dependencies in each selection. Report missing case keys and missing numbered procedures. For each procedure, also check its required variants and observations before full dispatch. The window-only S05 cases leave full S05 open.
+Verify the required qualification keys, variants, dependencies and observations before SSH. Reject conflicting definitions for the same key. Apply the [desktop window checks](DESKTOP_WINDOW.md) to S05.
 
 Publish a scope table for all ten benchmark filesystems on each of the eleven hosts.
 Mark every cell as writable, reader-only or outside the profile. Show the applicable backend and source details.
