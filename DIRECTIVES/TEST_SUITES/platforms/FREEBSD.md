@@ -136,7 +136,7 @@ Stock repeat `pilot-20261211T063946Z-f598e051` used product `ff6bfb9f` and suite
 | F05 | Keep a Cryptomator mount busy, then release it and close normally. | Managed close retains the JVM on busy refusal. Native FSID and FUSE loop completion precede disposal. |
 | F06 | On an assigned guest, run the configured shutdown cohort with a mounted GELI/XFS file. | Verify the enabled shutdown service and its watchdog budget before reboot. Require a new boot identity and five matching hashes. |
 
-Run the F01–F05, R02, V03, and GELI V09 development selection with the private site file and supplied package. The suite verifies the bundled Bitcoin PDF against the [storage fixture table](../FIXTURES.md). Install the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the site fixture cache.
+Run the F01–F05, R02, V03, and GELI V09 development selection with the private site file and supplied package. The suite verifies the bundled Bitcoin PDF against the [storage fixture table](../FIXTURES.md). The suite supplies the [sealed reader bundle](../FIXTURES.md#reader-fixtures).
 
 ```sh
 lurker-test pilot --config site.toml --packages ./packages --host freebsd --suite freebsd-profile

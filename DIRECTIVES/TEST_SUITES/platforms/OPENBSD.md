@@ -32,7 +32,7 @@ For O01–O03, run the pilot with `--suite openbsd`. O02 uses a separate closed 
 To run the O02 development control on a disposable guest, use `scripts/test-openbsd-raid1c.py` with `--degraded-recovery primary`. Repeat with `--degraded-recovery secondary`. Each invocation creates its own pair.
 For O04, run `lurker-test pilot --config site.toml --packages ./packages --host openbsd --suite openbsd`. The worker checks the installed helper's SHA-256. It observes locked unveil in the native process state and checks plaintext access with the native `nobody` account. See https://man.openbsd.org/OpenBSD-8.0/ps.1.
 
-Prepare the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the site cache. Run V03 and O05 with the same `--suite openbsd` pilot.
+The suite supplies the [sealed reader bundle](../FIXTURES.md#reader-fixtures). Run V03 and O05 with the same `--suite openbsd` pilot.
 The worker runs `scripts/test-openbsd-filesystem-imports.py` with the installed CLI and private VeraCrypt backend. It records the mapped extent, read-only flags, payload hashes, refused write and normal unmount for each of the three readers.
 O05 also tries creation on a fresh path. Each case uses its own fixture and verifies the native inventory before retirement.
 

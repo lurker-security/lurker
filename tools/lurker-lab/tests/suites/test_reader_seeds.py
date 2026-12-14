@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites import reader_seeds
+from lurker_lab.suites.fixtures import add_reader_bundle, pilot_fixtures
 from lurker_lab.suites.cli import main
 
 
@@ -36,6 +37,23 @@ class ReaderSeedTests(unittest.TestCase):
         data = self.bundle.read_bytes()
         return patch.multiple(reader_seeds, BUNDLE_BYTES=len(data), BUNDLE_SHA256=digest(data),
                               seed_lock=lambda: self.lock)
+
+    def test_bundled_images_match_the_lock_without_a_cache_or_network(self):
+        with patch("socket.socket.connect", side_effect=AssertionError("network access")):
+            lock, files = pilot_fixtures()
+            add_reader_bundle(lock, files, self.cache)
+            entry = lock["reader_seeds"]
+            self.assertTrue(entry["available"])
+            self.assertFalse(self.cache.exists())
+            images = reader_seeds.verify_reader_bundle(files[entry["path"]])
+            self.assertEqual(set(images), {"apfs", "ext4", "xfs"})
+
+    def test_corrupt_explicit_cache_is_not_silently_replaced(self):
+        self.cache.mkdir()
+        (self.cache / reader_seeds.BUNDLE_NAME).write_bytes(b"wrong")
+        lock, files = pilot_fixtures()
+        add_reader_bundle(lock, files, self.cache)
+        self.assertFalse(lock["reader_seeds"]["available"])
 
     def test_console_preparation_validates_and_reuses_the_cache_without_ssh(self):
         site = SimpleNamespace(fixture_cache=self.cache)

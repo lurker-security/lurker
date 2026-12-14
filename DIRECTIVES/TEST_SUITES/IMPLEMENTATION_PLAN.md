@@ -122,8 +122,8 @@ controls. Test both the installed wheel and the transferred worker archive.
   inputs. Preserve the original validation rules for earlier schemas.
 - Inventory every script, probe, template and data file read from the
   checkout. Use `common/assets.py` and [the wheel hook](../../tools/lurker-lab/hatch_build.py)
-  to ship them with the tool. Verify their digests. Keep the fixed PDFs
-  local and the sealed reader seeds explicit. Do not fetch replacement data.
+  to ship them with the tool. Verify their digests. Bundle the fixed PDFs
+  and sealed reader images with the tool. Do not fetch replacement data.
 
 **Check.** Test direct files, relocated files with a manifest, an unknown
 revision and all invalid inputs in the [reuse controls](CONTROL_TESTS.md#planned-controls-for-candidate-reuse).

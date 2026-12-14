@@ -33,27 +33,33 @@ Select `--third-paper transformer.pdf`. After append, require these two digests 
 
 ## Reader fixtures
 
-If you create the output directory before the run, give the coordinator login ownership and set mode `0700`.
-Use the `fixtures/` subdirectory for the sealed reader bundle.
+The installed suite includes `payloads/reader-seeds-v1.tar.gz`. No site
+cache, network download or image creation is necessary. FreeBSD uses APFS
+for V03. OpenBSD uses APFS, XFS and ext4 for V03 and O05. The planner
+checks the sealed length and SHA-256 and adds the archive to the frozen
+inputs only for a selection that needs it.
 
-Supply versioned raw seed images with the suite fixture bundle.
-Use one APFS seed for FreeBSD and OpenBSD, one XFS seed for OpenBSD and one compatible ext4 seed for OpenBSD.
-Create the seeds on native writable filesystems before qualification. Include `bitcoin.pdf` and `page.txt` from the table above.
-Close each seed normally. Publish its formatter options, partition layout, file length and SHA-256 in the fixture lock.
-Use the [reader seed lock](recipes/reader-seeds.json) for the three verified image identities and formatter records.
-Keep the sealed APFS and XFS images for repeat runs. Their formatter can produce different image bytes on a later run.
-The recorded ext4 procedure reproduced the locked bytes.
-For OpenBSD ext4, disable 64bit, metadata_csum_seed and orphan_file during fixture preparation.
-Require the XFS and APFS partition extent to end at the verified auxiliary image boundary on OpenBSD.
+The [reader seed lock](recipes/reader-seeds.json) identifies the raw
+images, their layout, native formatter commands and two known files.
+The images contain this project's `page.txt` and the same `bitcoin.pdf`
+as the other tests. The [upstream notice](../../tools/lurker-lab/src/lurker_lab/suites/payloads/bitcoin.LICENSE)
+ships with the suite. The PDF matches the copy at
+https://github.com/bitcoin-dot-org/Bitcoin.org/blob/dc56bce7eda4ab58e52b5c5abbd513d7c89508c1/bitcoin.pdf
 
-Prepare the sealed bundle on the coordinator before a reader run.
+Keep the original images. Later APFS and XFS format operations can give
+different bytes. OpenBSD ext4 uses the format without 64bit,
+metadata_csum_seed and orphan_file. Require the XFS and APFS extents
+to end at the verified auxiliary image boundary on OpenBSD.
+
+To verify an existing separate copy and store it in the local cache, run
 
 ```sh
 lurker-test prepare-reader-seeds --config site.toml --bundle reader-seeds-v1.tar.gz
 ```
 
-The command checks the archive and each raw image. It stores the compressed bundle in the site fixture cache.
-Keep the same bundle for repeat runs. For a planned reader case, the planner records availability and binds the verified bytes to the round.
+This optional command checks all three images. If a cached copy exists,
+the planner checks it against the same digest. A damaged copy blocks
+dependent cases until the operator removes or replaces it.
 
 On the test host, copy the verified seed into a new disposable VeraCrypt fixture with a private case credential.
 Keep seed preparation and encryption separate from the product import test.

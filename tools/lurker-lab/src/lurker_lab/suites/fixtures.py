@@ -70,7 +70,10 @@ def validate_lock(lock, files):
 def add_reader_bundle(lock, payloads, cache):
     record = {"bytes": BUNDLE_BYTES, "sha256": BUNDLE_SHA256}
     try:
-        data = read_sealed_bundle(Path(cache) / BUNDLE_NAME)
+        try:
+            data = read_sealed_bundle(Path(cache) / BUNDLE_NAME)
+        except FileNotFoundError:
+            data = read_sealed_bundle(Path(__file__).parent / "payloads" / BUNDLE_NAME)
     except (OSError, ValueError):
         record.update(available=False, path=None, problem="pinned-input-unavailable")
     else:

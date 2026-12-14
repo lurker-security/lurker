@@ -19,12 +19,14 @@ from .fixtures import add_reader_bundle, qualification_fixtures
 from .frozen import freeze_archive
 from .permissions import has_assigned_disk
 from .qa_catalog import assigned_catalog
+from .reader_seeds import BUNDLE_NAME
 from .qualification_scope import PLATFORMS, filesystem_scope
 from .worker_dependencies import include_renderer
 
 
 def qa_tools(version):
-    excluded = {"suites/legacy_preflight.py", "suites/planner.py"}
+    # The reader archive travels once, as a verified fixture on reader rounds.
+    excluded = {"suites/legacy_preflight.py", "suites/planner.py", "suites/payloads/" + BUNDLE_NAME}
     return version | {"files": {path: stamp for path, stamp in version["files"].items()
                                 if not path.startswith(("build/", "environment/")) and path not in excluded}}
 

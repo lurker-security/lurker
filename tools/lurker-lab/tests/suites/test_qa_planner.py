@@ -29,6 +29,7 @@ class PackagePlannerTests(unittest.TestCase):
                 archive = prepare_qa(site, root / "input", version=version)
             package.unlink()
             with zipfile.ZipFile(archive / "tools.zip") as tools:
+                self.assertFalse(any(name.endswith("/reader-seeds-v1.tar.gz") for name in tools.namelist()))
                 self.assertFalse(any(name.startswith("lurker_lab/build/") for name in tools.namelist()))
                 self.assertFalse(any(name.startswith("lurker_lab/environment/") for name in tools.namelist()))
             command = ("import sys;sys.path.insert(0,sys.argv[1]);"
@@ -46,6 +47,7 @@ class PackagePlannerTests(unittest.TestCase):
             transfer = pack_inputs(archive, root / "inputs.tar.gz")
             frozen = unpack_inputs(root / "inputs.tar.gz", transfer["sha256"], root / "worker")
             self.assertEqual(frozen["catalog"]["kind"], "qa")
+            self.assertTrue(read_json(archive / "fixtures.json")["reader_seeds"]["available"])
             self.assertEqual(len(frozen["plan"]["plan"]), 1886 - 56 - 57)
             self.assertFalse(any(row["id"] in {"V10", "F06", "N06", "Y07"} for row in frozen["plan"]["plan"]))
             self.assertTrue(any(limit.startswith("No disposable disk assigned on ") and "freebsd" in limit

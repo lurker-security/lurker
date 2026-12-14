@@ -236,7 +236,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                          {(identifier, filesystem) for identifier in ("V03", "O05")
                           for filesystem in ("apfs", "ext4", "xfs")})
         self.assertTrue(all(row["requires"] == [install["key"]] for row in readers))
-        self.assertFalse(read_json(root / "fixtures.json")["reader_seeds"]["available"])
+        self.assertTrue(read_json(root / "fixtures.json")["reader_seeds"]["available"])
 
     def test_macos_image_selection_freezes_two_file_cases_with_installed_dependency(self):
         frozen = verify_archive(self.prepare(host='macos', suite='macos-images'))
