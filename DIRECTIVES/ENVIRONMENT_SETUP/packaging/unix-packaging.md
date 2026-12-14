@@ -14,7 +14,7 @@ Cryptomator also need a native JDK 25+ and Maven when building that image;
 supplying an already verified image avoids those build prerequisites.
 The builder never installs prerequisites or runs storage tests. `--cli-only`
 explicitly requests a CLI-only development artifact. `--select BACKEND` limits a
-development build; omitting it selects every applicable locked backend.
+development build; without an explicit selection the standalone builder excludes VeraCrypt on DragonFly. The release profile selects it explicitly.
 
 Pass existing engine outputs with repeated `--backend KIND=DIRECTORY` to reuse
 verified native builds, for example `--backend veracrypt-userspace=/path/to/output`.
@@ -77,7 +77,7 @@ bin/lurker-desktop                         # only with --desktop
 libexec/lurker/backends/lurker-veracrypt-create
 libexec/lurker/backends/lurker-veracrypt
 libexec/lurker/backends/lurker-veracrypt-bsd   # BSD console engine
-libexec/lurker/backends/lurker-fs
+libexec/lurker/backends/lurker-tcplay           # DragonFly BSD
 libexec/lurker/backends/gocryptfs
 libexec/lurker/backends/cryfs
 libexec/lurker/backends/cryptomator/        # launcher, private runtime, modules, sources/notices
@@ -110,10 +110,11 @@ Record mode is a build-caller attestation linking hashes to the verified clean s
 
 Backend build entry points (no installation):
 
-- Linux VeraCrypt creator and optional userspace/LKL stack: `scripts/build-linux-userspace.py`; `--only-creator` omits the userspace stack.
+- Linux VeraCrypt uses `scripts/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone. Install the [filesystem driver](../native/linux-userspace/HOST_FILESYSTEM.md) separately. Staging rejects bundled filesystem drivers.
 - gocryptfs and stable CryFS: `scripts/build-folder-backends.py`.
 - Cryptomator and reduced private JRE: `scripts/build-cryptomator.py`.
-- BSD VeraCrypt: `scripts/build-bsd-backends.py` produces `lurker-veracrypt-bsd`, private `lib/`, notices and `bsd-veracrypt-source.json`.
+- DragonFly VeraCrypt uses `scripts/build-dragonfly-tcplay.py` to supply `lurker-tcplay`.
+- FreeBSD and OpenBSD VeraCrypt: `scripts/build-bsd-backends.py` produces `lurker-veracrypt-bsd`, private `lib/`, notices and `bsd-veracrypt-source.json`.
 
 The Linux Cryptomator build uses `patch` and the JDK's `javac` and `jar` tools
 to compile the private CryptoFS and FUSE adapter patches from pinned Maven
@@ -122,9 +123,9 @@ JAR digests and runtime bridge check. Unix staging verifies the actual Maven
 modules against the dependency lock and binds the patch inputs and outputs to
 the verified Lurker source.
 
-Artifact arguments are repeated `--backend KIND=DIRECTORY`. Supported kinds are `veracrypt-create`, `veracrypt-userspace`, `veracrypt-bsd`, `gocryptfs`, `cryfs`, `cryptomator`. The userspace payload includes its creator; do not supply the creator twice. Folder builder aggregate directories are accepted: only the named executable, its manifest and its notices are copied. Full userspace/BSD VeraCrypt and Cryptomator preserve nested assets and internal relative symlinks.
+Artifact arguments are repeated `--backend KIND=DIRECTORY`. Supported kinds are `veracrypt-create`, `veracrypt-userspace`, `veracrypt-bsd`, `veracrypt-dragonfly`, `gocryptfs`, `cryfs`, `cryptomator`. The userspace payload includes its creator; do not supply the creator twice. Folder builder aggregate directories are accepted: only the named executable, its manifest and its notices are copied. Full userspace/BSD VeraCrypt and Cryptomator preserve nested assets and internal relative symlinks.
 
-The creator's `creator-source.json` binds its binary, pinned revision and current source patch. Folder builder `gocryptfs.json` / `cryfs.json` bind revision, platform and executable checksum. Required folder patches also bind to exact selected source bytes through the builder's `PATCHES` and `PLATFORM_PATCHES` inventories. FreeBSD CryFS now requires unmodified upstream source and an empty patch inventory; older patched artifacts are rejected against this policy. Other platforms retain their exact existing patch sets. Manifests for unpatched engines may omit an empty patch map. Cryptomator's `manifest.json` binds the complete runtime/module tree to its dependency lock. The stager also compares its packaged `Main.java`, module descriptor and Maven project against the exact selected Lurker commit; a new helper cannot silently reuse an older private image. README-only changes do not require rebuilding Java. Full Linux userspace payloads additionally require a file envelope because the older `sources.json` lists source pins without output hashes:
+The creator's `creator-source.json` binds its binary, pinned revision and current source patch. Folder builder `gocryptfs.json` / `cryfs.json` bind revision, platform and executable checksum. Required folder patches also bind to exact selected source bytes through the builder's `PATCHES` and `PLATFORM_PATCHES` inventories. FreeBSD CryFS now requires unmodified upstream source and an empty patch inventory; older patched artifacts are rejected against this policy. Other platforms retain their exact existing patch sets. Manifests for unpatched engines may omit an empty patch map. Cryptomator's `manifest.json` binds the complete runtime/module tree to its dependency lock. The stager also compares its packaged `Main.java`, module descriptor and Maven project against the exact selected Lurker commit; a new helper cannot silently reuse an older private image. README-only changes do not require rebuilding Java. Linux userspace crypto payloads additionally require a file envelope because the older `sources.json` lists source pins without output hashes:
 
 ```bash
 python scripts/stage-unix.py record --kind veracrypt-userspace \
@@ -171,7 +172,6 @@ included. For a manually staged Cargo build, pass its JSON build log to
 The Linux and BSD native package builders require this catalog. They verify
 the notice files and packaged Rust binaries against the build provenance
 before wrapping the staged archive.
-
 
 ## Release maintenance and signatures
 

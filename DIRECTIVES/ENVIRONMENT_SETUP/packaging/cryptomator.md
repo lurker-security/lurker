@@ -7,6 +7,9 @@ Build with JDK 25 or later and Maven (build prerequisites only). The JDK needs
 python scripts/build-cryptomator.py --java-home /path/to/jdk25 --maven /path/to/mvn
 ```
 
+On FreeBSD supply `--source-cache` with the verified native provider sources.
+DragonFly requires `jextract` on the build path and the native FUSE 2 provider.
+
 The result contains its own reduced Java runtime. Ship the entire `cryptomator`
 directory without rearranging `mods` or `runtime`; no installed Java or
 Cryptomator application is required. Linux libfuse3/fusermount3 and macOS FUSE-T
