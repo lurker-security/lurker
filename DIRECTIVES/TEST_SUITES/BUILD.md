@@ -90,6 +90,9 @@ If a case budget does not fit, block that case and continue independent cases.
 Keep its capacity observation in the case evidence. Keep failed assertions as failures.
 These are admission estimates. They do not establish measured peaks or replace runtime space limits.
 
+Source validation and release builds use separate jobs. Each job owns its Cargo target.
+The following removal and settling procedure applies only to the old combined worker.
+
 Before B04, remove the closed worker's source-test Cargo target. This prevents debug and release output from accumulating together.
 Block B04 and retain the lock if removal cannot be verified. Do not repeat uncertain removal.
 After verified removal, a failed capacity check can wait up to ten seconds for space reclamation.
@@ -99,13 +102,16 @@ Use `capacity_settling.py` and `test_capacity_settling.py` for this bounded obse
 
 For FreeBSD and OpenBSD B04 with VeraCrypt selected, use `build/prerequisites.py` before the product builder.
 Check the required native tools and record their paths and digests. Use native `pkg-config` to check `fuse` and `libpcsclite`.
-Block B04 for a missing prerequisite. Keep the probe log. A timed-out probe remains a failed operation and retains its process.
+Block B04 for a missing prerequisite. Keep the probe log. Report a timed-out release probe as ERROR.
+Stop its process group. Retain the host lock if you cannot confirm exit.
 Do not install packages during this check. These observations give no product acceptance credit.
 Run `tests/build/test_prerequisites.py` and `tests/build/test_build_worker.py` for missing tools, missing libraries, successful probes, unrelated selections, and timeout handling.
 
 After all cases finish, remove only that worker's remaining disposable `cargo-target` directory.
 Require a private job directory and closed native resources before removal.
-Keep the source checkout, case journals, staged artifacts, package evidence, and reports.
+Keep the developer's checkout, case journals, staged archives, package evidence and reports.
+After a verified release transfer, remove only the matching private Build checkout and duplicate package.
+Preserve failed work and any checkout whose identity you cannot verify.
 Do not follow a target symlink or remove a target with an unverified owner.
 Write the retirement observation in the host evidence. Retain the machine lock if removal cannot be verified.
 
