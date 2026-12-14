@@ -1,4 +1,6 @@
-# Scripted native test jobs
+# Legacy source test jobs
+
+These jobs require product sources. For installed package QA use the [package console](ROUND.md#package-console).
 
 The coordinator deploys one exact Git commit into private `/tmp/lurker-matrix-<uid>/runs/<job-id>/source` trees. Existing guest checkouts and installed Lurker are untouched. The tracked inventory names the eleven supplied SSH hosts; authentication uses the caller's SSH configuration and agent. No credentials are copied to guests.
 

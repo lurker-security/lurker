@@ -13,14 +13,12 @@ Do not use OCR, a model service, or an AI agent during the test.
 Run this command from a console. The command waits for the result and report.
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host archlinux --suite frontend
+lurker-test pilot --config site.toml --packages ./packages --host archlinux --suite frontend
 ```
 
-Replace `archlinux` with the assigned host ID. The selection contains thirteen cases on Linux and BSD.
-For an existing release, use `--candidate-manifest` and `--case S06`. Use the saved package for the whole case.
-For a fresh pilot, B05 installs the native candidate before S06.
+Replace `archlinux` with the assigned host ID.
+Add `--case S06` for the create and reopen pilot with its required checks. Verify the supplied package and install it if necessary.
 The worker restores the initial package state after the last case if resource release is proven.
-The `implemented` selection contains 35 cases on Linux, 31 on NetBSD, and 30 on each other BSD host.
 
 ## Admission
 

@@ -38,9 +38,6 @@ Use `scripts/test-desktop-window.py` for the X11 window observation.
 Use `scripts/test-desktop-wayland.py` for an additional Linux Wayland window check on each distribution.
 Record the display protocol, input sequence, binary hashes, helper response and storage observations. Omit credentials from evidence.
 
-
-For changes to the published encryption table, inspect the rendered GitHub README at its supported width. Verify all OS headers fit on one line and the merged softraid label occupies the two intended lines.
-
 ## DragonFly CLI inventory
 
 Use the native DragonFly storage observer for S01.

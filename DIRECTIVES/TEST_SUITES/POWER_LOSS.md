@@ -1,4 +1,6 @@
-# Isolated KVM abrupt-poweroff tests
+# Legacy KVM abrupt-poweroff tests
+
+This page describes separate lab infrastructure. For package QA use the [power-loss campaign](CAMPAIGNS.md#abrupt-power-loss) with an externally controlled disposable target.
 
 `scripts/test-vm-powerloss.py` is an explicit fault-suite coordinator, separate
 from ordinary remote jobs. It uses `qemu:///system` on every libvirt command and

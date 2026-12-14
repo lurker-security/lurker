@@ -37,7 +37,7 @@ build cases. Use [the package console](ROUND.md#package-console) for current
 commands. The runner no longer accepts source inputs for QA.
 
 The basic fresh-build pilot selects B01–B06, S01, and E01 for Arch Linux, Debian, Ubuntu, Fedora,
-openSUSE, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD, and macOS. The case counts below include those build and package checks. For product-only runs, use the same suite names with `--candidate-manifest`.
+openSUSE, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD, and macOS. The case counts below include those build and package checks. Use [package pilots](ROUND.md#test-an-existing-candidate) for current runs.
 See [native build and installation cases](BUILD.md) for the package and lifecycle controls.
 
 Select `lurker-test pilot --suite file` to add E02–E11 to the same build, install, cleanup, and report sequence.

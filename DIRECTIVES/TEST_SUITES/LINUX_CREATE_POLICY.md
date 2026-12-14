@@ -28,10 +28,10 @@ Native acceptance requires the installed command's ordered receipt and verified 
 Run all four file variants with one console command:
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host archlinux --suite policy
+lurker-test pilot --config site.toml --packages ./packages --host archlinux --suite policy
 ```
 
-Replace `archlinux` with the assigned Linux host ID. The selection contains thirteen cases.
+Replace `archlinux` with the assigned Linux host ID. The package pilot selects nine cases.
 The combined `implemented` selection includes the same five L08 variants on each Linux host.
 
 ## Device refusal
