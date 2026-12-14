@@ -221,7 +221,7 @@ the native driver's probe. The defaults below apply to other filesystems.
   - `--force`
   - `--volume-type=normal`
   - `--hash=SHA-512`
-  - `--filesystem=none` on Linux (followed by mkfs.btrfs)
+  - `--filesystem=none` on Linux. Format the decrypted storage separately. Btrfs is the default.
   - `--filesystem=exFAT` by default on macOS (VeraCrypt formats the virtual disk)
   - Native macOS XFS/Btrfs file containers use `--filesystem=none` followed by
     separately installed native formatters and the regular-file guardian route.
@@ -282,7 +282,7 @@ the native driver's probe. The defaults below apply to other filesystems.
 ## Linux Unprivileged VeraCrypt
 
 - Same normal-volume AES/Serpent/Twofish, SHA-512, PIM 0, password-or-keyfile profiles as the privileged route. Full initialization; no quick-format file default.
-- Create the VeraCrypt file with `--filesystem=none`, expose its decrypted image through the file-only userspace helper, then run `mkfs.btrfs` on that regular FUSE file.
+- Create the VeraCrypt file with `--filesystem=none`, expose its decrypted image through the file-only userspace helper, then run the selected formatter on that regular FUSE file. Btrfs is the default. Verify the host driver and formatter for the selected filesystem. This route excludes APFS, HAMMER2, UFS2 and ZFS.
 - Btrfs is mounted through the LKL filesystem helper with `compress=zstd`. New filesystem ownership belongs to the login user; existing container permissions are preserved.
 - The userspace helper reads passwords from stdin with a newline terminator, in a UTF-8 locale. Preserve spaces and reject embedded NUL/newlines.
 - Preserve internal write-protection and mount-state checks without exposing a selectable read-only mode. Ordinary mount chooses the eligible writable route, otherwise the available reader, without an additional warning, prompt or special notice.
