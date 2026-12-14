@@ -3,6 +3,8 @@
 import os
 from pathlib import Path
 
+from lurker_lab.common.records import read_json
+from lurker_lab.build.stage import Stage
 from lurker_lab.common.native_inputs import NativeInputs as BuildInputs
 
 
@@ -15,6 +17,14 @@ def source_clean(case, inputs):
     if inputs.source.is_symlink() or not (inputs.source / ".git").is_dir() or (inputs.source / ".git").is_symlink():
         case.add_evidence("source-layout", {"source": str(inputs.source), "independent_checkout": False})
         case.check("source-clean", False)
+    if isinstance(case, Stage) and case.prefix == "b04":
+        # The worker verified the checkout immediately before B04. Recheck after compilation in B05.
+        observed = read_json(case.result_root.parent / "checkout.json")
+        detached = (inputs.source / ".git/HEAD").read_text().strip() == inputs.product["commit"]
+        case.add_evidence("source-identity", observed)
+        case.check("source-clean", detached and not observed["dirty"] and observed["path"] == str(inputs.source)
+                   and all(observed[key] == inputs.product[key] for key in ("commit", "tree")))
+        return
     values, operations = {}, []
     successful = True
     for label, arguments, expected_exit in (("commit", ["rev-parse", "--verify", "HEAD"], 0),

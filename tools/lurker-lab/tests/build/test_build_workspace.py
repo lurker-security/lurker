@@ -3,7 +3,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.build.stage import BuildStopped
+from lurker_lab.build.stage import BuildStopped, Stage
+from lurker_lab.build.source_check import BuildInputs, source_clean
+from lurker_lab.common.records import atomic_json
 from lurker_lab.build.workspace import check_space, checkout
 from lurker_lab.common.capacity import GIB, RESERVE
 
@@ -20,6 +22,25 @@ class WorkspaceControls(unittest.TestCase):
         self.assertEqual(detail["free_bytes"], 13 * GIB)
         for field in ("/work", detail["free_bytes"], detail["required_bytes"]):
             self.assertIn(str(field), str(error.exception))
+
+    def test_release_reuses_fresh_checkout_and_checks_detached_head(self):
+        job = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        source = job / "source"
+        (source / ".git").mkdir(parents=True)
+        product = {"commit": "a" * 40, "tree": "b" * 40}
+        inputs = BuildInputs(source, product, {}, {"CARGO_TARGET_DIR": str(job / "target")}, 1)
+        recipe = {"assertions": [dict(id="source-clean", expected=True, comparison="exact")]}
+        atomic_json(job / "checkout.json", dict(product, path=str(source), dirty=False))
+        (source / ".git/HEAD").write_text(product["commit"])
+        stage = Stage(job, "B04", recipe, None)
+        source_clean(stage, inputs)
+        self.assertEqual(stage.record["checks"][0]["status"], "PASS")
+        self.assertFalse(stage.record["commands"])
+        (source / ".git/HEAD").write_text("ref: refs/heads/main")
+        other = job / "another"
+        atomic_json(other / "checkout.json", dict(product, path=str(source), dirty=False))
+        with self.assertRaisesRegex(BuildStopped, "source-clean"):
+            source_clean(Stage(other, "B04", recipe, None), inputs)
 
     def test_private_checkout_rejects_changed_lockfile(self):
         with tempfile.TemporaryDirectory() as root:
