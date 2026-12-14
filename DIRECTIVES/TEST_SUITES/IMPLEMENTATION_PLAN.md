@@ -367,7 +367,9 @@ For [BSD VeraCrypt file reboot cases](ROUND.md#bsd-veracrypt-file-reboot), keep 
 
 For FreeBSD and DragonFly directory vaults, keep the original plain backing image across the reboot. Verify release of the old plaintext mount, session, and backing device. Mount the same image and check the filesystem and ciphertext directory identities before reopen. FreeBSD uses UFS2 and DragonFly uses HAMMER2. If the original session remains, save the failure and retain the fixture under the original lock.
 
-Verify a normal reboot and an interruption of the coordinator after the reboot request for each registered route. Preserve the original operation ID and count one native reboot and one readback. If an interruption leaves a live or uncertain operation, retain the lock and the fixture. A standalone result supplies native evidence for that route. The full console still requires each reboot case and its receipt in the frozen qualification round.
+Run each assigned reboot route once. With all ten guests enabled, the current catalog has 56 reboot cases across the fleet. Each Linux guest and DragonFly BSD has six, FreeBSD has seven, OpenBSD has four and NetBSD has three. The physical Mac has none. Guests run in parallel. Count confirmed boot changes from the host receipt. Use the start and end of each case to measure elapsed time including readback.
+
+Test coordinator interruption separately in `tests/suites/test_round_reboot.py` under `tools/lurker-lab`. Use saved requests and simulated replies. Verify one operation ID, one reboot and one readback after reconnect. Do not interrupt each product case for this control. If an interruption leaves a live or uncertain operation, retain the lock and the fixture. A standalone result supplies native evidence for that route. The full console still requires each reboot case and its receipt in the frozen qualification round.
 
 ## Reuse existing code
 
