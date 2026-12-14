@@ -180,8 +180,14 @@ def inspect_app(root, architecture, version, expected):
                 magic = stream.read(4)
             if magic in MACHO_MAGIC:
                 native[name] = inspect_macho(root / name, architecture)
-            elif actual["mode"] & 0o111 and name not in expected:
-                raise ValueError("generated app resource has executable permissions")
+                modes = {0o444, 0o644, 0o555, 0o755} if name.endswith(".dylib") else {0o755}
+            elif name == "Contents/Resources/backends/cryptomator/lurker-cryptomator":
+                modes = {0o555, 0o755}
+            else:
+                modes = {0o444, 0o644}
+            # A private checkout and a signed image can agree on an unreadable file.
+            if actual["mode"] not in modes:
+                raise ValueError(f"unsafe app file permissions: {name}")
     for name, original in expected.items():
         evidence_path(name)
         actual = inventory[name]
