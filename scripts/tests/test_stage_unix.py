@@ -645,6 +645,27 @@ Version needs section '.gnu.version_r' contains 2 entries:
             with self.assertRaisesRegex(ValueError, "forbidden"):
                 stager.verify_linux_private_libraries(self.root, "veracrypt-create")
 
+    @mock.patch.object(stager.platform, "machine", return_value="x86_64")
+    def test_multilib_search_skips_incompatible_host_files_only(self, machine):
+        def provider(name, bits, cpu, abi=0):
+            header = bytearray(20)
+            header[:6] = b"\x7fELF" + bytes([bits, 1])
+            header[7] = abi
+            header[18:20] = cpu.to_bytes(2, "little")
+            path = self.root / name / "libc.so.6"
+            path.parent.mkdir()
+            path.write_bytes(header)
+            return path
+
+        foreign = [provider("lib", 1, 3), provider("other", 2, 183), provider("bsd", 2, 62, 9)]
+        native = provider("native", 2, 62, 3)
+        self.assertEqual(stager.select_library([*foreign, native], linux=True), native)
+        self.assertIsNone(stager.select_library(foreign, linux=True))
+        # A bad private library must reach the strict audit, never fall back to the host.
+        selected = stager.select_library([foreign[0], native], linux=True, prefix=foreign[0].parent)
+        with self.assertRaisesRegex(ValueError, "unsupported ELF"):
+            stager.elf_info(selected, "readelf")
+
     def test_linux_host_fuse_resolution_uses_native_loader_cache_before_defaults(self):
         name = "libfuse3.so.4"
         cache, default = self.root / "cache", self.root / "default"

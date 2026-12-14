@@ -659,6 +659,22 @@ def verify_linux_static_wx(root, manifest, source):
         fail("Linux static wxWidgets compiler flag provenance is missing")
 
 
+def select_library(candidates, *, linux, prefix=None):
+    """Skip incompatible Linux host providers. Always audit bundled files as supplied."""
+    for path in candidates:
+        if not path.is_file():
+            continue
+        if not linux or (prefix is not None and path.resolve().is_relative_to(prefix)):
+            return path
+        with path.open("rb") as stream:
+            header = stream.read(20)
+        machine = {"x86_64": 62, "aarch64": 183}.get(architecture(platform.machine()))
+        if (len(header) == 20 and header[:6] == b"\x7fELF\x02\x01" and header[7] in (0, 3)
+                and int.from_bytes(header[18:20], "little") == machine):
+            return path
+    return None
+
+
 def linux_host_library(name):
     """Resolve the native cache/default search without executing payload code."""
     candidates = []
@@ -671,17 +687,8 @@ def linux_host_library(name):
         candidates.extend(Path(value) for value in re.findall(
             r"(?m)^\s*" + re.escape(name) + r"\s+[^\n]*?=>\s+(/\S+)\s*$", result.stdout))
     candidates.extend(directory / name for directory in LINUX_HOST_LIBRARY_DIRS)
-    expected = {"x86_64": 62, "aarch64": 183}.get(architecture(platform.machine()))
-    for candidate in candidates:
-        if not candidate.is_file():
-            continue
-        with candidate.open("rb") as stream:
-            header = stream.read(20)
-        # ldconfig can list multiple architectures for the same SONAME.
-        if (len(header) != 20 or not header.startswith(b"\x7fELF") or header[4] != 2
-                or header[5] not in (1, 2)
-                or int.from_bytes(header[18:20], "little" if header[5] == 1 else "big") != expected):
-            continue
+    candidate = select_library(candidates, linux=True)
+    if candidate is not None:
         return administrator_file(candidate)
     fail("unresolved native Linux host library: " + name)
 
@@ -1029,7 +1036,13 @@ def audit_dependencies(prefix):
     if ldconfig:
         result = subprocess.run([ldconfig, "-p" if platform.system() == "Linux" else "-r"], capture_output=True, text=True, timeout=30)
         for name, path in re.findall(r"(\S+)\s+[^\n]*?=>\s+(/\S+)", result.stdout):
-            cache.setdefault(name, Path(path))
+            cache.setdefault(name, []).append(Path(path))
+
+    def resolve(name, directories):
+        candidates = [directory / name for directory in directories]
+        candidates.extend(cache.get(name, ()))
+        return select_library(candidates, linux=platform.system() == "Linux", prefix=prefix.resolve())
+
     metadata = {}
     def inspect(path):
         real = path.resolve()
@@ -1076,7 +1089,7 @@ def audit_dependencies(prefix):
                             fail("embedded native library needs an unqualified private search path: " + member.filename)
                         refs = []
                         for name in nested["needed"]:
-                            target = next((d / name for d in defaults if (d / name).is_file()), cache.get(name))
+                            target = resolve(name, defaults)
                             if target is None or not target.is_file():
                                 fail("unresolved embedded shared library " + name + " in " + str(path))
                             target_info = inspect(target)
@@ -1117,7 +1130,7 @@ def audit_dependencies(prefix):
             elif platform.system() == "Linux" and LINUX_HOST_FUSE.fullmatch(name):
                 target = linux_host_library(name)
             else:
-                target = next((d / name for d in search + defaults if (d / name).is_file()), cache.get(name))
+                target = resolve(name, search + defaults)
             if target is None or not target.is_file():
                 fail("unresolved shared library " + name + " needed by " + str(path))
             target_info = inspect(target)
