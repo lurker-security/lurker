@@ -42,6 +42,64 @@ class NetBsdPartitionControls(unittest.TestCase):
             self.assertEqual(mountpoint.stat().st_mode & 0o777, 0o700)
             self.assertEqual((mountpoint.parent / 'identity').stat().st_mode & 0o777, 0o600)
 
+    def test_cleanup_requires_the_original_owner_partition_and_mount_directory(self):
+        module = 'lurker_lab.suites.netbsd_partition_fixture.'
+        owner = {'uid': os.getuid(), 'token': '1' * 32}
+        partition = {'partition_uuid': PARTITION, 'source': '/dev/dk2'}
+        request = {'schema': 1, 'action': 'prepare', 'lock': owner, 'transaction': 'a' * 32,
+                   'assignment': ASSIGNMENT, 'partition': partition, 'parameters': None}
+        with (
+            tempfile.TemporaryDirectory() as base,
+            patch(module + 'BASE', base), patch(module + 'root_directory'),
+            patch(module + 'root_path', side_effect=lambda path, *args, **kw: Path(path)),
+            patch(module + 'guard_owner', side_effect=lambda value: value),
+            patch(module + 'wedge_parameters', return_value=None),
+            patch(module + 'assigned_partition', return_value=partition.copy()) as inspect,
+        ):
+            target = Path(wedge_fixture(request)['mountpoint'])
+            retire = request | {'action': 'retire'}
+            for change in ({'lock': owner | {'token': '2' * 32}}, {'assignment': ASSIGNMENT | {'serial': 'other'}}):
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'original owner'):
+                    wedge_fixture(retire | change)
+            replacement = partition | {'source': '/dev/dk4'}
+            inspect.return_value = replacement.copy()
+            with self.assertRaisesRegex(ValueError, 'original owner'):
+                wedge_fixture(retire | {'partition': replacement})
+            inspect.return_value = partition.copy()
+            previous = target.with_name('previous')
+            target.rename(previous)
+            target.mkdir(mode=0o700)
+            with self.assertRaisesRegex(ValueError, 'mount directory changed'):
+                wedge_fixture(retire)
+            target.rmdir()
+            previous.rename(target)
+            wedge_fixture(retire)
+            self.assertFalse(target.exists())
+
+    def test_retirement_verifies_the_disk_again_before_removing_a_recovery_record(self):
+        module = 'lurker_lab.suites.netbsd_partition_fixture.'
+        owner = {'uid': os.getuid()}
+        partition = {'partition_uuid': PARTITION, 'source': '/dev/dk2'}
+        request = {'schema': 1, 'action': 'prepare', 'lock': owner, 'transaction': 'a' * 32,
+                   'assignment': ASSIGNMENT, 'partition': partition, 'parameters': None}
+        parameters = {'inode': 41}
+        with (
+            tempfile.TemporaryDirectory() as base,
+            patch(module + 'BASE', base), patch(module + 'root_directory'),
+            patch(module + 'root_path', side_effect=lambda path, *args, **kw: Path(path)),
+            patch(module + 'guard_owner', return_value=owner),
+            patch(module + 'wedge_parameters', return_value=None) as recovery,
+            patch(module + 'assigned_partition', return_value=partition.copy()) as inspect,
+        ):
+            target = Path(wedge_fixture(request)['mountpoint'])
+            recovery.return_value = (parameters, b'recovery')
+            inspect.side_effect = [partition.copy(), partition | {'source': '/dev/dk4'}]
+            with patch.object(Path, 'unlink') as unlink, self.assertRaisesRegex(ValueError, 'changed before retirement'):
+                wedge_fixture(request | {'action': 'retire', 'parameters': parameters})
+            unlink.assert_not_called()
+            self.assertTrue(target.is_dir())
+            self.assertEqual((target.parent / 'original.cgdparams').read_bytes(), b'recovery')
+
     def setUp(self):
         self.native = {
             ('/sbin/sysctl', '-n', 'hw.disknames'): 'ld0 dk0 dk1 wd0 dk2 dk3\n',
