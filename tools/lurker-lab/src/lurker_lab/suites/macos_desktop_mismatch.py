@@ -41,8 +41,7 @@ def mismatch_input(ui, directory, original):
         raise ValueError('Mac desktop mismatch target changed before submission')
     # Attempt the button only with unequal confirmation. Exercise the form's
     # keyboard validation path too, even when the button is disabled.
-    ui.click(1090, 788)
-    ui.submit()
+    ui.submit('mismatch')
     ui.verify()
 
 

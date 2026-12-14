@@ -113,7 +113,7 @@ class MacDesktopStorage(MacStorageLifecycle):
             ui.create(self.source, secret, secret)
             if os.path.lexists(self.source):
                 raise ValueError('Mac desktop image target already exists')
-            self.action('create', ui.submit)
+            self.action('create', lambda: ui.submit('create'))
             self.bind_created_image()
 
         ui.manage()
@@ -121,7 +121,7 @@ class MacDesktopStorage(MacStorageLifecycle):
             if not self.source_unchanged() or not self.detached('before-ui-open-' + phase):
                 raise ValueError('Mac desktop requires its original detached image')
             ui.unlock(self.source, secret, self.mountpoint)
-            self.action('open-' + phase, ui.submit)
+            self.action('open-' + phase, lambda: ui.submit('unlock'))
             self.observe_open(phase)
             case.check('open-' + phase + '-volume-list-updated', self.row_matches('opened-' + phase, self.source))
             try:

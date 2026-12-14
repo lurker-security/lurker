@@ -17,8 +17,14 @@ class MacStorageControlsTest(unittest.TestCase):
                          [call('/owned/'), call('image.dmg'), call('0.5'), call('pass'), call('confirm')])
         self.assertEqual(self.owner.shortcut.call_args_list, [call('tab')] * 5)
         self.assertEqual(self.owner.select_all.call_count, 5)
-        self.controls.submit()
-        self.owner.shortcut.assert_called_with('submit')
+        self.controls.submit('create')
+        self.owner.shortcut.assert_called_with('tab')
+        self.owner.click.assert_called_once_with(1090, 816)
+
+    def test_refusal_uses_the_same_create_button_then_keyboard_validation(self):
+        self.controls.submit('mismatch')
+        self.assertEqual(self.owner.shortcut.call_args_list, [call('tab'), call('submit')])
+        self.owner.click.assert_called_once_with(1090, 816)
 
     def test_manage_targets_and_selection_persist(self):
         self.controls.manage()

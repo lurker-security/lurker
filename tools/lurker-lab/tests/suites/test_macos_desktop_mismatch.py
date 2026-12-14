@@ -58,7 +58,6 @@ class MacDesktopMismatchTest(unittest.TestCase):
             'window': window, 'process': {'pid': 51, 'signature': 'original', 'signature_tz': 'UTC'},
             'focused_window': True, 'software_backend_requested': True, 'normal_close_sent': True, 'desktop_exit': 0}}
 
-
     def exercise(self):
         recipe = mac.macos_desktop_mismatch_recipe()
         row = {k: recipe[k] for k in ('key', 'host', 'suite', 'id', 'requires')}
@@ -68,7 +67,6 @@ class MacDesktopMismatchTest(unittest.TestCase):
         return self.case.run(lambda case: mac.macos_desktop_mismatch(
             case, self.inputs, self.identity, self.state, self.owner))
 
-
     def test_unequal_equal_restored_then_private_refusal(self):
         result = self.exercise()
         self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
@@ -77,14 +75,15 @@ class MacDesktopMismatchTest(unittest.TestCase):
         self.assertNotEqual(first, second)
         self.assertEqual([c.args[0] for c in self.ui.replace.call_args_list], [first, second])
         self.assertEqual([c[0] for c in self.ui.mock_calls],
-                         ['create', 'replace', 'replace', 'click', 'submit', 'verify'])
+                         ['create', 'replace', 'replace', 'submit', 'verify'])
+        self.ui.submit.assert_called_once_with('mismatch')
         self.observer.finish.assert_called_once_with(51, [], controls=(45, 46))
         for evidence in self.case.result_root.rglob('*.json'):
             for secret in (first, second):
                 self.assertNotIn(secret.encode(), evidence.read_bytes())
 
     def test_added_target_fails_and_is_preserved(self):
-        def add_file():
+        def add_file(action):
             (self.case.work / 'target' / 'other').touch()
         self.ui.submit.side_effect = add_file
         result = self.exercise()
@@ -93,7 +92,7 @@ class MacDesktopMismatchTest(unittest.TestCase):
         self.assertTrue((self.case.work / 'target' / 'other').is_file())
 
     def test_added_home_directory_fails(self):
-        self.ui.submit.side_effect = lambda: (self.case.work / 'home' / 'new').mkdir()
+        self.ui.submit.side_effect = lambda action: (self.case.work / 'home' / 'new').mkdir()
         result = self.exercise()
         self.assertEqual(result['steps'][-1]['id'], 'private-home-unchanged')
         self.assertEqual(result['status'], 'FAIL')

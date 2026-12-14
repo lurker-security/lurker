@@ -1,6 +1,5 @@
 """Drive the stock Mac desktop with guarded keyboard navigation and scoped clicks."""
 
-
 from lurker_lab.common.records import sha256_file
 
 
@@ -47,9 +46,16 @@ class MacStorageControls:
         for value in (str(source.parent) + '/', source.name, '0.5', password, confirmation):
             self.replace(value)
 
-    def submit(self):
+    def submit(self, action):
+        # Single-line TextInput consumes Return. Tab from the final edit back
+        # to the outer FocusScope before testing the Create shortcut.
         self.verify()
-        self.owner.shortcut('submit')
+        self.owner.shortcut('tab')
+        point = {'create': (1090, 788), 'mismatch': (1090, 788), 'unlock': (1070, 806)}[action]
+        self.click(*point)
+        if action == 'mismatch':
+            self.verify()
+            self.owner.shortcut('submit')
 
     def manage(self):
         self.verify()
