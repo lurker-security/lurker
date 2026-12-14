@@ -81,8 +81,6 @@ It checks for ENOSPC and verifies the committed files and SQLite rows after reop
 It removes the mount only after a successful result, a closed vault and a matching mount identity.
 If the worker cannot verify cleanup, it retains the fixture and records the problem.
 
-Campaign `debian-full-backing.7rPwpu` used product `782f51a6` and the installed DEB from pilot `pilot-20261210T160136Z-03e36715`. All six create and append cases passed across gocryptfs, CryFS, and Cryptomator. Each reported `ENOSPC` and preserved both the original and resumed commits. All three append cases preserved the original file prefix after reopen. CryFS accepted the append bytes, reported `ENOSPC` at `fsync`, and reported an unsuccessful close while full. The test recorded the backend exit evidence and verified a subsequent clean close. All native mounts closed. The original package inventory was restored and the host lock was released.
-
 ## Injected I/O error
 
 C02 runs once for each of the same three backends.
@@ -92,8 +90,6 @@ The script uses root access for the image and runs the vault operations as the l
 It checks for EIO on the device and at the vault. It restores the original mapping.
 It verifies the original file, the SQLite row and a new file after normal reopen.
 It records the cleanup of the mount, mapper and loop device.
-
-Stock Debian campaigns `debian-folder-io-error-repeat.UDnfjB` and `debian-folder-io-error-exact-repeat.qFRq2B` used suite script `4eba77fd` and product `782f51a6`. Each engine returned `EIO` while opening a new file. Both runs recovered the same file hashes and the original SQLite row. The three result files matched byte for byte between the runs. Both runs released their mounts, mappers, loops, and host lock. The operator restored the original package inventory.
 
 ## Browser profile
 
@@ -115,8 +111,6 @@ C05 uses the following routes. The OpenBSD route also checks the invoking user's
 | NetBSD | CGD |
 | OpenBSD | RAID1C |
 | DragonFly BSD | LUKS1 |
-
-Campaign `debian-browser-profile.u9cTT2` ran Firefox ESR 153.9.0 on stock Debian with the installed DEB for product `782f51a6`. All 14 cases passed. The first browser process stored the test value. After a normal vault close and reopen, the second process returned the same value. The final native mount check found no fixture mounts. The lab operator removed the temporary Firefox packages and restored the initial package inventory. The host released its lock.
 
 ## Abrupt power loss
 
@@ -163,10 +157,6 @@ to cut power. The administrator owns the controller and the assignment.
    the private target. The report contains their sizes and hashes.
    Keep any repair attempt separate.
 
-### Historical lab evidence
-
-Campaign `freebsd-abrupt-poweroff.ygA6WH` used an isolated FreeBSD 15.1 guest copy and the staged artifact for product `ff6bfb9f` from pilot `pilot-20261210T145126Z-8385d079`. The worker committed a file and one SQLite row inside a GELI vault. It confirmed file and directory syncs and kept SQLite open. The lab operator cut power to that copy and verified a different boot time after restart. Normal reopen recovered the expected file hash and SQLite row hash. SQLite integrity was `ok`. The uncommitted row was absent. The vault closed normally. The original guest stayed online with the same definition and disk. The lab operator shut down the copy and removed its isolated network after the checks. The copy and the recorded evidence remain available for review.
-
 ## Release signature console procedure
 
 Install `gpg`, `gpgv` and `gpgconf` on the coordinator.
@@ -184,8 +174,6 @@ It verifies the originals again and stops the disposable key agent.
 The command saves the logs under `signature-evidence/<run-id>/` and updates the full report.
 The OpenBSD native signature check is a separate procedure.
 
-Campaign `release-signature-console.YU4TR8` passed with the native FreeBSD package from pilot `pilot-20261210T140613Z-46cc5ca4` and the source archive for product `ff6bfb9f`. The package hash matched the pilot's install receipt. Full verification, single-download verification, and final verification returned zero. The altered artifact failed its checksum check. The altered inventory failed its signature check.
-
 ### OpenBSD native package signatures
 
 Assign a disposable OpenBSD host with `signify`, `pkg_sign`, `pkg_add` and `pkg_info`. Run C03 from the coordinator. The worker inspects the supplied package before the native checks.
@@ -195,8 +183,6 @@ lurker-test campaign --config site.toml --packages ./packages --host openbsd --c
 ```
 
 The command runs the native package installer in dry-run mode. It verifies refusal before enrollment, acceptance after enrollment, and signature mismatch after one change to a copy. It checks the package database and removes the temporary public key.
-
-Campaign `openbsd-package-signature-console.73nt42` passed on stock OpenBSD 8.0 with a synthetic native package. The intact package was accepted after enrollment. Native `signify` reported a signature mismatch for the changed copy. The package database stayed the same, and the temporary public key was removed. Acceptance for the Lurker package remains open until the native package build passes.
 
 ## OpenBSD RAID1C descriptor recovery
 
@@ -208,5 +194,3 @@ lurker-test campaign --config site.toml --packages ./packages --host openbsd --c
 ```
 
 The command writes and closes a new mirror. With its descriptor held aside, Auto must refuse. Explicit membership must open both original members and recover the file and SQLite data. The command closes the array and restores the original descriptor. It opens the array with Auto and reads the data again. The worker records all ten steps and compares the original file hash with the hashes from both reopens.
-
-Control `openbsd-raid1c-descriptor-repeat.5AjFxY` passed all ten steps on stock OpenBSD 8.0 with the archived debug CLI from product `829a66f6`. Both member devices were online during the explicit reopen. The native mount and device state returned to its initial state. The current installed-package result remains open.
