@@ -26,7 +26,7 @@ class BuildWorkerControls(unittest.TestCase):
         self.enterContext(patch.object(worker, "validate", return_value=(host, identity, roots)))
         self.enterContext(patch.object(worker, "prepare_temporary", return_value={"path": str(self.job)}))
         self.retire = self.enterContext(patch.object(worker, "retire_temporary", return_value={"clean": True}))
-        self.enterContext(patch.object(worker, "observe", return_value=({}, {}, {})))
+        self.observe = self.enterContext(patch.object(worker, "observe", return_value=({}, {}, {})))
         self.space = self.enterContext(patch.object(worker, "check_space"))
         self.checkout = self.enterContext(patch.object(worker, "checkout"))
         self.produce = self.enterContext(patch.object(worker, "produce"))
@@ -61,6 +61,26 @@ class BuildWorkerControls(unittest.TestCase):
         self.assertEqual(result["status"], "BLOCKED")
         self.assertIn(missing, result["problem"])
         self.checkout.assert_not_called()
+
+    def test_missing_bsd_prerequisite_stops_before_the_native_build(self):
+        for problem in ("yasm", "fuse and libpcsclite"):
+            with self.subTest(problem=problem):
+                self.observe.side_effect = BuildStopped("BLOCKED", problem)
+                result = worker.execute(self.request, self.job)
+                self.assertEqual((result["status"], result["problem"]), ("BLOCKED", problem))
+                self.checkout.assert_not_called()
+                self.produce.assert_not_called()
+
+    def test_timed_out_probe_is_an_error_and_keeps_the_lock(self):
+        from types import SimpleNamespace
+        with patch("lurker_lab.build.prerequisites.birth_signature", return_value="fixed"):
+            self.observe.side_effect = worker.ProbeTimeout(SimpleNamespace(pid=42, args=["pkg-config"]), b"")
+        result = worker.execute(self.request, self.job)
+        self.assertEqual(result["status"], "ERROR")
+        self.assertEqual(result["retained"][0]["pid"], 42)
+        self.assertTrue(result["lock_retained"])
+        self.lock.release.assert_not_called()
+        self.produce.assert_not_called()
 
     def test_blocked_before_checkout(self):
         self.space.side_effect = BuildStopped("BLOCKED", "insufficient storage")

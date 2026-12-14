@@ -140,6 +140,15 @@ class ReleasePrerequisitesTests(unittest.TestCase):
                 self.assertEqual(libs["observed"]["version"], "missing")
                 self.assertEqual(libs["status"], "blocked")
 
+    def test_bsd_probes_are_specific_to_native_release_targets(self):
+        for host in ("freebsd", "openbsd"):
+            rows = self.observe(host)
+            self.assertEqual(rows["bsd-build-libraries"]["observed"]["exit"], 0)
+            self.assertEqual(rows["bsd-build-libraries"]["status"], "ready")
+            rows = prerequisites.check(host, SimpleNamespace(system=host), self.tools, self.env, source=True)
+            self.assertNotIn("bsd-build-libraries", {r["id"] for r in rows})
+        self.assertNotIn("bsd-build-libraries", self.observe("debian"))
+
     def test_dragonfly_requires_jextract_and_fuse_only(self):
         del self.tools["jextract"]
         rows = self.observe("dragonflybsd")

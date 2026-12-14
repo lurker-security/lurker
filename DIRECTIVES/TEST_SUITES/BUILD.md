@@ -97,11 +97,11 @@ Keep each capacity observation. Stop at the round deadline. Use the original all
 Do not repeat removal or wait after an absent, failed, or unverified removal. Block B04 if capacity remains insufficient.
 Use `capacity_settling.py` and `test_capacity_settling.py` for this bounded observation.
 
-For FreeBSD and OpenBSD B04 with VeraCrypt selected, use `bsd_build_prerequisites.py` before the product builder.
+For FreeBSD and OpenBSD B04 with VeraCrypt selected, use `build/prerequisites.py` before the product builder.
 Check the required native tools and record their paths and digests. Use native `pkg-config` to check `fuse` and `libpcsclite`.
 Block B04 for a missing prerequisite. Keep the probe log. A timed-out probe remains a failed operation and retains its process.
 Do not install packages during this check. These observations give no product acceptance credit.
-Run `test_bsd_build_prerequisites.py` for missing tools, missing libraries, successful probes, unrelated selections, and timeout handling.
+Run `tests/build/test_prerequisites.py` and `tests/build/test_build_worker.py` for missing tools, missing libraries, successful probes, unrelated selections, and timeout handling.
 
 After all cases finish, remove only that worker's remaining disposable `cargo-target` directory.
 Require a private job directory and closed native resources before removal.
