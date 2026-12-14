@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import package_tools
 from lurker_lab.build.release import build_unix, failed_build_stage
+from lurker_lab.build.stage import BuildStopped
 import test_workspace as fixtures
 from test_unix_stage import MANIFEST, payload
 
@@ -115,6 +116,14 @@ shutil.copyfile(''' + repr(str(self.seed)) + ''',output/"package.tar.gz")
         case.add_log.assert_called_once_with('native-build-failed-stage', data)
         case.add_log.reset_mock()
         self.assertEqual(failed_build_stage(case, result | {'process': {'pid': 43085}}, cache, output, commit, self.identity), 'console-log')
+        for status, code, expected in (("resource-stop", 70, "BLOCKED"), ("timeout", 124, "ERROR")):
+            stage.update(status=status, exit_code=code, diagnostic="/build needs 10 free bytes, 2 available")
+            record.write_bytes(json_bytes(dict(schema=1, source_commit=commit, status="failed", stages=[stage])))
+            console.write_text(json.dumps(stage) + "\n" + json.dumps(summary) + "\n")
+            with self.assertRaises(BuildStopped) as caught:
+                failed_build_stage(case, result, cache, output, commit, self.identity)
+            self.assertEqual(caught.exception.status, expected)
+        case.add_log.reset_mock()
         log.write_bytes(b'Changed linker diagnostic\n')
         self.assertEqual(failed_build_stage(case, result, cache, output, commit, self.identity), 'console-log')
         case.add_log.assert_not_called()

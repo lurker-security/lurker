@@ -18,6 +18,8 @@ class WorkspaceControls(unittest.TestCase):
         detail = report["capacity"]["B04"]["filesystems"]["5"]
         self.assertEqual(detail["required_bytes"], 13 * GIB + GIB // 2 + RESERVE)
         self.assertEqual(detail["free_bytes"], 13 * GIB)
+        for field in ("/work", detail["free_bytes"], detail["required_bytes"]):
+            self.assertIn(str(field), str(error.exception))
 
     def test_private_checkout_rejects_changed_lockfile(self):
         with tempfile.TemporaryDirectory() as root:

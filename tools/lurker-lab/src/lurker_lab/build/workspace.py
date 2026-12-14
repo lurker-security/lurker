@@ -33,7 +33,13 @@ def check_space(job, roots, temporary, environment, stage, report):
     measured = allocation_capacity(allocations)
     report.setdefault("capacity", {})[stage] = measured
     if not measured["ready"]:
-        raise BuildStopped("BLOCKED", "Insufficient or unverified storage for " + stage)
+        problems = []
+        for group in measured["filesystems"].values():
+            if not group["ready"]:
+                path = allocations[group["paths"][0]][0]
+                problems.append(f"{path} needs {group['required_bytes']} bytes, {group['free_bytes']} available")
+        problems.extend(f"{row['path']} capacity unavailable" for row in measured["paths"].values() if "error" in row)
+        raise BuildStopped("BLOCKED", f"Insufficient or unverified storage for {stage} — " + ", ".join(problems))
 
 
 def observe(job, host, identity, roots, python, temporary, report, *, source=False):

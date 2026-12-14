@@ -224,6 +224,12 @@ def stop_child(process):
 def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=None):
     result = {"schema": 1, "source_commit": commit, "status": "running", "stages": []}
     paths = resource_paths or [work]
+    def shortage():
+        for path in paths:
+            free = shutil.disk_usage(path).free
+            if free < minimum_free_bytes:
+                return f"{path} needs {minimum_free_bytes} free bytes, {free} available"
+
     for name, command in stages:
         log = work / (name + ".log")
         started = time.monotonic()
@@ -231,18 +237,16 @@ def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=
         status, diagnostic = "passed", None
         with log.open("xb") as output:
             try:
-                if any(shutil.disk_usage(path).free < minimum_free_bytes for path in paths):
+                if diagnostic := shortage():
                     status, code = "resource-stop", 70
-                    diagnostic = "Build filesystem is below the configured free-space floor"
                 else:
                     process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL,
                                                stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
                     deadline = time.monotonic() + timeout
                     while True:
-                        if any(shutil.disk_usage(path).free < minimum_free_bytes for path in paths):
+                        if diagnostic := shortage():
                             stop_child(process)
                             status, code = "resource-stop", 70
-                            diagnostic = "Build filesystem crossed the configured free-space floor"
                             break
                         remaining = deadline - time.monotonic()
                         if remaining <= 0:

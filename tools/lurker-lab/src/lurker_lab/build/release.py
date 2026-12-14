@@ -13,7 +13,7 @@ from lurker_lab.build.opensuse_go import opensuse_go_notices
 from lurker_lab.common.validation import digest
 from lurker_lab.build.staging_cleanup import retire_unix_staging
 from lurker_lab.build.source_check import source_clean
-from lurker_lab.build.stage import RELEASE_SECONDS, Stage
+from lurker_lab.build.stage import BuildStopped, RELEASE_SECONDS, Stage
 
 
 UNIX_SYSTEMS = {"Linux", "FreeBSD", "NetBSD", "OpenBSD", "DragonFly"}
@@ -55,6 +55,10 @@ def failed_build_stage(case, result, cache, output, commit, identity):
     case.add_evidence('native-build-failed-stage', {'stage': name, 'status': stage['status'],
                       'exit': stage['exit_code'], 'source_sha256': stage['log_sha256'],
                       'source_bytes': len(data), 'tail_only': len(data) > 16384, 'log': published})
+    if stage["status"] == "resource-stop" and stage["exit_code"] == 70:
+        raise BuildStopped("BLOCKED", stage.get("diagnostic", "Insufficient storage during build"))
+    if stage["status"] == "timeout" and stage["exit_code"] == 124:
+        raise BuildStopped("ERROR", f"{name} timed out")
     return published
 
 
