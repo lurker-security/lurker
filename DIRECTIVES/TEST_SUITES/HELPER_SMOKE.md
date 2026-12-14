@@ -22,17 +22,12 @@ Require protocol 3, directory supervision protocol 1, and keyfile authentication
 Match native listing and the Linux, Apple, FreeBSD, OpenBSD, and DragonFly fields to the selected OS.
 Require null readiness and readiness-error fields. This command must not request a backend readiness probe.
 
-On each VM, send the public bytes `{invalid` and a newline to `lurker-helper run` through stdin.
+On each host, send the public bytes `{invalid` and a newline to `lurker-helper run` through stdin.
 Do not send an action, a path, or a credential in this request.
 Require completion and exit 0. Decode the bounded JSON response independently of that exit.
 Require `ok=false`, a nonempty decode error, and one error log with the same message.
 Require the fixed diagnostic prefix `Failed to decode helper request: `.
 A successful operation response, an authorization error, or a different diagnostic fails this assertion.
-
-On the physical Mac, run only the capability command.
-Use the `happy-only` key and the `excluded-physical-mac` invalid-request policy.
-Do not emit an invalid-request assertion or claim evidence for that excluded check.
-Reject a recipe that changes this policy before package admission or execution.
 
 ## Native inventory and ownership
 

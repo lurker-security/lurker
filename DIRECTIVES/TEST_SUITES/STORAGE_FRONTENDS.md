@@ -8,7 +8,7 @@ Keep command construction, private transport, native admission, and mounted obse
 Use `storage_smoke_recipe()` for both frontends on all eleven hosts.
 Each case requires its host's B05 package admission.
 The case key includes the native backend, default filesystem, file source, credential, cipher, and frontend.
-Use the physical Mac's explicit happy-only variant.
+Apply the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac) on macOS.
 
 Use a new regular file with the fixed 0.5 GiB size request.
 Linux uses LUKS2 and Btrfs. FreeBSD uses GELI and UFS2. NetBSD uses CGD and FFSv2.
@@ -169,7 +169,6 @@ Verify the ioctl constant and structure offsets against each host's native heade
 Original product lease-process and session admission also remain required.
 
 Use the declared Passphrase and Confirm passphrase literals on BSD and macOS.
-Keep the physical Mac's happy-only policy.
 Reject sudo, doas, and polkit prompts before any credential input on every host.
 Recheck hidden terminal echo and source identity immediately before input.
 Check new terminal output after a kernel proof. Do not send a credential after a proof deadline.

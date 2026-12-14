@@ -17,12 +17,11 @@ Use the OS default file container for the storage cases. Supply a test password 
 Use [the installed helper contract](HELPER_SMOKE.md) for the frozen S02 responses and native inventories.
 Use [the desktop window contract](DESKTOP_WINDOW.md) for S05 window observations, normal close, and current coverage limits.
 Use [the scripted input contract](DESKTOP_INPUT.md) for native Unix input commands and private typed text.
-The frontend and implemented selections register S06 on all eleven hosts. The shared Mac policy permits positive cases only and blocks S07 before launch.
+The frontend and implemented selections register S06 on all eleven hosts.
 Use the [X11 desktop storage contract](DESKTOP_STORAGE.md) on Linux and BSD and the [macOS procedure](platforms/MACOS.md#desktop-lifecycle-and-cli-handoff) for the installed Apple image lifecycle.
 Use [the mismatch control](DESKTOP_CREATE_MISMATCH.md) for fixed control states, scripted unequal confirmation, and native helper execution evidence.
 Use [the installed storage frontend contract](STORAGE_FRONTENDS.md) for S03/S04 recipes and private helper input.
-On the physical Mac, use its explicit `happy-only` S02 recipe. Exclude the invalid request and record that policy in the plan.
-Use the `happy-only` S08 recipe on that Mac. Omit the second keyfile create that must fail on a VM.
+On the physical Mac, include the S01, S02, S07 and S08 refusal checks. Use the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac).
 The scripted S08 capture checks the passphrase format in memory. Publish only the Boolean result.
 Keep keyfile bytes in memory for the preservation check. Do not publish a credential value or its digest.
 

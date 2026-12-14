@@ -86,7 +86,7 @@ They verify native event flags, pointer coordinates, normal close, and rejection
 They do not execute installed Lurker or provide S06 or S07 acceptance credit.
 
 The frontend and implemented selections register Linux and BSD S06 and S07.
-On the shared Mac, record S07 as blocked by policy before the application starts. macOS still needs S06.
+On macOS, use native input for S06 and S07. For S07, verify that the installed desktop rejects unequal passwords without starting the helper for creation.
 The Linux and BSD S07 adapters use the fixed mismatch flow and native helper execution observation in DESKTOP_CREATE_MISMATCH.md.
 For S06, verify the actual control states, refreshed volume list, installed helper, mounted bytes, and final release.
 For S07, verify the unequal confirmation state, cancellation, absent target, and unchanged native storage inventory.
