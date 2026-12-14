@@ -110,8 +110,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         image = freebsd_geli_image_bytes(recipe["parameters"]["filesystem"])
         copies = 1 if operation == "freebsd-guardian-device" else 2
         allocations["guardian-fixture"] = (FREEBSD_GUARDIAN_FIXTURE_ROOT, copies * image + 256 * MIB)
-    elif (operation == 'macos-veracrypt-storage'
-          or operation in {'macos-native-guardian', 'macos-ufs2-rename', 'macos-veracrypt-keyfile'}
+    elif (operation in {'macos-veracrypt-storage', 'macos-veracrypt-keyfile'}
+          or operation in {'macos-native-guardian', 'macos-ufs2-rename'}
           and not recipe['parameters']['negative']):
         work = 2 * recipe['parameters']['image_mib'] * MIB
     elif operation == 'macos-native-reopen' and recipe['parameters']['backend'] == 'veracrypt':

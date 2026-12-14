@@ -161,23 +161,17 @@ class MacPreferencesTests(unittest.TestCase):
                 self.assertEqual(values, [secret.strip(), b'', None])
                 case.check.assert_called_with('cancelled-create-publication-absent', damage == 'none')
 
-    def test_keyfile_refusal_is_reported_without_running_the_shared_mac_case(self):
+    def test_mac_keyfile_refusal_needs_the_installed_cli_and_macfuse(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite='macos-preferences')
         cases = {row['key'].split('/')[-1]: catalog['recipes'][row['recipe_sha256']] for row in rows if row['id'] == 'R08'}
-        self.assertEqual(set(cases), {'happy-only', 'negative-policy-blocked'})
-        self.assertEqual(required_capabilities(cases['happy-only']), {'macos.macfuse-installation'})
-        blocked = cases['negative-policy-blocked']
-        self.assertEqual((blocked['requires'], required_tools(blocked), required_capabilities(blocked)), ([], set(), set()))
-        case = Mock(recipe=blocked)
-        case.block.side_effect = RuntimeError('record policy block')
-        from lurker_lab.suites.macos_keyfile_case import macos_keyfile_case
-        with (patch('lurker_lab.suites.macos_keyfile_case.admit_image_case'),
-              patch('lurker_lab.suites.macos_keyfile_case.MacVeraCryptKeyfile') as lifecycle,
-              self.assertRaisesRegex(RuntimeError, 'record policy block')):
-            macos_keyfile_case(case, Mock(), Mock(), {})
-        lifecycle.assert_not_called()
-        case.block.assert_called_once_with('setup', {'capability': 'physical-mac-happy-only',
-                                                    'operation': 'changed-binary-keyfile-refusal'})
+        self.assertEqual(set(cases), {'happy-only', 'changed-keyfile'})
+        for recipe in cases.values():
+            self.assertEqual(recipe['requires'][0].split('/')[1], 'B05')
+            self.assertEqual(required_tools(recipe), {'python'})
+            self.assertEqual(required_capabilities(recipe), {'macos.macfuse-installation'})
+        checks = [step['id'] for step in cases['changed-keyfile']['assertions']]
+        self.assertLess(checks.index('open-detached'), checks.index('changed-keyfile-refused'))
+        self.assertLess(checks.index('changed-keyfile-ciphertext-stable'), checks.index('reopen-payload-match'))
 
     def test_df_selects_one_native_mount_and_preserves_spaces(self):
         header = 'Filesystem 512-blocks Used Available Capacity Mounted on\n'

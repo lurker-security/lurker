@@ -8,10 +8,13 @@ import stat
 from .age_passphrase import terminal_check
 from .catalog import assertion, key_for
 from .credential_smoke import keyfile_snapshot
+from .file_objects import identity as file_identity
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import DISKUTIL, MacImageLifecycle, admit_image_case, held_image_mount, image_identity
 from .macos_veracrypt_evidence import mounted_dos_volume, veracrypt_listing
+from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.pkg_inputs import administrator_file
+from .storage_source_digest import VERACRYPT_FILE_BYTES
 from .storage_keyfile_regression import keyfile_arguments, prepare_binary_keyfiles
 
 
@@ -22,8 +25,8 @@ PAYLOAD = b'Lurker R08 VeraCrypt keyfile proof.\n'
 
 def macos_keyfile_recipe(negative=False):
     if type(negative) is not bool:
-        raise ValueError('Mac VeraCrypt keyfile requires its exact shared-host policy')
-    variant = 'negative-policy-blocked' if negative else 'happy-only'
+        raise ValueError('Mac VeraCrypt keyfile requires a Boolean variant')
+    variant = 'changed-keyfile' if negative else 'happy-only'
     checks = [assertion(label) for label in ('installed-artifact-match', 'native-inventory-readable',
                                               'engine-baseline-readable', 'binary-keyfiles-private')]
     for label in ('create', 'open', 'reopen'):
@@ -34,14 +37,18 @@ def macos_keyfile_recipe(negative=False):
             checks += [assertion(label + '-native-exfat-identified'), assertion(label + '-payload-match'),
                        assertion(label + '-volume-before-close'), assertion(label + '-close-exit', 0),
                        assertion(label + '-detached')]
+            if label == 'open' and negative:
+                checks.extend(assertion(name) for name in ('changed-keyfile-terminal-protocol', 'changed-keyfile-refused',
+                                                           'changed-keyfile-no-mount', 'changed-keyfile-ciphertext-stable'))
     checks += [assertion('binary-keyfiles-unchanged'), assertion('ciphertext-identity-stable'), assertion('cleanup-complete')]
     return {'schema': 1, 'key': f'macos/R08/veracrypt/exfat/inner/file/login-user/cli/keyfile/aes/{variant}',
             'host': 'macos', 'id': 'R08', 'suite': 'regression', 'operation': OPERATION, 'artifact_kind': 'installed',
-            'timeout_seconds': 900, 'requires': [] if negative else [key_for('macos', 'B05')],
+            'timeout_seconds': 900, 'requires': [key_for('macos', 'B05')],
             'fixture': 'private-files', 'privilege': 'login-user', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'backend': 'veracrypt', 'filesystem': 'exfat', 'size_gb': '0.5', 'image_mib': 512,
-                           'volume_encrypted': False, 'negative': negative, 'happy_only': True},
-            'assertions': [assertion('changed-keyfile-no-mount')] if negative else checks}
+                           'volume_encrypted': False, 'negative': negative,
+                           'private_diagnostics': {'changed-keyfile': {'no-key': 'Incorrect keyfile(s).'}} if negative else {}},
+            'assertions': checks}
 
 
 def exfat_payload(mountpoint, device, *, write):
@@ -113,20 +120,40 @@ class MacVeraCryptKeyfile(MacImageLifecycle):
         argv = keyfile_arguments([self.binary, command, '--type', self.backend, *options], self.case, action, keyfile)
         result = self.case.private_operation(label, argv, self.case.work, self.environment, self.inputs, timeout_seconds=120)
         terminal_check(self.case, label + '-terminal-protocol', result)
-        self.case.check(label + '-exit', result['exit'])
+        if action == 'changed-keyfile':
+            self.case.check('changed-keyfile-refused', type(result['exit']) is int and result['exit'] > 0
+                            and result['diagnostics'].get('no-key') is True)
+        else:
+            self.case.check(label + '-exit', result['exit'])
+
+    def closed_ciphertext(self):
+        info = file_identity(self.source.lstat())
+        if not self.source_unchanged() or info['bytes'] != VERACRYPT_FILE_BYTES:
+            raise ValueError('The closed VeraCrypt image changed identity or size')
+        fd = os.open(self.source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        with os.fdopen(fd, 'rb') as image:
+            if file_identity(os.fstat(fd)) != info:
+                raise ValueError('The closed image changed before the digest check')
+            digest = hashlib.file_digest(image, 'sha256').hexdigest()
+            if file_identity(os.fstat(fd)) != info or file_identity(self.source.lstat()) != info:
+                raise ValueError('The closed image changed during the digest check')
+        return info | {'sha256': digest}
 
     def exercise(self, _passphrase):
         case = self.case
         self.baseline = self.listing('engine-before')
         case.check('engine-baseline-readable', not any(row['source'] == str(self.source)
                                                         or row.get('mount') == self.mountpoint for row in self.baseline))
-        paths, keys = prepare_binary_keyfiles(case, negative=False)
+        negative = case.recipe['parameters']['negative']
+        paths, keys = prepare_binary_keyfiles(case, negative=negative)
         self.keyfile_command('create', 'create', ['--filesystem', 'exfat', str(self.source), '0.5'],
                              (paths['original.bin'], keys['original.bin']))
         self.source_identity = image_identity(self.source, os.getuid())
-        case.check('private-vault-created', self.source.stat().st_size == 512 * 1024**2)
+        case.check('private-vault-created', self.source.stat().st_size == VERACRYPT_FILE_BYTES)
         case.check('create-left-no-attachment', self.detached('after-create'))
-        Path(self.mountpoint).mkdir(mode=0o700)
+        point = Path(self.mountpoint)
+        point.mkdir(mode=0o700)
+        underlay = mount_root_metadata(point.lstat())
         for label, action in (('open', 'open-write'), ('reopen', 'open-verify')):
             self.keyfile_command(label, action, [str(self.source), self.mountpoint], (paths['clone.bin'], keys['clone.bin']))
             self.volume = self.observe(label + '-mounted')
@@ -137,6 +164,17 @@ class MacVeraCryptKeyfile(MacImageLifecycle):
             self.close(label + '-close', label + '-volume-before-close')
             case.check(label + '-detached', self.detached(label + '-after-close'))
             self.volume = None
+            if label == 'open' and negative:
+                if mount_root_metadata(point.lstat()) != underlay or any(point.iterdir()):
+                    raise ValueError('The private mount directory changed after close')
+                before = self.closed_ciphertext()
+                self.keyfile_command('changed-keyfile', 'changed-keyfile', [str(self.source), self.mountpoint],
+                                     (paths['changed.bin'], keys['changed.bin']))
+                case.check('changed-keyfile-no-mount', self.detached('refusal-closed') and not os.path.ismount(point)
+                           and mount_root_metadata(point.lstat()) == underlay and not any(point.iterdir()))
+                after = self.closed_ciphertext()
+                case.add_evidence('changed-keyfile-ciphertext', {'before': before, 'after': after})
+                case.check('changed-keyfile-ciphertext-stable', before == after)
         case.check('binary-keyfiles-unchanged', {name: keyfile_snapshot(path) for name, path in paths.items()} == keys)
         case.check('ciphertext-identity-stable', self.source_unchanged())
 
@@ -144,6 +182,4 @@ class MacVeraCryptKeyfile(MacImageLifecycle):
 def macos_keyfile_case(case, inputs, identity, state):
     negative = case.recipe['parameters']['negative']
     admit_image_case(case, identity, macos_keyfile_recipe(negative))
-    if negative:
-        case.block('setup', {'capability': 'physical-mac-happy-only', 'operation': 'changed-binary-keyfile-refusal'})
     MacVeraCryptKeyfile(case, inputs, state).run()

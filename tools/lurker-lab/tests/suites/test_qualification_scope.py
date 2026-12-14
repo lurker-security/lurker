@@ -133,4 +133,4 @@ class QualificationStorageScopeTests(unittest.TestCase):
             for row in keys:
                 self.assertEqual((row[1], row[4], row[5], row[7], row[8]), ('R08', 'inner', 'file', 'cli', 'keyfile'))
             if host == 'macos':
-                self.assertEqual({row[-1] for row in keys}, {'happy-only', 'negative-policy-blocked'})
+                self.assertEqual({row[-1] for row in keys}, {'happy-only', 'changed-keyfile'})
