@@ -32,6 +32,14 @@ class NativeExecutionOrderTests(unittest.TestCase):
         self.assertEqual(execution_order([resolved, file], recipes), [file, resolved])
         self.assertEqual(device["requires"], [])
 
+    def test_mac_refusals_follow_positive_checks_even_if_their_keys_sort_first(self):
+        for name in ("M02", "M04"):
+            rows = [{"key": name + "/" + key, "id": name, "recipe_sha256": key, "requires": []}
+                    for key in ("apple-refusal", "default")]
+            recipes = {key: {"phase": "exercise", "parameters": {"negative": key == "apple-refusal"}}
+                       for key in ("default", "apple-refusal")}
+            self.assertEqual(execution_order(rows, recipes), rows[::-1])
+
     def test_phase_inversion_is_invalid(self):
         rows = [{"key": "build", "recipe_sha256": "build", "requires": ["cleanup"]},
                 {"key": "cleanup", "recipe_sha256": "cleanup", "requires": []}]

@@ -31,7 +31,8 @@ def _execution_phase(row, recipe):
         return PHASES["reboot"]
     if identifier in {"R03", "N01", "O02"} or (identifier == "Y06" and variant in {"worker-loss", "monitor-loss"}):
         return PHASES["recovery"]
-    if variant == "negative-policy-blocked" or (identifier in NEGATIVE_CASES and variant != "happy-only"):
+    if (variant == "negative-policy-blocked" or (identifier in NEGATIVE_CASES and variant != "happy-only")
+            or (identifier in {"M02", "M04"} and recipe["parameters"]["negative"])):
         return PHASES["negative"]
     return PHASES["exercise"]
 
