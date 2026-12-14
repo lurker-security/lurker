@@ -31,6 +31,7 @@ def runtime_inputs(host, preflight, assignment):
     platform["kernel"] = host["kernel"]
     tools = sorted((tool["name"], tool["version"], tool["sha256"]) for tool in host["tools"])
     settings = {"allow_disruptive_tests": assignment.get("allow_disruptive_tests", False),
+                "allow_physical_device_tests": assignment.get("allow_physical_device_tests", False),
                 "devices": assignment["devices"], "allow_reboot": assignment.get("allow_reboot", assignment.get("reboot_guest", False)),
                 "tool_ready": preflight["tool_ready"], "capabilities": {}}
     for record in preflight["capabilities"]:

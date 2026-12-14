@@ -250,6 +250,15 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.assertTrue(record["connected"])
         self.assertEqual(record["attempts"], 2)
 
+    def test_revoked_physical_permission_stops_a_pending_launch(self):
+        self.start()
+        host = replace(self.host, devices=({"kind": "physical-sample"},), allow_physical_device_tests=False)
+        frozen = self.frozen | {"plan": self.frozen["plan"] | {"schema": 3}}
+        with patch("lurker_lab.suites.coordinator.remote_job", return_value={"status": "absent"}) as job:
+            refused = observe_host(self.root, frozen, host, self.identity, wait=False)
+        self.assertIn("allow_physical_device_tests", refused["reason"])
+        self.assertEqual([call.args[4] for call in job.call_args_list], ["observe-claim"])
+
     def test_revoked_permission_prevents_a_pending_launch_but_allows_collection(self):
         self.start()
         row = {"host": "debian", "recipe_sha256": "fault"}

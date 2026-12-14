@@ -529,7 +529,7 @@ def execute(request, job, *, resume=None):
         selected_assets = MACOS_ASSETS if host.id == "macos" else LINUX_ASSETS
     context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
                "confirmed_boot_history": tuple(boot_ids),
-               "assigned_devices": host.devices, "allow_reboot": host.allow_reboot,
+               "assigned_devices": host.test_devices, "allow_reboot": host.allow_reboot,
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     if qa:

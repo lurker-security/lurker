@@ -16,7 +16,8 @@ ROOT_NAMES = ("source_root", "cache_root", "work_root", "result_root")
 TOOL_NAMES = {
     "git", "python", "uv", "rustup", "cargo", "rustc", "go", "java", "maven", "cmake", "gpg", "openssl",
 }
-HOST_FIELDS = {*ROOT_NAMES, "ssh", "build_jobs", "tools", "devices", "allow_reboot", "allow_disruptive_tests"}
+HOST_FIELDS = {*ROOT_NAMES, "ssh", "build_jobs", "tools", "devices", "allow_reboot", "allow_disruptive_tests",
+               "allow_physical_device_tests"}
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,13 @@ class Host:
     devices: tuple[dict, ...]
     allow_reboot: bool = False
     allow_disruptive_tests: bool = False
+    allow_physical_device_tests: bool = False
+
+    @property
+    def test_devices(self):
+        """Only pass explicitly permitted storage to native case adapters."""
+        return tuple(device for device in self.devices if device["kind"] == "guest-disk"
+                     or (device["kind"] == "physical-sample" and self.allow_physical_device_tests is True))
 
     def resolved_roots(self, home: str) -> dict[str, str]:
         resolved = {
@@ -182,8 +190,11 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         disruptive = raw.get("allow_disruptive_tests", False)
         if type(disruptive) is not bool:
             raise ValueError(f"invalid hosts.{host_id}.allow_disruptive_tests")
+        physical = raw.get("allow_physical_device_tests", False)
+        if type(physical) is not bool:
+            raise ValueError(f"invalid hosts.{host_id}.allow_physical_device_tests")
         devices = device_list(raw.get("devices", []), f"hosts.{host_id}.devices")
-        hosts[host_id] = Host(host_id, alias, roots, tools, jobs, devices, reboot, disruptive)
+        hosts[host_id] = Host(host_id, alias, roots, tools, jobs, devices, reboot, disruptive, physical)
     fixture = local_path(data.get("fixture_cache", str(output / "fixtures")), path.parent, "fixture_cache")
     baseline = None
     if "baseline_snapshot" in data:

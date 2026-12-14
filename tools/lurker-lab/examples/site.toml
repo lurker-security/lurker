@@ -14,6 +14,7 @@ build_jobs = 2
 [hosts.archlinux]
 ssh = "qa-arch"
 # allow_reboot = false
+# allow_physical_device_tests = false
 # allow_disruptive_tests = false
 [hosts.debian]
 ssh = "qa-debian"

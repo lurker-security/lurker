@@ -217,6 +217,8 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
     roots = host.resolved_roots(identity.home)
 
     def check_launch_permission():
+        if len(host.test_devices) != len(host.devices):
+            raise ValueError(f"hosts.{host.id}.allow_physical_device_tests does not permit this frozen assignment")
         if host.allow_disruptive_tests is True or plan["schema"] != 3:
             return
         for row in plan["plan"]:
@@ -334,6 +336,7 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
             if key in resumed:
                 raise ValueError("native reboot continuation returned to a completed phase")
             resumed.add(key)
+            check_launch_permission()
             next_phase = continue_reboot_case(root, transport, host, envelope, request, state, plan, wait=wait)
             if next_phase == state:
                 break
@@ -496,6 +499,7 @@ def _collect_round(root, site, *, wait, resume_only=False):
         original = round_host(frozen, host.id)
         # Use the current transport, but keep the original paths and worker inputs.
         target = replace(original, ssh=host.ssh, allow_reboot=original.allow_reboot and host.allow_reboot,
+                         allow_physical_device_tests=original.allow_physical_device_tests and host.allow_physical_device_tests,
                          allow_disruptive_tests=original.allow_disruptive_tests and host.allow_disruptive_tests)
         mode = {"observe_only": True} if resume_only and not package_round else {}
         state = observe_host(root, frozen, target, identity, wait=wait, **mode)

@@ -41,6 +41,7 @@ def validate(request, job, local):
     roots = host.resolved_roots(identity.home)
     work = Path(roots["work_root"])
     if (job != work / "builds" / request["operation"] or host.devices or host.allow_reboot
+            or host.allow_physical_device_tests or host.allow_disruptive_tests
             or integer(host.build_jobs, 1) > 256):
         raise ValueError("unexpected native Build assignment")
     product = request["product"]
