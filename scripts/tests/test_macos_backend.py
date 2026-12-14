@@ -2,6 +2,7 @@
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import tarfile
 import tempfile
@@ -140,6 +141,43 @@ class MacBackendTests(unittest.TestCase):
             self.assertEqual(staged.stat().st_mode & 0o777, 0o755)
             self.assertEqual(staged.read_bytes(), source.read_bytes())
             self.assertEqual(source.stat().st_mode & 0o777, 0o700)
+
+    def test_app_modes_under_private_umask_preserve_code_and_skip_links(self):
+        dmg = self.dmg_builder()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            app = root / "Lurker.app"
+            resources = app / "Contents/Resources"
+            old = os.umask(0o077)
+            try:
+                resources.mkdir(parents=True)
+                notice = resources / "backend-licenses/cryfs/conan.lock"
+                notice.parent.mkdir(parents=True)
+                notice.write_bytes(b"notice")
+                self.assertEqual(notice.stat().st_mode & 0o777, 0o600)
+                source = resources / "source.java"
+                source.write_bytes(b"source")
+                source.chmod(0o444)
+                launcher = resources / "lurker-cryptomator"
+                launcher.write_bytes(b"launcher")
+                launcher.chmod(0o755)
+                external = root / "private"
+                external.write_bytes(b"outside")
+                (resources / "link").symlink_to(external)
+                dmg.prepare_app_modes(app)
+            finally:
+                os.umask(old)
+            for path in (app, resources, notice.parent, launcher):
+                self.assertEqual(path.stat().st_mode & 0o777, 0o755)
+            for path in (source, notice):
+                self.assertEqual(path.stat().st_mode & 0o777, 0o644)
+            self.assertEqual(notice.read_bytes(), b"notice")
+            self.assertEqual(external.stat().st_mode & 0o777, 0o600)
+            self.assertTrue((resources / "link").is_symlink())
+            os.link(external, resources / "alias")
+            with self.assertRaisesRegex(ValueError, "hard link"):
+                dmg.prepare_app_modes(app)
+            self.assertEqual(external.stat().st_mode & 0o777, 0o600)
 
     def test_hardened_runtime_exceptions_are_limited_to_external_fuse_consumers(self):
         dmg = self.dmg_builder()

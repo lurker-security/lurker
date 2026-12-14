@@ -116,8 +116,10 @@ class MacBuildInputTests(unittest.TestCase):
             self.put(folder, 'licenses/' + backend + '/NOTICE', b'notice')
         java = folder / 'cryptomator'
         self.put(java, 'runtime/bin/java', image()).chmod(0o755)
+        self.put(java, 'runtime/lib/libjava.dylib', image(filetype=6)).chmod(0o444)
+        self.put(java, 'lurker-cryptomator', b'launcher').chmod(0o755)
         for name in ('manifest.json', 'source/pom.xml', 'licenses/NOTICE', 'build-evidence/inputs.json'):
-            self.put(java, name, b'bound resource')
+            self.put(java, name, b'bound resource').chmod(0o600)
         (java / 'build-evidence/empty-directory').mkdir(mode=0o755)
         # Provenance checks have separate byte/source controls above. This control
         # checks the app destination map with real tree and Mach-O observations.
@@ -127,9 +129,13 @@ class MacBuildInputTests(unittest.TestCase):
             result = snapshot_inputs(self.source, self.output, references, 'arm64', 'c' * 40, assets)
         self.assertIn('native', result['files']['Contents/MacOS/lurker'])
         self.assertIn('native', result['files']['Contents/Resources/backends/cryptomator/runtime/bin/java'])
-        self.assertIn('Contents/Resources/backend-sources/cryptomator/pom.xml', result['files'])
-        self.assertIn('Contents/Resources/backend-licenses/cryptomator/NOTICE', result['files'])
-        self.assertIn('Contents/Resources/backend-build-evidence/cryptomator/inputs.json', result['files'])
+        for name in ('runtime/bin/java', 'lurker-cryptomator'):
+            self.assertEqual(result['files']['Contents/Resources/backends/cryptomator/' + name]['mode'], 0o755)
+        for name in ('backend-sources/cryptomator/pom.xml', 'backend-licenses/cryptomator/NOTICE',
+                     'backend-build-evidence/cryptomator/inputs.json', 'backends/cryptomator/manifest.json',
+                     'backends/cryptomator/runtime/lib/libjava.dylib'):
+            self.assertEqual(result['files']['Contents/Resources/' + name]['mode'], 0o644)
+        self.assertEqual((java / 'source/pom.xml').stat().st_mode & 0o777, 0o600)
         self.assertEqual(result['files']['Contents/Resources/backend-build-evidence/cryptomator/empty-directory'], {'directory': True})
         self.assertNotIn('Contents/Resources/backends/cryptomator/source/pom.xml', result['files'])
         self.put(self.source, 'LICENSE', b'changed source license')
