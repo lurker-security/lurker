@@ -14,7 +14,7 @@ OWNER = "go1.27\t1.27.4\t160100.1.1\tx86_64"
 
 class OpenSuseGoNoticesTests(unittest.TestCase):
     def observe(self, *, goroot=GOROOT, alternative=COMPILER, notice_owner=OWNER,
-                sdk_license=False, notice_symlink=False):
+                sdk_license=False, notice_symlink=False, notices=NOTICES):
         inputs = SimpleNamespace(tools={"go": "/usr/bin/go"}, environment={"PATH": "/usr/bin"}, source="/source")
 
         def query(argv, environment, source):
@@ -26,18 +26,19 @@ class OpenSuseGoNoticesTests(unittest.TestCase):
             self.assertIn("-qf", argv)
             if argv[-1] == str(COMPILER):
                 return OWNER
-            self.assertEqual(argv[-1], str(NOTICES / "LICENSE"))
+            self.assertEqual(argv[-1], str(notices / "LICENSE"))
             return notice_owner
 
         def samefile(left, right):
             return Path(right) in {left, Path("/usr/bin/alts")}
 
-        with patch("lurker_lab.build.opensuse_go.query", side_effect=query), patch(
+        listing = SimpleNamespace(stdout=f"{COMPILER}\n{notices}/LICENSE\n/usr/lib64/go/src/LICENSE\n")
+        with patch("lurker_lab.build.opensuse_go.subprocess.run", return_value=listing), patch("lurker_lab.build.opensuse_go.query", side_effect=query), patch(
             "lurker_lab.build.opensuse_go.shutil.which", return_value="/usr/bin/go",
         ), patch("lurker_lab.build.opensuse_go.trusted_path"), patch(
             "lurker_lab.build.opensuse_go.sha256_file", return_value="a" * 64,
         ), patch.object(Path, "samefile", samefile), patch.object(
-            Path, "is_file", lambda path: path == NOTICES / "LICENSE" or sdk_license and path == goroot / "LICENSE",
+            Path, "is_file", lambda path: path == notices / "LICENSE" or sdk_license and path == goroot / "LICENSE",
         ), patch.object(Path, "exists", return_value=False), patch.object(Path, "is_symlink", return_value=notice_symlink):
             return opensuse_go_notices(inputs)
 
@@ -46,6 +47,10 @@ class OpenSuseGoNoticesTests(unittest.TestCase):
             "directory": str(NOTICES), "goroot": str(GOROOT),
             "package": OWNER.split("\t"), "files": {"LICENSE": "a" * 64},
         })
+
+    def test_package_file_list_can_relocate_the_license(self):
+        path = Path("/usr/share/licenses/go1.27")
+        self.assertEqual(self.observe(notices=path)["directory"], str(path))
 
     def test_self_contained_sdk_uses_its_ordinary_license_location(self):
         self.assertIsNone(self.observe(goroot=Path("/home/lab/go1.27"), sdk_license=True))

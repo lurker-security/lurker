@@ -45,16 +45,11 @@ def opensuse_go_notices(inputs):
         # The release builder already uses the notices in a complete Go distribution.
         return None
 
-    if goroot.parent != Path("/usr/lib64/go") or re.fullmatch(r"[0-9]+\.[0-9]+", goroot.name) is None:
-        raise ValueError("Selected Go has no runtime license in its SDK or expected Leap RPM layout")
-
     compiler = goroot / "bin/go"
-    directory = Path("/usr/share/doc/packages/go") / goroot.name
-    package_command = [
-        RPM, "--rcfile", RPM_RC, "--macros", RPM_MACROS, "--dbpath", RPM_DB,
-        "-qf", "--qf", "%{NAME}\\t%{VERSION}\\t%{RELEASE}\\t%{ARCH}\\n",
+    rpm = [RPM, "--rcfile", RPM_RC, "--macros", RPM_MACROS, "--dbpath", RPM_DB]
+    package_command = [*rpm, "-qf", "--qf", "%{NAME}\\t%{VERSION}\\t%{RELEASE}\\t%{ARCH}\\n",
     ]
-    for path in (RPM, RPM_RC, RPM_MACROS, RPM_DB, compiler, directory):
+    for path in (RPM, RPM_RC, RPM_MACROS, RPM_DB, compiler):
         trusted_path(path)
     if not selected.samefile(compiler):
         launcher, alternatives = Path("/usr/bin/go"), Path("/usr/bin/alts")
@@ -69,9 +64,19 @@ def opensuse_go_notices(inputs):
 
     package = owner(compiler)
     fields = package.split("\t")
-    if len(fields) != 4 or fields[0] != "go" + goroot.name or fields[3] != "x86_64":
+    if len(fields) != 4 or not re.fullmatch(r"go(?:[0-9]+\.[0-9]+)?", fields[0]) or fields[3] != "x86_64":
         raise ValueError("Selected GOROOT does not belong to its native Go RPM")
 
+    listing = subprocess.run([*rpm, "-qlf", str(compiler)],
+                             cwd=inputs.source, env=inputs.environment | {"LC_ALL": "C"},
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30, check=True)
+    candidates = {path.parent for path in map(Path, listing.stdout.splitlines())
+                  if path.name == "LICENSE" and ".." not in path.parts and
+                  (path.is_relative_to("/usr/share/doc/packages") or path.is_relative_to("/usr/share/licenses"))}
+    if len(candidates) != 1:
+        raise ValueError("Cannot identify a unique Go license from the compiler RPM")
+    directory, = candidates
+    trusted_path(directory)
     files = {}
     for name in ("LICENSE", "PATENTS", "NOTICE", "COPYRIGHT"):
         path = directory / name
