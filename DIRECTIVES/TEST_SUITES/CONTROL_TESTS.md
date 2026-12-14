@@ -84,28 +84,10 @@ is a historical observation. The command writes `full-report/index.html`,
 renders it a second time and compares the bytes.
 
 A PASS applies to the listed fixtures. These are local automation results.
-They cannot establish native package or product acceptance. The historical
-fixtures in the table still need the indicated package-round checks.
+They cannot establish native package or product acceptance.
 
-## Existing automated checks
-
-Find the modules in [suite tests](../../tools/lurker-lab/tests/suites/). Use the full observations above for acceptance. Only `T04-preflight` and `prepared-host` apply to the new readiness checks. The historical controls `T04` and `stale-setup` cannot supply their results.
-
-| IDs | Existing checks | Acceptance work open |
-| --- | --- | --- |
-| T01 | `test_console_collection.py` compares case keys from the default and alternate site files. The console collects through all eleven changed aliases. The tool probe invokes four local fixtures at the configured Mac paths. | — |
-| T02 | `test_coordinator.py` checks the four invalid inputs through the console. Each exits 64 with the invalid field and leaves no output directory. | — |
-| T03 | `test_console_collection.py` probes a duplicate native identity on two aliases and the wrong distribution on a third. These hosts get no launch. The console collects eight passing receipts from the other hosts. | — |
-| T04-preflight | The package simulation checks the supplied package without a product checkout operation, build or prerequisite installation. One host lacks Python. Another lacks a case tool. Independent fixtures finish. | Verify the package digest and command trace during native package acceptance. |
-| T05 | The package command loses an accepted launch reply. It recovers the original job with one launch and one command per host. The first evidence download stops after 32 bytes. The same command verifies the next transfer and keeps the partial file. Separate controls test backoff and independent progress. | — |
-| T06–T07 | The package command records ten PASS and one collection timeout ERROR. Late and duplicate deliveries yield eleven PASS. The original snapshot stays unchanged. | — |
-| T08–T10 | `test_console_collection.py` sends each damaged input through collection. Separate rounds distinguish a partial pass claim from a valid first failure. In the failure round, one host reports a missing driver and nine pass. The package simulation checks eight ERROR results for damaged input, a partial PASS, a stopped worker, a script exception and an absent receipt. Three independent hosts pass. | Preserve a verified FAIL if later cleanup also fails. |
-| T11 | `test_storage_smoke.py` checks the storage timeout path. `test_coordinator.py` runs a live fixture command past its deadline. The worker reports FAIL with reason timeout, keeps the lock, and provides the same receipt on recollection with one launch. | Distinguish a verified action timeout from an observation timeout. |
-| T12 | `test_publication.py` collects a changed terminal receipt and verifies quarantine. The original accepted pointer, receipt bytes, and replayed snapshot stay intact. | — |
-| T13 | `test_report_data.py` checks the long key, escaped markup, Unicode, log excerpt boundary, byte count and full log link. The host and round views passed offline Chromium checks at 375 and 1,440 pixels. | — |
-| T14 | `test_bundles.py` rejects traversal, absolute paths, symbolic links and external URLs. `test_report_data.py` requires evidence links to stay inside the archive. | — |
-| T15 | Both report formats retain 1,111 detail rows and show 20 exceptions with 788 omitted. The package view maps the legacy inputs to 404 ERROR and verifies all six counts and both rendered views. | — |
-| T16 | `test_publication.py` verifies that a changed recipe is incomparable and offline replay uses the frozen baseline. It also verifies one compatible regression and one recovery, with each change visible in the applicable host report. | — |
-| T17 | The package fixture allocates one byte more than available after the reserve. It verifies the recorded free and required bytes. Independent hosts continue. | — |
-| T18 | `test_report_data.py` checks the empty scope, missing log, and blocked result link. The empty and blocked host and round views passed offline Chromium checks at 375 and 1,440 pixels. | — |
-| T19 | The package fixture invokes `lurker-test all` with a local SSH substitute. It restricts child commands and environment variables, rejects network calls and checks one fixture command per host. All eleven receipts replay offline. The control trace includes the input digest, launch counts, commands, results, exit and report file digests. | — |
+Use the [control map](../../tools/lurker-lab/src/lurker_lab/suites/control_evidence.py)
+for the exact automated checks. Focused tests outside that mapping supply
+no direct control result. Verify failure precedence during cleanup and
+distinguish a product deadline from a monitor timeout. Use `T04-preflight`
+and `prepared-host` for current readiness checks.
