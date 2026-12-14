@@ -23,13 +23,20 @@ class PermissionSelection(unittest.TestCase):
         hosts = {name: dict(allow_reboot=name != "macos", allow_hardware_stress_tests=name != "macos",
                             allow_physical_device_tests=False, devices=[]) for name in HOST_IDS}
         catalog, rows = assigned_catalog(hosts, {})
-        self.assertEqual(len(rows), 1886 - 58)
-        self.assertEqual(sum("allow_reboot" in required_permissions(r) for r in catalog["recipes"].values()), 55)
+        self.assertEqual(len(rows), 1886 - 54)
+        self.assertEqual(sum("allow_reboot" in required_permissions(r) for r in catalog["recipes"].values()), 56)
         self.assertEqual({row["host"] for row in rows if row["id"] == "V01"}, set(HOST_IDS))
-        self.assertFalse(any(r["host"].endswith("bsd") and r["fixture"].startswith("assigned-")
-                             for r in catalog["recipes"].values()))
+        partitions = [r for r in catalog["recipes"].values()
+                      if r["host"].endswith("bsd") and r["fixture"].startswith("assigned-")]
+        self.assertEqual(sorted(r["id"] for r in partitions), ["V02", "V02", "V02", "Y07"])
+        for recipe in partitions:
+            self.assertEqual(recipe["host"], "dragonflybsd")
+            self.assertIs(recipe["parameters"]["native_virtual_disk"], True)
+        dragonfly = hosts["dragonflybsd"]
+        with self.assertRaisesRegex(ValueError, "allow_reboot"):
+            assigned_catalog({"dragonflybsd": dragonfly | {"allow_reboot": False}}, {"cases": ["Y07"]})
         with self.assertRaisesRegex(ValueError, "assigned disposable disk"):
-            assigned_catalog({"dragonflybsd": hosts["dragonflybsd"]}, {"cases": ["Y07"]})
+            assigned_catalog({"dragonflybsd": dragonfly}, {"cases": ["dragonflybsd/Y02/veracrypt/hammer2/inner/device/mixed/cli/passphrase/aes/default"]})
         for name in hosts:
             if name.endswith("bsd"):
                 hosts[name]["devices"] = [{"kind": "guest-disk"}]
