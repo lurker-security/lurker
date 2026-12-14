@@ -155,16 +155,23 @@ class NetBsdPartitionControls(unittest.TestCase):
 
     def test_wrong_gpt_extent_and_bad_secondary_header_refuse_before_use(self):
         key = ('/sbin/gpt', 'show', '-g', '/dev/rwd0d')
-        for text in (GPT.replace('4096 ', '4097 '), GPT.replace('Sec', 'Bad'), GPT + f'4096 1048576 2 GPT part - {PARTITION}\n'):
+        sibling = '480a1c03-d6db-11f1-8000-000000000000'
+        for text in (GPT.replace('4096 ', '4097 '), GPT.replace('Sec', 'Bad'), GPT + f'4096 1048576 2 GPT part - {PARTITION}\n',
+                     GPT + f'2048 2049 2 GPT part - {sibling}\n', GPT + f'1536000 4096 1 GPT part - {sibling}\n',
+                     GPT + '1536000 4096 2 GPT part - unknown\n'):
             with self.subTest(text=text), self.assertRaisesRegex(ValueError, 'one native FFS data wedge'):
                 self.native[key] = text
                 assigned_partition(ASSIGNMENT)
 
     def test_a_mounted_sibling_or_cgd_mapping_excludes_the_disk(self):
-        self.native['/sbin/mount',] += '/dev/dk3 on /scratch type ffs (local)\n'
-        with self.assertRaisesRegex(ValueError, 'active'):
-            assigned_partition(ASSIGNMENT)
-        self.native['/sbin/mount',] = '/dev/dk1 on / type ffs (local)\n'
+        root = self.native['/sbin/mount',]
+        for row in ('/dev/dk3 on /scratch type ffs (local)\n',
+                    '/dev/dk3@DATA on /scratch type hammer2 (local)\n',
+                    '/dev/puffs on /scratch type puffs|/dev/dk3 (local)\n'):
+            self.native['/sbin/mount',] = root + row
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, 'active'):
+                assigned_partition(ASSIGNMENT)
+        self.native['/sbin/mount',] = root
         self.native['/sbin/cgdconfig', '-lv'] = 'cgd0: aes-xts, 512 bits, backing disk: dk2\n'
         with self.assertRaisesRegex(ValueError, 'active'):
             assigned_partition(ASSIGNMENT)
@@ -175,6 +182,11 @@ class NetBsdPartitionControls(unittest.TestCase):
         self.assertEqual(assigned_partition(ASSIGNMENT, mounted_on='/fixture')['mapping']['path'], '/dev/cgd0d')
         with self.assertRaisesRegex(ValueError, 'no writable WAPBL mount'):
             assigned_partition(ASSIGNMENT, mounted_on='/different')
+        original = self.native['/sbin/mount',]
+        self.native['/sbin/mount',] += 'tmpfs on /fixture/data type tmpfs (local)\n'
+        with self.assertRaisesRegex(ValueError, 'no writable WAPBL mount'):
+            assigned_partition(ASSIGNMENT, mounted_on='/fixture')
+        self.native['/sbin/mount',] = original
         self.native['/sbin/cgdconfig', '-lv'] += 'cgd1: dk3 aes-xts\n'
         with self.assertRaisesRegex(ValueError, 'active'):
             assigned_partition(ASSIGNMENT, mounted_on='/fixture')
