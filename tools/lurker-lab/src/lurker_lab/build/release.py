@@ -13,6 +13,7 @@ from lurker_lab.build.opensuse_go import opensuse_go_notices
 from lurker_lab.common.validation import digest
 from lurker_lab.build.staging_cleanup import retire_unix_staging
 from lurker_lab.build.source_check import source_clean
+from lurker_lab.build.stage import RELEASE_SECONDS, Stage
 
 
 UNIX_SYSTEMS = {"Linux", "FreeBSD", "NetBSD", "OpenBSD", "DragonFly"}
@@ -67,7 +68,7 @@ def build_unix(case, inputs, identity, cache_root, state):
     output = case.work / "staged"
     argv = [inputs.tools["python"], str(inputs.source / "scripts/build-unix.py"),
             "--source-commit", inputs.product["commit"], "--output", str(output), "--cache-root", str(cache),
-            "--jobs", str(inputs.jobs), "--stage-timeout", str(case.seconds_left()), "--minimum-free-mib", "2048"]
+            "--jobs", str(inputs.jobs), "--stage-timeout", str(case.seconds_left() if isinstance(case, Stage) else RELEASE_SECONDS), "--minimum-free-mib", "2048"]
     for backend in case.recipe["parameters"]["backends"]:
         argv.extend(["--select", backend])
     environment = inputs.environment | {"PYTHONDONTWRITEBYTECODE": "1"}
