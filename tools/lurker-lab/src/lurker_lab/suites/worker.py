@@ -274,7 +274,7 @@ def required_tools(recipe):
         return {'python'}
     if operation == 'storage-option-refusal' and recipe['host'] in {'openbsd', 'dragonflybsd'}:
         return {'python', 'cc'}
-    if operation in {'cli-storage', 'helper-storage', 'desktop-storage', 'sqlite-profile'} and recipe['host'] == 'macos':
+    if operation in {'cli-storage', 'helper-storage', 'desktop-storage', 'sqlite-profile', 'macos-desktop-mismatch'} and recipe['host'] == 'macos':
         return {'python'}
     if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing",
                      "macos-directory-storage", "macos-veracrypt-storage", "macos-ext4-storage", "macos-partition-storage",

@@ -188,7 +188,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
         presentation = {"schema": 1, "kind": "qualification" if qualification else "pilot",
                         "platforms": {host: PLATFORMS[host] for host in hosts}, "matrix": matrix, "limits": limits}
         if suite in {"frontend", "implemented"}:
-            presentation["limits"].append("The Mac S05 window check requires its login session and Accessibility approval. The shared Mac policy blocks S07.")
+            presentation["limits"].append("The Mac S05 window check requires its login session and Accessibility approval. Mac S07 also requires posted input, Input Monitoring and the two helper controls.")
             presentation["limits"].append("S06 uses the installed desktop for create, three unlock/use/lock cycles, mounted payloads, helper execution checks, and native release. Mac S06 requires Accessibility, posted input, Input Monitoring and native helper observation.")
             presentation["limits"].append("Linux and BSD S07 use the installed create form, normal cancellation, and native helper execution observation with two controls.")
             presentation["limits"].append("X11 S05 verifies two readable startup lines. Mac S05 covers window lifecycle and leaves font readability unverified.")
