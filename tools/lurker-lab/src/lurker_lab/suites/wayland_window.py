@@ -36,34 +36,53 @@ def owned_wayland_window(tree, pid):
 TRACE_PREFIX = rb'^\[(?:[\d .]+|\d{2}:\d{2}:\d{2}\.\d{6})\]\s+(?:\{[^{}\r\n]+\}\s+)?'
 KEY_EVENT = re.compile(TRACE_PREFIX + rb'wl_keyboard[@#](\d+)\.key\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([01])\s*\)$')
 SENT_KEY_EVENT = re.compile(TRACE_PREFIX + rb'->\s+zwp_virtual_keyboard_v1[@#]\d+\.key\(\s*\d+,\s*(\d+),\s*([01])\s*\)$')
-CLOSE_EVENT = re.compile(TRACE_PREFIX + rb'xdg_toplevel[@#]\d+\.close\(\s*\)$')
-TOPLEVEL_SURFACE = re.compile(rb'->\s+xdg_wm_base[@#]\d+\.get_xdg_surface\(new id xdg_surface[@#](\d+),\s*wl_surface[@#](\d+)\)')
-TOPLEVEL = re.compile(rb'->\s+xdg_surface[@#](\d+)\.get_toplevel\(')
-SHM_BUFFER = re.compile(rb'->\s+wl_shm_pool[@#]\d+\.create_buffer\(new id wl_buffer[@#](\d+),')
-ATTACH_BUFFER = re.compile(rb'->\s+wl_surface[@#](\d+)\.attach\(wl_buffer[@#](\d+),')
-DESTROY_BUFFER = re.compile(rb'->\s+wl_buffer[@#](\d+)\.destroy\(')
+CLOSE_EVENT = re.compile(TRACE_PREFIX + rb'xdg_toplevel[@#](\d+)\.close\(\s*\)$')
+REQUEST = TRACE_PREFIX + rb'->\s+'
+TOPLEVEL_SURFACE = re.compile(REQUEST + rb'xdg_wm_base[@#]\d+\.get_xdg_surface\(new id xdg_surface[@#](\d+),\s*wl_surface[@#](\d+)\)')
+TOPLEVEL = re.compile(REQUEST + rb'xdg_surface[@#](\d+)\.get_toplevel\(new id xdg_toplevel[@#](\d+)\)')
+SHM_BUFFER = re.compile(REQUEST + rb'wl_shm_pool[@#]\d+\.create_buffer\(new id wl_buffer[@#](\d+),')
+ATTACH_BUFFER = re.compile(REQUEST + rb'wl_surface[@#](\d+)\.attach\((?:wl_buffer[@#](\d+)|[^,]*),')
+COMMIT = re.compile(REQUEST + rb'wl_surface[@#](\d+)\.commit\(\)')
+DESTROY = re.compile(REQUEST + rb'(wl_buffer|wl_surface|xdg_surface|xdg_toplevel)[@#](\d+)\.destroy\(')
 
 
-def software_toplevel_presented(trace):
+def software_toplevel_presented(trace, *, closed=False):
     if not isinstance(trace, bytes) or len(trace) > 1024**2:
         raise ValueError('Wayland render observation exceeds its log bound')
-    xdg, toplevels, buffers = {}, set(), set()
+    xdg, toplevels, buffers, pending, presented = {}, {}, set(), {}, set()
     for line in trace.splitlines():
-        surface = TOPLEVEL_SURFACE.search(line)
-        toplevel = TOPLEVEL.search(line)
-        buffer = SHM_BUFFER.search(line)
-        attach = ATTACH_BUFFER.search(line)
-        destroyed = DESTROY_BUFFER.search(line)
-        if surface:
+        if surface := TOPLEVEL_SURFACE.match(line):
             xdg[surface[1]] = surface[2]
-        elif toplevel and toplevel[1] in xdg:
-            toplevels.add(xdg[toplevel[1]])
-        elif buffer:
+        elif top := TOPLEVEL.match(line):
+            if top[1] in xdg:
+                toplevels[xdg[top[1]]] = top[2]
+        elif buffer := SHM_BUFFER.match(line):
             buffers.add(buffer[1])
-        elif destroyed:
-            buffers.discard(destroyed[1])
-        elif attach and attach[1] in toplevels and attach[2] in buffers:
-            return True
+        elif attach := ATTACH_BUFFER.match(line):
+            # A later attach, including a null buffer, replaces the pending one.
+            pending[attach[1]] = attach[2] if attach[2] in buffers else None
+        elif commit := COMMIT.match(line):
+            surface = commit[1]
+            if pending.pop(surface, None) in buffers and surface in toplevels:
+                if not closed:
+                    return True
+                presented.add(toplevels[surface])
+        elif destroyed := DESTROY.match(line):
+            kind, identifier = destroyed.groups()
+            if kind == b'wl_buffer':
+                buffers.discard(identifier)
+                pending = {surface: value for surface, value in pending.items() if value != identifier}
+            elif kind == b'wl_surface':
+                pending.pop(identifier, None)
+                presented.discard(toplevels.pop(identifier, None))
+                xdg = {key: value for key, value in xdg.items() if value != identifier}
+            elif kind == b'xdg_surface':
+                xdg.pop(identifier, None)
+            else:
+                presented.discard(identifier)
+                toplevels = {surface: top for surface, top in toplevels.items() if top != identifier}
+        elif closed and (event := CLOSE_EVENT.fullmatch(line)):
+            return event[1] in presented
     return False
 
 

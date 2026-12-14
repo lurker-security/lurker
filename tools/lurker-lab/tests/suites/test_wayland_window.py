@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.wayland_desktop import run_wayland_desktop
+from lurker_lab.suites.wayland_desktop import DisplayUnavailable, run_wayland_desktop
 from lurker_lab.suites.wayland_recipe import wayland_recipe
 from lurker_lab.suites.wayland_window import owned_wayland_window, software_toplevel_presented, wayland_input_events
 
@@ -66,8 +66,16 @@ class WaylandWindowTests(unittest.TestCase):
                  b'[ 100.2] -> wl_shm_pool#13.create_buffer(new id wl_buffer#14, 0, 800, 600, 3200, 0)\n'
                  b'[ 100.3] -> wl_surface#15.attach(wl_buffer#14, 0, 0)\n')
         self.assertFalse(software_toplevel_presented(trace))
-        self.assertTrue(software_toplevel_presented(trace + b'[ 100.4] -> wl_surface#10.attach(wl_buffer#14, 0, 0)\n'))
-        self.assertFalse(software_toplevel_presented(trace + b'[ 100.4] -> wl_surface#10.attach(wl_buffer#19, 0, 0)\n'))
+        attached = trace + b'[ 100.4] -> wl_surface#10.attach(wl_buffer#14, 0, 0)\n'
+        commit = b'[ 100.5] -> wl_surface#10.commit()\n'
+        self.assertFalse(software_toplevel_presented(attached))
+        self.assertTrue(software_toplevel_presented(attached + commit))
+        self.assertFalse(software_toplevel_presented(attached + commit.replace(b'#10', b'#15')))
+        for replacement in (b'wl_surface#10.attach(wl_buffer#19, 0, 0)', b'wl_surface#10.attach(nil, 0, 0)',
+                            b'wl_surface#10.destroy()', b'wl_buffer#14.destroy()', b'xdg_toplevel#12.destroy()'):
+            self.assertFalse(software_toplevel_presented(attached + b'[ 100.4] -> ' + replacement + b'\n' + commit))
+        self.assertTrue(software_toplevel_presented(attached + commit + b'[ 100.6] xdg_toplevel#12.close()', closed=True))
+        self.assertFalse(software_toplevel_presented(attached + commit + b'[ 100.6] xdg_toplevel#22.close()', closed=True))
 
     def test_l07_requires_its_native_window_input_normal_close_and_clean_session(self):
         recipe = wayland_recipe('archlinux')
@@ -80,7 +88,7 @@ class WaylandWindowTests(unittest.TestCase):
         session.wait_for.return_value = True
         session.input.return_value = {'sent': [[1, 1], [1, 0]], 'received': [[1, 1], [1, 0]]}
         session.close_app.return_value = 0
-        session.events.return_value = {'closes': 1}
+        session.events.return_value = {'keys': [[1, 1], [1, 0]], 'sent': [], 'closes': 1}
         session.cleanup.return_value = True
         with (patch('lurker_lab.suites.wayland_desktop.platform.system', return_value='Linux'),
               patch('lurker_lab.suites.wayland_desktop.installed_desktop') as admitted,
@@ -88,6 +96,7 @@ class WaylandWindowTests(unittest.TestCase):
               patch('lurker_lab.suites.wayland_desktop.root_path', return_value=Path('/usr/bin/sway')),
               patch('lurker_lab.suites.wayland_desktop.sha256_file', return_value='a' * 64),
               patch('lurker_lab.suites.wayland_desktop.private_environment', return_value={}),
+              patch('lurker_lab.suites.wayland_desktop.software_toplevel_presented', return_value=True),
               patch('lurker_lab.suites.wayland_desktop.owned_wayland_window', return_value=None),
               patch('lurker_lab.suites.wayland_desktop.installed_package_unchanged',
                     return_value={'bytes_match': True, 'admin_owned': True}),
@@ -97,6 +106,16 @@ class WaylandWindowTests(unittest.TestCase):
                 current.check('installed-desktop-admitted', True)
                 return {'path': '/usr/lib/lurker/bin/lurker-desktop'}
             admitted.side_effect = admit
+            session.start_server.side_effect = DisplayUnavailable()
+            case.block.side_effect = DisplayUnavailable()
+            with self.assertRaises(DisplayUnavailable):
+                run_wayland_desktop(case, inputs, identity, state, owner)
+            case.block.assert_called_once_with('display', {'capability': 'private-wayland-compositor'})
+            session.start_app.assert_not_called()
+            session.cleanup.assert_called_once()
+            case.reset_mock()
+            session.reset_mock()
+            session.start_server.side_effect = None
             run_wayland_desktop(case, inputs, identity, state, owner)
         self.assertEqual([call.args for call in case.check.call_args_list],
                          [(row['id'], True) for row in recipe['assertions']])

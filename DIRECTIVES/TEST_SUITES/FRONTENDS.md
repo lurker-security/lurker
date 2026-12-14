@@ -36,6 +36,9 @@ If the display or its automation permission is absent, mark the affected case bl
 Use `crates/lurker-cli/src/main.rs`, `crates/lurker-helper/src/main.rs` and `apps/lurker-desktop/src/` for the entry points.
 Use `scripts/test-desktop-window.py` for the X11 window observation.
 Use `scripts/test-desktop-wayland.py` for an additional Linux Wayland window check on each distribution.
+For L07, verify a shared-memory buffer attachment and commit on the same application surface.
+Check the complete Tab press and release against the virtual keyboard trace.
+Require one normal close on that toplevel, exit zero, and release of the private compositor.
 Record the display protocol, input sequence, binary hashes, helper response and storage observations. Omit credentials from evidence.
 
 ## DragonFly CLI inventory
