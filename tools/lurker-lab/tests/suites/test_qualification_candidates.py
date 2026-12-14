@@ -138,7 +138,9 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertEqual(recipe['fixture'], 'private-virtual-gpt-partition')
             self.assertEqual(required_capabilities(recipe), {'macos.macfuse-installation'} if veracrypt else set())
             self.assertEqual(required_tools(recipe), {'python', 'cc'})
-            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            paired = row['key'].replace('/device/mixed/', '/file/login-user/')
+            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05', 'V01'])
+            self.assertEqual(row['requires'][1], paired)
             checks = row['assertions']
             self.assertLess(checks.index('virtual-data-partition-admitted'), checks.index('create-exit'))
             self.assertLess(checks.index('write-partition-closed'), checks.index('append-original-native-mount'))
