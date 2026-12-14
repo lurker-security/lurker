@@ -49,6 +49,31 @@ class MacPartitionEvidenceTests(unittest.TestCase):
         self.current['disks']['all'].append('disk3')
         self.assertFalse(macos_partition_only(self.current, self.before, partition))
 
+    def test_m06_requires_matching_readonly_hfs_mount_and_protects_unmounted_v01(self):
+        mount = '/private/tmp/test-payload/mount'
+        self.current['disks']['disks'][1]['Partitions'][1]['MountPoint'] = mount
+        with self.assertRaises(ValueError):
+            macos_partition_image(self.current, self.before, IMAGE, mounted_at=mount)
+        self.current['images'][0]['devices'][2]['mount'] = mount
+        with self.assertRaises(ValueError):
+            macos_partition_image(self.current, self.before, IMAGE)
+        topology = macos_partition_image(self.current, self.before, IMAGE, mounted_at=mount)
+        self.part.update(Mounted=True, WritableVolume=False, MountPoint=mount, FilesystemType='hfs')
+        with self.assertRaises(ValueError):
+            self.details(topology)
+
+        def observe():
+            return macos_partition_details(topology, plistlib.dumps(self.parent), plistlib.dumps(self.part),
+                                           content='Apple_HFS', mounted_at=mount)
+
+        self.assertEqual(observe()['uuid'], UUID)
+        for key, value in (('WritableVolume', True), ('Mounted', False), ('MountPoint', '/Volumes/other')):
+            initial = self.part[key]
+            self.part[key] = value
+            with self.assertRaises(ValueError):
+                observe()
+            self.part[key] = initial
+
     def test_refuses_a_mounted_sibling_or_foreign_image(self):
         self.current['images'][0]['devices'][1]['mount'] = '/Volumes/EFI'
         with self.assertRaisesRegex(ValueError, 'one verified data partition'):
