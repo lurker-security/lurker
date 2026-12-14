@@ -1,6 +1,7 @@
 """Bind a NetBSD CGD recovery record to the suite's assigned GPT partition."""
 
 import inspect
+import json
 import os
 from pathlib import Path
 import pwd
@@ -82,11 +83,14 @@ def wedge_fixture(request, *, filesystem='ufs2'):
         raise ValueError('the assigned CGD partition changed')
     path = Path('/var/db/lurker-cgd') / (partition['partition_uuid'] + '.cgdparams')
     params = wedge_parameters(path, verification=verification)
+    binding = {'schema': 1, 'lock': owner, 'transaction': request['transaction'], 'assignment': assignment,
+               'partition': partition, 'filesystem': filesystem}
     if action in {'admit', 'prepare'}:
         if params is not None:
             raise ValueError('the assigned GPT UUID already has CGD recovery parameters')
         if action == 'admit':
             return {'partition': partition, 'parameters': None, 'mapping': None, 'mountpoint': str(target)}
+        guard_owner(owner)
         root_directory(prefix.parent, 0o755)
         # The login user's descriptor walk needs to open each parent for reading.
         prefix.mkdir(mode=0o755)
@@ -98,16 +102,21 @@ def wedge_fixture(request, *, filesystem='ufs2'):
         identity = target.lstat()
         marker = prefix / 'identity'
         with marker.open('x') as stream:
-            stream.write(f'{identity.st_dev}:{identity.st_ino}\n')
             os.fchmod(stream.fileno(), 0o600)
+            json.dump({'binding': binding, 'underlay': mount_root_metadata(identity)}, stream, sort_keys=True)
+            stream.flush()
+            os.fsync(stream.fileno())
     else:
         root_path(prefix, True)
         marker = root_path(prefix / 'identity', single=True)
+        claim = load_json(marker.read_bytes())
+        if claim['binding'] != binding:
+            raise ValueError('the CGD wedge differs from its original owner or partition')
         identity = target.lstat()
         if (not stat.S_ISDIR(identity.st_mode) or identity.st_uid != owner['uid']
                 or identity.st_gid != pwd.getpwuid(owner['uid']).pw_gid or stat.S_IMODE(identity.st_mode) != 0o700):
             raise ValueError('the CGD fixture lost its private mount directory')
-        if mapping is None and (marker.read_text() != f'{identity.st_dev}:{identity.st_ino}\n' or os.listdir(target)):
+        if mapping is None and (claim['underlay'] != mount_root_metadata(identity) or os.listdir(target)):
             raise ValueError('the closed CGD fixture mount directory changed')
     parameters = params[0] if params is not None else None
     if request['parameters'] is not None and request['parameters'] != parameters:
@@ -151,9 +160,14 @@ def wedge_fixture(request, *, filesystem='ufs2'):
                 os.fsync(directory)
             finally:
                 os.close(directory)
-            if wedge_parameters(path, verification=verification) != params:
-                raise ValueError('the CGD recovery record changed before retirement')
+            if (assigned_partition(assignment, filesystem=filesystem) != partition
+                    or wedge_parameters(path, verification=verification) != params):
+                raise ValueError('the CGD partition or recovery record changed before retirement')
+            guard_owner(owner)
             path.unlink()
+        guard_owner(owner)
+        if mount_root_metadata(target.lstat()) != mount_root_metadata(identity):
+            raise ValueError('the CGD mount directory changed before retirement')
         target.rmdir()
     guard_owner(owner)
     result = {'partition': partition, 'parameters': parameters, 'mapping': mapping, 'mountpoint': str(target)}

@@ -69,6 +69,11 @@ def gpt_data_partition(listing, partition_uuid, offset, blocks, disk_sectors):
                if UUID(value) == partition_uuid]
     if len(matches) != 1 or matches[0][:2] != (offset, blocks) or not 1 < offset < offset + blocks < disk_sectors - 1:
         raise ValueError('the GPT UUID does not bind the original wedge extent')
+    if (listing.count('GPT part -') != len(rows)
+            or any(UUID(value) != partition_uuid and (int(index) == matches[0][2]
+                   or int(start) < offset + blocks and offset < int(start) + int(length))
+                   for start, length, index, value in rows)):
+        raise ValueError('another GPT entry is ambiguous or overlaps the assigned wedge')
     return matches[0][2]
 
 
@@ -173,6 +178,7 @@ def assigned_partition(assignment, *, mounted_on=None, filesystem='ufs2'):
                 raise ValueError('the original CGD mapping has no one ZFS pool at the assigned target')
             expected_source, expected_type = cgd_mount_names(unit, filesystem, pools[0] if filesystem == 'zfs' else None)
             expected_mounts = [mount for mount in mounts if mount['target'] == mounted_on
+                               or mount['target'].startswith(mounted_on + '/')
                                or mount['source'].partition('@')[0] in provider_paths
                                or (filesystem == 'zfs' and mount['source'] == expected_source)
                                or (mount['source'] == '/dev/puffs' and mount['type'].removeprefix('puffs|') in provider_paths)]
@@ -184,7 +190,9 @@ def assigned_partition(assignment, *, mounted_on=None, filesystem='ufs2'):
             active_mapping = {'unit': unit, 'path': mapped_path, 'mount': expected_mounts[0]}
         mapped_sources = {field.rstrip(',').removeprefix('/dev/') for row in mappings for field in row.split()}
         if (not root or root in related or root in related_paths or sum(row['target'] == '/' for row in mounts) != 1
-                or any(row['source'] in related_paths for row in mounts)
+                or any(row['source'].partition('@')[0] in related_paths
+                       or row['source'] == '/dev/puffs' and row['type'].removeprefix('puffs|') in related_paths
+                       for row in mounts)
                 or any(row.split() and row.split()[0] in related_paths for row in swaps.splitlines())
                 or related & mapped_sources or any(path.removeprefix('/dev/') in mapped_sources for path in related_paths)):
             raise ValueError('the assigned disk or one of its wedges is active')

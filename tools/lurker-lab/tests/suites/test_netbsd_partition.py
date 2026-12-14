@@ -5,11 +5,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from lurker_lab.suites.netbsd_partition import assigned_partition
-from lurker_lab.suites.netbsd_partition_case import netbsd_partition_recipe
+from lurker_lab.suites.cases import ObserverError
+from lurker_lab.suites.netbsd_partition import assigned_partition, wedge_extent
+from lurker_lab.suites.netbsd_partition_case import NetBsdPartitionCase, netbsd_partition_recipe
 from lurker_lab.suites.netbsd_partition_fixture import administrator_wedge_source, wedge_fixture
+from lurker_lab.suites.qa_catalog import assigned_catalog
 from lurker_lab.suites.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
 
@@ -25,6 +27,49 @@ ATA = ('Model: QA fixture, Rev: 1, Serial #: qa-disk-1\nDevice type: ATA, fixed\
 
 
 class NetBsdPartitionControls(unittest.TestCase):
+    def test_an_ffs_wedge_on_vnd_cannot_replace_the_assigned_ata_disk(self):
+        # The CGD device path checks the parent that dkctl reports.
+        listing = 'dk3 at vnd0: private\ndk3: 131072 blocks at 2048, type: ffs\n'
+        with self.assertRaisesRegex(ValueError, 'ATA disk'):
+            wedge_extent(listing, 'dk3')
+        self.native['/sbin/sysctl', '-n', 'hw.disknames'] = 'ld0 ld1 dk0 dk1 dk2 vnd0 dk3\n'
+        with self.assertRaisesRegex(ValueError, 'assigned serial'):
+            assigned_partition(ASSIGNMENT)
+        self.assertEqual(self.lookups, [('/sbin/sysctl', '-n', 'hw.disknames')])
+
+    def test_cgd_files_stay_available_without_the_nine_device_cases(self):
+        def keys(devices):
+            _, rows = assigned_catalog({'netbsd': {'devices': devices}}, {})
+            return {row['key'] for row in rows}
+
+        files = keys([])
+        self.assertTrue(any('/V01/' in key and '/file/' in key for key in files))
+        self.assertFalse(any('/device/' in key for key in files))
+        self.assertEqual(keys([ASSIGNMENT | {'kind': 'physical-sample'}]), files)
+        assigned = keys([ASSIGNMENT | {'kind': 'guest-disk'}])
+        wedges = {netbsd_partition_recipe()['key']}
+        wedges.update(netbsd_partition_recipe('V01', filesystem=name)['key']
+                      for name in ('ufs1', 'ufs2', 'ntfs', 'fat32', 'hammer2', 'ext4', 'exfat', 'zfs'))
+        self.assertEqual({key for key in assigned if '/device/' in key}, wedges)
+        self.assertTrue(files <= assigned)
+
+    def test_create_and_each_open_refuse_a_replaced_or_active_wedge_before_invoking_the_cli(self):
+        fixture = NetBsdPartitionCase.__new__(NetBsdPartitionCase)
+        fixture.case = Mock()
+        fixture.partition = {'source': '/dev/dk2', 'partition_uuid': PARTITION}
+        fixture.mountpoint = '/fixture'
+        for label in ('create', 'write', 'append', 'verify'):
+            fixture.parameters = None if label == 'create' else {'inode': 45}
+            closed = {'partition': fixture.partition, 'mountpoint': fixture.mountpoint,
+                      'mapping': None, 'parameters': fixture.parameters}
+            for change in ({'partition': fixture.partition | {'partition_uuid': DISK}}, {'mapping': {'unit': 'cgd0'}},
+                           {'mountpoint': '/other'}, {'parameters': {'inode': 46}}):
+                with self.subTest(label=label, change=change), self.assertRaises(ObserverError):
+                    fixture.observe = Mock(return_value=closed | change)
+                    fixture.terminal(label, [], [], b'')
+                fixture.observe.assert_called_once_with('closed', label + '-before-command')
+                fixture.case.private_terminal_operation.assert_not_called()
+
     def test_wedge_parent_can_be_opened_without_exposing_its_private_files(self):
         module = 'lurker_lab.suites.netbsd_partition_fixture.'
         owner = {'uid': os.getuid()}
@@ -41,6 +86,64 @@ class NetBsdPartitionControls(unittest.TestCase):
             self.assertEqual(mountpoint.parent.stat().st_mode & 0o777, 0o755)
             self.assertEqual(mountpoint.stat().st_mode & 0o777, 0o700)
             self.assertEqual((mountpoint.parent / 'identity').stat().st_mode & 0o777, 0o600)
+
+    def test_cleanup_requires_the_original_owner_partition_and_mount_directory(self):
+        module = 'lurker_lab.suites.netbsd_partition_fixture.'
+        owner = {'uid': os.getuid(), 'token': '1' * 32}
+        partition = {'partition_uuid': PARTITION, 'source': '/dev/dk2'}
+        request = {'schema': 1, 'action': 'prepare', 'lock': owner, 'transaction': 'a' * 32,
+                   'assignment': ASSIGNMENT, 'partition': partition, 'parameters': None}
+        with (
+            tempfile.TemporaryDirectory() as base,
+            patch(module + 'BASE', base), patch(module + 'root_directory'),
+            patch(module + 'root_path', side_effect=lambda path, *args, **kw: Path(path)),
+            patch(module + 'guard_owner', side_effect=lambda value: value),
+            patch(module + 'wedge_parameters', return_value=None),
+            patch(module + 'assigned_partition', return_value=partition.copy()) as inspect,
+        ):
+            target = Path(wedge_fixture(request)['mountpoint'])
+            retire = request | {'action': 'retire'}
+            for change in ({'lock': owner | {'token': '2' * 32}}, {'assignment': ASSIGNMENT | {'serial': 'other'}}):
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'original owner'):
+                    wedge_fixture(retire | change)
+            replacement = partition | {'source': '/dev/dk4'}
+            inspect.return_value = replacement.copy()
+            with self.assertRaisesRegex(ValueError, 'original owner'):
+                wedge_fixture(retire | {'partition': replacement})
+            inspect.return_value = partition.copy()
+            previous = target.with_name('previous')
+            target.rename(previous)
+            target.mkdir(mode=0o700)
+            with self.assertRaisesRegex(ValueError, 'mount directory changed'):
+                wedge_fixture(retire)
+            target.rmdir()
+            previous.rename(target)
+            wedge_fixture(retire)
+            self.assertFalse(target.exists())
+
+    def test_retirement_verifies_the_disk_again_before_removing_a_recovery_record(self):
+        module = 'lurker_lab.suites.netbsd_partition_fixture.'
+        owner = {'uid': os.getuid()}
+        partition = {'partition_uuid': PARTITION, 'source': '/dev/dk2'}
+        request = {'schema': 1, 'action': 'prepare', 'lock': owner, 'transaction': 'a' * 32,
+                   'assignment': ASSIGNMENT, 'partition': partition, 'parameters': None}
+        parameters = {'inode': 41}
+        with (
+            tempfile.TemporaryDirectory() as base,
+            patch(module + 'BASE', base), patch(module + 'root_directory'),
+            patch(module + 'root_path', side_effect=lambda path, *args, **kw: Path(path)),
+            patch(module + 'guard_owner', return_value=owner),
+            patch(module + 'wedge_parameters', return_value=None) as recovery,
+            patch(module + 'assigned_partition', return_value=partition.copy()) as inspect,
+        ):
+            target = Path(wedge_fixture(request)['mountpoint'])
+            recovery.return_value = (parameters, b'recovery')
+            inspect.side_effect = [partition.copy(), partition | {'source': '/dev/dk4'}]
+            with patch.object(Path, 'unlink') as unlink, self.assertRaisesRegex(ValueError, 'changed before retirement'):
+                wedge_fixture(request | {'action': 'retire', 'parameters': parameters})
+            unlink.assert_not_called()
+            self.assertTrue(target.is_dir())
+            self.assertEqual((target.parent / 'original.cgdparams').read_bytes(), b'recovery')
 
     def setUp(self):
         self.native = {
@@ -79,16 +182,23 @@ class NetBsdPartitionControls(unittest.TestCase):
 
     def test_wrong_gpt_extent_and_bad_secondary_header_refuse_before_use(self):
         key = ('/sbin/gpt', 'show', '-g', '/dev/rwd0d')
-        for text in (GPT.replace('4096 ', '4097 '), GPT.replace('Sec', 'Bad'), GPT + f'4096 1048576 2 GPT part - {PARTITION}\n'):
+        sibling = '480a1c03-d6db-11f1-8000-000000000000'
+        for text in (GPT.replace('4096 ', '4097 '), GPT.replace('Sec', 'Bad'), GPT + f'4096 1048576 2 GPT part - {PARTITION}\n',
+                     GPT + f'2048 2049 2 GPT part - {sibling}\n', GPT + f'1536000 4096 1 GPT part - {sibling}\n',
+                     GPT + '1536000 4096 2 GPT part - unknown\n'):
             with self.subTest(text=text), self.assertRaisesRegex(ValueError, 'one native FFS data wedge'):
                 self.native[key] = text
                 assigned_partition(ASSIGNMENT)
 
     def test_a_mounted_sibling_or_cgd_mapping_excludes_the_disk(self):
-        self.native['/sbin/mount',] += '/dev/dk3 on /scratch type ffs (local)\n'
-        with self.assertRaisesRegex(ValueError, 'active'):
-            assigned_partition(ASSIGNMENT)
-        self.native['/sbin/mount',] = '/dev/dk1 on / type ffs (local)\n'
+        root = self.native['/sbin/mount',]
+        for row in ('/dev/dk3 on /scratch type ffs (local)\n',
+                    '/dev/dk3@DATA on /scratch type hammer2 (local)\n',
+                    '/dev/puffs on /scratch type puffs|/dev/dk3 (local)\n'):
+            self.native['/sbin/mount',] = root + row
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, 'active'):
+                assigned_partition(ASSIGNMENT)
+        self.native['/sbin/mount',] = root
         self.native['/sbin/cgdconfig', '-lv'] = 'cgd0: aes-xts, 512 bits, backing disk: dk2\n'
         with self.assertRaisesRegex(ValueError, 'active'):
             assigned_partition(ASSIGNMENT)
@@ -99,6 +209,11 @@ class NetBsdPartitionControls(unittest.TestCase):
         self.assertEqual(assigned_partition(ASSIGNMENT, mounted_on='/fixture')['mapping']['path'], '/dev/cgd0d')
         with self.assertRaisesRegex(ValueError, 'no writable WAPBL mount'):
             assigned_partition(ASSIGNMENT, mounted_on='/different')
+        original = self.native['/sbin/mount',]
+        self.native['/sbin/mount',] += 'tmpfs on /fixture/data type tmpfs (local)\n'
+        with self.assertRaisesRegex(ValueError, 'no writable WAPBL mount'):
+            assigned_partition(ASSIGNMENT, mounted_on='/fixture')
+        self.native['/sbin/mount',] = original
         self.native['/sbin/cgdconfig', '-lv'] += 'cgd1: dk3 aes-xts\n'
         with self.assertRaisesRegex(ValueError, 'active'):
             assigned_partition(ASSIGNMENT, mounted_on='/fixture')
