@@ -138,6 +138,22 @@ class PackageOnlyCatalog(unittest.TestCase):
             self.assertIn("B05", {row["id"] for row in rows})
             self.assertEqual(len(rows), len(selected))
 
+    def test_named_bsd_device_pilots_resolve_only_the_requested_file_pair(self):
+        for host, suite in (("netbsd", "netbsd"), ("netbsd", "netbsd-wedge"),
+                            ("openbsd", "openbsd-device-storage")):
+            with self.subTest(suite=suite):
+                selection = {"suites": [suite]}
+                assigned = {host: {"devices": [{"kind": "guest-disk"}]}}
+                _, rows = assigned_catalog(assigned, selection)
+                device = next(row for row in rows if row["id"] == "V01" and "/device/" in row["key"])
+                pair = device["key"].replace("/device/", "/file/")
+                self.assertIn(pair, device["requires"])
+                _, chosen = assigned_catalog(assigned, selection | {"cases": [device["key"]]})
+                self.assertEqual({r["key"] for r in chosen if r["id"] == "V01"}, {device["key"], pair})
+                self.assertEqual({r["id"] for r in chosen}, {"B05", "V01", "B06"})
+                with self.assertRaisesRegex(ValueError, "assigned disposable disk"):
+                    assigned_catalog({host: {"devices": []}}, selection | {"cases": [device["key"]]})
+
     def test_source_checks_are_never_selectable(self):
         for identifier in ("B01", "B02", "B03", "B04", "R05", "Y03"):
             with self.assertRaisesRegex(ValueError, "unavailable QA"):

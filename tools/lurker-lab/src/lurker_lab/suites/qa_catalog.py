@@ -127,6 +127,15 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
         pending.extend(available)
     if not historical:
         pending = sorted(set(pending) - set(redundant_keys(available, set(pending))))
+    # Named device pilots can omit their paired V01 file cases. Add only
+    # the exact prerequisites of permitted cases, never the whole file suite.
+    if set(suites) & {"netbsd", "netbsd-wedge", "openbsd-device-storage"}:
+        missing = {dep for row, _ in available.values() for dep in row["requires"] if dep not in available}
+        if missing:
+            files, pairs = pilot_catalog(hosts, ("bsd-file-storage",), reboot_hosts)
+            for row in pairs:
+                if row["key"] in missing and row["id"] == "V01" and "/file/" in row["key"]:
+                    available[row["key"]] = row, qa_recipe(files["recipes"][row["recipe_sha256"]])
     selected = {}
     recipes = {}
     while pending:
