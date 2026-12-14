@@ -7,6 +7,8 @@ import re
 import shutil
 import subprocess
 
+from lurker_lab.common.commands import stop_group
+from lurker_lab.common.validation import seconds_left
 from lurker_lab.common.jobs import birth_signature
 from lurker_lab.common.records import sha256_file
 
@@ -85,24 +87,27 @@ class ProbeTimeout(RuntimeError):
         self.retained = {"kind": "process", "pid": process.pid, "signature": signature,
                          "signature_tz": "UTC", "reason": "timeout"}
         self.output = (output or b"")[:4000].decode(errors="replace")
-        super().__init__(f"Build prerequisite probe timed out after 30 seconds (pid {process.pid}, {process.args[0]})")
+        super().__init__(f"Build prerequisite probe timed out (pid {process.pid}, {process.args[0]})")
 
 
-def _probe(path, args, environment):
+def _probe(path, args, environment, deadline=None):
+    timeout = min(30, seconds_left(deadline) or 30)
     argv = [str(path), *args]
     try:
         child = subprocess.Popen(argv, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, start_new_session=True)
         try:
-            output, _ = child.communicate(timeout=30)
+            output, _ = child.communicate(timeout=timeout)
         except subprocess.TimeoutExpired as error:
+            if deadline and stop_group(child):
+                raise RuntimeError(f"Build prerequisite timed out ({path})") from error
             raise ProbeTimeout(child, error.output) from error
         return {"argv": argv, "exit": child.returncode, "version": output.decode(errors="replace").strip()[:4000]}
     except OSError as error:
         return {"argv": argv, "error": str(error)}
 
 
-def _tool(name, path, environment):
+def _tool(name, path, environment, deadline):
     observed = {"command": name, "path": str(path) if path else None}
     if not path or not Path(path).is_absolute() or not Path(path).is_file() or not os.access(path, os.X_OK):
         return observed | {"error": "missing or non-executable"}, False
@@ -112,7 +117,7 @@ def _tool(name, path, environment):
         return observed | {"error": str(error)}, False
     if name not in VERSIONED:
         return observed, True
-    observed.update(_probe(path, VERSION_ARGS.get(name, ["--version"]), environment))
+    observed.update(_probe(path, VERSION_ARGS.get(name, ["--version"]), environment, deadline))
     if observed.get("exit") != 0:
         return observed, False
     version = observed["version"]
@@ -127,21 +132,21 @@ def _tool(name, path, environment):
         if not match or int(match[1]) < 25:
             return observed | {"minimum": "25"}, False
         if name == "java":
-            settings = _probe(path, ["-XshowSettings:properties", "-version"], environment)
+            settings = _probe(path, ["-XshowSettings:properties", "-version"], environment, deadline)
             home = re.search(r"(?m)^\s*java\.home\s*=\s*(.+)$", settings.get("version", ""))
             observed["java_home"] = home[1].strip() if home and settings.get("exit") == 0 else None
             return observed, bool(observed["java_home"] and Path(observed["java_home"]).is_absolute())
         if name == "jlink":
             jmods = Path(path).resolve().parent.parent / "jmods/java.base.jmod"
             if not jmods.is_file():
-                help_text = _probe(path, ["--help"], environment)
+                help_text = _probe(path, ["--help"], environment, deadline)
                 enabled = (help_text.get("exit") == 0
                            and "Linking from run-time image enabled" in help_text["version"])
                 return observed | {"runtime_image_linking": enabled}, enabled
     return observed, True
 
 
-def check(host, identity, tools, environment, *, source=False):
+def check(host, identity, tools, environment, *, source=False, deadline=None):
     """Return ordered observations for the release worker, without provisioning the host."""
     target = host if isinstance(host, str) else host.id
     env = environment | {"LC_ALL": "C", "GOTOOLCHAIN": "local", "RUSTUP_AUTO_INSTALL": "0",
@@ -155,7 +160,7 @@ def check(host, identity, tools, environment, *, source=False):
             names.add("go")
     for name in sorted(names):
         path = _resolve(name, tools, env)
-        observed, ready = _tool(name, path, env)
+        observed, ready = _tool(name, path, env, deadline)
         if ready and name == "java":
             env["JAVA_HOME"] = observed["java_home"]
         if ready and name == "pkg-config":
@@ -169,12 +174,12 @@ def check(host, identity, tools, environment, *, source=False):
     if config:
         if identity.system == "Linux":
             for library in LINUX_HEADERS:
-                observed = _probe(config, ["--modversion", library], env)
+                observed = _probe(config, ["--modversion", library], env, deadline)
                 rows.append(_record("headers." + library, observed, observed.get("exit") == 0,
                                     f"Provide the {library} development files and pkg-config metadata."))
         elif identity.system in {"FreeBSD", "OpenBSD", "DragonFly"}:
             libraries = ["fuse"] if identity.system == "DragonFly" else ["fuse", "libpcsclite"]
-            observed = _probe(config, ["--exists", *libraries], env)
+            observed = _probe(config, ["--exists", *libraries], env, deadline)
             rows.append(_record("bsd-build-libraries", observed, observed.get("exit") == 0,
                                 f"Provide the native development files for {' and '.join(libraries)}."))
     if identity.system == "Darwin" and not source:
@@ -182,7 +187,7 @@ def check(host, identity, tools, environment, *, source=False):
         cache = getattr(host, "roots", {}).get("cache_root")
         if isinstance(cache, str) and cache.startswith("~/"):
             cache = Path(env["HOME"]) / cache[2:]
-        runtime = packaging_runtime(python["observed"]["path"], env, cache) if python["status"] == "ready" else None
+        runtime = packaging_runtime(python["observed"]["path"], env, cache, deadline) if python["status"] == "ready" else None
         rows.append(_record("build.macos-dmg-runtime", runtime or {"required": DMG_VERSIONS}, bool(runtime),
                             "Provide ds-store 1.3.3 and mac-alias 2.2.2 for the selected Mac Python."))
     return rows
@@ -233,9 +238,9 @@ def inventory(site):
     return files
 
 
-def packaging_runtime(python, environment, cache):
+def packaging_runtime(python, environment, cache, deadline=None):
     """Inspect the selected interpreter's sites and any existing private DMG SDK."""
-    search = _probe(python, ["-I", "-B", "-c", "import json,sys;print(json.dumps(sys.path))"], environment)
+    search = _probe(python, ["-I", "-B", "-c", "import json,sys;print(json.dumps(sys.path))"], environment, deadline)
     if search.get("exit") != 0:
         return None
     try:
@@ -250,12 +255,14 @@ def packaging_runtime(python, environment, cache):
     for site in dict.fromkeys(sites):
         try:
             files = inventory(site)
-            probe = _probe(python, ["-I", "-B", "-c", DMG_CHECK, str(site)], environment)
+            probe = _probe(python, ["-I", "-B", "-c", DMG_CHECK, str(site)], environment, deadline)
             if probe.get("exit") != 0 or json.loads(probe["version"]) != DMG_VERSIONS:
                 continue
             context = {"python": {"sha256": sha256_file(python)}, "inputs": runtime_inputs("macos-dmg")}
             return {"python": str(python), "site": str(site), "files": files,
                     "versions": dict(DMG_VERSIONS), "context": context}
+        except TimeoutError:
+            raise
         except (OSError, ValueError):
             continue
     return None

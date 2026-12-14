@@ -1,6 +1,6 @@
 """Strict field and identity checks shared by native packages and evidence."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import PurePosixPath
 import re
 
@@ -38,6 +38,15 @@ def timestamp(value):
         return datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError as error:
         raise ValueError("invalid UTC date or time") from error
+
+
+def seconds_left(deadline):
+    if deadline is None:
+        return None
+    remaining = (timestamp(deadline) - datetime.now(timezone.utc)).total_seconds()
+    if remaining <= 0:
+        raise TimeoutError("operation deadline expired")
+    return remaining
 
 
 def slug(value):

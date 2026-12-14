@@ -163,6 +163,20 @@ class ReleasePrerequisitesTests(unittest.TestCase):
         for key in ("tool.go", "tool.java", "tool.maven", "bsd-build-libraries"):
             self.assertNotIn(key, rows)
 
+    def test_release_probe_uses_the_dispatch_deadline(self):
+        with patch.object(subprocess, "Popen") as launch:
+            with self.assertRaises(TimeoutError):
+                prerequisites._probe("/bin/git", [], self.env, "2000-01-01T00:00:00Z")
+            launch.assert_not_called()
+            child = launch.return_value
+            child.communicate.side_effect = subprocess.TimeoutExpired(["git"], 2)
+            with patch.object(prerequisites, "seconds_left", return_value=2), \
+                    patch.object(prerequisites, "stop_group", return_value=True) as stop:
+                with self.assertRaisesRegex(RuntimeError, "prerequisite timed out"):
+                    prerequisites._probe("/bin/git", [], self.env, "deadline")
+                child.communicate.assert_called_once_with(timeout=2)
+                stop.assert_called_once_with(child)
+
     def test_timeout_preserves_child_for_worker_and_never_reports_missing_library(self):
         with patch.object(subprocess, "Popen") as launch, patch.object(prerequisites, "birth_signature", return_value="fixed"):
             child = launch.return_value

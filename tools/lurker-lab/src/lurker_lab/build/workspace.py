@@ -42,7 +42,7 @@ def check_space(job, roots, temporary, environment, stage, report):
         raise BuildStopped("BLOCKED", f"Insufficient or unverified storage for {stage} — " + ", ".join(problems))
 
 
-def observe(job, host, identity, roots, python, temporary, report, *, source=False):
+def observe(job, host, identity, roots, python, temporary, report, *, source=False, deadline=None):
     home = Path(identity.home)
     cache = Path(roots["cache_root"])
     configured = host.tools | {"python": python}
@@ -66,7 +66,7 @@ def observe(job, host, identity, roots, python, temporary, report, *, source=Fal
     for name in ("CARGO_HOME", "RUSTUP_HOME", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR", "LURKER_GO_LICENSE_DIR"):
         if os.environ.get(name):
             env[name] = os.environ[name]
-    rows = check(host, identity, configured, env, source=source)
+    rows = check(host, identity, configured, env, source=source, deadline=deadline)
     atomic_json(job / "prerequisites.json", rows)
     report["tools"] = {item["id"]: {key: item["observed"][key] for key in ("version", "sha256", "minimum")
                                    if key in item["observed"]} for item in rows}

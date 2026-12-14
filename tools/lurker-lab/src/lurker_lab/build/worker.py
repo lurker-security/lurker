@@ -102,7 +102,7 @@ def execute(request, job):
             if missing:
                 raise BuildStopped("BLOCKED", "Missing packaging inputs " + ", ".join(missing))
         selected, env, runtimes = observe(job, host, identity, roots, request["python"], temporary["path"], report,
-                                         source=source)
+                                         source=source, deadline=None if source else request["deadline"])
         space = partial(check_space, job, roots, temporary["path"], env, report=report)
         space("checkout")
         inputs = checkout(job, request, roots, selected, env)
