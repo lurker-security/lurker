@@ -24,7 +24,7 @@ command. Local controls do not establish native acceptance.
 | --- | --- |
 | [Fixed scope and assignments](COMPLETION_CHECKLIST.md#work-assignments) and [independent tools](SCOPE.md#independent-tools) | Keep the approved cases, expectations and previous failures. Leave application code and Setup behavior unchanged. Use one private brief per host for parallel development. |
 | [Deterministic execution](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution) | Scripts alone run the suite, classify observations, recover and report. No agent, model or manual result may take part. |
-| [Package interface](../ENVIRONMENT_SETUP/packaging/package-interface.md) and [ownership](BUILD.md#what-needs-a-build) | Accept files directly. Keep installation and restoration in QA. The [Build plan](../ENVIRONMENT_SETUP/BUILD_IMPLEMENTATION_PLAN.md) owns source and package creation. |
+| [Package interface](../ENVIRONMENT_SETUP/packaging/package-interface.md) and [ownership](BUILD.md#what-needs-a-build) | Accept files directly. Keep installation and restoration in QA. The [Build plan](../ENVIRONMENT_SETUP/BUILD.md) owns source and package creation. |
 | [Selection](PLAN.md), [recipes](RECIPES.md), [fixtures](FIXTURES.md) and [platform index](README.md) | Preserve exact keys, checks, fixture boundaries and platform restrictions. Defer OCR and optional physical USB. |
 | [Controls](CONTROL_TESTS.md), [evidence](EVIDENCE.md) and [report contract](REPORT.md) | Implement the controls and the checks on each result. Existing runs and templates remain readable. |
 

@@ -28,7 +28,7 @@ Use the target ID exactly, independent of the site SSH alias.
 | `macos/Lurker.dmg` | Disk image containing the app |
 
 Build publishes each verified package and updates the manifest atomically.
-A [retry](../BUILD_IMPLEMENTATION_PLAN.md#continue-an-incomplete-qualification)
+A [retry](../BUILD.md#continue-an-incomplete-qualification)
 includes verified packages from the previous operation. Each entry keeps
 its original product commit. Use a fresh
 output directory. Keep partial files outside the published tree. If a target

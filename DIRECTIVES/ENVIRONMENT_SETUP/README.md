@@ -15,14 +15,14 @@ Use the [setup tool procedure](TOOL.md) to install it, prepare the private site 
 
 ## Build and packaging
 
-Use the [Build command](BUILD_IMPLEMENTATION_PLAN.md#outcome) with the
+Use the [Build command](BUILD.md#outcome) with the
 [inventory](INVENTORY.md#site-file), a committed source revision and a
 new output directory. The command checks each host, builds once and
 publishes each [verified package](packaging/package-interface.md) as it
 arrives. It does not install Lurker, start Setup or invoke QA.
 
 Use `lurker-build collect` to recover an interrupted transfer. After you
-correct a failure, [retry unfinished targets](BUILD_IMPLEMENTATION_PLAN.md#continue-an-incomplete-qualification).
+correct a failure, [retry unfinished targets](BUILD.md#continue-an-incomplete-qualification).
 Keep the original packages and operation records for verification.
 
 Test Suites can use those packages or compatible packages from another producer.

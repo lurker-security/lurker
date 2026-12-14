@@ -66,7 +66,7 @@ go = "/opt/homebrew/bin/go"
 | `allow_physical_device_tests` | Optional Boolean. Default to false. Require true and an explicit `physical-sample` assignment for physical media. |
 | `allow_reboot` | Optional Boolean. Default to false. Permit true only for an assigned disposable Linux or BSD guest. |
 
-For [Build](BUILD_IMPLEMENTATION_PLAN.md#outcome), keep all eleven host
+For [Build](BUILD.md#outcome), keep all eleven host
 entries. Use `parallel_hosts` for concurrent hosts and `build_jobs` for
 compiler jobs on each host. The 45-minute release limit starts when the
 coordinator dispatches that target. Keep `output_root` and the original

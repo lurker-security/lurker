@@ -26,7 +26,7 @@ lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
 Use `collect` after a coordinator interruption. Use `report` for offline replay.
 For a pilot, set the report root to `OUTPUT_ROOT/pilots`.
 The former combined `run` command is retired. Use the
-[Build command](../ENVIRONMENT_SETUP/BUILD_IMPLEMENTATION_PLAN.md#outcome)
+[Build command](../ENVIRONMENT_SETUP/BUILD.md#outcome)
 to produce a new package. QA does not run B01–B04, R05 or Y03.
 
 Use one installed QA wheel for different package revisions. See the
