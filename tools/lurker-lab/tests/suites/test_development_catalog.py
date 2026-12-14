@@ -497,8 +497,8 @@ class DevelopmentCatalogTests(unittest.TestCase):
                 self.assertTrue(recipe["parameters"]["negative_tests_permitted"])
                 self.assertTrue(recipe["key"].endswith("/default"))
             elif recipe["id"] == "E11":
-                self.assertFalse(recipe["parameters"]["negative_tests_permitted"])
-                self.assertTrue(recipe["key"].endswith("/negative-policy-blocked"))
+                self.assertTrue(recipe["parameters"]["negative_tests_permitted"])
+                self.assertTrue(recipe["key"].endswith("/missing-dependency"))
             elif recipe["suite"] == "file":
                 self.assertTrue(recipe["parameters"]["happy_only"])
 

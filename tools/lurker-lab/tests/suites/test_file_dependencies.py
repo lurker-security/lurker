@@ -132,7 +132,7 @@ class FileDependencyAdapterControls(unittest.TestCase):
                 self.assertEqual(control.freeze_call.call_args.args[2],'/selected/'+('openssl' if missing=='gnupg' else 'gpg'))
                 self.assertTrue(control.root.cleanup_called)
 
-    def test_mac_is_blocked_before_installation_python_input_or_root_lookup(self):
+    def test_mac_without_the_retained_tool_blocks_before_installation_or_root_lookup(self):
         control = DependencyControl(self,host='macos')
         control.inputs = replace(control.inputs,tools={})
         control.payload.unlink()
