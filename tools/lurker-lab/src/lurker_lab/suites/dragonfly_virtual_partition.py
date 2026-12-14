@@ -8,7 +8,8 @@ import struct
 from uuid import UUID
 
 from .bsd_processes import active_references
-from .dragonfly_partition import SECTOR_BYTES, dragonfly_disk_output, dragonfly_gpt_partition, dragonfly_partition_identity
+from .dragonfly_partition import (HAMMER2_GPT_TYPE, SECTOR_BYTES, dragonfly_disk_output, dragonfly_gpt_partition,
+                                  dragonfly_partition_identity)
 from .dragonfly_partition_guard import dragonfly_partition_use
 from .dragonfly_plain_hammer2 import HAMMER2_IMAGE_BYTES
 from .dragonfly_state import parse_disks
@@ -76,10 +77,13 @@ class DragonFlyVirtualPartition:
 
     def attach(self, original, identity):
         self.verify_image(original)
-        layout = dragonfly_disk_output('/sbin/gpt', 'show', '-g', str(self.image))
-        extent = dragonfly_gpt_partition(layout, str(self.image), VIRTUAL_DISK_BYTES // SECTOR_BYTES, identity)
-        if not UUID(identity).int or extent != (1024**2, HAMMER2_IMAGE_BYTES, 1):
-            raise ValueError('DragonFly virtual GPT image has a different data partition')
+        if not UUID(identity).int:
+            raise ValueError('DragonFly virtual disk requires a nonzero partition UUID')
+        for flag, expected in (('-g', identity), ('-u', HAMMER2_GPT_TYPE)):
+            layout = dragonfly_disk_output('/sbin/gpt', 'show', flag, str(self.image))
+            extent = dragonfly_gpt_partition(layout, str(self.image), VIRTUAL_DISK_BYTES // SECTOR_BYTES, expected)
+            if extent != (1024**2, HAMMER2_IMAGE_BYTES, 1):
+                raise ValueError('DragonFly virtual GPT image has a different data partition')
         self.verify_image(original)
         # The kernel reserves the unit. Never select a free unit by name.
         unit = self.native(['/usr/sbin/vnconfig', '-c', 'vn', str(self.image)]).strip()

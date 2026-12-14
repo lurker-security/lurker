@@ -62,6 +62,25 @@ class VirtualPartitionTests(unittest.TestCase):
         self.native.assert_not_called()
         self.read.assert_not_called()
 
+    def test_changed_image_partition_type_stops_before_vnode_allocation(self):
+        identity = '10000000-1111-2222-3333-444444444444'
+        layout = f'''Disk {self.lease.image}: 1026MB (2101248 512-byte sectors)
+    Start  Sectors    Size  Index  Contents
+        0        1    512B      -  PMBR
+        1        1    512B      -  Primary GPT header
+        2       32  16.0KB      -  Primary GPT table
+       34     2014  1007KB      -  Unused
+     2048  2097152  1024MB      1  GPT part - {identity}
+  2099200     2015  1008KB      -  Unused
+  2101215       32  16.0KB      -  Secondary GPT table
+  2101247        1    512B      -  Secondary GPT header
+'''
+        self.disks.side_effect = [layout, layout]
+        with (patch.object(self.lease, 'verify_image'), self.assertRaisesRegex(ValueError, 'identity')):
+            self.lease.attach(self.original, identity)
+        self.assertEqual([call.args[2] for call in self.disks.call_args_list], ['-g', '-u'])
+        self.native.assert_not_called()
+
     def test_busy_partition_stops_before_detach_or_unlink(self):
         partition = {'disk': self.disk, 'image': self.original, 'partition_uuid': 'a' * 32}
         with (patch.object(self.lease, 'observe', return_value=partition),
