@@ -10,6 +10,7 @@ from .freebsd_fixture_case import FreeBSDStorageFixture
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
+from .macos_option_fixture import MacOptionFixture
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
 from .private_cleanup import cleanup_private_trees, observe_tree
@@ -42,7 +43,7 @@ def storage_option_refusal(case, inputs, identity, state, owner):
         case.block('setup', {'capability': 'native-storage-inventory'})
     case.check('storage-inventory-readable', True)
     fixtures = {'Linux': LinuxStorageFixture, 'FreeBSD': FreeBSDStorageFixture, 'NetBSD': NetBSDStorageFixture,
-                'OpenBSD': OpenBSDStorageFixture, 'DragonFly': DragonFlyStorageFixture}
+                'OpenBSD': OpenBSDStorageFixture, 'DragonFly': DragonFlyStorageFixture, 'Darwin': MacOptionFixture}
     try:
         fixture = fixtures[identity.system](case, inputs, identity, environment, owner)
     except (OSError, ValueError):
@@ -55,7 +56,8 @@ def storage_option_refusal(case, inputs, identity, state, owner):
         case.check('installed-source-unchanged', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
         ready = True
     finally:
-        cleanup = cleanup_storage_smoke(case, inputs, identity, environment, None, fixture, original_storage)
+        cleanup = (fixture.cleanup(original_storage) if shared_mac else
+                   cleanup_storage_smoke(case, inputs, identity, environment, None, fixture, original_storage))
         private = cleanup_private_trees(case) if cleanup['clean'] else {'clean': False}
         case.add_evidence('options-private-cleanup', private)
         if cleanup['clean'] and not private['clean']:
@@ -77,7 +79,7 @@ def exercise_options(case, frontend, fixture):
     case.check('options-original-file-closed', original['state']['status'] == 'closed'
                and original['state']['next_phase'] == 0 and original['claim']['source'] is not None)
 
-    directory = case.work / 'payload' / 'invalid-directory'
+    directory = fixture.directory if isinstance(fixture, MacOptionFixture) else case.work / 'payload' / 'invalid-directory'
     directory.parent.mkdir(mode=0o700)
     directory.mkdir(mode=0o700)
     leaf = mount_root_metadata(directory.lstat())
@@ -107,7 +109,7 @@ def check_option_refusal(case, fixture, claim, directory, leaf, label, diagnosti
     runtime_paths = [fixture.environment[name] for name in ('HOME', 'TMPDIR')]
     runtime = [observe_tree(path) for path in runtime_paths]
     _, before = capture_storage(case, fixture.inputs, fixture.identity, fixture.environment, label + '-before')
-    result = None
+    result = after_digest = None
     dispatched = False
     state_preserved = fixtures_preserved = False
     try:
@@ -119,8 +121,9 @@ def check_option_refusal(case, fixture, claim, directory, leaf, label, diagnosti
             state_preserved = after == before and runtime == [observe_tree(path) for path in runtime_paths]
             if state_preserved:
                 observed = fixture.call('verify-closed')
+                after_digest = option_image_digest(claim)
                 fixtures_preserved = (observed['claim'] == claim and observed['state']['status'] == 'closed'
-                                      and option_image_digest(claim) == digest
+                                      and after_digest == digest
                                       and storage_leaf_matches(str(directory), leaf, os.getuid(), os.getgid())
                                       and list(directory.parent.iterdir()) == [directory])
     except (OSError, ValueError) as error:
@@ -129,7 +132,8 @@ def check_option_refusal(case, fixture, claim, directory, leaf, label, diagnosti
         if dispatched and (not state_preserved or not fixtures_preserved):
             fixture.uncertain = True
         case.add_evidence(label + '-preservation', {'native_state_unchanged': state_preserved,
-                                                   'owned_fixtures_unchanged': fixtures_preserved})
+                                                   'owned_fixtures_unchanged': fixtures_preserved,
+                                                   'before_sha256': digest, 'after_sha256': after_digest})
     if result is None:
         case.check(label + '-terminal-protocol', False)
     terminal_check(case, label + '-terminal-protocol', result)

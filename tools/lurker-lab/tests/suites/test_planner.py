@@ -291,14 +291,14 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires Linux hosts'):
             self.prepare(host='freebsd', suite='linux-veracrypt-metadata')
 
-    def test_storage_options_freezes_v08_and_preserves_the_mac_policy(self):
+    def test_storage_options_freezes_native_v08_on_each_platform(self):
         for host in ('debian', 'netbsd', 'macos'):
             with self.subTest(host=host):
                 frozen = verify_archive(self.prepare(host=host, suite='storage-options', identifier=f'v08-{host}'))
                 [row] = [row for row in frozen['plan']['plan'] if row['id'] == 'V08']
                 self.assertEqual(frozen['catalog']['kind'], 'storage-options-pilot')
                 recipe = frozen['catalog']['recipes'][row['recipe_sha256']]
-                self.assertEqual(recipe['parameters']['negative_tests_permitted'], host != 'macos')
+                self.assertTrue(recipe['parameters']['negative_tests_permitted'])
                 self.assertIn('V08 installed storage option refusals', frozen['presentation']['limits'][0])
 
     def test_macos_reopen_selection_freezes_full_inputs_and_uses_each_matching_backend_prerequisite(self):

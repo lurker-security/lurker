@@ -28,8 +28,8 @@ def storage_options_recipe(host):
     if host not in HOSTS:
         raise ValueError('V08 requires a supported native file fixture')
     profile = default_storage_profile(host)
-    mac_policy = host == 'macos'
-    privilege = 'login-user' if mac_policy else 'mixed'
+    profile['happy_only'] = False
+    privilege = 'login-user' if host == 'macos' else 'mixed'
     assertions = [assertion('installed-artifact-match'), assertion('storage-inventory-readable'),
                   assertion('options-file-fixture-ready'), *storage_command_assertions('cli', 'create'),
                   assertion('options-original-file-closed'), assertion('options-directory-fixture-ready')]
@@ -40,10 +40,10 @@ def storage_options_recipe(host):
     assertions.extend(assertion(name) for name in ('installed-source-unchanged', 'native-inventory-restored', 'cleanup-complete'))
     return {'schema': 1, 'key': f"{host}/V08/{profile['backend']}/{profile['filesystem']}/inner/file/{privilege}/cli/passphrase/aes/default",
             'id': 'V08', 'host': host, 'suite': 'storage', 'operation': OPERATION, 'artifact_kind': 'installed',
-            'timeout_seconds': 1800, 'requires': [] if mac_policy else [key_for(host, 'B05')],
+            'timeout_seconds': 1800, 'requires': [key_for(host, 'B05')],
             'fixture': 'encrypted-file', 'privilege': privilege, 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'profile': profile, 'frontend': 'cli', 'filesystem_option': None,
-                           'negative_tests_permitted': not mac_policy,
+                           'negative_tests_permitted': True,
                            'directory_backend': 'cryfs' if host in {'netbsd', 'openbsd'} else 'gocryptfs',
                            'private_diagnostics': {'readonly': {'removed-option': READ_ONLY},
                                                    'directory-filesystem': {'invalid-selection': DIRECTORY_FILESYSTEM}}},

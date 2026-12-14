@@ -1,4 +1,5 @@
 import os
+import plistlib
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -9,6 +10,7 @@ from lurker_lab.suites.cases import CaseBlocked, CaseFailed
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata
+from lurker_lab.suites.macos_option_fixture import MacOptionFixture
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import refusal_scope_keys
 from lurker_lab.suites.storage_options import exercise_options, storage_option_refusal
@@ -26,7 +28,7 @@ class StorageOptionControls(unittest.TestCase):
         self.assertEqual(len(options), len(HOSTS))
         for row in options:
             self.assertIn(row['key'], refusal_scope_keys(row['host']))
-            self.assertEqual(row['requires'], [] if row['host'] == 'macos' else [
+            self.assertEqual(row['requires'], [
                 next(build['key'] for build in rows if build['host'] == row['host'] and build['id'] == 'B05')])
 
     def test_combined_linux_pilot_reuses_the_same_v08_recipe(self):
@@ -86,6 +88,9 @@ class StorageOptionControls(unittest.TestCase):
         self.assertEqual(set(selected), expected)
         for key, recipe in selected.items():
             self.assertEqual(recipe, storage_options_recipe('macos') if '/V08/' in key else macos_storage_refusal_recipe(key))
+            if recipe['id'] == 'V08':
+                self.assertTrue(recipe['parameters']['negative_tests_permitted'])
+                continue
             self.assertEqual(required_capabilities(recipe), set())
             case = Mock(recipe=recipe, planned={'key': key}, status='PASS', retained=[])
             case.block.side_effect = CaseBlocked()
@@ -170,6 +175,36 @@ class StorageOptionControls(unittest.TestCase):
                          ['prepare', 'bind-source', 'verify-closed', 'verify-closed'])
         self.assertEqual(capture.call_count, 4)
         self.assertFalse(fixture.uncertain)
+
+    def test_mac_v08_uses_the_real_shared_requests_and_fences_any_extra_mount(self):
+        case, frontend, original, _, _, inventory, _ = self.fixture()
+        case.recipe = storage_options_recipe('macos')
+        case.add_evidence = Mock()
+        mount_log = case.work / 'mount.log'
+        mount_log.write_text('/dev/disk0 on / (apfs)\n')
+        encryption = case.work / 'image.plist'
+        encryption.write_bytes(plistlib.dumps({'encrypted': True}))
+
+        def operation(label, *_args, **_kwargs):
+            path = encryption if label == 'options-image-encryption' else mount_log
+            return {'status': 'completed', 'exit': 0, 'log': path}
+
+        case.operation.side_effect = case.cleanup_operation.side_effect = operation
+        fixture = MacOptionFixture(case, object(), SimpleNamespace(uid=os.getuid()), original.environment, {})
+        with patch('lurker_lab.suites.macos_option_fixture.capture_storage', return_value=(None, inventory)), \
+             patch('lurker_lab.suites.macos_option_fixture.case_sessions', return_value=[]), \
+             patch('lurker_lab.suites.macos_option_fixture.registry_sessions', return_value=[]):
+            def create(_action, image, *_args):
+                Path(image).write_bytes(b'private image')
+                Path(image).chmod(0o600)
+            frontend.command.side_effect = create
+            exercise_options(case, frontend, fixture)
+            self.assertEqual(case.private_operation.call_args_list[0].args[1][3:5], ['apple', '--readonly'])
+            self.assertEqual(case.private_operation.call_count, 2)
+            self.assertFalse(fixture.uncertain)
+            mount_log.write_text('/dev/disk77 on /unexpected (apfs)\n')
+            self.assertFalse(fixture.cleanup(inventory)['clean'])
+            self.assertTrue(fixture.source.exists())
 
     def test_a_valid_refusal_still_fails_if_the_native_state_changed(self):
         case, frontend, fixture, _, capture, inventory, _ = self.fixture()
