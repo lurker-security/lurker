@@ -5,6 +5,7 @@ from pathlib import Path
 import stat
 
 from .catalog import assertion, key_for
+from .execution_order import with_file_prerequisite
 from .installed_helper import installed_package_unchanged
 from .macos_image_case import DISKUTIL, HDIUTIL, MacImageLifecycle, admit_image_case, image_identity
 from .macos_image_evidence import apfs_volume, disk_image_encryption, image_topology, mounted_volume
@@ -39,12 +40,12 @@ def macos_partition_storage_recipe(backend):
     if backend == 'veracrypt':
         checks.append(assertion('original-headers-preserved'))
     checks.extend(assertion(name) for name in ('installed-source-unchanged', 'cleanup-complete'))
-    return {'schema': 1, 'key': f'macos/V01/{backend}/{filesystem}/inner/device/mixed/cli/passphrase/aes/default',
+    return with_file_prerequisite({'schema': 1, 'key': f'macos/V01/{backend}/{filesystem}/inner/device/mixed/cli/passphrase/aes/default',
             'id': 'V01', 'host': 'macos', 'suite': 'storage', 'operation': OPERATION, 'artifact_kind': 'installed',
             'timeout_seconds': 2400, 'requires': [key_for('macos', 'B05')], 'fixture': 'private-virtual-gpt-partition',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'backend': backend, 'filesystem': filesystem, 'volume_encrypted': backend == 'apfs',
-                           'inputs': storage_sources()}, 'assertions': checks}
+                           'inputs': storage_sources()}, 'assertions': checks})
 
 
 class MacPartitionStorage(MacImageLifecycle):

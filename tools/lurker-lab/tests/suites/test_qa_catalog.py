@@ -126,6 +126,17 @@ class PackageOnlyCatalog(unittest.TestCase):
                 ordered = execution_order([row for row in rows if row["host"] == host], catalog["recipes"])
                 self.assertEqual([row["id"] for row in ordered], ["B05", *sorted(set(selection) - {"B05", "B06"}), "B06"])
 
+    def test_mac_partition_adapter_and_planner_bind_the_same_file_prerequisite(self):
+        from lurker_lab.suites.macos_partition_storage import macos_partition_storage_recipe
+        for backend in ("apfs", "veracrypt"):
+            expected = macos_partition_storage_recipe(backend)
+            catalog, rows = qa_catalog(hosts=["macos"], cases=[expected["key"]], reboot_hosts=set())
+            row = next(row for row in rows if row["key"] == expected["key"])
+            self.assertEqual(catalog["recipes"][row["recipe_sha256"]], expected)
+            paired = row["key"].replace("/device/mixed/", "/file/login-user/")
+            self.assertIn(paired, row["requires"])
+            self.assertIn(paired, {item["key"] for item in rows})
+
     def test_device_selection_keeps_file_dependency(self):
         for host in ("openbsd", "netbsd"):
             key = next(row["key"] for row in self.original[1]
