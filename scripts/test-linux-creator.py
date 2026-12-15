@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 
 
-def check_companion_trust(original_cli, cases, failures):
+def check_companion_trust(original_cli, cases, failures, user):
     # /run and every executable ancestor are administrator-owned. The rejected
     # boundary is therefore the library/receipt itself, not an unsafe /tmp CLI.
     with tempfile.TemporaryDirectory(prefix="lurker-creator-library-", dir="/run") as directory:
@@ -34,7 +34,6 @@ def check_companion_trust(original_cli, cases, failures):
                     "files": {"lib/" + name: {"sha256": digest}}}
         key = root / "test.key"; key.write_bytes(os.urandom(32)); key.chmod(0o600)
         target = root / "must-not-exist.hc"
-        user = pwd.getpwnam("adjutant")
         for case in ["user-owned-library", "writable-library", "escaped-library-symlink", "changed-library-hash", "user-owned-manifest", "uninventoried-library", "dangling-library-directory"]:
             if library.is_symlink() or library.exists(): library.unlink()
             library.write_bytes(original); library.chmod(0o644)
@@ -65,6 +64,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--creator", type=Path, required=True)
     parser.add_argument("--cli", type=Path, help="Also check root refuses a private backend beneath writable /tmp")
+    parser.add_argument("--user", default=os.environ.get("SUDO_USER"), help="Unprivileged fixture owner")
     args = parser.parse_args()
     if args.cli and os.geteuid() != 0:
         parser.error("--cli root trust check requires root in a disposable test VM")
@@ -115,7 +115,12 @@ def main():
                     or marker.exists() or Path(target).exists()):
                 failures.append("elevated-backend-trust")
     if args.cli:
-        check_companion_trust(args.cli.resolve(strict=True), cases, failures)
+        if not args.user:
+            parser.error("Supply --user or invoke through sudo")
+        user = pwd.getpwnam(args.user)
+        if user.pw_uid == 0:
+            parser.error("The fixture owner must be unprivileged")
+        check_companion_trust(args.cli.resolve(strict=True), cases, failures, user)
     print(json.dumps({"suite": "creator-argument-boundary", "passed": len(cases) - len(failures),
                       "total": len(cases), "failed": failures}))
     return bool(failures)
