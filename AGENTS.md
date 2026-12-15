@@ -34,6 +34,13 @@ Keep current development and test host setup, configuration, prerequisites and p
 
 For setup and packaging read [the environment specifications](DIRECTIVES/ENVIRONMENT_SETUP/README.md). For verification read [the test suite](DIRECTIVES/TEST_SUITES/README.md).
 
+## Parallel host development
+
+1. Assign one development subagent to each build host. Use eleven assignments in parallel where resources permit. Keep a single owner for each host, including its assigned disposable fixtures. Give shared code, integration, the all-host run and final acceptance to the lead.
+2. Before dispatch, give each agent a private brief. Include its host and permitted resources, code ownership, revision pins, previous evidence, exact tasks, commands, acceptance checks and stopping conditions. Keep briefs, site files, keys, logs and host reports outside Git.
+3. Give each agent one assignment through completion. Have it record progress in its private notes and send one final summary. Escalate early only for a decision, a shared conflict or an unsafe condition that prevents further work. Continue independent work. Check at handoff or after an agreed deadline. Avoid routine polling.
+4. Give each host to one operator at a time. End individual host work before the all-host run. The operator starts the console command. Scripts alone select cases, execute steps, evaluate assertions, collect evidence and render reports. No agent, model or OCR service participates in those operations.
+
 ## README encryption table layout
 
 - Keep one encryption support matrix with all OS columns. Do not split it into multiple tables.
