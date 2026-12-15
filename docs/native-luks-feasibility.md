@@ -18,7 +18,7 @@ build, mount, interoperability or fault test was executed for this assessment.
 It does not change support tables, create profiles or authorize implementation.
 The approved scope and profiles remain in
 [ENCRYPTION.md](../DIRECTIVES/SPECS/ENCRYPTION.md). The separately deferred
-[macOS interoperability work](../DIRECTIVES/FUTURE_WORK/MACOS_LINUX_INTEROPERABILITY/README.md)
+[macOS interoperability work](../DIRECTIVES/ROADMAP/MACOS_LINUX_INTEROPERABILITY/README.md)
 remains deferred.
 
 ## Eligible implementations
