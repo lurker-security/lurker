@@ -9,15 +9,15 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-ROOT = Path(__file__).resolve().parents[4]
-SCRIPT = ROOT / "lurker/native/folder/gocryptfs/dragonfly/build.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+SCRIPT = SCRIPTS / "backends/dragonfly/build.py"
 SPEC = importlib.util.spec_from_file_location("dragonfly_go_controls", SCRIPT)
 controls = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(controls)
 FREEZE_SPEC = importlib.util.spec_from_file_location("dragonfly_go_freeze", SCRIPT.with_name("freeze.py"))
 freeze = importlib.util.module_from_spec(FREEZE_SPEC)
 FREEZE_SPEC.loader.exec_module(freeze)
-RECOVERY_SPEC = importlib.util.spec_from_file_location("dragonfly_go_recovery", Path(__file__).resolve().parents[1] / "checks/dragonfly/recovery.py")
+RECOVERY_SPEC = importlib.util.spec_from_file_location("dragonfly_go_recovery", SCRIPTS / "checks/dragonfly/recovery.py")
 recovery = importlib.util.module_from_spec(RECOVERY_SPEC)
 RECOVERY_SPEC.loader.exec_module(recovery)
 
@@ -40,7 +40,7 @@ class DragonFlyGoControls(unittest.TestCase):
             recovery.registry_entries(native, registry)
 
     def test_named_controls_follow_the_native_source(self):
-        source = SCRIPT.with_name("adapter_test.go").read_text()
+        source = (controls.NATIVE / "adapter_test.go").read_text()
         names = re.findall(r"^func (Test\w+)\(t \*testing\.T\)", source, re.MULTILINE)
         self.assertEqual(names, list(controls.ADAPTER_TESTS))
         log = event_log(*(event for name in reversed(names) for event in ((name, "run"), (name, "pass"))))

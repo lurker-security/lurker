@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import shutil
 
+from lurker_lab.common.recipes import checkout_scripts
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.dragonfly_recipe import ABI, GO_VERSION, dragonfly_abi_recipe
@@ -106,7 +107,9 @@ def run_dragonfly_abi(case, inputs, identity, roots):
     case.check('native-go-version', running_version, argv=version['argv'], exit_value=version['exit'],
                duration_ms=version['duration_ms'], log=version['published_log'])
 
-    component = inputs.source / 'lurker/native/folder/gocryptfs/dragonfly'
+    component = checkout_scripts(inputs.source) / 'backends/dragonfly'
+    if not component.exists():
+        component = inputs.source / 'lurker/native/folder/gocryptfs/dragonfly'
     python = [inputs.tools['python'], '-I', '-B']
     manifests, work = base / 'manifests', cache / ('native-go-' + case.work.name)
     frozen = {}

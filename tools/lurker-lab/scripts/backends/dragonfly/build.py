@@ -10,6 +10,7 @@ import subprocess
 import time
 
 
+NATIVE = Path(__file__).resolve().parents[5] / "lurker/native/folder/gocryptfs/dragonfly"
 ADAPTER_TESTS = (
     "TestNativeReadlinkAndTimes",
     "TestNativeDirectoryCookies",
@@ -121,7 +122,7 @@ def main():
             result["inputs"][manifest] = digest(original / manifest)
             shutil.copytree(root, work / component)
         for component, patch in [("go-fuse", "go-fuse.patch"), ("engine", "gocryptfs.patch")]:
-            patch = Path(__file__).with_name(patch).resolve()
+            patch = NATIVE / patch
             result["inputs"][patch.name] = digest(patch)
             if component == "engine":
                 run(["git", "apply", "--whitespace=nowarn", patch], work / component)
@@ -139,7 +140,7 @@ def main():
              "-o", work / "gocryptfs", "."], work / "engine", 600)
         result["binary_sha256"] = digest(work / "gocryptfs")
         run([work / "gocryptfs", "-version"])
-        probe = Path(__file__).with_name("abi-probe.c").resolve()
+        probe = NATIVE / "abi-probe.c"
         recipe = json.loads(probe.with_name("recipe.json").read_text())
         header = original / "headers/fuse_abi.h"
         include = work / "include"
@@ -155,12 +156,12 @@ def main():
         abi = json.loads((work / result["commands"][-1]["log"]).read_text())
         if abi != json.loads((original / "native-abi.json").read_text()):
             raise RuntimeError("native ABI differs from the verified input manifest")
-        run(["cc", "-Wall", "-Wextra", "-Werror", Path(__file__).with_name("time-control.c").resolve(),
+        run(["cc", "-Wall", "-Wextra", "-Werror", NATIVE / "time-control.c",
              "-o", work / "time-control"])
         env["DF_TIME_CONTROL"] = str(work / "time-control")
         check = work / "engine/internal/dragonflycheck"
         check.mkdir()
-        shutil.copyfile(Path(__file__).with_name("adapter_test.go"), check / "adapter_test.go")
+        shutil.copyfile(NATIVE / "adapter_test.go", check / "adapter_test.go")
         selection = "^(" + "|".join(ADAPTER_TESTS) + ")$"
         tests = run([go, "test", "-p", "1", "-json", "-count=1", "-mod=readonly", "-modfile=" + str(mod),
                      "-tags=without_openssl", "-run", selection, "./internal/dragonflycheck"],
@@ -173,7 +174,7 @@ def main():
         }
         if tests["exit"] != 0 or not all(item["exit"] == 0 for item in result["native_tests"]):
             raise RuntimeError("one or more required native adapter tests did not pass")
-        native_source = Path(__file__).with_name("native.c").resolve()
+        native_source = NATIVE / "native.c"
         native = work / "lurker-dragonfly-native"
         result["inputs"]["native.c"] = digest(native_source)
         for header in ["/usr/include/vfs/fuse/fuse_mount.h", "/usr/include/sys/user.h"]:
