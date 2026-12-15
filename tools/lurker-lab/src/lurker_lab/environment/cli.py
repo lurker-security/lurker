@@ -21,7 +21,8 @@ from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256
 from lurker_lab.common.source import bundle_source, package_tools, private_directory, transfer_file
 from lurker_lab.common.transport.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.version import tools_identity
-from .bootstrap import bootstrap, resolve
+from .bootstrap import bootstrap, missing_packages, resolve
+from .doctor import checklist, display
 from .inspection import packages as inspect_packages
 from .profiles import check_setup_release, load_profile
 
@@ -30,32 +31,41 @@ def operation_id():
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
 
 
-def inspect(site, selected, identities, errors):
+def inspect(site, selected, identities, errors, *, command="inspect", as_json=True):
     version = tools_identity()
     with tempfile.TemporaryDirectory(prefix="lurker-lab-inspect-") as temporary:
         path = Path(temporary) / "tools.zip"
         package_tools(path, version)
         archive = path.read_bytes()
-    records = {}
-    for host in selected:
+
+    def diagnose(host):
         if host.id in errors:
-            records[host.id] = {"status": "blocked", "reason": errors[host.id]}
-            continue
+            return {"status": "blocked", "reason": errors[host.id]}
+        profile = load_profile(host.id)
+        identity = identities[host.id]
+        transport = SSH(host)
         try:
-            profile = load_profile(host.id)
-            check_setup_release(profile, identities[host.id])
-            tools = resolve(SSH(host))
-            missing = [name for name in ("python", "git") if not tools[name]]
-            packages = inspect_packages(SSH(host), tools["python"], host, identities[host.id], profile, archive) if tools["python"] else None
-            pending = missing or (packages and packages["proposed"])
-            records[host.id] = {"status": "blocked" if pending else "ready", "identity": identities[host.id].record(),
-                                "profile_sha256": profile["sha256"], "bootstrap": tools,
-                                "proposed_bootstrap": profile["bootstrap"] if missing else [],
-                                "dependency_packages": profile["packages"], "native_packages": packages}
-        except (OSError, ValueError, RuntimeError) as error:
-            records[host.id] = {"status": "blocked", "reason": str(error)}
-    print(json.dumps({"schema": 1, "command": "inspect", "tools_commit": version["commit"],
-                      "tools_sha256": hashlib.sha256(archive).hexdigest(), "hosts": records}, indent=2), flush=True)
+            tools = resolve(transport)
+            native = None
+            if tools["python"]:
+                native = inspect_packages(transport, tools["python"], host, identity, profile, archive, bootstrap=tools)
+            checks = checklist(profile, identity.record(), tools, native)
+            pending = any(row["status"] != "ready" for row in checks)
+            return {"status": "blocked" if pending else "ready", "identity": identity.record(),
+                    "profile_sha256": profile["sha256"], "bootstrap": tools,
+                    "proposed_bootstrap": missing_packages(profile, tools),
+                    "dependency_packages": profile["packages"], "native_packages": native, "checks": checks}
+        except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
+            return {"status": "blocked", "reason": str(error)}
+
+    with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
+        records = {host.id: result for host, result in zip(selected, pool.map(diagnose, selected))}
+    if as_json:
+        print(json.dumps({"schema": 1, "command": command, "tools_commit": version["commit"],
+                          "tools_sha256": hashlib.sha256(archive).hexdigest(), "hosts": records}, indent=2), flush=True)
+    else:
+        for name, record in records.items():
+            display(name, record)
     return 2 if any(record["status"] != "ready" for record in records.values()) else 0
 
 
@@ -187,6 +197,18 @@ def run(args, site, selected, identities, errors):
                    for host in selected if host.id not in errors}
         for future in as_completed(futures):
             results[futures[future]] = future.result()
+    if args.action == "apply":
+        for host in selected:
+            record = results[host.id]
+            receipt = record.get("receipt", {})
+            lock = receipt.get("dependency_lock")
+            if lock:
+                native = {"installed": lock["packages"], "providers": lock.get("providers", {}),
+                          "capabilities": receipt["capabilities"]}
+                record["checks"] = checklist(profiles[host.id], receipt["identity"], None, native)
+            elif receipt.get("reason"):
+                record["reason"] = receipt["reason"]
+            display(host.id, record)
     atomic_json(directory / "results.json", {"schema": 1, "operation": manifest["operation"], "hosts": results})
     print("setup_results=" + str(directory / "results.json"), flush=True)
     statuses = [record["status"] for record in results.values()]
@@ -203,10 +225,12 @@ class UsageParser(argparse.ArgumentParser):
 def main(argv=None):
     parser = UsageParser(prog="lurker-env")
     commands = parser.add_subparsers(dest="action", required=True)
-    for name in ("inspect", "apply", "verify", "recover", "reboot"):
+    for name in ("doctor", "inspect", "apply", "verify", "recover", "reboot"):
         command = commands.add_parser(name)
         command.add_argument("--config", type=Path, required=True)
         command.add_argument("--host", required=name in ("recover", "reboot"))
+        if name == "doctor":
+            command.add_argument("--json", action="store_true", help="print the full checklist as JSON")
         if name in ("apply", "verify", "reboot"):
             command.add_argument("--resume")
         if name == "reboot":
@@ -224,7 +248,7 @@ def main(argv=None):
             from .guest_reboot import validate_target
             validate_target(selected[0], args.expected_release, args.resume)
         ssh_options()
-        identities, errors = inspect_hosts(site.selected())
+        identities, errors = inspect_hosts(selected if args.action in ("doctor", "inspect") else site.selected())
         if args.action == "reboot":
             host = selected[0]
             if host.id in errors:
@@ -245,8 +269,9 @@ def main(argv=None):
             record = recover(site, host, identities[host.id], args.operation)
             print(json.dumps(record, indent=2), flush=True)
             return 0 if record["status"] == "released" else 2
-        if args.action == "inspect":
-            return inspect(site, selected, identities, errors)
+        if args.action in ("doctor", "inspect"):
+            return inspect(site, selected, identities, errors, command=args.action,
+                           as_json=args.action == "inspect" or args.json)
         return run(args, site, selected, identities, errors)
     except (OSError, ValueError, RuntimeError, KeyError, subprocess.CalledProcessError) as error:
         print(str(error), file=sys.stderr)

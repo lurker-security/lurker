@@ -51,3 +51,59 @@ class DoctorTests(unittest.TestCase):
             self.assertEqual(result["capabilities"][-1]["status"], "blocked")
             self.assertEqual(result["capabilities"][-1]["action"], "bad SDK")
             self.assertEqual(len(result["proposed"]), 1)
+
+
+class DoctorCommandTests(unittest.TestCase):
+    def invoke(self, *options, offline=None, no_python=False):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from lurker_lab.environment.cli import main
+        from lurker_lab.common.transport.ssh import NATIVE_IDENTITIES
+
+        def identities(hosts):
+            results = {}
+            for host in hosts:
+                system, arch, distribution = NATIVE_IDENTITIES[host.id]
+                results[host.id] = Identity(host.id, system, arch, "11.1", distribution, "", 1001, "/home/test",
+                                            host.id, "boot", "sudo")
+            return results, {offline: "offline"} if offline else {}
+
+        def native(transport, python, host, identity, profile, archive, *, bootstrap):
+            installed = dict.fromkeys(profile["packages"], "1.0")
+            installed.update(profile.get("package_minimums", {}))
+            return {"installed": installed, "proposed": [], "providers": {}, "capabilities": [
+                {"id": "tool.python", "status": "ready", "observed": {"path": python, "version": "Python 3.14"}}]}
+
+        tools = {"python": "" if no_python else "/opt/python", "git": "/opt/git"}
+        output = StringIO()
+        with patch("lurker_lab.environment.cli.inspect_hosts", side_effect=identities) as identify, \
+             patch("lurker_lab.environment.cli.ssh_options"), \
+             patch("lurker_lab.environment.cli.tools_identity", return_value={"commit": "test"}), \
+             patch("lurker_lab.environment.cli.package_tools", side_effect=lambda path, version: path.write_bytes(b"zip")), \
+             patch("lurker_lab.environment.cli.resolve", return_value=tools), \
+             patch("lurker_lab.environment.cli.inspect_packages", side_effect=native) as inspect, \
+             patch("lurker_lab.environment.cli.run") as mutate, redirect_stdout(output):
+            code = main(["doctor", "--config", str(EXAMPLE), *options])
+            mutate.assert_not_called()
+            self.assertEqual(len(identify.call_args.args[0]), 1 if "--host" in options else 11)
+            if no_python:
+                inspect.assert_not_called()
+        return code, output.getvalue()
+
+    def test_eleven_host_output_is_ordered_and_one_offline_host_is_isolated(self):
+        import json
+        code, output = self.invoke("--json", offline="debian")
+        self.assertEqual(code, 2)
+        hosts = json.loads(output)["hosts"]
+        self.assertEqual(list(hosts), list(load_site(EXAMPLE).hosts))
+        self.assertEqual(hosts["debian"]["reason"], "offline")
+        self.assertEqual(sum(item["status"] == "ready" for item in hosts.values()), 10)
+
+    def test_terminal_checklist_reports_versions_and_blocked_bootstrap(self):
+        code, output = self.invoke("--host", "openbsd")
+        self.assertEqual(code, 0)
+        self.assertIn("[x] openssl  >= 3.6  |  3.6", output)
+        code, output = self.invoke("--host", "debian", no_python=True)
+        self.assertEqual(code, 2)
+        self.assertIn("[ ] python  >= 3.11  |  missing", output)
+        self.assertIn("[?] native checks", output)
