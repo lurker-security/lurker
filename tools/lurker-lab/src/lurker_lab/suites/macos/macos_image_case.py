@@ -8,9 +8,9 @@ import platform
 import secrets
 import stat
 
-from lurker_lab.suites.age_passphrase import terminal_check
-from lurker_lab.suites.file_objects import identity as file_identity
-from lurker_lab.suites.installed import installed_candidate, private_environment
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.file_objects import identity as file_identity
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from .macos_image_evidence import apfs_volume, apple_image_profile, disk_image_encryption, image_topology, mounted_volume
 from .macos_image_recipe import PAYLOAD, macos_image_metadata_recipe, macos_image_recipe
 from .macos_smoke import capture_state

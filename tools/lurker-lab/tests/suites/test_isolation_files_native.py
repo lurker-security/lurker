@@ -8,8 +8,8 @@ import subprocess
 import tempfile
 import unittest
 
-from lurker_lab.suites.elf_runtime import observe_elf, runtime_manifest
-from lurker_lab.suites.isolation_files import copy_runtime_file
+from lurker_lab.suites.packages.elf_runtime import observe_elf, runtime_manifest
+from lurker_lab.suites.file_crypto.isolation_files import copy_runtime_file
 
 
 @unittest.skipUnless(os.environ.get('LURKER_LAB_FILE_TOOLS'), 'native file tools were not explicitly assigned')

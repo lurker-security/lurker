@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.packages import SUFFIX, freeze_packages, target
-from lurker_lab.suites.portable import READERS, inspect_assignment
+from lurker_lab.suites.packages.portable import READERS, inspect_assignment
 
 
 class PortableDispatch(unittest.TestCase):

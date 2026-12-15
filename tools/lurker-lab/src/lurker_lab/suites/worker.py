@@ -19,15 +19,15 @@ from lurker_lab.common.transport.guest_reboot import confirm_locked_handoff, own
 from lurker_lab.common.transport.local import LocalTransport
 from .bundles import load_json, publish_manifest
 from .candidate_catalog import candidate_catalog
-from .candidate_installation import RESTORERS, admit_candidate, installation_check
-from .candidates import record_installed_package
+from lurker_lab.suites.packages.candidate_installation import RESTORERS, admit_candidate, installation_check
+from lurker_lab.suites.packages.candidates import record_installed_package
 from .cases import Case
 from .power_campaign import power_key
 from .classification import verified_in_place
-from .package_transfer import receive_package
+from lurker_lab.suites.packages.package_transfer import receive_package
 from .qa_catalog import assigned_catalog
 from .permissions import required_permissions
-from .qa_install import install_assignment
+from lurker_lab.suites.packages.qa_install import install_assignment
 from lurker_lab.common.build_cleanup import retire_build_target
 from lurker_lab.common.build_temporary import prepare_temporary, retire_temporary
 from .capacity import case_capacity, checkout_capacity

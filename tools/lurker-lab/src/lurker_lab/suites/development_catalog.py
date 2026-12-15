@@ -54,12 +54,12 @@ from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycl
 from lurker_lab.suites.bsd.bsd_veracrypt_reboot import bsd_veracrypt_reboot_recipe
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import CREDENTIALS as DRAGONFLY_LUKS1_CREDENTIALS, dragonfly_luks1_profile_recipe
 from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import DRAGONFLY_LUKS1_CIPHERS
-from .file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
+from lurker_lab.suites.file_crypto.file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
                            cms_shared_recipe, gpg_mixed_recipe, gpg_passphrase_recipe,
                            gpg_recipient_recipe)
-from .file_dependencies_recipe import file_dependencies_recipe
-from .file_output_recipe import file_output_recipe
-from .file_truncated_recipe import file_truncated_recipe
+from lurker_lab.suites.file_crypto.file_dependencies_recipe import file_dependencies_recipe
+from lurker_lab.suites.file_crypto.file_output_recipe import file_output_recipe
+from lurker_lab.suites.file_crypto.file_truncated_recipe import file_truncated_recipe
 from .helper_recipe import helper_smoke_recipe
 from lurker_lab.suites.linux.linux_block_file_recipe import linux_block_file_recipe
 from lurker_lab.suites.linux.linux_btrfs_recipe import linux_btrfs_recipe
@@ -98,7 +98,7 @@ from lurker_lab.suites.freebsd.freebsd_guardian_file import BACKENDS as FREEBSD_
 from lurker_lab.suites.freebsd.freebsd_guardian_file import freebsd_guardian_file_recipe
 from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import NATIVE_PARTITIONS as FREEBSD_NATIVE_PARTITIONS
 from lurker_lab.suites.freebsd.freebsd_guardian_storage import freebsd_guardian_storage_recipe
-from .gentoo_device_recipe import gentoo_device_recipe
+from lurker_lab.suites.packages.gentoo_device_recipe import gentoo_device_recipe
 from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from lurker_lab.suites.netbsd.netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
 from lurker_lab.suites.netbsd.netbsd_partition_case import netbsd_partition_recipe

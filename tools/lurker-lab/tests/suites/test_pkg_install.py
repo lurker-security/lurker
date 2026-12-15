@@ -5,10 +5,10 @@ from unittest.mock import patch
 import unittest
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.pkg_install import install_pkg, native_action
+from lurker_lab.suites.packages.pkg_install import install_pkg, native_action
 import test_workspace as fixtures
 import test_deb_install as lifecycle_fixtures
-from lurker_lab.suites.pkg_install import cycle_pkg
+from lurker_lab.suites.packages.pkg_install import cycle_pkg
 
 
 class NativePkgInstallProtocolTests(unittest.TestCase):
@@ -52,9 +52,9 @@ class NativePkgInstallProtocolTests(unittest.TestCase):
             python = [sys.executable, "-I", "-B", "-c", "import sys;sys.stdout.buffer.write(" + repr(json_bytes(value)) + ")"]
             method = cleanup if label == "package-restore" else operation
             return method(label, python, cwd, environment)
-        with patch("lurker_lab.suites.pkg_install.source_clean", side_effect=lambda current, inputs: current.check("source-clean", True)), \
-             patch("lurker_lab.suites.pkg_install.initial_installation", side_effect=lambda current, inputs: current.check("initial-installation-restorable", True)), \
-             patch("lurker_lab.suites.pkg_install.administrator_python", return_value="/usr/local/bin/python3.12"), \
+        with patch("lurker_lab.suites.packages.pkg_install.source_clean", side_effect=lambda current, inputs: current.check("source-clean", True)), \
+             patch("lurker_lab.suites.packages.pkg_install.initial_installation", side_effect=lambda current, inputs: current.check("initial-installation-restorable", True)), \
+             patch("lurker_lab.suites.packages.pkg_install.administrator_python", return_value="/usr/local/bin/python3.12"), \
              patch("lurker_lab.build.pkg_build.build_pkg", side_effect=self.fake_builder), \
              patch.object(case, "operation", side_effect=control), patch.object(case, "cleanup_operation", side_effect=control):
             result = case.run(lambda current: install_pkg(current, self.fixture.inputs, self.identity, self.state, self.transaction, {"token": "private control"}))
@@ -103,7 +103,7 @@ class NativePkgInstallProtocolTests(unittest.TestCase):
         fixture = lifecycle_fixtures.NativePackageLifecycleTests()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
-        with patch("lurker_lab.suites.pkg_install.native_action", side_effect=fixture.action):
+        with patch("lurker_lab.suites.packages.pkg_install.native_action", side_effect=fixture.action):
             result = fixture.case.run(lambda current: cycle_pkg(current, fixture.fixture.inputs, self.identity, fixture.state))
         self.assertEqual((result["status"], result["cleanup"]), ("PASS", "clean"))
         self.assertEqual(fixture.actions, [("probe", False), ("remove", False), ("reinstall", False), ("restore", True)])

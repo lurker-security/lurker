@@ -14,8 +14,8 @@ from lurker_lab.suites.dragonfly.dragonfly_luks1_chain import dragonfly_chain_ma
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from lurker_lab.suites.dragonfly.dragonfly_plain_fuse import require_dragonfly_fuse_tools
 from lurker_lab.suites.linux.fedora_ufs2_admission import admit_fedora_ufs2
-from .installed import private_environment
-from .installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.linux.linux_block_file_recipe import require_apfs_formatter, require_exfat_formatter, require_hammer2_formatter
 from lurker_lab.suites.linux.linux_btrfs_features import (observe_apfs_features, observe_btrfs_features, observe_exfat_features, observe_ext4_features, observe_hammer2_features,
                                    observe_ntfs_features, observe_ufs1_features, observe_ufs2_features, observe_xfs_features,
@@ -36,7 +36,7 @@ from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture
 from lurker_lab.common.openbsd_guard import root_path as openbsd_root_path
 from lurker_lab.suites.linux.opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
 from lurker_lab.suites.linux.opensuse_ufs2_access import unrelated_account, verify_reopened_access
-from .pkg_guard import root_path as freebsd_root_path
+from lurker_lab.suites.packages.pkg_guard import root_path as freebsd_root_path
 from .private_cleanup import cleanup_private_trees
 from .storage_busy import observe_busy_close
 from .storage_case_inputs import prepare_storage_case_inputs, require_sqlite_runtime

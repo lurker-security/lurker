@@ -19,7 +19,7 @@ from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_FUSE_FILES
 from lurker_lab.suites.freebsd.freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS, administrator_freebsd_storage_source
 from lurker_lab.suites.freebsd.freebsd_storage_smoke import (freebsd_ext4_mount_matches, freebsd_fuse_mount_matches,
                                    freebsd_hammer2_mount_matches, freebsd_zfs_mount_matches)
-from .pkg_program import administrator_python as freebsd_administrator_python
+from lurker_lab.suites.packages.pkg_program import administrator_python as freebsd_administrator_python
 from .mount_probe import NativeMountProbe, compile_mount_probe
 from .mounted_identity import MountGuard, mounted_mode_matches
 from .mounted_payload import PayloadFailure,run_payload_phase
@@ -35,7 +35,7 @@ from lurker_lab.common.openbsd_guard import boot_identity as openbsd_boot_identi
 from lurker_lab.suites.openbsd.openbsd_mount import administrator_mount_source
 from lurker_lab.suites.openbsd.openbsd_storage_fixture import administrator_openbsd_fixture_source
 from .payload_inputs import load_payload_inputs
-from .pkg_guard import pkg_boot_identity
+from lurker_lab.suites.packages.pkg_guard import pkg_boot_identity
 from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_REBOOT, NETBSD_CONFIGURED_CLOSE, NETBSD_FFS1, NETBSD_REBOOT, NETBSD_ZFS_REBOOT,
                                       OPENBSD_CONFIGURED_CLOSE, OPENBSD_REBOOT, SQLITE_PROFILES,
                                       stable_storage_chain, storage_payload_profile)

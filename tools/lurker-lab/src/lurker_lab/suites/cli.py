@@ -8,7 +8,7 @@ import sys
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.inventory import load_site
-from .candidates import publish_candidates
+from lurker_lab.suites.packages.candidates import publish_candidates
 from .development_catalog import DEVELOPMENT_SUITES
 from .coordinator import collect_round, run_pilot, start_round
 from .qa_planner import prepare_qa

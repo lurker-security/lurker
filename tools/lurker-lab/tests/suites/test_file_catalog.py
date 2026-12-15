@@ -4,10 +4,10 @@ from types import SimpleNamespace
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.assertions import validate_expected
 from lurker_lab.suites.catalog import BITCOIN, PILOT_IDS, pilot_recipes, qualification_catalog
-from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, GPG_WRONG_PASSPHRASE, age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe, gpg_mixed_recipe
+from lurker_lab.suites.file_crypto.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, GPG_WRONG_PASSPHRASE, age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe, gpg_mixed_recipe
 from lurker_lab.suites.schema import case_key
-from lurker_lab.suites.file_catalog import require_file_recipe
-from lurker_lab.suites.file_catalog import CMS_CERTIFICATE_LABELS, CMS_KEY_LENGTH_DIAGNOSTIC, CMS_WRONG_PASSPHRASE, cms_mixed_recipe, cms_recipient_recipe, cms_shared_recipe
+from lurker_lab.suites.file_crypto.file_catalog import require_file_recipe
+from lurker_lab.suites.file_crypto.file_catalog import CMS_CERTIFICATE_LABELS, CMS_KEY_LENGTH_DIAGNOSTIC, CMS_WRONG_PASSPHRASE, cms_mixed_recipe, cms_recipient_recipe, cms_shared_recipe
 
 
 class FileCatalogTests(unittest.TestCase):

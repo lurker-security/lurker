@@ -28,7 +28,7 @@ class PackageCommandTests(unittest.TestCase):
             with (patch("lurker_lab.suites.qa_planner.tools_identity", return_value=tool_identity()),
                   patch("lurker_lab.suites.coordinator.SSH", side_effect=RemoteError("offline")) as ssh,
                   patch("lurker_lab.common.transport.contact.poll", side_effect=TimeoutError("deadline")) as retries,
-                  patch("lurker_lab.suites.candidates.publish_candidates", side_effect=AssertionError("no builds")),
+                  patch("lurker_lab.suites.packages.candidates.publish_candidates", side_effect=AssertionError("no builds")),
                   patch("subprocess.Popen", side_effect=AssertionError("unexpected process")),
                   redirect_stdout(StringIO())):
                 self.assertEqual(main(["all", "--config", str(config), "--packages", str(packages)]), 2)

@@ -3,7 +3,7 @@ import socket
 import tempfile
 import unittest
 
-from lurker_lab.suites.gpg_agent_paths import (admit_socket, native_socket_subdirectory,
+from lurker_lab.suites.file_crypto.gpg_agent_paths import (admit_socket, native_socket_subdirectory,
                                              remove_empty_socket_directory, verify_directories)
 
 

@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from lurker_lab.suites.gentoo_install import cycle_gentoo, install_gentoo
+from lurker_lab.suites.packages.gentoo_install import cycle_gentoo, install_gentoo
 import test_rpm_install as fixtures
 
 

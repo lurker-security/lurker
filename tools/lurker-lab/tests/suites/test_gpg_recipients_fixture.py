@@ -9,8 +9,8 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.cases import CaseBlocked
 from lurker_lab.suites.catalog import assertion
-from lurker_lab.suites.gpg_agent_paths import directory_identity
-from lurker_lab.suites.gpg_recipients_fixture import GnuPGRecipients
+from lurker_lab.suites.file_crypto.gpg_agent_paths import directory_identity
+from lurker_lab.suites.file_crypto.gpg_recipients_fixture import GnuPGRecipients
 import test_workspace as fixtures
 from test_gpg_agent_scope import AGENT
 from test_gpg_keyring import LISTING
@@ -109,7 +109,7 @@ class GnuPGRecipientFixtureTests(unittest.TestCase):
         def changed(path):
             value = original(path)
             return value | {'inode': 0} if Path(path) == self.recipients.root else value
-        with patch('lurker_lab.suites.gpg_recipients_fixture.directory_identity', side_effect=changed):
+        with patch('lurker_lab.suites.file_crypto.gpg_recipients_fixture.directory_identity', side_effect=changed):
             result = self.recipients.close()
         self.assertFalse(result['clean'])
         self.assertTrue(self.recipients.root.exists())

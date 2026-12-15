@@ -4,7 +4,7 @@ import os
 from unittest.mock import patch
 import unittest
 
-from lurker_lab.suites.pkg_transaction import ROOT_PREPARE
+from lurker_lab.suites.packages.pkg_transaction import ROOT_PREPARE
 
 
 class ProtectedPkgProgramTests(unittest.TestCase):

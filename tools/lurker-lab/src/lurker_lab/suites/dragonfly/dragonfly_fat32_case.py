@@ -12,8 +12,8 @@ from lurker_lab.suites.bsd.bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
 from lurker_lab.suites.bsd.bsd_veracrypt_refusal import BSDVeraCryptRefusal
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.catalog import assertion, key_for
-from lurker_lab.suites.pkg_guard import boot_fields, boot_matches, guard_owner, root_path
-from lurker_lab.suites.pkg_program import administrator_python
+from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, guard_owner, root_path
+from lurker_lab.suites.packages.pkg_program import administrator_python
 from lurker_lab.suites.storage_source_digest import VERACRYPT_FILE_BYTES
 
 

@@ -8,9 +8,9 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.file_dependencies import file_dependencies
-from lurker_lab.suites.file_dependencies_recipe import file_dependencies_recipe
-from lurker_lab.suites.isolation_commands import DEPENDENCY_DIAGNOSTICS
+from lurker_lab.suites.file_crypto.file_dependencies import file_dependencies
+from lurker_lab.suites.file_crypto.file_dependencies_recipe import file_dependencies_recipe
+from lurker_lab.suites.file_crypto.isolation_commands import DEPENDENCY_DIAGNOSTICS
 from test_file_output import PASSWORD
 from test_file_truncated import TruncatedControl
 
@@ -54,8 +54,8 @@ else:
                  'verified_installation_lock': lock if same_lock else {}}
         self.case = self.fixture.case('E01', configure, host='macos')
         post = {'bytes_match': post_match, 'admin_owned': True}
-        with (patch('lurker_lab.suites.file_dependencies.administrator_python', side_effect=AssertionError),
-              patch('lurker_lab.suites.file_dependencies.installed_candidate', side_effect=self.installed),
+        with (patch('lurker_lab.suites.file_crypto.file_dependencies.administrator_python', side_effect=AssertionError),
+              patch('lurker_lab.suites.file_crypto.file_dependencies.installed_candidate', side_effect=self.installed),
               patch('lurker_lab.suites.macos.macos_file_dependencies.macos_candidate', return_value=post),
               patch('lurker_lab.suites.macos.macos_file_dependencies.sandbox_prefix', side_effect=launcher),
               patch('lurker_lab.suites.macos.macos_file_dependencies.secrets.token_urlsafe', return_value=PASSWORD) as generated):

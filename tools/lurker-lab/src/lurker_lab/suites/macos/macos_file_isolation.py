@@ -8,8 +8,8 @@ from pathlib import Path
 import re
 import stat
 
-from lurker_lab.suites.file_discovery import discovery_candidates
-from lurker_lab.suites.file_objects import identity
+from lurker_lab.suites.file_crypto.file_discovery import discovery_candidates
+from lurker_lab.suites.file_crypto.file_objects import identity
 from .macos_guard import trusted_path
 
 

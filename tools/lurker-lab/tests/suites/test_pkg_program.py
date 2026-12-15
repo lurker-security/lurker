@@ -6,7 +6,7 @@ from unittest.mock import patch
 import unittest
 
 from lurker_lab.common.records import json_bytes, sha256_file
-from lurker_lab.suites.pkg_program import AUDITOR_SOURCE, administrator_python
+from lurker_lab.suites.packages.pkg_program import AUDITOR_SOURCE, administrator_python
 import test_pkg_build as fixtures
 
 
@@ -20,7 +20,7 @@ class FixedProgramTests(unittest.TestCase):
 
     def test_user_owned_python_cannot_be_selected_for_administrator_execution(self):
         with patch.object(Path, "exists", return_value=True), \
-             patch("lurker_lab.suites.pkg_program.administrator_file", side_effect=ValueError("unsafe administrator path")):
+             patch("lurker_lab.suites.packages.pkg_program.administrator_file", side_effect=ValueError("unsafe administrator path")):
             with self.assertRaisesRegex(ValueError, "unsafe administrator path"):
                 administrator_python()
 

@@ -8,10 +8,10 @@ import re
 
 from lurker_lab.common.records import json_bytes, read_json, sha256_file
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.installed import installed_candidate, private_environment
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.common import openbsd_guard
-from lurker_lab.suites import pkg_program
+from lurker_lab.suites.packages import pkg_program
 from .bsd_reader_admin import BACKEND, CLI, administrator_source, bounded_regular_file
 from .bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
 from lurker_lab.suites.reader_seeds import BUNDLE_SHA256, seed_lock

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.elf_runtime import MAX_FILE, observe_elf, parse_ldd, runtime_manifest
+from lurker_lab.suites.packages.elf_runtime import MAX_FILE, observe_elf, parse_ldd, runtime_manifest
 
 
 def write_elf(path, interpreter=b'/libexec/fixture-loader\x00', order='<', count=1):
@@ -150,7 +150,7 @@ class ELFRuntimeControls(unittest.TestCase):
             runtime_manifest(str(self.executable), 'Linux', lambda argv: None)
 
     def test_root_and_unsupported_system_cannot_run_loader_observation(self):
-        with patch('lurker_lab.suites.elf_runtime.os.geteuid', return_value=0):
+        with patch('lurker_lab.suites.packages.elf_runtime.os.geteuid', return_value=0):
             with self.assertRaisesRegex(ValueError, 'login-user'):
                 runtime_manifest(str(self.executable), 'Linux', lambda argv: None)
         with self.assertRaisesRegex(ValueError, 'supported'):

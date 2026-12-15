@@ -2,7 +2,7 @@ import stat
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_devices import FILE_DEVICE_MODES, create_file_devices, device_tree_records, native_file_devices
+from lurker_lab.suites.file_crypto.isolation_devices import FILE_DEVICE_MODES, create_file_devices, device_tree_records, native_file_devices
 
 
 class IsolationDeviceControls(unittest.TestCase):

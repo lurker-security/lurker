@@ -3,7 +3,7 @@ import subprocess
 import sys
 import unittest
 
-from lurker_lab.suites.deb_transaction import ROOT_MUTATE, ROOT_PREPARE
+from lurker_lab.suites.packages.deb_transaction import ROOT_MUTATE, ROOT_PREPARE
 
 
 class NativeTransactionBoundaryTests(unittest.TestCase):

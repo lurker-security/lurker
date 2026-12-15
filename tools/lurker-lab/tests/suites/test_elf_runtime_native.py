@@ -7,7 +7,7 @@ import platform
 import subprocess
 import unittest
 
-from lurker_lab.suites.elf_runtime import observe_elf, runtime_manifest
+from lurker_lab.suites.packages.elf_runtime import observe_elf, runtime_manifest
 
 
 @unittest.skipUnless(os.environ.get('LURKER_LAB_FILE_TOOLS'), 'native file tools were not explicitly assigned')

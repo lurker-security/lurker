@@ -13,8 +13,8 @@ from urllib.parse import unquote
 
 from lurker_lab.common.source import package_tools
 from lurker_lab.common.commands import execute, utc_now, utc_text
-from lurker_lab.suites.gpg_agent import GnuPGAgentScope
-from lurker_lab.suites.gpg_agent_paths import admit_socket, remove_empty_socket_directory
+from lurker_lab.suites.file_crypto.gpg_agent import GnuPGAgentScope
+from lurker_lab.suites.file_crypto.gpg_agent_paths import admit_socket, remove_empty_socket_directory
 
 
 @unittest.skipUnless(os.environ.get('LURKER_LAB_GPG_TOOLS'), 'native GnuPG tools were not explicitly assigned')

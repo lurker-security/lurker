@@ -13,7 +13,7 @@ from lurker_lab.common.records import bounded_regular_file
 from lurker_lab.suites.bsd.bsd_worker_loss import bound_worker_session, private_session_record
 from lurker_lab.suites.catalog import assertion
 from lurker_lab.suites.directory_preferences import case_sessions
-from lurker_lab.suites.installed import installed_under_lock
+from lurker_lab.suites.packages.installed import installed_under_lock
 from .macos_directory_storage import MacDirectoryStorage, OPERATION
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import admit_image_case

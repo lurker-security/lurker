@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.installed_helper import installed_helper, installed_package_unchanged
+from lurker_lab.suites.packages.installed_helper import installed_helper, installed_package_unchanged
 
 
 class InstalledHelperControls(unittest.TestCase):
@@ -22,7 +22,7 @@ class InstalledHelperControls(unittest.TestCase):
             record = {'sha256':'b'*64} | ({'mode':0o755,'bytes':8} if layout == 'macos' else {'executable':True})
             state = {'installed':{'path':cli,'layout':layout,'files':{name:record},'sha256':'c'*64}}
             case = self.case()
-            with patch('lurker_lab.suites.installed_helper.installed_candidate', return_value=cli) as admission:
+            with patch('lurker_lab.suites.packages.installed_helper.installed_candidate', return_value=cli) as admission:
                 self.assertEqual(installed_helper(case,state),helper)
             admission.assert_called_once_with(case,state)
             case.check.assert_called_once_with('installed-helper-admitted',True)
@@ -33,14 +33,14 @@ class InstalledHelperControls(unittest.TestCase):
                        {'sha256':'b'*64,'executable':1}, {'sha256':'not-a-digest','executable':True}):
             state={'installed':{'layout':'linux','files':{'usr/lib/lurker/bin/lurker-helper':record},'sha256':'c'*64}}
             case=self.case()
-            with patch('lurker_lab.suites.installed_helper.installed_candidate',return_value='/usr/lib/lurker/bin/lurker'):
+            with patch('lurker_lab.suites.packages.installed_helper.installed_candidate',return_value='/usr/lib/lurker/bin/lurker'):
                 with self.assertRaisesRegex(CaseFailed,'installed-helper-admitted'):
                     installed_helper(case,state)
             case.add_evidence.assert_not_called()
 
     def test_failed_package_admission_cannot_be_replaced_with_helper_path_lookup(self):
         case=self.case()
-        with patch('lurker_lab.suites.installed_helper.installed_candidate',side_effect=CaseFailed('installed-artifact-match')):
+        with patch('lurker_lab.suites.packages.installed_helper.installed_candidate',side_effect=CaseFailed('installed-artifact-match')):
             with self.assertRaisesRegex(CaseFailed,'installed-artifact-match'):
                 installed_helper(case,{})
         case.check.assert_not_called()
@@ -48,12 +48,12 @@ class InstalledHelperControls(unittest.TestCase):
     def test_final_package_observation_is_fresh_for_every_unix_layout(self):
         for layout in ('linux','pkg','netbsd','openbsd'):
             state={'installed':{'layout':layout,'files':{'fixed':'inventory'}}}
-            with patch('lurker_lab.suites.installed_helper.observe_files',return_value={'bytes_match':False,'admin_owned':True}) as observe:
+            with patch('lurker_lab.suites.packages.installed_helper.observe_files',return_value={'bytes_match':False,'admin_owned':True}) as observe:
                 self.assertFalse(installed_package_unchanged(state)['bytes_match'])
             observe.assert_called_once_with(state['installed']['files'],layout=layout)
 
     def test_mac_final_observation_keeps_its_original_active_package_transaction(self):
         state={'installed':{'layout':'macos','transaction':'a'*32}}
-        with patch('lurker_lab.suites.installed_helper.macos_candidate',return_value={'bytes_match':True,'admin_owned':True}) as observe:
+        with patch('lurker_lab.suites.packages.installed_helper.macos_candidate',return_value={'bytes_match':True,'admin_owned':True}) as observe:
             self.assertTrue(installed_package_unchanged(state)['bytes_match'])
         observe.assert_called_once_with(state['installed'],state)

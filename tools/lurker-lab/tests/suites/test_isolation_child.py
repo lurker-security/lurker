@@ -3,7 +3,7 @@ import inspect
 from types import SimpleNamespace
 import unittest
 
-from lurker_lab.suites.isolation_child import confined_child
+from lurker_lab.suites.file_crypto.isolation_child import confined_child
 
 
 class Executed(Exception):

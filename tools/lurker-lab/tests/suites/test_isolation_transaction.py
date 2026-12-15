@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_transaction import FileIsolationTransaction
+from lurker_lab.suites.file_crypto.isolation_transaction import FileIsolationTransaction
 
 
 class FileTransactionControls(unittest.TestCase):
@@ -25,7 +25,7 @@ class FileTransactionControls(unittest.TestCase):
         self.inputs = SimpleNamespace(source=self.root, environment={'PATH':'/usr/bin'})
         self.identity = SimpleNamespace(system='Linux', sudo='/usr/bin/sudo')
         self.state, self.lock = {}, {'token':'b'*32,'uid':1001}
-        patched = patch('lurker_lab.suites.isolation_transaction.administrator_source', side_effect=lambda system,profile:'fixed-'+profile)
+        patched = patch('lurker_lab.suites.file_crypto.isolation_transaction.administrator_source', side_effect=lambda system,profile:'fixed-'+profile)
         patched.start()
         self.addCleanup(patched.stop)
         self.transaction = FileIsolationTransaction(self.case,self.inputs,self.identity,self.state,self.lock,'/usr/bin/python3')

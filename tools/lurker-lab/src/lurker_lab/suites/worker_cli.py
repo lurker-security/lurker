@@ -19,7 +19,7 @@ from .collection import collection_lock
 from lurker_lab.common.commands import utc_now
 from .coordinator import prepare_transfer
 from .frozen import verify_archive
-from .package_transfer import stage_local_package
+from lurker_lab.suites.packages.package_transfer import stage_local_package
 from .schema import timestamp
 from .snapshots import exit_code
 from .worker import native_identity

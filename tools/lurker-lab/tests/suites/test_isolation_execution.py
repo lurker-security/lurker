@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_execution import run_isolated_file_command
+from lurker_lab.suites.file_crypto.isolation_execution import run_isolated_file_command
 
 
 SECRET = b'Native-private-isolation-control-961374'
@@ -34,7 +34,7 @@ class FileExecutionControls(unittest.TestCase):
     def controls(self):
         stack = ExitStack()
         self.addCleanup(stack.close)
-        module = 'lurker_lab.suites.isolation_execution.'
+        module = 'lurker_lab.suites.file_crypto.isolation_execution.'
         stack.enter_context(patch(module+'os.getuid', return_value=0))
         stack.enter_context(patch(module+'os.geteuid', return_value=0))
         stack.enter_context(patch(module+'isolation_command', return_value=self.command))

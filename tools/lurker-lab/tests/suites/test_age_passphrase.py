@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.age_passphrase import age_passphrase
+from lurker_lab.suites.file_crypto.age_passphrase import age_passphrase
 import test_workspace as fixtures
 
 
@@ -61,8 +61,8 @@ class NativeAgeCaseTests(unittest.TestCase):
         def configure(recipe):
             recipe["parameters"]["input"] = self.expected
         case = self.fixture.case("E01", configure, host=host)
-        with patch("lurker_lab.suites.age_passphrase.installed_candidate", side_effect=self.installed), \
-             patch("lurker_lab.suites.age_passphrase.secrets.token_urlsafe", side_effect=[RIGHT, WRONG]) as credentials, \
+        with patch("lurker_lab.suites.file_crypto.age_passphrase.installed_candidate", side_effect=self.installed), \
+             patch("lurker_lab.suites.file_crypto.age_passphrase.secrets.token_urlsafe", side_effect=[RIGHT, WRONG]) as credentials, \
              patch.object(case, "private_terminal_operation", wraps=case.private_terminal_operation) as terminal:
             system = "Darwin" if host == "macos" else "Linux"
             result = case.run(lambda item: age_passphrase(item, self.inputs, SimpleNamespace(host_id=host, system=system), {}, self.payload))

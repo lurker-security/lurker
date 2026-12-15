@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.pkg_guard import boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner
+from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner
 
 
 class PkgOwnerControls(unittest.TestCase):
@@ -21,7 +21,7 @@ class PkgOwnerControls(unittest.TestCase):
                                     ('FreeBSD', 0, {'host_id': 'dragonflybsd'}), ('FreeBSD', 0, {'token': 'a'*31}),
                                     ('FreeBSD', 0, {'operation': '../root'}), ('FreeBSD', 0, {'boot': 'unknown'})):
             with self.subTest(change=change), patch('platform.system', return_value=system), patch('os.geteuid', return_value=uid), \
-                    patch('lurker_lab.suites.pkg_guard.root_path') as paths:
+                    patch('lurker_lab.suites.packages.pkg_guard.root_path') as paths:
                 with self.assertRaises(ValueError):
                     guard_owner(self.owner() | change)
                 paths.assert_not_called()
@@ -44,14 +44,14 @@ class PkgOwnerControls(unittest.TestCase):
             def native_path(value, directory=False, single=False):
                 return root if directory else root / Path(value).name
             with patch('platform.system', return_value='FreeBSD'), patch('os.geteuid', return_value=0), \
-                    patch('lurker_lab.suites.pkg_guard.root_path', side_effect=native_path), \
+                    patch('lurker_lab.suites.packages.pkg_guard.root_path', side_effect=native_path), \
                     patch.object(Path, 'is_file', return_value=True), patch('pwd.getpwuid'), \
-                    patch('lurker_lab.suites.pkg_guard.boot_matches', return_value=True):
+                    patch('lurker_lab.suites.packages.pkg_guard.boot_matches', return_value=True):
                 self.assertEqual(guard_owner(owner), owner)
                 for change in ({'token': 'c'*32}, {'machine': 'd'*64}, {'boot': owner['boot'].replace('1234567890', '1234567891')}):
                     with self.assertRaises(ValueError):
                         guard_owner(owner | change)
-                with patch('lurker_lab.suites.pkg_guard.boot_matches', return_value=False), self.assertRaisesRegex(ValueError, 'boot identity'):
+                with patch('lurker_lab.suites.packages.pkg_guard.boot_matches', return_value=False), self.assertRaisesRegex(ValueError, 'boot identity'):
                     guard_owner(owner)
 
 
@@ -66,9 +66,9 @@ class PkgOwnerControls(unittest.TestCase):
             (marker / 'boot').write_text(current)
             (marker / 'owner.json').write_text(json.dumps(owner))
             (marker / 'release').write_text('same-kernel')
-            with (patch('lurker_lab.suites.pkg_guard.root_path', side_effect=lambda path, **kwargs: path),
+            with (patch('lurker_lab.suites.packages.pkg_guard.root_path', side_effect=lambda path, **kwargs: path),
                   patch('os.uname', return_value=SimpleNamespace(release='same-kernel')),
-                  patch('lurker_lab.suites.pkg_guard.boot_matches', side_effect=lambda boot: boot == current)):
+                  patch('lurker_lab.suites.packages.pkg_guard.boot_matches', side_effect=lambda boot: boot == current)):
                 self.assertTrue(confirmed_pkg_handoff(active, owner, 'DragonFly'))
                 self.assertFalse(confirmed_pkg_handoff(active, owner | {'token': 'c' * 32}, 'DragonFly'))
                 (marker / 'boot').write_text(owner['boot'])

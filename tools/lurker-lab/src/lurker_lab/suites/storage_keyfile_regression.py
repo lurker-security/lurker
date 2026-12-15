@@ -4,10 +4,10 @@ import os
 import secrets
 import stat
 
-from .age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .catalog import assertion
 from .credential_smoke import keyfile_snapshot
-from .installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.linux.linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 from .schema import case_key
 from .storage_refusal_observation import closed_ciphertext_digest, observe_closed_refusal

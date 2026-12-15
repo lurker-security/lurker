@@ -201,7 +201,7 @@ def admit_writable_ufs1(case, identity):
     case.check('ufs-module-selected', True)
     module = selected['module']
     if identity.host_id == 'gentoo':
-        from lurker_lab.suites.gentoo_ufs_module import gentoo_ufs_write_support
+        from lurker_lab.suites.packages.gentoo_ufs_module import gentoo_ufs_write_support
 
         if not module.get('srcversion') and not selected['selected_build_id']:
             case.block('setup', {'capability': 'verify-loaded-ufs-driver', 'kernel': identity.release})

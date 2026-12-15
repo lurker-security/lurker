@@ -16,7 +16,7 @@ from .dragonfly_state import parse_disks
 from .dragonfly_vnode_identity import decode_dragonfly_vnode, dragonfly_vnode_identity, read_dragonfly_vnode
 from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
-from lurker_lab.suites.pkg_guard import root_path
+from lurker_lab.suites.packages.pkg_guard import root_path
 
 
 # Keep a MiB at each end for GPT headers, tables and alignment.

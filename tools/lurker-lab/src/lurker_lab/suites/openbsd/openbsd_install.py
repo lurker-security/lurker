@@ -9,7 +9,7 @@ from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from .openbsd_mutation import ROOT_MUTATE
 from .openbsd_prepare import ROOT_PREPARE
-from lurker_lab.suites.package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
+from lurker_lab.suites.packages.package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
 from lurker_lab.suites.workspace import source_clean
 
 

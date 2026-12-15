@@ -2,9 +2,9 @@ import ast
 from pathlib import Path
 import unittest
 
-from lurker_lab.suites.arch_prepare import ROOT_PREPARE
-from lurker_lab.suites.arch_mutation import ROOT_MUTATE
-from lurker_lab.suites.arch_program import AUDITOR_SOURCE
+from lurker_lab.suites.packages.arch_prepare import ROOT_PREPARE
+from lurker_lab.suites.packages.arch_mutation import ROOT_MUTATE
+from lurker_lab.suites.packages.arch_program import AUDITOR_SOURCE
 import test_arch_metadata as fixtures
 
 

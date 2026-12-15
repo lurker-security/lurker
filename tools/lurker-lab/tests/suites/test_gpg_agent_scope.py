@@ -12,8 +12,8 @@ from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.gpg_agent import GnuPGAgentScope
-from lurker_lab.suites.gpg_agent_paths import admit_socket
+from lurker_lab.suites.file_crypto.gpg_agent import GnuPGAgentScope
+from lurker_lab.suites.file_crypto.gpg_agent_paths import admit_socket
 
 
 AGENT = r'''import os,pathlib,socket,sys
@@ -103,7 +103,7 @@ class GnuPGAgentScopeTests(unittest.TestCase):
             observations.append(signature)
             return signature
 
-        with patch('lurker_lab.suites.gpg_agent_scope.process_identity', side_effect=observe):
+        with patch('lurker_lab.suites.file_crypto.gpg_agent_scope.process_identity', side_effect=observe):
             scope = self.start('alice')
 
         self.assertEqual(observations[0], '-')

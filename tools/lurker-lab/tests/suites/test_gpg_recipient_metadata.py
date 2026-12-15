@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.gpg_recipient_metadata import LIMIT, observe_recipient_prefix, recipient_profile
+from lurker_lab.suites.file_crypto.gpg_recipient_metadata import LIMIT, observe_recipient_prefix, recipient_profile
 
 
 def packet(tag, body):

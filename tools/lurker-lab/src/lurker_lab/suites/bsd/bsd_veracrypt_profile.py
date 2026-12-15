@@ -9,7 +9,7 @@ from .bsd_veracrypt_refusal import BSDVeraCryptRefusal
 from lurker_lab.suites.catalog import assertion, key_for
 from lurker_lab.suites.credential_smoke import keyfile_snapshot
 from lurker_lab.suites.dragonfly.dragonfly_veracrypt_header import ITERATIONS, keyfile_header_credential, native_header_library, native_header_profiles
-from lurker_lab.suites.file_objects import identity as file_identity
+from lurker_lab.suites.file_crypto.file_objects import identity as file_identity
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from lurker_lab.suites.storage_keyfile_regression import prepare_binary_keyfiles
 from lurker_lab.suites.storage_source_digest import read_veracrypt_header_regions, veracrypt_header_digests

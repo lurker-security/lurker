@@ -4,7 +4,7 @@ import hashlib
 import re
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.installed_files import observe_files
+from lurker_lab.suites.packages.installed_files import observe_files
 from .openbsd_database import inspect_database
 from lurker_lab.common.openbsd_guard import root_path
 

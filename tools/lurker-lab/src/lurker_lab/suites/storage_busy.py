@@ -2,8 +2,8 @@
 
 import os
 
-from .age_passphrase import terminal_check
-from .installed_helper import installed_package_unchanged
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_namespace import protected_payload_snapshot

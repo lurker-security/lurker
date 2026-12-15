@@ -6,7 +6,7 @@ from lurker_lab.common.linux_kernel import module
 from lurker_lab.common.recipes.component_proof import observe_installation
 
 from .linux_install import native_action
-from lurker_lab.suites.rpm_existing import check_existing_rpm
+from lurker_lab.suites.packages.rpm_existing import check_existing_rpm
 
 
 def verify_leap_rpm(case, inputs, identity, state):

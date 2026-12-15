@@ -6,7 +6,7 @@ import stat
 
 from lurker_lab.suites.catalog import assertion, key_for
 from lurker_lab.suites.execution_order import with_file_prerequisite
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .macos_image_case import DISKUTIL, HDIUTIL, MacImageLifecycle, admit_image_case, image_identity
 from .macos_image_evidence import apfs_volume, disk_image_encryption, image_topology, mounted_volume
 from .macos_keyfile_case import ENGINE, MacVeraCryptKeyfile

@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 
-from lurker_lab.suites.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from .linux_state import storage_state
 
 

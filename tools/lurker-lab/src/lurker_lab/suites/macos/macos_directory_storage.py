@@ -3,7 +3,7 @@
 import stat
 
 from lurker_lab.suites.catalog import assertion, key_for
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .macos_backing import DRIVERS
 from .macos_directory_case import MacDirectoryLifecycle, macos_directory_fixture
 from .macos_guardian_evidence import mount_record

@@ -15,7 +15,7 @@ from .dragonfly_partition import (DISK_UNIT_MASK, HAMMER2_GPT_TYPE, SECTOR_BYTES
                                   dragonfly_disk_unit, dragonfly_gpt_partition, dragonfly_partition_identity)
 from lurker_lab.suites.freebsd.freebsd_state import parse_mounts
 from lurker_lab.suites.mounted_identity import mount_unescape
-from lurker_lab.suites.pkg_guard import boot_fields, boot_matches, guard_owner, root_path
+from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, guard_owner, root_path
 from lurker_lab.suites.storage_source_digest import VERACRYPT_HEADER_REGION
 
 

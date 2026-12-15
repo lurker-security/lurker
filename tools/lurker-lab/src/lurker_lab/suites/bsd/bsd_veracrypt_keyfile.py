@@ -7,13 +7,13 @@ import platform
 import stat
 import tempfile
 
-from lurker_lab.suites.age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
 from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
 from lurker_lab.suites.catalog import assertion, key_for
 from lurker_lab.suites.credential_smoke import keyfile_snapshot
 from lurker_lab.suites.freebsd.freebsd_state import storage_restored
-from lurker_lab.suites.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.common.recipes.pkg_inputs import administrator_file

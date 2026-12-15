@@ -8,7 +8,7 @@ import threading
 import time
 import unittest
 
-from lurker_lab.suites.gpg_agent_protocol import AgentConnection, socket_identity
+from lurker_lab.suites.file_crypto.gpg_agent_protocol import AgentConnection, socket_identity
 
 
 class AgentProtocolTests(unittest.TestCase):

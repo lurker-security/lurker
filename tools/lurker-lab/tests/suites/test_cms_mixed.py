@@ -7,8 +7,8 @@ from unittest.mock import patch
 import zipfile
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.cms_mixed import cms_mixed
-from lurker_lab.suites.file_catalog import CMS_WRONG_PASSPHRASE, cms_mixed_recipe
+from lurker_lab.suites.file_crypto.cms_mixed import cms_mixed
+from lurker_lab.suites.file_crypto.file_catalog import CMS_WRONG_PASSPHRASE, cms_mixed_recipe
 import test_cms_certificates as generation
 import test_cms_recipients as recipients
 import test_cms_shared as shared
@@ -98,7 +98,7 @@ class CMSMixedCaseTests(unittest.TestCase):
     def write_reference(self, code):
         with zipfile.ZipFile(self.original_archive) as original, zipfile.ZipFile(self.archive, 'w') as output:
             for item in original.infolist():
-                output.writestr(item, code.encode() if item.filename == 'lurker_lab/suites/cms_reference.py' else original.read(item.filename))
+                output.writestr(item, code.encode() if item.filename == 'lurker_lab/suites/file_crypto/cms_reference.py' else original.read(item.filename))
 
     def change_reference(self, marker, code):
         self.write_reference(self.reference.replace(marker, code))
@@ -111,9 +111,9 @@ class CMSMixedCaseTests(unittest.TestCase):
             recipe['parameters']['input'] = self.control.expected
         self.case = self.fixture.case('E01', configure, host=host)
         identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
-        with patch('lurker_lab.suites.cms_mixed.installed_candidate', side_effect=self.control.installed), \
-             patch('lurker_lab.suites.cms_mixed.secrets.token_urlsafe', side_effect=[PASSWORD, WRONG]) as tokens, \
-             patch('lurker_lab.suites.cms_mixed.secrets.token_bytes', return_value=KEY):
+        with patch('lurker_lab.suites.file_crypto.cms_mixed.installed_candidate', side_effect=self.control.installed), \
+             patch('lurker_lab.suites.file_crypto.cms_mixed.secrets.token_urlsafe', side_effect=[PASSWORD, WRONG]) as tokens, \
+             patch('lurker_lab.suites.file_crypto.cms_mixed.secrets.token_bytes', return_value=KEY):
             result = self.case.run(lambda case: cms_mixed(case, self.inputs, identity, {}, self.control.payload))
         self.token_calls = tokens.call_count
         self.assertIn(result['cleanup'], {'clean', 'not-needed'})

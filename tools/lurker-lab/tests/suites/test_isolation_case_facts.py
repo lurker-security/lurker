@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_case import file_case_facts
-from lurker_lab.suites.isolation_root import root_tree
+from lurker_lab.suites.file_crypto.isolation_case import file_case_facts
+from lurker_lab.suites.file_crypto.isolation_root import root_tree
 
 
 class FileCaseFactControls(unittest.TestCase):
@@ -23,7 +23,7 @@ class FileCaseFactControls(unittest.TestCase):
         self.write('restored.pdf', self.data)
         self.write('encrypted.age', b'private-control-ciphertext'*8)
         self.prepared = {'root': str(self.root)}
-        module = 'lurker_lab.suites.isolation_case.'
+        module = 'lurker_lab.suites.file_crypto.isolation_case.'
         for name, options in (
             ('inspect_execution_root', {'side_effect': lambda *args: (self.prepared, root_tree(self.root))}),
             ('startup_query', {'return_value': lambda _: None}),
@@ -55,7 +55,7 @@ class FileCaseFactControls(unittest.TestCase):
         self.write('restored.pdf', b'x'*len(self.data))
         tree = root_tree(self.root)
         next(record for record in tree if record['path'] == '/work/payload/restored.pdf')['sha256'] = hashlib.sha256(self.data).hexdigest()
-        with patch('lurker_lab.suites.isolation_case.inspect_execution_root', return_value=(self.prepared, tree)):
+        with patch('lurker_lab.suites.file_crypto.isolation_case.inspect_execution_root', return_value=(self.prepared, tree)):
             self.assertFalse(self.facts()['restored-byte-match'])
 
     def test_leftover_stage_and_unexpected_dependency_output_fail_their_own_facts(self):
@@ -85,6 +85,6 @@ class FileCaseFactControls(unittest.TestCase):
             self.facts()
         self.references.return_value = {'processes': []}
         tree = root_tree(self.root)
-        with patch('lurker_lab.suites.isolation_case.inspect_execution_root', side_effect=[(self.prepared, tree), (self.prepared, tree[:-1])]):
+        with patch('lurker_lab.suites.file_crypto.isolation_case.inspect_execution_root', side_effect=[(self.prepared, tree), (self.prepared, tree[:-1])]):
             with self.assertRaisesRegex(ValueError, 'changing private tree'):
                 self.facts()

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites import gentoo_device_case as d06
+from lurker_lab.suites.packages import gentoo_device_case as d06
 from lurker_lab.suites.mounted_payload import payload_actions
 
 

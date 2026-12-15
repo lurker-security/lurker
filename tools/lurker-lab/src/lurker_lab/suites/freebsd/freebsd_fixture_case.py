@@ -11,7 +11,7 @@ from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
 from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE, administrator_freebsd_fixture_source
 from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.suites.mount_probe import NativeMountProbe, compile_mount_probe
-from lurker_lab.suites.pkg_program import administrator_python
+from lurker_lab.suites.packages.pkg_program import administrator_python
 from lurker_lab.suites.storage_fixture_case import StorageFixture, StorageFixtureFailure
 from lurker_lab.suites.storage_recipe import storage_case_recipe
 

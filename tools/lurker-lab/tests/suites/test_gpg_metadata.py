@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.gpg_metadata import PREFIX_LIMIT, observe_symmetric_prefix, symmetric_profile, symmetric_key_fields
+from lurker_lab.suites.file_crypto.gpg_metadata import PREFIX_LIMIT, observe_symmetric_prefix, symmetric_profile, symmetric_key_fields
 
 
 def packet(tag, body, encoding='new'):

@@ -2,8 +2,8 @@
 
 import os
 
-from lurker_lab.suites.age_passphrase import terminal_check
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_create_policy import no_private_sessions
 from .linux_luks_refusal_recipe import WRONG_OPEN_ASSERTIONS, linux_luks_refusal_recipe
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from lurker_lab.common.packages import freeze_packages
-from lurker_lab.suites.package_transfer import receive_package, stage_local_package, transfer_package
+from lurker_lab.suites.packages.package_transfer import receive_package, stage_local_package, transfer_package
 
 
 class Local:

@@ -10,7 +10,7 @@ from unittest.mock import patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import package_tools
 from lurker_lab.common.formats.linux_payload import PUBLIC
-from lurker_lab.suites.rpm_install import cycle_rpm, install_rpm
+from lurker_lab.suites.packages.rpm_install import cycle_rpm, install_rpm
 import test_workspace as fixtures
 
 

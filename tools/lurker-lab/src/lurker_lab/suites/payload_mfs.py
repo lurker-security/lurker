@@ -1,7 +1,7 @@
 """OpenBSD's fixed memory FFS provider, with native FSID and original daemon birth."""
 
 from lurker_lab.suites.openbsd.openbsd_mount import observe_openbsd_mount
-from .isolation_startup import startup_process
+from lurker_lab.suites.file_crypto.isolation_startup import startup_process
 
 
 def control_mfs_provider(claim, query):

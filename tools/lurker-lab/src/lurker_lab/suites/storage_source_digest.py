@@ -4,7 +4,7 @@ import hashlib
 import os
 
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
-from .file_objects import identity as file_identity
+from lurker_lab.suites.file_crypto.file_objects import identity as file_identity
 
 
 VERACRYPT_FILE_BYTES = 512 * 1024**2

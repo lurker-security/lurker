@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.deb_install import cycle_deb, decode_operation, restore_deb
+from lurker_lab.suites.packages.deb_install import cycle_deb, decode_operation, restore_deb
 import test_workspace as fixtures
 
 
@@ -32,7 +32,7 @@ class NativePackageLifecycleTests(unittest.TestCase):
         return result, observed, value["exit"]
 
     def run_case(self):
-        with patch("lurker_lab.suites.deb_install.native_action", side_effect=self.action):
+        with patch("lurker_lab.suites.packages.deb_install.native_action", side_effect=self.action):
             return self.case.run(lambda case: cycle_deb(case, self.fixture.inputs, SimpleNamespace(), self.state))
 
     def test_full_cycle_requires_all_observations_and_verifies_restoration(self):
@@ -55,7 +55,7 @@ class NativePackageLifecycleTests(unittest.TestCase):
         result = self.run_case()
         self.assertEqual((result["status"], result["cleanup"]), ("FAIL", "unknown"))
         self.assertEqual(self.actions, [("probe", False)])
-        with patch("lurker_lab.suites.deb_install.native_action", side_effect=AssertionError("must not mutate")):
+        with patch("lurker_lab.suites.packages.deb_install.native_action", side_effect=AssertionError("must not mutate")):
             self.assertFalse(restore_deb(self.case, self.fixture.inputs, SimpleNamespace(), self.state))
 
     def test_failed_restore_does_not_repeat_the_native_action_or_hide_its_failure(self):

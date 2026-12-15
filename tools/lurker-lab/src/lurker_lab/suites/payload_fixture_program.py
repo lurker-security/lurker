@@ -4,9 +4,9 @@ import inspect
 
 from lurker_lab.common.records import reject_constant, unique_object
 from .bundles import load_json
-from .isolation_authority import native_guards
-from .isolation_root import root_record
-from .isolation_startup import startup_process, startup_query
+from lurker_lab.suites.file_crypto.isolation_authority import native_guards
+from lurker_lab.suites.file_crypto.isolation_root import root_record
+from lurker_lab.suites.file_crypto.isolation_startup import startup_process, startup_query
 from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
@@ -16,7 +16,7 @@ from .payload_fixture import control_worker_inputs
 from .payload_fixture import drop_control_user
 from .payload_mfs import control_mfs_provider, control_mfs_terminal
 from lurker_lab.suites.openbsd.openbsd_mount import observe_openbsd_mount
-from .isolation_references import (bsd_file_references, linux_file_references, linux_root_users,
+from lurker_lab.suites.file_crypto.isolation_references import (bsd_file_references, linux_file_references, linux_root_users,
                                    other_bsd_file_references, root_references)
 
 

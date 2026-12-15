@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from lurker_lab.common.records import atomic_bytes, sha256_file
-from lurker_lab.suites.cms_metadata import AES256_GCM, AES256_WRAP, HKDF_SHA256, ML_KEM_768, ML_KEM_1024, envelope_profile
+from lurker_lab.suites.file_crypto.cms_metadata import AES256_GCM, AES256_WRAP, HKDF_SHA256, ML_KEM_768, ML_KEM_1024, envelope_profile
 
 
 @unittest.skipUnless(os.environ.get('LURKER_LAB_CMS_KEM_TOOLS'), 'native CMS KEM tools were not explicitly assigned')

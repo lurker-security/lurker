@@ -6,8 +6,8 @@ import platform
 import secrets
 import shutil
 
-from lurker_lab.suites.installed import installed_candidate, private_environment
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.suites.mount_probe import NativeMountProbe, compile_mount_probe
 from lurker_lab.suites.mounted_identity import MountGuard

@@ -8,7 +8,7 @@ import stat
 import subprocess
 from uuid import UUID
 
-from lurker_lab.suites.pkg_guard import root_path
+from lurker_lab.suites.packages.pkg_guard import root_path
 
 
 HAMMER2_GPT_TYPE = '5cbb9ad1-862d-11dc-a94d-01301bb8a9f5'

@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.cms_metadata import AES256_CBC, AES256_GCM, AES256_WRAP, AUTH_ENVELOPE, DATA, PBKDF2, PWRI_KEK, envelope_profile, observe_envelope
+from lurker_lab.suites.file_crypto.cms_metadata import AES256_CBC, AES256_GCM, AES256_WRAP, AUTH_ENVELOPE, DATA, PBKDF2, PWRI_KEK, envelope_profile, observe_envelope
 
 
 def tlv(tag, body):

@@ -5,13 +5,13 @@ import secrets
 import stat
 
 from lurker_lab.common.records import atomic_bytes, bounded_regular_file
-from lurker_lab.suites.age_passphrase import file_observation, terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import file_observation, terminal_check
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.file_discovery import discovery_candidates
-from lurker_lab.suites.file_objects import object_snapshot
-from lurker_lab.suites.file_output import staging_observation
-from lurker_lab.suites.file_truncated import private_regular
-from lurker_lab.suites.installed import macos_candidate, private_environment
+from lurker_lab.suites.file_crypto.file_discovery import discovery_candidates
+from lurker_lab.suites.file_crypto.file_objects import object_snapshot
+from lurker_lab.suites.file_crypto.file_output import staging_observation
+from lurker_lab.suites.file_crypto.file_truncated import private_regular
+from lurker_lab.suites.packages.installed import macos_candidate, private_environment
 from .macos_file_isolation import discovery_scope, executable_record, sandbox_prefix
 from lurker_lab.suites.private_cleanup import cleanup_private_trees, observe_tree
 

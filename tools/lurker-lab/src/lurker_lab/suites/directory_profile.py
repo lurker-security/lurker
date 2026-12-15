@@ -7,7 +7,7 @@ import struct
 
 from .catalog import assertion
 from .cryptomator_profile import cryptomator_create_profile
-from .file_objects import identity as file_identity
+from lurker_lab.suites.file_crypto.file_objects import identity as file_identity
 from .gocryptfs_profile import gocryptfs_create_profile
 from lurker_lab.common.mount_paths import mount_root_metadata
 

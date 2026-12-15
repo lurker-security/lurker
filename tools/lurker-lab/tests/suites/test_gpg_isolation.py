@@ -6,8 +6,8 @@ import sys
 import unittest
 
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.gpg_isolation import GnuPGIsolation
-from lurker_lab.suites.installed import private_environment
+from lurker_lab.suites.file_crypto.gpg_isolation import GnuPGIsolation
+from lurker_lab.suites.packages.installed import private_environment
 import test_workspace as fixtures
 
 

@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.gpg_keyring import LIMIT, observe_public_keys, public_key_profile
+from lurker_lab.suites.file_crypto.gpg_keyring import LIMIT, observe_public_keys, public_key_profile
 
 
 LISTING = ('tru::1:0:0:3:1:5\n'

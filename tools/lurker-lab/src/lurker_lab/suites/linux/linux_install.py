@@ -8,15 +8,15 @@ from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.suites.cases import CaseFailed
 from .linux_guard import administrator_python
 from lurker_lab.common.formats.linux_payload import PUBLIC
-from lurker_lab.suites.package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
-from lurker_lab.suites.rpm_mutation import ROOT_MUTATE as RPM_MUTATE
-from lurker_lab.suites.arch_mutation import ROOT_MUTATE as ARCH_MUTATE
-from lurker_lab.suites.rpm_prepare import ROOT_PREPARE as RPM_PREPARE
-from lurker_lab.suites.arch_prepare import ROOT_PREPARE as ARCH_PREPARE
-from lurker_lab.suites.gentoo_mutation import ROOT_MUTATE as GENTOO_MUTATE
-from lurker_lab.suites.gentoo_prepare import ROOT_PREPARE as GENTOO_PREPARE
-from lurker_lab.suites.arch_program import PACMAN
-from lurker_lab.suites.rpm_program import RPM, RPM_DB, RPM_MACROS, RPM_RC
+from lurker_lab.suites.packages.package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
+from lurker_lab.suites.packages.rpm_mutation import ROOT_MUTATE as RPM_MUTATE
+from lurker_lab.suites.packages.arch_mutation import ROOT_MUTATE as ARCH_MUTATE
+from lurker_lab.suites.packages.rpm_prepare import ROOT_PREPARE as RPM_PREPARE
+from lurker_lab.suites.packages.arch_prepare import ROOT_PREPARE as ARCH_PREPARE
+from lurker_lab.suites.packages.gentoo_mutation import ROOT_MUTATE as GENTOO_MUTATE
+from lurker_lab.suites.packages.gentoo_prepare import ROOT_PREPARE as GENTOO_PREPARE
+from lurker_lab.suites.packages.arch_program import PACMAN
+from lurker_lab.suites.packages.rpm_program import RPM, RPM_DB, RPM_MACROS, RPM_RC
 from lurker_lab.suites.workspace import source_clean
 
 

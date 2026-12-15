@@ -3,12 +3,12 @@
 import os
 from pathlib import Path
 import secrets
-from lurker_lab.suites.age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.capacity import allocation_capacity
 from lurker_lab.suites.catalog import LINUX, assertion, key_for
-from lurker_lab.suites.gentoo_device_case import UfsDeviceFixture, exercise_payload
-from lurker_lab.suites.installed import installed_candidate, private_environment
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.gentoo_device_case import UfsDeviceFixture, exercise_payload
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_block_file_recipe import require_apfs_formatter, require_exfat_formatter, require_hammer2_formatter
 from .linux_btrfs_features import (observe_apfs_features, observe_btrfs_features, observe_exfat_features, observe_ext4_features, observe_hammer2_features,
                                    observe_ntfs_features, observe_ufs1_features, observe_ufs2_features,

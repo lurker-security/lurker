@@ -5,8 +5,8 @@ from pathlib import Path
 from lurker_lab.suites.catalog import assertion, key_for
 from .freebsd_shutdown import V10_KEY
 from .freebsd_shutdown_payload import FIXTURE_ROOT
-from lurker_lab.suites.installed import installed_candidate
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.payload_spec import payload_expectations, storage_sources
 from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
 from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs

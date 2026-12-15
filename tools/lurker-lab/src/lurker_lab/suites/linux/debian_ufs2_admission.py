@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
-from lurker_lab.suites.deb_install import native_action
+from lurker_lab.suites.packages.deb_install import native_action
 from .debian_ufs2_recipe import debian_ufs2_recipe
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_ufs_module import admit_corrected_ufs2_driver
 
 

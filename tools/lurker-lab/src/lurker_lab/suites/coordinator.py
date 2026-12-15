@@ -34,7 +34,7 @@ from .evidence_transfer import unpack_bundle
 from .frozen import verify_archive
 from .full_report import publish_full_report
 from .inputs_transfer import pack_inputs
-from .package_transfer import transfer_package
+from lurker_lab.suites.packages.package_transfer import transfer_package
 from lurker_lab.common.checks.physical_mac import hardware_problem
 from .qa_planner import prepare_qa
 from .publication import publish_snapshot
@@ -542,7 +542,7 @@ def collect_round(root, site, *, wait, resume_only=False):
     # A new coordinator can continue after process exit, without resetting a file.
     with collection_lock(Path(root) / "launch"):
         result = _collect_round(root, site, wait=wait, resume_only=resume_only)
-        from .candidates import publish_candidates
+        from lurker_lab.suites.packages.candidates import publish_candidates
         candidate = None if (Path(root) / "packages.json").exists() else publish_candidates(root, result["revision"])
         if candidate is not None:
             print("qualification_candidates=" + str(candidate), flush=True)

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_terminal import observe_private_terminal, validate_private_terminal
+from lurker_lab.suites.file_crypto.isolation_terminal import observe_private_terminal, validate_private_terminal
 
 
 SECRET = b'Private-isolated-credential-847183'
@@ -112,7 +112,7 @@ tty.write(b'late\\n');pathlib.Path(""" + repr(str(marker)) + ").write_text('natu
             os.execve(sys.executable, [sys.executable, '-I', '-S', '-B', '-c', code], dict(os.environ))
         emitted = []
         try:
-            with patch('lurker_lab.suites.isolation_terminal.terminal_prompt', side_effect=ValueError('observer control')):
+            with patch('lurker_lab.suites.file_crypto.isolation_terminal.terminal_prompt', side_effect=ValueError('observer control')):
                 with self.assertRaisesRegex(ValueError, 'observer control'):
                     observe_private_terminal(master, child, [b'Passphrase: '], [SECRET], {}, 5,
                                              lambda *value: emitted.append(value))

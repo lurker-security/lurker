@@ -35,7 +35,7 @@ class WorkerTests(unittest.TestCase):
         context = {"identity": SimpleNamespace(uid=1000, host_id="debian", system="Linux"), "state": state,
                    "inputs": SimpleNamespace(tools={"python": "/usr/bin/python3"}, environment={}), "allow_hardware_stress_tests": True}
         observed = {"admin_owned": True, "bytes_match": True}
-        self.enterContext(patch("lurker_lab.suites.installed.observe_files", return_value=observed))
+        self.enterContext(patch("lurker_lab.suites.packages.installed.observe_files", return_value=observed))
         self.enterContext(patch.object(worker, "installed_package_unchanged", return_value=observed))
         self.enterContext(patch.object(worker, "stage_scripts", return_value="script"))
         native_os = self.enterContext(patch.object(worker, "os"))

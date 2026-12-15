@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_retirement import retire_file_case
-from lurker_lab.suites.isolation_root import root_tree
+from lurker_lab.suites.file_crypto.isolation_retirement import retire_file_case
+from lurker_lab.suites.file_crypto.isolation_root import root_tree
 
 
 class FileRetirementControls(unittest.TestCase):
@@ -31,7 +31,7 @@ class FileRetirementControls(unittest.TestCase):
     def controls(self, *, live=False, busy=False):
         stack = ExitStack()
         self.addCleanup(stack.close)
-        module = 'lurker_lab.suites.isolation_retirement.'
+        module = 'lurker_lab.suites.file_crypto.isolation_retirement.'
         stack.enter_context(patch(module+'root_path', side_effect=lambda path, *args: path))
         stack.enter_context(patch(module+'root_record', side_effect=lambda path: copy.deepcopy(self.records[(path.parent.name,path.name)])))
         stack.enter_context(patch(module+'inspect_execution_root', side_effect=lambda *args: (self.prepared, copy.deepcopy(self.tree))))

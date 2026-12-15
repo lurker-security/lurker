@@ -2,7 +2,7 @@
 
 import unittest
 
-from lurker_lab.suites.cms_metadata import AES256_WRAP, HKDF_SHA256, KEM_OTHER_RECIPIENT, ML_KEM_768, ML_KEM_1024, observe_envelope
+from lurker_lab.suites.file_crypto.cms_metadata import AES256_WRAP, HKDF_SHA256, KEM_OTHER_RECIPIENT, ML_KEM_768, ML_KEM_1024, observe_envelope
 from test_cms_metadata import algorithm, envelope, key_recipient, object_id, password_recipient, tlv
 
 

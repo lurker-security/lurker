@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.cms_ber import MAX_BYTES, MAX_DEPTH, MAX_NODES, decode, integer, oid
+from lurker_lab.suites.file_crypto.cms_ber import MAX_BYTES, MAX_DEPTH, MAX_NODES, decode, integer, oid
 
 
 class CMSBERTests(unittest.TestCase):

@@ -4,11 +4,11 @@ import os
 from pathlib import Path
 import stat
 
-from .age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .credential_recipe import credential_smoke_recipe
 from .helper_recipe import helper_system
-from .installed import installed_candidate, private_environment
-from .installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .private_cleanup import cleanup_private_trees
 
 

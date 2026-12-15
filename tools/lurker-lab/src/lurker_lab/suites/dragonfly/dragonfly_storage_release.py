@@ -11,7 +11,7 @@ from .dragonfly_state import parse_disks
 from .dragonfly_vnode_identity import read_dragonfly_vnode
 from lurker_lab.suites.freebsd.freebsd_state import parse_mounts
 from lurker_lab.suites.mounted_identity import mount_unescape
-from lurker_lab.suites.pkg_guard import root_path
+from lurker_lab.suites.packages.pkg_guard import root_path
 
 
 def dragonfly_mapper_names(content):

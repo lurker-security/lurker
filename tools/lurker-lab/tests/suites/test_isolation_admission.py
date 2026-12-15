@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_startup import admit_confined_child
+from lurker_lab.suites.file_crypto.isolation_startup import admit_confined_child
 
 
 class ConfinedAdmissionControls(unittest.TestCase):
@@ -35,7 +35,7 @@ class ConfinedAdmissionControls(unittest.TestCase):
     def controls(self):
         stack = ExitStack()
         self.addCleanup(stack.close)
-        module = 'lurker_lab.suites.isolation_startup.'
+        module = 'lurker_lab.suites.file_crypto.isolation_startup.'
         stack.enter_context(patch(module+'startup_identity', side_effect=lambda *args: copy.deepcopy(self.proof)))
         stack.enter_context(patch(module+'startup_process', return_value=self.process))
         refs = stack.enter_context(patch(module+'root_references', return_value=self.references))

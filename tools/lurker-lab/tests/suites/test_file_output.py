@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.file_output import file_output
-from lurker_lab.suites.file_output_recipe import EXISTS, REFUSALS, SAME_INPUT, file_output_recipe
+from lurker_lab.suites.file_crypto.file_output import file_output
+from lurker_lab.suites.file_crypto.file_output_recipe import EXISTS, REFUSALS, SAME_INPUT, file_output_recipe
 import test_workspace as fixtures
 
 
@@ -99,8 +99,8 @@ class OutputControl:
             recipe['parameters']['input'] = self.expected
         self.case = self.fixture.case('E01', configure, host=host)
         identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
-        with patch('lurker_lab.suites.file_output.installed_candidate', side_effect=self.installed), \
-             patch('lurker_lab.suites.file_output.secrets.token_urlsafe', return_value=PASSWORD) as generated:
+        with patch('lurker_lab.suites.file_crypto.file_output.installed_candidate', side_effect=self.installed), \
+             patch('lurker_lab.suites.file_crypto.file_output.secrets.token_urlsafe', return_value=PASSWORD) as generated:
             result = self.case.run(lambda case: file_output(case, self.inputs, identity, {}, self.payload))
         self.credential_calls = generated.call_count
         self.testcase.assertIn(result['cleanup'], {'clean', 'not-needed'}, result['steps'][-1]['id'] if result['steps'] else 'no-steps')
@@ -153,7 +153,7 @@ class FileOutputCaseTests(unittest.TestCase):
         recipe['parameters']['refusals'].pop()
         case = SimpleNamespace(recipe=recipe)
         identity = SimpleNamespace(host_id='macos', system='Darwin')
-        with patch('lurker_lab.suites.file_output.installed_candidate') as admission:
+        with patch('lurker_lab.suites.file_crypto.file_output.installed_candidate') as admission:
             with self.assertRaisesRegex(ValueError, 'output refusal selection'):
                 file_output(case, self.control.inputs, identity, {}, self.control.payload)
         admission.assert_not_called()

@@ -14,8 +14,8 @@ from lurker_lab.suites.bundles import regular_bytes
 from lurker_lab.suites.dragonfly.dragonfly_fixture_case import DragonFlyStorageFixture
 from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import dragonfly_reboot_recipe
 from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
-from lurker_lab.suites.installed import private_environment
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_reboot_recipe import linux_reboot_recipe
 from lurker_lab.suites.mounted_identity import mounted_mode_matches
 from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture

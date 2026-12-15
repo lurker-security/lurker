@@ -7,8 +7,8 @@ import unittest
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.cms_selection import CMSSelection, select_provider
-from lurker_lab.suites.installed import private_environment
+from lurker_lab.suites.file_crypto.cms_selection import CMSSelection, select_provider
+from lurker_lab.suites.packages.installed import private_environment
 import test_workspace as fixtures
 
 

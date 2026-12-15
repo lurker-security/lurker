@@ -8,9 +8,9 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.transport.ssh import Identity
-from lurker_lab.suites import portable_gentoo as reader
+from lurker_lab.suites.packages import portable_gentoo as reader
 from test_elf_libraries import elf_fixture
-from lurker_lab.suites.portable_gentoo import _dependencies, _entries, _repository
+from lurker_lab.suites.packages.portable_gentoo import _dependencies, _entries, _repository
 import test_gentoo_package as fixtures
 
 
@@ -72,7 +72,7 @@ class PortableGentooDependencies(unittest.TestCase):
     def inspect(self):
         return _dependencies(self.records, self.members, {}, {"lurker": ["libc.so.6"]})
 
-    @patch("lurker_lab.suites.portable_gentoo._verify_library")
+    @patch("lurker_lab.suites.packages.portable_gentoo._verify_library")
     def test_numeric_glibc_floor_and_host_library_digest(self, verify):
         self.assertEqual(self.inspect(), "2.39")
         self.assertEqual(verify.call_args.args[1], "a" * 64)

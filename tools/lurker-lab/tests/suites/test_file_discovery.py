@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.file_discovery import OPENSSL_FALLBACKS, absolute_path, absent_candidates, discovery_candidates
+from lurker_lab.suites.file_crypto.file_discovery import OPENSSL_FALLBACKS, absolute_path, absent_candidates, discovery_candidates
 
 
 class FileDiscoveryControls(unittest.TestCase):

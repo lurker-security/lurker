@@ -7,8 +7,8 @@ from lurker_lab.suites.credential_smoke import keyfile_snapshot
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .freebsd_geli_profile import freebsd_geli_image_bytes
 from .freebsd_geli_recipe import freebsd_geli_metadata_recipe, freebsd_geli_recipe
-from lurker_lab.suites.installed import installed_candidate, private_environment
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from lurker_lab.suites.private_cleanup import cleanup_private_trees
 from lurker_lab.suites.storage_fixture_case import StorageFixtureFailure

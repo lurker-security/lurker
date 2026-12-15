@@ -4,21 +4,21 @@ import hashlib
 from pathlib import Path
 
 from lurker_lab.common.inventory import HOST_IDS
-from .age_passphrase import age_passphrase
-from .age_recipients import age_recipients
+from lurker_lab.suites.file_crypto.age_passphrase import age_passphrase
+from lurker_lab.suites.file_crypto.age_recipients import age_recipients
 from lurker_lab.suites.bsd.bsd_veracrypt_keyfile import OPERATION as BSD_VERACRYPT_KEYFILE, ROUTES as BSD_VERACRYPT_ROUTES, bsd_veracrypt_keyfile_case
 from lurker_lab.suites.bsd.bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_PROFILE_HOSTS, OPERATION as BSD_VERACRYPT_PROFILE, bsd_veracrypt_profile_case
 from lurker_lab.suites.bsd.bsd_veracrypt_refusal import OPERATION as BSD_VERACRYPT_REFUSAL, bsd_veracrypt_refusal_case
 from lurker_lab.suites.bsd.bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT, bsd_veracrypt_reboot_case
-from .gpg_passphrase import gpg_passphrase
-from .gpg_recipients import gpg_recipients
-from .gpg_mixed import gpg_mixed
-from .cms_shared import cms_shared
-from .cms_recipients import cms_recipients
-from .cms_mixed import cms_mixed
-from .file_output import file_output
-from .file_truncated import file_truncated
-from .file_dependencies import file_dependencies
+from lurker_lab.suites.file_crypto.gpg_passphrase import gpg_passphrase
+from lurker_lab.suites.file_crypto.gpg_recipients import gpg_recipients
+from lurker_lab.suites.file_crypto.gpg_mixed import gpg_mixed
+from lurker_lab.suites.file_crypto.cms_shared import cms_shared
+from lurker_lab.suites.file_crypto.cms_recipients import cms_recipients
+from lurker_lab.suites.file_crypto.cms_mixed import cms_mixed
+from lurker_lab.suites.file_crypto.file_output import file_output
+from lurker_lab.suites.file_crypto.file_truncated import file_truncated
+from lurker_lab.suites.file_crypto.file_dependencies import file_dependencies
 from .helper_smoke import helper_smoke
 from .credential_smoke import credential_smoke
 from .desktop_smoke import desktop_smoke
@@ -26,10 +26,10 @@ from .desktop_mismatch import desktop_mismatch
 from lurker_lab.suites.macos.macos_desktop_mismatch import macos_desktop_mismatch
 from .desktop_storage import desktop_storage
 from .wayland_desktop import run_wayland_desktop
-from .deb_install import cycle_deb, install_deb
-from .arch_install import cycle_arch, install_arch
-from .gentoo_install import cycle_gentoo, install_gentoo
-from .gentoo_device_case import gentoo_ufs1_device
+from lurker_lab.suites.packages.deb_install import cycle_deb, install_deb
+from lurker_lab.suites.packages.arch_install import cycle_arch, install_arch
+from lurker_lab.suites.packages.gentoo_install import cycle_gentoo, install_gentoo
+from lurker_lab.suites.packages.gentoo_device_case import gentoo_ufs1_device
 from lurker_lab.suites.freebsd.freebsd_smoke import cli_smoke as freebsd_cli_smoke
 from lurker_lab.suites.freebsd.freebsd_backing_case import CRYFS_OPERATION as FREEBSD_CRYFS, OPERATION as FREEBSD_PEFS, freebsd_backing_case
 from lurker_lab.suites.freebsd.freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR, freebsd_cryptomator_case
@@ -114,9 +114,9 @@ from lurker_lab.suites.openbsd.openbsd_veracrypt_partition_case import openbsd_v
 from lurker_lab.suites.bsd.bsd_reader_case import bsd_reader_case
 from lurker_lab.suites.bsd.bsd_reader_recipe import FREEBSD as FREEBSD_READER_IMPORT, OPENBSD as OPENBSD_READER_IMPORT
 from lurker_lab.suites.openbsd.openbsd_smoke import cli_smoke as openbsd_cli_smoke
-from .pkg_install import cycle_pkg, install_pkg
+from lurker_lab.suites.packages.pkg_install import cycle_pkg, install_pkg
 from .reboot_policy import OPERATION as GUEST_REBOOT_POLICY, guest_reboot_policy
-from .rpm_install import cycle_rpm, install_rpm
+from lurker_lab.suites.packages.rpm_install import cycle_rpm, install_rpm
 from .workspace import script_tests, workspace_check, workspace_tests
 from .catalog import LINUX
 from .storage_smoke import installed_storage_smoke, linux_storage_smoke

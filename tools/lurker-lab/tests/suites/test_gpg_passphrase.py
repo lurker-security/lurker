@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.file_catalog import gpg_passphrase_recipe
-from lurker_lab.suites.gpg_passphrase import gpg_passphrase
+from lurker_lab.suites.file_crypto.file_catalog import gpg_passphrase_recipe
+from lurker_lab.suites.file_crypto.gpg_passphrase import gpg_passphrase
 import test_workspace as fixtures
 
 
@@ -91,8 +91,8 @@ class GnuPGPassphraseCaseTests(unittest.TestCase):
             recipe['parameters']['input'] = self.expected
         self.case = self.fixture.case('E01', configure, host=host)
         identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
-        with patch('lurker_lab.suites.gpg_passphrase.installed_candidate', side_effect=self.installed), \
-             patch('lurker_lab.suites.gpg_passphrase.secrets.token_urlsafe', side_effect=SECRETS):
+        with patch('lurker_lab.suites.file_crypto.gpg_passphrase.installed_candidate', side_effect=self.installed), \
+             patch('lurker_lab.suites.file_crypto.gpg_passphrase.secrets.token_urlsafe', side_effect=SECRETS):
             result = self.case.run(lambda item: gpg_passphrase(item, self.inputs, identity, {}, self.payload))
         roots = [self.case.result_root] + ([] if retained else [self.case.work])
         for root in roots:

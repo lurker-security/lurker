@@ -115,7 +115,7 @@ class PkgInspectionTests(unittest.TestCase):
             self.inspect()
 
     def test_administrator_auditor_embeds_the_same_library_reader(self):
-        from lurker_lab.suites.pkg_program import AUDITOR_SOURCE
+        from lurker_lab.suites.packages.pkg_program import AUDITOR_SOURCE
         self.add_elf_library()
         self.inspect()
         namespace = {};exec(compile(AUDITOR_SOURCE, '<fixed-native-pkg-auditor>', 'exec'), namespace)

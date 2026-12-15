@@ -1,6 +1,6 @@
 """One ordinary close of the originally admitted frontend after a payload failure."""
 
-from .installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .storage_commands import STORAGE_COMMANDS, storage_helper_request
 
 

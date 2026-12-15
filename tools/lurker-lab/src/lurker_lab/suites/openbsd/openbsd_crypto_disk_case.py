@@ -8,15 +8,15 @@ import tempfile
 
 from lurker_lab.common.records import json_bytes
 
-from lurker_lab.suites.age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.bsd.bsd_file_lifecycle import BSD_FILE_ASSERTIONS
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bsd.bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namespace, verify_bsd_vault_payload
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.catalog import assertion, key_for
 from lurker_lab.suites.execution_order import with_file_prerequisite
-from lurker_lab.suites.installed import installed_candidate, private_environment
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.mount_probe import case_mount_probe
 from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS

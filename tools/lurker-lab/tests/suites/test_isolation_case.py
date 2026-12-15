@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_case import FILE_CASE_COMMANDS, run_file_case
+from lurker_lab.suites.file_crypto.isolation_case import FILE_CASE_COMMANDS, run_file_case
 
 
 class FileCaseControls(unittest.TestCase):
@@ -20,7 +20,7 @@ class FileCaseControls(unittest.TestCase):
         self.records, self.credentials = {}, []
         stack = ExitStack()
         self.addCleanup(stack.close)
-        module = 'lurker_lab.suites.isolation_case.'
+        module = 'lurker_lab.suites.file_crypto.isolation_case.'
         self.inspection = stack.enter_context(patch(module+'inspect_prepared', return_value={'specification_sha256': 'b'*64}))
         stack.enter_context(patch(module+'root_directory', side_effect=lambda path, mode: (path.mkdir(mode=mode), path)[1]))
         stack.enter_context(patch(module+'root_path', side_effect=lambda path, *args: path))
@@ -48,7 +48,7 @@ class FileCaseControls(unittest.TestCase):
 
     def test_repeat_returns_original_without_regenerating_or_rerunning_commands(self):
         result = run_file_case(self.journal, self.claim)
-        with patch('lurker_lab.suites.isolation_case.os.urandom', side_effect=AssertionError('secret must not be regenerated')):
+        with patch('lurker_lab.suites.file_crypto.isolation_case.os.urandom', side_effect=AssertionError('secret must not be regenerated')):
             self.assertEqual(run_file_case(self.journal, self.claim), result)
         self.assertEqual(self.command.call_count, 4)
 

@@ -25,7 +25,7 @@ from lurker_lab.suites.linux.linux_ext4_identity import decode_ext4_superblock
 from lurker_lab.suites.linux.linux_luks1_profile import decode_luks1_profile
 from lurker_lab.suites.linux.linux_ntfs_identity import decode_ntfs_boot_sector
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.pkg_guard import guard_owner, root_path
+from lurker_lab.suites.packages.pkg_guard import guard_owner, root_path
 
 
 def dragonfly_luks1_partition_profile(partition):

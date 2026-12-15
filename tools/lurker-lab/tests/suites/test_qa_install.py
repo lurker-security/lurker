@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 from lurker_lab.suites.cases import CaseBlocked
-from lurker_lab.suites.qa_install import install_assignment
+from lurker_lab.suites.packages.qa_install import install_assignment
 
 
 class DirectInstallationTests(unittest.TestCase):
@@ -17,7 +17,7 @@ class DirectInstallationTests(unittest.TestCase):
         identity = SimpleNamespace(host_id="debian", system="Linux", arch="x86_64", distribution="debian")
         self.context = dict(assignment=package, packages="/packages", lock={"token": "test"}, identity=identity,
                             inputs=SimpleNamespace(product={}), state={"artifacts": []})
-        prefix = "lurker_lab.suites.qa_install."
+        prefix = "lurker_lab.suites.packages.qa_install."
         self.inspect = self.enterContext(patch(prefix + "inspect_assignment", return_value=package))
         self.existing = self.enterContext(patch(prefix + "existing_installation"))
         self.install = self.enterContext(patch(prefix + "native_install"))

@@ -7,10 +7,10 @@ from pathlib import Path
 import stat
 
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.directory_duplicate import PATHS
 from lurker_lab.suites.directory_preferences import case_sessions
-from lurker_lab.suites.file_objects import descriptor_snapshot
+from lurker_lab.suites.file_crypto.file_objects import descriptor_snapshot
 from .macos_image_case import held_image_mount, private_image_digest
 from lurker_lab.suites.mounted_identity import MountGuard
 from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES

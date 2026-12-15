@@ -3,8 +3,8 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.assertions import validate_expected
 from lurker_lab.suites.catalog import BITCOIN, key_for, pilot_recipes, qualification_catalog
-from lurker_lab.suites.file_dependencies_recipe import FILE_DEPENDENCY_FACTS, file_dependencies_recipe
-from lurker_lab.suites.isolation_commands import DEPENDENCY_DIAGNOSTICS
+from lurker_lab.suites.file_crypto.file_dependencies_recipe import FILE_DEPENDENCY_FACTS, file_dependencies_recipe
+from lurker_lab.suites.file_crypto.isolation_commands import DEPENDENCY_DIAGNOSTICS
 from lurker_lab.suites.schema import case_key
 
 

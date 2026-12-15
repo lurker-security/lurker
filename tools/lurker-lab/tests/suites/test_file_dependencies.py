@@ -14,10 +14,10 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.file_dependencies import file_dependencies
-from lurker_lab.suites.file_dependencies_recipe import FILE_DEPENDENCY_FACTS, file_dependencies_recipe
-from lurker_lab.suites.file_discovery import discovery_candidates
-from lurker_lab.suites.isolation_root import ROOT_BASE
+from lurker_lab.suites.file_crypto.file_dependencies import file_dependencies
+from lurker_lab.suites.file_crypto.file_dependencies_recipe import FILE_DEPENDENCY_FACTS, file_dependencies_recipe
+from lurker_lab.suites.file_crypto.file_discovery import discovery_candidates
+from lurker_lab.suites.file_crypto.isolation_root import ROOT_BASE
 import test_workspace as fixtures
 
 
@@ -105,7 +105,7 @@ class DependencyControl:
         return self.root
 
     def execute(self):
-        module = 'lurker_lab.suites.file_dependencies.'
+        module = 'lurker_lab.suites.file_crypto.file_dependencies.'
         with ExitStack() as stack:
             self.installed_call = stack.enter_context(patch(module+'installed_candidate',side_effect=self.installed))
             self.python_call = stack.enter_context(patch(module+'administrator_python',return_value='/protected/os-python'))

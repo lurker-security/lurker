@@ -3,7 +3,7 @@
 import os
 
 from lurker_lab.suites.catalog import assertion
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .macos_guardian_evidence import mount_record, registry_sessions
 from .macos_image_case import DISKUTIL, MacImageLifecycle, admit_image_case, mount_permissions
 from .macos_image_evidence import NATIVE_DOS_MOUNTS, mounted_dos_image, owned_whole_image_device

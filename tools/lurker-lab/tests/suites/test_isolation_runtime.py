@@ -2,8 +2,8 @@ import copy
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_runtime import freeze_file_root
-from lurker_lab.suites.file_discovery import discovery_candidates
+from lurker_lab.suites.file_crypto.isolation_runtime import freeze_file_root
+from lurker_lab.suites.file_crypto.file_discovery import discovery_candidates
 
 
 class IsolationRuntimeControls(unittest.TestCase):
@@ -15,10 +15,10 @@ class IsolationRuntimeControls(unittest.TestCase):
                         'sha256': 'c'*64, 'identity': {'uid': 1001}}
         self.installed = {'path': self.binary, 'files': {self.binary.lstrip('/'): {'sha256': self.cli['sha256'], 'executable': True}}}
         self.packet = {'public': 'control'}
-        patched = patch('lurker_lab.suites.isolation_runtime.runtime_manifest', side_effect=self.manifest)
+        patched = patch('lurker_lab.suites.file_crypto.isolation_runtime.runtime_manifest', side_effect=self.manifest)
         self.manifest_call = patched.start()
         self.addCleanup(patched.stop)
-        patched = patch('lurker_lab.suites.isolation_runtime.validate_isolation_spec')
+        patched = patch('lurker_lab.suites.file_crypto.isolation_runtime.validate_isolation_spec')
         self.validation = patched.start()
         self.addCleanup(patched.stop)
 

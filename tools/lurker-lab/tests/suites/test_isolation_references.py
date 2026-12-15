@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_references import linux_root_users, root_references
+from lurker_lab.suites.file_crypto.isolation_references import linux_root_users, root_references
 
 
 class IsolationReferenceControls(unittest.TestCase):
@@ -41,8 +41,8 @@ class IsolationReferenceControls(unittest.TestCase):
 
     def test_linux_combines_root_users_and_file_users_instead_of_only_child_exit(self):
         with patch('platform.system', return_value='Linux'), \
-                patch('lurker_lab.suites.isolation_references.linux_root_users', return_value={'processes': [21]}) as roots, \
-                patch('lurker_lab.suites.isolation_references.linux_file_references', return_value={'processes': [22]}) as files:
+                patch('lurker_lab.suites.file_crypto.isolation_references.linux_root_users', return_value={'processes': [21]}) as roots, \
+                patch('lurker_lab.suites.file_crypto.isolation_references.linux_file_references', return_value={'processes': [22]}) as files:
             result = root_references(self.root, [str(self.root)], None, 'Linux')
         self.assertEqual(result['processes'], [21, 22])
         roots.assert_called_once_with(self.root)
@@ -54,8 +54,8 @@ class IsolationReferenceControls(unittest.TestCase):
                     'user worker 23 root / 123 drwxr-xr-x 512 r /owned/root\n'}
         for system in ('FreeBSD', 'DragonFly', 'NetBSD', 'OpenBSD'):
             with patch('platform.system', return_value=system), \
-                    patch('lurker_lab.suites.isolation_references.bsd_file_references', return_value={'processes': [24]}) as first, \
-                    patch('lurker_lab.suites.isolation_references.other_bsd_file_references', return_value={'processes': [25]}) as second:
+                    patch('lurker_lab.suites.file_crypto.isolation_references.bsd_file_references', return_value={'processes': [24]}) as first, \
+                    patch('lurker_lab.suites.file_crypto.isolation_references.other_bsd_file_references', return_value={'processes': [25]}) as second:
                 calls = []
                 def query(argv):
                     calls.append(argv)

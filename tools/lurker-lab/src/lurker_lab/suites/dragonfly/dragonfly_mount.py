@@ -5,7 +5,7 @@ import inspect
 from lurker_lab.common.records import reject_constant, unique_object
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.pkg_guard import boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner, root_path
+from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner, root_path
 
 
 DRAGONFLY_FIXTURE_BASE = '/var/db/lurker-lab/dfly-storage'

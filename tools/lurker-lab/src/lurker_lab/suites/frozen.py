@@ -14,7 +14,7 @@ from lurker_lab.common.source import SOURCE_REF, private_directory
 from lurker_lab.common.assertions import validate_expected
 from .baseline import baseline_record
 from .bundles import EvidenceTimestampChanged, file_record, load_json, regular_bytes
-from .candidates import candidate_inputs
+from lurker_lab.suites.packages.candidates import candidate_inputs
 from .fixtures import validate_lock
 from .receipts import choice
 from .schema import digest, evidence_path, fields, integer, round_plan, schema, sequence, slug

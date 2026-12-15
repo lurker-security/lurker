@@ -13,7 +13,7 @@ from lurker_lab.common.records import atomic_json
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.freebsd.freebsd_storage_fixture import administrator_freebsd_fixture_source
 from lurker_lab.common.checks.native_probe import native_query
-from lurker_lab.suites.pkg_program import administrator_python
+from lurker_lab.suites.packages.pkg_program import administrator_python
 
 
 @unittest.skipUnless(platform.system() == 'FreeBSD' and os.environ.get('LURKER_LAB_ISOLATION_HOST'),

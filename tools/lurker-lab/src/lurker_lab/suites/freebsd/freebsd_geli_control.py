@@ -10,7 +10,7 @@ from .freebsd_md_identity import freebsd_md_identity
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
 from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
-from lurker_lab.suites.pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
+from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
 
 
 def private_geli_operation(root, device, action, credential):

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_startup import retire_startup_root, startup_identity, startup_process
+from lurker_lab.suites.file_crypto.isolation_startup import retire_startup_root, startup_identity, startup_process
 
 
 class IsolationStartupControls(unittest.TestCase):
@@ -24,7 +24,7 @@ class IsolationStartupControls(unittest.TestCase):
     def retirement(self, *, live=False, busy=False):
         stack = ExitStack()
         self.addCleanup(stack.close)
-        module = 'lurker_lab.suites.isolation_startup.'
+        module = 'lurker_lab.suites.file_crypto.isolation_startup.'
         stack.enter_context(patch(module + 'root_record', side_effect=lambda path: self.records[path.name]))
         stack.enter_context(patch(module + 'root_path', side_effect=lambda path, *args: Path(path)))
         stack.enter_context(patch(module + 'inspect_prepared', return_value={'tree': [{'path': '/', 'mode': (self.journal/'root').stat().st_mode}]}))
@@ -79,7 +79,7 @@ class IsolationStartupControls(unittest.TestCase):
             os.write(outgoing, packet)
             os.close(outgoing)
             outgoing = None
-            with patch('lurker_lab.suites.isolation_startup.save_record') as save:
+            with patch('lurker_lab.suites.file_crypto.isolation_startup.save_record') as save:
                 result = startup_identity(self.journal, incoming, 101)
             return result, save
         finally:

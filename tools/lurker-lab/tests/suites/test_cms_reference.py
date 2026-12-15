@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, sha256_file
-from lurker_lab.suites.cms_reference import NativeCMS, private_bytes, run
+from lurker_lab.suites.file_crypto.cms_reference import NativeCMS, private_bytes, run
 
 
 class CMSReferenceInputTests(unittest.TestCase):
@@ -14,7 +14,7 @@ class CMSReferenceInputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             path = Path(name) / 'not-a-library'
             path.write_bytes(b'inert native library selection control')
-            with patch('lurker_lab.suites.cms_reference.c.CDLL', side_effect=AssertionError('must not load changed bytes')):
+            with patch('lurker_lab.suites.file_crypto.cms_reference.c.CDLL', side_effect=AssertionError('must not load changed bytes')):
                 with self.assertRaisesRegex(ValueError, 'frozen input'):
                     NativeCMS(path, '0' * 64, '3.5.4')
 
@@ -39,7 +39,7 @@ class CMSReferenceInputTests(unittest.TestCase):
             path = Path(name) / 'inert-library'
             path.write_bytes(b'native version selection control')
             library = SimpleNamespace(OpenSSL_version=Mock(return_value=b'OpenSSL 3.5.4 30 Sep 2025'))
-            with patch('lurker_lab.suites.cms_reference.c.CDLL', return_value=library):
+            with patch('lurker_lab.suites.file_crypto.cms_reference.c.CDLL', return_value=library):
                 with self.assertRaisesRegex(ValueError, 'version differs'):
                     NativeCMS(path, sha256_file(path), '3.6.0')
 
@@ -62,7 +62,7 @@ class CMSReferenceInputTests(unittest.TestCase):
             context = Mock()
             context.__enter__ = Mock(return_value=native)
             context.__exit__ = Mock(return_value=False)
-            with patch.dict(os.environ), patch('lurker_lab.suites.cms_reference.NativeCMS', return_value=context):
+            with patch.dict(os.environ), patch('lurker_lab.suites.file_crypto.cms_reference.NativeCMS', return_value=context):
                 with self.assertRaisesRegex(ValueError, 'inputs changed'):
                     run(path)
             self.assertFalse(Path(request['output']).exists())
@@ -99,7 +99,7 @@ class CMSReferenceInputTests(unittest.TestCase):
             context = Mock()
             context.__enter__ = Mock(return_value=native)
             context.__exit__ = Mock(return_value=False)
-            with patch.dict(os.environ), patch('lurker_lab.suites.cms_reference.NativeCMS', return_value=context):
+            with patch.dict(os.environ), patch('lurker_lab.suites.file_crypto.cms_reference.NativeCMS', return_value=context):
                 observation = run(path)
             native.decrypt_recipient.assert_called_once_with(b'private-inert-input', b'private-inert-key', b'private-inert-certificate')
             self.assertEqual(observation['mode'], 'recipient')

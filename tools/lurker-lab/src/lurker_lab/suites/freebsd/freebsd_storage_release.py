@@ -8,7 +8,7 @@ from .freebsd_md_identity import freebsd_md_units
 from .freebsd_fstat import freebsd_fstat_empty
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import open_mount_directory
-from lurker_lab.suites.pkg_guard import guard_owner, root_path
+from lurker_lab.suites.packages.pkg_guard import guard_owner, root_path
 
 
 def require_released_native_sessions(*targets):

@@ -11,7 +11,7 @@ from lurker_lab.suites.bundles import load_json
 from .freebsd_fstat import freebsd_fstat_empty
 from .freebsd_storage_release import require_released_native_sessions
 from lurker_lab.suites.linux.linux_guard import save_record
-from lurker_lab.suites.pkg_guard import guard_owner, root_path
+from lurker_lab.suites.packages.pkg_guard import guard_owner, root_path
 
 
 def idle_ctl(probe):

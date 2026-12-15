@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.age_metadata import HEADER_LIMIT, observe_header, recipient_profile
+from lurker_lab.suites.file_crypto.age_metadata import HEADER_LIMIT, observe_header, recipient_profile
 
 
 def encoded(data):

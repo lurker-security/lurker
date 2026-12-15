@@ -11,11 +11,11 @@ from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import reject_constant, sha256_file, unique_object
 from lurker_lab.common import openbsd_guard
 from lurker_lab.suites.netbsd import netbsd_guard
-from lurker_lab.suites import pkg_guard
+from lurker_lab.suites.packages import pkg_guard
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.desktop_exec import DesktopAppendExecActivity, DesktopExecActivity
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.pkg_program import administrator_python
+from lurker_lab.suites.packages.pkg_program import administrator_python
 
 
 def dragonfly_setid_trace_policy():

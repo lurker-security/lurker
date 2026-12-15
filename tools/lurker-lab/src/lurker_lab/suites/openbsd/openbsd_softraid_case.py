@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import secrets
 
-from lurker_lab.suites.installed import private_environment
+from lurker_lab.suites.packages.installed import private_environment
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .openbsd_crypto_chain import openbsd_chain_matches
 from .openbsd_fixture_case import OpenBSDStorageFixture

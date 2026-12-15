@@ -1,10 +1,10 @@
 """Verify that a wrong passphrase preserves a closed BSD file vault."""
 
-from lurker_lab.suites.age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .bsd_reader_admin import bounded_regular_file
 from .bsd_veracrypt_evidence import native_session_listing
 from lurker_lab.suites.catalog import assertion
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.schema import case_key
 from lurker_lab.suites.storage_refusal_observation import closed_ciphertext_digest, observe_closed_refusal
 

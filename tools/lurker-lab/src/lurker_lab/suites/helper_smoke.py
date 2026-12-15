@@ -6,8 +6,8 @@ import platform
 
 from .helper_protocol import INVALID_REQUEST, capabilities_match, helper_json, invalid_request_refused
 from .helper_recipe import helper_smoke_recipe
-from .installed import private_environment
-from .installed_helper import installed_helper, installed_package_unchanged
+from lurker_lab.suites.packages.installed import private_environment
+from lurker_lab.suites.packages.installed_helper import installed_helper, installed_package_unchanged
 from .storage_inventory import capture_storage
 
 

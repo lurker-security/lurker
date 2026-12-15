@@ -11,7 +11,7 @@ from lurker_lab.suites.bundles import regular_bytes
 from lurker_lab.suites.catalog import assertion
 from lurker_lab.suites.directory_lifecycle import exercise_directory_lifecycle
 from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_directory_access import directory_access_and_features
 from .linux_directory_lifecycle import LinuxDirectoryLifecycle, linux_directory_lifecycle_recipe
 from .linux_plain_btrfs import plain_mount_row, same_plain_btrfs

@@ -9,7 +9,7 @@ from lurker_lab.suites.cases import CaseFailed
 from .macos_mutation import ROOT_MUTATE
 from .macos_prepare import ROOT_PREPARE
 from .macos_program import administrator_python
-from lurker_lab.suites.package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
+from lurker_lab.suites.packages.package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
 from lurker_lab.suites.workspace import source_clean
 
 

@@ -30,7 +30,7 @@ It cannot cancel E01. Record the actual executable and matching library versions
 
 ## E02 implementation and tool controls
 
-`tools/lurker-lab/src/lurker_lab/suites/file_catalog.py` defines the E02 recipe.
+`tools/lurker-lab/src/lurker_lab/suites/file_crypto/file_catalog.py` defines the E02 recipe.
 `age_recipients.py` executes its assertions against the admitted installed CLI.
 
 Generate two hybrid identities with the selected native `age-keygen`.

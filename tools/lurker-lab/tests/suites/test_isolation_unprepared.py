@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_root import retire_unprepared_root
+from lurker_lab.suites.file_crypto.isolation_root import retire_unprepared_root
 
 
 class IsolationUnpreparedControls(unittest.TestCase):
@@ -30,7 +30,7 @@ class IsolationUnpreparedControls(unittest.TestCase):
     def control(self, *, live=False, busy=False):
         stack = ExitStack()
         self.addCleanup(stack.close)
-        module = 'lurker_lab.suites.isolation_root.'
+        module = 'lurker_lab.suites.file_crypto.isolation_root.'
         stack.enter_context(patch(module+'root_record', return_value=self.created))
         stack.enter_context(patch(module+'root_path', side_effect=lambda value, *args: Path(value)))
         self.output.write_text('original birth\n' if live else '')
@@ -87,7 +87,7 @@ class IsolationUnpreparedControls(unittest.TestCase):
                           'mode': stat.S_IFREG | 0o600, 'uid': os.getuid() if uid is None else uid,
                           'gid': os.getgid(), 'links': 1, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
         self.control()
-        patched = patch('lurker_lab.suites.isolation_root.public_input_bytes', return_value=b'%PDF-public')
+        patched = patch('lurker_lab.suites.file_crypto.isolation_root.public_input_bytes', return_value=b'%PDF-public')
         patched.start()
         self.addCleanup(patched.stop)
 

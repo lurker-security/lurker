@@ -1,7 +1,7 @@
 """Record the first NTFS close and keep any later cleanup result separate."""
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 
 
 def close_cryfs_backing(case, cli, fixture, image, target):

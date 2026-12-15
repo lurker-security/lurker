@@ -20,7 +20,7 @@ from lurker_lab.common.version import tools_identity
 from lurker_lab.environment.profiles import load_profile
 from .baseline import freeze_baseline
 from .candidate_catalog import candidate_catalog
-from .candidates import candidate_bytes, candidate_input_path, load_candidates
+from lurker_lab.suites.packages.candidates import candidate_bytes, candidate_input_path, load_candidates
 from .catalog import qualification_catalog
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.recipes.linux_assets import ASSETS

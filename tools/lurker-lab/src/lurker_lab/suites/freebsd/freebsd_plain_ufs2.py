@@ -29,7 +29,7 @@ from lurker_lab.suites.linux.linux_zfs_identity import decode_zfs_pool
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.suites.mounted_identity import mount_unescape
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
-from lurker_lab.suites.pkg_guard import (boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner, pkg_boot_identity,
+from lurker_lab.suites.packages.pkg_guard import (boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner, pkg_boot_identity,
                         root_directory, root_path)
 
 

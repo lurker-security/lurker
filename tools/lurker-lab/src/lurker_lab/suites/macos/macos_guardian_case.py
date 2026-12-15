@@ -4,9 +4,9 @@ import base64
 import os
 from pathlib import Path
 
-from lurker_lab.suites.age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.file_objects import object_snapshot
+from lurker_lab.suites.file_crypto.file_objects import object_snapshot
 from lurker_lab.suites.catalog import assertion, key_for
 from .macos_guardian_evidence import (GUARDIAN_PREFIX, GUARDIAN_TOOLS, guardian_capabilities,
                                       guardian_ready, guardian_session, mount_record, private_session, registry_sessions,

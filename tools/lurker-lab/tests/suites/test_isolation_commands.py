@@ -2,7 +2,7 @@ import copy
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_commands import isolation_command
+from lurker_lab.suites.file_crypto.isolation_commands import isolation_command
 
 
 class IsolationCommandControls(unittest.TestCase):
@@ -12,7 +12,7 @@ class IsolationCommandControls(unittest.TestCase):
                       {'path': '/lib/libc.so.6'}, {'path': '/usr/lib/lurker/bin/lurker'}, {'path': '/usr/bin/openssl'}]}}
         self.selection = {'entry': '/usr/lib/lurker/bin/lurker', 'missing': 'gnupg',
                           'present_backend': 'openssl', 'present_candidates': ['/usr/bin/openssl']}
-        patched = patch('lurker_lab.suites.isolation_commands.validate_isolation_spec', side_effect=lambda *args: copy.deepcopy(self.selection))
+        patched = patch('lurker_lab.suites.file_crypto.isolation_commands.validate_isolation_spec', side_effect=lambda *args: copy.deepcopy(self.selection))
         patched.start()
         self.addCleanup(patched.stop)
 

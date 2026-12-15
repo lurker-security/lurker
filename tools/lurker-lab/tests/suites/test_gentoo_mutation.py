@@ -4,8 +4,8 @@ import subprocess
 import sys
 import unittest
 
-from lurker_lab.suites.gentoo_mutation import ROOT_MUTATE
-from lurker_lab.suites.gentoo_reconcile import ROOT_RECONCILE
+from lurker_lab.suites.packages.gentoo_mutation import ROOT_MUTATE
+from lurker_lab.suites.packages.gentoo_reconcile import ROOT_RECONCILE
 
 
 class GentooMutationControls(unittest.TestCase):

@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import secrets
 
-from lurker_lab.suites.age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
 from .bsd_veracrypt_keyfile import ROUTES, BSDVeraCryptKeyfile, admit_bsd_veracrypt_case
 from lurker_lab.suites.catalog import assertion, key_for

@@ -9,8 +9,8 @@ import shutil
 from lurker_lab.common.records import bounded_regular_file
 from .bundles import load_json
 from .campaign_backing import mount_backing, release_backing
-from .installed import installed_candidate, private_environment
-from .installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .storage_campaign import campaign_recipe, stage_campaign, verify_fault
 from .storage_inventory import capture_storage
 

@@ -6,8 +6,8 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import read_json
-from lurker_lab.suites.file_catalog import GPG_WRONG_PASSPHRASE, gpg_mixed_recipe
-from lurker_lab.suites.gpg_mixed import gpg_mixed
+from lurker_lab.suites.file_crypto.file_catalog import GPG_WRONG_PASSPHRASE, gpg_mixed_recipe
+from lurker_lab.suites.file_crypto.gpg_mixed import gpg_mixed
 import test_gpg_recipients as recipient_controls
 import test_gpg_recipients_fixture as fixtures
 from test_gpg_keyring import LISTING
@@ -83,8 +83,8 @@ class GnuPGMixedCaseTests(unittest.TestCase):
         case = self.control.fixture.case('E01', configure, host=host)
         self.control.case = self.case = case
         identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
-        with patch('lurker_lab.suites.gpg_mixed.installed_candidate', side_effect=self.control.installed), \
-             patch('lurker_lab.suites.gpg_mixed.secrets.token_urlsafe', side_effect=SECRETS):
+        with patch('lurker_lab.suites.file_crypto.gpg_mixed.installed_candidate', side_effect=self.control.installed), \
+             patch('lurker_lab.suites.file_crypto.gpg_mixed.secrets.token_urlsafe', side_effect=SECRETS):
             result = case.run(lambda item: gpg_mixed(item, self.inputs, identity, {}, self.control.payload))
         self.assertEqual(result['cleanup'], 'clean')
         self.assertFalse(Path(read_json(case.work / 'gpg-recipient-fixture.json')['path']).exists())

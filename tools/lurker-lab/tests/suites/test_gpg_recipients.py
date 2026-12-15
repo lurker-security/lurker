@@ -11,8 +11,8 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.file_catalog import gpg_recipient_recipe
-from lurker_lab.suites.gpg_recipients import gpg_recipients
+from lurker_lab.suites.file_crypto.file_catalog import gpg_recipient_recipe
+from lurker_lab.suites.file_crypto.gpg_recipients import gpg_recipients
 import test_gpg_recipients_fixture as recipient_fixtures
 from test_gpg_agent_scope import AGENT
 from test_gpg_keyring import LISTING
@@ -102,7 +102,7 @@ class GnuPGRecipientCaseTests(unittest.TestCase):
             recipe['parameters']['input'] = self.expected
         self.case = self.fixture.case('E01', configure, host=host)
         identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
-        with patch('lurker_lab.suites.gpg_recipients.installed_candidate', side_effect=self.installed):
+        with patch('lurker_lab.suites.file_crypto.gpg_recipients.installed_candidate', side_effect=self.installed):
             result = self.case.run(lambda case: gpg_recipients(case, self.inputs, identity, {}, self.payload))
         self.assertEqual(self.payload.read_bytes(), b'Public E04 inert qualification control.\n' * 20)
         self.assertEqual(result['cleanup'], 'clean')

@@ -9,7 +9,7 @@ from lurker_lab.suites.cases import CaseFailed
 from .netbsd_guard import administrator_python, root_path
 from .netbsd_mutation import ROOT_MUTATE
 from .netbsd_prepare import ROOT_PREPARE
-from lurker_lab.suites.package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
+from lurker_lab.suites.packages.package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
 from lurker_lab.suites.workspace import source_clean
 
 

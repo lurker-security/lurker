@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.arch_database import inspect_database
+from lurker_lab.suites.packages.arch_database import inspect_database
 
 
 class ArchRegistrationControls(unittest.TestCase):

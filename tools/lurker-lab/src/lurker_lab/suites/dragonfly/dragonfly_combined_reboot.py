@@ -16,7 +16,7 @@ from .dragonfly_plain_partition import same_reopened_assignment
 from .dragonfly_preferences import dragonfly_plain_assignment
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
 from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.linux.linux_reboot_case import begin_storage_reboot_case
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.mount_probe import NativeMountProbe

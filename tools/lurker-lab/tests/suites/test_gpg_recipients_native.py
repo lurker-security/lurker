@@ -17,8 +17,8 @@ from lurker_lab.common.source import package_tools
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.catalog import assertion, key_for
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.gpg_recipients_fixture import GnuPGRecipients
-from lurker_lab.suites.gpg_recipient_metadata import recipient_profile
+from lurker_lab.suites.file_crypto.gpg_recipients_fixture import GnuPGRecipients
+from lurker_lab.suites.file_crypto.gpg_recipient_metadata import recipient_profile
 from test_schema import plan
 import test_gpg_recipients as controls
 

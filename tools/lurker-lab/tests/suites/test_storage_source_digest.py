@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.file_objects import identity as file_identity
+from lurker_lab.suites.file_crypto.file_objects import identity as file_identity
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.suites.storage_source_digest import (VERACRYPT_FILE_BYTES, VERACRYPT_HEADER_REGION,
                                                      storage_fixture_image_hash, veracrypt_header_digests)

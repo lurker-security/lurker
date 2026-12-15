@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 
-from lurker_lab.suites.pkg_mutation import ROOT_MUTATE, pkg_boot_matches
+from lurker_lab.suites.packages.pkg_mutation import ROOT_MUTATE, pkg_boot_matches
 
 
 class NativePkgMutationProgramTests(unittest.TestCase):

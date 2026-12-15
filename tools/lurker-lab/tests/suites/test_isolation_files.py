@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.elf_runtime import observe_elf
-from lurker_lab.suites.isolation_files import copy_runtime_file, validate_runtime_file
+from lurker_lab.suites.packages.elf_runtime import observe_elf
+from lurker_lab.suites.file_crypto.isolation_files import copy_runtime_file, validate_runtime_file
 from test_elf_runtime import write_elf
 
 
@@ -90,7 +90,7 @@ class IsolationFileControls(unittest.TestCase):
         write = os.write
         def short(descriptor, data):
             return write(descriptor, data[:3])
-        with patch('lurker_lab.suites.isolation_files.os.write', side_effect=short):
+        with patch('lurker_lab.suites.file_crypto.isolation_files.os.write', side_effect=short):
             result = copy_runtime_file(self.descriptor, self.record, os.getuid())
         self.assertEqual(result['sha256'], self.record['sha256'])
 
@@ -103,7 +103,7 @@ class IsolationFileControls(unittest.TestCase):
         self.assertFalse((parent / 'bin').exists())
 
     def test_safe_native_group_inheritance_does_not_require_the_process_primary_group(self):
-        with patch('lurker_lab.suites.isolation_files.os.getegid', return_value=os.getegid() + 1):
+        with patch('lurker_lab.suites.file_crypto.isolation_files.os.getegid', return_value=os.getegid() + 1):
             result = copy_runtime_file(self.descriptor, self.record, os.getuid())
         self.assertEqual(result['uid'], os.geteuid())
         self.assertEqual(result['mode'], 0o755)

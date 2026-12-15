@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_authority import administrator_python, native_guards
+from lurker_lab.suites.file_crypto.isolation_authority import administrator_python, native_guards
 
 
 class IsolationAuthorityControls(unittest.TestCase):
@@ -16,7 +16,7 @@ class IsolationAuthorityControls(unittest.TestCase):
             native_guards('Darwin')
 
     def test_bsd_administrator_python_uses_protected_native_package_selection(self):
-        with patch('lurker_lab.suites.pkg_program.administrator_python', return_value='/usr/local/bin/python3.15') as select:
+        with patch('lurker_lab.suites.packages.pkg_program.administrator_python', return_value='/usr/local/bin/python3.15') as select:
             for system in ('FreeBSD', 'DragonFly'):
                 self.assertEqual(administrator_python(system), '/usr/local/bin/python3.15')
             self.assertEqual(select.call_count, 2)

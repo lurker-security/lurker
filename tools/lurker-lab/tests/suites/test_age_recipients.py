@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.age_recipients import age_recipients
-from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, age_recipient_recipe
+from lurker_lab.suites.file_crypto.age_recipients import age_recipients
+from lurker_lab.suites.file_crypto.file_catalog import CLASSICAL_DIAGNOSTIC, age_recipient_recipe
 from lurker_lab.suites.terminal import retained_guardians
 import test_workspace as fixtures
 
@@ -97,7 +97,7 @@ class AgeRecipientCaseTests(unittest.TestCase):
             recipe['parameters']['input'] = self.expected
         self.case = self.fixture.case('E01', configure, host=host)
         system = 'Darwin' if host == 'macos' else 'Linux'
-        with patch('lurker_lab.suites.age_recipients.installed_candidate', side_effect=self.installed), \
+        with patch('lurker_lab.suites.file_crypto.age_recipients.installed_candidate', side_effect=self.installed), \
              patch.object(self.case, 'private_operation', wraps=self.case.private_operation) as operations:
             result = self.case.run(lambda item: age_recipients(item, self.inputs, SimpleNamespace(host_id=host, system=system), {}, self.payload))
         for root in (self.case.work, self.case.result_root):
@@ -153,7 +153,7 @@ class AgeRecipientCaseTests(unittest.TestCase):
             recipe['timeout_seconds'] = 1
 
         case = self.fixture.case('E01', configure)
-        with patch('lurker_lab.suites.age_recipients.installed_candidate', side_effect=self.installed):
+        with patch('lurker_lab.suites.file_crypto.age_recipients.installed_candidate', side_effect=self.installed):
             result = case.run(lambda item: age_recipients(item, self.inputs, SimpleNamespace(host_id='debian', system='Linux'), {}, self.payload))
         self.assertEqual((result['status'], result['reason'], result['cleanup']), ('FAIL', 'timeout', 'unknown'))
         self.assertEqual(result['steps'][-1]['id'], 'recipient-fixtures-ready')

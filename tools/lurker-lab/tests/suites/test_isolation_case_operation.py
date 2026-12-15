@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_case_operation import file_case_operation, inspect_file_case
-from lurker_lab.suites.isolation_program import administrator_source
+from lurker_lab.suites.file_crypto.isolation_case_operation import file_case_operation, inspect_file_case
+from lurker_lab.suites.file_crypto.isolation_program import administrator_source
 
 
 class FileCaseOperationControls(unittest.TestCase):
@@ -27,7 +27,7 @@ class FileCaseOperationControls(unittest.TestCase):
     def metadata(self):
         stack = ExitStack()
         self.addCleanup(stack.close)
-        module = 'lurker_lab.suites.isolation_case_operation.'
+        module = 'lurker_lab.suites.file_crypto.isolation_case_operation.'
         stack.enter_context(patch(module+'root_path', side_effect=lambda path,*args:path))
         stack.enter_context(patch(module+'root_record', side_effect=lambda path:copy.deepcopy(self.records[(path.parent.name,path.name)])))
 
@@ -36,7 +36,7 @@ class FileCaseOperationControls(unittest.TestCase):
             {'schema':1,'action':'file-case','transaction':'../root','lock':{}},
             {'schema':1,'action':'file-case','transaction':'a'*32,'lock':{},'argv':['/bin/sh']},
             {'schema':1,'action':'file-case','transaction':'a'*32,'lock':{},'credential':'private'}):
-            with patch('lurker_lab.suites.isolation_case_operation.guard_owner') as guard,self.assertRaises(ValueError):
+            with patch('lurker_lab.suites.file_crypto.isolation_case_operation.guard_owner') as guard,self.assertRaises(ValueError):
                 file_case_operation(request)
             guard.assert_not_called()
 

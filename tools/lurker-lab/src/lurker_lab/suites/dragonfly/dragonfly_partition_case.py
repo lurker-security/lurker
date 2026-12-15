@@ -10,7 +10,7 @@ from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE, dragonfly_veracrypt_mappe
 from .dragonfly_partition import dragonfly_device_node
 from .dragonfly_partition_guard import administrator_dragonfly_partition_source
 from .dragonfly_plain_fuse import require_dragonfly_fuse_tools
-from lurker_lab.suites.pkg_program import administrator_python
+from lurker_lab.suites.packages.pkg_program import administrator_python
 
 
 class DragonFlyVeraCryptPartition(BSDVeraCryptLifecycle):

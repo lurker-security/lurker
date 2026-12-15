@@ -12,7 +12,7 @@ from lurker_lab.common.transport.bsd_reboot_handoff import confirmed_bsd_handoff
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from lurker_lab.suites.freebsd.freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
-from lurker_lab.suites.isolation_authority import native_guards
+from lurker_lab.suites.file_crypto.isolation_authority import native_guards
 from lurker_lab.suites.macos import macos_guard
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.netbsd.netbsd_storage_fixture import NETBSD_FIXTURE_BASE

@@ -9,8 +9,8 @@ import sys
 
 from lurker_lab.common.recipes.component_proof import trusted_path
 from lurker_lab.suites.catalog import DIMENSIONS, LINUX, assertion, key_for
-from lurker_lab.suites.installed import installed_candidate, private_environment
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_cross_mode_control import STEPS
 from lurker_lab.suites.private_cleanup import cleanup_private_trees
 from lurker_lab.suites.schema import case_key

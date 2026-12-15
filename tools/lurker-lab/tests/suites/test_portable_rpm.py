@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.transport.ssh import Identity
-from lurker_lab.suites import portable_rpm as rpm, portable_rpm_payload as payload
+from lurker_lab.suites.packages import portable_rpm as rpm, portable_rpm_payload as payload
 from test_cpio import archive
 from test_rpm_headers import header
 

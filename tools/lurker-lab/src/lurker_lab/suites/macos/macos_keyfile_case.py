@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import stat
 
-from lurker_lab.suites.age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.catalog import assertion, key_for
 from lurker_lab.suites.credential_smoke import keyfile_snapshot
 from .macos_guardian_evidence import mount_record

@@ -5,7 +5,7 @@ from xml.etree.ElementTree import ParseError
 
 from lurker_lab.common.records import read_json, sha256_file
 from .freebsd_state import parse_geom
-from lurker_lab.suites.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.linux.linux_smoke import help_commands
 from lurker_lab.suites.schema import fields
 

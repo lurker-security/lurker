@@ -2,7 +2,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.gentoo_native import gentoo_repository, portage_command, repository_configuration
+from lurker_lab.suites.packages.gentoo_native import gentoo_repository, portage_command, repository_configuration
 
 
 class GentooNativeCommandControls(unittest.TestCase):
@@ -16,11 +16,11 @@ class GentooNativeCommandControls(unittest.TestCase):
         root = Path('/var/db/lurker-lab/gentoo-transactions') / ('a'*32)
         reference = Path('/usr/local/share/lurker-lab/gentoo-candidates') / ('a'*32)
         master = '/srv/Portage trees/gentoo'
-        with patch('lurker_lab.suites.gentoo_native.root_path'), \
-             patch('lurker_lab.suites.gentoo_native.check_distdir', return_value=Path('/var/cache/lurker-lab/gentoo-distfiles')/('a'*32)), \
-             patch('lurker_lab.suites.gentoo_native.administrator_python', return_value='/usr/bin/python3.14'), \
-             patch('lurker_lab.suites.gentoo_native.platform.machine', return_value='x86_64'), \
-             patch('lurker_lab.suites.gentoo_native.gentoo_repository', return_value=master) as validate:
+        with patch('lurker_lab.suites.packages.gentoo_native.root_path'), \
+             patch('lurker_lab.suites.packages.gentoo_native.check_distdir', return_value=Path('/var/cache/lurker-lab/gentoo-distfiles')/('a'*32)), \
+             patch('lurker_lab.suites.packages.gentoo_native.administrator_python', return_value='/usr/bin/python3.14'), \
+             patch('lurker_lab.suites.packages.gentoo_native.platform.machine', return_value='x86_64'), \
+             patch('lurker_lab.suites.packages.gentoo_native.gentoo_repository', return_value=master) as validate:
             argv = portage_command(root, reference, 'emerge', ['--ignore-default-opts', '--pretend'], master=master)
         validate.assert_called_once_with(master)
         self.assertEqual(argv[:2], ['/usr/bin/env', '-i'])
@@ -36,8 +36,8 @@ class GentooNativeCommandControls(unittest.TestCase):
         self.assertEqual(argv[-2:], ['--ignore-default-opts', '--pretend'])
 
     def test_discovery_command_uses_the_host_configuration(self):
-        with patch('lurker_lab.suites.gentoo_native.root_path'), \
-             patch('lurker_lab.suites.gentoo_native.administrator_python', return_value='/usr/bin/python3.14'):
+        with patch('lurker_lab.suites.packages.gentoo_native.root_path'), \
+             patch('lurker_lab.suites.packages.gentoo_native.administrator_python', return_value='/usr/bin/python3.14'):
             argv = portage_command(Path('/var/db/lurker-lab'), None, 'portageq',
                                    ['get_repo_path', '/', 'gentoo'])
         self.assertNotIn('PORTAGE_REPOSITORIES', '\n'.join(argv))
@@ -49,7 +49,7 @@ class GentooNativeCommandControls(unittest.TestCase):
                 gentoo_repository(value)
 
     def test_unknown_tools_or_nul_arguments_cannot_enter_the_fixed_native_command(self):
-        with patch('lurker_lab.suites.gentoo_native.root_path'):
+        with patch('lurker_lab.suites.packages.gentoo_native.root_path'):
             for tool, args in (('python', []), ('emerge', ['unsafe\0argument']), ('emerge', 'not-an-argv')):
                 with self.subTest(tool=tool), self.assertRaises(ValueError):
                     portage_command(Path('/var/db/lurker-lab'), None, tool, args)

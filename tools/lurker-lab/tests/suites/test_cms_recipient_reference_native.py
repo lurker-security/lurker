@@ -5,8 +5,8 @@ from pathlib import Path
 import unittest
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
-from lurker_lab.suites.cms_ber import decode
-from lurker_lab.suites.cms_reference import run
+from lurker_lab.suites.file_crypto.cms_ber import decode
+from lurker_lab.suites.file_crypto.cms_reference import run
 import test_cms_kem_native as fixtures
 
 

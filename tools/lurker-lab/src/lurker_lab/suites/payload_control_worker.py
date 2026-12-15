@@ -8,7 +8,7 @@ import sys
 
 from lurker_lab.common.records import atomic_json
 from .bundles import load_json
-from .isolation_authority import administrator_python
+from lurker_lab.suites.file_crypto.isolation_authority import administrator_python
 from lurker_lab.common.mount_paths import open_mount_directory
 from .mount_probe import NativeMountProbe, compile_mount_probe
 from .mounted_identity import MountGuard, mounted_identity

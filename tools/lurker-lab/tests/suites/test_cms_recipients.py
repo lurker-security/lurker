@@ -8,8 +8,8 @@ from unittest.mock import patch
 import zipfile
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.cms_recipients import cms_recipients
-from lurker_lab.suites.file_catalog import cms_recipient_recipe
+from lurker_lab.suites.file_crypto.cms_recipients import cms_recipients
+from lurker_lab.suites.file_crypto.file_catalog import cms_recipient_recipe
 import test_cms_certificates as generation
 import test_cms_kem_metadata as kem
 import test_cms_shared as shared
@@ -80,7 +80,7 @@ class CMSRecipientCaseTests(unittest.TestCase):
     def write_reference(self, code):
         with zipfile.ZipFile(self.original_archive) as original, zipfile.ZipFile(self.archive, 'w') as output:
             for item in original.infolist():
-                output.writestr(item, code.encode() if item.filename == 'lurker_lab/suites/cms_reference.py' else original.read(item.filename))
+                output.writestr(item, code.encode() if item.filename == 'lurker_lab/suites/file_crypto/cms_reference.py' else original.read(item.filename))
 
     def change_reference(self, marker, code):
         self.write_reference(self.reference.replace(marker, code))
@@ -99,7 +99,7 @@ class CMSRecipientCaseTests(unittest.TestCase):
             recipe['parameters']['input'] = self.expected
         self.case = self.fixture.case('E01', configure, host=host)
         identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
-        with patch('lurker_lab.suites.cms_recipients.installed_candidate', side_effect=self.installed):
+        with patch('lurker_lab.suites.file_crypto.cms_recipients.installed_candidate', side_effect=self.installed):
             result = self.case.run(lambda case: cms_recipients(case, self.inputs, identity, {}, self.payload))
         self.assertIn(result['cleanup'], {'clean', 'not-needed'})
         for root in (self.case.result_root, self.case.work):

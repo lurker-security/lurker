@@ -12,7 +12,7 @@ import test_cms_mixed as controls
 
 
 NATIVE_CRYPTO = r'''
-from lurker_lab.suites.cms_reference import NativeCMS
+from lurker_lab.suites.file_crypto.cms_reference import NativeCMS
 def crypt(data,secret,mode,action):
  import os
  os.environ['OPENSSL_CONF']='/dev/null'

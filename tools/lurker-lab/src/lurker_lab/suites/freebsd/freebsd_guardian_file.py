@@ -7,17 +7,17 @@ import re
 from contextlib import contextmanager
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.age_passphrase import file_observation
+from lurker_lab.suites.file_crypto.age_passphrase import file_observation
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.catalog import BITCOIN, assertion, key_for
 from .freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FILE
 from .freebsd_guardian_file_admin import CLI, FILE_SIZES, GUARDIAN, administrator_guardian_file_source
 from .freebsd_state import assigned_partition_restored, storage_restored
-from lurker_lab.suites.installed import installed_candidate, private_environment
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.pkg_program import administrator_python
+from lurker_lab.suites.packages.pkg_program import administrator_python
 from lurker_lab.suites.storage_inventory import capture_storage
 
 

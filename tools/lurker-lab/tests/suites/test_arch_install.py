@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from lurker_lab.suites.arch_install import cycle_arch, install_arch
+from lurker_lab.suites.packages.arch_install import cycle_arch, install_arch
 import test_rpm_install as fixtures
 
 

@@ -5,7 +5,7 @@ import resource
 import tempfile
 import unittest
 
-from lurker_lab.suites.installed_files import observe_files
+from lurker_lab.suites.packages.installed_files import observe_files
 
 
 class InstalledInventoryTests(unittest.TestCase):

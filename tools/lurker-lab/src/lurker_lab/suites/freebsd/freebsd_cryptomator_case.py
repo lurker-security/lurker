@@ -10,12 +10,12 @@ import stat
 import zipfile
 
 from lurker_lab.common.records import atomic_bytes, json_bytes
-from lurker_lab.suites.age_passphrase import file_observation
+from lurker_lab.suites.file_crypto.age_passphrase import file_observation
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.catalog import BITCOIN, assertion, key_for
-from lurker_lab.suites.installed import installed_candidate, private_environment
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.mounted_identity import mount_unescape
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from lurker_lab.suites.private_cleanup import cleanup_private_trees

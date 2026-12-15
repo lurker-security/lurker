@@ -1,7 +1,7 @@
 import ast
 import unittest
 
-from lurker_lab.suites.gentoo_program import AUDITOR_SOURCE
+from lurker_lab.suites.packages.gentoo_program import AUDITOR_SOURCE
 import test_gentoo_database as database_fixtures
 import test_gentoo_package as bundle_fixtures
 from test_gentoo_metadata import COMMIT

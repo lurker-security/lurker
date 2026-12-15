@@ -3,11 +3,11 @@
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .bundles import load_json
 from lurker_lab.common.checks.native_probe import native_query
-from .isolation_root import root_record
-from .isolation_startup import startup_query, startup_process
+from lurker_lab.suites.file_crypto.isolation_root import root_record
+from lurker_lab.suites.file_crypto.isolation_startup import startup_query, startup_process
 from lurker_lab.suites.linux.linux_guard import save_record
-from .isolation_authority import guard_owner, root_directory, root_path
-from .isolation_references import root_references
+from lurker_lab.suites.file_crypto.isolation_authority import guard_owner, root_directory, root_path
+from lurker_lab.suites.file_crypto.isolation_references import root_references
 from .payload_mfs import control_mfs_provider, control_mfs_terminal
 
 

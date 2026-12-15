@@ -6,10 +6,10 @@ import platform
 import secrets
 
 from lurker_lab.common.records import atomic_bytes
-from lurker_lab.suites.age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.credential_smoke import keyfile_snapshot
-from lurker_lab.suites.installed import installed_candidate, private_environment
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_create_policy import no_private_sessions
 from .linux_guard import root_path
 from .linux_metadata_recipe import linux_metadata_recipe

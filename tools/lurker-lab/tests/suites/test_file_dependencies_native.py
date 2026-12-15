@@ -19,11 +19,11 @@ from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.catalog import BITCOIN
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.elf_runtime import observe_elf, runtime_manifest
-from lurker_lab.suites.file_dependencies import file_dependencies
-from lurker_lab.suites.file_dependencies_recipe import file_dependencies_recipe
-from lurker_lab.suites.isolation_authority import administrator_python
-from lurker_lab.suites.isolation_input import public_input_packet
+from lurker_lab.suites.packages.elf_runtime import observe_elf, runtime_manifest
+from lurker_lab.suites.file_crypto.file_dependencies import file_dependencies
+from lurker_lab.suites.file_crypto.file_dependencies_recipe import file_dependencies_recipe
+from lurker_lab.suites.file_crypto.isolation_authority import administrator_python
+from lurker_lab.suites.file_crypto.isolation_input import public_input_packet
 from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.suites.workspace import BuildInputs
 from test_schema import plan
@@ -121,9 +121,9 @@ finally:os.close(fd)
                 plan_sha = hashlib.sha256(json_bytes(frozen)).hexdigest()
                 case = Case(frozen,row,recipe,plan_sha,journal/'results',journal/'cases',original['sha256'])
                 cases.append(case)
-                with patch('lurker_lab.suites.file_dependencies.installed_candidate',side_effect=installed_boundary), \
-                     patch('lurker_lab.suites.file_dependencies.observe_files',side_effect=installed_observation), \
-                     patch('lurker_lab.suites.isolation_runtime.runtime_manifest',side_effect=manifest_boundary):
+                with patch('lurker_lab.suites.file_crypto.file_dependencies.installed_candidate',side_effect=installed_boundary), \
+                     patch('lurker_lab.suites.file_crypto.file_dependencies.observe_files',side_effect=installed_observation), \
+                     patch('lurker_lab.suites.file_crypto.isolation_runtime.runtime_manifest',side_effect=manifest_boundary):
                     outcome = case.run(lambda current:file_dependencies(current,inputs,identity,state,fixture,owner))
                 outcomes.append({'key':outcome['key'],'status':outcome['status'],'cleanup':outcome['cleanup'],
                                  'first_failure':next((step['id'] for step in outcome['steps'] if step['status']=='FAIL'),None)})

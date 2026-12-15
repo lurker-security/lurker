@@ -2,7 +2,7 @@
 
 import os
 
-from .age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .catalog import assertion
 from lurker_lab.common.mount_paths import mount_root_metadata
 from .mounted_identity import MountGuard

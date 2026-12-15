@@ -17,7 +17,7 @@ from lurker_lab.common.records import reject_constant, unique_object
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file, hash_file
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.catalog import BITCOIN
-from lurker_lab.suites.pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
+from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
 
 
 CLI = "/usr/local/bin/lurker"

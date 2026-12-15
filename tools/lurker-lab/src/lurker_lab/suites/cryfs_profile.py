@@ -4,9 +4,9 @@ import os
 from pathlib import Path
 
 from lurker_lab.common.records import sha256_file
-from .age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .catalog import assertion
-from .cms_selection import select_provider
+from lurker_lab.suites.file_crypto.cms_selection import select_provider
 from .cryfs_envelope import EXPECTED_FIELDS, CryFSMetadataCrypto, authenticated_create_profile
 from .cryfs_profile_close import BSD_PATHS, bsd_profile_command, profile_mount_options
 from .directory_profile import directory_profile_recipe, read_directory_profile

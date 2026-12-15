@@ -356,7 +356,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_output_backend_variants_do_not_require_unrelated_crypto_capabilities(self):
         from pathlib import Path
         from lurker_lab.common.inventory import HOST_IDS
-        from lurker_lab.suites.file_output_recipe import file_output_recipe
+        from lurker_lab.suites.file_crypto.file_output_recipe import file_output_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
         tools = {'age': {'python'}, 'gnupg': {'python', 'gpg'}, 'openssl': {'python', 'openssl'}}
         capabilities = {'age': set(), 'gnupg': {'file.gnupg-passphrase'}, 'openssl': {'file.cms-shared'}}
@@ -375,7 +375,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_truncation_variants_require_only_the_selected_backend_on_every_host(self):
         from pathlib import Path
         from lurker_lab.common.inventory import HOST_IDS
-        from lurker_lab.suites.file_truncated_recipe import file_truncated_recipe
+        from lurker_lab.suites.file_crypto.file_truncated_recipe import file_truncated_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
         tools = {'age': {'python'}, 'gnupg': {'python', 'gpg'}, 'openssl': {'python', 'openssl'}}
         capabilities = {'age': set(), 'gnupg': {'file.gnupg-passphrase'}, 'openssl': {'file.cms-shared'}}
@@ -395,7 +395,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         from pathlib import Path
         from lurker_lab.common.inventory import HOST_IDS
         from lurker_lab.suites.catalog import key_for
-        from lurker_lab.suites.file_dependencies_recipe import file_dependencies_recipe
+        from lurker_lab.suites.file_crypto.file_dependencies_recipe import file_dependencies_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
         for host in HOST_IDS:
             for missing in ('gnupg', 'openssl'):

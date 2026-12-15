@@ -6,14 +6,14 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_input import public_input_bytes, public_input_packet, seed_public_input
+from lurker_lab.suites.file_crypto.isolation_input import public_input_bytes, public_input_packet, seed_public_input
 
 
 class IsolationInputControls(unittest.TestCase):
     def setUp(self):
         self.data = b'%PDF-public-control\n'
         self.pin = {'bytes': len(self.data), 'sha256': hashlib.sha256(self.data).hexdigest()}
-        self.patched = patch('lurker_lab.suites.isolation_input.BITCOIN', self.pin)
+        self.patched = patch('lurker_lab.suites.file_crypto.isolation_input.BITCOIN', self.pin)
         self.patched.start()
         self.addCleanup(self.patched.stop)
         temporary = tempfile.TemporaryDirectory()
@@ -68,11 +68,11 @@ class IsolationInputControls(unittest.TestCase):
 
     def test_short_writes_are_completed_and_zero_progress_is_retained(self):
         write = os.write
-        with patch('lurker_lab.suites.isolation_input.os.write', side_effect=lambda fd, data: write(fd, data[:3])):
+        with patch('lurker_lab.suites.file_crypto.isolation_input.os.write', side_effect=lambda fd, data: write(fd, data[:3])):
             self.seed()
         self.assertEqual((self.payload/'input.pdf').read_bytes(), self.data)
         (self.payload/'input.pdf').unlink()
-        with patch('lurker_lab.suites.isolation_input.os.write', return_value=0), self.assertRaisesRegex(ValueError, 'advance'):
+        with patch('lurker_lab.suites.file_crypto.isolation_input.os.write', return_value=0), self.assertRaisesRegex(ValueError, 'advance'):
             self.seed()
         self.assertEqual((self.payload/'input.pdf').read_bytes(), b'')
         with self.assertRaisesRegex(ValueError, 'empty payload'):

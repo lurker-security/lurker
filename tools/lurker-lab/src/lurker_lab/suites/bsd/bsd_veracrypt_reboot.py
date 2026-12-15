@@ -22,7 +22,7 @@ from lurker_lab.common.openbsd_guard import administrator_python as openbsd_pyth
 from lurker_lab.suites.openbsd.openbsd_mount import create_openbsd_reboot_mountpoint, is_openbsd_reboot_mountpoint
 from lurker_lab.suites.openbsd.openbsd_storage import reboot_inventory_matches as openbsd_inventory_matches
 from lurker_lab.suites.payload_inputs import load_payload_inputs
-from lurker_lab.suites.pkg_program import administrator_python
+from lurker_lab.suites.packages.pkg_program import administrator_python
 from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
 
 

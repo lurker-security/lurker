@@ -180,7 +180,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                     'lurker_lab.suites.qa_planner.utc_now': lambda: started,
                     'lurker_lab.suites.qa_planner.secrets': SimpleNamespace(token_hex=lambda _: 'a' * 32),
                     'lurker_lab.suites.qa_catalog.qa_catalog': catalog,
-                    'lurker_lab.suites.package_transfer.transfer_file': transfer,
+                    'lurker_lab.suites.packages.package_transfer.transfer_file': transfer,
                     'lurker_lab.suites.coordinator.contacts': lambda *_: (sorted(identities),
                         lambda name, **kwargs: (identities[name], None)),
                     'lurker_lab.suites.coordinator.time': SimpleNamespace(monotonic=monotonic, sleep=advance),

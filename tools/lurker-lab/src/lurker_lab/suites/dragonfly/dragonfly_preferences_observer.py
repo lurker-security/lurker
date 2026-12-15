@@ -8,8 +8,8 @@ from lurker_lab.suites.bundles import load_json
 from .dragonfly_mount import read_dragonfly_mount
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_HAMMER2_BASE
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.pkg_guard import boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner, root_path
-from lurker_lab.suites.pkg_program import administrator_python
+from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner, root_path
+from lurker_lab.suites.packages.pkg_program import administrator_python
 from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
 
 

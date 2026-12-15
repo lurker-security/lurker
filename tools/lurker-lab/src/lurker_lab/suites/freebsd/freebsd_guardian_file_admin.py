@@ -22,7 +22,7 @@ from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from .freebsd_storage_release import require_released_native_sessions
 from .freebsd_virtual_disk import idle_ctl, prepare_disk, retire_disk
 from lurker_lab.suites.linux.linux_guard import save_record
-from lurker_lab.suites.pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
+from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
 
 
 OBSERVER = "freebsd-platform/test-freebsd-guardian-close.py"

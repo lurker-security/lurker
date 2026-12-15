@@ -9,7 +9,7 @@ import stat
 import sys
 
 from lurker_lab.common.records import atomic_bytes, json_bytes, sha256_file
-from .age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .catalog import assertion, key_for
@@ -18,8 +18,8 @@ from .directory_credential_recipe import REFUSALS, credential_entry_secret
 from .directory_duplicate import exercise_duplicate_opens
 from .directory_profile import read_directory_profile
 from lurker_lab.suites.dragonfly.dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
-from .file_objects import object_snapshot, same_protected_object
-from .installed import installed_candidate, private_environment
+from lurker_lab.suites.file_crypto.file_objects import object_snapshot, same_protected_object
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe
 from .mounted_identity import MountGuard

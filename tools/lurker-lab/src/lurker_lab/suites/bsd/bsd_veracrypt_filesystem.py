@@ -27,7 +27,7 @@ from lurker_lab.suites.openbsd.openbsd_exchange_filesystem import (OPENBSD_EXCHA
                                          openbsd_exchange_writer)
 from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from lurker_lab.suites.openbsd.openbsd_mount import administrator_mount_source, is_openbsd_reboot_mountpoint, observe_openbsd_mount
-from lurker_lab.suites.pkg_guard import guard_owner
+from lurker_lab.suites.packages.pkg_guard import guard_owner
 from lurker_lab.suites.storage_source_digest import VERACRYPT_HEADER_REGION
 
 

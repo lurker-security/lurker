@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.bsd.bsd_processes import active_references
-from lurker_lab.suites.isolation_startup import startup_query
+from lurker_lab.suites.file_crypto.isolation_startup import startup_query
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 
 
@@ -36,7 +36,7 @@ class IsolationQueryControls(unittest.TestCase):
                 result[name] = {'path': str(path)}
             return result
 
-        return self.enterContext(patch('lurker_lab.suites.isolation_startup.native_query', side_effect=probe))
+        return self.enterContext(patch('lurker_lab.suites.file_crypto.isolation_startup.native_query', side_effect=probe))
 
     def test_transient_completed_inventory_preserves_failed_probe_before_success(self):
         probe = self.probes([self.failure, self.success])

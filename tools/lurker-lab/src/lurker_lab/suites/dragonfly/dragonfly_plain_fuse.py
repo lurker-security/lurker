@@ -6,7 +6,7 @@ from lurker_lab.suites.linux.linux_exfat_identity import decode_exfat_boot_secto
 from lurker_lab.suites.linux.linux_ext4_identity import decode_ext4_superblock
 from lurker_lab.suites.linux.linux_ntfs_identity import decode_ntfs_boot_sector
 from lurker_lab.common.checks.native_probe import native_query
-from lurker_lab.suites.pkg_guard import root_path
+from lurker_lab.suites.packages.pkg_guard import root_path
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 

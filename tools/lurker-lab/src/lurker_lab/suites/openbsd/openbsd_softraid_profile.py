@@ -2,7 +2,7 @@
 
 import os
 
-from lurker_lab.suites.file_objects import identity as file_identity
+from lurker_lab.suites.file_crypto.file_objects import identity as file_identity
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 
 

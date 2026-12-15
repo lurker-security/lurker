@@ -22,9 +22,9 @@ from .freebsd_plain_ufs2 import (FREEBSD_EXT4_FORMAT, FREEBSD_FUSE_BACKINGS, FRE
 from .freebsd_state import storage_restored
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.mount_probe import case_mount_probe
-from lurker_lab.suites.pkg_guard import root_path
+from lurker_lab.suites.packages.pkg_guard import root_path
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.pkg_program import administrator_python
+from lurker_lab.suites.packages.pkg_program import administrator_python
 from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
 
 

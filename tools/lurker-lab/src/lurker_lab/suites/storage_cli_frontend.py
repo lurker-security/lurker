@@ -8,14 +8,14 @@ import re
 
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
-from .installed import installed_candidate
-from .installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.linux.linux_guard import root_path as linux_root_path
 from .storage_keyfile_regression import keyfile_arguments
 from lurker_lab.suites.netbsd.netbsd_cgd_metadata_recipe import OPERATION as CGD_METADATA
 from lurker_lab.suites.netbsd.netbsd_guard import root_path as netbsd_root_path
 from lurker_lab.common.openbsd_guard import root_path as openbsd_root_path
-from .pkg_guard import root_path as freebsd_root_path
+from lurker_lab.suites.packages.pkg_guard import root_path as freebsd_root_path
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .storage_commands import STORAGE_COMMANDS,storage_cli_command
 from .storage_prompts import linux_prompt_context, storage_prompt_sequence

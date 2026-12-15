@@ -9,7 +9,7 @@ from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
 from .dragonfly_folder_roles import NATIVE_PROGRAM, dragonfly_folder_roles_match
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_HAMMER2_BASE
-from lurker_lab.suites.pkg_guard import boot_fields, boot_matches, guard_owner, root_path
+from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, guard_owner, root_path
 
 
 def private_folder_record(directory, name, *, optional=False):

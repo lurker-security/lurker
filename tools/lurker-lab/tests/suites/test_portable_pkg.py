@@ -10,9 +10,9 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.transport.ssh import Identity
-from lurker_lab.suites import portable_pkg as pkg
+from lurker_lab.suites.packages import portable_pkg as pkg
 
-from lurker_lab.suites.portable_pkg_archive import elf_inputs, read_payload
+from lurker_lab.suites.packages.portable_pkg_archive import elf_inputs, read_payload
 from test_elf_libraries import elf_fixture
 
 

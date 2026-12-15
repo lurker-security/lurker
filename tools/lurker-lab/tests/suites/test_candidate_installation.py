@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.transport.ssh import Identity, NATIVE_IDENTITIES
-from lurker_lab.suites.candidate_installation import admit_candidate, compatible_target, verify_arch_dependencies
+from lurker_lab.suites.packages.candidate_installation import admit_candidate, compatible_target, verify_arch_dependencies
 from lurker_lab.suites.cases import CaseBlocked
 
 
@@ -73,7 +73,7 @@ class CandidateTargetTests(unittest.TestCase):
         case = Mock(retained=[], evidence=[], steps=[], cleanup='clean')
         case.operation.side_effect = results
         case.block.side_effect = CaseBlocked('setup')
-        namespace = 'lurker_lab.suites.candidate_installation.'
+        namespace = 'lurker_lab.suites.packages.candidate_installation.'
         with (patch(namespace + 'installation_check', return_value=case),
               patch(namespace + 'observe_files', return_value={'bytes_match': True, 'admin_owned': True}),
               patch(namespace + 'native_install') as install):
@@ -119,7 +119,7 @@ class CandidateTargetTests(unittest.TestCase):
 
 class PackageOnlyInstallTests(unittest.TestCase):
     def test_saved_deb_uses_verified_file_and_preserves_install_assertions(self):
-        from lurker_lab.suites.candidate_installation import native_install
+        from lurker_lab.suites.packages.candidate_installation import native_install
         from lurker_lab.common.records import json_bytes
 
         case = Mock(plan={"schema": 3}, retained=[])
@@ -129,7 +129,7 @@ class PackageOnlyInstallTests(unittest.TestCase):
                    "inputs": SimpleNamespace(source="/private", environment={})}
         case.operation.return_value = {"exit": 0}
         result = {"exit": 0, "argv": ["dpkg"], "duration_ms": 10, "published_log": "install", "status": "completed"}
-        prefix = "lurker_lab.suites.deb_install."
+        prefix = "lurker_lab.suites.packages.deb_install."
         with (patch(prefix + "source_clean", side_effect=AssertionError("no Git")),
               patch("lurker_lab.build.deb_build.build_deb", side_effect=AssertionError("no package creation")),
               patch(prefix + "initial_installation") as initial,

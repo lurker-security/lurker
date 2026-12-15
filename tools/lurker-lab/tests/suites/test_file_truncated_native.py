@@ -14,7 +14,7 @@ import test_file_truncated as controls
 NATIVE_CRYPTO = r'''
 def crypt(data,secret,action):
  if backend=='openssl':
-  from lurker_lab.suites.cms_reference import NativeCMS
+  from lurker_lab.suites.file_crypto.cms_reference import NativeCMS
   library=TOOLS['library']
   with NativeCMS(library['path'],library['sha256'],library['version']) as api:
    return api.encrypt(data,'passphrase',secret) if action=='encrypt' else api.decrypt(data,'passphrase',secret)

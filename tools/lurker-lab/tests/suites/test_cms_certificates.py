@@ -7,10 +7,10 @@ import unittest
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.catalog import assertion
-from lurker_lab.suites.cms_certificates import certificate_fixtures
-from lurker_lab.suites.cms_selection import select_provider
-from lurker_lab.suites.file_catalog import CMS_CERTIFICATE_LABELS, cms_recipient_recipe
-from lurker_lab.suites.installed import private_environment
+from lurker_lab.suites.file_crypto.cms_certificates import certificate_fixtures
+from lurker_lab.suites.file_crypto.cms_selection import select_provider
+from lurker_lab.suites.file_crypto.file_catalog import CMS_CERTIFICATE_LABELS, cms_recipient_recipe
+from lurker_lab.suites.packages.installed import private_environment
 from lurker_lab.suites.private_cleanup import cleanup_private_trees
 import test_workspace as fixtures
 

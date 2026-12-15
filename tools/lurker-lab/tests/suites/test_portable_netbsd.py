@@ -9,7 +9,7 @@ from unittest.mock import patch
 from lurker_lab.common.transport.ssh import Identity
 
 import test_netbsd_package as fixtures
-from lurker_lab.suites import portable_netbsd as reader
+from lurker_lab.suites.packages import portable_netbsd as reader
 from test_elf_libraries import elf_fixture
 
 

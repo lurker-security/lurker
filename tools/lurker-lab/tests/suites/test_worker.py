@@ -17,7 +17,7 @@ from lurker_lab.suites.inputs_transfer import pack_inputs
 from lurker_lab.suites.worker import execute, main, required_tools
 from lurker_lab.common.build_temporary import prepare_temporary
 from lurker_lab.suites.catalog import pilot_catalog
-from lurker_lab.suites.candidates import candidate_bytes, load_candidates, publish_candidates
+from lurker_lab.suites.packages.candidates import candidate_bytes, load_candidates, publish_candidates
 from lurker_lab.build.deb_build import ASSETS as LINUX_ASSETS
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
@@ -560,9 +560,9 @@ class NativeWorkerControlTests(unittest.TestCase):
               patch("lurker_lab.suites.worker.observe_inputs", return_value=self.ready_observation()),
               patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}),
               patch("lurker_lab.suites.worker.case_capacity", side_effect=admission),
-              patch("lurker_lab.suites.candidate_installation.observe_files",
+              patch("lurker_lab.suites.packages.candidate_installation.observe_files",
                     return_value={"bytes_match": True, "admin_owned": True}),
-              patch("lurker_lab.suites.candidate_installation.native_install") as install,
+              patch("lurker_lab.suites.packages.candidate_installation.native_install") as install,
               patch("lurker_lab.suites.worker.execute_case", side_effect=use_candidate) as product_case):
             repeat = execute(self.packet(later), later_job)
         install.assert_not_called()

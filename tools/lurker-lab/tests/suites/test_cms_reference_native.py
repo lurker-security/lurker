@@ -7,9 +7,9 @@ import tempfile
 import unittest
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
-from lurker_lab.suites.cms_ber import decode
-from lurker_lab.suites.cms_metadata import AES256_CBC, AES256_GCM, AES256_WRAP, observe_envelope
-from lurker_lab.suites.cms_reference import NativeCMS, run
+from lurker_lab.suites.file_crypto.cms_ber import decode
+from lurker_lab.suites.file_crypto.cms_metadata import AES256_CBC, AES256_GCM, AES256_WRAP, observe_envelope
+from lurker_lab.suites.file_crypto.cms_reference import NativeCMS, run
 
 
 @unittest.skipUnless(os.environ.get('LURKER_LAB_CMS_TOOLS'), 'native CMS tools were not explicitly assigned')

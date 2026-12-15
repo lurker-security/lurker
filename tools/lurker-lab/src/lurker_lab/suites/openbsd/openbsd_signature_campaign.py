@@ -10,8 +10,8 @@ from lurker_lab.common.records import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.campaign_assets import stage_scripts
 from lurker_lab.suites.catalog import assertion
-from lurker_lab.suites.installed import private_environment
-from lurker_lab.suites.portable import inspect_assignment, verify_file
+from lurker_lab.suites.packages.installed import private_environment
+from lurker_lab.suites.packages.portable import inspect_assignment, verify_file
 
 
 SCRIPTS = ("test-openbsd-package-signatures.py", "test-release-signatures.py", "release-signatures.py")

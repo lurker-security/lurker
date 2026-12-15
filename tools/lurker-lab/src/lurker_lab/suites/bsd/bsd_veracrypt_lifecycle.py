@@ -24,7 +24,7 @@ from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import (FREEBSD_FUSE_FILE
 from lurker_lab.suites.freebsd.freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from lurker_lab.suites.freebsd.freebsd_storage_smoke import require_freebsd_ext4_tools, require_freebsd_hammer2_tools, require_freebsd_zfs_tools
 from lurker_lab.suites.freebsd.freebsd_zfs_identity import freebsd_vault_pool_exported
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.mounted_payload import payload_actions
 from lurker_lab.suites.mount_probe import case_mount_probe
@@ -34,7 +34,7 @@ from lurker_lab.suites.openbsd.openbsd_mount import administrator_mount_source a
 from lurker_lab.suites.payload_inputs import load_payload_inputs
 from lurker_lab.suites.payload_spec import storage_sources
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.pkg_program import administrator_python
+from lurker_lab.suites.packages.pkg_program import administrator_python
 from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
 from lurker_lab.suites.storage_source_digest import read_veracrypt_header_regions
 

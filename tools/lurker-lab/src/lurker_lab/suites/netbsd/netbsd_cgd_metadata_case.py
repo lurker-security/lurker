@@ -3,8 +3,8 @@
 import os
 import secrets
 
-from lurker_lab.suites.installed import private_environment
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .netbsd_cgd_metadata_recipe import SIDECAR_FIELDS
 from .netbsd_fixture_case import NetBSDStorageFixture
 from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend

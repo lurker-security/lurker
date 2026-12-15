@@ -3,7 +3,7 @@ import subprocess
 import sys
 import unittest
 
-from lurker_lab.suites.gentoo_prepare import ROOT_PREPARE
+from lurker_lab.suites.packages.gentoo_prepare import ROOT_PREPARE
 
 
 class GentooPreparationControls(unittest.TestCase):

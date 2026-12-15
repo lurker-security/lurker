@@ -9,9 +9,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_authority import native_guards
-from lurker_lab.suites.isolation_program import administrator_source
-from lurker_lab.suites.isolation_root import retire_unstarted_root, root_operation, root_tree
+from lurker_lab.suites.file_crypto.isolation_authority import native_guards
+from lurker_lab.suites.file_crypto.isolation_program import administrator_source
+from lurker_lab.suites.file_crypto.isolation_root import retire_unstarted_root, root_operation, root_tree
 
 
 class IsolationRootControls(unittest.TestCase):
@@ -51,7 +51,7 @@ class IsolationRootControls(unittest.TestCase):
     def test_unknown_fields_actions_and_transaction_names_fail_before_authority_checks(self):
         for request in ({}, {'action': 'run'}, {'schema': 1, 'action': 'inspect', 'transaction': '../root', 'lock': {}},
                          {'schema': 1, 'action': 'inspect', 'transaction': 'a'*32, 'lock': {}, 'root': '/'}):
-            with patch('lurker_lab.suites.isolation_root.guard_owner') as guard, self.assertRaises(ValueError):
+            with patch('lurker_lab.suites.file_crypto.isolation_root.guard_owner') as guard, self.assertRaises(ValueError):
                 root_operation(request)
             guard.assert_not_called()
 
@@ -95,7 +95,7 @@ class IsolationRootControls(unittest.TestCase):
         for name in ('runs', 'retire.intent.json'):
             marker = self.root / name
             marker.touch()
-            with patch('lurker_lab.suites.isolation_root.inspect_prepared') as inspect, \
+            with patch('lurker_lab.suites.file_crypto.isolation_root.inspect_prepared') as inspect, \
                     patch('shutil.rmtree') as remove, self.assertRaisesRegex(ValueError, 'ownership requires reconciliation'):
                 retire_unstarted_root(self.root, {})
             inspect.assert_not_called()
@@ -107,8 +107,8 @@ class IsolationRootControls(unittest.TestCase):
         output.write_text('original native process birth\n')
         prepared = {'process': {'pid': 1234, 'signature': output.read_text().strip(), 'signature_tz': 'UTC'}}
         observed = {'exit': 0, 'stdout': {'path': str(output)}, 'stderr': {'bytes': 0}}
-        with patch('lurker_lab.suites.isolation_root.inspect_prepared', return_value=prepared), \
-                patch('lurker_lab.suites.isolation_root.native_query', return_value=observed), \
+        with patch('lurker_lab.suites.file_crypto.isolation_root.inspect_prepared', return_value=prepared), \
+                patch('lurker_lab.suites.file_crypto.isolation_root.native_query', return_value=observed), \
                 patch('shutil.rmtree') as remove, self.assertRaisesRegex(ValueError, 'process is live or uncertain'):
             retire_unstarted_root(self.root, {})
         remove.assert_not_called()

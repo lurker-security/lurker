@@ -10,8 +10,8 @@ from lurker_lab.common.records import bounded_regular_file, sha256_file
 from .bundles import load_json
 from .campaign_assets import stage_scripts
 from .conformance_campaign import DESCRIPTOR, conformance_recipe, proof_matches
-from .installed import installed_candidate, private_environment
-from .installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .storage_inventory import capture_storage
 
 

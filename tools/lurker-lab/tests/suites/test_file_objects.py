@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.file_objects import LIMIT, descriptor_snapshot, object_snapshot, publication_observation
+from lurker_lab.suites.file_crypto.file_objects import LIMIT, descriptor_snapshot, object_snapshot, publication_observation
 
 
 class FileObjectControls(unittest.TestCase):

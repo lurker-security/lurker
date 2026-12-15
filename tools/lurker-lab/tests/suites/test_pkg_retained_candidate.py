@@ -5,7 +5,7 @@ import unittest
 
 from lurker_lab.suites.catalog import key_for
 from lurker_lab.suites.classification import case_path
-from lurker_lab.suites.pkg_retained_candidate import retained_pkg_package
+from lurker_lab.suites.packages.pkg_retained_candidate import retained_pkg_package
 
 
 HOST = "freebsd"

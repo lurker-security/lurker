@@ -7,9 +7,9 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
-from lurker_lab.suites.cms_ber import decode
-from lurker_lab.suites.cms_metadata import AES256_GCM, AES256_WRAP, ML_KEM_768, ML_KEM_1024, observe_envelope
-from lurker_lab.suites.cms_reference import NativeCMS, run
+from lurker_lab.suites.file_crypto.cms_ber import decode
+from lurker_lab.suites.file_crypto.cms_metadata import AES256_GCM, AES256_WRAP, ML_KEM_768, ML_KEM_1024, observe_envelope
+from lurker_lab.suites.file_crypto.cms_reference import NativeCMS, run
 import test_cms_kem_native as fixtures
 
 

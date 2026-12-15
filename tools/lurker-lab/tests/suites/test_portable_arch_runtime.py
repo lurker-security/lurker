@@ -3,7 +3,7 @@ from pathlib import PurePosixPath
 import tarfile
 import unittest
 
-from lurker_lab.suites.portable_arch_runtime import REQUIRED, inspect_runtime
+from lurker_lab.suites.packages.portable_arch_runtime import REQUIRED, inspect_runtime
 
 
 def elf():

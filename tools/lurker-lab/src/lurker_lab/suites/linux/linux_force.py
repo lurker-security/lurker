@@ -3,7 +3,7 @@
 import hashlib
 import os
 
-from lurker_lab.suites.age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .linux_file_publication import ReplacementWatch
 from .linux_force_recipe import linux_force_recipe
 from .linux_loop_identity import storage_source_record

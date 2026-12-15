@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.file_discovery import discovery_candidates
+from lurker_lab.suites.file_crypto.file_discovery import discovery_candidates
 from lurker_lab.suites.macos.macos_file_isolation import check_discovery, discovery_scope, sandbox_prefix
 
 

@@ -142,7 +142,7 @@ class DurableCoordinatorTests(unittest.TestCase):
               patch("lurker_lab.suites.coordinator.remote_job", return_value={"status": "running"}) as job,
               patch("lurker_lab.suites.coordinator.publish_snapshot") as publish,
               patch("lurker_lab.suites.coordinator.publish_full_report"),
-              patch("lurker_lab.suites.candidates.publish_candidates", return_value=None)):
+              patch("lurker_lab.suites.packages.candidates.publish_candidates", return_value=None)):
             collect_round(self.root, site, wait=False)
         job.assert_called_once()
         transport, _, _, _, action, _ = job.call_args.args
@@ -269,7 +269,7 @@ class DurableCoordinatorTests(unittest.TestCase):
                   patch(prefix + "inspect_hosts", return_value=({"debian": self.identity}, {})),
                   patch(prefix + "remote_job", return_value={"status": "absent"}) as job,
                   patch(prefix + "publish_snapshot"), patch(prefix + "publish_full_report"),
-                  patch("lurker_lab.suites.candidates.publish_candidates", return_value=None)):
+                  patch("lurker_lab.suites.packages.candidates.publish_candidates", return_value=None)):
                 collect_round(self.root, self.site, wait=False)
             self.assertEqual([call.args[4] for call in job.call_args_list], ["observe"])
 

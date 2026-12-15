@@ -8,8 +8,8 @@ import shutil
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from .desktop_mismatch_recipe import desktop_mismatch_recipe
 from .desktop_smoke import desktop_prerequisites, installed_desktop, prepare_linux_inventory
-from .installed import installed_under_lock, private_environment
-from .installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_under_lock, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .schema import digest
 from .storage_inventory import capture_storage
 from .x11_probe import compile_x11_probe

@@ -17,8 +17,8 @@ from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_reci
 from .desktop_volumes import desktop_volume_matches
 from lurker_lab.suites.dragonfly.dragonfly_fixture_case import DragonFlyStorageFixture
 from lurker_lab.suites.freebsd.freebsd_fixture_case import FreeBSDStorageFixture
-from .installed import installed_under_lock, private_environment
-from .installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_under_lock, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .mounted_identity import mounted_mode_matches
 from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
 from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture

@@ -1,9 +1,9 @@
 import ast
 import unittest
 
-from lurker_lab.suites.rpm_prepare import ROOT_PREPARE
-from lurker_lab.suites.rpm_mutation import ROOT_MUTATE
-from lurker_lab.suites.rpm_program import AUDITOR_SOURCE
+from lurker_lab.suites.packages.rpm_prepare import ROOT_PREPARE
+from lurker_lab.suites.packages.rpm_mutation import ROOT_MUTATE
+from lurker_lab.suites.packages.rpm_program import AUDITOR_SOURCE
 import test_rpm_headers as fixtures
 
 

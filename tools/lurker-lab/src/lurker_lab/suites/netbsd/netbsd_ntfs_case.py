@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import secrets
 
-from lurker_lab.suites.installed import private_environment
+from lurker_lab.suites.packages.installed import private_environment
 from .netbsd_cryfs_backing_close import close_cryfs_backing
 from .netbsd_cryfs_namespace import cryfs_namespace
 from .netbsd_fixture_case import NetBSDStorageFixture

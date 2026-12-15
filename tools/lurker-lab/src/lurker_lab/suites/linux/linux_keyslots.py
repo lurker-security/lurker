@@ -9,8 +9,8 @@ import sys
 
 from lurker_lab.common.recipes.component_proof import trusted_path
 from . import linux_keyslot_control
-from lurker_lab.suites.installed import installed_candidate, private_environment
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed import installed_candidate, private_environment
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_keyslots_recipe import linux_keyslots_recipe
 from lurker_lab.suites.private_cleanup import cleanup_private_trees
 

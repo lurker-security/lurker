@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.isolation_execution_root import inspect_execution_root
-from lurker_lab.suites.isolation_root import root_tree
+from lurker_lab.suites.file_crypto.isolation_execution_root import inspect_execution_root
+from lurker_lab.suites.file_crypto.isolation_root import root_tree
 
 
 class ExecutionRootControls(unittest.TestCase):
@@ -34,7 +34,7 @@ class ExecutionRootControls(unittest.TestCase):
                          'tree': root_tree(self.root)}
         stack = ExitStack()
         self.addCleanup(stack.close)
-        module = 'lurker_lab.suites.isolation_execution_root.'
+        module = 'lurker_lab.suites.file_crypto.isolation_execution_root.'
         stack.enter_context(patch(module+'root_path', side_effect=lambda path, *args: path))
         stack.enter_context(patch(module+'root_record', side_effect=lambda _: copy.deepcopy(self.prepared)))
         self.absence = stack.enter_context(patch(module+'absent_candidates', return_value={'absent': True}))

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 
-from lurker_lab.suites.installed import installed_candidate, installed_under_lock, private_environment
+from lurker_lab.suites.packages.installed import installed_candidate, installed_under_lock, private_environment
 import test_workspace as fixtures
 
 
@@ -35,11 +35,11 @@ class InstalledRuntimeTests(unittest.TestCase):
     def test_cli_path_and_inventory_layout_must_describe_the_same_native_package(self):
         case = self.fixture.case("S01")
         installed = {"path": "/usr/lib/lurker/bin/lurker", "layout": "pkg", "sha256": "3" * 64, "files": {}}
-        with patch("lurker_lab.suites.installed.observe_files", side_effect=AssertionError("reject layout before observation")):
+        with patch("lurker_lab.suites.packages.installed.observe_files", side_effect=AssertionError("reject layout before observation")):
             with self.assertRaisesRegex(ValueError, "native package layout"):
                 installed_candidate(case, {"installed": installed})
         installed["path"] = "/usr/local/bin/lurker"
-        with patch("lurker_lab.suites.installed.observe_files", return_value={"bytes_match": True, "admin_owned": True}) as observe:
+        with patch("lurker_lab.suites.packages.installed.observe_files", return_value={"bytes_match": True, "admin_owned": True}) as observe:
             self.assertEqual(installed_candidate(case, {"installed": installed}), installed["path"])
             observe.assert_called_once_with({}, layout="pkg")
         self.assertEqual(case.steps[0]["id"], "installed-artifact-match")
@@ -54,8 +54,8 @@ class InstalledRuntimeTests(unittest.TestCase):
                                "files": files, "transaction": transaction},
                  "candidate": {"sha256": "e" * 64, "files": files},
                  "package_transaction": {"id": transaction, "restored": False}}
-        with patch("lurker_lab.suites.installed.trusted_path", side_effect=lambda path, directory=False: path) as trusted, \
-             patch("lurker_lab.suites.installed.observe_app_files", return_value={"bytes_match": True, "admin_owned": True}) as observe:
+        with patch("lurker_lab.suites.packages.installed.trusted_path", side_effect=lambda path, directory=False: path) as trusted, \
+             patch("lurker_lab.suites.packages.installed.observe_app_files", return_value={"bytes_match": True, "admin_owned": True}) as observe:
             self.assertEqual(installed_candidate(case, state), state["installed"]["path"])
             self.assertEqual(trusted.call_args_list[0].args, (state["installed"]["path"],))
             self.assertEqual(trusted.call_args_list[1].args, (app, True))
@@ -64,7 +64,7 @@ class InstalledRuntimeTests(unittest.TestCase):
     def test_openbsd_cli_keeps_its_native_readonly_payload_layout(self):
         case = self.fixture.case('S01', host='openbsd')
         installed = {'path': '/usr/local/bin/lurker', 'layout': 'openbsd', 'sha256': '3'*64, 'files': {}}
-        with patch('lurker_lab.suites.installed.observe_files', return_value={'bytes_match': True, 'admin_owned': True}) as observe:
+        with patch('lurker_lab.suites.packages.installed.observe_files', return_value={'bytes_match': True, 'admin_owned': True}) as observe:
             self.assertEqual(installed_candidate(case, {'installed': installed}), '/usr/local/bin/lurker')
             observe.assert_called_once_with({}, layout='openbsd')
         self.assertEqual(case.artifact_sha256, installed['sha256'])
@@ -75,6 +75,6 @@ class InstalledRuntimeTests(unittest.TestCase):
         installed = {"layout": "macos", "transaction": transaction, "sha256": "b" * 64, "files": {},
                      "path": "/usr/local/share/lurker-lab/macos-apps/" + transaction + "/Lurker.app/Contents/MacOS/lurker"}
         for owner in ({}, {"id": "c" * 32, "restored": False}, {"id": transaction, "restored": True}):
-            with self.subTest(owner=owner), patch("lurker_lab.suites.installed.trusted_path", side_effect=AssertionError("must not observe")):
+            with self.subTest(owner=owner), patch("lurker_lab.suites.packages.installed.trusted_path", side_effect=AssertionError("must not observe")):
                 with self.assertRaisesRegex(ValueError, "active native package transaction"):
                     installed_candidate(case, {"installed": installed, "package_transaction": owner})

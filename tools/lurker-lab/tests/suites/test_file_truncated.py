@@ -7,8 +7,8 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.file_truncated import file_truncated, truncated_length
-from lurker_lab.suites.file_truncated_recipe import DIAGNOSTICS, TRUNCATIONS, file_truncated_recipe
+from lurker_lab.suites.file_crypto.file_truncated import file_truncated, truncated_length
+from lurker_lab.suites.file_crypto.file_truncated_recipe import DIAGNOSTICS, TRUNCATIONS, file_truncated_recipe
 import test_file_output as controls
 
 
@@ -76,8 +76,8 @@ class TruncatedControl(controls.OutputControl):
             recipe['parameters']['input'] = self.expected
         self.case = self.fixture.case('E01', configure, host=host)
         identity = SimpleNamespace(system=identity_system or ('Darwin' if host == 'macos' else platform.system()))
-        with patch('lurker_lab.suites.file_truncated.installed_candidate', side_effect=self.installed) as installed, \
-             patch('lurker_lab.suites.file_truncated.secrets.token_urlsafe', return_value=controls.PASSWORD) as generated:
+        with patch('lurker_lab.suites.file_crypto.file_truncated.installed_candidate', side_effect=self.installed) as installed, \
+             patch('lurker_lab.suites.file_crypto.file_truncated.secrets.token_urlsafe', return_value=controls.PASSWORD) as generated:
             result = self.case.run(lambda case: file_truncated(case, self.inputs, identity, {}, self.payload))
         self.credential_calls, self.installed_calls = generated.call_count, installed.call_count
         self.testcase.assertIn(result['cleanup'], {'clean', 'not-needed'}, result['steps'][-1]['id'] if result['steps'] else 'no-steps')

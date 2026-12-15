@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.elf_runtime import observe_elf
-from lurker_lab.suites.isolation_spec import validate_isolation_spec
+from lurker_lab.suites.packages.elf_runtime import observe_elf
+from lurker_lab.suites.file_crypto.isolation_spec import validate_isolation_spec
 from test_elf_runtime import write_elf
 
 
@@ -77,7 +77,7 @@ class IsolationSpecControls(unittest.TestCase):
 
     def test_third_schema_requires_a_verified_public_input_and_file_io_profile(self):
         selected = self.specification | {'schema': 3, 'io_profile': 'file', 'public_input': {'control': 'public'}}
-        with patch('lurker_lab.suites.isolation_spec.public_input_bytes', return_value=b'public') as decoder:
+        with patch('lurker_lab.suites.file_crypto.isolation_spec.public_input_bytes', return_value=b'public') as decoder:
             self.verify(selected)
             decoder.assert_called_once_with(selected['public_input'])
         for value in (selected, selected | {'io_profile': 'arbitrary'},

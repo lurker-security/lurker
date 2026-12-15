@@ -3,7 +3,7 @@
 from .fedora_ufs2_recipe import fedora_ufs2_recipe
 from .linux_install import native_action
 from .linux_ufs_module import admit_corrected_ufs2_driver
-from lurker_lab.suites.rpm_existing import check_existing_rpm
+from lurker_lab.suites.packages.rpm_existing import check_existing_rpm
 
 
 def admit_fedora_ufs2(case, inputs, identity, state):

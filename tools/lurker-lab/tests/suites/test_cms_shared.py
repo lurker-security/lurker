@@ -12,8 +12,8 @@ import zipfile
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.cms_shared import cms_shared
-from lurker_lab.suites.file_catalog import CMS_KEY_LENGTH_DIAGNOSTIC, cms_shared_recipe
+from lurker_lab.suites.file_crypto.cms_shared import cms_shared
+from lurker_lab.suites.file_crypto.file_catalog import CMS_KEY_LENGTH_DIAGNOSTIC, cms_shared_recipe
 import test_cms_metadata as metadata
 import test_workspace as fixtures
 
@@ -89,7 +89,7 @@ def inert_crypto():
     constants = {name: getattr(metadata, name) for name in ('AES256_CBC', 'AES256_GCM', 'AES256_WRAP', 'AUTH_ENVELOPE', 'DATA', 'PBKDF2', 'PWRI_KEK')}
     functions = '\n'.join(inspect.getsource(getattr(metadata, name)) for name in
                           ('tlv', 'object_id', 'algorithm', 'key_recipient', 'password_recipient', 'envelope'))
-    return 'from lurker_lab.suites.cms_ber import decode\n' + '\n'.join(name + '=' + repr(value) for name, value in constants.items()) + '\n' + functions + CRYPTO
+    return 'from lurker_lab.suites.file_crypto.cms_ber import decode\n' + '\n'.join(name + '=' + repr(value) for name, value in constants.items()) + '\n' + functions + CRYPTO
 
 
 class CMSSharedCaseTests(unittest.TestCase):
@@ -107,7 +107,7 @@ class CMSSharedCaseTests(unittest.TestCase):
         target = self.fixture.root / 'fixture-tools.zip'
         with zipfile.ZipFile(archive) as original, zipfile.ZipFile(target, 'w') as output:
             for item in original.infolist():
-                output.writestr(item, stub.encode() if item.filename == 'lurker_lab/suites/cms_reference.py' else original.read(item.filename))
+                output.writestr(item, stub.encode() if item.filename == 'lurker_lab/suites/file_crypto/cms_reference.py' else original.read(item.filename))
         self.archive = target
         self.inputs = replace(self.fixture.inputs, tools={'python': sys.executable, 'openssl': str(self.openssl)},
                               tools_archive=target, tools_sha256=sha256_file(target), native_providers={'file.cms-shared': self.provider})
@@ -129,9 +129,9 @@ class CMSSharedCaseTests(unittest.TestCase):
             recipe['parameters']['input'] = self.expected
         self.case = self.fixture.case('E01', configure, host=host)
         identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
-        with patch('lurker_lab.suites.cms_shared.installed_candidate', side_effect=self.installed), \
-             patch('lurker_lab.suites.cms_shared.secrets.token_urlsafe', return_value=PASSWORD), \
-             patch('lurker_lab.suites.cms_shared.secrets.token_bytes', return_value=KEY):
+        with patch('lurker_lab.suites.file_crypto.cms_shared.installed_candidate', side_effect=self.installed), \
+             patch('lurker_lab.suites.file_crypto.cms_shared.secrets.token_urlsafe', return_value=PASSWORD), \
+             patch('lurker_lab.suites.file_crypto.cms_shared.secrets.token_bytes', return_value=KEY):
             result = self.case.run(lambda case: cms_shared(case, self.inputs, identity, {}, self.payload))
         self.assertIn(result['cleanup'], {'clean', 'not-needed'}, result['steps'][-1]['id'] if result['steps'] else 'no-steps')
         for root in (self.case.result_root, self.case.work):
@@ -147,7 +147,7 @@ class CMSSharedCaseTests(unittest.TestCase):
         with zipfile.ZipFile(self.archive) as original, zipfile.ZipFile(rewritten, 'w') as output:
             for item in original.infolist():
                 data = original.read(item.filename)
-                if item.filename == 'lurker_lab/suites/cms_reference.py':
+                if item.filename == 'lurker_lab/suites/file_crypto/cms_reference.py':
                     data = data.replace(marker.encode(), code.encode())
                 output.writestr(item, data)
         self.inputs = replace(self.inputs, tools_archive=rewritten, tools_sha256=sha256_file(rewritten))

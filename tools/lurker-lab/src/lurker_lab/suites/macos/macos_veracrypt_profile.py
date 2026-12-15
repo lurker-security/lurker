@@ -5,7 +5,7 @@ from pathlib import Path
 
 from lurker_lab.suites.catalog import assertion, key_for
 from lurker_lab.suites.credential_smoke import keyfile_snapshot
-from lurker_lab.suites.file_objects import identity as file_identity
+from lurker_lab.suites.file_crypto.file_objects import identity as file_identity
 from .macos_image_case import admit_image_case, image_identity
 from .macos_keyfile_case import MacVeraCryptKeyfile
 from lurker_lab.suites.storage_keyfile_regression import prepare_binary_keyfiles

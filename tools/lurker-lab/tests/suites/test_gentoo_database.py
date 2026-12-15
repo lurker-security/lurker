@@ -5,9 +5,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.gentoo_database import EMPTY_FIELDS, contents_records, inspect_database
+from lurker_lab.suites.packages.gentoo_database import EMPTY_FIELDS, contents_records, inspect_database
 from lurker_lab.common.formats.gentoo_metadata import DEPENDENCIES, repository_files
-from lurker_lab.suites.gentoo_state import installation_evidence
+from lurker_lab.suites.packages.gentoo_state import installation_evidence
 import test_arch_package as payload_fixtures
 from test_gentoo_metadata import COMMIT
 
@@ -92,7 +92,7 @@ class GentooDatabaseControls(unittest.TestCase):
                     'inventory': {'USE': {'sha256': hashlib.sha256(flags).hexdigest(), 'bytes': len(flags)}}}
         audit = {'metadata': {'payload': 'lurker-install-0.1.0.tar.gz'},
                  'distfile': {'bytes': 8, 'sha256': 'a'*64, 'blake2b': 'b'*128, 'sha512': 'c'*128}}
-        with TemporaryDirectory() as directory, patch('lurker_lab.suites.gentoo_state.root_path', side_effect=Path):
+        with TemporaryDirectory() as directory, patch('lurker_lab.suites.packages.gentoo_state.root_path', side_effect=Path):
             registration_path = Path(directory)
             path = registration_path/'USE'
             path.write_bytes(flags)

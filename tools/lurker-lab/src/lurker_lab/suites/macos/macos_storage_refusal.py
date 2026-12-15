@@ -4,11 +4,11 @@ import hashlib
 import os
 from pathlib import Path
 
-from lurker_lab.suites.age_passphrase import terminal_check
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.directory_preferences import case_sessions
-from lurker_lab.suites.file_objects import object_snapshot, same_protected_object
-from lurker_lab.suites.installed import installed_under_lock
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.file_crypto.file_objects import object_snapshot, same_protected_object
+from lurker_lab.suites.packages.installed import installed_under_lock
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .macos_directory_storage import MacDirectoryImage
 from .macos_guardian_evidence import registry_sessions
 from .macos_image_case import MacImageLifecycle, image_identity

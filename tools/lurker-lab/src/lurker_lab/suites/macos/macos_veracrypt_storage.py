@@ -5,7 +5,7 @@ from pathlib import Path
 import stat
 
 from lurker_lab.suites.catalog import assertion
-from lurker_lab.suites.installed_helper import installed_package_unchanged
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.linux.linux_ufs2_identity import decode_ufs2_superblock
 from lurker_lab.suites.linux.linux_userspace_file import decode_raw_btrfs
 from lurker_lab.suites.linux.linux_xfs_identity import decode_xfs_superblock

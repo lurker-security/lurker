@@ -2,7 +2,7 @@
 
 import inspect
 
-from lurker_lab.suites.installed_files import observe_files
+from lurker_lab.suites.packages.installed_files import observe_files
 from lurker_lab.suites.bsd.bsd_directories import retire_private_directories
 from .openbsd_database import inspect_database
 from .openbsd_native import package_command, retire_directories

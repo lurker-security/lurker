@@ -14,7 +14,7 @@ import zipfile
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.transport.ssh import Identity
-from lurker_lab.suites.isolation_authority import administrator_python
+from lurker_lab.suites.file_crypto.isolation_authority import administrator_python
 from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.suites.payload_fixture_program import administrator_payload_control_source
 from lurker_lab.suites.payload_inputs import load_payload_inputs
