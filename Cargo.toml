@@ -3,7 +3,7 @@ members = [
     "crates/lurker-core",
     "crates/lurker-cli",
     "crates/lurker-helper",
-    "apps/lurker-desktop",
+    "crates/lurker-desktop",
 ]
 resolver = "2"
 

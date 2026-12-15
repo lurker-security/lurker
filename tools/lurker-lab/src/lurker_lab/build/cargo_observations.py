@@ -7,7 +7,7 @@ from lurker_lab.common.records import load_json
 
 
 MANIFESTS = {"crates/lurker-core/Cargo.toml": "lurker-core", "crates/lurker-cli/Cargo.toml": "lurker-cli",
-             "crates/lurker-helper/Cargo.toml": "lurker-helper", "apps/lurker-desktop/Cargo.toml": "lurker-desktop"}
+             "crates/lurker-helper/Cargo.toml": "lurker-helper", "crates/lurker-desktop/Cargo.toml": "lurker-desktop"}
 SUMMARY = re.compile(r"^test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; (\d+) measured; (\d+) filtered out;")
 RUNNING = re.compile(r"^\s*Running\s+.+?\s+\((.+)\)\s*$")
 

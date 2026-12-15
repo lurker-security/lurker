@@ -1415,7 +1415,7 @@ def stage(args):
             fonts = share / "licenses/fonts"
             fonts.mkdir()
             for name in ("InterTight-OFL.txt", "JetBrainsMono-OFL.txt", "README.md"):
-                (fonts / name).write_bytes(source.read("apps/lurker-desktop/ui/fonts/" + name))
+                (fonts / name).write_bytes(source.read("crates/lurker-desktop/ui/fonts/" + name))
         if system == "FreeBSD":
             stage_freebsd_host_setup(prefix, source)
         if "rust_notices" in provenance:

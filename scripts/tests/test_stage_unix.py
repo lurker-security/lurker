@@ -1168,7 +1168,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         font_notices = {name: ("upstream font notice " + name).encode()
                         for name in ("InterTight-OFL.txt", "JetBrainsMono-OFL.txt", "README.md")}
         source.read.side_effect = lambda name: (font_notices[Path(name).name]
-            if name.startswith("apps/lurker-desktop/ui/fonts/") else b"package license")
+            if name.startswith("crates/lurker-desktop/ui/fonts/") else b"package license")
         args.desktop = True
         binary = args.binaries / "lurker-desktop"
         binary.write_bytes(b"\x7fELFfixture-never-executed")

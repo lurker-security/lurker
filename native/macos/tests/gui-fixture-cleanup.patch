@@ -1,5 +1,5 @@
---- a/apps/lurker-desktop/src/main.rs
-+++ b/apps/lurker-desktop/src/main.rs
+--- a/crates/lurker-desktop/src/main.rs
++++ b/crates/lurker-desktop/src/main.rs
 @@ -1033,7 +1033,15 @@
              eprintln!("retained native GUI fixture: {}", fixture.display());
              std::panic::resume_unwind(failure);
