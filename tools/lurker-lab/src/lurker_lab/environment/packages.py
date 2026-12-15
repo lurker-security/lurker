@@ -74,7 +74,7 @@ def package_adapter(manager, sudo, versions=None):
         from . import brew_packages
         return PackageAdapter(
             manager, brew_packages.installed, brew_packages.candidate, brew_packages.repository_state,
-            [brew_packages.BREW, "--version"], [brew_packages.BREW, "install", "--formula"],
+            [], [brew_packages.BREW, "install", "--formula"],
             lambda name, version: name,
         )
     if manager == "pacman":
@@ -128,6 +128,13 @@ def package_adapter(manager, sudo, versions=None):
     raise ValueError(f"native package adapter is unavailable: {manager}")
 
 
+def installed_versions(adapter, names):
+    if adapter.manager == "brew":
+        from .brew_packages import inventory
+        return inventory(names)
+    return {name: adapter.installed(name) for name in names}
+
+
 def satisfies(profile, name, version):
     if not version:
         return False
@@ -147,7 +154,7 @@ def prepare_packages(profile, sudo, journal, *, apply):
     pins = profile.get("package_pins", {})
     adapter = package_adapter(profile["manager"], sudo, pins)
     journal = Path(journal)
-    before = {name: adapter.installed(name) for name in profile["packages"]}
+    before = installed_versions(adapter, profile["packages"])
     from .providers import alternatives
     providers = alternatives(profile, before)
     before = {name: version for name, version in before.items() if name not in providers}
@@ -165,18 +172,20 @@ def prepare_packages(profile, sudo, journal, *, apply):
     atomic_json(journal / "dependency-lock.json", lock)
     changes = []
     if missing and apply:
-        proposed = {"id": "native-packages", "owner": "root", "before": before,
+        owner = os.getuid() if adapter.manager == "brew" else "root"
+        proposed = {"id": "native-packages", "owner": owner, "before": before,
                     "requested": {name: selected[name] for name in missing}, "status": "started"}
         atomic_json(journal / "packages-step.json", proposed)
         result = command([*adapter.install, *[adapter.argument(name, selected[name]) for name in missing]], timeout=3600)
         (journal / (adapter.manager + "-install.log")).write_text(result.stdout + result.stderr)
-        observed = {name: adapter.installed(name) for name in missing}
+        after = installed_versions(adapter, before)
+        observed = {name: after[name] for name in missing}
         if observed != proposed["requested"]:
             raise RuntimeError("installed native package versions differ from the frozen lock")
         # Dependencies may have changed as part of the native transaction.
         # Restart against the actual completed set, without requesting those changes.
         for name in before.keys() - observed.keys():
-            actual = adapter.installed(name)
+            actual = after[name]
             if not satisfies(profile, name, actual):
                 raise RuntimeError(f"native transaction lost a prerequisite: {name}")
             selected[name] = actual

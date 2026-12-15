@@ -19,13 +19,13 @@ def restart(request):
 
 
 def observe(lock, sudo):
-    from .packages import package_adapter
+    from .packages import installed_versions, package_adapter
     if lock["manager"] == "pacman":
         from .arch_packages import inventory
         if inventory() != lock["cohort"]["accepted"]:
             raise ValueError("native Arch cohort changed after the completed package transaction")
     adapter = package_adapter(lock["manager"], sudo, lock["packages"])
-    actual = {name: adapter.installed(name) for name in lock["packages"]}
+    actual = installed_versions(adapter, lock["packages"])
     if actual != lock["packages"]:
         raise ValueError("managed package versions changed after the completed package transaction")
 

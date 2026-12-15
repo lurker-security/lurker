@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 
 from lurker_lab.common.records import read_json, sha256_file
-from .packages import package_adapter, satisfies
+from .packages import installed_versions, package_adapter, satisfies
 from .profiles import select_tools
 from .providers import alternatives
 
@@ -18,18 +18,9 @@ def inventory(profile, sudo):
     if manager == "pacman":
         from .arch_packages import inventory as arch_inventory
         rows = arch_inventory()
-    elif manager == "brew":
-        from .brew_packages import BREW, query
-        rows = {}
-        for line in query([BREW, "list", "--formula", "--versions"]).splitlines():
-            fields = line.split()
-            if fields and fields[0] in profile["packages"]:
-                if fields[0] in rows or len(fields) != 2:
-                    raise ValueError("ambiguous installed Homebrew kegs: " + fields[0])
-                rows[fields[0]] = fields[1]
     else:
         adapter = package_adapter(manager, sudo, profile.get("package_pins", {}))
-        return {name: adapter.installed(name) for name in profile["packages"]}, None
+        return installed_versions(adapter, profile["packages"]), None
     return {name: rows.get(name) for name in profile["packages"]}, rows
 
 

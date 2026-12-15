@@ -72,7 +72,7 @@ print(json.dumps({'pid':os.getpid(),'changes':changes,'missing':missing}))
 
     def test_changed_completed_package_versions_block_continuation(self):
         from lurker_lab.environment.package_checkpoint import observe
-        adapter = SimpleNamespace(installed=lambda name: "3.16")
+        adapter = SimpleNamespace(manager="dnf", installed=lambda name: "3.16")
         with patch("lurker_lab.environment.packages.package_adapter", return_value=adapter):
             with self.assertRaisesRegex(ValueError, "versions changed"):
                 observe({"manager": "dnf", "packages": {"python3": "3.15"}}, "/usr/bin/sudo")
