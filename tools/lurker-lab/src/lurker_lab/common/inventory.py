@@ -1,6 +1,6 @@
 """Validate all site data before making a connection to any host."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
@@ -13,6 +13,12 @@ HOST_IDS = (
     "freebsd", "netbsd", "openbsd", "dragonflybsd", "macos",
 )
 ROOT_NAMES = ("source_root", "cache_root", "work_root", "result_root")
+# Version 2 uses the same relative directory names on every machine.
+LAYOUT = {
+    "source_root": "source", "setup_root": "environment", "build_root": "build",
+    "test_root": "test", "package_root": "packages", "cache_root": "cache",
+    "work_root": "work", "result_root": "results", "temp_root": "tmp", "fixture_cache": "fixtures",
+}
 TOOL_NAMES = {
     "git", "python", "uv", "rustup", "cargo", "rustc", "go", "java", "maven", "cmake", "gpg", "openssl",
 }
@@ -56,6 +62,12 @@ class Site:
     baseline_snapshot: Path | None
     parallel_hosts: int
     sha256: str
+    paths: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def roots(self):
+        """Coordinator directories. Only the native workers own checkouts."""
+        return {key: self.output_root / name for key, name in self.paths.items() if key != "source_root"}
 
     def selected(self, host_id: str | None = None) -> tuple[Host, ...]:
         if host_id is None:
@@ -147,22 +159,40 @@ def local_path(value, directory, label):
     return (directory / value).resolve()
 
 
+def shared_layout(config):
+    known_fields(config, set(LAYOUT), "paths")
+    paths = LAYOUT | config
+    seen = set()
+    for key, value in paths.items():
+        if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", value):
+            raise ValueError(f"paths.{key} must be a directory name directly under output_root")
+        if value.casefold() in seen:
+            raise ValueError(f"paths.{key} overlaps another directory")
+        seen.add(value.casefold())
+    return paths
+
+
 def load_site(path: Path, *, package_qa=False) -> Site:
     path = path.resolve()
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as error:
         raise ValueError(f"invalid site file {path}: {error}") from error
+    version = data.get("version")
+    if type(version) is not int or version not in (1, 2):
+        raise ValueError("site.version must be 1 or 2")
     known_fields(data, {
         "version", "output_root", "parallel_hosts", "defaults", "hosts",
-        "fixture_cache", "baseline_snapshot",
+        "paths" if version == 2 else "fixture_cache", "baseline_snapshot",
     }, "site")
-    if type(data.get("version")) is not int or data["version"] != 1:
-        raise ValueError("site.version must be 1")
+    paths = shared_layout(data.get("paths", {})) if version == 2 else {}
     parallel = positive_integer(data.get("parallel_hosts"), "parallel_hosts", 11)
     output = local_path(data.get("output_root"), path.parent, "output_root")
     defaults = data.get("defaults", {})
-    known_fields(defaults, {*ROOT_NAMES, "build_jobs", "tools"}, "defaults")
+    if paths and output == Path("/"):
+        raise ValueError("output_root must be a dedicated directory")
+    root_fields = {"output_root"} if paths else set(ROOT_NAMES)
+    known_fields(defaults, root_fields | {"build_jobs", "tools"}, "defaults")
     default_tools = tools_table(defaults.get("tools", {}), "defaults.tools")
     raw_hosts = table(data.get("hosts"), "hosts")
     if set(raw_hosts) != set(HOST_IDS):
@@ -171,7 +201,7 @@ def load_site(path: Path, *, package_qa=False) -> Site:
     aliases = set()
     for host_id in HOST_IDS:
         raw = raw_hosts[host_id]
-        known_fields(raw, HOST_FIELDS, f"hosts.{host_id}")
+        known_fields(raw, HOST_FIELDS.difference(ROOT_NAMES) | root_fields, f"hosts.{host_id}")
         alias = raw.get("ssh")
         if not isinstance(alias, str) or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@+-]*", alias):
             raise ValueError(f"invalid hosts.{host_id}.ssh")
@@ -179,8 +209,13 @@ def load_site(path: Path, *, package_qa=False) -> Site:
             raise ValueError(f"duplicate SSH alias {alias}")
         aliases.add(alias)
         merged = dict(defaults, **raw)
-        roots = {name: remote_path(merged.get(name), f"hosts.{host_id}.{name}") for name in ROOT_NAMES
-                 if not package_qa or name != "source_root"}
+        if paths:
+            base = remote_path(merged.get("output_root"), f"hosts.{host_id}.output_root")
+            roots = {key: str(PurePosixPath(base) / name) for key, name in paths.items()
+                     if not package_qa or key != "source_root"}
+        else:
+            roots = {name: remote_path(merged.get(name), f"hosts.{host_id}.{name}") for name in ROOT_NAMES
+                     if not package_qa or name != "source_root"}
         validate_roots(roots, host_id)
         tools = dict(default_tools, **tools_table(raw.get("tools", {}), f"hosts.{host_id}.tools"))
         jobs = 1 if package_qa else positive_integer(merged.get("build_jobs"), f"hosts.{host_id}.build_jobs")
@@ -195,9 +230,10 @@ def load_site(path: Path, *, package_qa=False) -> Site:
             raise ValueError(f"invalid hosts.{host_id}.allow_physical_device_tests")
         devices = device_list(raw.get("devices", []), f"hosts.{host_id}.devices")
         hosts[host_id] = Host(host_id, alias, roots, tools, jobs, devices, reboot, stress, physical)
-    fixture = local_path(data.get("fixture_cache", str(output / "fixtures")), path.parent, "fixture_cache")
+    fixture = (output / paths["fixture_cache"] if paths else
+               local_path(data.get("fixture_cache", str(output / "fixtures")), path.parent, "fixture_cache"))
     baseline = None
     if "baseline_snapshot" in data:
         baseline = local_path(data["baseline_snapshot"], path.parent, "baseline_snapshot")
     digest = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    return Site(path, hosts, output, fixture, baseline, parallel, digest)
+    return Site(path, hosts, output, fixture, baseline, parallel, digest, paths)

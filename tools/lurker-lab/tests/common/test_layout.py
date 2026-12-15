@@ -1,0 +1,64 @@
+from pathlib import Path
+import tempfile
+import unittest
+
+from lurker_lab.common.inventory import HOST_IDS, LAYOUT, load_site
+from lurker_lab.common.layout import build_directory, prepare_layout, setup_directory, test_directory as qa_directory
+
+
+class LayoutTests(unittest.TestCase):
+    def setUp(self):
+        self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.path = self.base / "site.toml"
+        self.text = ('version = 2\nparallel_hosts = 2\noutput_root = "./mother"\n'
+                     '[paths]\ncache_root = "objects"\n[defaults]\nbuild_jobs = 2\noutput_root = "~/lab"\n'
+                     + "".join(f'[hosts.{name}]\nssh = "qa-{name}"\n' for name in HOST_IDS)
+                     + f'output_root = "{self.base}/mac"\n')
+
+    def load(self, text, **options):
+        self.path.write_text(text)
+        return load_site(self.path, **options)
+
+    def test_only_workers_have_source_and_all_stages_share_the_layout(self):
+        site = self.load(self.text)
+        self.assertEqual(site.output_root, self.base / "mother")
+        self.assertEqual(site.fixture_cache, site.output_root / "fixtures")
+        self.assertFalse(site.output_root.exists())
+        prepare_layout(site.roots)
+        self.assertEqual(set(site.roots), set(LAYOUT) - {"source_root"})
+        self.assertFalse((site.output_root / "source").exists())
+        for host in site.selected():
+            home = self.base / host.id
+            root = self.base / "mac" if host.id == "macos" else home / "lab"
+            paths = host.resolved_roots(str(home))
+            prepare_layout(paths)
+            self.assertEqual(Path(paths["source_root"]), root / "source")
+            self.assertEqual(Path(paths["cache_root"]), root / "objects")
+            self.assertEqual({p.name for p in root.iterdir()} - {"source"}, {p.name for p in site.output_root.iterdir()})
+            for entry in root.iterdir():
+                self.assertEqual(entry.stat().st_mode & 0o777, 0o700)
+            for directory, name in ((setup_directory, "setup-1"), (build_directory, "build-1"),
+                                    (qa_directory, "round-1"), (qa_directory, "campaign-2"), (qa_directory, "pilot-3")):
+                self.assertEqual(directory(site.roots, name).relative_to(site.output_root),
+                                 directory(paths, name).relative_to(root))
+        qa = self.load(self.text, package_qa=True)
+        for host in qa.selected():
+            self.assertEqual(set(host.roots), set(site.roots))
+
+    def test_reject_escape_overlap_and_mixed_schemas_before_provisioning(self):
+        for name in ("", "/", "/tmp", "~/path", "..", "../x", "a/b", "Source", "work", "."):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.load(self.text.replace('"objects"', f'"{name}"'))
+        for key in ("work_root", "unknown"):
+            with self.assertRaisesRegex(ValueError, "unknown defaults field"):
+                self.load(self.text.replace("[defaults]", f'[defaults]\n{key} = "/other"'))
+        with self.assertRaisesRegex(ValueError, "output_root"):
+            self.load(self.text.replace('output_root = "~/lab"', ""))
+        self.assertFalse((self.base / "mother").exists())
+
+    def test_linked_subdirectory_is_rejected(self):
+        site = self.load(self.text)
+        site.output_root.mkdir(mode=0o700)
+        (site.output_root / "objects").symlink_to(self.base, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "private directory"):
+            prepare_layout(site.roots)
