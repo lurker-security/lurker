@@ -100,10 +100,10 @@ For FreeBSD mount authorization, FUSE and shutdown configuration see [host setup
 Build the Rust products in a clean checkout at one exact commit, then record their identities. Use the user's managed toolchains. `--source-commit` requires the full 40-character SHA. A deployed Git archive uses its verified `--source-manifest source-manifest.json` instead of Git metadata. Build outputs should be outside the immutable deployed source tree.
 
 ```bash
-cargo build --release -p lurker-cli -p lurker-helper
+cargo build --manifest-path lurker/Cargo.toml --release -p lurker-cli -p lurker-helper
 python scripts/packaging/stage-unix.py record --kind binaries \
-  --directory target/release --source-commit "$COMMIT" \
-  --output target/rust-binaries.json
+  --directory lurker/target/release --source-commit "$COMMIT" \
+  --output lurker/target/rust-binaries.json
 ```
 
 Record mode is a build-caller attestation linking hashes to the verified clean source tree; it cannot retrospectively prove how an arbitrary supplied binary was compiled. The release build runner must record immediately after its successful build. The stager verifies this identity and all native builder metadata, and records the final payload digests.
@@ -129,8 +129,8 @@ The creator's `creator-source.json` binds its binary, pinned revision and curren
 
 ```bash
 python scripts/packaging/stage-unix.py record --kind veracrypt-userspace \
-  --directory target/release/userspace --source-commit "$COMMIT" \
-  --output target/release/userspace/artifact-manifest.json
+  --directory lurker/target/release/userspace --source-commit "$COMMIT" \
+  --output lurker/target/release/userspace/artifact-manifest.json
 ```
 
 BSD VeraCrypt uses its builder's `bsd-veracrypt-source.json`, which binds the pinned upstream archives, native platform, executable and private-library hashes. The stager preserves `lib/` beside `lurker-veracrypt-bsd`, copies notices/provenance, and leaves build logs and unrelated aggregate-directory executables out. Native helper protocol and actual operations need separate qualification.
@@ -138,11 +138,11 @@ BSD VeraCrypt uses its builder's `bsd-veracrypt-source.json`, which binds the pi
 A Linux example stages the privileged VeraCrypt route and native LUKS support:
 
 ```bash
-mkdir -m 700 target/packages
-python scripts/packaging/stage-unix.py stage --binaries target/release \
-  --binary-manifest target/rust-binaries.json --source-commit "$COMMIT" \
+mkdir -p -m 700 target/packages
+python scripts/packaging/stage-unix.py stage --binaries lurker/target/release \
+  --binary-manifest lurker/target/rust-binaries.json --source-commit "$COMMIT" \
   --select luks --select veracrypt \
-  --backend veracrypt-create=target/release/userspace \
+  --backend veracrypt-create=lurker/target/release/userspace \
   --output target/packages/lurker-linux
 ```
 
@@ -180,7 +180,7 @@ license and provenance files to identify the shipped dependencies. The builder
 pins VeraCrypt, LKL and wxWidgets in `scripts/backends/build-linux-userspace.py` and
 `scripts/backends/build-bsd-backends.py`, and gocryptfs and CryFS in
 `scripts/backends/build-folder-backends.py`. The Cryptomator dependencies are in
-`native/folder/cryptomator/dependencies.lock.json`. Record the build JDK
+`lurker/native/folder/cryptomator/dependencies.lock.json`. Record the build JDK
 distribution and version as well as the private runtime manifest.
 
 When an upstream release or advisory affects a shipped component, identify
