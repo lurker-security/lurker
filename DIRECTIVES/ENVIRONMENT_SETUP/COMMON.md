@@ -26,7 +26,7 @@ without running either of the other two, even after an error.
   affected target and required action. Stop dependent work, finish independent
   work safely and exit with a report. Never wait indefinitely for a person or
   agent. An operator can supply missing access outside the run and explicitly
-  resume a supported operation or start a new one. Preserve earlier evidence.
+  resume a supported operation or start a new one.
 
 For acceptance, run each tool on its own with standard input closed, no model
 service or credentials, and no records from either other tool. Check success,
