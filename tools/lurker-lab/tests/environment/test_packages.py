@@ -38,7 +38,8 @@ class PackageTests(unittest.TestCase):
                     lock = read_json(root / "dependency-lock.json")
                     self.assertEqual(lock["packages"]["two"], "2.0")
                     self.assertEqual(argv[-1], "two=2.0")
-                    installed.update(lock["packages"])
+                    self.assertNotIn("one=2.0", argv)
+                    installed["two"] = "2.0"
                 return CompletedProcess(argv, 0, "", "")
 
             with patch("lurker_lab.environment.packages.apt_installed", side_effect=lambda name: installed[name]), \
@@ -48,11 +49,39 @@ class PackageTests(unittest.TestCase):
                 lock, changes, missing = prepare_packages(profile, "/usr/bin/sudo", root, apply=True)
                 self.assertEqual(missing, ["two"])
                 self.assertEqual(len(changes), 1)
-                self.assertEqual(lock["packages"], {"one": "2.0", "two": "2.0"})
+                self.assertEqual(lock["packages"], {"one": "1.0", "two": "2.0"})
                 _, changes, missing = prepare_packages(profile, "/usr/bin/sudo", root, apply=True)
                 self.assertEqual(changes, [])
                 self.assertEqual(missing, [])
         self.assertEqual(sum("install" in argv for argv in events), 1)
+
+    def test_one_missing_package_does_not_target_existing_packages(self):
+        from dataclasses import replace
+        from subprocess import CompletedProcess
+        from lurker_lab.environment.packages import package_adapter
+
+        for name in ("debian", "ubuntu", "fedora", "opensuse"):
+            profile = load_profile(name)
+            original = package_adapter(profile["manager"], "/usr/bin/sudo")
+            installed = {key: "1.0" for key in profile["packages"] if key != "age"}
+            candidate_calls, transactions = [], []
+
+            def command(argv, **kwargs):
+                if argv[:len(original.install)] == original.install:
+                    transactions.append(argv[len(original.install):])
+                    installed["age"] = "2.0"
+                return CompletedProcess(argv, 0, "", "")
+
+            adapter = replace(original, installed=installed.get, repository_state=dict,
+                              candidate=lambda key: candidate_calls.append(key) or "2.0")
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as root, \
+                 patch("lurker_lab.environment.packages.package_adapter", return_value=adapter), \
+                 patch("lurker_lab.environment.packages.command", side_effect=command):
+                prepare_packages(profile, "/usr/bin/sudo", root, apply=True)
+                _, changes, missing = prepare_packages(profile, "/usr/bin/sudo", root, apply=True)
+                self.assertEqual(candidate_calls, ["age"])
+                self.assertEqual(transactions, [[original.argument("age", "2.0")]])
+                self.assertEqual((changes, missing), ([], []))
 
     def test_verify_records_missing_packages_without_changes(self):
         profile = dict(load_profile("debian"), packages=["one"])
