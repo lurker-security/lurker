@@ -93,7 +93,7 @@ Require all ordered assertions for S06 to pass.
 
 ## Failure and cleanup
 
-Keep the first failed assertion and its original evidence.
+Report the first failed assertion.
 Never repeat a failed or timed-out input action.
 If a payload check fails after a completed open, and all original ownership is certain, attempt the next ordinary UI close once in the same window.
 Record that cleanup separately. Do not change the failed result.
