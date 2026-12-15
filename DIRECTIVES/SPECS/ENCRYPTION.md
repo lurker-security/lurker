@@ -210,7 +210,7 @@ the native driver's probe. The defaults below apply to other filesystems.
     Cipher/hash/PIM/keyfile profiles are unchanged. New roots are caller-owned
     0700; ordinary open preserves existing metadata. Apple/mapped/physical and
     read-only providers are not admitted by this route. See
-    [the guardian contract](../../native/macos/guardian-service.md).
+    [the guardian contract](../../lurker/native/macos/guardian-service.md).
   - `--random-source=/dev/urandom`
   - `--pim=0`
   - `-k ""` for password authentication, or `-k <keyfile>` with an empty password for keyfile-only authentication
@@ -274,16 +274,16 @@ the native driver's probe. The defaults below apply to other filesystems.
 
 When changing any create profile, update all of:
 
-- `crates/lurker-core/src/workflow.rs`
+- `lurker/crates/lurker-core/src/workflow.rs`
 - this file
 - `README.md` if user-visible behavior changed
 
 If cipher choices change, also update:
 
-- `crates/lurker-core/src/model.rs`
-- `crates/lurker-cli/src/cli.rs`
-- `crates/lurker-desktop/src/logic.rs`
-- `crates/lurker-desktop/ui/app-window.slint`
+- `lurker/crates/lurker-core/src/model.rs`
+- `lurker/crates/lurker-cli/src/cli.rs`
+- `lurker/crates/lurker-desktop/src/logic.rs`
+- `lurker/crates/lurker-desktop/ui/app-window.slint`
 
 ## Apple Encrypted Disk Image (macOS)
 
