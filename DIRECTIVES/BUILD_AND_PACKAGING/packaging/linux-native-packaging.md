@@ -10,7 +10,7 @@ commit to the native wrapper.
 Install `rpm-build` on the build guest. As the login user, run:
 
 ```bash
-python scripts/packaging/build-linux-package.py \
+python tools/lurker-lab/scripts/packaging/build-linux-package.py \
   --archive target/packages/lurker-native/package.tar.gz \
   --sha256 FULL_ARCHIVE_SHA256 --source-commit FULL_SOURCE_SHA \
   --version 0.1.0 --output target/packages/lurker-0.1.0-1.x86_64.rpm
@@ -48,7 +48,7 @@ Use the native `makepkg` tooling on Arch. Run the same wrapper as the login
 user and select a `.pkg.tar.zst` output:
 
 ```bash
-python scripts/packaging/build-linux-package.py \
+python tools/lurker-lab/scripts/packaging/build-linux-package.py \
   --archive target/packages/lurker-native/package.tar.gz \
   --sha256 FULL_ARCHIVE_SHA256 --source-commit FULL_SOURCE_SHA \
   --version 0.1.0 --output target/packages/lurker-0.1.0-1-x86_64.pkg.tar.zst
@@ -64,7 +64,7 @@ Use the same wrapper on the Gentoo build guest. Select a dotted numeric
 version and an output file ending in `.gentoo.tar.gz`:
 
 ```bash
-python scripts/packaging/build-linux-package.py \
+python tools/lurker-lab/scripts/packaging/build-linux-package.py \
   --archive target/packages/lurker-native/package.tar.gz \
   --sha256 FULL_ARCHIVE_SHA256 --source-commit FULL_SOURCE_SHA \
   --version 0.1.0 --output target/packages/lurker-0.1.0.gentoo.tar.gz
