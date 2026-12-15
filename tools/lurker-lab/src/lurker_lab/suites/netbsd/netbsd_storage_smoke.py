@@ -3,7 +3,7 @@
 import re
 from uuid import UUID
 
-from lurker_lab.suites.hammer2_data import HAMMER2_UUID
+from lurker_lab.suites.storage.hammer2_data import HAMMER2_UUID
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, CGD_EXTENT_CHECK_FILESYSTEMS, cgd_mount_names
 from .netbsd_zfs_backing import validate_netbsd_cgd_pool_name
 
@@ -80,7 +80,7 @@ def netbsd_chain_matches(chain, claim, boot):
 
 
 def netbsd_storage_smoke(case, inputs, identity, state, archive, owner):
-    from lurker_lab.suites.storage_smoke import installed_storage_smoke
+    from lurker_lab.suites.storage.storage_smoke import installed_storage_smoke
     if identity.system != "NetBSD":
         raise ValueError("NetBSD installed storage requires its assigned native host")
     if case.recipe["id"] in {"N03", "N04"}:

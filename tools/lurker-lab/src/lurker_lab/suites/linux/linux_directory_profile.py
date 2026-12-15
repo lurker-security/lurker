@@ -4,8 +4,8 @@ import os
 from pathlib import Path
 import platform
 
-from lurker_lab.suites.cryfs_profile import cryfs_profile_recipe, inspect_cryfs_create_profile
-from lurker_lab.suites.directory_profile import directory_profile_recipe
+from lurker_lab.suites.directories.cryfs_profile import cryfs_profile_recipe, inspect_cryfs_create_profile
+from lurker_lab.suites.directories.directory_profile import directory_profile_recipe
 from .linux_guard import root_path
 from .linux_preferences import LinuxPreferences, linux_preferences_recipe
 

@@ -2,7 +2,7 @@
 
 import unittest
 
-from lurker_lab.suites.x11_input import KEYS,x11_input_command
+from lurker_lab.suites.desktop.x11_input import KEYS,x11_input_command
 
 
 class X11InputCommandControls(unittest.TestCase):

@@ -4,7 +4,7 @@ from copy import deepcopy
 import os
 import unittest
 
-from lurker_lab.suites.helper_open_facts import helper_open_completed_valid, helper_open_ready_valid, validate_helper_open_context
+from lurker_lab.suites.interfaces.helper_open_facts import helper_open_completed_valid, helper_open_ready_valid, validate_helper_open_context
 from test_helper_create_facts import observer_facts
 
 

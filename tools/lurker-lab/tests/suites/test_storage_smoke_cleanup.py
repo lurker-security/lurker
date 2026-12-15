@@ -13,8 +13,8 @@ from unittest.mock import Mock,call,patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case,CaseFailed
 from lurker_lab.common.commands import utc_now,utc_text
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
-from lurker_lab.suites.storage_smoke_cleanup import cleanup_storage_smoke
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.storage_smoke_cleanup import cleanup_storage_smoke
 
 
 class StorageSmokeCleanupControls(unittest.TestCase):
@@ -26,7 +26,7 @@ class StorageSmokeCleanupControls(unittest.TestCase):
             'recipe_sha256':hashlib.sha256(json_bytes(recipe)).hexdigest(),'assertions':[v['id'] for v in recipe['assertions']]}
         self.case=Case({'deadline':utc_text(utc_now()+timedelta(minutes=10))},planned,recipe,'1'*64,self.root/'results',self.root/'work')
         self.before={'valid':True,'schema':1,'mounts':[],'devices':[]}
-        self.inventory=self.enterContext(patch('lurker_lab.suites.storage_smoke_cleanup.capture_storage',return_value=(None,self.before)))
+        self.inventory=self.enterContext(patch('lurker_lab.suites.storage.storage_smoke_cleanup.capture_storage',return_value=(None,self.before)))
         self.frontend=SimpleNamespace(cleanup_close=Mock(return_value={'status':'completed','exit':0,'retained':False,'protocol_valid':True}))
         self.fixture=SimpleNamespace(transaction='a'*32,uncertain=False,sequence=3,state={'status':'open','next_phase':0})
         def native(action,**kwargs):

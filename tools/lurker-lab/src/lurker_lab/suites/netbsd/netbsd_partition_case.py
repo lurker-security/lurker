@@ -19,20 +19,20 @@ from lurker_lab.suites.execution_order import with_file_prerequisite
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mount_probe import case_mount_probe
-from lurker_lab.suites.mounted_identity import MountGuard, mounted_mode_matches
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
-from lurker_lab.suites.mounted_payload import PayloadFailure, payload_actions, run_payload_phase
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.mounted_identity import MountGuard, mounted_mode_matches
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
+from lurker_lab.suites.storage.mounted_payload import PayloadFailure, payload_actions, run_payload_phase
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 from .netbsd_cgd_chain import (CGD_DISKLABEL_MOUNTS, CGD_EXTENT_CHECK_FILESYSTEMS, CGD_REFUSE_FILESYSTEMS,
                                require_netbsd_cgd_tools)
 from .netbsd_guard import administrator_python, root_path
 from .netbsd_partition_fixture import administrator_wedge_source
-from lurker_lab.suites.payload_inputs import load_payload_inputs
-from lurker_lab.suites.payload_spec import storage_sources
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.payload_spec import storage_sources
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 OPERATION = 'netbsd-cgd-partition'

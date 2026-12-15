@@ -14,8 +14,8 @@ from lurker_lab.common import openbsd_guard
 from lurker_lab.suites.packages import pkg_program
 from .bsd_reader_admin import BACKEND, CLI, administrator_source, bounded_regular_file
 from .bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
-from lurker_lab.suites.reader_seeds import BUNDLE_SHA256, seed_lock
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.storage.reader_seeds import BUNDLE_SHA256, seed_lock
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 def reader_observations(observed, request, lock):

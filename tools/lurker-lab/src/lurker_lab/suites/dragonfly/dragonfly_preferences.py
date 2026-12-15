@@ -6,14 +6,14 @@ import platform
 from lurker_lab.suites.bsd.bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.cryfs_profile import inspect_offline_cryfs_create_profile, offline_cryfs_crypto, offline_cryfs_profile_recipe
-from lurker_lab.suites.directory_busy import directory_busy_recipe
-from lurker_lab.suites.directory_credential_recipe import directory_credential_recipe
-from lurker_lab.suites.directory_duplicate import directory_duplicate_recipe
-from lurker_lab.suites.directory_lifecycle import directory_lifecycle_assertions
-from lurker_lab.suites.directory_profile import directory_profile_recipe
+from lurker_lab.suites.directories.cryfs_profile import inspect_offline_cryfs_create_profile, offline_cryfs_crypto, offline_cryfs_profile_recipe
+from lurker_lab.suites.directories.directory_busy import directory_busy_recipe
+from lurker_lab.suites.directories.directory_credential_recipe import directory_credential_recipe
+from lurker_lab.suites.directories.directory_duplicate import directory_duplicate_recipe
+from lurker_lab.suites.directories.directory_lifecycle import directory_lifecycle_assertions
+from lurker_lab.suites.directories.directory_profile import directory_profile_recipe
 
-from lurker_lab.suites.directory_preferences import (DirectoryPreferences, directory_destination_recipe, directory_preferences_recipe,
+from lurker_lab.suites.directories.directory_preferences import (DirectoryPreferences, directory_destination_recipe, directory_preferences_recipe,
                                     directory_wrong_credential_recipe)
 from .dragonfly_folder_roles import NATIVE_PROGRAM
 from .dragonfly_go_evidence import gocryptfs_caller_process, gocryptfs_capacity, gocryptfs_capacity_matches
@@ -24,7 +24,7 @@ from .dragonfly_plain_partition import administrator_dragonfly_plain_partition_s
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
 from lurker_lab.suites.execution_order import with_file_prerequisite
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from lurker_lab.suites.packages.pkg_guard import root_path
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from lurker_lab.suites.packages.pkg_program import administrator_python

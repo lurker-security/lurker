@@ -42,7 +42,7 @@ def read_supplements(output_roots, labels):
                     raise ValueError("unexpected control host")
                 source = observation(Path(output), parts[0], Path(name).stem, source)
             elif "format" in source and parts[:2] == ["signatures", "coordinator"]:
-                from .signature_campaign import observation as signature_observation
+                from lurker_lab.suites.campaigns.signature_campaign import observation as signature_observation
                 source = signature_observation(Path(output), Path(name).stem, source)
             elif "format" in source:
                 raise ValueError("unsupported supplemental evidence format")

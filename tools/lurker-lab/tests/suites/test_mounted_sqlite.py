@@ -10,10 +10,10 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.mounted_payload import PayloadFailure, payload_journal_path
-from lurker_lab.suites.mounted_sqlite import DATABASE, run_mounted_sqlite, sqlite_mount_actions
-from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_payload import PayloadFailure, payload_journal_path
+from lurker_lab.suites.storage.mounted_sqlite import DATABASE, run_mounted_sqlite, sqlite_mount_actions
+from lurker_lab.suites.storage.payload_files import PAYLOAD_DIRECTORY
 
 
 class MountedSQLiteControls(unittest.TestCase):
@@ -24,14 +24,14 @@ class MountedSQLiteControls(unittest.TestCase):
         self.mount = self.root/'mount'
         self.mount.mkdir(mode=0o700)
         self.expected = {'system': platform.system(), 'mountpoint': str(self.mount), 'readonly': False}
-        self.enterContext(patch('lurker_lab.suites.mounted_identity.mounted_identity', return_value=self.expected))
+        self.enterContext(patch('lurker_lab.suites.storage.mounted_identity.mounted_identity', return_value=self.expected))
         self.guard = MountGuard(str(self.mount), self.expected, os.getuid())
         self.addCleanup(self.guard.close)
         self.guard.check_descriptor = Mock(side_effect=lambda fd, writable=False: mount_root_metadata(os.fstat(fd)))
         def boundary(guard, path):
             if Path(path).is_relative_to(self.mount): return payload_journal_path(guard, path)
             return Path(path)
-        self.enterContext(patch('lurker_lab.suites.mounted_sqlite.payload_journal_path', side_effect=boundary))
+        self.enterContext(patch('lurker_lab.suites.storage.mounted_sqlite.payload_journal_path', side_effect=boundary))
 
     def phase(self, phase, expected=None, name=None):
         return run_mounted_sqlite(self.guard, phase, self.root/(name or phase), expected)

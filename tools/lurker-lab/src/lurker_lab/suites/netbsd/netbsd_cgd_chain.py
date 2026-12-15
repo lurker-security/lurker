@@ -10,8 +10,8 @@ import struct
 import subprocess
 
 from lurker_lab.suites.bsd.bsd_mounts import parse_native_mounts
-from lurker_lab.suites.fat32_identity import decode_fat32_boot_sector
-from lurker_lab.suites.hammer2_data import HAMMER2_UUID
+from lurker_lab.suites.storage.fat32_identity import decode_fat32_boot_sector
+from lurker_lab.suites.storage.hammer2_data import HAMMER2_UUID
 from lurker_lab.suites.linux.linux_exfat_identity import decode_exfat_boot_sector
 from lurker_lab.suites.linux.linux_ext4_identity import decode_ext4_superblock
 from lurker_lab.suites.linux.linux_ntfs_identity import decode_ntfs_boot_sector

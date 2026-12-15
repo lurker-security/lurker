@@ -6,7 +6,7 @@ from .catalog import LINUX
 from .development_catalog import (BSD_STORAGE_HOSTS, DEVELOPMENT_SUITES, DIRECTORY_METADATA_HOSTS, DISTRIBUTION_CASES,
                                   development_catalog)
 from .schema import plan_row
-from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS
+from lurker_lab.suites.storage.storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS
 
 
 # Unrestricted selections use the full host list. These selections have

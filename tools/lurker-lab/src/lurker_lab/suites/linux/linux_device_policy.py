@@ -12,9 +12,9 @@ from lurker_lab.suites.packages.installed import installed_candidate,private_env
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_create_policy import SENTINEL,no_private_sessions
 from .linux_device_policy_recipe import linux_device_policy_recipe
-from lurker_lab.suites.policy_device_case import PolicyDeviceFixture
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.storage.policy_device_case import PolicyDeviceFixture
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 def linux_device_policy(case,inputs,identity,state,owner):

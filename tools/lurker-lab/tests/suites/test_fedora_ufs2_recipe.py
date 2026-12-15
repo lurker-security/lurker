@@ -2,9 +2,9 @@ import unittest
 
 from lurker_lab.suites.catalog import key_for
 from lurker_lab.suites.linux.fedora_ufs2_recipe import fedora_ufs2_recipe
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.schema import case_key
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 class FedoraUfs2RecipeTests(unittest.TestCase):

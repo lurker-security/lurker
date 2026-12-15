@@ -14,10 +14,10 @@ from .linux_create_policy import no_private_sessions
 from .linux_cross_mode_control import mount_at, prove_login_backing
 from .linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_identity import MountGuard, linux_mount_identity
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_inventory import capture_storage
-from lurker_lab.suites.storage_source_digest import storage_fixture_image_hash
+from lurker_lab.suites.storage.mounted_identity import MountGuard, linux_mount_identity
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_source_digest import storage_fixture_image_hash
 
 
 OPERATION = 'linux-userspace-veracrypt-refusal'

@@ -16,9 +16,9 @@ from lurker_lab.common.records import atomic_json
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.file_crypto.isolation_authority import administrator_python
 from lurker_lab.common.checks.native_probe import native_query
-from lurker_lab.suites.payload_fixture_program import administrator_payload_control_source
-from lurker_lab.suites.payload_inputs import load_payload_inputs
-from lurker_lab.suites.payload_spec import payload_expectations
+from lurker_lab.suites.storage.payload_fixture_program import administrator_payload_control_source
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.payload_spec import payload_expectations
 
 
 def native_payload_control(self, profile):
@@ -102,7 +102,7 @@ def native_payload_control(self, profile):
             self.assertTrue(all(not row['opened'] and row['errno'] in {1,13} for row in privacy['identity']['observations']))
         counts=(14,18,9)
         if profile=='sqlite-v1':
-            from lurker_lab.suites.mounted_sqlite import sqlite_mount_actions
+            from lurker_lab.suites.storage.mounted_sqlite import sqlite_mount_actions
             counts=tuple(len(sqlite_mount_actions(phase)) for phase in ('write','append','verify'))
         original=None
         for phase,count,receipt in zip(('write','append','verify'),counts,result['phases'],strict=True):

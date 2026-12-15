@@ -24,7 +24,7 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps
 from lurker_lab.suites.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
-from lurker_lab.suites.veracrypt_listing import PROFILE_FIELDS, expected_veracrypt_profile
+from lurker_lab.suites.storage.veracrypt_listing import PROFILE_FIELDS, expected_veracrypt_profile
 from test_freebsd_geli_identity import LISTING as GELI_LISTING
 from test_freebsd_ufs2_identity import LISTING as UFS_LISTING
 

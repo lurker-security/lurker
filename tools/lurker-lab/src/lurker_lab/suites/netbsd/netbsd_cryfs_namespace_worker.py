@@ -8,12 +8,12 @@ import sys
 
 from lurker_lab.common.checks import native_probe
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.mount_probe import NativeMountProbe
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
-from lurker_lab.suites.mounted_payload import PayloadFailure, run_payload_phase
+from lurker_lab.suites.storage.mount_probe import NativeMountProbe
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
+from lurker_lab.suites.storage.mounted_payload import PayloadFailure, run_payload_phase
 from .netbsd_cryfs_mapping import cryfs_mount_matches
-from lurker_lab.suites.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
 
 
 def cryfs_namespace(request, observation):

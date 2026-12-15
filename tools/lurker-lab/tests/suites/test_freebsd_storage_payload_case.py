@@ -11,7 +11,7 @@ from unittest.mock import Mock
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case, CaseFailed
 from lurker_lab.suites.freebsd.freebsd_fixture_case import FreeBSDStorageFixture
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 class FreeBSDStoragePayloadCaseControls(unittest.TestCase):
@@ -50,7 +50,7 @@ class FreeBSDStoragePayloadCaseControls(unittest.TestCase):
         return operation
 
     def run_phase(self):
-        from lurker_lab.suites.storage_payload_case import storage_payload_case
+        from lurker_lab.suites.storage.storage_payload_case import storage_payload_case
         return storage_payload_case(self.case, self.inputs, self.fixture, self.root / 'pinned-inputs', self.phase)
 
     def test_all_four_phases_bind_the_freebsd_source_and_compiler_in_the_worker_manifest(self):

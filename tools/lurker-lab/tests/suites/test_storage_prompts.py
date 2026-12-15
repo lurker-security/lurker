@@ -10,12 +10,12 @@ from unittest.mock import Mock,patch
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
-from lurker_lab.suites.storage_commands import LINUX_STORAGE_FILESYSTEMS, TCRYPT_STORAGE_FILESYSTEMS, storage_cli_command
-from lurker_lab.suites.storage_prompts import (LinuxStoragePrompts,linux_prompt_context,storage_prompt_sequence,
+from lurker_lab.suites.storage.storage_commands import LINUX_STORAGE_FILESYSTEMS, TCRYPT_STORAGE_FILESYSTEMS, storage_cli_command
+from lurker_lab.suites.storage.storage_prompts import (LinuxStoragePrompts,linux_prompt_context,storage_prompt_sequence,
                                                validate_linux_prompt_context)
-from lurker_lab.suites.terminal_protocol import terminal_prompt
-from lurker_lab.suites.terminal import execute_terminal
-from lurker_lab.suites.terminal_worker import serve
+from lurker_lab.suites.interfaces.terminal_protocol import terminal_prompt
+from lurker_lab.suites.interfaces.terminal import execute_terminal
+from lurker_lab.suites.interfaces.terminal_worker import serve
 
 
 class StoragePromptControls(unittest.TestCase):
@@ -97,8 +97,8 @@ class StoragePromptControls(unittest.TestCase):
         terminal_args = dict(prompts=prompts, credentials=credentials, python='/usr/bin/python3',
                              tools_archive=self.root/'tools.zip', tools_sha256='c'*64,
                              storage_context=context, withhold_output=True)
-        with (patch('lurker_lab.suites.terminal.sha256_file', side_effect=InterruptedError('archive check')),
-              patch('lurker_lab.suites.terminal_worker.pty.fork', side_effect=InterruptedError('dispatch'))):
+        with (patch('lurker_lab.suites.interfaces.terminal.sha256_file', side_effect=InterruptedError('archive check')),
+              patch('lurker_lab.suites.interfaces.terminal_worker.pty.fork', side_effect=InterruptedError('dispatch'))):
             with self.assertRaisesRegex(InterruptedError, 'archive check'):
                 execute_terminal(argv, self.root, {}, self.root/'terminal', 5, deadline, **terminal_args)
             atomic_json(self.root/'intent.json', intent)
@@ -276,8 +276,8 @@ class StoragePromptControls(unittest.TestCase):
         credentials = [b'Assigned original test passphrase'] * 3
         deadline = utc_text(utc_now() + timedelta(seconds=30))
         unexpected = [cli, 'create', self.image, '0.5']
-        with (patch('lurker_lab.suites.terminal.sha256_file', side_effect=InterruptedError('archive check')),
-              patch('lurker_lab.suites.terminal_worker.pty.fork', side_effect=InterruptedError('dispatch'))):
+        with (patch('lurker_lab.suites.interfaces.terminal.sha256_file', side_effect=InterruptedError('archive check')),
+              patch('lurker_lab.suites.interfaces.terminal_worker.pty.fork', side_effect=InterruptedError('dispatch'))):
             for command, expected in ((argv, InterruptedError), (unexpected, ValueError)):
                 with self.subTest(argv=command), self.assertRaises(expected):
                     execute_terminal(command, self.root, {}, self.root/'terminal', 5, deadline,

@@ -19,7 +19,7 @@ from .freebsd_md_identity import freebsd_md_identity, freebsd_md_units
 from .freebsd_state import parse_mounts
 from .freebsd_storage_release import freebsd_storage_unreferenced, require_released_native_sessions
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
-from lurker_lab.suites.hammer2_data import HAMMER2_UUID, plain_hammer2_data
+from lurker_lab.suites.storage.hammer2_data import HAMMER2_UUID, plain_hammer2_data
 from lurker_lab.suites.linux.linux_exfat_identity import decode_exfat_boot_sector
 from lurker_lab.suites.linux.linux_ext4_identity import decode_ext4_superblock
 from lurker_lab.suites.linux.linux_guard import save_record
@@ -27,7 +27,7 @@ from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux.linux_ntfs_identity import decode_ntfs_boot_sector
 from lurker_lab.suites.linux.linux_zfs_identity import decode_zfs_pool
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_identity import mount_unescape
+from lurker_lab.suites.storage.mounted_identity import mount_unescape
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
 from lurker_lab.suites.packages.pkg_guard import (boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner, pkg_boot_identity,
                         root_directory, root_path)

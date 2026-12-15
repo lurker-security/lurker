@@ -12,8 +12,8 @@ import unittest
 from lurker_lab.common.records import read_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.private_json import execute_private_json, retained_json_guardians
-from lurker_lab.suites.private_json_facts import admit_private_json_result, private_observation_record
+from lurker_lab.suites.interfaces.private_json import execute_private_json, retained_json_guardians
+from lurker_lab.suites.interfaces.private_json_facts import admit_private_json_result, private_observation_record
 
 
 READ='import json,sys,os;request=json.load(sys.stdin);'

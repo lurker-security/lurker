@@ -15,9 +15,9 @@ from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_json,read_json
 from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
-from lurker_lab.suites.private_json_facts import admit_private_json_result
-from lurker_lab.suites.private_json import execute_private_json
-from lurker_lab.suites.private_json_worker import helper_input,serve
+from lurker_lab.suites.interfaces.private_json_facts import admit_private_json_result
+from lurker_lab.suites.interfaces.private_json import execute_private_json
+from lurker_lab.suites.interfaces.private_json_worker import helper_input,serve
 from test_storage_helper_input import input_context,input_proof
 
 
@@ -44,7 +44,7 @@ class PrivateJsonAdmissionControls(unittest.TestCase):
             count=original_write(fd,data)
             if fd==self.pipe:self.written.extend(data[:count])
             return count
-        self.enterContext(patch('lurker_lab.suites.private_json_worker.subprocess.Popen',side_effect=launch))
+        self.enterContext(patch('lurker_lab.suites.interfaces.private_json_worker.subprocess.Popen',side_effect=launch))
         self.enterContext(patch('os.write',side_effect=write))
         parent=self
         class Authority:
@@ -58,7 +58,7 @@ class PrivateJsonAdmissionControls(unittest.TestCase):
             def wait(self):
                 for process in parent.inspectors:process.wait()
         def context_boot():return parent.context['lock']['boot']
-        self.enterContext(patch('lurker_lab.suites.private_json_worker.LinuxHelperInputAuthority',Authority))
+        self.enterContext(patch('lurker_lab.suites.interfaces.private_json_worker.LinuxHelperInputAuthority',Authority))
         self.admission=lambda guardian,child:None
         self.start_inspector=lambda:original_popen([sys.executable,'-I','-S','-B','-c','import time;time.sleep(0.25)'],
                                                   stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

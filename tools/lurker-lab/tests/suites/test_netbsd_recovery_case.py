@@ -11,7 +11,7 @@ from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.suites.netbsd.netbsd_cgd_parameters import read_cgd_sidecar
 from lurker_lab.suites.netbsd.netbsd_recovery_case import netbsd_missing_sidecar, withhold_netbsd_sidecar
-from lurker_lab.suites.storage_source_digest import storage_fixture_image_hash
+from lurker_lab.suites.storage.storage_source_digest import storage_fixture_image_hash
 from lurker_lab.suites.netbsd.netbsd_recovery_recipe import SIDECAR_CHECKS, netbsd_recovery_recipe
 from test_netbsd_cgd_parameters import SIDE_CAR
 

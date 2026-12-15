@@ -28,7 +28,7 @@ from lurker_lab.suites.openbsd.openbsd_exchange_filesystem import (OPENBSD_EXCHA
 from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from lurker_lab.suites.openbsd.openbsd_mount import administrator_mount_source, is_openbsd_reboot_mountpoint, observe_openbsd_mount
 from lurker_lab.suites.packages.pkg_guard import guard_owner
-from lurker_lab.suites.storage_source_digest import VERACRYPT_HEADER_REGION
+from lurker_lab.suites.storage.storage_source_digest import VERACRYPT_HEADER_REGION
 
 
 def observe_openbsd_veracrypt(request, *, filesystem='ufs2', allow_confirmed_reboot=False):

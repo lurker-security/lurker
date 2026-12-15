@@ -10,7 +10,7 @@ from .dragonfly_luks1_chain import dragonfly_owned_sessions, dragonfly_storage_r
 from .dragonfly_state import parse_disks
 from .dragonfly_vnode_identity import read_dragonfly_vnode
 from lurker_lab.suites.freebsd.freebsd_state import parse_mounts
-from lurker_lab.suites.mounted_identity import mount_unescape
+from lurker_lab.suites.storage.mounted_identity import mount_unescape
 from lurker_lab.suites.packages.pkg_guard import root_path
 
 

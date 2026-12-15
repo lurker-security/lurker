@@ -13,7 +13,7 @@ from .cms_selection import select_provider, verified_selection
 from .cms_shared import native_reference
 from .gpg_passphrase import restored_file
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 
 
 def recipient_profile_matches(profile, parameters, expected_bytes):

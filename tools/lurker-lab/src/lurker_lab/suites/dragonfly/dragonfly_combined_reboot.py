@@ -10,7 +10,7 @@ from lurker_lab.common.records import atomic_bytes
 from lurker_lab.common.dragonfly_mapper import LOAD
 from lurker_lab.suites.bsd.bsd_directory_access import bsd_directory_access_and_features
 from lurker_lab.suites.bundles import regular_bytes
-from lurker_lab.suites.directory_lifecycle import exercise_directory_lifecycle
+from lurker_lab.suites.directories.directory_lifecycle import exercise_directory_lifecycle
 from .dragonfly_directory_reboot import DragonFlyDirectoryReboot, dragonfly_directory_reboot_recipe
 from .dragonfly_plain_partition import same_reopened_assignment
 from .dragonfly_preferences import dragonfly_plain_assignment
@@ -19,12 +19,12 @@ from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.linux.linux_reboot_case import begin_storage_reboot_case
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mount_probe import NativeMountProbe
-from lurker_lab.suites.payload_spec import payload_expectations
+from lurker_lab.suites.storage.mount_probe import NativeMountProbe
+from lurker_lab.suites.storage.payload_spec import payload_expectations
 from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
 from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 OPERATION = 'dragonfly-combined-reboot'

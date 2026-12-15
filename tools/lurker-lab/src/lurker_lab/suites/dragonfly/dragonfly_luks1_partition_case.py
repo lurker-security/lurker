@@ -18,16 +18,16 @@ from .dragonfly_plain_fuse import require_dragonfly_fuse_tools
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mount_probe import case_mount_probe
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
-from lurker_lab.suites.mounted_payload import payload_actions
-from lurker_lab.suites.payload_inputs import load_payload_inputs
-from lurker_lab.suites.payload_spec import storage_sources
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
+from lurker_lab.suites.storage.mounted_payload import payload_actions
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.payload_spec import storage_sources
 from lurker_lab.suites.packages.pkg_guard import root_path
 from lurker_lab.suites.packages.pkg_program import administrator_python
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 OPERATION = 'dragonfly-luks1-partition'

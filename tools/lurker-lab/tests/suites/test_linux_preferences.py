@@ -5,9 +5,9 @@ from unittest.mock import patch
 
 from lurker_lab.suites.catalog import LINUX
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.directory_preferences import login_preferences
+from lurker_lab.suites.directories.directory_preferences import login_preferences
 from lurker_lab.suites.linux.linux_preferences import OPERATION
-from lurker_lab.suites.mounted_preferences import preferences_expected
+from lurker_lab.suites.storage.mounted_preferences import preferences_expected
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import preferences_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
@@ -34,8 +34,8 @@ class LinuxPreferencesTests(unittest.TestCase):
         request = {'schema': 1, 'phase': 'second', 'mount': mount, 'work': str(work)}
         payload = preferences_expected('second')
         with (patch('platform.system', return_value='Linux'), patch('os.getuid', return_value=1001),
-              patch('os.geteuid', return_value=1001), patch('lurker_lab.suites.directory_preferences.MountGuard') as guard,
-              patch('lurker_lab.suites.directory_preferences.run_preferences_phase', return_value=payload) as workload):
+              patch('os.geteuid', return_value=1001), patch('lurker_lab.suites.directories.directory_preferences.MountGuard') as guard,
+              patch('lurker_lab.suites.directories.directory_preferences.run_preferences_phase', return_value=payload) as workload):
             for changes in ({'readonly': True}, {'mountpoint': str(work / 'other')}, {'filesystem': 'fusectl'}):
                 with self.subTest(changes=changes), self.assertRaises(ValueError):
                     login_preferences(request | {'mount': mount | changes})
@@ -50,9 +50,9 @@ class LinuxPreferencesTests(unittest.TestCase):
         request = {'schema': 1, 'phase': 'first', 'mount': mount, 'work': str(work), 'backend': 'cryfs'}
         expected = preferences_expected('first')
         with (patch('platform.system', return_value='FreeBSD'), patch('os.getuid', return_value=1001),
-              patch('os.geteuid', return_value=1001), patch('lurker_lab.suites.directory_preferences.MountGuard') as guard,
-              patch('lurker_lab.suites.directory_preferences.NativeMountProbe') as native,
-              patch('lurker_lab.suites.directory_preferences.run_preferences_phase', return_value=expected)):
+              patch('os.geteuid', return_value=1001), patch('lurker_lab.suites.directories.directory_preferences.MountGuard') as guard,
+              patch('lurker_lab.suites.directories.directory_preferences.NativeMountProbe') as native,
+              patch('lurker_lab.suites.directories.directory_preferences.run_preferences_phase', return_value=expected)):
             with self.assertRaises(ValueError):
                 login_preferences(request)
             probe = {'system': 'FreeBSD'}

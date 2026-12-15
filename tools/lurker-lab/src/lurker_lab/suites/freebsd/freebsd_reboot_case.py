@@ -7,9 +7,9 @@ from .freebsd_shutdown import V10_KEY
 from .freebsd_shutdown_payload import FIXTURE_ROOT
 from lurker_lab.suites.packages.installed import installed_candidate
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
-from lurker_lab.suites.payload_spec import payload_expectations, storage_sources
+from lurker_lab.suites.storage.payload_spec import payload_expectations, storage_sources
 from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
 
 
 OPERATION = 'freebsd-geli-reboot'

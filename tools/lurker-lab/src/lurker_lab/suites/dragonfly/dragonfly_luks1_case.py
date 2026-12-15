@@ -3,16 +3,16 @@
 import os
 import secrets
 
-from lurker_lab.suites.credential_smoke import keyfile_snapshot
+from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
 from .dragonfly_fixture_case import DragonFlyStorageFixture
 from lurker_lab.suites.packages.installed import private_environment
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend
-from lurker_lab.suites.storage_fixture_case import StorageFixtureFailure
-from lurker_lab.suites.storage_inventory import capture_storage
-from lurker_lab.suites.storage_keyfile_regression import prepare_binary_keyfiles
-from lurker_lab.suites.storage_smoke import storage_leaf_matches, storage_original_command_terminal
-from lurker_lab.suites.storage_smoke_cleanup import cleanup_storage_smoke
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
+from lurker_lab.suites.storage.storage_fixture_case import StorageFixtureFailure
+from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_keyfile_regression import prepare_binary_keyfiles
+from lurker_lab.suites.storage.storage_smoke import storage_leaf_matches, storage_original_command_terminal
+from lurker_lab.suites.storage.storage_smoke_cleanup import cleanup_storage_smoke
 
 
 def observe_fixture(case, fixture, action, assertion):

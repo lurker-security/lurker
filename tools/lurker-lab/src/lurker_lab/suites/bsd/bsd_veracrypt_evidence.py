@@ -6,7 +6,7 @@ import re
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_VERACRYPT_MOUNTS, dragonfly_veracrypt_mount_pattern
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from lurker_lab.suites.freebsd.freebsd_zfs_identity import FREEBSD_VAULT_ZFS_POOL
-from lurker_lab.suites.mounted_identity import mount_unescape
+from lurker_lab.suites.storage.mounted_identity import mount_unescape
 from lurker_lab.suites.openbsd.openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 
 

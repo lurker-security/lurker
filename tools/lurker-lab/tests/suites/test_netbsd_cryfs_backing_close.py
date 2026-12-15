@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, Mock, patch
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.netbsd.netbsd_cryfs_backing_close import close_cryfs_backing
 from lurker_lab.suites.netbsd.netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe
-from lurker_lab.suites.storage_recipe import storage_case_recipe
+from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 from lurker_lab.suites.worker import required_capabilities
 
 

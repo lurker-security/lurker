@@ -7,15 +7,15 @@ import platform
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
+from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
 from lurker_lab.common.mount_paths import open_mount_directory
-from lurker_lab.suites.mount_probe import NativeMountProbe, compile_mount_probe
+from lurker_lab.suites.storage.mount_probe import NativeMountProbe, compile_mount_probe
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_cgd_metadata_recipe import OPERATION as CGD_METADATA
 from .netbsd_guard import administrator_python
 from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE, administrator_netbsd_fixture_source
-from lurker_lab.suites.storage_fixture_case import StorageFixture, StorageFixtureFailure
-from lurker_lab.suites.storage_recipe import storage_case_recipe
+from lurker_lab.suites.storage.storage_fixture_case import StorageFixture, StorageFixtureFailure
+from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 
 
 class NetBSDStorageFixture(StorageFixture):

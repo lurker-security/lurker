@@ -9,9 +9,9 @@ from .bsd_reader_admin import bounded_regular_file
 from .bsd_storage_access import TRAVERSAL_CONTROL, administrator_bsd_access_source, unrelated_bsd_access_denied
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.mounted_namespace import protected_payload_snapshot
-from lurker_lab.suites.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_namespace import protected_payload_snapshot
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
 
 
 def observe_unrelated_directory(lifecycle, user, *, allow_root_read=False, trusted_parent=False):

@@ -4,7 +4,7 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 
 
 class PrivateTreeCleanupTests(unittest.TestCase):

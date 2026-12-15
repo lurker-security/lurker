@@ -9,9 +9,9 @@ import struct
 import uuid
 
 from lurker_lab.suites.catalog import LINUX, assertion, key_for
-from lurker_lab.suites.directory_payload import directory_payload_actions
-from lurker_lab.suites.directory_payload_case import execute_directory_payload
-from lurker_lab.suites.fat32_identity import decode_fat32_boot_sector
+from lurker_lab.suites.directories.directory_payload import directory_payload_actions
+from lurker_lab.suites.directories.directory_payload_case import execute_directory_payload
+from lurker_lab.suites.storage.fat32_identity import decode_fat32_boot_sector
 from .linux_btrfs_features import observe_file_features
 from .linux_directory_access import observe_unrelated_directory_access
 from .linux_exfat_identity import decode_exfat_boot_sector
@@ -23,10 +23,10 @@ from .linux_process_fds import linux_fdinfo
 from .linux_userspace_veracrypt import IMAGE_BYTES, UserspaceVeraCrypt, run_user_veracrypt
 from .linux_xfs_identity import decode_xfs_superblock
 from lurker_lab.common.mount_paths import open_mount_directory
-from lurker_lab.suites.mounted_identity import MountGuard, linux_mount_identity
+from lurker_lab.suites.storage.mounted_identity import MountGuard, linux_mount_identity
 from .opensuse_ufs2_access import unrelated_access_denied, unrelated_account
-from lurker_lab.suites.payload_spec import storage_sources
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.payload_spec import storage_sources
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
 
 
 OPERATION = 'linux-userspace-veracrypt-file'

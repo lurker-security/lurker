@@ -402,7 +402,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertEqual(catalog['recipes'][selected[0]['recipe_sha256']]['operation'], 'desktop-mismatch')
 
     def test_s06_requires_its_complete_installed_adapter_and_frozen_storage_inputs(self):
-        from lurker_lab.suites.payload_spec import storage_sources
+        from lurker_lab.suites.storage.payload_spec import storage_sources
         for host in HOST_IDS:
             with self.assertRaisesRegex(ValueError, 'desktop-storage'):
                 development_catalog([host], '1'*64, supported_operations(host) - {'desktop-storage'}, suite='frontend')

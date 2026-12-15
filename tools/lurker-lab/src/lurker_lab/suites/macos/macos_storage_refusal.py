@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
-from lurker_lab.suites.directory_preferences import case_sessions
+from lurker_lab.suites.directories.directory_preferences import case_sessions
 from lurker_lab.suites.file_crypto.file_objects import object_snapshot, same_protected_object
 from lurker_lab.suites.packages.installed import installed_under_lock
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged

@@ -3,7 +3,7 @@
 import os
 import platform
 
-from lurker_lab.suites.directory_preferences import directory_wrong_credential_recipe
+from lurker_lab.suites.directories.directory_preferences import directory_wrong_credential_recipe
 from .linux_preferences import LinuxPreferences, linux_preferences_recipe
 
 

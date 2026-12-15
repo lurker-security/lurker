@@ -125,7 +125,7 @@ class VirtualDirectoryRecipes(unittest.TestCase):
         case = Mock(recipe=recipe, work=Path('/test'), planned={'key': recipe['key']})
         case.block.side_effect = ValueError('blocked')
         inputs = Mock(tools={'cc': '/usr/bin/cc'})
-        prefix = 'lurker_lab.suites.directory_preferences.'
+        prefix = 'lurker_lab.suites.directories.directory_preferences.'
         self.enterContext(patch('platform.system', return_value='DragonFly'))
         self.enterContext(patch(prefix + 'installed_candidate', return_value='/usr/local/bin/lurker'))
         self.enterContext(patch(prefix + 'private_environment', return_value={}))

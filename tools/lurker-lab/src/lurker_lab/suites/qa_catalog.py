@@ -57,7 +57,7 @@ def assigned_catalog(assignments, selection):
     hosts = sorted(assignments)
     reboot = {name for name, host in assignments.items() if host.get("allow_reboot") is True and name != "macos"}
     if "campaign" in selection:
-        from .campaign_catalog import campaign_catalog
+        from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
         stress = {name for name, host in assignments.items() if host.get("allow_hardware_stress_tests") is True}
         return campaign_catalog(hosts, selection["campaign"], stress_hosts=stress)
     return qa_catalog(reboot_hosts=reboot, hosts=hosts, permissions=assignments, **selection)

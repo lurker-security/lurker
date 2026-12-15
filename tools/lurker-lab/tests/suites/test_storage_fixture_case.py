@@ -9,10 +9,10 @@ from unittest.mock import Mock,patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.linux import linux_reboot_case as reboot
-from lurker_lab.suites.storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 from lurker_lab.suites.linux.linux_reboot_recipe import linux_reboot_recipe
-from lurker_lab.suites.sqlite_recipe import sqlite_profile_recipe
+from lurker_lab.suites.storage.sqlite_recipe import sqlite_profile_recipe
 
 
 class StorageFixtureCaseControls(unittest.TestCase):
@@ -23,7 +23,7 @@ class StorageFixtureCaseControls(unittest.TestCase):
         self.case=SimpleNamespace(recipe=recipe,planned={'key':recipe['key']},plan_sha256='1'*64,status='PASS',retained=[],
                                   work=self.root,guard=Mock(),add_evidence=Mock())
         self.enterContext(patch('platform.system',return_value='Linux'))
-        self.enterContext(patch('lurker_lab.suites.storage_fixture_case.administrator_python',return_value='/usr/bin/python3.13'))
+        self.enterContext(patch('lurker_lab.suites.storage.storage_fixture_case.administrator_python',return_value='/usr/bin/python3.13'))
         self.owner={'schema':1,'token':'b'*32,'operation':'fixture-control','machine':self.identity.machine,
                     'boot':self.identity.boot,'uid':os.getuid(),'host_id':'debian'}
         self.fixture=LinuxStorageFixture(self.case,SimpleNamespace(),self.identity,{},self.owner)
@@ -150,5 +150,5 @@ class StorageFixtureCaseControls(unittest.TestCase):
         self.fixture.call('bind-source')
         self.state.update(status='open',current_chain={'source':self.claim['source'],'profile':self.claim['profile'],'mount':{'native':'identity'}})
         self.fixture.call('observe-open-write')
-        with patch('lurker_lab.suites.storage_fixture_case.MountGuard') as guard:
+        with patch('lurker_lab.suites.storage.storage_fixture_case.MountGuard') as guard:
             self.fixture.mount_guard();guard.assert_called_once_with(self.claim['mountpoint'],{'native':'identity'},os.getuid())

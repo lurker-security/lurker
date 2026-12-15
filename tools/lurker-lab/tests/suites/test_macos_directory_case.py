@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock
 
 from lurker_lab.suites.macos.macos_directory_case import MacDirectoryLifecycle, macos_directory_recipe
-from lurker_lab.suites.payload_spec import storage_sources
+from lurker_lab.suites.storage.payload_spec import storage_sources
 
 
 class MacDirectoryCaseControls(unittest.TestCase):

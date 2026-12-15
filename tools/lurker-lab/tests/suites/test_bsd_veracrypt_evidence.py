@@ -11,7 +11,7 @@ from lurker_lab.suites.bsd import bsd_veracrypt_filesystem as filesystem
 from lurker_lab.suites.bsd.bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
 from lurker_lab.suites.bsd.bsd_veracrypt_filesystem import administrator_openbsd_veracrypt_source
 from lurker_lab.suites.openbsd.openbsd_mount import create_openbsd_reboot_mountpoint
-from lurker_lab.suites.veracrypt_listing import veracrypt_listing
+from lurker_lab.suites.storage.veracrypt_listing import veracrypt_listing
 
 
 class BSDVeraCryptEvidenceTests(unittest.TestCase):

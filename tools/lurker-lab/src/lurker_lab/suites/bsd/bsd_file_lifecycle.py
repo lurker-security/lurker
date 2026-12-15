@@ -7,14 +7,14 @@ from .bsd_storage_access import observe_unrelated_bsd_access
 from lurker_lab.suites.catalog import assertion
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, FREEBSD_MD_FILESYSTEM_MOUNTS
-from lurker_lab.suites.mounted_identity import mounted_mode_matches
-from lurker_lab.suites.mounted_namespace import protected_payload_snapshot
+from lurker_lab.suites.storage.mounted_identity import mounted_mode_matches
+from lurker_lab.suites.storage.mounted_namespace import protected_payload_snapshot
 from lurker_lab.suites.openbsd.openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
-from lurker_lab.suites.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
 from lurker_lab.suites.schema import case_key
-from lurker_lab.suites.storage_commands import netbsd_cgd_hammer2_size
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.storage_commands import netbsd_cgd_hammer2_size
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 BSD_FILE_ASSERTIONS = ('bsd-owner-access', 'bsd-unrelated-access-denied', 'bsd-filesystem-features-recorded')

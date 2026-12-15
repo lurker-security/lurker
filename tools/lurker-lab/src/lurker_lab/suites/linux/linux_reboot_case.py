@@ -17,21 +17,21 @@ from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
 from lurker_lab.suites.packages.installed import private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_reboot_recipe import linux_reboot_recipe
-from lurker_lab.suites.mounted_identity import mounted_mode_matches
+from lurker_lab.suites.storage.mounted_identity import mounted_mode_matches
 from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
 from lurker_lab.suites.netbsd.netbsd_reboot_recipe import netbsd_reboot_recipe
 from lurker_lab.suites.netbsd.netbsd_storage_smoke import netbsd_backend_matches
 from lurker_lab.suites.netbsd.netbsd_zfs_backing import normal_reboot_import, validate_netbsd_cgd_pool_name
 from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture
 from lurker_lab.suites.openbsd.openbsd_reboot_recipe import openbsd_reboot_recipe
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
-from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend
-from lurker_lab.suites.storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
-from lurker_lab.suites.storage_inventory import capture_storage
-from lurker_lab.suites.storage_payload_case import storage_payload_case
-from lurker_lab.suites.storage_smoke import (storage_default_backend_matches, storage_leaf_matches, storage_open_chain_matches,
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
+from lurker_lab.suites.storage.storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
+from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_payload_case import storage_payload_case
+from lurker_lab.suites.storage.storage_smoke import (storage_default_backend_matches, storage_leaf_matches, storage_open_chain_matches,
                             storage_original_command_terminal, storage_resources_released)
-from lurker_lab.suites.storage_smoke_cleanup import cleanup_storage_smoke
+from lurker_lab.suites.storage.storage_smoke_cleanup import cleanup_storage_smoke
 
 
 def observe(fixture, action, assertion):

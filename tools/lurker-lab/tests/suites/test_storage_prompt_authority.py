@@ -13,8 +13,8 @@ from unittest.mock import patch
 from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.checks import native_probe
 from lurker_lab.common.commands import utc_now,utc_text
-from lurker_lab.suites.storage_prompt_authority import LinuxPromptAuthority
-from lurker_lab.suites.storage_prompts import linux_prompt_context
+from lurker_lab.suites.storage.storage_prompt_authority import LinuxPromptAuthority
+from lurker_lab.suites.storage.storage_prompts import linux_prompt_context
 
 
 class StoragePromptAuthorityControls(unittest.TestCase):
@@ -29,8 +29,8 @@ class StoragePromptAuthorityControls(unittest.TestCase):
         self.enterContext(patch('pathlib.Path.resolve',autospec=True,
                                side_effect=lambda path,*args,**kwargs:Path('/usr/bin/sudo') if str(path)=='/usr/bin/sudo'
                                else original_resolve(path,*args,**kwargs)))
-        self.python=self.enterContext(patch('lurker_lab.suites.storage_prompt_authority.administrator_python',return_value='/usr/bin/python3.13'))
-        self.enterContext(patch('lurker_lab.suites.storage_prompt_authority.root_path',side_effect=lambda p:Path(p)))
+        self.python=self.enterContext(patch('lurker_lab.suites.storage.storage_prompt_authority.administrator_python',return_value='/usr/bin/python3.13'))
+        self.enterContext(patch('lurker_lab.suites.storage.storage_prompt_authority.root_path',side_effect=lambda p:Path(p)))
         self.query=self.enterContext(patch('lurker_lab.common.checks.native_probe.native_query',side_effect=self.observation))
         self.authority=LinuxPromptAuthority(self.context,self.root,utc_text(utc_now()+timedelta(seconds=30)))
 
@@ -119,8 +119,8 @@ class StoragePromptAuthorityControls(unittest.TestCase):
         authority=LinuxPromptAuthority(self.context,self.root,utc_text(utc_now()+timedelta(seconds=30)))
         self.client={'pid':3001,'ppid':os.getpid(),'uids':[os.getuid()]*4,'state':'S','start_ticks':73}
         self.helper={'pid':4001,'uids':[0]*4,'state':'S','start_ticks':74,'boot':'original-boot'}
-        self.enterContext(patch('lurker_lab.suites.storage_prompt_authority.linux_process_identity',return_value=self.client))
-        self.watch=self.enterContext(patch('lurker_lab.suites.storage_prompt_authority.LinuxLeaseWatch')).return_value
+        self.enterContext(patch('lurker_lab.suites.storage.storage_prompt_authority.linux_process_identity',return_value=self.client))
+        self.watch=self.enterContext(patch('lurker_lab.suites.storage.storage_prompt_authority.LinuxLeaseWatch')).return_value
         self.watch.request.return_value={'process':{'pid':os.getpid()},'fd':9};self.watch.active.return_value=[]
         self.watch.original=self.helper;self.watch.watcher={'pid':os.getpid(),'boot':'original-boot'};self.watch.bound=True
         self.change={};self.absence_state='absent';self.absence_change={}

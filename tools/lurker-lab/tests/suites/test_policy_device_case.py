@@ -12,7 +12,7 @@ from unittest.mock import patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.catalog import LINUX
 from lurker_lab.suites.linux.linux_device_policy_recipe import linux_device_policy_recipe
-from lurker_lab.suites.policy_device_case import PolicyDeviceFailure,PolicyDeviceFixture
+from lurker_lab.suites.storage.policy_device_case import PolicyDeviceFailure,PolicyDeviceFixture
 from lurker_lab.suites.schema import plan_row
 
 
@@ -25,7 +25,7 @@ class PolicyDeviceCaseControls(unittest.TestCase):
         self.case=SimpleNamespace(status='PASS',retained=[],recipe=self.recipe,planned={'key':self.recipe['key']},
                   plan_sha256='c'*64,work=self.root,guard=lambda:None,cleanup='not-needed',
                   operation=self.operation,cleanup_operation=self.operation,add_evidence=lambda *args:None)
-        self.enterContext(patch('lurker_lab.suites.policy_device_case.administrator_python',return_value='/usr/bin/python3.13'))
+        self.enterContext(patch('lurker_lab.suites.storage.policy_device_case.administrator_python',return_value='/usr/bin/python3.13'))
         self.fixture=PolicyDeviceFixture(self.case,self.identity,{'PATH':'/usr/bin:/bin'},self.owner)
 
     def observation(self,action):

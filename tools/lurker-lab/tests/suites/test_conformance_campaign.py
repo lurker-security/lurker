@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.conformance_campaign import DESCRIPTOR, conformance_recipe, proof_matches
+from lurker_lab.suites.campaigns.conformance_campaign import DESCRIPTOR, conformance_recipe, proof_matches
 
 
 class ConformanceProofTests(unittest.TestCase):
@@ -34,7 +34,7 @@ class ConformanceProofTests(unittest.TestCase):
         import tempfile
         from lurker_lab.common.records import sha256_file
         from lurker_lab.common.source import package_tools
-        from lurker_lab.suites.conformance_worker import campaign_args
+        from lurker_lab.suites.campaigns.conformance_worker import campaign_args
         from test_planner import tool_identity
 
         with tempfile.TemporaryDirectory() as temp:
@@ -60,7 +60,7 @@ class ConformanceProofTests(unittest.TestCase):
 
     def test_missing_or_reordered_steps_cannot_pass(self):
         from unittest.mock import Mock
-        from lurker_lab.suites.conformance_worker import check_steps
+        from lurker_lab.suites.campaigns.conformance_worker import check_steps
 
         case = Mock(recipe=conformance_recipe("openbsd", DESCRIPTOR))
         steps = [{"name": name, "status": "passed"} for name in case.recipe["parameters"]["steps"]]
@@ -72,7 +72,7 @@ class ConformanceProofTests(unittest.TestCase):
         self.assertEqual(case.check.call_count, 10)
 
     def test_package_cycle_and_capabilities_are_host_specific(self):
-        from lurker_lab.suites.campaign_catalog import campaign_catalog
+        from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
         from lurker_lab.suites.execution_order import execution_order
         from lurker_lab.suites.worker import required_capabilities
 

@@ -5,7 +5,7 @@ from pathlib import Path
 import platform
 
 from lurker_lab.suites.bsd.bsd_directory_access import bsd_directory_access_and_features
-from lurker_lab.suites.directory_preferences import case_sessions
+from lurker_lab.suites.directories.directory_preferences import case_sessions
 from .freebsd_plain_ufs2 import same_reopened_ufs2
 from .freebsd_preferences import freebsd_directory_lifecycle_recipe, FreeBSDPreferences
 from lurker_lab.suites.linux.linux_directory_reboot import directory_reboot_recipe, run_directory_reboot_case

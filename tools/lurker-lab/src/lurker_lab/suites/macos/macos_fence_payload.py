@@ -12,8 +12,8 @@ import sys
 
 from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import json_bytes, sha256_file
-from lurker_lab.suites.mount_probe import NativeMountProbe
-from lurker_lab.suites.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mount_probe import NativeMountProbe
+from lurker_lab.suites.storage.mounted_identity import MountGuard
 
 
 PAYLOAD = hashlib.shake_256(b'Lurker C07 committed record').digest(8192)

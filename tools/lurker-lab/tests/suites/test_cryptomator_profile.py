@@ -4,7 +4,7 @@ import base64
 import json
 import unittest
 
-from lurker_lab.suites.cryptomator_profile import cryptomator_create_profile
+from lurker_lab.suites.directories.cryptomator_profile import cryptomator_create_profile
 
 
 class CryptomatorProfileTests(unittest.TestCase):

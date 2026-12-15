@@ -12,7 +12,7 @@ from .gpg_agent import GnuPGAgentScope
 from .gpg_agent_paths import admit_socket, directory_identity, remove_empty_socket_directory
 from .gpg_isolation import GnuPGIsolation
 from .gpg_keyring import public_key_profile
-from lurker_lab.suites.private_cleanup import observe_tree
+from lurker_lab.suites.interfaces.private_cleanup import observe_tree
 
 
 PRIVATE_EXEC = 'import os,sys;os.umask(0o077);os.execv(sys.argv[1],sys.argv[1:])'

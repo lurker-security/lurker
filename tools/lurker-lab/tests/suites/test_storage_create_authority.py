@@ -9,8 +9,8 @@ from unittest.mock import patch
 
 from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
-from lurker_lab.suites.storage_create_authority import LinuxCreatePromptAuthority
-from lurker_lab.suites.storage_prompts import linux_prompt_context
+from lurker_lab.suites.storage.storage_create_authority import LinuxCreatePromptAuthority
+from lurker_lab.suites.storage.storage_prompts import linux_prompt_context
 
 
 class CreateAuthorityControls(unittest.TestCase):
@@ -25,8 +25,8 @@ class CreateAuthorityControls(unittest.TestCase):
         self.context=linux_prompt_context('debian','create','/owned/image','/protected/mount',self.owner,
                                          lease_tools={'cli_sha256':'a'*64,'helper_sha256':'b'*64})
         self.enterContext(patch('platform.system',return_value='Linux'))
-        self.enterContext(patch('lurker_lab.suites.storage_create_authority.linux_process_identity',return_value=self.client))
-        self.query=self.enterContext(patch('lurker_lab.suites.storage_create_authority.native_storage_query',side_effect=self.observe))
+        self.enterContext(patch('lurker_lab.suites.storage.storage_create_authority.linux_process_identity',return_value=self.client))
+        self.query=self.enterContext(patch('lurker_lab.suites.storage.storage_create_authority.native_storage_query',side_effect=self.observe))
         test=self
         class Watch:
             def __init__(self,original,expected_uid):
@@ -40,7 +40,7 @@ class CreateAuthorityControls(unittest.TestCase):
                 self.bound=True
             def active(self):return [{'pid':self.original['pid'],'authority':'kernel-pidfd'}] if self.live else []
             def wait(self):test.assertFalse(self.live)
-        self.watch=self.enterContext(patch('lurker_lab.suites.storage_create_authority.LinuxProcessWatch',side_effect=Watch))
+        self.watch=self.enterContext(patch('lurker_lab.suites.storage.storage_create_authority.LinuxProcessWatch',side_effect=Watch))
         self.authority=LinuxCreatePromptAuthority(self.context,self.root,utc_text(utc_now()+timedelta(seconds=30)))
         self.change=lambda value:value;self.absence={'format':'absent','initialize':'absent'}
 

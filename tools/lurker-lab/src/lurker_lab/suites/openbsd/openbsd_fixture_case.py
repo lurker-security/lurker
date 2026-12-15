@@ -8,15 +8,15 @@ import platform
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
+from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
 from lurker_lab.common.mount_paths import open_mount_directory
-from lurker_lab.suites.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
 from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from .openbsd_mount import administrator_mount_source
 from .openbsd_storage_fixture import OPENBSD_FIXTURE_BASE, OPENBSD_FIXTURE_SCOPE, administrator_openbsd_fixture_source
-from lurker_lab.suites.storage_fixture_case import StorageFixture, StorageFixtureFailure
-from lurker_lab.suites.storage_recipe import storage_case_recipe
+from lurker_lab.suites.storage.storage_fixture_case import StorageFixture, StorageFixtureFailure
+from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 
 
 class OpenBSDStorageFixture(StorageFixture):

@@ -12,7 +12,7 @@ from lurker_lab.suites.catalog import DIMENSIONS, LINUX, assertion, key_for
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_keyslot_payload_control import STEPS
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 from lurker_lab.suites.schema import case_key
 
 

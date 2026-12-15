@@ -12,8 +12,8 @@ from .classification import case_path
 from lurker_lab.common.commands import execute, utc_now, utc_text
 from .receipts import choice, receipt, step
 from .schema import digest, slug
-from .terminal import execute_terminal
-from .private_json import execute_private_json
+from lurker_lab.suites.interfaces.terminal import execute_terminal
+from lurker_lab.suites.interfaces.private_json import execute_private_json
 
 
 class ObserverError(Exception):

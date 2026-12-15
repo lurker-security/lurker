@@ -10,7 +10,7 @@ from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.file_crypto.age_recipients import age_recipients
 from lurker_lab.suites.file_crypto.file_catalog import CLASSICAL_DIAGNOSTIC, age_recipient_recipe
-from lurker_lab.suites.terminal import retained_guardians
+from lurker_lab.suites.interfaces.terminal import retained_guardians
 import test_workspace as fixtures
 
 

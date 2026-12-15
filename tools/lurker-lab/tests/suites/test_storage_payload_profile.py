@@ -2,7 +2,7 @@
 
 import unittest
 
-from lurker_lab.suites.storage_payload_profile import DRAGONFLY_HAMMER2, stable_storage_chain, storage_payload_profile
+from lurker_lab.suites.storage.storage_payload_profile import DRAGONFLY_HAMMER2, stable_storage_chain, storage_payload_profile
 
 
 class StoragePayloadProfileControls(unittest.TestCase):

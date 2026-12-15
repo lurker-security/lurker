@@ -8,7 +8,7 @@ import zlib
 from lurker_lab.suites.dragonfly.dragonfly_veracrypt_header import (
     CIPHERS, ITERATIONS, XTS_MODE, HeaderCipher, decode_header_metadata, keyfile_header_credential,
 )
-from lurker_lab.suites.tcrypt_header import expected_tcrypt_header
+from lurker_lab.suites.storage.tcrypt_header import expected_tcrypt_header
 
 
 def header_contents():

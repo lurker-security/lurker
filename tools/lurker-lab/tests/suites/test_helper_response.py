@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from lurker_lab.suites.helper_response import helper_response_facts
+from lurker_lab.suites.interfaces.helper_response import helper_response_facts
 
 
 class HelperResponseControls(unittest.TestCase):

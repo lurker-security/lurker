@@ -4,9 +4,9 @@ import pwd
 
 from .bsd_directory_access import observe_unrelated_directory
 from .bsd_file_lifecycle import observe_pathconf_feature
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
-from lurker_lab.suites.mounted_payload import PayloadFailure, payload_actions, run_payload_phase
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
+from lurker_lab.suites.storage.mounted_payload import PayloadFailure, payload_actions, run_payload_phase
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 
 

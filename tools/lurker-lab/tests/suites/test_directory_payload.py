@@ -8,8 +8,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.linux.linux_directory_access import observe_unrelated_directory_access
-from lurker_lab.suites.directory_payload import directory_payload
-from lurker_lab.suites.directory_payload_case import directory_payload_receipt
+from lurker_lab.suites.directories.directory_payload import directory_payload
+from lurker_lab.suites.directories.directory_payload_case import directory_payload_receipt
 
 
 class DirectoryPayloadTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class DirectoryPayloadTests(unittest.TestCase):
             work = Path(root).resolve()
             expected = {'mountpoint': str(work / 'payload/mount'), 'filesystem': 'fuse.cryfs', 'readonly': False}
             with (patch('platform.system', return_value='Linux'),
-                  patch('lurker_lab.suites.directory_payload.load_payload_inputs') as inputs):
+                  patch('lurker_lab.suites.directories.directory_payload.load_payload_inputs') as inputs):
                 for wrong_mount in (expected | {'filesystem': 'btrfs'}, expected | {'mountpoint': str(work)},
                                     expected | {'readonly': True}):
                     with self.assertRaisesRegex(ValueError, 'assigned writable FUSE mount'):
@@ -31,9 +31,9 @@ class DirectoryPayloadTests(unittest.TestCase):
             mount = {'mountpoint': str(work / 'payload/mount'), 'filesystem': 'fuse.cryfs', 'readonly': False}
             receipt = {'status': 'PASS', 'phase': 'namespace'}
             with (patch('platform.system', return_value='Linux'),
-                  patch('lurker_lab.suites.directory_payload.load_payload_inputs', return_value={'page.txt': b'p'}),
-                  patch('lurker_lab.suites.directory_payload.MountGuard') as original,
-                  patch('lurker_lab.suites.directory_payload.run_namespace_phase', return_value=receipt) as phase):
+                  patch('lurker_lab.suites.directories.directory_payload.load_payload_inputs', return_value={'page.txt': b'p'}),
+                  patch('lurker_lab.suites.directories.directory_payload.MountGuard') as original,
+                  patch('lurker_lab.suites.directories.directory_payload.run_namespace_phase', return_value=receipt) as phase):
                 actual = directory_payload({'schema': 1, 'work': str(work), 'phase': 'namespace', 'mount': mount})
             original.assert_called_once_with(mount['mountpoint'], mount, os.getuid())
             phase.assert_called_once_with(original.return_value.__enter__.return_value, {'page.txt': b'p'}, 'write',
@@ -47,7 +47,7 @@ class DirectoryPayloadTests(unittest.TestCase):
             request = {'schema': 1, 'work': str(work), 'phase': 'verify', 'mount': mount,
                        'compiled': {'system': 'NetBSD'}, 'vault': '/private/assigned-vault'}
             receipt = {'status': 'PASS', 'phase': 'verify'}
-            prefix = 'lurker_lab.suites.directory_payload.'
+            prefix = 'lurker_lab.suites.directories.directory_payload.'
             with (patch('platform.system', return_value='NetBSD'), patch(prefix + 'directory_workload_guard') as native,
                   patch(prefix + 'load_payload_inputs', return_value={'page.txt': b'p'}) as inputs,
                   patch(prefix + 'run_payload_phase', return_value=receipt) as phase):
@@ -77,7 +77,7 @@ class DirectoryPayloadTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             request = {'schema': 1, 'work': str(Path(root).resolve()), 'phase': 'verify', 'mount': {},
                        'compiled': {}, 'transaction': 'a' * 32, 'lock': {}, 'confirmed_reboot': True}
-            prefix = 'lurker_lab.suites.directory_payload.'
+            prefix = 'lurker_lab.suites.directories.directory_payload.'
             for system in ('DragonFly', 'OpenBSD'):
                 with (self.subTest(system=system), patch('platform.system', return_value=system),
                       patch(prefix + 'directory_workload_guard', side_effect=ValueError('native guard')) as guard):

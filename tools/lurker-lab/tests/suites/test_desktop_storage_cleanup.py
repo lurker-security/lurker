@@ -11,8 +11,8 @@ from unittest.mock import Mock, call, patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case, CaseFailed
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.desktop_storage_cleanup import cleanup_desktop_storage
-from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
+from lurker_lab.suites.desktop.desktop_storage_cleanup import cleanup_desktop_storage
+from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
 
 
 class DesktopStorageCleanupControls(unittest.TestCase):
@@ -26,7 +26,7 @@ class DesktopStorageCleanupControls(unittest.TestCase):
         self.case = Case({'deadline': utc_text(utc_now() + timedelta(minutes=10))}, planned, recipe,
                          '1'*64, self.root / 'results', self.root / 'work')
         self.before = {'valid': True, 'mounts': [], 'devices': []}
-        self.inventory = self.enterContext(patch('lurker_lab.suites.desktop_storage_cleanup.capture_storage',
+        self.inventory = self.enterContext(patch('lurker_lab.suites.desktop.desktop_storage_cleanup.capture_storage',
                                                  return_value=(None, self.before)))
         source = self.root / 'source'
         source.mkdir()

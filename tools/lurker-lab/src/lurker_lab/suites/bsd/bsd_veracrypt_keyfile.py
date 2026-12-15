@@ -11,16 +11,16 @@ from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
 from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
 from lurker_lab.suites.catalog import assertion, key_for
-from lurker_lab.suites.credential_smoke import keyfile_snapshot
+from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
 from lurker_lab.suites.freebsd.freebsd_state import storage_restored
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_inventory import capture_storage
-from lurker_lab.suites.storage_keyfile_regression import keyfile_arguments, prepare_binary_keyfiles
-from lurker_lab.suites.storage_source_digest import storage_fixture_image_hash
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_keyfile_regression import keyfile_arguments, prepare_binary_keyfiles
+from lurker_lab.suites.storage.storage_source_digest import storage_fixture_image_hash
 
 
 OPERATION = 'bsd-veracrypt-keyfile'

@@ -12,7 +12,7 @@ from lurker_lab.suites.linux.linux_force_recipe import CREDENTIALS as FORCE_CRED
 from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import SURVIVOR_SLOTS, openbsd_raid1c_survivor_recipe
 from .qualification_scope import (DIRECTORY_ENGINES, bsd_macos_worker_loss_keys, credential_scope_keys, keyfile_regression_keys,
                                   linux_worker_loss_key, preferences_scope_keys)
-from .storage_recipe import dragonfly_luks1_lifecycle_recipe, storage_smoke_key
+from lurker_lab.suites.storage.storage_recipe import dragonfly_luks1_lifecycle_recipe, storage_smoke_key
 
 
 PLATFORM_RANGES = {

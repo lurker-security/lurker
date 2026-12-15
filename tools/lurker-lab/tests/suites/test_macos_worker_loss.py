@@ -12,8 +12,8 @@ from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.macos import macos_worker_loss as loss, macos_fence_campaign as fence
-from lurker_lab.suites.campaign_catalog import campaign_catalog
-from lurker_lab.suites.mounted_payload import payload_actions
+from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
+from lurker_lab.suites.storage.mounted_payload import payload_actions
 from test_schema import plan
 
 

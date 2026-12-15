@@ -7,8 +7,8 @@ import secrets
 import subprocess
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.desktop_mismatch_driver import private_home_state
-from lurker_lab.suites.desktop_mismatch_recipe import macos_desktop_mismatch_recipe
+from lurker_lab.suites.desktop.desktop_mismatch_driver import private_home_state
+from lurker_lab.suites.desktop.desktop_mismatch_recipe import macos_desktop_mismatch_recipe
 from lurker_lab.suites.packages.installed import installed_under_lock, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .macos_desktop_smoke import installed_desktop, owned_window

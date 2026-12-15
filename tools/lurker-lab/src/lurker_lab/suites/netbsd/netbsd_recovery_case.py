@@ -6,7 +6,7 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .netbsd_cgd_parameters import read_cgd_sidecar
 from .netbsd_recovery_recipe import SIDECAR_CHECKS, netbsd_recovery_recipe
-from lurker_lab.suites.storage_source_digest import storage_fixture_image_hash
+from lurker_lab.suites.storage.storage_source_digest import storage_fixture_image_hash
 
 
 SIDECAR = "image.cgdparams"

@@ -1,7 +1,7 @@
 import termios
 import unittest
 
-from lurker_lab.suites.terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt
+from lurker_lab.suites.interfaces.terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt
 
 
 class TerminalProtocolControls(unittest.TestCase):

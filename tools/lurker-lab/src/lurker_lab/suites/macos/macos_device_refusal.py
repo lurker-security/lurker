@@ -12,7 +12,7 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from .macos_image_case import DISKUTIL, HDIUTIL, admit_image_case, held_image_mount, private_image_digest
 from .macos_partition_evidence import PARTITION_IMAGE_BYTES, macos_partition_node, macos_partition_only
 from .macos_partition_storage import MacVirtualPartition
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 
 
 SENTINEL = b'Lurker M06 private HFS+ data partition.\n'

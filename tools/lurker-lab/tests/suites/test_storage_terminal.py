@@ -17,9 +17,9 @@ from lurker_lab.common.records import atomic_json,read_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
-from lurker_lab.suites.storage_prompts import linux_prompt_context, storage_prompt_sequence
-from lurker_lab.suites.terminal import execute_terminal,retained_guardians
-from lurker_lab.suites import terminal_worker
+from lurker_lab.suites.storage.storage_prompts import linux_prompt_context, storage_prompt_sequence
+from lurker_lab.suites.interfaces.terminal import execute_terminal,retained_guardians
+from lurker_lab.suites.interfaces import terminal_worker
 
 
 SECRET=b'Private-Storage-Terminal-Secret-86345'
@@ -173,7 +173,7 @@ marker.write_text('input' if select.select([tty],[],[],0)[0] else 'no-input')
             def __call__(self,loop):raise NativeProbeTimeout(identity)
             def active(self):return [identity] if process.poll() is None else []
             def wait(self):process.wait()
-        with patch('lurker_lab.suites.terminal_worker.LinuxPromptAuthority',Authority):
+        with patch('lurker_lab.suites.interfaces.terminal_worker.LinuxPromptAuthority',Authority):
             terminal_worker.serve(self.root,[SECRET])
         result=read_json(self.root/'result.json')
         self.assertEqual((result['protocol_error'],result['retained'],result['prompts']),('storage-prompt-proof-unavailable',True,0))
@@ -231,7 +231,7 @@ marker.write_text('input' if select.select([tty],[],[],0)[0] else 'no-input')
             # Translate only inside the unprivileged PTY child. Never replace or execute installed Lurker.
             if path!='/usr/lib/lurker/bin/lurker':os._exit(102)
             original_exec(str(self.binary),[str(self.binary),*argv[1:]],environment)
-        with patch('lurker_lab.suites.terminal_worker.LinuxPromptAuthority',Authority),patch('os.execve',new=inert_exec):
+        with patch('lurker_lab.suites.interfaces.terminal_worker.LinuxPromptAuthority',Authority),patch('os.execve',new=inert_exec):
             terminal_worker.serve(self.root,[SECRET])
         self.assert_private();return read_json(self.root/'result.json'),instances[0],probes
 
@@ -303,7 +303,7 @@ time.sleep(0.6);marker.write_text('input' if select.select([tty],[],[],0)[0] els
         def inert_exec(path,argv,environment):
             if path!='/usr/lib/lurker/bin/lurker':os._exit(102)
             original_exec(str(self.binary),[str(self.binary),*argv[1:]],environment)
-        with patch('lurker_lab.suites.terminal_worker.LinuxCreatePromptAuthority',Authority),patch('os.execve',new=inert_exec):
+        with patch('lurker_lab.suites.interfaces.terminal_worker.LinuxCreatePromptAuthority',Authority),patch('os.execve',new=inert_exec):
             terminal_worker.serve(self.root,[SECRET]*3)
         self.assert_private();return read_json(self.root/'result.json'),instances[0]
 

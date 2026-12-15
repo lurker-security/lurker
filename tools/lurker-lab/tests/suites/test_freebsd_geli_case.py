@@ -17,7 +17,7 @@ from lurker_lab.suites.freebsd.freebsd_geli_case import freebsd_geli_profile_cas
 from lurker_lab.suites.freebsd.freebsd_geli_recipe import OPERATION, freebsd_geli_metadata_recipe, freebsd_geli_recipe
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import metadata_scope_keys
-from lurker_lab.suites.terminal_worker import output_options
+from lurker_lab.suites.interfaces.terminal_worker import output_options
 
 
 class FreeBSDGeliCaseControls(unittest.TestCase):

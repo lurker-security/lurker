@@ -17,8 +17,8 @@ from lurker_lab.suites.macos import macos_guard
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.netbsd.netbsd_storage_fixture import NETBSD_FIXTURE_BASE
 from lurker_lab.suites.openbsd.openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
-from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY
-from lurker_lab.suites.payload_fixture import drop_control_user
+from lurker_lab.suites.storage.payload_files import PAYLOAD_DIRECTORY
+from lurker_lab.suites.storage.payload_fixture import drop_control_user
 
 
 BASES = {'FreeBSD': FREEBSD_STORAGE_FIXTURE_BASE, 'NetBSD': NETBSD_FIXTURE_BASE,

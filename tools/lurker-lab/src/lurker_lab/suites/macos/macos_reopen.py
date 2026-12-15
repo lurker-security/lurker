@@ -8,8 +8,8 @@ from lurker_lab.suites.catalog import assertion
 from .macos_guard import boot_fields
 from .macos_image_case import MacImageLifecycle, admit_image_case, mount_permissions
 from .macos_image_recipe import macos_image_recipe
-from lurker_lab.suites.payload_spec import payload_expectations, storage_sources
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.payload_spec import payload_expectations, storage_sources
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
 
 
 OPERATION = 'macos-native-reopen'

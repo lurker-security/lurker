@@ -6,11 +6,11 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.storage_duplicate import ALIAS, TARGET, dragonfly_hardlink_inventory_matches, observe_file_duplicate_opens
-from lurker_lab.suites.storage_duplicate_recipe import DUPLICATE_ASSERTIONS, linux_duplicate_recipe
+from lurker_lab.suites.storage.storage_duplicate import ALIAS, TARGET, dragonfly_hardlink_inventory_matches, observe_file_duplicate_opens
+from lurker_lab.suites.storage.storage_duplicate_recipe import DUPLICATE_ASSERTIONS, linux_duplicate_recipe
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mounted_payload import PayloadMismatch
+from lurker_lab.suites.storage.mounted_payload import PayloadMismatch
 
 
 class LinuxDuplicateControls(unittest.TestCase):
@@ -40,7 +40,7 @@ class LinuxDuplicateControls(unittest.TestCase):
         self.inventory = {'valid': True, 'mounts': [mount], 'devices': ['loop0']}
         self.payload = {'all_bytes_match': True, 'files': {'example': {'sha256': 'a' * 64}}}
         self.inputs = {'example': b'pinned payload'}
-        module = 'lurker_lab.suites.storage_duplicate.'
+        module = 'lurker_lab.suites.storage.storage_duplicate.'
         self.capture = self.enterContext(patch(module + 'capture_storage', return_value=(None, self.inventory)))
         self.snapshot = self.enterContext(patch(module + 'protected_payload_snapshot', return_value=self.payload))
         self.load = self.enterContext(patch(module + 'load_payload_inputs', return_value=self.inputs))
@@ -91,7 +91,7 @@ class LinuxDuplicateControls(unittest.TestCase):
         self.assertFalse(self.fixture.uncertain)
 
     def test_netbsd_duplicate_attempts_keep_the_original_sidecar_and_use_a_short_target(self):
-        from lurker_lab.suites.storage_duplicate_recipe import bsd_duplicate_recipe
+        from lurker_lab.suites.storage.storage_duplicate_recipe import bsd_duplicate_recipe
 
         self.fixture.identity = SimpleNamespace(host_id='netbsd', system='NetBSD', uid=os.getuid())
         self.case.recipe = bsd_duplicate_recipe('netbsd')
@@ -108,7 +108,7 @@ class LinuxDuplicateControls(unittest.TestCase):
             return self.terminal | {'diagnostics': {'native-session-held': True}}
 
         self.case.private_operation.side_effect = reject
-        with patch('lurker_lab.suites.storage_duplicate.read_cgd_sidecar', return_value=profile) as observe:
+        with patch('lurker_lab.suites.storage.storage_duplicate.read_cgd_sidecar', return_value=profile) as observe:
             self.run_case()
         self.assertEqual(observe.call_count, 4)
         self.assertEqual(set(self.parent.iterdir()), {self.image, sidecar})
@@ -129,7 +129,7 @@ class LinuxDuplicateControls(unittest.TestCase):
         self.assertFalse(self.fixture.uncertain)
 
     def test_dragonfly_hardlink_may_change_only_the_original_vnode_display_path(self):
-        from lurker_lab.suites.storage_duplicate_recipe import bsd_duplicate_recipe
+        from lurker_lab.suites.storage.storage_duplicate_recipe import bsd_duplicate_recipe
 
         self.fixture.identity = SimpleNamespace(host_id='dragonflybsd', system='DragonFly', uid=os.getuid())
         self.case.recipe = bsd_duplicate_recipe('dragonflybsd')

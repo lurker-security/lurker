@@ -9,7 +9,7 @@ from lurker_lab.suites.bsd.bsd_process_exit import bsd_process_matches, observe_
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bsd.bsd_worker_loss import BSDWorkerLoss, bound_worker_session, private_session_directory, private_session_record
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.directory_preferences import registered_native_mount_matches
+from lurker_lab.suites.directories.directory_preferences import registered_native_mount_matches
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.common.openbsd_guard import boot_identity, guard_owner, root_path
 from .openbsd_mount import observe_openbsd_mount

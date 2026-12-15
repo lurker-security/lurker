@@ -12,7 +12,7 @@ from .linux_process_identity import linux_process_identity
 from .linux_process_identity import linux_original_process_absence
 from .linux_process_watch import linux_process_pidfd_witness
 from lurker_lab.common.mount_paths import open_mount_directory
-from lurker_lab.suites.storage_commands import linux_create_cipher
+from lurker_lab.suites.storage.storage_commands import linux_create_cipher
 
 
 def expected_cryptsetup_create(phase, *, profile=None, sector_bytes=None, mapper=None):

@@ -11,11 +11,11 @@ import sys
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.mount_probe import NativeMountProbe, compile_mount_probe
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.mounted_payload import PayloadFailure, run_payload_phase
-from lurker_lab.suites.payload_inputs import load_payload_inputs
-from lurker_lab.suites.payload_spec import payload_expectations
+from lurker_lab.suites.storage.mount_probe import NativeMountProbe, compile_mount_probe
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_payload import PayloadFailure, run_payload_phase
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.payload_spec import payload_expectations
 
 
 FIXTURE_ROOT = Path('/var/db/lurker-lab/freebsd-shutdown-fixture')

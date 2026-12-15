@@ -5,8 +5,8 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json
-from lurker_lab.suites import power_worker as worker
-from lurker_lab.suites.campaign_catalog import campaign_catalog
+from lurker_lab.suites.campaigns import power_worker as worker
+from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.round_reboot import run_reboot_case
 
@@ -16,7 +16,7 @@ class WorkerTests(unittest.TestCase):
         host = SimpleNamespace(id="freebsd", allow_reboot=False, allow_hardware_stress_tests=True)
         checkpoint = {"before": {}, "case_key": worker.power_recipe(host.id)["key"]}
         with tempfile.TemporaryDirectory() as root, \
-                patch("lurker_lab.suites.power_observer.observe_power_cut", return_value={"status": "BLOCKED"}) as cut, \
+                patch("lurker_lab.suites.campaigns.power_observer.observe_power_cut", return_value={"status": "BLOCKED"}) as cut, \
                 patch("lurker_lab.suites.round_reboot.execute_worker_reboot") as reboot:
             for _ in range(2):
                 self.assertEqual(run_reboot_case(Path(root), None, host, {}, None, checkpoint)["status"], "BLOCKED")

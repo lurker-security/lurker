@@ -13,7 +13,7 @@ from .gpg_recipient_metadata import recipient_profile
 from .gpg_recipient_restore import restore_recipient
 from .gpg_recipients_fixture import GnuPGRecipients
 from lurker_lab.suites.packages.installed import installed_candidate
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 
 
 def gpg_mixed(case, inputs, identity, state, fixture):

@@ -4,7 +4,7 @@ import hashlib
 import struct
 import unittest
 
-from lurker_lab.suites.directory_profile import CRYFS_MAGIC, cryfs_create_profile
+from lurker_lab.suites.directories.directory_profile import CRYFS_MAGIC, cryfs_create_profile
 
 
 class CryfsProfileTests(unittest.TestCase):

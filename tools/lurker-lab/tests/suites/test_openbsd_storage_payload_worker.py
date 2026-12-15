@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from lurker_lab.suites import storage_payload_worker as worker
+from lurker_lab.suites.storage import storage_payload_worker as worker
 
 
 @unittest.skipIf(os.getuid() == 0, 'requires an ordinary login account')

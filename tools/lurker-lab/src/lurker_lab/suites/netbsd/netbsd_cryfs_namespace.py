@@ -8,10 +8,10 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_identity import MountGuard
 from .netbsd_cryfs_mapping import cryfs_mount_matches
 from .netbsd_mapping_case import cryfs_process_snapshot
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 def cryfs_namespace(case, inputs, cli, fixture, payloads):

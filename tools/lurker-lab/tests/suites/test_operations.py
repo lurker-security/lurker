@@ -141,7 +141,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                          {"kernel.module.btrfs", "kernel.module.dm_crypt"})
 
     def test_distribution_storage_dispatches_only_the_assigned_routes_and_capabilities(self):
-        from lurker_lab.suites.storage_recipe import storage_case_recipe
+        from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
 
         for host, identifier in (("debian", "D02"), ("fedora", "D04"), ("ubuntu", "D03"), ("archlinux", "D01")):
@@ -162,7 +162,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
 
     def test_desktop_mismatch_keeps_original_lock_and_requires_native_build_tools(self):
         from lurker_lab.suites.catalog import LINUX
-        from lurker_lab.suites.desktop_mismatch_recipe import desktop_mismatch_recipe
+        from lurker_lab.suites.desktop.desktop_mismatch_recipe import desktop_mismatch_recipe
         from lurker_lab.suites.worker import required_tools
         for host in LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
             case = SimpleNamespace(recipe=desktop_mismatch_recipe(host))
@@ -174,7 +174,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertNotIn('desktop-mismatch', supported_operations('macos'))
 
     def test_mac_s07_uses_installed_desktop_and_original_lock(self):
-        from lurker_lab.suites.desktop_mismatch_recipe import macos_desktop_mismatch_recipe
+        from lurker_lab.suites.desktop.desktop_mismatch_recipe import macos_desktop_mismatch_recipe
         from lurker_lab.suites.worker import required_tools
 
         recipe = macos_desktop_mismatch_recipe()
@@ -192,7 +192,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
 
     def test_l05_uses_the_bound_luks2_storage_adapter_and_fuse_capabilities(self):
         from lurker_lab.suites.catalog import LINUX
-        from lurker_lab.suites.storage_recipe import storage_case_recipe
+        from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
 
         for host in LINUX:
@@ -209,7 +209,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
 
     def test_linux_storage_frontends_dispatch_keeps_its_frozen_inputs_and_original_lock(self):
         from lurker_lab.suites.catalog import LINUX
-        from lurker_lab.suites.storage_recipe import storage_case_recipe
+        from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities
         for host in LINUX:
             for identifier in ("S03","S04","R01"):
@@ -223,7 +223,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 self.assertEqual(required_capabilities(case.recipe), {"kernel.module.dm_crypt"})
 
     def test_bsd_storage_dispatch_uses_native_adapter_and_no_linux_module_capability(self):
-        from lurker_lab.suites.storage_recipe import storage_case_recipe
+        from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
         for host in ('freebsd', 'netbsd', 'openbsd', 'dragonflybsd'):
             for identifier in ('S03', 'S04', 'R01', 'R04'):
@@ -252,7 +252,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
 
     def test_desktop_storage_requires_its_native_tools_capability_inputs_and_original_lock(self):
         from lurker_lab.suites.catalog import LINUX
-        from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
+        from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
         for host in LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
             case = SimpleNamespace(recipe=desktop_storage_recipe(host))
@@ -269,7 +269,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             self.assertEqual(required_capabilities(case.recipe), capabilities)
 
     def test_mac_desktop_storage_uses_only_its_native_adapter(self):
-        from lurker_lab.suites.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
+        from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
         self.assertIn('desktop-storage', supported_operations('macos'))
         context = {'inputs': object(), 'identity': SimpleNamespace(host_id='macos'), 'state': {},
@@ -285,7 +285,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
 
     def test_helper_storage_requires_the_same_native_crypto_capability_as_cli_storage(self):
         from lurker_lab.suites.worker import required_capabilities
-        from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+        from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
         from lurker_lab.suites.catalog import LINUX
         for host in LINUX:
             self.assertEqual(required_capabilities(storage_smoke_recipe(host,'S04')),{'kernel.module.dm_crypt'})
@@ -319,7 +319,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
 
     def test_helper_smoke_dispatches_without_unrelated_file_crypto_tools_on_all_hosts(self):
         from lurker_lab.common.inventory import HOST_IDS
-        from lurker_lab.suites.helper_recipe import helper_smoke_recipe
+        from lurker_lab.suites.interfaces.helper_recipe import helper_smoke_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
         for host in HOST_IDS:
             recipe = helper_smoke_recipe(host)
@@ -333,7 +333,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
 
     def test_desktop_case_dispatches_on_unix_without_borrowing_a_mac_display_adapter(self):
         from lurker_lab.common.inventory import HOST_IDS
-        from lurker_lab.suites.desktop_recipe import desktop_smoke_recipe
+        from lurker_lab.suites.desktop.desktop_recipe import desktop_smoke_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
         for host in set(HOST_IDS) - {"macos"}:
             recipe = desktop_smoke_recipe(host)

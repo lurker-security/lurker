@@ -9,11 +9,11 @@ from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_direct
 from .openbsd_crypto_chain import openbsd_chain_matches
 from .openbsd_fixture_case import OpenBSDStorageFixture
 from .openbsd_softraid_profile import read_softraid_file_profile
-from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend
-from lurker_lab.suites.storage_fixture_case import StorageFixtureFailure
-from lurker_lab.suites.storage_inventory import capture_storage
-from lurker_lab.suites.storage_smoke import storage_leaf_matches, storage_original_command_terminal
-from lurker_lab.suites.storage_smoke_cleanup import cleanup_storage_smoke
+from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
+from lurker_lab.suites.storage.storage_fixture_case import StorageFixtureFailure
+from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_smoke import storage_leaf_matches, storage_original_command_terminal
+from lurker_lab.suites.storage.storage_smoke_cleanup import cleanup_storage_smoke
 
 
 def observe_fixture(case, fixture, action, assertion):

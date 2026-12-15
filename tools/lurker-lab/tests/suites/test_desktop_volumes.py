@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.desktop_volumes import bsd_volume_matches, linux_volume_matches
+from lurker_lab.suites.desktop.desktop_volumes import bsd_volume_matches, linux_volume_matches
 
 
 class DesktopVolumeTests(unittest.TestCase):

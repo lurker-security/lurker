@@ -43,7 +43,7 @@ class MacPreferencesTests(unittest.TestCase):
             return {'status': 'completed', 'exit': 1}
 
         lifecycle.case.cleanup_operation.side_effect = unmount
-        with (patch('lurker_lab.suites.directory_preferences.case_sessions', side_effect=[[record], []]),
+        with (patch('lurker_lab.suites.directories.directory_preferences.case_sessions', side_effect=[[record], []]),
               patch('lurker_lab.suites.macos.macos_preferences.cleanup_private_trees', return_value={'clean': True}) as cleanup):
             self.assertEqual(lifecycle.cleanup(), {'clean': True})
         lifecycle.case.cleanup_operation.assert_called_once_with(
@@ -56,7 +56,7 @@ class MacPreferencesTests(unittest.TestCase):
     def test_detached_fence_with_a_changed_source_stays_retained(self):
         lifecycle, _, record = self.retained_fence()
         record['source_identity']['inode'] = 0
-        with (patch('lurker_lab.suites.directory_preferences.case_sessions', return_value=[record]),
+        with (patch('lurker_lab.suites.directories.directory_preferences.case_sessions', return_value=[record]),
               patch('lurker_lab.suites.macos.macos_preferences.cleanup_private_trees', return_value={'clean': True}) as cleanup):
             self.assertFalse(lifecycle.cleanup()['clean'])
         lifecycle.case.cleanup_operation.assert_not_called()
@@ -83,7 +83,7 @@ class MacPreferencesTests(unittest.TestCase):
 
         lifecycle.case.cleanup_operation.side_effect = unmount
         lifecycle.retire = Mock(side_effect=retire)
-        with (patch('lurker_lab.suites.directory_preferences.case_sessions', side_effect=[[record], []]),
+        with (patch('lurker_lab.suites.directories.directory_preferences.case_sessions', side_effect=[[record], []]),
               patch('lurker_lab.suites.macos.macos_directory_storage.cleanup_private_trees',
                     side_effect=lambda _: {'clean': point.stat().st_mode & 0o777 == 0o700})):
             self.assertEqual(lifecycle.cleanup(), {'clean': True})
@@ -156,7 +156,7 @@ class MacPreferencesTests(unittest.TestCase):
 
                 secret = '  Credential 密碼  '.encode()
                 case.private_terminal_operation.side_effect = terminal
-                with patch('lurker_lab.suites.directory_preferences.case_sessions', return_value=[]) as sessions:
+                with patch('lurker_lab.suites.directories.directory_preferences.case_sessions', return_value=[]) as sessions:
                     lifecycle.refuse_credentials(secret, mount_root_metadata(lifecycle.source.stat()), mount_root_metadata(point.stat()))
                 self.assertEqual(values, [secret.strip(), b'', None])
                 case.check.assert_called_with('cancelled-create-publication-absent', damage == 'none')

@@ -12,7 +12,7 @@ from lurker_lab.suites.packages.installed import private_environment
 from lurker_lab.suites.packages.installed_helper import installed_helper, installed_package_unchanged
 from .openbsd_cryfs_authorization import confined_engine
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 LAUNCH = ("import sys; sys.path.insert(0, sys.argv.pop(1)); "

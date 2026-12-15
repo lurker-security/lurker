@@ -18,10 +18,10 @@ class FreeBSDStorageSmokeControls(unittest.TestCase):
         self.enterContext(patch('platform.system', return_value='FreeBSD'))
         self.identity.host_id, self.identity.system = 'freebsd', 'FreeBSD'
         self.identity.sudo = '/usr/local/bin/sudo'
-        self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.administrator_file',
+        self.enterContext(patch('lurker_lab.suites.storage.storage_cli_frontend.administrator_file',
                                return_value=('/usr/local/bin/sudo', 'f'*64)))
         self.owner['host_id'] = 'freebsd'
-        self.enterContext(patch('lurker_lab.suites.storage_smoke.FreeBSDStorageFixture', side_effect=self.fixture))
+        self.enterContext(patch('lurker_lab.suites.storage.storage_smoke.FreeBSDStorageFixture', side_effect=self.fixture))
         self.profile = {'format': 'geli', 'version': 7, 'flags': 512, 'autoresize': True, 'cipher': 'aes-xts', 'key_bits': 256,
                         'sector_bytes': 4096, 'provider_bytes': 536870912, 'metadata_sector_bytes': 512, 'kdf': 'pbkdf2',
                         'iterations': 600000, 'keyslots': 1, 'metadata_checksum_valid': True, 'checksum_algorithm': 'md5',

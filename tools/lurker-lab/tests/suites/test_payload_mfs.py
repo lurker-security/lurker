@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import Mock,patch
 
-from lurker_lab.suites.payload_mfs import control_mfs_provider, control_mfs_terminal
+from lurker_lab.suites.storage.payload_mfs import control_mfs_provider, control_mfs_terminal
 
 
 class PayloadMfsControls(unittest.TestCase):
@@ -11,9 +11,9 @@ class PayloadMfsControls(unittest.TestCase):
         self.enterContext(patch('platform.system',return_value='OpenBSD'))
         self.claim={'fixture':'mfs','mountpoint':'/protected/owned/mount','lock':{'token':'original'}}
         self.native={'filesystem':'mfs','readonly':False,'source':'mfs:1234','fsid':'1234000000000001'}
-        self.observe=self.enterContext(patch('lurker_lab.suites.payload_mfs.observe_openbsd_mount',return_value=self.native))
+        self.observe=self.enterContext(patch('lurker_lab.suites.storage.payload_mfs.observe_openbsd_mount',return_value=self.native))
         self.process={'pid':1234,'signature':'original birth','signature_tz':'UTC'}
-        self.birth=self.enterContext(patch('lurker_lab.suites.payload_mfs.startup_process',return_value=self.process))
+        self.birth=self.enterContext(patch('lurker_lab.suites.storage.payload_mfs.startup_process',return_value=self.process))
 
     def test_provider_lease_binds_native_fsid_source_and_root_process_birth(self):
         query=Mock(return_value={'exit':0,'stdout':'0 mount_mfs\n','stderr':''})

@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.transport.jobs import process_identity
-from lurker_lab.suites.x11_desktop import run_desktop
+from lurker_lab.suites.desktop.x11_desktop import run_desktop
 import test_x11_probe_native as fixture
 
 
@@ -63,8 +63,8 @@ class NativeDesktopScriptTests(unittest.TestCase):
                     process.terminate()  # Inert test application or private test X server only.
                 process.wait(timeout=10)
         self.addCleanup(cleanup)
-        with patch("lurker_lab.suites.x11_desktop.subprocess.Popen", side_effect=launch), \
-             patch("lurker_lab.suites.x11_desktop.process_identity", side_effect=birth):
+        with patch("lurker_lab.suites.desktop.x11_desktop.subprocess.Popen", side_effect=launch), \
+             patch("lurker_lab.suites.desktop.x11_desktop.process_identity", side_effect=birth):
             return run_desktop(self.request, workflow=workflow)
 
     def input_tool(self):

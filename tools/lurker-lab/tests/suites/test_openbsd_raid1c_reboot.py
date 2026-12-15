@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.suites.openbsd import openbsd_raid1c_reboot as reboot
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mounted_payload import payload_actions
+from lurker_lab.suites.storage.mounted_payload import payload_actions
 from lurker_lab.suites.openbsd.openbsd_raid1c_case import OpenBSDRaid1c
 from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import openbsd_raid1c_reboot_recipe
 from lurker_lab.suites.qualification_scope import reboot_scope_keys

@@ -13,9 +13,9 @@ from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.macos.macos_option_fixture import MacOptionFixture
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import refusal_scope_keys
-from lurker_lab.suites.storage_options import exercise_options, storage_option_refusal
-from lurker_lab.suites.storage_options_recipe import HOSTS, macos_storage_refusal_recipe, storage_options_recipe
-from lurker_lab.suites.storage_source_digest import storage_fixture_image_hash
+from lurker_lab.suites.storage.storage_options import exercise_options, storage_option_refusal
+from lurker_lab.suites.storage.storage_options_recipe import HOSTS, macos_storage_refusal_recipe, storage_options_recipe
+from lurker_lab.suites.storage.storage_source_digest import storage_fixture_image_hash
 
 
 class StorageOptionControls(unittest.TestCase):
@@ -118,7 +118,7 @@ class StorageOptionControls(unittest.TestCase):
             case = Mock(recipe=recipe, planned={'key': key}, status='PASS', retained=[])
             inputs = object()
             with (patch('platform.system', return_value='Darwin'),
-                  patch('lurker_lab.suites.storage_options.macos_storage_refusal') as run):
+                  patch('lurker_lab.suites.storage.storage_options.macos_storage_refusal') as run):
                 storage_option_refusal(case, inputs, identity, {}, {})
             run.assert_called_once_with(case, inputs, identity, {}, {})
             case.block.assert_not_called()
@@ -162,7 +162,7 @@ class StorageOptionControls(unittest.TestCase):
 
         frontend = SimpleNamespace(binary='/usr/lib/lurker/bin/lurker', command=Mock(side_effect=create))
         inventory = {'valid': True, 'mounts': [], 'devices': []}
-        capture = self.enterContext(patch('lurker_lab.suites.storage_options.capture_storage', return_value=(None, inventory)))
+        capture = self.enterContext(patch('lurker_lab.suites.storage.storage_options.capture_storage', return_value=(None, inventory)))
         terminal = {'status': 'completed', 'exit': 1, 'protocol_valid': True, 'argv': [], 'duration_ms': 1,
                     'published_log': 'logs/refusal.log', 'diagnostics': {'removed-option': True, 'invalid-selection': True}}
         case.private_operation.return_value = terminal
@@ -184,7 +184,7 @@ class StorageOptionControls(unittest.TestCase):
             return original_observe(action)
 
         fixture.call.side_effect = observe
-        with patch('lurker_lab.suites.storage_options.storage_fixture_image_hash', side_effect=digest):
+        with patch('lurker_lab.suites.storage.storage_options.storage_fixture_image_hash', side_effect=digest):
             exercise_options(case, frontend, fixture)
         readonly, filesystem = case.private_operation.call_args_list
         self.assertEqual(readonly.args[:2], ('readonly', [frontend.binary, 'mount', '--type', 'luks', '--readonly',

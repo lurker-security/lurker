@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_identity import MountGuard, linux_mount_identity, mount_unescape, mounted_mode_matches
+from lurker_lab.suites.storage.mounted_identity import MountGuard, linux_mount_identity, mount_unescape, mounted_mode_matches
 
 
 class MountedIdentityControls(unittest.TestCase):
@@ -82,7 +82,7 @@ class MountedIdentityControls(unittest.TestCase):
         path = str(self.path).replace(' ', r'\040')
         row = f'35 24 253:0 / {path} rw - apfs /dev/mapper/owned rw\n'
         mountinfo.write_text(row)
-        with patch('lurker_lab.suites.mounted_identity.os.fstat', return_value=anonymous):
+        with patch('lurker_lab.suites.storage.mounted_identity.os.fstat', return_value=anonymous):
             observed = linux_mount_identity(str(self.path), self.fd, self.proc)
             self.assertEqual(observed['filesystem_device'], '253:0')
             self.assertEqual(observed['root']['device'], os.makedev(0, 42))
@@ -97,7 +97,7 @@ class MountedIdentityControls(unittest.TestCase):
         expected={'system':platform.system(),'mountpoint':str(self.path),'readonly':False,'root':mount_root_metadata(os.fstat(self.fd))}
         with self.assertRaises(ValueError):MountGuard('/',expected,os.getuid())
         with self.assertRaises(ValueError):MountGuard(str(self.path),expected,0)
-        with patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=copy.deepcopy(expected)) as observe:
+        with patch('lurker_lab.suites.storage.mounted_identity.mounted_identity',return_value=copy.deepcopy(expected)) as observe:
             with MountGuard(str(self.path),expected,os.getuid()) as guard:
                 self.assertEqual(guard.check(writable=True),expected)
                 observe.return_value=expected|{'root':{}}
@@ -106,14 +106,14 @@ class MountedIdentityControls(unittest.TestCase):
 
     def test_guard_allows_readonly_verification_but_never_readonly_mutation(self):
         expected={'system':platform.system(),'mountpoint':str(self.path),'readonly':True}
-        with patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=expected):
+        with patch('lurker_lab.suites.storage.mounted_identity.mounted_identity',return_value=expected):
             with MountGuard(str(self.path),expected,os.getuid()) as guard:
                 guard.check()
                 with self.assertRaisesRegex(ValueError,'write access'):guard.check(writable=True)
 
     def test_expected_mount_record_is_frozen_and_boolean_metadata_cannot_replace_an_integer(self):
         expected={'system':platform.system(),'mountpoint':str(self.path),'readonly':False,'root':{'inode':1}}
-        with patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=copy.deepcopy(expected)) as observe:
+        with patch('lurker_lab.suites.storage.mounted_identity.mounted_identity',return_value=copy.deepcopy(expected)) as observe:
             with MountGuard(str(self.path),expected,os.getuid()) as guard:
                 expected['root']['inode']=2
                 self.assertEqual(guard.check()['root']['inode'],1)
@@ -125,7 +125,7 @@ class MountedIdentityControls(unittest.TestCase):
         fd=os.open(file,os.O_RDONLY | os.O_NOFOLLOW);self.addCleanup(os.close,fd)
         expected={'system':platform.system(),'mountpoint':str(self.path),'readonly':False,
                   'root':mount_root_metadata(os.fstat(self.fd)),'mount_id':'35'}
-        with patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=expected):
+        with patch('lurker_lab.suites.storage.mounted_identity.mounted_identity',return_value=expected):
             with MountGuard(str(self.path),expected,os.getuid()) as guard:
                 if platform.system()=='Linux':
                     with patch('pathlib.Path.read_text',return_value='mnt_id:\t35\nino:\t'+str(os.fstat(fd).st_ino)+'\n'):

@@ -12,7 +12,7 @@ from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.records import bounded_regular_file
 from lurker_lab.suites.bsd.bsd_worker_loss import bound_worker_session, private_session_record
 from lurker_lab.suites.catalog import assertion
-from lurker_lab.suites.directory_preferences import case_sessions
+from lurker_lab.suites.directories.directory_preferences import case_sessions
 from lurker_lab.suites.packages.installed import installed_under_lock
 from .macos_directory_storage import MacDirectoryStorage, OPERATION
 from .macos_guardian_evidence import mount_record
@@ -20,8 +20,8 @@ from .macos_image_case import admit_image_case
 from .macos_preferences import macos_preferences_recipe
 from .macos_storage_workload import PHASES, verify_macos_storage_workload
 from .macos_worker_identity import DarwinProcesses, installed_paths, worker_tokens
-from lurker_lab.suites.mounted_payload import payload_actions
-from lurker_lab.suites.payload_spec import storage_sources
+from lurker_lab.suites.storage.mounted_payload import payload_actions
+from lurker_lab.suites.storage.payload_spec import storage_sources
 
 
 def macos_worker_loss_recipe(backend):

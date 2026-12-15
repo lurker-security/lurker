@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.encrypted_control import (administrator_encrypted_control_source,
+from lurker_lab.suites.storage.encrypted_control import (administrator_encrypted_control_source,
                                                 administrator_encrypted_inspect_source,encrypted_control_operation)
 
 
@@ -27,7 +27,7 @@ class EncryptedControlProgramControls(unittest.TestCase):
                     self.assertEqual(result.stderr,b'');self.assertEqual(list(Path(directory).iterdir()),[])
 
     def test_an_arbitrary_command_path_or_device_selector_cannot_enter_a_control_request(self):
-        with patch('lurker_lab.suites.encrypted_control.guard_owner') as guard:
+        with patch('lurker_lab.suites.storage.encrypted_control.guard_owner') as guard:
             for request in ({'schema':True,'action':'create','lock':{},'passphrase':'private-fixture-credential'},
                             {'schema':1,'action':'create','lock':{},'passphrase':'private-fixture-credential','image':'/dev/sda'},
                             {'schema':1,'action':'unmount','lock':{},'retire':True,'force':True},

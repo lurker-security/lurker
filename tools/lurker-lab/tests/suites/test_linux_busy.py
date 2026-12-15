@@ -8,9 +8,9 @@ from unittest.mock import MagicMock, Mock, patch
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.storage_busy import observe_busy_close
-from lurker_lab.suites.storage_busy_recipe import BUSY_CLOSE_ASSERTIONS, bsd_busy_recipe, linux_busy_recipe
-from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend
+from lurker_lab.suites.storage.storage_busy import observe_busy_close
+from lurker_lab.suites.storage.storage_busy_recipe import BUSY_CLOSE_ASSERTIONS, bsd_busy_recipe, linux_busy_recipe
+from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
 
 
 class LinuxBusyControls(unittest.TestCase):
@@ -42,7 +42,7 @@ class LinuxBusyControls(unittest.TestCase):
                                         command_argv=Mock(return_value=self.argv))
         self.inventory = {'valid': True, 'mounts': [mount], 'devices': ['loop0']}
         payload = {'all_bytes_match': True, 'files': {'example': {'sha256': 'a' * 64}}}
-        module = 'lurker_lab.suites.storage_busy.'
+        module = 'lurker_lab.suites.storage.storage_busy.'
         self.capture = self.enterContext(patch(module + 'capture_storage', return_value=(None, self.inventory)))
         self.snapshot = self.enterContext(patch(module + 'protected_payload_snapshot', return_value=payload))
         self.enterContext(patch(module + 'load_payload_inputs', return_value={'example': b'pinned payload'}))
@@ -132,7 +132,7 @@ class LinuxBusyControls(unittest.TestCase):
         expected = [sudo, '-n', '--', self.frontend.binary, 'session-close', '--type', backend,
                     '--', self.fixture.claim['image']]
         self.case.private_operation.return_value = self.terminal | {'argv': expected}
-        module = 'lurker_lab.suites.storage_cli_frontend.'
+        module = 'lurker_lab.suites.storage.storage_cli_frontend.'
         with (patch(module + system.lower() + '_root_path', return_value=Path(sudo)),
               patch(module + 'os.access', return_value=True) as access,
               patch(module + 'administrator_file', side_effect=PermissionError('execute-only sudo'))):

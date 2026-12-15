@@ -20,9 +20,9 @@ from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture
 from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps, required_fixed_keys
 from lurker_lab.suites.qualification_scope import bsd_macos_worker_loss_keys, metadata_scope_keys, refusal_scope_keys, storage_scope_keys
-from lurker_lab.suites.storage_commands import storage_cli_command
-from lurker_lab.suites.storage_recipe import storage_case_recipe
-from lurker_lab.suites.terminal_worker import output_options
+from lurker_lab.suites.storage.storage_commands import storage_cli_command
+from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
+from lurker_lab.suites.interfaces.terminal_worker import output_options
 from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
@@ -493,8 +493,8 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertNotIn('open-exit', row['assertions'])
 
     def test_dragonfly_y01_luks1_checks_native_profile_and_five_reopened_hashes(self):
-        from lurker_lab.suites.storage_commands import storage_cli_command
-        from lurker_lab.suites.storage_recipe import storage_case_recipe
+        from lurker_lab.suites.storage.storage_commands import storage_cli_command
+        from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
         [row] = [row for row in rows if row['id'] == 'Y01' and '/luks1/' in row['key']]

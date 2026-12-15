@@ -11,7 +11,7 @@ from .file_catalog import require_file_recipe
 from .gpg_isolation import GnuPGIsolation
 from .gpg_metadata import symmetric_profile
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
-from lurker_lab.suites.private_cleanup import cleanup_private_trees, observe_tree
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, observe_tree
 
 
 PRIVATE_STDIN = 'import os,sys;fd=os.open(sys.argv[1],os.O_RDONLY|os.O_NOFOLLOW);os.dup2(fd,0);os.close(fd);os.umask(0o077);os.execv(sys.argv[2],sys.argv[2:])'

@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites import reader_seeds
+from lurker_lab.suites.storage import reader_seeds
 from lurker_lab.suites.fixtures import add_reader_bundle, pilot_fixtures
 from lurker_lab.suites.cli import main
 

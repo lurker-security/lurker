@@ -47,7 +47,7 @@ def build_observer(output, title, compiler, environment):
         raise PrerequisiteError("run this script from the Lurker source checkout")
     sys.path.insert(0, str(source))
     try:
-        from lurker_lab.suites.x11_probe import compile_x11_probe
+        from lurker_lab.suites.desktop.x11_probe import compile_x11_probe
     finally:
         sys.path.pop(0)
     if not title or len(title.encode()) > 1024 or "\0" in title:

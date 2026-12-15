@@ -12,7 +12,7 @@ from . import linux_keyslot_control
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_keyslots_recipe import linux_keyslots_recipe
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 
 
 def linux_keyslots(case, inputs, identity, state):

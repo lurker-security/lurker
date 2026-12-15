@@ -5,15 +5,15 @@ import platform
 
 from lurker_lab.suites.bsd.bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
 from lurker_lab.suites.bsd.bsd_worker_loss import bsd_worker_loss_recipe
-from lurker_lab.suites.cryfs_profile import inspect_offline_cryfs_create_profile, offline_cryfs_crypto, offline_cryfs_profile_recipe
-from lurker_lab.suites.directory_busy import directory_busy_recipe
-from lurker_lab.suites.directory_credential_recipe import directory_credential_recipe
-from lurker_lab.suites.directory_duplicate import directory_duplicate_recipe
+from lurker_lab.suites.directories.cryfs_profile import inspect_offline_cryfs_create_profile, offline_cryfs_crypto, offline_cryfs_profile_recipe
+from lurker_lab.suites.directories.directory_busy import directory_busy_recipe
+from lurker_lab.suites.directories.directory_credential_recipe import directory_credential_recipe
+from lurker_lab.suites.directories.directory_duplicate import directory_duplicate_recipe
 
-from lurker_lab.suites.directory_preferences import (DirectoryPreferences, directory_destination_recipe, directory_preferences_recipe,
+from lurker_lab.suites.directories.directory_preferences import (DirectoryPreferences, directory_destination_recipe, directory_preferences_recipe,
                                     directory_wrong_credential_recipe)
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from .openbsd_plain_ffs import (OPENBSD_NTFS_FORMAT, OPENBSD_NTFS_MOUNT, OPENBSD_PLAIN_BACKINGS,
                                 administrator_openbsd_plain_ffs_source)

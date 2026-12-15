@@ -15,7 +15,7 @@ from .macos_image_evidence import apfs_volume, apple_image_profile, disk_image_e
 from .macos_image_recipe import PAYLOAD, macos_image_metadata_recipe, macos_image_recipe
 from .macos_smoke import capture_state
 from lurker_lab.common.mount_paths import open_mount_directory
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 
 
 HDIUTIL = '/usr/bin/hdiutil'

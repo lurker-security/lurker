@@ -10,7 +10,7 @@ import shutil
 
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.catalog import LINUX
-from lurker_lab.suites.encrypted_control import encrypted_control_unreferenced
+from lurker_lab.suites.storage.encrypted_control import encrypted_control_unreferenced
 from .linux_apfs_identity import apfs_object_checksum, decode_apfs_superblock
 from .linux_guard import guard_owner, root_directory, root_path, save_record
 from .linux_loop_identity import administrator_loop_source, observe_linux_loop, storage_source_record
@@ -24,8 +24,8 @@ from .linux_ufs1_identity import decode_ufs1_superblock
 from .linux_xfs_identity import decode_xfs_superblock
 from .linux_zfs_identity import decode_zfs_pool, protected_zfs_tool, read_linux_zfs_pool
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_identity import linux_mount_identity, mount_unescape
-from lurker_lab.suites.storage_native_command import storage_native_command
+from lurker_lab.suites.storage.mounted_identity import linux_mount_identity, mount_unescape
+from lurker_lab.suites.storage.storage_native_command import storage_native_command
 
 
 PLAIN_BASE = Path('/var/db/lurker-lab/plain-btrfs')

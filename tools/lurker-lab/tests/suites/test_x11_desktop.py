@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import read_json, sha256_file
-from lurker_lab.suites.x11_desktop import run_desktop
+from lurker_lab.suites.desktop.x11_desktop import run_desktop
 
 
 class DesktopPrerequisiteTests(unittest.TestCase):
@@ -18,8 +18,8 @@ class DesktopPrerequisiteTests(unittest.TestCase):
                         "environment": {"PATH": "/usr/bin:/bin"}, "timeout_seconds": 60}
 
     def test_missing_display_tools_block_before_any_process_launch(self):
-        with patch("lurker_lab.suites.x11_desktop.platform.system", return_value="Linux"), \
-             patch("lurker_lab.suites.x11_desktop.subprocess.Popen", side_effect=AssertionError("must not launch")):
+        with patch("lurker_lab.suites.desktop.x11_desktop.platform.system", return_value="Linux"), \
+             patch("lurker_lab.suites.desktop.x11_desktop.subprocess.Popen", side_effect=AssertionError("must not launch")):
             result = run_desktop(self.request)
         self.assertEqual((result["status"], result["cleanup"], result["processes"]), ("blocked", "clean", []))
         self.assertEqual(result["missing"], ["Xvfb", "xauth"])
@@ -28,16 +28,16 @@ class DesktopPrerequisiteTests(unittest.TestCase):
     def test_changed_or_unavailable_observer_blocks_before_application_launch(self):
         record = {"path": "/unavailable/test-tool", "sha256": "1" * 64}
         self.request.update(observer=record, tools=dict.fromkeys(("Xvfb", "xauth"), record))
-        with patch("lurker_lab.suites.x11_desktop.platform.system", return_value="Linux"), \
-             patch("lurker_lab.suites.x11_desktop.subprocess.Popen", side_effect=AssertionError("must not launch")):
+        with patch("lurker_lab.suites.desktop.x11_desktop.platform.system", return_value="Linux"), \
+             patch("lurker_lab.suites.desktop.x11_desktop.subprocess.Popen", side_effect=AssertionError("must not launch")):
             result = run_desktop(self.request)
         self.assertEqual((result["status"], result["reason"], result["processes"]), ("blocked", "desktop-tool-changed", []))
 
     def test_missing_input_tool_blocks_a_workflow_before_application_launch(self):
         record = {"path": "/unavailable/test-tool", "sha256": "1" * 64}
         self.request["tools"] = dict.fromkeys(("Xvfb", "xauth"), record)
-        with patch("lurker_lab.suites.x11_desktop.platform.system", return_value="Linux"), \
-             patch("lurker_lab.suites.x11_desktop.subprocess.Popen", side_effect=AssertionError("must not launch")):
+        with patch("lurker_lab.suites.desktop.x11_desktop.platform.system", return_value="Linux"), \
+             patch("lurker_lab.suites.desktop.x11_desktop.subprocess.Popen", side_effect=AssertionError("must not launch")):
             result = run_desktop(self.request, workflow=lambda owner: True)
         self.assertEqual((result["status"], result["missing"], result["processes"]), ("blocked", ["xdotool"], []))
 
@@ -46,17 +46,17 @@ class DesktopPrerequisiteTests(unittest.TestCase):
         data.write_bytes(b"unused preflight control")
         record = {"path": str(data), "sha256": sha256_file(data)}
         self.request.update(observer=record, tools=dict.fromkeys(("Xvfb", "xauth"), record))
-        with patch("lurker_lab.suites.x11_desktop.platform.system", return_value="Linux"), \
-             patch("lurker_lab.suites.x11_desktop.shutil.disk_usage", return_value=type("Volume", (), {"free": 0})()), \
-             patch("lurker_lab.suites.x11_desktop.subprocess.Popen", side_effect=AssertionError("must not launch")):
+        with patch("lurker_lab.suites.desktop.x11_desktop.platform.system", return_value="Linux"), \
+             patch("lurker_lab.suites.desktop.x11_desktop.shutil.disk_usage", return_value=type("Volume", (), {"free": 0})()), \
+             patch("lurker_lab.suites.desktop.x11_desktop.subprocess.Popen", side_effect=AssertionError("must not launch")):
             result = run_desktop(self.request)
         self.assertEqual((result["status"], result["reason"], result["processes"]), ("blocked", "native-x11-temporary-space", []))
 
     def test_physical_mac_and_unbounded_requests_are_not_sent_to_x11(self):
-        with patch("lurker_lab.suites.x11_desktop.platform.system", return_value="Darwin"):
+        with patch("lurker_lab.suites.desktop.x11_desktop.platform.system", return_value="Darwin"):
             with self.assertRaisesRegex(ValueError, "native Unix"):
                 run_desktop(self.request)
         self.request["timeout_seconds"] = 301
-        with patch("lurker_lab.suites.x11_desktop.platform.system", return_value="Linux"):
+        with patch("lurker_lab.suites.desktop.x11_desktop.platform.system", return_value="Linux"):
             with self.assertRaisesRegex(ValueError, "bounded"):
                 run_desktop(self.request)

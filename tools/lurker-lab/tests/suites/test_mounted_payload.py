@@ -10,10 +10,10 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.mounted_payload import PayloadFailure, payload_actions, payload_journal_path, run_payload_phase
-from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY
-from lurker_lab.suites.payload_spec import PAGE_APPEND, SECOND
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_payload import PayloadFailure, payload_actions, payload_journal_path, run_payload_phase
+from lurker_lab.suites.storage.payload_files import PAYLOAD_DIRECTORY
+from lurker_lab.suites.storage.payload_spec import PAGE_APPEND, SECOND
 
 
 class MountedPayloadControls(unittest.TestCase):
@@ -21,7 +21,7 @@ class MountedPayloadControls(unittest.TestCase):
         directory=tempfile.TemporaryDirectory();self.addCleanup(directory.cleanup)
         self.root=Path(directory.name).resolve();self.mount=self.root/'mount';self.mount.mkdir(mode=0o700)
         self.expected={'system':platform.system(),'mountpoint':str(self.mount),'readonly':False}
-        self.enterContext(patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=self.expected))
+        self.enterContext(patch('lurker_lab.suites.storage.mounted_identity.mounted_identity',return_value=self.expected))
         self.guard=MountGuard(str(self.mount),self.expected,os.getuid());self.addCleanup(self.guard.close)
         self.guard.check_descriptor=Mock(side_effect=lambda fd,writable=False:mount_root_metadata(os.fstat(fd)))
         # Only the inert directory fixture shares the host filesystem. Native
@@ -29,7 +29,7 @@ class MountedPayloadControls(unittest.TestCase):
         def journal_boundary(guard,value):
             if Path(value).is_relative_to(self.mount):return payload_journal_path(guard,value)
             return Path(value)
-        self.enterContext(patch('lurker_lab.suites.mounted_payload.payload_journal_path',side_effect=journal_boundary))
+        self.enterContext(patch('lurker_lab.suites.storage.mounted_payload.payload_journal_path',side_effect=journal_boundary))
         self.inputs={name:('public protocol fixture '+name+'\n').encode() for name in ('bitcoin.pdf','ethereum.pdf','transformer.pdf','page.txt')}
         def payloads(data,phase):
             value=dict(data)
@@ -37,8 +37,8 @@ class MountedPayloadControls(unittest.TestCase):
             return value
         def expected(phase):
             return {name:{'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()} for name,data in payloads(self.inputs,phase).items()}
-        self.enterContext(patch('lurker_lab.suites.mounted_payload.verified_payloads',side_effect=payloads))
-        self.enterContext(patch('lurker_lab.suites.mounted_payload.payload_expectations',side_effect=expected))
+        self.enterContext(patch('lurker_lab.suites.storage.mounted_payload.verified_payloads',side_effect=payloads))
+        self.enterContext(patch('lurker_lab.suites.storage.mounted_payload.payload_expectations',side_effect=expected))
 
     def run_phase(self,phase,label=None):
         return run_payload_phase(self.guard,self.inputs,phase,self.root/(label or phase))
@@ -69,7 +69,7 @@ class MountedPayloadControls(unittest.TestCase):
         self.assertEqual(inventories, {'initial-inventory': 4, 'verify-inventory': 5})
 
     def test_invalid_inputs_fail_before_creating_any_payload_entry(self):
-        with patch('lurker_lab.suites.mounted_payload.verified_payloads',side_effect=ValueError('wrong pinned bytes')):
+        with patch('lurker_lab.suites.storage.mounted_payload.verified_payloads',side_effect=ValueError('wrong pinned bytes')):
             with self.assertRaises(PayloadFailure) as caught:self.run_phase('write')
         value=caught.exception.receipt
         self.assertEqual((value['status'],value['first_failure'],len(value['actions'])),('FAIL','pinned-inputs',1))
@@ -96,7 +96,7 @@ class MountedPayloadControls(unittest.TestCase):
         self.assertEqual(extra.read_bytes(),b'owned sentinel')
 
     def test_sync_failure_preserves_completed_writes_and_durable_failed_prefix(self):
-        with patch('lurker_lab.suites.payload_files.PayloadDirectory.sync', side_effect=OSError(5, 'inert directory sync failure')):
+        with patch('lurker_lab.suites.storage.payload_files.PayloadDirectory.sync', side_effect=OSError(5, 'inert directory sync failure')):
             with self.assertRaises(PayloadFailure) as caught:self.run_phase('write')
         value=caught.exception.receipt
         self.assertEqual(value['first_failure'],'sync-payload-directory')

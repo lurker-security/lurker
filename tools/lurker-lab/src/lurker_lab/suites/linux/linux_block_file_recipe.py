@@ -3,7 +3,7 @@
 from lurker_lab.common.records import sha256_file
 from lurker_lab.suites.catalog import LINUX, assertion
 from .linux_plain_btrfs import plain_tool
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 def linux_block_file_recipe(host, filesystem, *, backend="luks"):

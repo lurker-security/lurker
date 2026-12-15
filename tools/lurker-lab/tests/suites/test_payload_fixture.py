@@ -9,9 +9,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock,patch
 
-from lurker_lab.suites.payload_fixture import (control_commands, control_process_absent, control_user_file, drop_control_user,
+from lurker_lab.suites.storage.payload_fixture import (control_commands, control_process_absent, control_user_file, drop_control_user,
                                                control_worker_inputs, payload_control_operation, retire_payload_control)
-from lurker_lab.suites.payload_fixture_program import administrator_payload_control_source
+from lurker_lab.suites.storage.payload_fixture_program import administrator_payload_control_source
 
 
 class PayloadFixtureControls(unittest.TestCase):
@@ -69,7 +69,7 @@ class PayloadFixtureControls(unittest.TestCase):
         with self.assertRaises(ValueError):control_user_file(str(path),os.getuid(),True)
 
     def test_fixed_native_mount_commands_are_bounded_and_never_force_unmount(self):
-        with patch('lurker_lab.suites.payload_fixture.root_path',side_effect=lambda path,*args:path),patch.object(Path,'resolve',lambda path,**kwargs:path),patch.object(Path,'stat',return_value=Mock(st_mode=0o100755)):
+        with patch('lurker_lab.suites.storage.payload_fixture.root_path',side_effect=lambda path,*args:path),patch.object(Path,'resolve',lambda path,**kwargs:path),patch.object(Path,'stat',return_value=Mock(st_mode=0o100755)):
             for system in ('Linux','FreeBSD','NetBSD','OpenBSD','DragonFly'):
                 mount,unmount=control_commands(system,self.root/'mount',1234,1235)
                 self.assertIn('65536' if system=='OpenBSD' else '33554432',' '.join(mount))
@@ -90,7 +90,7 @@ class PayloadFixtureControls(unittest.TestCase):
     def test_absent_transaction_inspection_is_read_only_and_keeps_original_owner(self):
         base=self.root/'protected-controls';base.mkdir()
         request={'schema':1,'action':'inspect','transaction':'a'*32,'lock':{'token':'original'}}
-        with patch('lurker_lab.suites.payload_fixture.PAYLOAD_CONTROL_BASE',str(base)),patch('lurker_lab.suites.payload_fixture.guard_owner',side_effect=lambda owner:owner),patch('lurker_lab.suites.payload_fixture.root_path',side_effect=lambda path,*args:path) as checked:
+        with patch('lurker_lab.suites.storage.payload_fixture.PAYLOAD_CONTROL_BASE',str(base)),patch('lurker_lab.suites.storage.payload_fixture.guard_owner',side_effect=lambda owner:owner),patch('lurker_lab.suites.storage.payload_fixture.root_path',side_effect=lambda path,*args:path) as checked:
             result=payload_control_operation(request)
         self.assertEqual((result['state'],result['lock'],result['root_absent']),('absent',request['lock'],True))
         checked.assert_called_once_with(base,True)
@@ -109,16 +109,16 @@ class PayloadFixtureControls(unittest.TestCase):
                  'exec-intent.json':{'schema':1,'child':process,'worker':claim['worker'],'mount':lease},
                  'worker-result.json':{'schema':1,'pid':12345,'native_children_terminal':True}}
         for name in records:(journal/name).touch()
-        self.enterContext(patch('lurker_lab.suites.payload_fixture.guard_owner'))
-        self.enterContext(patch('lurker_lab.suites.payload_fixture.root_record',side_effect=lambda path:records[path.name]))
-        self.enterContext(patch('lurker_lab.suites.payload_fixture.save_record'))
-        self.enterContext(patch('lurker_lab.suites.payload_fixture.control_process_absent',return_value=True))
+        self.enterContext(patch('lurker_lab.suites.storage.payload_fixture.guard_owner'))
+        self.enterContext(patch('lurker_lab.suites.storage.payload_fixture.root_record',side_effect=lambda path:records[path.name]))
+        self.enterContext(patch('lurker_lab.suites.storage.payload_fixture.save_record'))
+        self.enterContext(patch('lurker_lab.suites.storage.payload_fixture.control_process_absent',return_value=True))
         return journal,claim,records,lease
 
     def test_original_terminal_worker_and_unchanged_mount_retire_only_normally(self):
         journal,claim,records,lease=self.retirement_fixture()
         query=Mock(return_value={'exit':0,'stdout':'','stderr':''})
-        with patch('lurker_lab.suites.payload_fixture.control_mount_signature',side_effect=[lease,claim['underlying']]):
+        with patch('lurker_lab.suites.storage.payload_fixture.control_mount_signature',side_effect=[lease,claim['underlying']]):
             value=retire_payload_control(journal,claim,query)
         self.assertEqual(value['state'],'retired')
         query.assert_called_once_with(claim['unmount'])
@@ -139,7 +139,7 @@ class PayloadFixtureControls(unittest.TestCase):
 
     def test_changed_native_mount_never_invokes_unmount(self):
         journal,claim,records,lease=self.retirement_fixture();query=Mock()
-        with patch('lurker_lab.suites.payload_fixture.control_mount_signature',return_value=lease|{'inode':789}):
+        with patch('lurker_lab.suites.storage.payload_fixture.control_mount_signature',return_value=lease|{'inode':789}):
             with self.assertRaisesRegex(ValueError,'original lease'):retire_payload_control(journal,claim,query)
         query.assert_not_called()
 
@@ -149,10 +149,10 @@ class PayloadFixtureControls(unittest.TestCase):
         records['child-terminal.json']['exit']=125
         for name in ('worker.stdout','worker.stderr'):(journal/name).touch()
         query=Mock(return_value={'exit':0,'stdout':'','stderr':''})
-        with patch('lurker_lab.suites.payload_fixture.root_references',return_value={'processes':[777]}):
+        with patch('lurker_lab.suites.storage.payload_fixture.root_references',return_value={'processes':[777]}):
             with self.assertRaisesRegex(ValueError,'native users'):retire_payload_control(journal,claim,query)
         query.assert_not_called()
-        with patch('lurker_lab.suites.payload_fixture.root_references',return_value={'processes':[]}),patch('lurker_lab.suites.payload_fixture.control_mount_signature',side_effect=[lease,claim['underlying']]):
+        with patch('lurker_lab.suites.storage.payload_fixture.root_references',return_value={'processes':[]}),patch('lurker_lab.suites.storage.payload_fixture.control_mount_signature',side_effect=[lease,claim['underlying']]):
             self.assertEqual(retire_payload_control(journal,claim,query)['state'],'retired')
         query.assert_called_once_with(claim['unmount'])
 

@@ -14,7 +14,7 @@ from .cms_reference import private_bytes
 from .cms_selection import select_provider, verified_selection
 from .gpg_passphrase import restored_file
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 
 
 def native_reference(case, inputs, environment, library, label, credential, mode, cipher, destination, *, certificate=None):

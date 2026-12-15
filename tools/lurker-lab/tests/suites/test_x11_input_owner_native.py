@@ -7,7 +7,7 @@ import unittest
 
 from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_json, sha256_file
-from lurker_lab.suites.x11_input_owner import DesktopInputUnavailable, X11InputOwner
+from lurker_lab.suites.desktop.x11_input_owner import DesktopInputUnavailable, X11InputOwner
 import test_x11_input_native as controls
 
 

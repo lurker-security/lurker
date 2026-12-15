@@ -16,7 +16,7 @@ from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json,json_bytes,sha256_file
 from lurker_lab.common.transport.ssh import Identity
-from lurker_lab.suites.encrypted_control import encrypted_control_unreferenced
+from lurker_lab.suites.storage.encrypted_control import encrypted_control_unreferenced
 from lurker_lab.suites.linux.linux_guard import administrator_python,root_directory,save_record
 from lurker_lab.suites.linux.linux_lease_identity import lease_primitives_source
 from lurker_lab.suites.linux.linux_lease_admission import trusted_process_executable

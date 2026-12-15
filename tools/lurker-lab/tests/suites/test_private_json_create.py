@@ -10,12 +10,12 @@ from unittest.mock import patch
 
 from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_json,read_json
-from lurker_lab.suites.helper_create_client import validate_helper_create_request
+from lurker_lab.suites.interfaces.helper_create_client import validate_helper_create_request
 from lurker_lab.suites.linux.linux_storage_fixture import STORAGE_FIXTURE_BASE
-from lurker_lab.suites.private_json import execute_private_json
-from lurker_lab.suites.private_json_facts import admit_private_json_result
-from lurker_lab.suites.private_json_worker import helper_input,serve
-from lurker_lab.suites.storage_commands import storage_helper_request
+from lurker_lab.suites.interfaces.private_json import execute_private_json
+from lurker_lab.suites.interfaces.private_json_facts import admit_private_json_result
+from lurker_lab.suites.interfaces.private_json_worker import helper_input,serve
+from lurker_lab.suites.storage.storage_commands import storage_helper_request
 from test_helper_create_facts import observer_facts
 import test_private_json_admission as fixtures
 
@@ -60,7 +60,7 @@ class PrivateJsonCreateControls(unittest.TestCase):
             def wait(self):
                 self.waits+=1
                 for process in parent.fixture.inspectors:process.wait()
-        self.enterContext(patch('lurker_lab.suites.private_json_worker.HelperCreateObserverClient',Client))
+        self.enterContext(patch('lurker_lab.suites.interfaces.private_json_worker.HelperCreateObserverClient',Client))
 
     def run_case(self):
         serve(self.root,self.data,self.credentials);value=read_json(self.root/'result.json');child=read_json(self.root/'child.json')

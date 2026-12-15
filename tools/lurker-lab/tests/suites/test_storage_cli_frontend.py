@@ -8,23 +8,23 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend,linux_installed_lease_tools
-from lurker_lab.suites.storage_commands import STORAGE_COMMANDS
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe,storage_case_recipe
+from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend,linux_installed_lease_tools
+from lurker_lab.suites.storage.storage_commands import STORAGE_COMMANDS
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe,storage_case_recipe
 
 
 class StorageCliFrontendControls(unittest.TestCase):
     def setUp(self):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
         self.system=self.enterContext(patch('platform.system',return_value='Linux'))
-        self.admission=self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.installed_candidate',side_effect=self.admit))
-        self.source=self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.installed_package_unchanged',
+        self.admission=self.enterContext(patch('lurker_lab.suites.storage.storage_cli_frontend.installed_candidate',side_effect=self.admit))
+        self.source=self.enterContext(patch('lurker_lab.suites.storage.storage_cli_frontend.installed_package_unchanged',
                                            return_value={'bytes_match':True,'admin_owned':True}))
-        self.sudo=self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.administrator_file',
+        self.sudo=self.enterContext(patch('lurker_lab.suites.storage.storage_cli_frontend.administrator_file',
                                          return_value=('/usr/local/bin/sudo','f'*64)))
-        self.netbsd_sudo = self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.netbsd_root_path',
+        self.netbsd_sudo = self.enterContext(patch('lurker_lab.suites.storage.storage_cli_frontend.netbsd_root_path',
                                                   return_value=Path('/usr/pkg/bin/sudo')))
-        self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.openbsd_root_path',
+        self.enterContext(patch('lurker_lab.suites.storage.storage_cli_frontend.openbsd_root_path',
                                 return_value=Path('/usr/local/bin/sudo')))
         self.setup_host('debian','Linux')
 
@@ -67,9 +67,9 @@ class StorageCliFrontendControls(unittest.TestCase):
             case=SimpleNamespace(recipe=storage_case_recipe('ubuntu', 'R04')),
         )
         resolved = Path('/usr/lib/cargo/bin/sudo')
-        with patch('lurker_lab.suites.storage_cli_frontend.Path.resolve', return_value=resolved) as resolve:
-            with patch('lurker_lab.suites.storage_cli_frontend.linux_root_path', return_value=resolved) as check:
-                with patch('lurker_lab.suites.storage_cli_frontend.os.access', return_value=True):
+        with patch('lurker_lab.suites.storage.storage_cli_frontend.Path.resolve', return_value=resolved) as resolve:
+            with patch('lurker_lab.suites.storage.storage_cli_frontend.linux_root_path', return_value=resolved) as check:
+                with patch('lurker_lab.suites.storage.storage_cli_frontend.os.access', return_value=True):
                     command = CliStorageFrontend.command_argv(frontend, 'close-write', '/owned/image', '/owned/mount')
         resolve.assert_called_once_with(strict=True)
         check.assert_called_once_with(resolved)
@@ -187,7 +187,7 @@ class StorageCliFrontendControls(unittest.TestCase):
             self.assertEqual(self.case.private_terminal_operation.call_args.args[1][:4],
                              ['/usr/local/bin/sudo','-n','--','/admitted/lurker'])
         self.case.status='FAIL';self.case.cleanup_private_terminal_operation=Mock(return_value={'exit':0})
-        with patch('lurker_lab.suites.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}):
+        with patch('lurker_lab.suites.storage.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}):
             self.frontend.cleanup_close('write')
         self.assertEqual(self.case.cleanup_private_terminal_operation.call_args.args[1],
                          ['/usr/local/bin/sudo','-n','--','/admitted/lurker','unmount','--type','auto','/protected/mount'])
@@ -251,7 +251,7 @@ class StorageCliFrontendControls(unittest.TestCase):
                                   source=self.source_identity() if action.startswith('open-') else None)
         self.case.status='FAIL';original=list(self.case.steps)
         self.case.cleanup_private_terminal_operation=Mock(return_value={'exit':0})
-        with patch('lurker_lab.suites.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}):
+        with patch('lurker_lab.suites.storage.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}):
             self.frontend.cleanup_close('write')
             with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
         call=self.case.cleanup_private_terminal_operation.call_args
@@ -263,7 +263,7 @@ class StorageCliFrontendControls(unittest.TestCase):
         self.frontend.last_dispatched='close-write';self.case.cleanup_private_terminal_operation=Mock()
         with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
         self.frontend.last_dispatched='open-write'
-        with patch('lurker_lab.suites.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':False,'admin_owned':True}):
+        with patch('lurker_lab.suites.storage.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':False,'admin_owned':True}):
             with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
         self.case.cleanup_private_terminal_operation.assert_not_called()
 
@@ -274,7 +274,7 @@ class StorageCliFrontendControls(unittest.TestCase):
         self.frontend.next_action = 2
         self.frontend.last_dispatched = 'open-write'
         self.case.cleanup_private_terminal_operation = Mock(return_value={'exit': 0})
-        with patch('lurker_lab.suites.storage_cleanup.installed_package_unchanged',
+        with patch('lurker_lab.suites.storage.storage_cleanup.installed_package_unchanged',
                    return_value={'bytes_match': True, 'admin_owned': True}):
             self.frontend.cleanup_close('write')
         self.assertEqual(self.case.cleanup_private_terminal_operation.call_args.args[1],

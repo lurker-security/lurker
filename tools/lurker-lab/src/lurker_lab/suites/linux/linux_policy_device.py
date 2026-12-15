@@ -3,7 +3,7 @@
 import inspect
 
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.encrypted_control import (encrypted_control_attach,encrypted_control_release_loop,
+from lurker_lab.suites.storage.encrypted_control import (encrypted_control_attach,encrypted_control_release_loop,
                                 encrypted_control_source_check,encrypted_control_unreferenced)
 from .linux_guard import guard_owner,root_directory,root_path,save_record
 from .linux_loop_identity import administrator_loop_source,observe_linux_loop,storage_source_record

@@ -4,16 +4,16 @@ import os
 import platform
 
 from lurker_lab.suites.catalog import LINUX, assertion
-from lurker_lab.suites.directory_preferences import directory_preferences_recipe
+from lurker_lab.suites.directories.directory_preferences import directory_preferences_recipe
 from .linux_directory_access import directory_access_and_features
-from lurker_lab.suites.directory_lifecycle import directory_lifecycle_assertions, exercise_directory_lifecycle
+from lurker_lab.suites.directories.directory_lifecycle import directory_lifecycle_assertions, exercise_directory_lifecycle
 from .linux_preferences import LinuxPreferences
 from .linux_plain_btrfs import DIRECTORY_FILESYSTEMS
 from .linux_ufs_module import read_ufs_module
 from .opensuse_ufs2_access import unrelated_account
-from lurker_lab.suites.payload_spec import storage_sources
+from lurker_lab.suites.storage.payload_spec import storage_sources
 from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
 
 
 OPERATION = 'linux-directory-lifecycle'

@@ -4,7 +4,7 @@ import unittest
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.transport.ssh import Identity
-from lurker_lab.suites.power_event import power_ticket, verify_cut
+from lurker_lab.suites.campaigns.power_event import power_ticket, verify_cut
 
 
 class PowerFixture:

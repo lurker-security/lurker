@@ -14,7 +14,7 @@ import unittest
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.common.source import package_tools
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.terminal import execute_terminal
+from lurker_lab.suites.interfaces.terminal import execute_terminal
 
 
 PRIVATE_STDIN = 'import os,sys;fd=os.open(sys.argv[1],os.O_RDONLY|os.O_NOFOLLOW);os.dup2(fd,0);os.close(fd);os.umask(0o077);os.execv(sys.argv[2],sys.argv[2:])'

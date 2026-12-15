@@ -23,7 +23,7 @@ class NativeSignatureTests(unittest.TestCase):
         self.assertEqual(signature_recipe()["requires"], [])
 
     def test_only_openbsd_package_dry_run_is_selected(self):
-        from lurker_lab.suites.campaign_catalog import campaign_catalog
+        from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
         from lurker_lab.suites.worker import required_tools
 
         catalog, rows = campaign_catalog(["openbsd"], "signatures")

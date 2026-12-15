@@ -1,7 +1,7 @@
 import hashlib
 import unittest
 
-from lurker_lab.suites.payload_spec import (PAGE_APPEND, PAGE_BLOCK, SECOND, generated_page,
+from lurker_lab.suites.storage.payload_spec import (PAGE_APPEND, PAGE_BLOCK, SECOND, generated_page,
                                           payload_expectations, storage_sources, verified_payloads)
 
 

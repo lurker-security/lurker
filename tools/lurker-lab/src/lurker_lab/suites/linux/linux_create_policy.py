@@ -11,8 +11,8 @@ from lurker_lab.suites.file_crypto.file_objects import object_snapshot
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_create_policy_recipe import linux_create_policy_recipe
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 SENTINEL = b"Preserve this unrelated policy-test file.\n"

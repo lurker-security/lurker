@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.x11_input_process import X11InputProcess
+from lurker_lab.suites.desktop.x11_input_process import X11InputProcess
 
 
 class PrivateX11InputProcessTests(unittest.TestCase):
@@ -119,7 +119,7 @@ class PrivateX11InputProcessTests(unittest.TestCase):
 
     def test_unrecorded_birth_never_releases_the_command_or_private_input(self):
         marker = self.root / 'executed'
-        with patch('lurker_lab.suites.x11_input_process.process_identity', return_value=None):
+        with patch('lurker_lab.suites.desktop.x11_input_process.process_identity', return_value=None):
             child = self.launch('from pathlib import Path\nPath("executed").touch()')
         result = child.observe(5)
         self.assertEqual((result['status'], result['reason'], result['input_complete'], result['retained']),
@@ -130,14 +130,14 @@ class PrivateX11InputProcessTests(unittest.TestCase):
 
     def test_changed_tool_is_rejected_before_launch(self):
         self.tool.write_text('changed native tool')
-        with patch('lurker_lab.suites.x11_input_process.subprocess.Popen') as launch:
+        with patch('lurker_lab.suites.desktop.x11_input_process.subprocess.Popen') as launch:
             with self.assertRaisesRegex(ValueError, 'tool changed'):
                 X11InputProcess({'path': str(self.tool), 'sha256': '0' * 64}, self.window,
                                 {'action': 'focus'}, cwd=self.root, environment=self.environment)
             launch.assert_not_called()
 
     def test_birth_observer_timeout_preserves_the_original_gated_child(self):
-        with patch('lurker_lab.suites.x11_input_process.process_identity',
+        with patch('lurker_lab.suites.desktop.x11_input_process.process_identity',
                    side_effect=subprocess.TimeoutExpired('native process observer', 10)):
             child = self.launch('from pathlib import Path\nPath("executed").touch()')
         result = child.observe(5)
@@ -148,7 +148,7 @@ class PrivateX11InputProcessTests(unittest.TestCase):
         self.assert_private(result)
 
     def test_changed_tool_at_the_execution_gate_never_receives_private_input(self):
-        with patch('lurker_lab.suites.x11_input_process.sha256_file') as checked:
+        with patch('lurker_lab.suites.desktop.x11_input_process.sha256_file') as checked:
             # The first digest is checked before launch; only the second check
             # simulates a changed executable while the original child is gated.
             checked.side_effect = lambda path: sha256_file(path) if checked.call_count == 1 else '0' * 64
@@ -161,7 +161,7 @@ class PrivateX11InputProcessTests(unittest.TestCase):
 
     def test_unselected_environment_is_rejected_before_launch(self):
         self.tool.write_text('native tool')
-        with patch('lurker_lab.suites.x11_input_process.subprocess.Popen') as launch:
+        with patch('lurker_lab.suites.desktop.x11_input_process.subprocess.Popen') as launch:
             with self.assertRaisesRegex(ValueError, 'private display environment'):
                 X11InputProcess({'path': str(self.tool), 'sha256': sha256_file(self.tool)}, self.window,
                                 {'action': 'focus'}, cwd=self.root, environment=self.environment | {'LD_PRELOAD': '/tmp/other'})
@@ -176,7 +176,7 @@ class PrivateX11InputProcessTests(unittest.TestCase):
 
     def test_a_private_credential_in_the_search_path_is_still_refused(self):
         self.environment['PATH'] += ':/opt/' + self.secret.decode()
-        with patch('lurker_lab.suites.x11_input_process.subprocess.Popen') as launch:
+        with patch('lurker_lab.suites.desktop.x11_input_process.subprocess.Popen') as launch:
             with self.assertRaisesRegex(ValueError, 'occurs in public launch inputs'):
                 self.launch('raise SystemExit(0)')
             launch.assert_not_called()

@@ -150,7 +150,7 @@ def read_round(root, *, private_logs=False):
     records = [read_revision(root, plan, plan_hash, n, private_logs=private_logs) for n in revisions(root)]
     campaign = {}
     if root.parent.name == "campaigns":
-        from .campaign_catalog import CAMPAIGNS
+        from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
         raw_inventory = regular_bytes(root, "inventory.json")
         if kind != "campaign" or sha256(raw_inventory).hexdigest() != plan["inventory_sha256"]:
             raise ValueError("invalid campaign inventory")

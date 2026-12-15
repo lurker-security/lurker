@@ -17,14 +17,14 @@ from lurker_lab.common.records import atomic_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.common.commands import utc_now,utc_text
-from lurker_lab.suites.encrypted_control import administrator_encrypted_control_source,administrator_encrypted_inspect_source
+from lurker_lab.suites.storage.encrypted_control import administrator_encrypted_control_source,administrator_encrypted_inspect_source
 from lurker_lab.suites.linux.linux_guard import administrator_python
 from lurker_lab.suites.linux.linux_storage_identity import administrator_storage_source
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
-from lurker_lab.suites.mounted_payload import payload_actions
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
+from lurker_lab.suites.storage.mounted_payload import payload_actions
 from lurker_lab.common.checks.native_probe import native_query
-from lurker_lab.suites.payload_inputs import load_payload_inputs
-from lurker_lab.suites.private_json import execute_private_json
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
+from lurker_lab.suites.interfaces.private_json import execute_private_json
 
 
 @unittest.skipUnless(platform.system()=='Linux' and os.environ.get('LURKER_LAB_ISOLATION_HOST')
@@ -101,7 +101,7 @@ int main(void){printf("%lx %lx %zu %zu %zu\\n",(unsigned long)BTRFS_IOC_FS_INFO,
 with open(sys.argv[1],'rb') as stream:actual=hashlib.file_digest(stream,'sha256').hexdigest()
 if actual!=sys.argv[2]:raise SystemExit(64)
 sys.path.insert(0,sys.argv[1]);sys.argv=['storage-payload-worker',*sys.argv[3:]]
-runpy.run_module('lurker_lab.suites.storage_payload_worker',run_name='__main__')
+runpy.run_module('lurker_lab.suites.storage.storage_payload_worker',run_name='__main__')
 '''
             response=command([sys.executable,'-I','-S','-B','-c',bootstrap,str(archive),packaged['sha256'],str(manifest)],timeout=180)
             self.assertEqual(response.stderr,b'');value=json.loads(response.stdout)

@@ -2,11 +2,11 @@
 
 from lurker_lab.suites.bsd.bsd_file_lifecycle import BSD_FILE_ASSERTIONS, bsd_file_reboot_recipe
 from lurker_lab.suites.catalog import assertion, key_for
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
-from lurker_lab.suites.mounted_payload import payload_actions
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
+from lurker_lab.suites.storage.mounted_payload import payload_actions
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 from .openbsd_softraid_recipe import PROFILE as CRYPTO_PROFILE
-from lurker_lab.suites.payload_spec import storage_sources
+from lurker_lab.suites.storage.payload_spec import storage_sources
 
 
 OPERATION = 'openbsd-raid1c-metadata'

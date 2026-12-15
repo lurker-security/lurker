@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.records import sha256_file
 from lurker_lab.suites.macos.macos_image_recipe import macos_image_recipe
 from lurker_lab.suites.macos.macos_reopen import MacReopenLifecycle, macos_reopen_recipe, reopen_boot
-from lurker_lab.suites.payload_spec import storage_sources
+from lurker_lab.suites.storage.payload_spec import storage_sources
 
 
 class MacExtraReopenControls(unittest.TestCase):

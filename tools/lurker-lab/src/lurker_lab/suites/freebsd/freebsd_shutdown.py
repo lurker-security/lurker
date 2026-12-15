@@ -23,7 +23,7 @@ from lurker_lab.suites.bundles import load_json, regular_bytes
 from lurker_lab.suites.collection import collection_lock
 from lurker_lab.suites.fixtures import qualification_fixtures
 from .freebsd_shutdown_payload import FIXTURE_ROOT, SHUTDOWN_CASES
-from lurker_lab.suites.payload_spec import payload_expectations
+from lurker_lab.suites.storage.payload_spec import payload_expectations
 from lurker_lab.suites.schema import digest
 
 

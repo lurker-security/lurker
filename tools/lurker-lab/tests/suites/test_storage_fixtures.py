@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.fixtures import bundled_pdf, qualification_fixtures, validate_lock
-from lurker_lab.suites.payload_spec import generated_page, storage_sources
+from lurker_lab.suites.storage.payload_spec import generated_page, storage_sources
 
 
 class StorageFixtureControls(unittest.TestCase):

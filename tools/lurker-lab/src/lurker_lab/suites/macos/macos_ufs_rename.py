@@ -13,7 +13,7 @@ from .macos_guardian_case import MacVeraCryptLifecycle
 from .macos_guardian_evidence import GUARDIAN_PREFIX, private_session, veracrypt_session
 from .macos_image_case import admit_image_case
 from lurker_lab.common.mount_paths import open_mount_directory
-from lurker_lab.suites.payload_files import payload_file_record
+from lurker_lab.suites.storage.payload_files import payload_file_record
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 

@@ -13,8 +13,8 @@ from lurker_lab.suites.packages.installed import installed_candidate, private_en
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_create_policy import no_private_sessions
 from .linux_destination_recipe import linux_destination_recipe
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 SENTINEL = b"Lurker V07 existing destination\n"

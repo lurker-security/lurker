@@ -15,9 +15,9 @@ from .openbsd_mount import is_openbsd_reboot_mountpoint
 from .openbsd_raid1c_case import OpenBSDRaid1c
 from .openbsd_raid1c_recipe import openbsd_raid1c_reboot_recipe
 from .openbsd_storage import reboot_inventory_matches
-from lurker_lab.suites.payload_inputs import load_payload_inputs
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 def openbsd_raid1c_reboot_case(case, context):

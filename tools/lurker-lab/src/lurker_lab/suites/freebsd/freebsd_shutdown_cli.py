@@ -15,7 +15,7 @@ from .freebsd_shutdown_payload import FIXTURE_ROOT, SHUTDOWN_CASES
 from lurker_lab.suites.packages.pkg_guard import root_path
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from lurker_lab.suites.schema import digest
-from lurker_lab.suites.terminal import execute_terminal
+from lurker_lab.suites.interfaces.terminal import execute_terminal
 
 
 CLI = '/usr/local/bin/lurker'

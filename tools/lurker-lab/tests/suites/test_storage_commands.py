@@ -1,7 +1,7 @@
 import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.storage_commands import (STORAGE_COMMANDS, default_storage_profile,
+from lurker_lab.suites.storage.storage_commands import (STORAGE_COMMANDS, default_storage_profile,
                                                storage_cli_command, storage_helper_request, storage_paths)
 
 

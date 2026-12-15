@@ -7,13 +7,13 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import CaseBlocked
-from lurker_lab.suites.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_identity import MountGuard
 from lurker_lab.suites.netbsd.netbsd_ntfs_access import ntfs_access
 from lurker_lab.suites.netbsd.netbsd_ntfs_case import admit_ntfs
 from lurker_lab.suites.netbsd.netbsd_ntfs_recipe import netbsd_ntfs_recipe
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.storage_commands import storage_cli_command
-from lurker_lab.suites.storage_recipe import storage_case_recipe
+from lurker_lab.suites.storage.storage_commands import storage_cli_command
+from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 from lurker_lab.suites.worker import required_capabilities
 
 

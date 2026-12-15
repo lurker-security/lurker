@@ -7,9 +7,9 @@ from .macos_guardian_evidence import mount_record, verified_macos_fuse_mount
 from .macos_image_case import admit_image_case
 from .macos_reopen import MOUNTS, OPERATION, reopen_boot, reopen_payload
 from .macos_ufs_rename import MacUfsRenameLifecycle, macos_ufs_rename_recipe
-from lurker_lab.suites.mount_probe import case_mount_probe
-from lurker_lab.suites.payload_spec import storage_sources
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.payload_spec import storage_sources
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
 
 
 BACKENDS = ('veracrypt', *BACKINGS)

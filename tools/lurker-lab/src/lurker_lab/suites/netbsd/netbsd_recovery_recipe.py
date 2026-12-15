@@ -1,7 +1,7 @@
 """Freeze the NetBSD N01 missing-sidecar refusal and restoration sequence."""
 
 from lurker_lab.suites.catalog import assertion
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 SIDECAR_CHECKS = (

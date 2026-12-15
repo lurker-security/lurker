@@ -2,7 +2,7 @@ from copy import deepcopy
 import json
 import unittest
 
-from lurker_lab.suites.helper_create_facts import helper_create_completed_valid,helper_create_ready_valid
+from lurker_lab.suites.interfaces.helper_create_facts import helper_create_completed_valid,helper_create_ready_valid
 from test_storage_helper_input import input_context,input_identities
 
 

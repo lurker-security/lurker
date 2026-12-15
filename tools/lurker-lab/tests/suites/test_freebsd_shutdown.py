@@ -8,7 +8,7 @@ from lurker_lab.common.records import atomic_bytes, atomic_json, sha256_file
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.common.transport.guest_reboot import owner_record
 from lurker_lab.suites.freebsd.freebsd_shutdown import FIXTURE_ROOT, exercise, resume_shutdown, run_shutdown
-from lurker_lab.suites.payload_spec import payload_expectations
+from lurker_lab.suites.storage.payload_spec import payload_expectations
 
 
 class FreeBSDShutdownConsoleTests(unittest.TestCase):

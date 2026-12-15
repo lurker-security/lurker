@@ -30,7 +30,7 @@ from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
 from .fixtures import add_reader_bundle, pilot_fixtures, qualification_fixtures
 from .frozen import freeze_archive
 from .operations import supported_operations
-from .payload_spec import storage_sources
+from lurker_lab.suites.storage.payload_spec import storage_sources
 from .qualification_scope import PLATFORMS, filesystem_scope
 from .worker_dependencies import include_renderer
 

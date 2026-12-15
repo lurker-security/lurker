@@ -14,9 +14,9 @@ from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
 from .macos_zfs_vault import MacZFSVault
 from lurker_lab.common.mount_paths import open_mount_directory
-from lurker_lab.suites.mount_probe import case_mount_probe
-from lurker_lab.suites.payload_spec import storage_sources
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.payload_spec import storage_sources
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
 
 
 OPERATION = 'macos-image-storage'

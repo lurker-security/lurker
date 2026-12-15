@@ -10,12 +10,12 @@ from .linux_loop_identity import storage_source_record
 from .linux_luks2_profile import read_luks2_profile
 from .linux_state import storage_restored
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_namespace import protected_payload_snapshot
-from lurker_lab.suites.payload_inputs import load_payload_inputs
-from lurker_lab.suites.storage_commands import storage_cli_command
-from lurker_lab.suites.storage_inventory import capture_storage
-from lurker_lab.suites.storage_keyfile_regression import keyfile_arguments
-from lurker_lab.suites.storage_prompts import linux_prompt_context, private_image_record, storage_prompt_sequence
+from lurker_lab.suites.storage.mounted_namespace import protected_payload_snapshot
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.storage_commands import storage_cli_command
+from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_keyfile_regression import keyfile_arguments
+from lurker_lab.suites.storage.storage_prompts import linux_prompt_context, private_image_record, storage_prompt_sequence
 
 
 def force_command(case, frontend, fixture, keyfile):

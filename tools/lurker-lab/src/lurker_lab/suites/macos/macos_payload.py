@@ -11,12 +11,12 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
 from .macos_state import disk_identity, uuid_identity
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mount_probe import NativeMountProbe
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.mounted_namespace import run_namespace_phase
-from lurker_lab.suites.mounted_payload import PayloadFailure, run_payload_phase
-from lurker_lab.suites.mounted_sqlite import run_mounted_sqlite
-from lurker_lab.suites.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.mount_probe import NativeMountProbe
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_namespace import run_namespace_phase
+from lurker_lab.suites.storage.mounted_payload import PayloadFailure, run_payload_phase
+from lurker_lab.suites.storage.mounted_sqlite import run_mounted_sqlite
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
 
 
 class MacImageMountProbe:

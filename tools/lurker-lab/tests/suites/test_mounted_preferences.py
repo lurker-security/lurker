@@ -6,9 +6,9 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.mounted_preferences import PreferencesInventoryFailure, SENTINEL_BYTES, run_preferences_phase
-from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_preferences import PreferencesInventoryFailure, SENTINEL_BYTES, run_preferences_phase
+from lurker_lab.suites.storage.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory
 
 
 @unittest.skipIf(os.geteuid() == 0, "mounted workload requires a login user")
@@ -20,7 +20,7 @@ class PreferencesWorkloadTests(unittest.TestCase):
         self.directory = Path(self.path) / PAYLOAD_DIRECTORY
         self.mount = {"mountpoint": self.path, "system": platform.system(),
                       "root": mount_root_metadata(os.stat(self.path)), "readonly": False}
-        self.enterContext(patch("lurker_lab.suites.mounted_identity.mounted_identity", return_value=self.mount))
+        self.enterContext(patch("lurker_lab.suites.storage.mounted_identity.mounted_identity", return_value=self.mount))
         self.enterContext(patch.object(MountGuard, "check_descriptor",
                                       side_effect=lambda fd, writable=False: mount_root_metadata(os.fstat(fd))))
 

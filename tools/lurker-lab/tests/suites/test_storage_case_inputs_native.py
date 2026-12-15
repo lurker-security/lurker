@@ -13,10 +13,10 @@ from lurker_lab.common.records import atomic_json,json_bytes
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.commands import utc_now,utc_text
-from lurker_lab.suites.payload_inputs import load_payload_inputs
-from lurker_lab.suites.payload_spec import storage_sources
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.payload_spec import storage_sources
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 @unittest.skipUnless(os.environ.get('LURKER_LAB_ISOLATION_HOST') and os.environ.get('LURKER_LAB_STORAGE_INPUTS'),

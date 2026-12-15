@@ -2,7 +2,7 @@
 
 from .macos_image_evidence import native_dos_type_matches, native_dos_volume_attributes
 from lurker_lab.common.formats.macos_images import DEVICE, native_plist
-from lurker_lab.suites.veracrypt_listing import veracrypt_listing
+from lurker_lab.suites.storage.veracrypt_listing import veracrypt_listing
 
 
 def veracrypt_case_session(listing, before, source, target):

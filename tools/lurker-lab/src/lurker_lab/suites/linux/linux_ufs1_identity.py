@@ -1,7 +1,7 @@
 """Independently identify the fixed UFS1 filesystem on the admitted mapper."""
 
 from .linux_state import mount_inventory
-from lurker_lab.suites.mounted_identity import mount_unescape
+from lurker_lab.suites.storage.mounted_identity import mount_unescape
 
 
 def decode_ufs1_superblock(data):

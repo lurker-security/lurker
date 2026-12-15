@@ -15,8 +15,8 @@ import uuid
 from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.desktop_mismatch import RETIREMENT, desktop_mismatch
-from lurker_lab.suites.desktop_mismatch_recipe import desktop_mismatch_recipe
+from lurker_lab.suites.desktop.desktop_mismatch import RETIREMENT, desktop_mismatch
+from lurker_lab.suites.desktop.desktop_mismatch_recipe import desktop_mismatch_recipe
 from lurker_lab.suites.schema import case_key
 from test_schema import plan
 
@@ -103,14 +103,14 @@ class MismatchReceiptControls(unittest.TestCase):
                 atomic_json(case.work / 'mismatch/eventual.json', eventual)
             return {'status': 'completed', 'exit': 0 if value['status'] == 'passed' else 1,
                     'argv': argv, 'duration_ms': 1, 'published_log': None}
-        with patch('lurker_lab.suites.desktop_mismatch.platform.system', return_value='Linux'), \
-             patch('lurker_lab.suites.desktop_mismatch.installed_desktop', side_effect=admitted), \
-             patch('lurker_lab.suites.desktop_mismatch.desktop_prerequisites', return_value={'Xvfb': descriptor, 'xauth': descriptor}), \
-             patch('lurker_lab.suites.desktop_mismatch.shutil.which', return_value=sys.executable), \
-             patch('lurker_lab.suites.desktop_mismatch.prepare_linux_inventory'), \
-             patch('lurker_lab.suites.desktop_mismatch.capture_storage', side_effect=inventory), \
-             patch('lurker_lab.suites.desktop_mismatch.compile_x11_probe', return_value=descriptor), \
-             patch('lurker_lab.suites.desktop_mismatch.installed_package_unchanged', return_value={'bytes_match': True, 'admin_owned': True}), \
+        with patch('lurker_lab.suites.desktop.desktop_mismatch.platform.system', return_value='Linux'), \
+             patch('lurker_lab.suites.desktop.desktop_mismatch.installed_desktop', side_effect=admitted), \
+             patch('lurker_lab.suites.desktop.desktop_mismatch.desktop_prerequisites', return_value={'Xvfb': descriptor, 'xauth': descriptor}), \
+             patch('lurker_lab.suites.desktop.desktop_mismatch.shutil.which', return_value=sys.executable), \
+             patch('lurker_lab.suites.desktop.desktop_mismatch.prepare_linux_inventory'), \
+             patch('lurker_lab.suites.desktop.desktop_mismatch.capture_storage', side_effect=inventory), \
+             patch('lurker_lab.suites.desktop.desktop_mismatch.compile_x11_probe', return_value=descriptor), \
+             patch('lurker_lab.suites.desktop.desktop_mismatch.installed_package_unchanged', return_value={'bytes_match': True, 'admin_owned': True}), \
              patch.object(case, 'operation', side_effect=operation) as dispatched:
             result = case.run(lambda current: desktop_mismatch(current, self.inputs, self.identity, self.state, self.owner))
         return result, case, dispatched

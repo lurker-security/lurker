@@ -13,11 +13,11 @@ from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.linux.linux_ufs_device_fixture import DEVICE_BASES
-from lurker_lab.suites.terminal import execute_terminal, retained_guardians
-from lurker_lab.suites.terminal_credentials import PASSPHRASE_ENTRY
-from lurker_lab.suites.terminal_worker import serve
-from lurker_lab.suites.tcrypt_header import expected_tcrypt_header, tcrypt_header_profile
-from lurker_lab.suites.veracrypt_device_confirmation import QUICK_FORMAT_PROMPT, veracrypt_quick_format_loop
+from lurker_lab.suites.interfaces.terminal import execute_terminal, retained_guardians
+from lurker_lab.suites.interfaces.terminal_credentials import PASSPHRASE_ENTRY
+from lurker_lab.suites.interfaces.terminal_worker import serve
+from lurker_lab.suites.storage.tcrypt_header import expected_tcrypt_header, tcrypt_header_profile
+from lurker_lab.suites.storage.veracrypt_device_confirmation import QUICK_FORMAT_PROMPT, veracrypt_quick_format_loop
 
 
 SECRET = b"Native-Fixture-Secret-864031"
@@ -90,7 +90,7 @@ assert len(tty.readline().strip()) >= 16
                     'environment': {'LC_ALL': 'C', 'TZ': 'UTC'}, 'prompts': ['Enter password: '],
                     'deadline': utc_text(utc_now() + timedelta(seconds=5)), 'output_policy': 'withhold',
                     'owned_quick_format_image': '/fixture/image'})
-        with patch('lurker_lab.suites.terminal_worker.verify_veracrypt_quick_format_loop') as verify:
+        with patch('lurker_lab.suites.interfaces.terminal_worker.verify_veracrypt_quick_format_loop') as verify:
             serve(self.root, [SECRET])
         self.assertEqual(verify.call_count, 2)
         result = read_json(self.root / 'result.json')
@@ -206,9 +206,9 @@ pathlib.Path(sys.argv[1]).write_text('input' if select.select([tty],[],[],0)[0] 
                 raise subprocess.TimeoutExpired("terminal guardian", timeout)
             return 0
 
-        with patch("lurker_lab.suites.terminal.subprocess.Popen") as launch, \
-             patch("lurker_lab.suites.terminal.birth_signature", return_value="guardian-start"), \
-             patch("lurker_lab.suites.terminal._guardians", {}) as guardians:
+        with patch("lurker_lab.suites.interfaces.terminal.subprocess.Popen") as launch, \
+             patch("lurker_lab.suites.interfaces.terminal.birth_signature", return_value="guardian-start"), \
+             patch("lurker_lab.suites.interfaces.terminal._guardians", {}) as guardians:
             guardian = launch.return_value
             guardian.pid = 1234
             guardian.stdin.close.side_effect = publish_result

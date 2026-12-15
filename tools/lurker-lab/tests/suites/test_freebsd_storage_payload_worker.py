@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 
-from lurker_lab.suites import storage_payload_worker as control
-from lurker_lab.suites.mounted_payload import PayloadFailure
+from lurker_lab.suites.storage import storage_payload_worker as control
+from lurker_lab.suites.storage.mounted_payload import PayloadFailure
 
 
 class FreeBSDStoragePayloadControls(unittest.TestCase):
@@ -181,7 +181,7 @@ class FreeBSDStoragePayloadControls(unittest.TestCase):
              patch.object(control,'compile_mount_probe',return_value={'system':'FreeBSD'}), \
              patch.object(control,'NativeMountProbe',return_value=Mock()), \
              patch.object(control,'MountGuard',return_value=MagicMock()), \
-             patch('lurker_lab.suites.mounted_sqlite.run_mounted_sqlite',side_effect=PayloadFailure(receipt)):
+             patch('lurker_lab.suites.storage.mounted_sqlite.run_mounted_sqlite',side_effect=PayloadFailure(receipt)):
             result={}
             with self.assertRaises(PayloadFailure):control.run_storage_payload(self.value,result)
         self.assertEqual(result['receipt'],receipt)

@@ -15,7 +15,7 @@ DOCS = ROOT.parents[1] / "DIRECTIVES/TEST_SUITES"
 sys.path.insert(0, str(ROOT / "src"))
 
 from lurker_lab.common.inventory import HOST_IDS, load_site
-from lurker_lab.suites.campaign_catalog import CAMPAIGNS
+from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
 from lurker_lab.suites.development_catalog import DEVELOPMENT_SUITES, development_catalog
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.permissions import missing_permission

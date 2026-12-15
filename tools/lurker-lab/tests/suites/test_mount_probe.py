@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mount_probe import NativeMountProbe, compile_mount_probe, library_record
+from lurker_lab.suites.storage.mount_probe import NativeMountProbe, compile_mount_probe, library_record
 
 
 class MountProbeControls(unittest.TestCase):

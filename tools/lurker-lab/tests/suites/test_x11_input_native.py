@@ -9,8 +9,8 @@ import time
 import unittest
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.x11_input import x11_input_command
-from lurker_lab.suites.x11_input_process import X11InputProcess
+from lurker_lab.suites.desktop.x11_input import x11_input_command
+from lurker_lab.suites.desktop.x11_input_process import X11InputProcess
 import test_x11_probe_native as controls
 
 

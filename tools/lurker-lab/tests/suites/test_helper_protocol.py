@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from lurker_lab.suites.helper_protocol import (DECODE_DIAGNOSTIC, INVALID_REQUEST, capabilities_match,
+from lurker_lab.suites.interfaces.helper_protocol import (DECODE_DIAGNOSTIC, INVALID_REQUEST, capabilities_match,
                                               helper_capabilities, helper_json, invalid_request_refused)
 
 

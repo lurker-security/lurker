@@ -18,16 +18,16 @@ from .linux_ntfs_case import require_native_ntfs
 from .linux_ufs_device_fixture import DEVICE_BASES, UFS_DEVICE_BYTES
 from .linux_ufs_module import admit_corrected_ufs2_driver, admit_writable_ufs1, read_ufs_formatter, read_ufs_module
 from .linux_zfs_identity import require_zfs_tools
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
-from lurker_lab.suites.mounted_payload import PayloadFailure, payload_actions
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
+from lurker_lab.suites.storage.mounted_payload import PayloadFailure, payload_actions
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 from .opensuse_ufs2_access import unrelated_account, verify_reopened_access
-from lurker_lab.suites.payload_inputs import load_payload_inputs
-from lurker_lab.suites.payload_spec import storage_sources
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs, require_sqlite_runtime
-from lurker_lab.suites.storage_inventory import capture_storage
-from lurker_lab.suites.storage_smoke import storage_default_backend_matches
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.payload_spec import storage_sources
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs, require_sqlite_runtime
+from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_smoke import storage_default_backend_matches
 
 
 OPERATION = 'linux-luks-device'

@@ -4,7 +4,7 @@ import os
 
 from lurker_lab.suites.bsd.bsd_process_exit import bsd_process_matches
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_identity import MountGuard
 
 
 def gocryptfs_capacity(vault, cipher, mount, uid, probe):

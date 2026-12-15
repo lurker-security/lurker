@@ -15,8 +15,8 @@ from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.catalog import assertion, key_for
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 OPERATION = 'dragonfly-go-replacement'

@@ -9,8 +9,8 @@ import stat
 
 from lurker_lab.suites.bundles import load_json
 from .linux_guard import root_path
-from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory
-from lurker_lab.suites.payload_spec import payload_expectations
+from lurker_lab.suites.storage.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory
+from lurker_lab.suites.storage.payload_spec import payload_expectations
 
 
 # Run under the native 'nobody' account. A successful parent traversal makes

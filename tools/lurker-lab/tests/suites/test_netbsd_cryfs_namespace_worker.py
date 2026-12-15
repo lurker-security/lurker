@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.netbsd.netbsd_cryfs_namespace_worker import cryfs_namespace
 
 

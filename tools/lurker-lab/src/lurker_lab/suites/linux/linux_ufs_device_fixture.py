@@ -8,7 +8,7 @@ import re
 
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.catalog import LINUX
-from lurker_lab.suites.encrypted_control import (encrypted_control_attach, encrypted_control_release_loop,
+from lurker_lab.suites.storage.encrypted_control import (encrypted_control_attach, encrypted_control_release_loop,
                                 encrypted_control_source_check, encrypted_control_unreferenced)
 from .linux_apfs_identity import linux_apfs_identity
 from .linux_btrfs_identity import linux_btrfs_identity
@@ -31,7 +31,7 @@ from .linux_ufs2_identity import observe_linux_ufs2
 from .linux_xfs_identity import linux_xfs_identity
 from .linux_zfs_identity import linux_zfs_identity
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_identity import linux_mount_identity, mount_unescape
+from lurker_lab.suites.storage.mounted_identity import linux_mount_identity, mount_unescape
 
 
 UFS_DEVICE_BASE = '/var/db/lurker-lab/ufs1-devices'

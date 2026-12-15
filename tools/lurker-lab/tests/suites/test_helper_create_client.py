@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.commands import utc_now,utc_text
-from lurker_lab.suites.helper_create_client import HelperCreateObserverClient,validate_helper_create_context
+from lurker_lab.suites.interfaces.helper_create_client import HelperCreateObserverClient,validate_helper_create_context
 from lurker_lab.suites.linux.linux_storage_fixture import STORAGE_FIXTURE_BASE
 from test_helper_create_facts import observer_facts
 
@@ -22,7 +22,7 @@ class HelperCreateClientControls(unittest.TestCase):
         self.guardian,self.launcher=self.ready['guardian'],self.ready['launcher']
         self.create={'schema':1,'image':STORAGE_FIXTURE_BASE+'/'+'a'*32+'/source/image'}
         self.deadline=utc_text(utc_now()+timedelta(seconds=3))
-        module='lurker_lab.suites.helper_create_client.'
+        module='lurker_lab.suites.interfaces.helper_create_client.'
         self.enterContext(patch(module+'linux_process_identity',return_value=self.guardian))
         self.enterContext(patch(module+'administrator_python',return_value=sys.executable))
         self.enterContext(patch(module+'root_path',side_effect=lambda value:value))
@@ -127,7 +127,7 @@ print(json.dumps(fixture['completed']),flush=True)
 
     def test_missing_native_birth_keeps_the_original_process_for_draining_without_input(self):
         client=self.client()
-        with patch('lurker_lab.suites.helper_create_client.process_identity',return_value=None):
+        with patch('lurker_lab.suites.interfaces.helper_create_client.process_identity',return_value=None):
             with self.assertRaises(ValueError):client.start()
         self.assertIsNotNone(client.process);self.assertIsNone(client.ready)
         first=client.failure;client.wait();self.assertEqual(client.failure,first);self.assertFalse(client.valid())

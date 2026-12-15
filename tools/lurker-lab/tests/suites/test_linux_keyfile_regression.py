@@ -5,9 +5,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites import storage_keyfile_regression as keyfiles
+from lurker_lab.suites.storage import storage_keyfile_regression as keyfiles
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.storage_keyfile_regression import keyfile_arguments, prepare_binary_keyfiles
+from lurker_lab.suites.storage.storage_keyfile_regression import keyfile_arguments, prepare_binary_keyfiles
 
 
 class LinuxBinaryKeyfileTests(unittest.TestCase):
@@ -62,7 +62,7 @@ class LinuxBinaryKeyfileTests(unittest.TestCase):
 
         fixture.call.side_effect = verify_closed
         case.private_operation.side_effect = invoke
-        with (patch('lurker_lab.suites.storage_refusal_observation.storage_fixture_image_hash', side_effect=digest),
+        with (patch('lurker_lab.suites.storage.storage_refusal_observation.storage_fixture_image_hash', side_effect=digest),
               patch.object(keyfiles, 'installed_package_unchanged', return_value={'bytes_match': True, 'admin_owned': True}),
               patch.object(keyfiles, 'keyfile_arguments', return_value=[]), patch.object(keyfiles, 'terminal_check')):
             keyfiles.observe_changed_keyfile(case, frontend, fixture, None)

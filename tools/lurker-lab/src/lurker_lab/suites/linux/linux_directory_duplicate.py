@@ -3,8 +3,8 @@
 import os
 import platform
 
-from lurker_lab.suites.directory_duplicate import directory_duplicate_recipe
-from lurker_lab.suites.directory_preferences import case_sessions
+from lurker_lab.suites.directories.directory_duplicate import directory_duplicate_recipe
+from lurker_lab.suites.directories.directory_preferences import case_sessions
 from .linux_preferences import LinuxPreferences, linux_preferences_recipe
 
 

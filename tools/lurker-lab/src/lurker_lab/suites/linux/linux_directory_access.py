@@ -6,9 +6,9 @@ from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
 from .linux_btrfs_features import observe_file_features
 from lurker_lab.common.mount_paths import open_mount_directory
-from lurker_lab.suites.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_identity import MountGuard
 from .opensuse_ufs2_access import unrelated_access_denied, unrelated_command
-from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY
+from lurker_lab.suites.storage.payload_files import PAYLOAD_DIRECTORY
 
 
 def observe_unrelated_directory_access(lifecycle, account):

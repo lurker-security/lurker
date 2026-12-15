@@ -21,10 +21,10 @@ from .macos_ufs_rename import MacUfsRenameLifecycle, macos_ufs_rename_recipe
 from .macos_veracrypt_evidence import veracrypt_case_session
 from .macos_veracrypt_profile import MacVeraCryptProfile, macos_veracrypt_profile_recipe
 from .macos_zfs_vault import MacZFSVault
-from lurker_lab.suites.mount_probe import case_mount_probe
-from lurker_lab.suites.payload_spec import storage_sources
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
-from lurker_lab.suites.storage_source_digest import VERACRYPT_FILE_BYTES, VERACRYPT_HEADER_REGION
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.payload_spec import storage_sources
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_source_digest import VERACRYPT_FILE_BYTES, VERACRYPT_HEADER_REGION
 
 
 OPERATION = 'macos-veracrypt-storage'

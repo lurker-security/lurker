@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.common.commands import utc_now,utc_text
-from lurker_lab.suites.storage_helper_input import LinuxHelperInputAuthority,helper_input_proof_valid,validate_helper_admission
+from lurker_lab.suites.storage.storage_helper_input import LinuxHelperInputAuthority,helper_input_proof_valid,validate_helper_admission
 
 
 def input_context():
@@ -60,7 +60,7 @@ class HelperInputAuthorityControls(unittest.TestCase):
     def setUp(self):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
         self.guardian,self.child=input_identities();self.proof=input_proof(self.guardian,self.child)
-        module='lurker_lab.suites.storage_helper_input.'
+        module='lurker_lab.suites.storage.storage_helper_input.'
         self.enterContext(patch('platform.system',return_value='Linux'))
         self.enterContext(patch(module+'linux_process_identity',return_value=self.guardian|{'state':'S'}))
         self.query=self.enterContext(patch(module+'native_storage_query',return_value=self.proof))
@@ -88,7 +88,7 @@ class HelperInputAuthorityControls(unittest.TestCase):
 
     def test_original_native_inspector_handles_remain_live_until_natural_completion(self):
         process=Mock(pid=73);process.poll.return_value=None;self.authority.processes.append(process)
-        with patch('lurker_lab.suites.storage_helper_input.process_identity',return_value='original UTC birth'):
+        with patch('lurker_lab.suites.storage.storage_helper_input.process_identity',return_value='original UTC birth'):
             self.assertEqual(self.authority.active(),[{'pid':73,'signature':'original UTC birth','signature_tz':'UTC'}])
         self.authority.wait();process.wait.assert_called_once_with()
         process.poll.return_value=0;self.assertEqual(self.authority.active(),[])

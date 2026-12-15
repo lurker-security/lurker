@@ -13,7 +13,7 @@ from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.common.mount_paths import open_mount_directory
-from lurker_lab.suites.mount_probe import NativeMountProbe, compile_mount_probe
+from lurker_lab.suites.storage.mount_probe import NativeMountProbe, compile_mount_probe
 from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.common.openbsd_guard import administrator_python
 from lurker_lab.suites.openbsd.openbsd_mount import administrator_mount_source

@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock,patch
 
-from lurker_lab.suites.payload_control_worker import control_manifest, main
-from lurker_lab.suites.mounted_namespace import NamespaceFailure
+from lurker_lab.suites.storage.payload_control_worker import control_manifest, main
+from lurker_lab.suites.storage.mounted_namespace import NamespaceFailure
 
 
 class PayloadControlWorkerControls(unittest.TestCase):
@@ -44,7 +44,7 @@ class PayloadControlWorkerControls(unittest.TestCase):
 
     def test_failure_emits_predefined_report_without_exception_text(self):
         stream=io.StringIO();action=Mock(side_effect=ValueError('unpublished diagnostic'))
-        with patch('lurker_lab.suites.payload_control_worker.run_control',action),contextlib.redirect_stdout(stream):
+        with patch('lurker_lab.suites.storage.payload_control_worker.run_control',action),contextlib.redirect_stdout(stream):
             code=main([str(self.path),'/not-accessed',json.dumps({'uid':os.getuid()})])
         value=json.loads(stream.getvalue())
         self.assertEqual((code,value['status'],value['error_type']),(1,'FAIL','ValueError'))
@@ -54,7 +54,7 @@ class PayloadControlWorkerControls(unittest.TestCase):
 
     def test_original_timed_out_inspection_child_is_waited_without_signal(self):
         child=Mock();stream=io.StringIO()
-        with patch('lurker_lab.suites.payload_control_worker.native_probe._probe_children',[child]),contextlib.redirect_stdout(stream):
+        with patch('lurker_lab.suites.storage.payload_control_worker.native_probe._probe_children',[child]),contextlib.redirect_stdout(stream):
             code=main([])
         self.assertEqual(code,1)
         child.wait.assert_called_once_with();child.kill.assert_not_called();child.terminate.assert_not_called()
@@ -63,7 +63,7 @@ class PayloadControlWorkerControls(unittest.TestCase):
     def test_failed_namespace_receipt_is_published_separately_from_data_phases(self):
         receipt={'schema':1,'phase':'namespace','status':'FAIL','first_failure':'rename-file','actions':[]}
         stream=io.StringIO()
-        with patch('lurker_lab.suites.payload_control_worker.run_control',side_effect=NamespaceFailure(receipt)),contextlib.redirect_stdout(stream):
+        with patch('lurker_lab.suites.storage.payload_control_worker.run_control',side_effect=NamespaceFailure(receipt)),contextlib.redirect_stdout(stream):
             code=main([str(self.path),'/not-accessed',json.dumps({'uid':os.getuid()})])
         value=json.loads(stream.getvalue())
         self.assertEqual((code,value['status'],value['namespace']),(1,'FAIL',receipt))

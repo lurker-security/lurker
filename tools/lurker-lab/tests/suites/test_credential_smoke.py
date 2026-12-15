@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.credential_recipe import credential_smoke_recipe
-from lurker_lab.suites.credential_smoke import credential_smoke, keyfile_snapshot
+from lurker_lab.suites.interfaces.credential_recipe import credential_smoke_recipe
+from lurker_lab.suites.interfaces.credential_smoke import credential_smoke, keyfile_snapshot
 import test_workspace as fixtures
 
 
@@ -46,8 +46,8 @@ class CredentialSmokeTests(unittest.TestCase):
             current.check("installed-artifact-match", True)
             return str(self.binary)
         identity = SimpleNamespace(host_id=host, system="Darwin" if host == "macos" else "Linux")
-        with patch("lurker_lab.suites.credential_smoke.installed_candidate", side_effect=installed), \
-             patch("lurker_lab.suites.credential_smoke.installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}):
+        with patch("lurker_lab.suites.interfaces.credential_smoke.installed_candidate", side_effect=installed), \
+             patch("lurker_lab.suites.interfaces.credential_smoke.installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}):
             result = case.run(lambda current: credential_smoke(current, self.inputs, identity, {}))
         self.assertEqual(result["cleanup"], "clean")
         self.assertFalse((case.work / "payload").exists())

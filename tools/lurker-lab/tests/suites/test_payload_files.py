@@ -8,8 +8,8 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory, PayloadMismatch
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory, PayloadMismatch
 
 
 class PayloadFileControls(unittest.TestCase):
@@ -17,7 +17,7 @@ class PayloadFileControls(unittest.TestCase):
         directory=tempfile.TemporaryDirectory();self.addCleanup(directory.cleanup)
         self.root=Path(directory.name).resolve();self.root.chmod(0o700)
         expected={'system':platform.system(),'mountpoint':str(self.root),'readonly':False}
-        self.enterContext(patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=expected))
+        self.enterContext(patch('lurker_lab.suites.storage.mounted_identity.mounted_identity',return_value=expected))
         self.guard=MountGuard(str(self.root),expected,os.getuid());self.addCleanup(self.guard.close)
         self.guard.check_descriptor=Mock(side_effect=lambda fd,writable=False:mount_root_metadata(os.fstat(fd)))
 

@@ -16,11 +16,11 @@ from .macos_image_evidence import owned_whole_image_device
 from .macos_image_recipe import macos_image_recipe
 from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
-from lurker_lab.suites.mount_probe import case_mount_probe
-from lurker_lab.suites.payload_spec import storage_sources
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.payload_spec import storage_sources
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
-from lurker_lab.suites.storage_source_digest import VERACRYPT_FILE_BYTES, VERACRYPT_HEADER_REGION, veracrypt_header_digests
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_source_digest import VERACRYPT_FILE_BYTES, VERACRYPT_HEADER_REGION, veracrypt_header_digests
 
 
 OPERATION = 'macos-ext4-storage'

@@ -7,8 +7,8 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from .linux_create_policy import no_private_sessions
 from .linux_luks_refusal_recipe import WRONG_OPEN_ASSERTIONS, linux_luks_refusal_recipe
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.storage_prompts import linux_prompt_context, storage_prompt_sequence
-from lurker_lab.suites.storage_source_digest import storage_fixture_image_hash
+from lurker_lab.suites.storage.storage_prompts import linux_prompt_context, storage_prompt_sequence
+from lurker_lab.suites.storage.storage_source_digest import storage_fixture_image_hash
 
 
 def observe_wrong_luks_passphrase(case, frontend, fixture, passphrase):

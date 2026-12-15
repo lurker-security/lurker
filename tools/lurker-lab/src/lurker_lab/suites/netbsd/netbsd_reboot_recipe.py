@@ -3,7 +3,7 @@
 from lurker_lab.suites.catalog import assertion
 from lurker_lab.suites.linux.linux_reboot_recipe import file_reboot_recipe
 from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 OPERATION = 'netbsd-storage-reboot'

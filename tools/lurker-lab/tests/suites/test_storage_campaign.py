@@ -1,7 +1,7 @@
 import unittest
 
 from lurker_lab.suites.execution_order import execution_order
-from lurker_lab.suites.campaign_catalog import campaign_catalog
+from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
 
 
 class StorageCampaignTests(unittest.TestCase):
@@ -29,7 +29,7 @@ class StorageCampaignTests(unittest.TestCase):
         from types import SimpleNamespace
         from lurker_lab.common.records import sha256_file
         from lurker_lab.common.source import package_tools
-        from lurker_lab.suites.storage_campaign import stage_campaign
+        from lurker_lab.suites.storage.storage_campaign import stage_campaign
         from test_planner import tool_identity
 
         with tempfile.TemporaryDirectory() as temporary:
@@ -50,7 +50,7 @@ class StorageCampaignTests(unittest.TestCase):
     def test_fault_and_recovery_are_independent_of_the_reported_status(self):
         import errno
         import hashlib
-        from lurker_lab.suites.storage_campaign import verify_fault
+        from lurker_lab.suites.storage.storage_campaign import verify_fault
 
         commit, cli = "1" * 40, "2" * 64
         parameters = {"backend": "cryfs", "fault": "io-error"}
@@ -80,7 +80,7 @@ class StorageCampaignTests(unittest.TestCase):
     def test_cleanup_refuses_open_vault_stacked_or_replaced_backing(self):
         from pathlib import Path
         from unittest.mock import Mock, patch
-        from lurker_lab.suites.campaign_backing import backing_id, release_backing
+        from lurker_lab.suites.campaigns.campaign_backing import backing_id, release_backing
 
         root = Path("/tmp/lurker-folder-fault-example")
         row = f"25 11 0:7 / {root}/backing rw,nosuid,nodev,noexec - tmpfs tmpfs rw\n"
@@ -96,8 +96,8 @@ class StorageCampaignTests(unittest.TestCase):
 
     def test_missing_device_tool_blocks_only_injection(self):
         from unittest.mock import Mock, patch
-        from lurker_lab.suites.campaign_worker import prerequisites
-        from lurker_lab.suites.storage_campaign import campaign_recipe
+        from lurker_lab.suites.campaigns.campaign_worker import prerequisites
+        from lurker_lab.suites.storage.storage_campaign import campaign_recipe
         from lurker_lab.suites.worker import required_capabilities
 
         case = Mock()

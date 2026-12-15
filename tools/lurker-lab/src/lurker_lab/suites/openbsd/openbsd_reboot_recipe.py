@@ -1,7 +1,7 @@
 """Freeze the normal reboot case for an installed OpenBSD CRYPTO vault."""
 
 from lurker_lab.suites.linux.linux_reboot_recipe import file_reboot_recipe
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 OPERATION = 'openbsd-storage-reboot'

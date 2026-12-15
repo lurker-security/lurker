@@ -17,7 +17,7 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from lurker_lab.suites.packages.pkg_program import administrator_python
 from lurker_lab.suites.schema import case_key
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 OPERATION = "freebsd-pefs-ufs2"

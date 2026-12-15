@@ -9,16 +9,16 @@ import stat
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.catalog import assertion
-from lurker_lab.suites.directory_lifecycle import PHASES
-from lurker_lab.suites.directory_payload import directory_payload_actions
-from lurker_lab.suites.directory_payload_case import execute_directory_payload
+from lurker_lab.suites.directories.directory_lifecycle import PHASES
+from lurker_lab.suites.directories.directory_payload import directory_payload_actions
+from lurker_lab.suites.directories.directory_payload_case import execute_directory_payload
 from .dragonfly_folder_fault import archived_folder_fault_matches, observe_folder_fault
 from .dragonfly_folder_roles import NATIVE_PROGRAM, observe_dragonfly_folder_roles
 from .dragonfly_preferences import DragonFlyPreferences, dragonfly_preferences_recipe
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.payload_spec import storage_sources
+from lurker_lab.suites.storage.payload_spec import storage_sources
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
 
 
 OPERATION = 'dragonfly-folder-lifecycle'

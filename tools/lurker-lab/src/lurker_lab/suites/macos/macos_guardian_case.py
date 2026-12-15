@@ -13,7 +13,7 @@ from .macos_guardian_evidence import (GUARDIAN_PREFIX, GUARDIAN_TOOLS, guardian_
                                       session_path)
 from .macos_image_case import MacImageLifecycle, admit_image_case, image_identity
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 
 
 OPERATION = 'macos-native-guardian'

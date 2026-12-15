@@ -3,7 +3,7 @@
 from lurker_lab.suites.catalog import assertion
 from .linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 from lurker_lab.suites.schema import case_key
-from lurker_lab.suites.storage_duplicate_recipe import DUPLICATE_DIAGNOSTICS
+from lurker_lab.suites.storage.storage_duplicate_recipe import DUPLICATE_DIAGNOSTICS
 
 
 CREDENTIALS = ('passphrase', 'keyfile')

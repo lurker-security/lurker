@@ -10,7 +10,7 @@ import stat
 
 from lurker_lab.common.records import reject_constant, unique_object
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.encrypted_control import encrypted_control_unreferenced
+from lurker_lab.suites.storage.encrypted_control import encrypted_control_unreferenced
 from .linux_guard import guard_owner, root_directory, root_path, save_record
 from .linux_loop_identity import storage_source_record
 from .linux_plain_btrfs import IMAGE_BYTES, plain_login_directory, plain_mount_row, plain_tool
@@ -18,8 +18,8 @@ from .linux_process_identity import linux_process_stat
 from .linux_state import mount_inventory
 from .linux_ufs2_identity import UFS2_OBSERVERS, decode_ufs2_superblock, linux_ufs2_attached_driver
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_identity import linux_mount_identity, mount_unescape
-from lurker_lab.suites.storage_native_command import storage_native_command
+from lurker_lab.suites.storage.mounted_identity import linux_mount_identity, mount_unescape
+from lurker_lab.suites.storage.storage_native_command import storage_native_command
 
 
 PLAIN_UFS2 = '/var/db/lurker-lab/plain-ufs2'

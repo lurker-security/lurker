@@ -11,11 +11,11 @@ from .netbsd_cryfs_namespace import cryfs_namespace
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .netbsd_guard import root_path
 from .netbsd_ntfs_access import ntfs_access
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
-from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend
-from lurker_lab.suites.storage_fixture_case import StorageFixtureFailure
-from lurker_lab.suites.storage_inventory import capture_storage
-from lurker_lab.suites.storage_smoke_cleanup import cleanup_storage_smoke
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
+from lurker_lab.suites.storage.storage_fixture_case import StorageFixtureFailure
+from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_smoke_cleanup import cleanup_storage_smoke
 
 
 def admit_ntfs(case, environment):

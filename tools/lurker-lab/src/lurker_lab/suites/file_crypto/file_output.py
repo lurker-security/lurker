@@ -14,7 +14,7 @@ from .file_objects import descriptor_snapshot, object_snapshot, publication_obse
 from .file_output_recipe import REFUSALS
 from .gpg_isolation import GnuPGIsolation
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
-from lurker_lab.suites.private_cleanup import cleanup_private_trees, observe_tree
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, observe_tree
 
 
 def staging_observation(case):

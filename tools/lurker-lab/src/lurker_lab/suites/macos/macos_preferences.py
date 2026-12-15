@@ -7,21 +7,21 @@ import stat
 import sys
 
 from lurker_lab.common.records import json_bytes, sha256_file
-from lurker_lab.suites import directory_preferences
+from lurker_lab.suites.directories import directory_preferences
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.catalog import assertion, key_for
-from lurker_lab.suites.cryfs_profile import CRYFS_PROFILE_LINES, cryfs_profile_recipe, native_cryfs_profile
-from lurker_lab.suites.directory_credential_recipe import credential_entry_secret, directory_credential_recipe, macos_credential_refusal_recipe
-from lurker_lab.suites.directory_profile import directory_profile_recipe, read_directory_profile
+from lurker_lab.suites.directories.cryfs_profile import CRYFS_PROFILE_LINES, cryfs_profile_recipe, native_cryfs_profile
+from lurker_lab.suites.directories.directory_credential_recipe import credential_entry_secret, directory_credential_recipe, macos_credential_refusal_recipe
+from lurker_lab.suites.directories.directory_profile import directory_profile_recipe, read_directory_profile
 from .macos_backing import exact_transport
 from .macos_guardian_evidence import mount_record
 from .macos_guard import trusted_path
 from .macos_image_case import MacImageLifecycle, admit_image_case
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mount_probe import NativeMountProbe, case_mount_probe
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.mounted_preferences import preferences_expected, run_preferences_phase
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.mount_probe import NativeMountProbe, case_mount_probe
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_preferences import preferences_expected, run_preferences_phase
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
 
 

@@ -16,11 +16,11 @@ import uuid
 from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
 from lurker_lab.suites.cases import Case, CaseBlocked, CaseFailed
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.desktop_storage import desktop_storage
-from lurker_lab.suites.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
-from lurker_lab.suites.mounted_payload import payload_actions
-from lurker_lab.suites.storage_recipe import storage_command_assertions
+from lurker_lab.suites.desktop.desktop_storage import desktop_storage
+from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
+from lurker_lab.suites.storage.mounted_payload import payload_actions
+from lurker_lab.suites.storage.storage_recipe import storage_command_assertions
 from test_schema import plan
 
 
@@ -150,7 +150,7 @@ class DesktopStorageControls(unittest.TestCase):
             return display_result
         def hashed(path):
             return '1'*64 if str(path) == '/usr/lib/lurker/bin/lurker-helper' else sha256_file(path)
-        target = 'lurker_lab.suites.desktop_storage.'
+        target = 'lurker_lab.suites.desktop.desktop_storage.'
         with ExitStack() as stack:
             values = {'platform.system': lambda: 'Linux', 'installed_desktop': admitted,
                 'desktop_prerequisites': lambda env: {'Xvfb': descriptor, 'xauth': descriptor},
@@ -168,7 +168,7 @@ class DesktopStorageControls(unittest.TestCase):
                 'private_home_state': Mock(side_effect=[{}, {'new': True}, {'new': True}]) if fault == 'home' else lambda *args: {}}
             for name, value in values.items():
                 stack.enter_context(patch(target + name, side_effect=value))
-            stack.enter_context(patch('lurker_lab.suites.desktop_storage_cleanup.capture_storage', side_effect=inventory))
+            stack.enter_context(patch('lurker_lab.suites.desktop.desktop_storage_cleanup.capture_storage', side_effect=inventory))
             if fault == 'compile':
                 stack.enter_context(patch(target + 'compile_x11_probe', side_effect=ValueError('unavailable')))
             result = case.run(lambda current: desktop_storage(current, self.inputs, self.identity, self.state,
@@ -185,7 +185,7 @@ class DesktopStorageControls(unittest.TestCase):
         client.wait.assert_called_once()
 
     def test_dragonfly_blocks_before_any_vault_operation_when_setid_trace_is_unavailable(self):
-        target = 'lurker_lab.suites.desktop_storage.'
+        target = 'lurker_lab.suites.desktop.desktop_storage.'
         identity = SimpleNamespace(host_id='dragonflybsd', system='DragonFly', uid=os.getuid())
         policy = {'capability': 'native-setid-exec-trace', 'observed': 0}
         for recipe_factory in (desktop_storage_recipe, desktop_handoff_recipe):

@@ -9,9 +9,9 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.namespace_directory import NamespaceDirectory, namespace_file_identity
-from lurker_lab.suites.payload_files import PayloadMismatch
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.directories.namespace_directory import NamespaceDirectory, namespace_file_identity
+from lurker_lab.suites.storage.payload_files import PayloadMismatch
 
 
 class NamespaceDirectoryControls(unittest.TestCase):
@@ -19,7 +19,7 @@ class NamespaceDirectoryControls(unittest.TestCase):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
         self.root=Path(temporary.name).resolve()
         self.expected={'system':platform.system(),'mountpoint':str(self.root),'readonly':False}
-        self.enterContext(patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=self.expected))
+        self.enterContext(patch('lurker_lab.suites.storage.mounted_identity.mounted_identity',return_value=self.expected))
         self.guard=MountGuard(str(self.root),self.expected,os.getuid());self.addCleanup(self.guard.close)
         self.guard.check_descriptor=Mock(side_effect=lambda fd,writable=False:mount_root_metadata(os.fstat(fd)))
 
@@ -67,7 +67,7 @@ class NamespaceDirectoryControls(unittest.TestCase):
                 with (patch.object(self.guard, 'expected', self.expected | {'system': system, 'filesystem': filesystem}),
                       patch.object(parent, 'verified_file', return_value=(descriptor, data, original)),
                       patch.object(parent, 'read', return_value=(data, renamed)),
-                      patch('lurker_lab.suites.namespace_directory.payload_file_record', return_value=held)):
+                      patch('lurker_lab.suites.directories.namespace_directory.payload_file_record', return_value=held)):
                     if accepted:
                         result = parent.rename_file('before', parent, 'after', original)
                         self.assertEqual((result['inode'], result['sha256']), (renamed['inode'], original['sha256']))

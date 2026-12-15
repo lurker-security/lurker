@@ -2,7 +2,7 @@
 
 from lurker_lab.suites.catalog import assertion
 from lurker_lab.suites.schema import case_key
-from lurker_lab.suites.storage_recipe import storage_command_assertions, storage_smoke_recipe
+from lurker_lab.suites.storage.storage_recipe import storage_command_assertions, storage_smoke_recipe
 
 
 def debian_ufs2_recipe():

@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.suites.netbsd import netbsd_plain_ffs as backing
 from lurker_lab.suites.cases import CaseBlocked
-from lurker_lab.suites.directory_preferences import DirectoryPreferences
+from lurker_lab.suites.directories.directory_preferences import DirectoryPreferences
 from lurker_lab.suites.netbsd.netbsd_preferences import NetBSDPreferences
 
 

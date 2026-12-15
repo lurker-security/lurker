@@ -1,7 +1,7 @@
 import unittest
 
 from lurker_lab.suites.freebsd.freebsd_shutdown_payload import check_before_reboot, mounted_target, pinned_files
-from lurker_lab.suites.payload_spec import payload_expectations
+from lurker_lab.suites.storage.payload_spec import payload_expectations
 
 
 class FreeBSDShutdownPayloadTests(unittest.TestCase):

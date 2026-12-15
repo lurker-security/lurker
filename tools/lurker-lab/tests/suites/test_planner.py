@@ -14,7 +14,7 @@ from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
 from lurker_lab.build.deb_build import ASSETS as LINUX_ASSETS
-from lurker_lab.suites import reader_seeds
+from lurker_lab.suites.storage import reader_seeds
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.inputs_transfer import pack_inputs, unpack_inputs
 from lurker_lab.suites.operations import supported_operations
@@ -199,7 +199,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertTrue(any("S06 uses the installed desktop" in item for item in frozen["presentation"]["limits"]))
         self.assertTrue(any("Mac S06 requires Accessibility" in item
                             for item in frozen["presentation"]["limits"]))
-        from lurker_lab.suites.payload_spec import storage_sources
+        from lurker_lab.suites.storage.payload_spec import storage_sources
         fixtures = read_json(root / "fixtures.json")
         self.assertEqual(fixtures['kind'], 'qualification')
         self.assertEqual(set(fixtures['payloads']), set(storage_sources()))
@@ -395,7 +395,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertFalse(any("setup" in item.lower() for item in frozen["presentation"]["limits"]))
 
     def test_storage_selection_freezes_every_payload_before_ssh_and_keeps_missing_inputs_explicit(self):
-        from lurker_lab.suites.payload_spec import storage_sources
+        from lurker_lab.suites.storage.payload_spec import storage_sources
         frozen = verify_archive(self.prepare(suite="storage"))
         self.assertEqual((frozen["catalog"]["kind"], len(frozen["plan"]["plan"])), ("storage-pilot", 10))
         import json
@@ -407,7 +407,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertTrue({"S03","S04"}<={row["id"] for row in frozen["plan"]["plan"]})
 
     def test_freebsd_storage_freezes_native_recipes_and_payloads_without_linux_policy_cases(self):
-        from lurker_lab.suites.payload_spec import storage_sources
+        from lurker_lab.suites.storage.payload_spec import storage_sources
         frozen = verify_archive(self.prepare(host='freebsd', suite='storage'))
         self.assertEqual(len(frozen['plan']['plan']), 10)
         self.assertEqual({row['host'] for row in frozen['plan']['plan']}, {'freebsd'})
@@ -424,7 +424,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertTrue(any('Linux, FreeBSD and NetBSD' in limit for limit in frozen['presentation']['limits']))
 
     def test_ufs2_freezes_input_lock_for_file_device_and_directory_cases(self):
-        from lurker_lab.suites.payload_spec import storage_sources
+        from lurker_lab.suites.storage.payload_spec import storage_sources
         root = self.prepare(host="fedora", suite="linux-ufs2-namespace")
         frozen = verify_archive(root)
         lock = read_json(root / "fixtures.json")

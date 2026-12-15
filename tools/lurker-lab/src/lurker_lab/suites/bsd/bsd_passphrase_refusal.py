@@ -6,7 +6,7 @@ from .bsd_veracrypt_evidence import native_session_listing
 from lurker_lab.suites.catalog import assertion
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.schema import case_key
-from lurker_lab.suites.storage_refusal_observation import closed_ciphertext_digest, observe_closed_refusal
+from lurker_lab.suites.storage.storage_refusal_observation import closed_ciphertext_digest, observe_closed_refusal
 
 
 ROUTES = {
@@ -18,7 +18,7 @@ ROUTES = {
 
 
 def bsd_passphrase_refusal_recipe(host, backend=None):
-    from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+    from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
     if host not in ROUTES or backend is not None and backend != ROUTES[host][0]:
         raise ValueError('BSD passphrase refusal requires its assigned file backend')

@@ -15,12 +15,12 @@ from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
 from lurker_lab.suites.catalog import pilot_recipes,qualification_catalog
 from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.linux.linux_force_recipe import CLOSED_ASSERTIONS, OPEN_ASSERTIONS
-from lurker_lab.suites.mounted_sqlite import sqlite_mount_actions
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
-from lurker_lab.suites.mounted_payload import payload_actions
+from lurker_lab.suites.storage.mounted_sqlite import sqlite_mount_actions
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
+from lurker_lab.suites.storage.mounted_payload import payload_actions
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.storage_recipe import storage_case_recipe
-from lurker_lab.suites.storage_smoke import linux_storage_smoke
+from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
+from lurker_lab.suites.storage.storage_smoke import linux_storage_smoke
 
 
 class StorageSmokeOrchestrationControls(unittest.TestCase):
@@ -35,16 +35,16 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.inventory={'valid':True,'schema':1,'mounts':[],'devices':[]};self.frontend_calls=[];self.native_calls=[];self.payload_calls=[]
         self.sqlite_identities = []
         self.bad_command=None;self.bad_chain=False;self.bad_payload=False;self.bad_created_source=False;self.bad_open_loop=False;self.retained_command=None;self.fixtures=[]
-        self.enterContext(patch('lurker_lab.suites.storage_smoke.storage_leaf_matches',return_value=True))
-        self.enterContext(patch('lurker_lab.suites.storage_smoke.capture_storage',return_value=(None,self.inventory)))
-        self.enterContext(patch('lurker_lab.suites.storage_smoke_cleanup.capture_storage',return_value=(None,self.inventory)))
+        self.enterContext(patch('lurker_lab.suites.storage.storage_smoke.storage_leaf_matches',return_value=True))
+        self.enterContext(patch('lurker_lab.suites.storage.storage_smoke.capture_storage',return_value=(None,self.inventory)))
+        self.enterContext(patch('lurker_lab.suites.storage.storage_smoke_cleanup.capture_storage',return_value=(None,self.inventory)))
         for module in ('storage_smoke','storage_cli_frontend','storage_helper_frontend','storage_cleanup'):
-            self.enterContext(patch('lurker_lab.suites.'+module+'.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}))
-        self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.installed_candidate',side_effect=self.admit_cli))
-        self.enterContext(patch('lurker_lab.suites.storage_helper_frontend.installed_helper',side_effect=self.admit_helper))
-        self.prepare=self.enterContext(patch('lurker_lab.suites.storage_smoke.prepare_storage_case_inputs',side_effect=self.prepare_inputs))
-        self.enterContext(patch('lurker_lab.suites.storage_smoke.storage_payload_case',side_effect=self.payload))
-        self.enterContext(patch('lurker_lab.suites.storage_smoke.LinuxStorageFixture',side_effect=self.fixture))
+            self.enterContext(patch('lurker_lab.suites.storage.'+module+'.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}))
+        self.enterContext(patch('lurker_lab.suites.storage.storage_cli_frontend.installed_candidate',side_effect=self.admit_cli))
+        self.enterContext(patch('lurker_lab.suites.storage.storage_helper_frontend.installed_helper',side_effect=self.admit_helper))
+        self.prepare=self.enterContext(patch('lurker_lab.suites.storage.storage_smoke.prepare_storage_case_inputs',side_effect=self.prepare_inputs))
+        self.enterContext(patch('lurker_lab.suites.storage.storage_smoke.storage_payload_case',side_effect=self.payload))
+        self.enterContext(patch('lurker_lab.suites.storage.storage_smoke.LinuxStorageFixture',side_effect=self.fixture))
 
     def admit_cli(self, case, state, *, after_reboot=False):
         self.assertFalse(after_reboot)
@@ -187,7 +187,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                 case = self.make_case(identifier)
                 with (patch(namespace + "read_ufs_module", return_value={"ready": True, "module": selected}),
                       patch(namespace + adapter + "_ufs_write_support", return_value={"status": "disabled"}) as probe,
-                      patch("lurker_lab.suites.storage_smoke.read_ufs_formatter") as formatter):
+                      patch("lurker_lab.suites.storage.storage_smoke.read_ufs_formatter") as formatter):
                     with self.assertRaises(CaseBlocked):
                         self.run_case(case)
                 probe.assert_called_once_with(self.identity.release, selected)
@@ -206,7 +206,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ('PASS', 'clean', 'retire'))
 
     def test_force_lifecycle_replaces_before_binding_and_refuses_after_writing_for_both_credentials(self):
-        module = 'lurker_lab.suites.storage_smoke.'
+        module = 'lurker_lab.suites.storage.storage_smoke.'
         for credential in ('passphrase', 'keyfile'):
             with self.subTest(credential=credential):
                 case = self.make_case('L03', credential=credential)
@@ -249,7 +249,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
     def check_btrfs_lifecycle(self, backend):
         case = self.make_case('V01', backend=backend)
         account = SimpleNamespace(pw_uid=65534)
-        module = 'lurker_lab.suites.storage_smoke.'
+        module = 'lurker_lab.suites.storage.storage_smoke.'
 
         def access(current, fixture, unrelated, *, filesystem):
             self.assertIs(current, case)
@@ -281,7 +281,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         from lurker_lab.suites.linux.linux_luks_refusal_recipe import WRONG_OPEN_ASSERTIONS
 
         case = self.make_case("V04")
-        with patch("lurker_lab.suites.storage_smoke.observe_wrong_luks_passphrase") as wrong:
+        with patch("lurker_lab.suites.storage.storage_smoke.observe_wrong_luks_passphrase") as wrong:
             def check_refusal(current, frontend, fixture, _passphrase):
                 self.assertEqual(frontend.last_dispatched, "close-write")
                 self.assertEqual((fixture.state["status"], fixture.state["next_phase"]), ("closed", 1))
@@ -295,7 +295,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual((case.status, case.cleanup), ("PASS", "clean"))
 
     def test_duplicate_luks_opens_run_after_writes_and_before_the_original_close(self):
-        from lurker_lab.suites.storage_duplicate_recipe import DUPLICATE_ASSERTIONS
+        from lurker_lab.suites.storage.storage_duplicate_recipe import DUPLICATE_ASSERTIONS
 
         case = self.make_case('V05')
 
@@ -306,14 +306,14 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
             for name in DUPLICATE_ASSERTIONS:
                 current.check(name, True)
 
-        with patch('lurker_lab.suites.storage_smoke.observe_file_duplicate_opens', side_effect=check_duplicates) as check:
+        with patch('lurker_lab.suites.storage.storage_smoke.observe_file_duplicate_opens', side_effect=check_duplicates) as check:
             self.run_case(case)
         check.assert_called_once()
         self.assertEqual(self.frontend_calls[-5:], ['close-write', 'open-append', 'close-append', 'open-verify', 'close-verify'])
         self.assertEqual((case.status, case.cleanup), ('PASS', 'clean'))
 
     def test_busy_luks_close_precedes_the_ordinary_close_and_reopen(self):
-        from lurker_lab.suites.storage_busy_recipe import BUSY_CLOSE_ASSERTIONS
+        from lurker_lab.suites.storage.storage_busy_recipe import BUSY_CLOSE_ASSERTIONS
 
         case = self.make_case('V06')
 
@@ -323,7 +323,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
             for name in BUSY_CLOSE_ASSERTIONS:
                 current.check(name, True)
 
-        with patch('lurker_lab.suites.storage_smoke.observe_busy_close', side_effect=check_busy) as check:
+        with patch('lurker_lab.suites.storage.storage_smoke.observe_busy_close', side_effect=check_busy) as check:
             self.run_case(case)
         check.assert_called_once()
         self.assertEqual(self.frontend_calls[-5:], ['close-write', 'open-append', 'close-append', 'open-verify', 'close-verify'])
@@ -344,7 +344,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
     def check_native_filesystem(self, selected_filesystem, backend="luks"):
         case = self.make_case("V01", filesystem=selected_filesystem, backend=backend)
         account = SimpleNamespace(pw_uid=65534)
-        module = "lurker_lab.suites.storage_smoke."
+        module = "lurker_lab.suites.storage.storage_smoke."
 
         def access(current, fixture, unrelated, *, filesystem):
             self.assertEqual((filesystem, unrelated, fixture.state["next_phase"]), (selected_filesystem, account, 2))
@@ -379,7 +379,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
     def test_fedora_requires_the_verified_rpm_driver_and_formatter_before_creating_storage(self):
         self.owner['host_id']=self.identity.host_id='fedora'
         case=self.make_case('D04')
-        module='lurker_lab.suites.storage_smoke.'
+        module='lurker_lab.suites.storage.storage_smoke.'
 
         def admit(current, inputs, identity, state):
             current.check('installed-rpm-match',True)
@@ -397,7 +397,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
 
     def test_debian_blocks_without_the_ufs2_formatter_before_creating_storage(self):
         case = self.make_case("D02")
-        module = "lurker_lab.suites.storage_smoke."
+        module = "lurker_lab.suites.storage.storage_smoke."
 
         def admit(current, inputs, identity, state):
             current.check("installed-deb-match", True)
@@ -415,7 +415,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
     def test_fedora_distribution_runs_namespace_and_releases_the_same_ufs2_fixture(self):
         self.owner['host_id']=self.identity.host_id='fedora'
         case=self.make_case('D04')
-        module='lurker_lab.suites.storage_smoke.'
+        module='lurker_lab.suites.storage.storage_smoke.'
 
         def admit(current, inputs, identity, state):
             current.check('installed-rpm-match',True)
@@ -432,7 +432,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
 
     def test_l05_records_each_released_driver_after_the_ufs2_namespace_and_payload(self):
         case = self.make_case("L05")
-        module = "lurker_lab.suites.storage_smoke."
+        module = "lurker_lab.suites.storage.storage_smoke."
 
         def admit(current, inputs):
             current.check("corrected-ufs2-driver-match", True)

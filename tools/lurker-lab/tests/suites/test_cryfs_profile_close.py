@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.cryfs_profile_close import UNMOUNT, assigned_mount, close_profile_mount, profile_mount_options
+from lurker_lab.suites.directories.cryfs_profile_close import UNMOUNT, assigned_mount, close_profile_mount, profile_mount_options
 from lurker_lab.common.mount_paths import mount_root_metadata
 
 

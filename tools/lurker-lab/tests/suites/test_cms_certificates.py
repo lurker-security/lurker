@@ -11,7 +11,7 @@ from lurker_lab.suites.file_crypto.cms_certificates import certificate_fixtures
 from lurker_lab.suites.file_crypto.cms_selection import select_provider
 from lurker_lab.suites.file_crypto.file_catalog import CMS_CERTIFICATE_LABELS, cms_recipient_recipe
 from lurker_lab.suites.packages.installed import private_environment
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 import test_workspace as fixtures
 
 

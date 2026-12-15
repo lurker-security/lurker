@@ -3,8 +3,8 @@ import unittest
 from lurker_lab.suites.netbsd.netbsd_reboot_recipe import netbsd_reboot_recipe
 from lurker_lab.suites.netbsd.netbsd_zfs_backing import normal_reboot_import
 from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
-from lurker_lab.suites.storage_payload_profile import NETBSD_ZFS_REBOOT, storage_payload_profile
-from lurker_lab.suites.storage_recipe import storage_case_recipe
+from lurker_lab.suites.storage.storage_payload_profile import NETBSD_ZFS_REBOOT, storage_payload_profile
+from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 
 
 class NetBSDZFSRebootTests(unittest.TestCase):

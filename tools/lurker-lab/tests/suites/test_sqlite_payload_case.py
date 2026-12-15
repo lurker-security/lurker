@@ -10,10 +10,10 @@ from unittest.mock import Mock
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case, CaseFailed
-from lurker_lab.suites.mounted_sqlite import sqlite_mount_actions
-from lurker_lab.suites.sqlite_recipe import sqlite_profile_recipe
-from lurker_lab.suites.sqlite_profile import sqlite_profile_actions
-from lurker_lab.suites.storage_payload_case import storage_payload_case
+from lurker_lab.suites.storage.mounted_sqlite import sqlite_mount_actions
+from lurker_lab.suites.storage.sqlite_recipe import sqlite_profile_recipe
+from lurker_lab.suites.storage.sqlite_profile import sqlite_profile_actions
+from lurker_lab.suites.storage.storage_payload_case import storage_payload_case
 from test_storage_payload_case import StoragePayloadCaseControls
 
 

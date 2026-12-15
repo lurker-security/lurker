@@ -3,12 +3,12 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.assertions import validate_expected
 from lurker_lab.suites.catalog import key_for, pilot_recipes, qualification_catalog
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
-from lurker_lab.suites.mounted_payload import payload_actions
-from lurker_lab.suites.payload_spec import storage_sources
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
+from lurker_lab.suites.storage.mounted_payload import payload_actions
+from lurker_lab.suites.storage.payload_spec import storage_sources
 from lurker_lab.suites.schema import case_key
-from lurker_lab.suites.storage_commands import default_storage_profile
-from lurker_lab.suites.storage_recipe import storage_case_recipe, storage_smoke_recipe, storage_smoke_key
+from lurker_lab.suites.storage.storage_commands import default_storage_profile
+from lurker_lab.suites.storage.storage_recipe import storage_case_recipe, storage_smoke_recipe, storage_smoke_key
 
 
 class StorageRecipeControls(unittest.TestCase):

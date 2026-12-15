@@ -5,7 +5,7 @@ import shutil
 
 from lurker_lab.suites.catalog import LINUX, assertion
 from .linux_guard import root_path
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 def linux_ntfs_recipe(host, identifier='L04', *, backend='luks'):

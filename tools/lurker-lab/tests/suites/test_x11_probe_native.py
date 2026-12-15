@@ -11,7 +11,7 @@ import tempfile
 import time
 import unittest
 
-from lurker_lab.suites.x11_probe import compile_x11_probe
+from lurker_lab.suites.desktop.x11_probe import compile_x11_probe
 
 
 def tool(name):

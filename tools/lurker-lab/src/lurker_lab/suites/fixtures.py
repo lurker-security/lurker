@@ -5,8 +5,8 @@ from importlib.resources import files
 from pathlib import Path
 
 from .catalog import BITCOIN
-from .payload_spec import PAGE_SOURCE, generated_page, storage_sources
-from .reader_seeds import BUNDLE_BYTES, BUNDLE_NAME, BUNDLE_SHA256, read_sealed_bundle
+from lurker_lab.suites.storage.payload_spec import PAGE_SOURCE, generated_page, storage_sources
+from lurker_lab.suites.storage.reader_seeds import BUNDLE_BYTES, BUNDLE_NAME, BUNDLE_SHA256, read_sealed_bundle
 from .schema import digest, evidence_path, fields, integer, schema, text
 
 

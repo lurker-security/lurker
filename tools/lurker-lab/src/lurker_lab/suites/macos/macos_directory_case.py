@@ -13,12 +13,12 @@ from .macos_backing import DRIVERS, IMAGE_BYTES, MOUNT_TYPES, backing_file, exac
 from .macos_directory_payload import SIDECAR
 from .macos_guardian_evidence import GUARDIAN_PREFIX, mount_record
 from .macos_image_case import HDIUTIL, MacImageLifecycle, admit_image_case
-from lurker_lab.suites.mount_probe import case_mount_probe
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
-from lurker_lab.suites.payload_spec import storage_sources
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
+from lurker_lab.suites.storage.payload_spec import storage_sources
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
 
 
 OPERATION = 'macos-directory-backing'

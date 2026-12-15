@@ -2,7 +2,7 @@
 
 from lurker_lab.suites.catalog import assertion, key_for
 from lurker_lab.suites.schema import case_key
-from lurker_lab.suites.storage_recipe import storage_command_assertions
+from lurker_lab.suites.storage.storage_recipe import storage_command_assertions
 
 
 FILESYSTEMS = {'xfs': 512, 'btrfs': 512, 'ufs2': 4096}

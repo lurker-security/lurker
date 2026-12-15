@@ -18,9 +18,9 @@ from lurker_lab.common.source import package_tools
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.helper_protocol import DECODE_DIAGNOSTIC, INVALID_REQUEST, helper_capabilities
-from lurker_lab.suites.helper_recipe import helper_smoke_recipe
-from lurker_lab.suites.helper_smoke import helper_smoke
+from lurker_lab.suites.interfaces.helper_protocol import DECODE_DIAGNOSTIC, INVALID_REQUEST, helper_capabilities
+from lurker_lab.suites.interfaces.helper_recipe import helper_smoke_recipe
+from lurker_lab.suites.interfaces.helper_smoke import helper_smoke
 from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.suites.workspace import BuildInputs
 from test_schema import plan
@@ -96,8 +96,8 @@ class NativeHelperSmokeControls(unittest.TestCase):
                     current.check('installed-artifact-match',unchanged()['bytes_match'])
                     current.check('installed-helper-admitted',True)
                     return str(binary)
-                with patch('lurker_lab.suites.helper_smoke.installed_helper',side_effect=admitted), \
-                     patch('lurker_lab.suites.helper_smoke.installed_package_unchanged',side_effect=unchanged):
+                with patch('lurker_lab.suites.interfaces.helper_smoke.installed_helper',side_effect=admitted), \
+                     patch('lurker_lab.suites.interfaces.helper_smoke.installed_package_unchanged',side_effect=unchanged):
                     outcome=case.run(lambda current:helper_smoke(current,inputs,identity,{}))
                 summary={'variant':variant,'status':outcome['status'],'cleanup':outcome['cleanup'],
                          'first_failure':next((v['id'] for v in outcome['steps'] if v['status']=='FAIL'),None)}

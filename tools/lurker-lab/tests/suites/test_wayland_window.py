@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.wayland_desktop import DisplayUnavailable, run_wayland_desktop
-from lurker_lab.suites.wayland_recipe import wayland_recipe
-from lurker_lab.suites.wayland_window import owned_wayland_window, software_toplevel_presented, wayland_input_events
+from lurker_lab.suites.desktop.wayland_desktop import DisplayUnavailable, run_wayland_desktop
+from lurker_lab.suites.desktop.wayland_recipe import wayland_recipe
+from lurker_lab.suites.desktop.wayland_window import owned_wayland_window, software_toplevel_presented, wayland_input_events
 
 
 class WaylandWindowTests(unittest.TestCase):
@@ -90,17 +90,17 @@ class WaylandWindowTests(unittest.TestCase):
         session.close_app.return_value = 0
         session.events.return_value = {'keys': [[1, 1], [1, 0]], 'sent': [], 'closes': 1}
         session.cleanup.return_value = True
-        with (patch('lurker_lab.suites.wayland_desktop.platform.system', return_value='Linux'),
-              patch('lurker_lab.suites.wayland_desktop.installed_desktop') as admitted,
-              patch('lurker_lab.suites.wayland_desktop.shutil.which', return_value=str(Path(__file__).resolve())),
-              patch('lurker_lab.suites.wayland_desktop.root_path', return_value=Path('/usr/bin/sway')),
-              patch('lurker_lab.suites.wayland_desktop.sha256_file', return_value='a' * 64),
-              patch('lurker_lab.suites.wayland_desktop.private_environment', return_value={}),
-              patch('lurker_lab.suites.wayland_desktop.software_toplevel_presented', return_value=True),
-              patch('lurker_lab.suites.wayland_desktop.owned_wayland_window', return_value=None),
-              patch('lurker_lab.suites.wayland_desktop.installed_package_unchanged',
+        with (patch('lurker_lab.suites.desktop.wayland_desktop.platform.system', return_value='Linux'),
+              patch('lurker_lab.suites.desktop.wayland_desktop.installed_desktop') as admitted,
+              patch('lurker_lab.suites.desktop.wayland_desktop.shutil.which', return_value=str(Path(__file__).resolve())),
+              patch('lurker_lab.suites.desktop.wayland_desktop.root_path', return_value=Path('/usr/bin/sway')),
+              patch('lurker_lab.suites.desktop.wayland_desktop.sha256_file', return_value='a' * 64),
+              patch('lurker_lab.suites.desktop.wayland_desktop.private_environment', return_value={}),
+              patch('lurker_lab.suites.desktop.wayland_desktop.software_toplevel_presented', return_value=True),
+              patch('lurker_lab.suites.desktop.wayland_desktop.owned_wayland_window', return_value=None),
+              patch('lurker_lab.suites.desktop.wayland_desktop.installed_package_unchanged',
                     return_value={'bytes_match': True, 'admin_owned': True}),
-              patch('lurker_lab.suites.wayland_desktop.PrivateWaylandDesktop', return_value=session)):
+              patch('lurker_lab.suites.desktop.wayland_desktop.PrivateWaylandDesktop', return_value=session)):
             def admit(current, original):
                 current.check('installed-artifact-match', True)
                 current.check('installed-desktop-admitted', True)

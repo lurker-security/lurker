@@ -5,8 +5,8 @@ import mmap
 import os
 import platform
 
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.payload_files import PayloadDirectory
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.payload_files import PayloadDirectory
 
 
 def cryfs_mount_matches(mount, vault, *, readonly=False):

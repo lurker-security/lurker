@@ -19,7 +19,7 @@ from .fixtures import add_reader_bundle, qualification_fixtures
 from .frozen import freeze_archive
 from .permissions import has_assigned_disk
 from .qa_catalog import assigned_catalog
-from .reader_seeds import BUNDLE_NAME
+from lurker_lab.suites.storage.reader_seeds import BUNDLE_NAME
 from .qualification_scope import PLATFORMS, filesystem_scope
 from .worker_dependencies import include_renderer
 

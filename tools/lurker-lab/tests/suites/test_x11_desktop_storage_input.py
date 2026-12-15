@@ -8,11 +8,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.desktop_exec import DesktopExecActivity
+from lurker_lab.suites.desktop.desktop_exec import DesktopExecActivity
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.x11_desktop_storage_input import X11DesktopStorageInput
-from lurker_lab.suites.x11_input_owner import DesktopInputUnavailable
+from lurker_lab.suites.desktop.x11_desktop_storage_input import X11DesktopStorageInput
+from lurker_lab.suites.desktop.x11_input_owner import DesktopInputUnavailable
 
 
 class InputOwner:
@@ -50,7 +50,7 @@ class DesktopStorageInputControls(unittest.TestCase):
         self.secret = b'Private-desktop-storage-passphrase-31827'
 
     def flow(self, *, simulate=True, **changes):
-        with patch('lurker_lab.suites.x11_desktop_storage_input.STORAGE_FIXTURE_BASE', str(self.base)):
+        with patch('lurker_lab.suites.desktop.x11_desktop_storage_input.STORAGE_FIXTURE_BASE', str(self.base)):
             flow = X11DesktopStorageInput(self.owner, self.execution, self.claim, self.secret, timeout=1, **changes)
         if simulate:
             flow._transition_ready = lambda action: True
@@ -107,7 +107,7 @@ class DesktopStorageInputControls(unittest.TestCase):
 
     def test_freebsd_resets_the_scroll_offset_when_create_switches_to_manage(self):
         self.claim['scope'] = 'installed-freebsd-storage-fixture'
-        with patch('lurker_lab.suites.x11_desktop_storage_input.FREEBSD_STORAGE_FIXTURE_BASE', str(self.base)):
+        with patch('lurker_lab.suites.desktop.x11_desktop_storage_input.FREEBSD_STORAGE_FIXTURE_BASE', str(self.base)):
             flow = self.flow(system='FreeBSD')
         flow.create()
         flow.open('write')
@@ -142,7 +142,7 @@ class DesktopStorageInputControls(unittest.TestCase):
         source.chmod(0o600)
         self.claim.update(scope='installed-netbsd-storage-fixture', source=storage_source_record(source.lstat()),
                           profile={'sidecar': {'size': 64}})
-        with patch('lurker_lab.suites.x11_desktop_storage_input.NETBSD_FIXTURE_BASE', str(self.base)):
+        with patch('lurker_lab.suites.desktop.x11_desktop_storage_input.NETBSD_FIXTURE_BASE', str(self.base)):
             with self.assertRaisesRegex(ValueError, 'private original directory'):
                 self.flow(system='NetBSD', append_only=True)
             source.with_name('image.cgdparams').touch(mode=0o600)

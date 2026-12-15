@@ -3,7 +3,7 @@ import mmap
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 
-from lurker_lab.suites.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_identity import MountGuard
 from lurker_lab.suites.netbsd.netbsd_cryfs_mapping import cryfs_mount_matches, netbsd_cryfs_mapping
 
 

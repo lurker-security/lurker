@@ -22,7 +22,7 @@ from .candidate_catalog import candidate_catalog
 from lurker_lab.suites.packages.candidate_installation import RESTORERS, admit_candidate, installation_check
 from lurker_lab.suites.packages.candidates import record_installed_package
 from .cases import Case
-from .power_campaign import power_key
+from lurker_lab.suites.campaigns.power_campaign import power_key
 from .classification import verified_in_place
 from lurker_lab.suites.packages.package_transfer import receive_package
 from .qa_catalog import assigned_catalog
@@ -390,7 +390,7 @@ def execute(request, job, *, resume=None):
             if resume["result"]["boot"]["after"] != identity.record() or identity.boot in boot_ids:
                 raise ValueError("native reboot result differs from the resumed boot")
             if power_key(host.id, checkpoint["case_key"]):
-                from .power_event import verify_cut
+                from lurker_lab.suites.campaigns.power_event import verify_cut
                 if (host.allow_hardware_stress_tests is not True or not request["round"].startswith("campaign-")
                         or not same_machine(before, identity) or identity.release != before.release
                         or lock.inspect() != owner):
@@ -573,7 +573,7 @@ def execute(request, job, *, resume=None):
                     current.block("setup", {"capability": flag})
             if continuing:
                 if qa and selection.get("campaign") == "power-loss":
-                    from .power_worker import run_power
+                    from lurker_lab.suites.campaigns.power_worker import run_power
                     if "boot" not in resume["result"] and resume["result"]["status"] != "BLOCKED":
                         raise ValueError("power-loss continuation lacks a new boot")
                     return run_power(current, context, checkpoint=checkpoint, result=resume["result"])
@@ -635,15 +635,15 @@ def execute(request, job, *, resume=None):
                 return install_assignment(current, context)
             if qa and "campaign" in selection and recipe["operation"] == selection["campaign"]:
                 if selection["campaign"] == "power-loss":
-                    from .power_worker import run_power
+                    from lurker_lab.suites.campaigns.power_worker import run_power
                     return run_power(current, context)
                 if selection["campaign"] == "signatures":
                     from lurker_lab.suites.openbsd.openbsd_signature_campaign import run_signature
                     return run_signature(current, context)
                 if selection["campaign"] in {"raid1c-descriptor", "firefox"}:
-                    from .conformance_worker import run_conformance
+                    from lurker_lab.suites.campaigns.conformance_worker import run_conformance
                     return run_conformance(current, context)
-                from .campaign_worker import run_campaign
+                from lurker_lab.suites.campaigns.campaign_worker import run_campaign
                 return run_campaign(current, context)
             execute_case(current, context)
             if recipe["operation"] == "package-install":

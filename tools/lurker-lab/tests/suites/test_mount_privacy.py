@@ -11,9 +11,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock,patch
 
-from lurker_lab.suites.mount_privacy import (privacy_packet, privacy_target_snapshot, run_privacy_probe,
+from lurker_lab.suites.storage.mount_privacy import (privacy_packet, privacy_target_snapshot, run_privacy_probe,
                                             validate_privacy_denials, validate_privacy_identity)
-from lurker_lab.suites.mount_privacy_program import administrator_mount_privacy_source
+from lurker_lab.suites.storage.mount_privacy_program import administrator_mount_privacy_source
 
 
 class MountPrivacyControls(unittest.TestCase):
@@ -67,7 +67,7 @@ class MountPrivacyControls(unittest.TestCase):
     def test_nontraversable_parent_refuses_before_opening_payload(self):
         with tempfile.TemporaryDirectory() as directory:
             parent=Path(directory).resolve();parent.chmod(0o700)
-            with patch('lurker_lab.suites.mount_privacy.root_path',side_effect=lambda path,*args:path):
+            with patch('lurker_lab.suites.storage.mount_privacy.root_path',side_effect=lambda path,*args:path):
                 with self.assertRaisesRegex(ValueError,'not traversable'):privacy_target_snapshot(parent/'mount')
 
     def test_missing_distinct_unprivileged_account_refuses_before_fixture_io(self):

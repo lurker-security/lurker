@@ -3,8 +3,8 @@ import struct
 import unittest
 from unittest.mock import Mock
 
-from lurker_lab.suites.cryfs_envelope import EXPECTED_FIELDS, INNER_HEADER, authenticated_create_profile
-from lurker_lab.suites.directory_profile import CRYFS_MAGIC
+from lurker_lab.suites.directories.cryfs_envelope import EXPECTED_FIELDS, INNER_HEADER, authenticated_create_profile
+from lurker_lab.suites.directories.directory_profile import CRYFS_MAGIC
 
 
 def padded(value, length):

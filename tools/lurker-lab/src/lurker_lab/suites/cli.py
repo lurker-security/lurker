@@ -17,7 +17,7 @@ from lurker_lab.suites.freebsd.freebsd_shutdown_payload import SHUTDOWN_CASES
 from .full_report import publish_full_report
 from lurker_lab.suites.macos.macos_recovery import recover_macos
 from .publication import replay_snapshot
-from .reader_seeds import prepare_reader_seeds
+from lurker_lab.suites.storage.reader_seeds import prepare_reader_seeds
 from .snapshots import exit_code
 
 
@@ -70,7 +70,7 @@ def main(argv=None):
     signatures.add_argument("--config", type=Path, required=True)
     signatures.add_argument("--packages", type=Path, required=True)
     signatures.add_argument("--host", action="append", required=True, help="select at least two hosts, first for single download")
-    from .campaign_catalog import CAMPAIGNS
+    from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
     campaign = commands.add_parser("campaign", help="run one native campaign on a disposable host")
     campaign.add_argument("--config", type=Path, required=True)
     campaign.add_argument("--packages", type=Path, required=True)
@@ -128,7 +128,7 @@ def main(argv=None):
         site = (load_site(args.config, package_qa=True) if args.action in {"all", "pilot", "campaign", "signatures", "collect", "recover"}
                 else load_site(args.config))
         if args.action == "signatures":
-            from .signature_campaign import run_signatures
+            from lurker_lab.suites.campaigns.signature_campaign import run_signatures
             result = run_signatures(site.output_root, args.packages, args.host)
             page = publish_full_report([site.output_root])
             sys.stdout.write(json_bytes(result | {"full_report": str(page)}).decode())

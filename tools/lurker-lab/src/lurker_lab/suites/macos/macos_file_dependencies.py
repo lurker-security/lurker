@@ -13,7 +13,7 @@ from lurker_lab.suites.file_crypto.file_output import staging_observation
 from lurker_lab.suites.file_crypto.file_truncated import private_regular
 from lurker_lab.suites.packages.installed import macos_candidate, private_environment
 from .macos_file_isolation import discovery_scope, executable_record, sandbox_prefix
-from lurker_lab.suites.private_cleanup import cleanup_private_trees, observe_tree
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, observe_tree
 
 
 def prepare_isolation(case, inputs, environment, control, retained):

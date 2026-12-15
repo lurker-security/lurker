@@ -7,8 +7,8 @@ import platform
 import pwd
 import stat
 
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.payload_files import PayloadDirectory
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.payload_files import PayloadDirectory
 
 
 def named_acl_result(descriptor, uid):

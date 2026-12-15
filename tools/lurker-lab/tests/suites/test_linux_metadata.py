@@ -13,8 +13,8 @@ from lurker_lab.suites.linux.linux_metadata_recipe import linux_metadata_recipe
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_scope import metadata_scope_keys
-from lurker_lab.suites.tcrypt_header import expected_tcrypt_header
-from lurker_lab.suites.terminal_credentials import PASSPHRASE_ENTRY
+from lurker_lab.suites.storage.tcrypt_header import expected_tcrypt_header
+from lurker_lab.suites.interfaces.terminal_credentials import PASSPHRASE_ENTRY
 
 
 class LinuxMetadataControls(unittest.TestCase):

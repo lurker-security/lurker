@@ -6,13 +6,13 @@ import platform
 
 from lurker_lab.suites.bsd.bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
 from lurker_lab.suites.bsd.bsd_worker_loss import BSDWorkerLoss, bsd_worker_loss_recipe
-from lurker_lab.suites.cryfs_profile import cryfs_profile_recipe, inspect_cryfs_create_profile
-from lurker_lab.suites.directory_busy import directory_busy_recipe
-from lurker_lab.suites.directory_credential_recipe import directory_credential_recipe
-from lurker_lab.suites.directory_duplicate import directory_duplicate_recipe
-from lurker_lab.suites.directory_profile import directory_profile_recipe
+from lurker_lab.suites.directories.cryfs_profile import cryfs_profile_recipe, inspect_cryfs_create_profile
+from lurker_lab.suites.directories.directory_busy import directory_busy_recipe
+from lurker_lab.suites.directories.directory_credential_recipe import directory_credential_recipe
+from lurker_lab.suites.directories.directory_duplicate import directory_duplicate_recipe
+from lurker_lab.suites.directories.directory_profile import directory_profile_recipe
 
-from lurker_lab.suites.directory_preferences import (DirectoryPreferences, case_sessions, directory_destination_recipe,
+from lurker_lab.suites.directories.directory_preferences import (DirectoryPreferences, case_sessions, directory_destination_recipe,
                                     directory_preferences_recipe, directory_wrong_credential_recipe,
                                     registered_native_mount_matches,
                                     writable_freebsd_preferences_mount)
@@ -21,7 +21,7 @@ from .freebsd_plain_ufs2 import (FREEBSD_EXT4_FORMAT, FREEBSD_FUSE_BACKINGS, FRE
                                 administrator_plain_ufs2_source)
 from .freebsd_state import storage_restored
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from lurker_lab.suites.packages.pkg_guard import root_path
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from lurker_lab.suites.packages.pkg_program import administrator_python

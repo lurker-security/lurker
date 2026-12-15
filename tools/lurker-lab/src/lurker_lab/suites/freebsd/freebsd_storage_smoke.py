@@ -8,7 +8,7 @@ from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, freebsd_fuse_sect
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS
 from .freebsd_zfs_identity import validate_freebsd_vault_pool
-from lurker_lab.suites.hammer2_data import HAMMER2_UUID
+from lurker_lab.suites.storage.hammer2_data import HAMMER2_UUID
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 
@@ -166,7 +166,7 @@ def require_freebsd_filesystem_tools(case, filesystem):
 
 
 def freebsd_storage_smoke(case, inputs, identity, state, archive, owner):
-    from lurker_lab.suites.storage_smoke import installed_storage_smoke
+    from lurker_lab.suites.storage.storage_smoke import installed_storage_smoke
     if identity.system != 'FreeBSD':
         raise ValueError('FreeBSD installed storage requires its assigned native host')
     require_freebsd_filesystem_tools(case, case.recipe['parameters'].get('filesystem_option'))

@@ -4,10 +4,10 @@ import os
 from pathlib import Path
 import platform
 
-from lurker_lab.suites.directory_credential_recipe import directory_credential_recipe
+from lurker_lab.suites.directories.directory_credential_recipe import directory_credential_recipe
 
 from lurker_lab.suites.catalog import LINUX
-from lurker_lab.suites.directory_preferences import DirectoryPreferences, case_sessions, directory_preferences_recipe, writable_fuse
+from lurker_lab.suites.directories.directory_preferences import DirectoryPreferences, case_sessions, directory_preferences_recipe, writable_fuse
 from .linux_block_file_recipe import require_apfs_formatter, require_hammer2_formatter
 from .linux_guard import administrator_python, root_path
 from .linux_ntfs_case import require_native_ntfs
@@ -17,7 +17,7 @@ from .linux_state import mount_inventory, storage_restored
 from .linux_ufs_module import admit_corrected_ufs2_driver, admit_writable_ufs1, read_ufs_formatter
 from .linux_zfs_identity import require_zfs_tools
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_identity import linux_mount_identity, mount_unescape
+from lurker_lab.suites.storage.mounted_identity import linux_mount_identity, mount_unescape
 from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
 
 

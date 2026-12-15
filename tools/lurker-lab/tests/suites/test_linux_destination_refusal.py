@@ -49,7 +49,7 @@ class DestinationScopeControls(unittest.TestCase):
                 return {'exit': 1, 'diagnostics': {'existing-destination': True}}
 
             case.private_terminal_operation.side_effect = terminal
-            with patch('lurker_lab.suites.directory_preferences.terminal_check'):
+            with patch('lurker_lab.suites.directories.directory_preferences.terminal_check'):
                 fixture.exercise_destination_refusal()
             case.check.assert_any_call('fixture-ready', True)
             case.check.assert_any_call('destination-unchanged', False)

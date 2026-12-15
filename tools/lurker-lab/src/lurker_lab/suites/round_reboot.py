@@ -20,7 +20,7 @@ from .catalog import LINUX
 from lurker_lab.common.commands import utc_now
 from lurker_lab.suites.freebsd.freebsd_reboot_case import REBOOT_KEYS
 from lurker_lab.suites.freebsd.freebsd_shutdown import FIXTURE_ROOT, NativeShutdown, exercise, reboot_and_observe, verify_shutdown
-from .power_campaign import power_key, power_recipe
+from lurker_lab.suites.campaigns.power_campaign import power_key, power_recipe
 from .qualification_scope import reboot_scope_keys
 from .progress import record_progress
 from .reboot_policy import PLATFORM_REBOOT_KEYS
@@ -135,7 +135,7 @@ def run_reboot_case(root, transport, host, request, job, checkpoint):
     if result_path.exists():
         return read_json(result_path)
     if power_key(host.id, checkpoint['case_key']):
-        from .power_observer import observe_power_cut
+        from lurker_lab.suites.campaigns.power_observer import observe_power_cut
         result = observe_power_cut(transport, host, request, checkpoint, local)
         atomic_json(result_path, result)
         return result

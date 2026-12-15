@@ -15,14 +15,14 @@ from .freebsd_state import parse_mounts
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
 from .freebsd_zfs_identity import (FREEBSD_VAULT_ZFS_POOL, decode_freebsd_zfs_filesystem,
                                   read_freebsd_zfs_filesystem, validate_freebsd_vault_pool)
-from lurker_lab.suites.hammer2_data import HAMMER2_UUID
+from lurker_lab.suites.storage.hammer2_data import HAMMER2_UUID
 from lurker_lab.suites.linux.linux_exfat_identity import decode_exfat_boot_sector
 from lurker_lab.suites.linux.linux_ext4_identity import decode_ext4_superblock
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux.linux_ntfs_identity import decode_ntfs_boot_sector
 from lurker_lab.suites.linux.linux_zfs_identity import decode_zfs_pool
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_identity import mount_unescape
+from lurker_lab.suites.storage.mounted_identity import mount_unescape
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
 from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
 

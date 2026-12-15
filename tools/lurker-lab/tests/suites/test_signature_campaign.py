@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from lurker_lab.suites.report_scope import report_labels
 from lurker_lab.suites.report_supplements import read_supplements
-from lurker_lab.suites.signature_campaign import run_signatures
+from lurker_lab.suites.campaigns.signature_campaign import run_signatures
 from test_planner import tool_identity
 
 
@@ -21,7 +21,7 @@ class SignatureTests(unittest.TestCase):
             path = self.packages / name
             path.parent.mkdir(parents=True)
             path.write_bytes(name.encode())
-        identity = patch("lurker_lab.suites.signature_campaign.tools_identity", return_value=tool_identity())
+        identity = patch("lurker_lab.suites.campaigns.signature_campaign.tools_identity", return_value=tool_identity())
         identity.start()
         self.addCleanup(identity.stop)
 

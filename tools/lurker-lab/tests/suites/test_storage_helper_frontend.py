@@ -11,8 +11,8 @@ from unittest.mock import Mock,patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.linux.debian_ufs2_recipe import debian_ufs2_recipe
-from lurker_lab.suites.storage_helper_frontend import HelperStorageFrontend
-from lurker_lab.suites.storage_recipe import storage_command_assertions, storage_smoke_recipe
+from lurker_lab.suites.storage.storage_helper_frontend import HelperStorageFrontend
+from lurker_lab.suites.storage.storage_recipe import storage_command_assertions, storage_smoke_recipe
 
 
 class StorageHelperFrontendControls(unittest.TestCase):
@@ -36,8 +36,8 @@ class StorageHelperFrontendControls(unittest.TestCase):
         def admitted(case,state):
             case.check('installed-artifact-match',True);case.check('installed-helper-admitted',True)
             return '/usr/lib/lurker/bin/lurker-helper'
-        self.admission=self.enterContext(patch('lurker_lab.suites.storage_helper_frontend.installed_helper',side_effect=admitted))
-        self.source=self.enterContext(patch('lurker_lab.suites.storage_helper_frontend.installed_package_unchanged',
+        self.admission=self.enterContext(patch('lurker_lab.suites.storage.storage_helper_frontend.installed_helper',side_effect=admitted))
+        self.source=self.enterContext(patch('lurker_lab.suites.storage.storage_helper_frontend.installed_package_unchanged',
                                            return_value={'bytes_match':True,'admin_owned':True}))
         self.enterContext(patch('platform.system',return_value='Linux'))
         self.image='/var/db/lurker-lab/storage-fixtures/'+('a'*32)+'/source/image';self.mountpoint=self.image.rsplit('/source/image',1)[0]+'/mnt'
@@ -159,7 +159,7 @@ class StorageHelperFrontendControls(unittest.TestCase):
         self.assertEqual(self.admission.call_count,calls);self.case.private_json_operation.assert_not_called()
 
     def test_missing_or_invalid_installed_helper_digest_cannot_construct_input_authority(self):
-        with patch('lurker_lab.suites.storage_helper_frontend.installed_helper',return_value='/usr/lib/lurker/bin/lurker-helper'):
+        with patch('lurker_lab.suites.storage.storage_helper_frontend.installed_helper',return_value='/usr/lib/lurker/bin/lurker-helper'):
             for record in ({},{'executable':True,'sha256':'bad'},{'executable':False,'sha256':'c'*64}):
                 state={'installed':{'files':{'usr/lib/lurker/bin/lurker-helper':record}}}
                 with self.assertRaises(ValueError):
@@ -174,7 +174,7 @@ class StorageHelperFrontendControls(unittest.TestCase):
                                   **({'source':self.original_source} if action.startswith('open-') else {}))
         self.case.status='FAIL';original=list(self.case.steps)
         self.case.cleanup_private_json_operation=Mock(return_value={'exit':0})
-        with patch('lurker_lab.suites.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}):
+        with patch('lurker_lab.suites.storage.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}):
             self.frontend.cleanup_close('write')
             with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
         request=self.case.cleanup_private_json_operation.call_args.args[5]

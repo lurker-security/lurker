@@ -12,7 +12,7 @@ from lurker_lab.suites.linux.opensuse_ufs2_access import (
     ACTIONS, DROP_LOGIN_PRIVILEGES, UNRELATED_ACCESS, unrelated_access_denied, unrelated_account,
     unrelated_command, verify_reopened_access,
 )
-from lurker_lab.suites.payload_spec import payload_expectations
+from lurker_lab.suites.storage.payload_spec import payload_expectations
 
 
 class OpenSuseUfs2AccessTests(unittest.TestCase):

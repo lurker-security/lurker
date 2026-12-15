@@ -9,11 +9,11 @@ import shutil
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mount_probe import NativeMountProbe, compile_mount_probe
-from lurker_lab.suites.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mount_probe import NativeMountProbe, compile_mount_probe
+from lurker_lab.suites.storage.mounted_identity import MountGuard
 from .netbsd_cryfs_mapping import cryfs_mount_matches, netbsd_cryfs_mapping
 from .netbsd_mapping_recipe import netbsd_mapping_recipe
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 def cryfs_process_snapshot(operation, case, inputs, environment, label):

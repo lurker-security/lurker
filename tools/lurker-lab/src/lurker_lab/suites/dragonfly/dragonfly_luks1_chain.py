@@ -14,7 +14,7 @@ from .dragonfly_ufs1_identity import dragonfly_ufs1_identity
 from .dragonfly_vnode_identity import dragonfly_vnode_identity
 from lurker_lab.suites.freebsd.freebsd_state import parse_mounts
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_identity import mount_unescape
+from lurker_lab.suites.storage.mounted_identity import mount_unescape
 from lurker_lab.suites.packages.pkg_guard import root_path
 
 

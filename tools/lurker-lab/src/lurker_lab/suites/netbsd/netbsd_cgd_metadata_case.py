@@ -7,11 +7,11 @@ from lurker_lab.suites.packages.installed import private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .netbsd_cgd_metadata_recipe import SIDECAR_FIELDS
 from .netbsd_fixture_case import NetBSDStorageFixture
-from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend
-from lurker_lab.suites.storage_fixture_case import StorageFixtureFailure
-from lurker_lab.suites.storage_inventory import capture_storage
-from lurker_lab.suites.storage_smoke import storage_leaf_matches
-from lurker_lab.suites.storage_smoke_cleanup import cleanup_storage_smoke
+from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
+from lurker_lab.suites.storage.storage_fixture_case import StorageFixtureFailure
+from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_smoke import storage_leaf_matches
+from lurker_lab.suites.storage.storage_smoke_cleanup import cleanup_storage_smoke
 
 
 def observe_fixture(case, fixture, action, assertion):

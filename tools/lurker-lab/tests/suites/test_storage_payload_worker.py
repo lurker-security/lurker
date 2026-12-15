@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock,Mock,patch
 
-from lurker_lab.suites.storage_payload_worker import main,run_storage_payload,storage_payload_manifest
-from lurker_lab.suites.mounted_payload import PayloadFailure
+from lurker_lab.suites.storage.storage_payload_worker import main,run_storage_payload,storage_payload_manifest
+from lurker_lab.suites.storage.mounted_payload import PayloadFailure
 
 
 class StoragePayloadManifestControls(unittest.TestCase):
@@ -251,7 +251,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
     def test_worker_waits_original_probe_handles_before_printing_terminal_failure(self):
         first,second=Mock(),Mock();events=[]
         first.wait.side_effect=lambda:events.append('first');second.wait.side_effect=lambda:events.append('second')
-        with patch('lurker_lab.suites.storage_payload_worker.native_probe._probe_children',[first,second]), \
+        with patch('lurker_lab.suites.storage.storage_payload_worker.native_probe._probe_children',[first,second]), \
              patch('builtins.print',side_effect=lambda value:events.append(json.loads(value))):
             code=main([])
         self.assertEqual(code,1);self.assertEqual(events[:2],['first','second'])
@@ -284,7 +284,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
         output=self.root/'native-output.json';output.write_text(json.dumps(self.value['expected_chain']))
         stderr=self.root/'native-stderr';stderr.write_bytes(b'')
         response={'exit':0,'stdout':{'path':str(output)},'stderr':{'path':str(stderr)}}
-        module='lurker_lab.suites.storage_payload_worker.'
+        module='lurker_lab.suites.storage.storage_payload_worker.'
         with patch(module+'load_payload_inputs',return_value={}),patch(module+'administrator_python',return_value='/usr/bin/python3'), \
              patch(module+'native_probe.native_query',side_effect=[response,ValueError('fixed source refusal')]), \
              patch(module+'MountGuard',return_value=MagicMock()),patch(module+'run_payload_phase',side_effect=PayloadFailure(receipt)):

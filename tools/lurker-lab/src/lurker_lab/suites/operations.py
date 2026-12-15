@@ -19,13 +19,13 @@ from lurker_lab.suites.file_crypto.cms_mixed import cms_mixed
 from lurker_lab.suites.file_crypto.file_output import file_output
 from lurker_lab.suites.file_crypto.file_truncated import file_truncated
 from lurker_lab.suites.file_crypto.file_dependencies import file_dependencies
-from .helper_smoke import helper_smoke
-from .credential_smoke import credential_smoke
-from .desktop_smoke import desktop_smoke
-from .desktop_mismatch import desktop_mismatch
+from lurker_lab.suites.interfaces.helper_smoke import helper_smoke
+from lurker_lab.suites.interfaces.credential_smoke import credential_smoke
+from lurker_lab.suites.desktop.desktop_smoke import desktop_smoke
+from lurker_lab.suites.desktop.desktop_mismatch import desktop_mismatch
 from lurker_lab.suites.macos.macos_desktop_mismatch import macos_desktop_mismatch
-from .desktop_storage import desktop_storage
-from .wayland_desktop import run_wayland_desktop
+from lurker_lab.suites.desktop.desktop_storage import desktop_storage
+from lurker_lab.suites.desktop.wayland_desktop import run_wayland_desktop
 from lurker_lab.suites.packages.deb_install import cycle_deb, install_deb
 from lurker_lab.suites.packages.arch_install import cycle_arch, install_arch
 from lurker_lab.suites.packages.gentoo_install import cycle_gentoo, install_gentoo
@@ -119,7 +119,7 @@ from .reboot_policy import OPERATION as GUEST_REBOOT_POLICY, guest_reboot_policy
 from lurker_lab.suites.packages.rpm_install import cycle_rpm, install_rpm
 from .workspace import script_tests, workspace_check, workspace_tests
 from .catalog import LINUX
-from .storage_smoke import installed_storage_smoke, linux_storage_smoke
+from lurker_lab.suites.storage.storage_smoke import installed_storage_smoke, linux_storage_smoke
 from lurker_lab.suites.freebsd.freebsd_storage_smoke import freebsd_storage_smoke
 from lurker_lab.suites.freebsd.freebsd_geli_case import freebsd_geli_profile_case
 from lurker_lab.suites.freebsd.freebsd_geli_recipe import OPERATION as FREEBSD_GELI_PROFILE
@@ -136,9 +136,9 @@ from lurker_lab.suites.linux.linux_keyslots import linux_keyslots
 from lurker_lab.suites.linux.linux_luks_device import OPERATION as LINUX_LUKS_DEVICE, linux_luks_device
 from lurker_lab.suites.linux.linux_metadata import linux_metadata
 from lurker_lab.suites.linux.linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA, VERACRYPT_OPERATION
-from .storage_options import storage_option_refusal
+from lurker_lab.suites.storage.storage_options import storage_option_refusal
 from lurker_lab.suites.bsd.bsd_destination_refusal import OPERATION as BSD_DESTINATION_REFUSAL, ROUTES as BSD_DESTINATION_ROUTES, bsd_destination_refusal
-from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS, OPERATION as STORAGE_OPTION_REFUSAL
+from lurker_lab.suites.storage.storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS, OPERATION as STORAGE_OPTION_REFUSAL
 from lurker_lab.suites.linux.linux_cross_mode import cross_mode
 from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount
 

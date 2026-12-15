@@ -6,7 +6,7 @@ import select
 import termios
 import time
 
-from lurker_lab.suites.terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt
+from lurker_lab.suites.interfaces.terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt
 
 
 def validate_private_terminal(prompts, credentials, diagnostics, seconds):

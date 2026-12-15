@@ -1,8 +1,8 @@
 """Freeze the Gentoo distribution case for the installed Portage candidate."""
 
 from lurker_lab.suites.catalog import DIMENSIONS, assertion, key_for
-from lurker_lab.suites.mounted_payload import payload_actions
-from lurker_lab.suites.payload_spec import storage_sources
+from lurker_lab.suites.storage.mounted_payload import payload_actions
+from lurker_lab.suites.storage.payload_spec import storage_sources
 from lurker_lab.suites.schema import case_key
 
 

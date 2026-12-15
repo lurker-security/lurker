@@ -10,8 +10,8 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.helper_open_client import HelperOpenObserverClient, validate_helper_open_request
-from lurker_lab.suites.storage_commands import storage_helper_request
+from lurker_lab.suites.interfaces.helper_open_client import HelperOpenObserverClient, validate_helper_open_request
+from lurker_lab.suites.storage.storage_commands import storage_helper_request
 from test_helper_open_facts import open_observer_facts
 
 
@@ -20,7 +20,7 @@ class HelperOpenClientControls(unittest.TestCase):
         self.root=Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.context,self.opening,self.ready,self.completed=open_observer_facts();self.mode='complete';self.processes=[]
         self.guardian,self.launcher=self.ready['guardian'],self.ready['launcher'];self.deadline=utc_text(utc_now()+timedelta(seconds=3))
-        module='lurker_lab.suites.helper_create_client.'
+        module='lurker_lab.suites.interfaces.helper_create_client.'
         self.enterContext(patch(module+'linux_process_identity',return_value=self.guardian))
         self.enterContext(patch(module+'administrator_python',return_value=sys.executable))
         self.enterContext(patch(module+'root_path',side_effect=lambda value:value))

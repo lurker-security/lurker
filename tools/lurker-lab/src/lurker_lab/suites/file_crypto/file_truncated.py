@@ -14,7 +14,7 @@ from .file_output import staging_observation
 from .file_truncated_recipe import TRUNCATIONS
 from .gpg_isolation import GnuPGIsolation
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
-from lurker_lab.suites.private_cleanup import cleanup_private_trees, observe_tree
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, observe_tree
 
 
 def truncated_length(name, length):

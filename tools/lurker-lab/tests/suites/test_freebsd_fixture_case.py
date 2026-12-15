@@ -10,9 +10,9 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.freebsd import freebsd_fixture_case as control
-from lurker_lab.suites.storage_fixture_case import StorageFixtureFailure
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
-from lurker_lab.suites.sqlite_recipe import sqlite_profile_recipe
+from lurker_lab.suites.storage.storage_fixture_case import StorageFixtureFailure
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.sqlite_recipe import sqlite_profile_recipe
 
 
 class FreeBSDFixtureCaseControls(unittest.TestCase):
@@ -84,7 +84,7 @@ class FreeBSDFixtureCaseControls(unittest.TestCase):
         close.assert_called_once_with(123)
         request = json.loads(self.case.operation.call_args.kwargs['control_input'])
         self.assertEqual(request['expected_mount'], mounted)
-        with patch('lurker_lab.suites.storage_fixture_case.MountGuard') as guard:
+        with patch('lurker_lab.suites.storage.storage_fixture_case.MountGuard') as guard:
             self.fixture.mount_guard()
         guard.assert_called_once_with(self.claim['mountpoint'], mounted, os.getuid(), probe=self.probe)
 

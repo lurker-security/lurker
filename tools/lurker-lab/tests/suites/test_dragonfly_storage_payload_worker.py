@@ -5,9 +5,9 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from lurker_lab.suites import storage_payload_worker as worker
+from lurker_lab.suites.storage import storage_payload_worker as worker
 from lurker_lab.suites.dragonfly import dragonfly_mount
-from lurker_lab.suites.storage_payload_profile import DRAGONFLY_CONFIGURED_CLOSE
+from lurker_lab.suites.storage.storage_payload_profile import DRAGONFLY_CONFIGURED_CLOSE
 
 
 class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):

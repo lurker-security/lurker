@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.directory_payload import directory_payload, directory_payload_actions
+from lurker_lab.suites.directories.directory_payload import directory_payload, directory_payload_actions
 from lurker_lab.suites.dragonfly.dragonfly_combined_reboot import (
     CombinedReboot, dragonfly_combined_reboot_case, dragonfly_combined_reboot_recipe,
 )
@@ -16,7 +16,7 @@ from lurker_lab.suites.dragonfly.dragonfly_directory_reboot import DragonFlyDire
 from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
-from lurker_lab.suites.payload_spec import payload_expectations
+from lurker_lab.suites.storage.payload_spec import payload_expectations
 
 
 MODULE = 'lurker_lab.suites.dragonfly.dragonfly_combined_reboot.'
@@ -140,7 +140,7 @@ class CombinedRebootTests(unittest.TestCase):
                 'installed_package_unchanged': lambda state: {'bytes_match': True, 'admin_owned': True},
                 'bsd_directory_access_and_features': access}.items():
             self.enterContext(patch(MODULE + key, value))
-        self.enterContext(patch('lurker_lab.suites.directory_lifecycle.execute_directory_payload', payload))
+        self.enterContext(patch('lurker_lab.suites.directories.directory_lifecycle.execute_directory_payload', payload))
         self.enterContext(patch.object(CombinedReboot, '__init__', initialize))
         self.enterContext(patch.object(CombinedReboot, 'finish_cleanup', cleanup))
         self.enterContext(patch.object(CombinedReboot, 'session_remains', return_value=False))
@@ -206,7 +206,7 @@ class CombinedRebootTests(unittest.TestCase):
         fixture.backing_action.assert_not_called()
 
     def test_each_engine_has_a_distinct_payload_journal(self):
-        prefix = 'lurker_lab.suites.directory_payload.'
+        prefix = 'lurker_lab.suites.directories.directory_payload.'
         request = dict(schema=1, phase='write', mount={}, work=str(self.root), compiled={}, lock={})
         with (patch(prefix + 'directory_workload_guard'), patch(prefix + 'load_payload_inputs'),
               patch(prefix + 'run_payload_phase') as phase):

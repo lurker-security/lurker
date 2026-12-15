@@ -3,7 +3,7 @@
 import os
 import platform
 
-from lurker_lab.suites.directory_busy import directory_busy_recipe
+from lurker_lab.suites.directories.directory_busy import directory_busy_recipe
 from .linux_preferences import LinuxPreferences, linux_preferences_recipe
 
 

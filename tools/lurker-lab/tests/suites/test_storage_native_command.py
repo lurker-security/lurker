@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import read_json
-from lurker_lab.suites import storage_native_command as module
+from lurker_lab.suites.storage import storage_native_command as module
 
 
 class StorageNativeCommandControls(unittest.TestCase):

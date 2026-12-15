@@ -16,13 +16,13 @@ from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes,atomic_json,sha256_file
 from lurker_lab.common.transport.ssh import Identity
-from lurker_lab.suites.encrypted_control import encrypted_control_unreferenced
+from lurker_lab.suites.storage.encrypted_control import encrypted_control_unreferenced
 from lurker_lab.suites.linux.linux_cryptsetup_policy import cryptsetup_policy_primitives_source,native_cryptsetup_tool
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
 from lurker_lab.suites.linux.linux_process_watch import LinuxProcessWatch
 from lurker_lab.common.checks.native_probe import native_query
-from lurker_lab.suites.terminal_worker import WITHHELD_LOG
+from lurker_lab.suites.interfaces.terminal_worker import WITHHELD_LOG
 
 
 def native_policy_control_source(action):

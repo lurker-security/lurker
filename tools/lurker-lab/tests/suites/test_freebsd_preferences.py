@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.directory_preferences import DirectoryPreferences, writable_freebsd_preferences_mount
+from lurker_lab.suites.directories.directory_preferences import DirectoryPreferences, writable_freebsd_preferences_mount
 from lurker_lab.suites.freebsd.freebsd_preferences import BACKENDS, OPERATION, registered_mount_matches
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.operations import supported_operations
@@ -37,7 +37,7 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         lifecycle.cli_argv = Mock(side_effect=lambda action, operands: [action, *operands])
         lifecycle.session_remains = Mock(return_value=False)
         lifecycle.cipher = mount_root_metadata(vault.lstat())
-        with patch('lurker_lab.suites.directory_preferences.credential_entry_secret', return_value=secret):
+        with patch('lurker_lab.suites.directories.directory_preferences.credential_entry_secret', return_value=secret):
             lifecycle.exercise_credentials()
         lifecycle.create_vault.assert_called_once_with(secret)
         lifecycle.terminal.assert_called_once_with('credential-open', 'mount', [vault, point], secret)
@@ -75,8 +75,8 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         lifecycle.terminal = Mock()
         lifecycle.observe_mount = Mock(side_effect=ValueError('unverified native mount'))
         lifecycle.payload = Mock()
-        with (patch('lurker_lab.suites.directory_preferences.capture_storage', return_value=(None, {'valid': True})),
-              patch('lurker_lab.suites.directory_preferences.os.path.ismount', return_value=True),
+        with (patch('lurker_lab.suites.directories.directory_preferences.capture_storage', return_value=(None, {'valid': True})),
+              patch('lurker_lab.suites.directories.directory_preferences.os.path.ismount', return_value=True),
               self.assertRaisesRegex(CaseFailed, 'first-mount-identified')):
             lifecycle.run()
         case.add_evidence.assert_any_call('first-mount-error', {'problem': 'unverified native mount'})

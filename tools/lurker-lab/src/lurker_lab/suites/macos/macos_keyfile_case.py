@@ -7,14 +7,14 @@ import stat
 
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.catalog import assertion, key_for
-from lurker_lab.suites.credential_smoke import keyfile_snapshot
+from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import DISKUTIL, MacImageLifecycle, admit_image_case, held_image_mount, image_identity
 from .macos_veracrypt_evidence import mounted_dos_volume, veracrypt_listing
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.storage_source_digest import VERACRYPT_FILE_BYTES
-from lurker_lab.suites.storage_keyfile_regression import keyfile_arguments, prepare_binary_keyfiles
+from lurker_lab.suites.storage.storage_source_digest import VERACRYPT_FILE_BYTES
+from lurker_lab.suites.storage.storage_keyfile_regression import keyfile_arguments, prepare_binary_keyfiles
 
 
 OPERATION = 'macos-veracrypt-keyfile'

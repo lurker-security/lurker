@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.suites.macos.macos_directory_case import macos_directory_recipe
 from lurker_lab.suites.macos.macos_fuse_reopen import MacVeraCryptReopen, fuse_reopens, macos_fuse_reopen_recipe
 from lurker_lab.suites.macos.macos_ufs_rename import macos_ufs_rename_recipe
-from lurker_lab.suites.payload_spec import storage_sources
+from lurker_lab.suites.storage.payload_spec import storage_sources
 
 
 class MacFuseReopenControls(unittest.TestCase):

@@ -11,12 +11,12 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.mounted_namespace import (FREEBSD_EXFAT_MTIME_NS, NAMESPACE_ACTIONS, NAMESPACE_SHA256, REVERSED_SHA256,
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_namespace import (FREEBSD_EXFAT_MTIME_NS, NAMESPACE_ACTIONS, NAMESPACE_SHA256, REVERSED_SHA256,
                                                 NamespaceFailure, namespace_bytes, run_namespace_phase)
-from lurker_lab.suites.mounted_payload import payload_journal_path
-from lurker_lab.suites.namespace_directory import NamespaceDirectory
-from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY
+from lurker_lab.suites.storage.mounted_payload import payload_journal_path
+from lurker_lab.suites.directories.namespace_directory import NamespaceDirectory
+from lurker_lab.suites.storage.payload_files import PAYLOAD_DIRECTORY
 
 
 class MountedNamespaceControls(unittest.TestCase):
@@ -24,17 +24,17 @@ class MountedNamespaceControls(unittest.TestCase):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
         self.root=Path(temporary.name).resolve();self.mount=self.root/'mount';self.mount.mkdir(mode=0o700)
         expected={'system':platform.system(),'mountpoint':str(self.mount),'readonly':False}
-        self.enterContext(patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=expected))
+        self.enterContext(patch('lurker_lab.suites.storage.mounted_identity.mounted_identity',return_value=expected))
         self.guard=MountGuard(str(self.mount),expected,os.getuid());self.addCleanup(self.guard.close)
         self.guard.check_descriptor=Mock(side_effect=lambda fd,writable=False:mount_root_metadata(os.fstat(fd)))
         def boundary(guard,value):
             if Path(value).is_relative_to(self.mount):return payload_journal_path(guard,value)
             return Path(value)
-        self.enterContext(patch('lurker_lab.suites.mounted_namespace.payload_journal_path',side_effect=boundary))
+        self.enterContext(patch('lurker_lab.suites.storage.mounted_namespace.payload_journal_path',side_effect=boundary))
         self.inputs={name:('fixed public protocol '+name+'\n').encode() for name in ('bitcoin.pdf','ethereum.pdf','transformer.pdf','page.txt')}
         protected=self.mount/PAYLOAD_DIRECTORY;protected.mkdir(mode=0o700)
         for name,data in self.inputs.items():(protected/name).write_bytes(data)
-        self.enterContext(patch('lurker_lab.suites.mounted_namespace.verified_payloads',return_value=self.inputs))
+        self.enterContext(patch('lurker_lab.suites.storage.mounted_namespace.verified_payloads',return_value=self.inputs))
 
     def run_phase(self):return run_namespace_phase(self.guard,self.inputs,'write',self.root/'namespace')
 
@@ -62,8 +62,8 @@ class MountedNamespaceControls(unittest.TestCase):
             with self.subTest(system=system, filesystem=filesystem):
                 mount = self.guard.expected | {'system': system, 'filesystem': mount_type}
                 journal = self.root / f'namespace-{system}-{filesystem}'
-                with (patch('lurker_lab.suites.mounted_identity.platform.system', return_value=system),
-                      patch('lurker_lab.suites.mounted_identity.mounted_identity', return_value=mount)):
+                with (patch('lurker_lab.suites.storage.mounted_identity.platform.system', return_value=system),
+                      patch('lurker_lab.suites.storage.mounted_identity.mounted_identity', return_value=mount)):
                     with MountGuard(str(self.mount), mount, os.getuid()) as guard:
                         guard.check_descriptor = self.guard.check_descriptor
                         receipt = run_namespace_phase(guard, self.inputs, 'write', journal, inner_filesystem=filesystem)

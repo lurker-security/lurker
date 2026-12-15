@@ -5,7 +5,7 @@ from pathlib import Path
 import platform
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from lurker_lab.suites.desktop_recipe import macos_desktop_recipe
+from lurker_lab.suites.desktop.desktop_recipe import macos_desktop_recipe
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .macos_smoke import capture_state

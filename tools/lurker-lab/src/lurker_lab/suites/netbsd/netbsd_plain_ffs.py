@@ -16,7 +16,7 @@ from lurker_lab.common.records import reject_constant, unique_object
 from lurker_lab.suites.bsd.bsd_mounts import parse_native_mounts
 from lurker_lab.suites.bsd.bsd_vnodes import bsd_active_references
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.hammer2_data import HAMMER2_UUID, plain_hammer2_data
+from lurker_lab.suites.storage.hammer2_data import HAMMER2_UUID, plain_hammer2_data
 from lurker_lab.suites.linux.linux_ext4_identity import decode_ext4_superblock
 from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record

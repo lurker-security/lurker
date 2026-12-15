@@ -22,8 +22,8 @@ from .linux_ufs2_identity import UFS2_OBSERVERS, observe_linux_ufs2
 from .linux_xfs_identity import decode_xfs_superblock, linux_xfs_identity
 from .linux_zfs_identity import decode_zfs_pool, linux_zfs_identity, protected_zfs_tool, read_linux_zfs_pool
 from lurker_lab.common.mount_paths import mount_root_metadata,open_mount_directory
-from lurker_lab.suites.mounted_identity import linux_mount_identity,mount_unescape
-from lurker_lab.suites.storage_commands import TCRYPT_BLOCK_FILESYSTEMS
+from lurker_lab.suites.storage.mounted_identity import linux_mount_identity,mount_unescape
+from lurker_lab.suites.storage.storage_commands import TCRYPT_BLOCK_FILESYSTEMS
 
 
 def luks2_header_identity(descriptor):

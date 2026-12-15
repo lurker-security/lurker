@@ -3,9 +3,9 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
-from lurker_lab.suites.mounted_payload import payload_actions
+from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
+from lurker_lab.suites.storage.mounted_payload import payload_actions
 from lurker_lab.suites.schema import case_key
 import test_storage_fixture_case as fixture_controls
 
@@ -39,7 +39,7 @@ class DesktopStorageRecipeControls(unittest.TestCase):
             self.assertLess(ids.index('display-input-approved'), ids.index('source-parent-admitted'))
 
     def test_fixture_admission_binds_the_complete_desktop_recipe_and_original_lock(self):
-        from lurker_lab.suites.storage_fixture_case import LinuxStorageFixture
+        from lurker_lab.suites.storage.storage_fixture_case import LinuxStorageFixture
         control = fixture_controls.StorageFixtureCaseControls()
         control.setUp()
         try:

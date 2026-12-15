@@ -8,15 +8,15 @@ import platform
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
+from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
 from .dragonfly_luks1_chain import dragonfly_chain_matches
 from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE, administrator_dragonfly_mount_source
 from .dragonfly_storage_fixture import DRAGONFLY_FIXTURE_SCOPE, administrator_dragonfly_fixture_source
-from lurker_lab.suites.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from lurker_lab.suites.packages.pkg_guard import root_path
 from lurker_lab.suites.packages.pkg_program import administrator_python
-from lurker_lab.suites.storage_fixture_case import StorageFixture, StorageFixtureFailure
-from lurker_lab.suites.storage_recipe import storage_case_recipe
+from lurker_lab.suites.storage.storage_fixture_case import StorageFixture, StorageFixtureFailure
+from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 
 
 class DragonFlyStorageFixture(StorageFixture):

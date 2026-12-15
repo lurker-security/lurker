@@ -7,15 +7,15 @@ import platform
 from lurker_lab.suites.bsd.bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
 from lurker_lab.suites.bsd.bsd_worker_loss import BSDWorkerLoss, bsd_worker_loss_recipe
 from lurker_lab.suites.catalog import assertion
-from lurker_lab.suites.cryfs_profile import cryfs_profile_recipe, inspect_cryfs_create_profile
-from lurker_lab.suites.directory_busy import directory_busy_recipe
-from lurker_lab.suites.directory_credential_recipe import directory_credential_recipe
-from lurker_lab.suites.directory_duplicate import directory_duplicate_recipe
+from lurker_lab.suites.directories.cryfs_profile import cryfs_profile_recipe, inspect_cryfs_create_profile
+from lurker_lab.suites.directories.directory_busy import directory_busy_recipe
+from lurker_lab.suites.directories.directory_credential_recipe import directory_credential_recipe
+from lurker_lab.suites.directories.directory_duplicate import directory_duplicate_recipe
 
-from lurker_lab.suites.directory_preferences import (DirectoryPreferences, case_sessions, directory_destination_recipe,
+from lurker_lab.suites.directories.directory_preferences import (DirectoryPreferences, case_sessions, directory_destination_recipe,
                                     directory_preferences_recipe, directory_wrong_credential_recipe)
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from .netbsd_cryfs_mapping import cryfs_mount_matches
 from .netbsd_cgd_chain import NETBSD_HAMMER2_TOOLS
 from .netbsd_guard import administrator_python, root_path

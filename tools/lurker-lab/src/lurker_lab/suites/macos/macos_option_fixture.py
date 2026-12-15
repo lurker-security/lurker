@@ -4,13 +4,13 @@ import os
 from pathlib import Path
 
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.directory_preferences import case_sessions
+from lurker_lab.suites.directories.directory_preferences import case_sessions
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from .macos_guardian_evidence import registry_sessions
 from .macos_image_case import HDIUTIL, image_identity
 from .macos_image_evidence import disk_image_encryption
-from lurker_lab.suites.storage_inventory import capture_storage
-from lurker_lab.suites.storage_smoke import storage_leaf_matches
+from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_smoke import storage_leaf_matches
 
 
 class MacOptionFixture:

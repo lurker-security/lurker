@@ -14,8 +14,8 @@ from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.desktop_recipe import desktop_smoke_recipe
-from lurker_lab.suites.desktop_smoke import desktop_smoke, prepare_linux_inventory
+from lurker_lab.suites.desktop.desktop_recipe import desktop_smoke_recipe
+from lurker_lab.suites.desktop.desktop_smoke import desktop_smoke, prepare_linux_inventory
 from lurker_lab.suites.schema import case_key
 from test_schema import plan
 
@@ -91,13 +91,13 @@ class DesktopSmokeTests(unittest.TestCase):
                     "argv": argv, "duration_ms": 1, "published_log": None}
 
         tools = dict.fromkeys(("Xvfb", "xauth"), None if missing else descriptor)
-        with patch("lurker_lab.suites.desktop_smoke.platform.system", return_value="Linux"), \
-             patch("lurker_lab.suites.desktop_smoke.installed_desktop", side_effect=admitted), \
-             patch("lurker_lab.suites.desktop_smoke.desktop_prerequisites", return_value=tools), \
-             patch("lurker_lab.suites.desktop_smoke.prepare_linux_inventory"), \
-             patch("lurker_lab.suites.desktop_smoke.capture_storage", side_effect=inventory) as capture, \
-             patch("lurker_lab.suites.desktop_smoke.compile_x11_probe", return_value=descriptor), \
-             patch("lurker_lab.suites.desktop_smoke.installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}), \
+        with patch("lurker_lab.suites.desktop.desktop_smoke.platform.system", return_value="Linux"), \
+             patch("lurker_lab.suites.desktop.desktop_smoke.installed_desktop", side_effect=admitted), \
+             patch("lurker_lab.suites.desktop.desktop_smoke.desktop_prerequisites", return_value=tools), \
+             patch("lurker_lab.suites.desktop.desktop_smoke.prepare_linux_inventory"), \
+             patch("lurker_lab.suites.desktop.desktop_smoke.capture_storage", side_effect=inventory) as capture, \
+             patch("lurker_lab.suites.desktop.desktop_smoke.compile_x11_probe", return_value=descriptor), \
+             patch("lurker_lab.suites.desktop.desktop_smoke.installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}), \
              patch.object(case, "operation", side_effect=operation) as dispatched:
             result = case.run(lambda current: desktop_smoke(current, self.inputs, self.identity, {}))
         return result, case, capture, dispatched

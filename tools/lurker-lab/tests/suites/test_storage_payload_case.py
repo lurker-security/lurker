@@ -12,11 +12,11 @@ from unittest.mock import Mock
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case,CaseFailed
 from lurker_lab.common.commands import utc_now,utc_text
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
-from lurker_lab.suites.mounted_payload import payload_actions
-from lurker_lab.suites.storage_fixture_case import LinuxStorageFixture
-from lurker_lab.suites.storage_payload_case import storage_payload_case
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
+from lurker_lab.suites.storage.mounted_payload import payload_actions
+from lurker_lab.suites.storage.storage_fixture_case import LinuxStorageFixture
+from lurker_lab.suites.storage.storage_payload_case import storage_payload_case
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 class StoragePayloadCaseControls(unittest.TestCase):

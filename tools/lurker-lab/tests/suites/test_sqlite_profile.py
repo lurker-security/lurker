@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from lurker_lab.suites.sqlite_profile import run_sqlite_profile, sqlite_profile_actions
+from lurker_lab.suites.storage.sqlite_profile import run_sqlite_profile, sqlite_profile_actions
 
 
 class SQLiteProfileControls(unittest.TestCase):
@@ -24,7 +24,7 @@ class SQLiteProfileControls(unittest.TestCase):
         return result
 
     def test_separate_native_processes_preserve_both_committed_rows_after_close(self):
-        code = ('import json,sqlite3,sys;from lurker_lab.suites.sqlite_profile import run_sqlite_profile;'
+        code = ('import json,sqlite3,sys;from lurker_lab.suites.storage.sqlite_profile import run_sqlite_profile;'
                 'print(json.dumps(run_sqlite_profile(sqlite3.connect(sys.argv[1],timeout=1),sys.argv[2])))')
         for phase in ('write', 'append', 'verify'):
             output = subprocess.check_output([sys.executable, '-B', '-c', code, str(self.database), phase], text=True)
@@ -152,8 +152,8 @@ def guarded(name,*args,**kwargs):
  if name in {'sqlite3','_sqlite3'}:raise ImportError('SQLite runtime is unavailable')
  return original(name,*args,**kwargs)
 builtins.__import__=guarded
-from lurker_lab.suites.sqlite_profile import sqlite_profile_actions
-from lurker_lab.suites.mounted_sqlite import sqlite_mount_actions
+from lurker_lab.suites.storage.sqlite_profile import sqlite_profile_actions
+from lurker_lab.suites.storage.mounted_sqlite import sqlite_mount_actions
 assert sqlite_profile_actions('write') and sqlite_mount_actions('verify')
 '''
         subprocess.run([sys.executable, '-B', '-c', code], check=True)

@@ -8,7 +8,7 @@ import stat
 
 from lurker_lab.common.formats.macos_images import native_plist
 from .macos_state import uuid_identity
-from lurker_lab.suites.storage_source_digest import VERACRYPT_HEADER_REGION
+from lurker_lab.suites.storage.storage_source_digest import VERACRYPT_HEADER_REGION
 
 
 PARTITION_IMAGE_BYTES = 768 * 1024**2

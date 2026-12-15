@@ -16,7 +16,7 @@ from lurker_lab.suites.packages.installed import installed_candidate, private_en
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
 from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from .openbsd_mount import administrator_mount_source, create_openbsd_reboot_mountpoint
@@ -27,11 +27,11 @@ from .openbsd_raid1c_recipe import (MIRROR_DUPLICATES, STORAGE_PHASES, SURVIVOR_
                                      openbsd_raid1c_passphrase_recipe, openbsd_raid1c_reboot_recipe,
                                      openbsd_raid1c_storage_recipe, openbsd_raid1c_survivor_recipe)
 from .openbsd_softraid_profile import read_softraid_file_profile
-from lurker_lab.suites.payload_inputs import load_payload_inputs
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs
-from lurker_lab.suites.storage_inventory import capture_storage
-from lurker_lab.suites.storage_source_digest import storage_fixture_image_hash
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_source_digest import storage_fixture_image_hash
 
 
 PAYLOAD = b'Lurker OpenBSD RAID1C refusal proof.\n'

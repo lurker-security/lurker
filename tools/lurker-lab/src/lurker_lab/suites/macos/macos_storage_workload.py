@@ -9,11 +9,11 @@ from lurker_lab.suites.bsd.bsd_file_lifecycle import observe_pathconf_feature
 from lurker_lab.suites.catalog import assertion
 from .macos_image_evidence import NATIVE_DOS_MOUNTS
 from .macos_reopen import macos_payload_bound, macos_payload_receipt
-from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot
-from lurker_lab.suites.mounted_payload import payload_actions
-from lurker_lab.suites.payload_inputs import load_payload_inputs
-from lurker_lab.suites.payload_spec import payload_expectations
+from lurker_lab.suites.storage.mounted_identity import MountGuard
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot
+from lurker_lab.suites.storage.mounted_payload import payload_actions
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.payload_spec import payload_expectations
 
 
 PHASES = ('write', 'append', 'verify')

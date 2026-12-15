@@ -1,7 +1,7 @@
 """Freeze V01 for native Btrfs in regular LUKS or VeraCrypt files."""
 
 from lurker_lab.suites.catalog import LINUX, assertion
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 def linux_btrfs_lifecycle_recipe(host, identifier, *, backend):

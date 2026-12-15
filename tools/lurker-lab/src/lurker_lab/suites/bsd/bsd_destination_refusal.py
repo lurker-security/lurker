@@ -13,8 +13,8 @@ from lurker_lab.suites.packages.installed import installed_candidate, private_en
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.linux.linux_destination_refusal import original_lease_released
 from lurker_lab.suites.packages.pkg_guard import root_path
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_inventory import capture_storage
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 OPERATION = 'bsd-file-destination-refusal'

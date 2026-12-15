@@ -3,9 +3,9 @@
 from itertools import product
 
 from lurker_lab.suites.catalog import LINUX, assertion, key_for
-from lurker_lab.suites.storage_commands import linux_create_cipher, linux_veracrypt_create_cipher
-from lurker_lab.suites.tcrypt_header import TCRYPT_CIPHERS
-from lurker_lab.suites.terminal_credentials import PASSPHRASE_ENTRY
+from lurker_lab.suites.storage.storage_commands import linux_create_cipher, linux_veracrypt_create_cipher
+from lurker_lab.suites.storage.tcrypt_header import TCRYPT_CIPHERS
+from lurker_lab.suites.interfaces.terminal_credentials import PASSPHRASE_ENTRY
 
 
 OPERATION = 'linux-luks-metadata'

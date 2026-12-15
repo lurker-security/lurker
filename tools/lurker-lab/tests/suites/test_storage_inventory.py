@@ -2,7 +2,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.storage_inventory import CleanupInventory, capture_storage
+from lurker_lab.suites.storage.storage_inventory import CleanupInventory, capture_storage
 
 
 class StorageInventoryControls(unittest.TestCase):
@@ -10,7 +10,7 @@ class StorageInventoryControls(unittest.TestCase):
         case=SimpleNamespace(add_evidence=Mock())
         identity=SimpleNamespace(host_id='debian',system='Linux')
         native={'schema':1,'mounts':[{'id':1}],'devices':[{'name':'disk'}],'mount_namespace':'mnt:[1]'}
-        with patch('platform.system',return_value='Linux'), patch('lurker_lab.suites.storage_inventory.storage_state',return_value=native) as observe:
+        with patch('platform.system',return_value='Linux'), patch('lurker_lab.suites.storage.storage_inventory.storage_state',return_value=native) as observe:
             command,value=capture_storage(case,None,identity,{},'storage-before')
         self.assertIsNone(command)
         self.assertEqual(value,{'valid':True,**native})
@@ -19,7 +19,7 @@ class StorageInventoryControls(unittest.TestCase):
 
     def test_failed_linux_inventory_is_not_an_empty_successful_inventory(self):
         case=SimpleNamespace(add_evidence=Mock())
-        with patch('platform.system',return_value='Linux'), patch('lurker_lab.suites.storage_inventory.storage_state',side_effect=OSError('unavailable')):
+        with patch('platform.system',return_value='Linux'), patch('lurker_lab.suites.storage.storage_inventory.storage_state',side_effect=OSError('unavailable')):
             _,value=capture_storage(case,None,SimpleNamespace(host_id='debian',system='Linux'),{},'storage-before')
         self.assertIs(value['valid'],False)
 
@@ -28,14 +28,14 @@ class StorageInventoryControls(unittest.TestCase):
                                    ('netbsd','NetBSD','netbsd_smoke'), ('openbsd','OpenBSD','openbsd_smoke')):
             case,inputs,environment=object(),object(),{'HOME':'/private'}
             identity=SimpleNamespace(host_id=host,system=system)
-            with patch('platform.system',return_value=system), patch('lurker_lab.suites.storage_inventory.'+module+'.capture_state',return_value=('command',{'valid':True})) as observe:
+            with patch('platform.system',return_value=system), patch('lurker_lab.suites.storage.storage_inventory.'+module+'.capture_state',return_value=('command',{'valid':True})) as observe:
                 self.assertEqual(capture_storage(case,inputs,identity,environment,'before'),('command',{'valid':True}))
             observe.assert_called_once_with(case,inputs,identity,environment,'before')
 
     def test_mac_uses_only_the_existing_read_only_image_and_disk_observer(self):
         case,inputs,environment=object(),object(),{'HOME':'/private'}
         identity=SimpleNamespace(host_id='macos',system='Darwin')
-        with patch('platform.system',return_value='Darwin'), patch('lurker_lab.suites.storage_inventory.macos_smoke.capture_state',return_value=('command',{'valid':True})) as observe:
+        with patch('platform.system',return_value='Darwin'), patch('lurker_lab.suites.storage.storage_inventory.macos_smoke.capture_state',return_value=('command',{'valid':True})) as observe:
             capture_storage(case,inputs,identity,environment,'before')
         observe.assert_called_once_with(case,inputs,environment,'before')
 
@@ -47,7 +47,7 @@ class StorageInventoryControls(unittest.TestCase):
         case.cleanup_operation.assert_called_once_with('storage-after',['/fixed/probe'],'/private',{},timeout_seconds=30)
         self.assertEqual(wrapper.work,case.work)
         identity=SimpleNamespace(host_id='freebsd',system='FreeBSD')
-        with patch('platform.system',return_value='FreeBSD'), patch('lurker_lab.suites.storage_inventory.freebsd_smoke.capture_state',return_value=(None,{'valid':True})) as capture:
+        with patch('platform.system',return_value='FreeBSD'), patch('lurker_lab.suites.storage.storage_inventory.freebsd_smoke.capture_state',return_value=(None,{'valid':True})) as capture:
             capture_storage(case,None,identity,{},'storage-after',cleanup=True)
         self.assertIsInstance(capture.call_args.args[0],CleanupInventory)
         self.assertIs(capture.call_args.args[0].case,case)
@@ -55,6 +55,6 @@ class StorageInventoryControls(unittest.TestCase):
 
     def test_foreign_runtime_or_wrong_distribution_identity_refuses_before_any_probe(self):
         for host,system,runtime in (('freebsd','FreeBSD','Linux'), ('macos','Linux','Linux'), ('debian','NetBSD','NetBSD')):
-            with patch('platform.system',return_value=runtime), patch('lurker_lab.suites.storage_inventory.storage_state',side_effect=AssertionError('must not probe')):
+            with patch('platform.system',return_value=runtime), patch('lurker_lab.suites.storage.storage_inventory.storage_state',side_effect=AssertionError('must not probe')):
                 with self.assertRaisesRegex(ValueError,'assigned native host'):
                     capture_storage(object(),None,SimpleNamespace(host_id=host,system=system),{},'before')

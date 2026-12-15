@@ -13,9 +13,9 @@ import uuid
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case, CaseFailed
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.helper_protocol import DECODE_DIAGNOSTIC, INVALID_REQUEST, helper_capabilities
-from lurker_lab.suites.helper_recipe import helper_smoke_recipe, helper_system
-from lurker_lab.suites.helper_smoke import helper_response, helper_smoke, private_home_unchanged
+from lurker_lab.suites.interfaces.helper_protocol import DECODE_DIAGNOSTIC, INVALID_REQUEST, helper_capabilities
+from lurker_lab.suites.interfaces.helper_recipe import helper_smoke_recipe, helper_system
+from lurker_lab.suites.interfaces.helper_smoke import helper_response, helper_smoke, private_home_unchanged
 from test_schema import plan
 
 
@@ -66,9 +66,9 @@ class HelperSmokeControls(unittest.TestCase):
         source=source or {'bytes_match':True,'admin_owned':True}
         identity=SimpleNamespace(host_id=host,system=helper_system(host),uid=os.getuid())
         with patch('platform.system',return_value=identity.system), \
-             patch('lurker_lab.suites.helper_smoke.installed_helper',side_effect=admitted), \
-             patch('lurker_lab.suites.helper_smoke.capture_storage',captures), \
-             patch('lurker_lab.suites.helper_smoke.installed_package_unchanged',return_value=source) as recheck:
+             patch('lurker_lab.suites.interfaces.helper_smoke.installed_helper',side_effect=admitted), \
+             patch('lurker_lab.suites.interfaces.helper_smoke.capture_storage',captures), \
+             patch('lurker_lab.suites.interfaces.helper_smoke.installed_package_unchanged',return_value=source) as recheck:
             result=case.run(lambda current:helper_smoke(current,self.inputs,identity,{}))
         return result,case,captures,recheck
 
@@ -126,7 +126,7 @@ class HelperSmokeControls(unittest.TestCase):
         recipe['parameters']['invalid_request_policy']='excluded-physical-mac'
         case=SimpleNamespace(recipe=recipe,planned={'key':recipe['key']})
         identity=SimpleNamespace(host_id='macos',system='Darwin',uid=os.getuid())
-        with patch('platform.system',return_value='Darwin'), patch('lurker_lab.suites.helper_smoke.installed_helper') as admission:
+        with patch('platform.system',return_value='Darwin'), patch('lurker_lab.suites.interfaces.helper_smoke.installed_helper') as admission:
             with self.assertRaisesRegex(ValueError,'assigned login-user native recipe'):
                 helper_smoke(case,None,identity,{})
         admission.assert_not_called()
@@ -172,8 +172,8 @@ class HelperSmokeControls(unittest.TestCase):
         def operation(*args,**kwargs):
             case.retained.append({'kind':'process','pid':123,'signature':'original birth','reason':'timeout'})
             return {'status':'timeout','argv':['/inert/helper','capabilities'],'exit':None,'duration_ms':30000,'published_log':None}
-        with patch('platform.system',return_value='Linux'), patch('lurker_lab.suites.helper_smoke.installed_helper',side_effect=admitted), \
-             patch('lurker_lab.suites.helper_smoke.capture_storage',return_value=(None,self.inventory)) as capture, \
+        with patch('platform.system',return_value='Linux'), patch('lurker_lab.suites.interfaces.helper_smoke.installed_helper',side_effect=admitted), \
+             patch('lurker_lab.suites.interfaces.helper_smoke.capture_storage',return_value=(None,self.inventory)) as capture, \
              patch.object(case,'operation',side_effect=operation) as command:
             result=case.run(lambda current:helper_smoke(current,self.inputs,identity,{}))
         self.assertEqual((result['status'],result['reason'],result['cleanup']),('FAIL','timeout','unknown'))

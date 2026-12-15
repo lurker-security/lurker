@@ -7,23 +7,23 @@ import secrets
 
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
-from lurker_lab.suites.credential_smoke import keyfile_snapshot
+from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_create_policy import no_private_sessions
 from .linux_guard import root_path
 from .linux_metadata_recipe import linux_metadata_recipe
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_cli_frontend import linux_installed_lease_tools
-from lurker_lab.suites.storage_commands import storage_cli_command
-from lurker_lab.suites.storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
-from lurker_lab.suites.storage_inventory import capture_storage
-from lurker_lab.suites.storage_prompts import linux_prompt_context, storage_prompt_sequence
-from lurker_lab.suites.storage_refusal_observation import closed_ciphertext_digest
-from lurker_lab.suites.storage_smoke import storage_leaf_matches
-from lurker_lab.suites.storage_smoke_cleanup import cleanup_storage_smoke
-from lurker_lab.suites.tcrypt_header import expected_tcrypt_header
-from lurker_lab.suites.terminal_credentials import PASSPHRASE_ENTRY
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_cli_frontend import linux_installed_lease_tools
+from lurker_lab.suites.storage.storage_commands import storage_cli_command
+from lurker_lab.suites.storage.storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
+from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_prompts import linux_prompt_context, storage_prompt_sequence
+from lurker_lab.suites.storage.storage_refusal_observation import closed_ciphertext_digest
+from lurker_lab.suites.storage.storage_smoke import storage_leaf_matches
+from lurker_lab.suites.storage.storage_smoke_cleanup import cleanup_storage_smoke
+from lurker_lab.suites.storage.tcrypt_header import expected_tcrypt_header
+from lurker_lab.suites.interfaces.terminal_credentials import PASSPHRASE_ENTRY
 
 
 def linux_metadata(case, inputs, identity, state, owner):

@@ -4,13 +4,13 @@ import os
 from pathlib import Path
 
 from lurker_lab.suites.catalog import assertion, key_for
-from lurker_lab.suites.credential_smoke import keyfile_snapshot
+from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
 from lurker_lab.suites.file_crypto.file_objects import identity as file_identity
 from .macos_image_case import admit_image_case, image_identity
 from .macos_keyfile_case import MacVeraCryptKeyfile
-from lurker_lab.suites.storage_keyfile_regression import prepare_binary_keyfiles
-from lurker_lab.suites.storage_source_digest import VERACRYPT_FILE_BYTES, veracrypt_header_digests
-from lurker_lab.suites.veracrypt_listing import VERACRYPT_CIPHERS, VERACRYPT_CREDENTIALS, expected_veracrypt_profile
+from lurker_lab.suites.storage.storage_keyfile_regression import prepare_binary_keyfiles
+from lurker_lab.suites.storage.storage_source_digest import VERACRYPT_FILE_BYTES, veracrypt_header_digests
+from lurker_lab.suites.storage.veracrypt_listing import VERACRYPT_CIPHERS, VERACRYPT_CREDENTIALS, expected_veracrypt_profile
 
 
 OPERATION = 'macos-veracrypt-profile'

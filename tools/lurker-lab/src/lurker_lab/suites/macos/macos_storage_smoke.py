@@ -15,15 +15,15 @@ from .macos_image_case import DISKUTIL, HDIUTIL, MacImageLifecycle, image_identi
 from .macos_image_evidence import disk_image_encryption
 from lurker_lab.common.formats.macos_images import native_plist
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
-from lurker_lab.suites.mounted_payload import payload_actions
-from lurker_lab.suites.mounted_sqlite import sqlite_mount_actions
-from lurker_lab.suites.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage_case_inputs import prepare_storage_case_inputs, require_sqlite_runtime
-from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend
-from lurker_lab.suites.storage_helper_frontend import HelperStorageFrontend
-from lurker_lab.suites.storage_recipe import storage_case_recipe
-from lurker_lab.suites.storage_smoke import storage_original_command_terminal
+from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
+from lurker_lab.suites.storage.mounted_payload import payload_actions
+from lurker_lab.suites.storage.mounted_sqlite import sqlite_mount_actions
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs, require_sqlite_runtime
+from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
+from lurker_lab.suites.storage.storage_helper_frontend import HelperStorageFrontend
+from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
+from lurker_lab.suites.storage.storage_smoke import storage_original_command_terminal
 
 
 class MacStorageLifecycle(MacImageLifecycle):

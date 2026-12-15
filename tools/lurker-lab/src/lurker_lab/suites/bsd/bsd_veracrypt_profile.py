@@ -7,14 +7,14 @@ from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
 from .bsd_veracrypt_keyfile import ROUTES, admit_bsd_veracrypt_case
 from .bsd_veracrypt_refusal import BSDVeraCryptRefusal
 from lurker_lab.suites.catalog import assertion, key_for
-from lurker_lab.suites.credential_smoke import keyfile_snapshot
+from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
 from lurker_lab.suites.dragonfly.dragonfly_veracrypt_header import ITERATIONS, keyfile_header_credential, native_header_library, native_header_profiles
 from lurker_lab.suites.file_crypto.file_objects import identity as file_identity
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.storage_keyfile_regression import prepare_binary_keyfiles
-from lurker_lab.suites.storage_source_digest import read_veracrypt_header_regions, veracrypt_header_digests
-from lurker_lab.suites.tcrypt_header import expected_tcrypt_header
-from lurker_lab.suites.veracrypt_listing import VERACRYPT_CIPHERS, VERACRYPT_CREDENTIALS, expected_veracrypt_profile, veracrypt_listing
+from lurker_lab.suites.storage.storage_keyfile_regression import prepare_binary_keyfiles
+from lurker_lab.suites.storage.storage_source_digest import read_veracrypt_header_regions, veracrypt_header_digests
+from lurker_lab.suites.storage.tcrypt_header import expected_tcrypt_header
+from lurker_lab.suites.storage.veracrypt_listing import VERACRYPT_CIPHERS, VERACRYPT_CREDENTIALS, expected_veracrypt_profile, veracrypt_listing
 
 
 OPERATION = 'bsd-veracrypt-profile'

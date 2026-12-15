@@ -8,7 +8,7 @@ from pathlib import Path
 import secrets
 
 from lurker_lab.common.source import private_directory
-from lurker_lab.suites.x11_input_owner import DesktopInputUnavailable
+from lurker_lab.suites.desktop.x11_input_owner import DesktopInputUnavailable
 
 
 CREATE_LAYOUTS = {

@@ -2,7 +2,7 @@
 
 from lurker_lab.suites.catalog import LINUX, assertion
 from lurker_lab.suites.schema import case_key
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 def linux_ufs2_namespace_recipe(host, identifier='L05', *, backend='luks'):
