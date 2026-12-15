@@ -17,7 +17,7 @@ result = {"source_commit": os.environ["LURKER_TEST_SOURCE_COMMIT"], "fixture": s
 for target in ["guardian-service-control", "guardian-client-control"]:
     binary = job / target
     argv = ["/usr/bin/xcrun", "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-            "-I", str(source / "native/lkl"), "-I", str(source / "native/macos"),
+            "-I", str(source / "native/shared/lkl"), "-I", str(source / "native/macos"),
             str(source / "native/macos/tests" / (target + ".c")), "-o", str(binary)]
     commands = [argv, [str(binary), str(root)]] if target == "guardian-service-control" else [argv]
     for command in commands:

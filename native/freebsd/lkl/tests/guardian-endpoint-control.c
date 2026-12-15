@@ -2,7 +2,7 @@
  * Existing native bindat/connectat, held-directory and socket-name custody.
  * Fresh private directories/local sockets only; no FUSE/LKL/mount/device.
  */
-#include "../../../lkl/guardian-protocol.h"
+#include "../../../shared/lkl/guardian-protocol.h"
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>

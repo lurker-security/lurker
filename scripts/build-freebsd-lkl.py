@@ -37,7 +37,7 @@ HOST_PATCH = "native/freebsd/lkl/host-io.patch"
 GUARDIAN_PATCH = "native/freebsd/lkl/guardian-io.patch"
 GUARDIAN_PATCH_SHA256 = "19552a495f841b3f0b86ec8ef5e16f0ecf1a1c0419a96f3f59c413a336cfeacb"
 GUARDIAN_FILES = (
-    "native/lkl/guardian-protocol.h", "native/lkl/guardian-runtime.h",
+    "native/shared/lkl/guardian-protocol.h", "native/shared/lkl/guardian-runtime.h",
     "native/freebsd/lkl/guardian-platform.h", "native/freebsd/lkl/guardian-service.h",
     "native/freebsd/lkl/guardian-native.h", "native/freebsd/lkl/guardian-worker.h",
     "native/freebsd/lkl/guardian-launch.h",

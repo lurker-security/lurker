@@ -3,7 +3,7 @@
  * native mount outcomes are explicitly fake. No LKL, FUSE, device, ioctl,
  * mount/unmount, privilege change, signal or production finalization is used.
  */
-#include "../../../lkl/guardian-protocol.h"
+#include "../../../shared/lkl/guardian-protocol.h"
 #include <sys/types.h>
 #include <unistd.h>
 #include <errno.h>

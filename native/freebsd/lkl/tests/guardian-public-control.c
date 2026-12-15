@@ -2,7 +2,7 @@
  * User-only actual AF_LOCAL listener/accept first-write credential controls.
  * No LKL, FUSE, mount, device, privilege or encryption operation.
  */
-#include "../../../lkl/guardian-protocol.h"
+#include "../../../shared/lkl/guardian-protocol.h"
 #include "../guardian-platform.h"
 #include <stdio.h>
 #include <sys/wait.h>

@@ -2,7 +2,7 @@
  * Native user-only stream/SCM_CREDS2 controls. Dummy owned children and sockets;
  * no LKL, FUSE, mount, ioctl, encryption or production admission.
  */
-#include "../../../lkl/guardian-protocol.h"
+#include "../../../shared/lkl/guardian-protocol.h"
 #include "../guardian-platform.h"
 #include <stdio.h>
 #include <sys/wait.h>

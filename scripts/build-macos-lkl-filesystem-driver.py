@@ -206,7 +206,7 @@ def main() -> int:
             shutil.copy2(args.source_provenance, output / "source-provenance.json")
         guardian_headers = {
             name: root / directory / name for directory, names in (
-                ("native/lkl", ("guardian-protocol.h", "guardian-runtime.h")),
+                ("native/shared/lkl", ("guardian-protocol.h", "guardian-runtime.h")),
                 ("native/macos", ("lkl-guardian.h", "guardian-service.h", "guardian-client.h",
                                   "lkl-guardian-native.h", "lkl-guardian-worker.h",
                                   "lkl-guardian-launch.h")),

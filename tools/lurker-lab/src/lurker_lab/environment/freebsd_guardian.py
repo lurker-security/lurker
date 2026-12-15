@@ -18,8 +18,8 @@ from .sdk_steps import command
 
 ROLE = "freebsd-guardian"
 RESERVE = 10 * 1024**3
-RECIPES = ["scripts/build-freebsd-lkl.py", "native/freebsd/lkl", "native/lkl"]
-GUARDIAN_INPUTS = ("native/lkl/guardian-protocol.h", "native/lkl/guardian-runtime.h",
+RECIPES = ["scripts/build-freebsd-lkl.py", "native/freebsd/lkl", "native/shared/lkl"]
+GUARDIAN_INPUTS = ("native/shared/lkl/guardian-protocol.h", "native/shared/lkl/guardian-runtime.h",
                    "native/freebsd/lkl/guardian-platform.h", "native/freebsd/lkl/guardian-service.h",
                    "native/freebsd/lkl/guardian-native.h", "native/freebsd/lkl/guardian-worker.h",
                    "native/freebsd/lkl/guardian-launch.h")

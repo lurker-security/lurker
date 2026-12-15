@@ -2,7 +2,7 @@
  * Native user-only regular status-file persistence and late-error controls.
  * Visible clean bytes are deliberately shown to be insufficient authority.
  */
-#include "../../../lkl/guardian-protocol.h"
+#include "../../../shared/lkl/guardian-protocol.h"
 #include <sys/types.h>
 #include <unistd.h>
 #include <errno.h>

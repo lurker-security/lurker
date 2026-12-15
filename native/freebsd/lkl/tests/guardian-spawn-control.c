@@ -2,7 +2,7 @@
  * Native user-only production-FD controls. Regular files and dummy children;
  * no LKL, FUSE, mount, provider ioctl or encryption operation.
  */
-#include "../../../lkl/guardian-protocol.h"
+#include "../../../shared/lkl/guardian-protocol.h"
 #include <unistd.h>
 #include <errno.h>
 #include <sys/stat.h>

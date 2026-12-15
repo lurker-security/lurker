@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-#include "../../../lkl/guardian-protocol.h"
+#include "../../../shared/lkl/guardian-protocol.h"
 #include "../guardian-platform.h"
 #include <stdio.h>
 #include <stdlib.h>

@@ -3,11 +3,11 @@
 Run on the selected native Unix host. Use an owned private output directory. These controls check protocol bytes and supervised lifecycle primitives. Mounted acceptance remains in the platform profiles.
 
 ```sh
-cc -std=c11 -Wall -Wextra -Werror -O2 native/lkl/tests/guardian-codec-control.c -o /private/owned/path/guardian-codec-control
-/private/owned/path/guardian-codec-control native/lkl/tests/released-clean-v2.hex native/lkl/tests/char-provider-v2.hex
+cc -std=c11 -Wall -Wextra -Werror -O2 native/shared/lkl/tests/guardian-codec-control.c -o /private/owned/path/guardian-codec-control
+/private/owned/path/guardian-codec-control native/shared/lkl/tests/released-clean-v2.hex native/shared/lkl/tests/char-provider-v2.hex
 ```
 
 ```sh
-cc -std=c11 -Wall -Wextra -Werror -O2 native/lkl/tests/guardian-runtime-control.c -o /private/owned/runtime-control
+cc -std=c11 -Wall -Wextra -Werror -O2 native/shared/lkl/tests/guardian-runtime-control.c -o /private/owned/runtime-control
 /private/owned/runtime-control /private/owned/new-runtime-fixtures
 ```

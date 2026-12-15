@@ -6,7 +6,7 @@
  */
 #ifndef LURKER_FREEBSD_LKL_GUARDIAN_SERVICE_H
 #define LURKER_FREEBSD_LKL_GUARDIAN_SERVICE_H
-#include "../../lkl/guardian-runtime.h"
+#include "../../shared/lkl/guardian-runtime.h"
 #include "guardian-platform.h"
 #include <sys/file.h>
 
