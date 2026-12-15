@@ -861,7 +861,7 @@ def validate_backend(kind, directory, source):
     elif kind == "veracrypt-dragonfly":
         manifest = json_file(root / "dragonfly-tcplay-source.json")
         verify_platform(manifest)
-        upstream = "native/dragonfly-tcplay/"
+        upstream = "native/dragonflybsd/tcplay/"
         pin = json.loads(source.read(upstream + "sources.json"))
         inputs = {name: hashlib.sha256(source.read(upstream + name)).hexdigest()
                   for name in ("sources.json", "lurker.patch", "wrapper.c")}

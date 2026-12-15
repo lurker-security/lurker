@@ -89,7 +89,7 @@ def veracrypt_inputs(system):
         return ["scripts/build-linux-userspace.py", "scripts/linux_wx.py",
                 "scripts/linux_private_elf.py", "native/linux/userspace", "native/veracrypt"]
     if system == "DragonFly":
-        return ["scripts/build-dragonfly-tcplay.py", "native/dragonfly-tcplay"]
+        return ["scripts/build-dragonfly-tcplay.py", "native/dragonflybsd/tcplay"]
     return ["scripts/build-bsd-backends.py", "native/bsd-veracrypt", "native/veracrypt"]
 
 

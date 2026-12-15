@@ -62,8 +62,8 @@ with `scripts/build-unix.py`. Add `--select luks1` to include both native routes
 The corresponding artifact kind is `veracrypt-dragonfly`. Use
 `scripts/build-dragonfly-tcplay.py --source-dir CACHE --output-dir OUTPUT` to
 build it separately. Add `--offline` after populating the source cache. When
-refreshing the DragonFly source pin, review `native/dragonfly-tcplay/lurker.patch`
-and verify every source hash in `native/dragonfly-tcplay/sources.json` before rerunning
+refreshing the DragonFly source pin, review `native/dragonflybsd/tcplay/lurker.patch`
+and verify every source hash in `native/dragonflybsd/tcplay/sources.json` before rerunning
 native qualification. The package includes the wrapper, provenance and notices.
 At runtime it uses DragonFly's base libraries, vnode and device-mapper facilities,
 `fstyp`, and the native HAMMER2 and FAT32 formatters. HAMMER2 mounts use the
