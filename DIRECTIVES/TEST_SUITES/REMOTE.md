@@ -23,7 +23,7 @@ python scripts/legacy/remote-test.py cancel RUN_ID --host freebsd
   "privilege_route": "unprivileged",
   "inner_filesystem": "btrfs",
   "stages": [
-    {"name": "rust-build", "commands": [["cargo", "build", "-p", "lurker-cli"]], "timeout": 1800},
+    {"name": "rust-build", "commands": [["cargo", "build", "--manifest-path", "lurker/Cargo.toml", "-p", "lurker-cli"]], "timeout": 1800},
     {"name": "native-tests", "blocked": "replace with the reviewed disposable CLI test command"}
   ],
   "artifacts": ["debug/lurker"]
