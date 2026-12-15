@@ -153,8 +153,7 @@ to cut power. The administrator owns the controller and the assignment.
 6. The worker verifies the installed files. It opens the vault normally,
    copies the database and available WAL and SHM files before SQLite opens
    them, checks both committed hashes and database integrity, checks that
-   the second row is absent and closes the vault. Keep the raw copies on
-   the private target. The report contains their sizes and hashes.
+   the second row is absent and closes the vault. Report the sizes and hashes of the copied files.
    Keep any repair attempt separate.
 
 ## Release signature console procedure
