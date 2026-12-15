@@ -73,10 +73,16 @@ def main():
     parser.add_argument('--cli', type=Path, help='Also kill the real CLI before its read-only header query')
     parser.add_argument('--result', type=Path, required=True)
     parser.add_argument('--source-commit', required=True)
+    parser.add_argument("--user", default=os.environ.get("SUDO_USER"), help="Unprivileged fixture owner")
     options = parser.parse_args()
     if os.geteuid() != 0 or os.uname().nodename.split('.')[0] == 'endeavour': parser.error('Use the disposable Linux test VM as root')
     if not hasattr(os, 'pidfd_open') or not hasattr(signal, 'pidfd_send_signal'): parser.error('Linux pidfd support is required')
-    helper = trusted(options.helper); user = pwd.getpwnam('adjutant')
+    helper = trusted(options.helper)
+    if not options.user:
+        parser.error("Supply --user or invoke through sudo")
+    user = pwd.getpwnam(options.user)
+    if user.pw_uid == 0:
+        parser.error("The fixture owner must be unprivileged")
     root = Path(tempfile.mkdtemp(prefix='lurker-loop-lifetime-', dir='/tmp')); root.chmod(0o755)
     report = {'schema': 1, 'status': 'running', 'source_commit': options.source_commit,
               'helper_sha256': hashlib.sha256(helper.read_bytes()).hexdigest(), 'harness_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
@@ -116,7 +122,7 @@ def main():
             with source.open('xb') as stream: stream.truncate(16 * 1024 * 1024)
             if route == 'user':
                 os.chown(directory, user.pw_uid, user.pw_gid); os.chown(source, user.pw_uid, user.pw_gid)
-            command = (['runuser', '-u', 'adjutant', '--'] if route == 'user' else []) + [sys.executable, str(Path(__file__).resolve()), '--worker', str(directory), str(helper), route, str(int(readonly)), str(int(action == 'path-only'))]
+            command = (['runuser', '-u', user.pw_name, '--'] if route == 'user' else []) + [sys.executable, str(Path(__file__).resolve()), '--worker', str(directory), str(helper), route, str(int(readonly)), str(int(action == 'path-only'))]
             env = os.environ.copy(); env.pop('XDG_RUNTIME_DIR', None)
             with (directory / 'worker.log').open('wb') as log:
                 child = subprocess.Popen(command, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log)
