@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "release-signatures.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "checks/release-signatures.py"
 
 
 @unittest.skipUnless(all(shutil.which(tool) for tool in ("gpg", "gpgv", "gpgconf")),

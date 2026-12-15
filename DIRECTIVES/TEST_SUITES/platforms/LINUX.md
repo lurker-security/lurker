@@ -28,7 +28,7 @@ Record HAMMER2 and OpenZFS module compatibility separately. A missing cohort blo
 | L07 | Run the installed desktop on a private Wayland display. | The expected login-user process maps a software-rendered window. Native input and normal window close succeed. |
 | L08 | Request login-user VeraCrypt creation on APFS, UFS2, HAMMER2 and ZFS. Request login-user device creation. | Each request fails without a new session or a write to the device. |
 
-Use `scripts/test-linux-cross-mode.py`, `scripts/test-linux-loop-lease.py`, `scripts/test-credentials.py` and `scripts/test-linux-force-package.py` for controls.
+Use `scripts/checks/test-linux-cross-mode.py`, `scripts/checks/test-linux-loop-lease.py`, `scripts/checks/test-credentials.py` and `scripts/checks/test-linux-force-package.py` for controls.
 Use [the create policy contract](../LINUX_CREATE_POLICY.md) for the four L08 file variants and the owned-loop device refusal.
 Verify unchanged device bytes and write counters independently from file refusals. Keep physical-device qualification separate.
 The open path in `crates/lurker-core/src/userspace.rs` has no UFS1 signature decoder.

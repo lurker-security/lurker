@@ -6,9 +6,9 @@ import tempfile
 import time
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "checks"))
 
-spec = importlib.util.spec_from_file_location("filesystem_cli", Path(__file__).resolve().parents[1] / "test-filesystem-cli.py")
+spec = importlib.util.spec_from_file_location("filesystem_cli", Path(__file__).resolve().parents[1] / "checks/test-filesystem-cli.py")
 suite = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(suite)
 

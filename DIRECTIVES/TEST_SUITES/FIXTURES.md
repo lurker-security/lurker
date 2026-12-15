@@ -23,7 +23,7 @@ Unicode: Việt Nam — 日本語.
 No historical receipt establishes this new run.
 ```
 
-Use the `write`, `append` and `verify` phases of `scripts/test-mounted-payload.py`.
+Use the `write`, `append` and `verify` phases of `scripts/checks/test-mounted-payload.py`.
 Select `--third-paper transformer.pdf`. After append, require these two digests and the original three PDF digests.
 
 | File | Bytes | Final SHA-256 |

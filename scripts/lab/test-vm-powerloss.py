@@ -641,7 +641,12 @@ def finish_copy_and_boot(clone):
 
 
 
-_workload_spec = importlib.util.spec_from_file_location("powerloss_workload", Path(__file__).with_name("powerloss_workload.py"))
+# The standalone guest copy keeps both helpers beside this file.
+_HELPERS = Path(__file__).resolve().parent
+if not (_HELPERS / "powerloss_workload.py").is_file():
+    _HELPERS = _HELPERS.parent / "checks"
+
+_workload_spec = importlib.util.spec_from_file_location("powerloss_workload", _HELPERS / "powerloss_workload.py")
 _workload = importlib.util.module_from_spec(_workload_spec)
 _workload_spec.loader.exec_module(_workload)
 fsync_path = _workload.fsync_path
@@ -688,7 +693,7 @@ def guest_directory(run_id, create=False):
 
 
 def guest_cli(directory, arguments, secret):
-    specification = importlib.util.spec_from_file_location("powerloss_cli", Path(__file__).with_name("test-backends.py"))
+    specification = importlib.util.spec_from_file_location("powerloss_cli", (_HELPERS / "test-backends.py"))
     module = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(module)
     manifest = json.loads((directory / "guest.json").read_text())
@@ -888,7 +893,7 @@ def guest_setup(args):
                 "package_manifest_sha256": manifest_digest, "privilege_route": route,
                 "selected_package_backends": package["selected_backends"],
                 "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-                "credential_transport_sha256": hashlib.sha256(Path(__file__).with_name("test-backends.py").read_bytes()).hexdigest(),
+                "credential_transport_sha256": hashlib.sha256((_HELPERS / "test-backends.py").read_bytes()).hexdigest(),
                 "create_filesystem": args.filesystem,
                 "cipher": args.cipher, "size_gb": size_gb, "unprivileged": args.unprivileged, "source": str(source),
                 "peer_sources": [str(directory / "encrypted peer")] if args.backend == "raid1c" else [],

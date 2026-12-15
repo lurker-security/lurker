@@ -1,6 +1,6 @@
 # Existing test scripts
 
-Use this map when you select assertions for a recipe. All names in the table are in `scripts/`.
+Use this map when you select assertions for a recipe. Use `scripts/checks/` for the table below, except for `scripts/lab/test-vm-powerloss.py`.
 Add the prefix `test-` to each name. Add `.py` unless the name ends in `.sh`.
 The destination identifies the required evidence class. Review each assertion before reuse.
 

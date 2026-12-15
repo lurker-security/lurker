@@ -165,7 +165,7 @@ def root_pilot():
                     raise RuntimeError('Stale source identity affected the current engine')
                 current['stale_source_refused'] = True
                 current['fsid_reused'] = previous['fsid'] == row['fsid']
-            run([sys.executable, checkout / 'scripts/test-mounted-payload.py', phase, mountpoint, payload], True)
+            run([sys.executable, checkout / 'scripts/checks/test-mounted-payload.py', phase, mountpoint, payload], True)
             if number == 0:
                 run([sys.executable, checkout / 'native/folder/gocryptfs/dragonfly/namespace.py', mountpoint,
                      '--expect-mount-id', row['fsid'], '--expect-source', native_source, '--expect-fstype', 'fuse',

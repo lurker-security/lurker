@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 
 spec = importlib.util.spec_from_file_location(
-    "ufs2_pefs", Path(__file__).resolve().parents[1] / "test-freebsd-ufs2-pefs.py")
+    "ufs2_pefs", Path(__file__).resolve().parents[1] / "checks/test-freebsd-ufs2-pefs.py")
 pefs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pefs)
 
@@ -37,7 +37,7 @@ class FreeBSDPEFSBackingTests(unittest.TestCase):
                 pefs.verify_backing_mount("md4", target)
 
     def test_cryfs_backing_ancestors_are_traversable_with_the_administrator_umask(self):
-        script = Path(__file__).resolve().parents[1] / "test-freebsd-cryfs-backing.py"
+        script = Path(__file__).resolve().parents[1] / "checks/test-freebsd-cryfs-backing.py"
         main = runpy.run_path(str(script))["main"]
         with TemporaryDirectory() as directory:
             root = Path(directory)

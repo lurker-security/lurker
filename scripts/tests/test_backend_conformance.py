@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("backend_conformance", ROOT / "scripts/test-backends.py")
+spec = importlib.util.spec_from_file_location("backend_conformance", ROOT / "scripts/checks/test-backends.py")
 harness = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(harness)
 

@@ -6,7 +6,7 @@ import unittest
 
 class FenceChecks(unittest.TestCase):
     def test_optimized_python_cannot_skip_the_cli_digest_check(self):
-        script = Path(__file__).resolve().parents[1] / "test-cryptomator-fence.py"
+        script = Path(__file__).resolve().parents[1] / "checks/test-cryptomator-fence.py"
         probe = """
 import runpy, sys
 from types import SimpleNamespace
@@ -32,7 +32,7 @@ with patch("platform.system", return_value="Darwin"), patch("os.geteuid", return
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        script = Path(__file__).resolve().parents[1] / "test-cryptomator-fence.py"
+        script = Path(__file__).resolve().parents[1] / "checks/test-cryptomator-fence.py"
         run = runpy.run_path(str(script))["run"]
         with tempfile.TemporaryDirectory() as folder:
             binary = Path(folder) / "Lurker.app/Contents/MacOS/lurker"

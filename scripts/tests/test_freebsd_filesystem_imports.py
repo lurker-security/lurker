@@ -15,8 +15,8 @@ from unittest.mock import patch
 
 
 scripts = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(scripts))
-suite = runpy.run_path(str(scripts / "test-freebsd-filesystem-imports.py"))
+sys.path.insert(0, str(scripts / "checks"))
+suite = runpy.run_path(str(scripts / "checks/test-freebsd-filesystem-imports.py"))
 
 
 class FreeBSDReaderInputs(unittest.TestCase):

@@ -2,7 +2,7 @@
 
 This page describes separate lab infrastructure. For package QA use the [power-loss campaign](CAMPAIGNS.md#abrupt-power-loss) with an externally controlled disposable target.
 
-`scripts/test-vm-powerloss.py` is an explicit fault-suite coordinator, separate
+`scripts/lab/test-vm-powerloss.py` is an explicit fault-suite coordinator, separate
 from ordinary remote jobs. It uses `qemu:///system` on every libvirt command and
 never stops, reboots, redefines, pivots or repairs a primary guest. Its source
 allowlist contains the Arch Linux and four BSD primary development guests.
@@ -10,7 +10,7 @@ allowlist contains the Arch Linux and four BSD primary development guests.
 Prepare a concrete plan without changing libvirt state:
 
 ```sh
-python scripts/test-vm-powerloss.py prepare --os archlinux --run example2026 --subnet 192.168.231.0/24
+python scripts/lab/test-vm-powerloss.py prepare --os archlinux --run example2026 --subnet 192.168.231.0/24
 ```
 
 The new `/mnt/virt/lurker-fault-RUN` directory contains a private manifest, exact

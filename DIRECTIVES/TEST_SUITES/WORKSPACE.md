@@ -8,11 +8,11 @@ cargo test --workspace --locked
 # Linux: native keyslot tests on disposable headers, no root needed
 cargo test -p lurker-core --test keyslots_native -- --ignored --test-threads=1
 cargo build -p lurker-cli -p lurker-helper
-python scripts/test-credentials.py target/debug
+python scripts/checks/test-credentials.py target/debug
 # Linux: keyfile create/mount/persistence matrix using disposable loops and files
-./scripts/test-linux-core.sh keyfile_round_trips
+./scripts/checks/test-linux-core.sh keyfile_round_trips
 # Linux: run as your normal user after building the userspace helpers
-./scripts/test-linux-userspace.sh
+./scripts/checks/test-linux-userspace.sh
 # macOS: native create/mount/remount/error tests using disposable files
 cargo test -p lurker-core --test macos_native -- --ignored --test-threads=1
 cargo test -p lurker-helper --test macos_native -- --include-ignored --test-threads=1

@@ -10,7 +10,7 @@ import unittest
 @unittest.skipUnless(all(shutil.which(name) for name in ("gpg", "gpgv", "gpgconf")), "requires GnuPG")
 class SignatureCampaignTests(unittest.TestCase):
     def test_preserve_positive_negative_and_cleanup_exits(self):
-        script = Path(__file__).resolve().parents[1] / "test-release-signatures.py"
+        script = Path(__file__).resolve().parents[1] / "checks/test-release-signatures.py"
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             inputs = [root / "first.deb", root / "second.pkg"]

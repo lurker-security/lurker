@@ -10,11 +10,11 @@ import unittest
 import sys
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "checks"))
 
 
 spec = importlib.util.spec_from_file_location(
-    "mounted_namespace", Path(__file__).resolve().parents[1] / "test-mounted-namespace.py")
+    "mounted_namespace", Path(__file__).resolve().parents[1] / "checks/test-mounted-namespace.py")
 probe = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(probe)
 

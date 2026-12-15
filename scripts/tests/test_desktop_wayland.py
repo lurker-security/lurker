@@ -4,7 +4,7 @@ import unittest
 
 
 SPEC = importlib.util.spec_from_file_location(
-    "desktop_wayland", Path(__file__).parents[1] / "test-desktop-wayland.py"
+    "desktop_wayland", Path(__file__).parents[1] / "checks/test-desktop-wayland.py"
 )
 wayland = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(wayland)

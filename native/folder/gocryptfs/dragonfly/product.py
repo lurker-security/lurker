@@ -173,7 +173,7 @@ def main():
               'harness_source': os.environ['LURKER_TEST_SOURCE_COMMIT'], 'helper_only': helper_only,
               'backend': backend, 'fixture_root': str(options.fixture_root), 'payload': str(payload),
               'harness_sha256': sha(Path(__file__)),
-              'payload_harness_sha256': sha(checkout / 'scripts/test-mounted-payload.py')}
+              'payload_harness_sha256': sha(checkout / 'scripts/checks/test-mounted-payload.py')}
 
     def save():
         temporary = job / 'go-product-result.tmp'
@@ -199,7 +199,7 @@ def main():
     save()
     try:
         for auto in ([] if helper_only else [False, True]):
-            command = [sys.executable, checkout / 'scripts/test-backends.py', '--binary', prefix / 'bin/lurker',
+            command = [sys.executable, checkout / 'scripts/checks/test-backends.py', '--binary', prefix / 'bin/lurker',
                        '--backend', 'gocryptfs', '--native-folder-authorization', '--commit', manifest['source'],
                        '--root', options.fixture_root, '--payload', payload, '--timeout', '120']
             if options.mount_root is not None:
@@ -261,7 +261,7 @@ def main():
                 save()
                 if not valid:
                     raise RuntimeError('Installed Go mount capacity differs from its page-rounded backing capacity')
-            run([sys.executable, checkout / 'scripts/test-mounted-payload.py', phase, target, payload])
+            run([sys.executable, checkout / 'scripts/checks/test-mounted-payload.py', phase, target, payload])
             helper('unmount', target=str(target))
             if target_mounts() or os.path.ismount(target):
                 raise RuntimeError('Helper close left the owned target mounted')

@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-SPEC = importlib.util.spec_from_file_location("macos_package", Path(__file__).parents[1] / "test-macos-package.py")
+SPEC = importlib.util.spec_from_file_location("macos_package", Path(__file__).parents[1] / "checks/test-macos-package.py")
 package = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(package)
 

@@ -9,7 +9,7 @@
     },
     {
       "name": "pdf-round-trips",
-      "commands": [["{python}", "scripts/test-file-encryption-cli.py"]],
+      "commands": [["{python}", "scripts/checks/test-file-encryption-cli.py"]],
       "timeout": 600
     }
   ],

@@ -5,7 +5,7 @@ if [[ $EUID == 0 ]]; then
     echo 'Run the userspace suite as your login user, without sudo.' >&2
     exit 1
 fi
-lurker_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+lurker_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$lurker_root"
 export LURKER_USERSPACE_DIR=${LURKER_USERSPACE_DIR:-$lurker_root/target/release/userspace}
 # An explicit legacy full SDK may still provide its own driver for development.

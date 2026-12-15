@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
-SPEC = importlib.util.spec_from_file_location("vm_powerloss", Path(__file__).parents[1] / "test-vm-powerloss.py")
+SPEC = importlib.util.spec_from_file_location("vm_powerloss", Path(__file__).parents[1] / "lab/test-vm-powerloss.py")
 VM = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = VM
 SPEC.loader.exec_module(VM)

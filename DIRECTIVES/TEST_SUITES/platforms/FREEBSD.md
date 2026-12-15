@@ -114,9 +114,9 @@ F05 uses a writable UFS2 work root and FUSE access for the assigned login. It ho
 
 For F02, use an empty caller-owned 0700 mountpoint below protected traversable ancestors.
 On uncertain close, preserve the mount, guardian and provider evidence. Never detach a physical provider as a vnode.
-Verify the [guardian prerequisites](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md) for the XFS/Btrfs disk cases. Use `scripts/test-freebsd-filesystem-imports.py` for readers and `scripts/test-filesystem-cli.py` for directory cases on prepared plain mounts.
+Verify the [guardian prerequisites](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md) for the XFS/Btrfs disk cases. Use `scripts/checks/test-freebsd-filesystem-imports.py` for readers and `scripts/checks/test-filesystem-cli.py` for directory cases on prepared plain mounts.
 
-For the F02 file cases, put `scripts/test-freebsd-guardian-close.py` in an administrator-owned directory with a protected `scratch` subdirectory. Give the test login separate private work and mount directories below `scratch`. Use the verified native package and the fixed PDF. Run this command as the assigned login.
+For the F02 file cases, put `scripts/checks/test-freebsd-guardian-close.py` in an administrator-owned directory with a protected `scratch` subdirectory. Give the test login separate private work and mount directories below `scratch`. Use the verified native package and the fixed PDF. Run this command as the assigned login.
 
 ```sh
 python3 /absolute/path/to/test-filesystem-cli.py \
@@ -128,7 +128,7 @@ python3 /absolute/path/to/test-filesystem-cli.py \
 
 Run GELI and VeraCrypt separately for each filesystem. Use `0.5` for XFS and `4` for Btrfs. For each close, the observer checks the live marker-5 guardian and its mapped provider. It holds the original status file open while the installed CLI closes the vault. It checks terminal state, worker exit zero, provider release, and session removal.
 
-For a separate F02 check on an assigned disk, use a stable serial and an idle GPT data partition. Put its `kind`, `serial`, `bytes`, `transport`, and `partition_uuid` from the site file in a JSON object. Use an administrator-owned copy of `scripts/test-freebsd-partition-identity.py` to check the assignment before a partition test.
+For a separate F02 check on an assigned disk, use a stable serial and an idle GPT data partition. Put its `kind`, `serial`, `bytes`, `transport`, and `partition_uuid` from the site file in a JSON object. Use an administrator-owned copy of `scripts/checks/test-freebsd-partition-identity.py` to check the assignment before a partition test.
 
 ```sh
 sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-partition-identity.py \
@@ -147,7 +147,7 @@ sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-filesyste
 
 The script checks the image extent and hash before it writes the seed to the test container. It checks the hashes of `bitcoin.pdf` and `page.txt` through the installed reader. It requires a read-only mount and a refused file creation. It compares the native mounts and memory disks after close.
 
-For F04, use the verified native package and an administrator-owned copy of `scripts/test-freebsd-ufs2-pefs.py` beside `test-filesystem-cli.py` and its support scripts. Use a protected scratch directory that the assigned SSH login can traverse.
+For F04, use the verified native package and an administrator-owned copy of `scripts/checks/test-freebsd-ufs2-pefs.py` beside `test-filesystem-cli.py` and its support scripts. Use a protected scratch directory that the assigned SSH login can traverse.
 
 ```sh
 sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-ufs2-pefs.py \
@@ -156,7 +156,7 @@ sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-ufs2-pefs
 
 The script gives one private UFS2 memory disk to the assigned login. It runs the password and binary keyfile cases separately. It checks the package's PEFS kernel version, the payload hashes, and the two PEFS metadata files. It closes the original UFS2 backing and checks the native inventory.
 
-For F03, put `scripts/test-freebsd-cryfs-backing.py` beside the F04 script and its support scripts. Use the same scratch directory, test login, product revision, and fixed PDF. Install the native NTFS and exFAT tools before you start.
+For F03, put `scripts/checks/test-freebsd-cryfs-backing.py` beside the F04 script and its support scripts. Use the same scratch directory, test login, product revision, and fixed PDF. Install the native NTFS and exFAT tools before you start.
 
 ```sh
 sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-cryfs-backing.py \
@@ -165,7 +165,7 @@ sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-cryfs-bac
 
 The script checks that the installed FreeBSD CryFS patch list is empty. It formats and mounts each plain backing in a separate memory disk. It runs installed CryFS as the test login. It retires the first native backing before it starts the second one.
 
-For F05, run `scripts/test-freebsd-cryptomator-busy.py` as the assigned login with the verified native package. Put `mount-probe.c` from `tools/lurker-lab/src/lurker_lab/_assets/` beside the script and its support scripts. Use a private scratch directory and the fixed PDF.
+For F05, run `scripts/checks/test-freebsd-cryptomator-busy.py` as the assigned login with the verified native package. Put `mount-probe.c` from `tools/lurker-lab/src/lurker_lab/_assets/` beside the script and its support scripts. Use a private scratch directory and the fixed PDF.
 
 ```sh
 python3 /absolute/path/to/test-freebsd-cryptomator-busy.py \
@@ -192,7 +192,7 @@ The command creates a private test image, writes and appends the fixed payload, 
 
 ### Individual F06 checks
 
-For the individual preflight, put an administrator-owned copy of `scripts/test-freebsd-shutdown-cohort.py` on the guest.
+For the individual preflight, put an administrator-owned copy of `scripts/checks/test-freebsd-shutdown-cohort.py` on the guest.
 
 ```sh
 sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-shutdown-cohort.py \

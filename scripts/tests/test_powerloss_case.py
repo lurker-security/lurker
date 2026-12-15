@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 
-exercise = runpy.run_path(str(Path(__file__).resolve().parents[1] / "powerloss_case.py"))["exercise"]
+exercise = runpy.run_path(str(Path(__file__).resolve().parents[1] / "checks/powerloss_case.py"))["exercise"]
 
 
 class PhaseTests(unittest.TestCase):

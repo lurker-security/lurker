@@ -2,7 +2,7 @@
 # Compile and run the exact current integration-test artifact; never reuse a
 # filename from an earlier Cargo build. All volumes are newly allocated fixtures.
 set -euo pipefail
-lurker_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+lurker_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$lurker_root"
 lurker_test_binary=$(cargo test --locked --offline -p lurker-core \
     --test linux_workflows --no-run --message-format=json \
