@@ -49,6 +49,20 @@ the executable SHA-256 and all files in a supplied package manifest. A packaged
 directory can use its manifest digest as a subdirectory name. Block only the
 dependent work if the proof is missing or mismatched. Leave the driver unchanged.
 
+### Native development scripts
+
+DragonFly Y03 uses `freeze.py` and `build.py` in
+`tools/lurker-lab/scripts/backends/dragonfly/`. The native adapter, patches,
+ABI probe and Go tests stay in `lurker/native/folder/gocryptfs/dragonfly/`.
+
+The separate OpenBSD checks in `tools/lurker-lab/scripts/checks/openbsd/`
+use an unprivileged login. Give `run-controls.py` and `build-flush-host.py`
+the adapted LKL source directory with `--baseline`, the expected SHA-256 of
+`tools/lkl/liblkl.a` with `--library-sha256`, and a new `--output` directory.
+For `run-controls.py`, select one or more of `caller,abi,credential,disk,shutdown`
+with `--controls`. The credential check needs a supplementary group.
+These checks run separately from B03 and installed package QA.
+
 ## Release and package creation
 
 | ID | Procedure | Required evidence |
