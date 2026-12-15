@@ -188,36 +188,36 @@ historical records, and later receipts supersede earlier attempts where noted.
 
 - [S1]: `luks_create_device`, `mount_open_mapper`, `format_filesystem`,
   `initialize_native_root`, `mount_zfs`, `export_zfs`, `dmcrypt_umount_device`
-  in [Linux workflow](../../crates/lurker-core/src/linux_workflow.rs).
+  in [Linux workflow](../../lurker/crates/lurker-core/src/linux_workflow.rs).
 - [S2]: `linux_formatter`, `linux_format_args` in
-  [tool selection](../../crates/lurker-core/src/system.rs).
+  [tool selection](../../lurker/crates/lurker-core/src/system.rs).
 - [S3]: `validate`, `format`, `mount`, `close`, `apfs_input` in
-  [FreeBSD filesystem adapters](../../crates/lurker-core/src/bsd/freebsd/filesystems.rs).
+  [FreeBSD filesystem adapters](../../lurker/crates/lurker-core/src/bsd/freebsd/filesystems.rs).
 - [S4]: `macos_apple_create_args`, `macos_filesystem` in
-  [workflow profiles](../../crates/lurker-core/src/workflow.rs).
+  [workflow profiles](../../lurker/crates/lurker-core/src/workflow.rs).
 - [S5]: `make_selected_filesystem`, `mount_filesystem`, `fuse_holds_mapping` in
-  [OpenBSD filesystem adapters](../../crates/lurker-core/src/bsd/openbsd/filesystems.rs).
+  [OpenBSD filesystem adapters](../../lurker/crates/lurker-core/src/bsd/openbsd/filesystems.rs).
 - [S6]: `label_partition`, `make_selected_filesystem`, `mount_filesystem`,
   `matches_filesystem_mount`, `close_filesystem` in
-  [NetBSD filesystem adapters](../../crates/lurker-core/src/bsd/netbsd/filesystems.rs).
+  [NetBSD filesystem adapters](../../lurker/crates/lurker-core/src/bsd/netbsd/filesystems.rs).
 - [S7]: `initialize_new_filesystem_owner`, `require_write_journal`, `cleanup` in
-  [shared BSD lifecycle](../../crates/lurker-core/src/bsd.rs), and the
-  [small filesystem dispatch interface](../../crates/lurker-core/src/bsd/filesystems.rs).
+  [shared BSD lifecycle](../../lurker/crates/lurker-core/src/bsd.rs), and the
+  [small filesystem dispatch interface](../../lurker/crates/lurker-core/src/bsd/filesystems.rs).
 - [S8]: `mount_hammer2_local` in
-  [DragonFly VeraCrypt integration](../../crates/lurker-core/src/bsd/dragonfly/veracrypt.rs).
+  [DragonFly VeraCrypt integration](../../lurker/crates/lurker-core/src/bsd/dragonfly/veracrypt.rs).
 - [S9]: `create`, `mount`, `verify_pool`, `export`, `close` in
-  [macOS ZFS integration](../../crates/lurker-core/src/macos/zfs.rs).
-- [S10]: `mount` in [macOS workflow](../../crates/lurker-core/src/macos.rs).
+  [macOS ZFS integration](../../lurker/crates/lurker-core/src/macos/zfs.rs).
+- [S10]: `mount` in [macOS workflow](../../lurker/crates/lurker-core/src/macos.rs).
 - [S11]: `open_image`, `format_ufs2`, `start_native_ntfs`, `replace_native_ntfs`,
   `start`, `mount_missing`, `close_session` in
-  [macOS filesystem adapters](../../crates/lurker-core/src/macos/filesystems.rs).
+  [macOS filesystem adapters](../../lurker/crates/lurker-core/src/macos/filesystems.rs).
 - [S12]: [macOS UFS2 patch recipe, pins and input restriction](../../DIRECTIVES/ENVIRONMENT_SETUP/native/macos/fuse-ufs.md)
   and the patch files named there.
-- [S13]: [macOS filesystem VM integration](../../crates/lurker-core/src/macos/vm_filesystem.rs).
+- [S13]: [macOS filesystem VM integration](../../lurker/crates/lurker-core/src/macos/vm_filesystem.rs).
 - [S14]: `initialize_partition`, `add_volume`, `mount`, `unmount` in
-  [native APFS encryption](../../crates/lurker-core/src/macos/apfs.rs).
+  [native APFS encryption](../../lurker/crates/lurker-core/src/macos/apfs.rs).
 - [S15]: `create`, `start_filesystem`, `unmount` in
-  [Linux login-user lifecycle](../../crates/lurker-core/src/userspace.rs), with
+  [Linux login-user lifecycle](../../lurker/crates/lurker-core/src/userspace.rs), with
   the architectural contract in [the architecture specification](../../DIRECTIVES/SPECS/ARCHITECTURE.md).
 [S1]: ../../crates/lurker-core/src/linux_workflow.rs
 [S2]: ../../crates/lurker-core/src/system.rs
