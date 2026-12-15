@@ -8,10 +8,11 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 | --- | --- |
 | `apps/lurker-desktop/` | Desktop application, Slint theme, fonts and interface icons |
 | `crates/` | Shared Rust core, CLI and desktop helper |
-| `assets/` | Branding, README artwork, design references and installer artwork |
-| `native/` | Native adapters, patches and component checks |
-| `scripts/` | Packaging, backend and prerequisite builders, standalone checks and unit tests |
-| `tools/lurker-lab/` | Environment Setup, Build and Test Suites commands |
+| [assets/](../assets/) | Master artwork in `branding/`, design references in `design/`, README images in `readme/` and installer artwork in `linux/` and `macos/` |
+| [native/](../native/) | OS-specific adapters, shared patches and headers in `shared/`, directory engines in `folder/` |
+| [scripts/](../scripts/) | Builders in `packaging/`, `backends/` and `prerequisites/`. Standalone checks in `checks/` and unit tests in `tests/` |
+| [scripts/legacy/](../scripts/legacy/) and [scripts/lab/](../scripts/lab/) | Earlier remote runners and the separate KVM power-loss tool |
+| [tools/lurker-lab/](../tools/lurker-lab/) | `lurker-env`, `lurker-build` and `lurker-test` share one private [site configuration](../tools/lurker-lab/examples/site.toml) |
 | `DIRECTIVES/` | Current specifications, open plans and roadmap |
 | `docs/research/` | Dated engineering studies and assessments |
 
