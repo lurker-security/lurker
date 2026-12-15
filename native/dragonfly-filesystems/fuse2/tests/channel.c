@@ -11,7 +11,7 @@
 extern struct fuse_chan *fuse_kern_chan_new(int fd);
 int main(int argc, char **argv)
 {
-    assert(getuid() == 1300 && geteuid() == 1300 && argc == 1);
+    assert(getuid() != 0 && geteuid() == getuid() && argc == 1);
     int fd = open("/dev/null", O_RDWR | O_CLOEXEC);
     assert(fd >= 0);
     struct fuse_chan *channel = fuse_kern_chan_new(fd);
