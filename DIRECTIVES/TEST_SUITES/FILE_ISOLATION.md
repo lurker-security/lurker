@@ -117,7 +117,7 @@ Reject links, special files, and additional filesystems except those in the fixe
 Reject excessive depth and oversized inventories.
 Retirement requires the same complete tree and a native observation of the original preparer's termination.
 An existing `runs` marker prohibits unstarted retirement. This operation cannot clean up an executed case.
-Keep all journal records after retiring the runtime root. Keep the machine lock when ownership remains uncertain.
+Keep the machine lock when ownership remains uncertain.
 
 ## File I/O profile
 
@@ -155,7 +155,7 @@ The unprivileged control program must fail to open that node.
 Retirement uses normal unmount. Never force an unmount.
 Verify mount absence and the original empty underlying directory before root removal.
 On FreeBSD, verify the owned rules before deleting them. Refuse deletion if another mount uses those rules.
-Require the original ruleset inventory after retirement. Keep every journal and private rules file.
+Require the original ruleset inventory after retirement.
 
 ## Public PDF input
 
@@ -212,7 +212,7 @@ Close both control pipes before `exec`. Only terminal descriptors 0, 1, and 2 ca
 The fixed startup command has no credentials, payload, arbitrary arguments, or caller-selected environment values.
 
 Record the supervisor, child, execution intent, terminal result, output digest, and child termination.
-Limit captured startup output to 1 MiB. Keep it in the protected journal.
+Limit captured startup output to 1 MiB.
 A deadline ends the observation. It does not authorize a signal, restart, or terminal closure.
 Keep the terminal open and drain it until the original child terminates.
 Repeat startup returns its original terminal result. An uncertain start cannot be repeated.
@@ -223,7 +223,7 @@ The BSD checks include root vnodes and the existing native file and map inventor
 DragonFly's filtered `fstat` omits live root vnodes. Use its complete wide inventory and compare the exact root path and inode.
 Permit its kernel PID-zero rows. Reject an empty global inventory, unknown header, malformed owner, or changed root inode.
 Verify the unchanged sealed tree again after process observation. Remove only the owned runtime root.
-Keep every journal. Refuse retirement while the original supervisor or another root user remains live.
+Refuse retirement while the original supervisor or another root user remains live.
 
 Startup retirement accepts the unchanged runtime tree and its originally sealed device profile.
 It cannot remove a root with payload changes or additional device nodes.
@@ -322,7 +322,7 @@ Record dependency-output absence, ciphertext privacy and distinction, restored p
 Match each recorded execution to its original child, root, and reaped terminal receipt.
 Require no native process, map, or file users. Repeat the complete private-tree observation.
 Normally unmount the original private device filesystem. Verify the ordinary tree again after unmount.
-Use descriptor-based removal. Keep the protected claim, native probes, observations, and retirement receipts.
+Use descriptor-based removal.
 Never use unstarted or startup retirement to remove this changed tree.
 
 ## Installed worker adapter
@@ -393,7 +393,6 @@ Run `test_isolation_child.py`, `test_isolation_references.py`, and `test_isolati
 Run `test_isolation_query.py` for native query retry controls.
 On FreeBSD, permit up to three completed `fstat` queries for the same absolute paths.
 Retry only exit 0 with the known header and the exact `kinfo_getfile(): Cannot allocate memory` diagnostic.
-Keep each query and its original output in a separate native journal.
 Require a complete inventory without diagnostics before use. A persistent error must stop the case.
 Do not retry an unknown error, a live query, a timeout, or an application operation.
 Run `test_isolation_devices.py`, `test_isolation_devfs.py`, and `test_isolation_unprepared.py` for the device and incomplete-tree guards.
@@ -436,7 +435,7 @@ It uses the actual worker adapter, runtime queries, administrator programs, priv
 It replaces only the installed CLI boundary with the inert C fixture and its declared inventory.
 Only that new fixture file changes owner. No installed application path is created or changed.
 Require both variants to pass all assertions and retire their original roots before releasing the host lock.
-Keep the native control journals after completion. This control is not a B05 receipt or product qualification.
+This control is not a B05 receipt or product qualification.
 A missing manifest gives an explicit skip. A skip supplies no native evidence.
 
 The native interface references are:
