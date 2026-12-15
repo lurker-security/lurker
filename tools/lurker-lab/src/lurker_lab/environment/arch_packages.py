@@ -1,4 +1,4 @@
-"""Install Arch prerequisites as one recorded native system upgrade."""
+"""Install Arch prerequisites from the current host catalog."""
 
 import os
 from pathlib import Path
@@ -36,6 +36,9 @@ def prepare(profile, sudo, journal, *, apply):
     journal = Path(journal)
     before = inventory()
     managed = {name: before.get(name) for name in profile["packages"]}
+    from .providers import alternatives
+    providers = alternatives(profile, managed)
+    managed = {name: version for name, version in managed.items() if name not in providers}
     missing = [name for name, version in managed.items() if version is None]
     repository = None
     planned = {}
@@ -45,15 +48,15 @@ def prepare(profile, sudo, journal, *, apply):
                                             "%n %v", *missing]).stdout)
         if planned.keys() & before.keys():
             raise ValueError("Arch prerequisites require changes to installed packages. Update the host separately.")
-        selected = {name: planned.get(name, before.get(name)) for name in profile["packages"]}
+        selected = {name: planned.get(name, before.get(name)) for name in managed}
         if any(version is None for version in selected.values()):
-            raise ValueError("native pacman upgrade plan omits a required package")
+            raise ValueError("native pacman install plan omits a required package")
     else:
         selected = {name: version or native.candidate(name) for name, version in managed.items()}
     repository = native.repository_state()
     cohort = {"before": before, "planned": planned, "expected": before | planned}
     lock = {"schema": 1, "profile_sha256": profile["sha256"], "manager": "pacman", "packages": selected,
-            "observed_before": managed, "repository": repository, "cohort": cohort}
+            "providers": providers, "observed_before": managed, "repository": repository, "cohort": cohort}
     atomic_json(journal / "dependency-lock.json", lock)
     changes = []
     if missing and apply:

@@ -6,7 +6,7 @@
   "candidate_format": "portage",
   "rust": "rustup",
   "bootstrap": ["dev-vcs/git", "dev-lang/python:3.14", "app-misc/ca-certificates", "net-misc/curl"],
-  "tool_search": ["/etc/java-config-2/current-system-vm/bin"],
+  "tool_search": ["/opt/openjdk-bin-25/bin", "/etc/java-config-2/current-system-vm/bin"],
   "packages": [
     "app-crypt/age",
     "sys-devel/bc",

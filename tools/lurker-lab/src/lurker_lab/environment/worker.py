@@ -48,7 +48,7 @@ def execute(request, job):
     check_release(profile, identity)
     if profile["sha256"] != request["profile_sha256"]:
         raise ValueError("setup profile differs from the frozen request")
-    host = replace(host, tools=dict(profile.get("tools", {})) | host.tools |
+    host = replace(host, tools=select_tools(profile, host.tools) |
                    {"python": request["python"], "git": request["git"]})
     lock = HostLock(LocalTransport(), identity, request["token"], request["operation"])
     lock_owner = lock.acquire()
@@ -83,7 +83,8 @@ def execute(request, job):
         native_configuration_capabilities.append(capability(
             'setting.gentoo.use-flags', {'configured': True}, configured, configured['ready'],
             'Apply the scoped Gentoo X11, Wayland, and virtual-display configuration.'))
-    lockfile, changes, missing = prepare_package_stage(request, profile, identity.sudo, job, package_prepare=prepare_packages)
+    lockfile, changes, missing = prepare_package_stage(
+        request, profile | {"probe_host": host}, identity.sudo, job, package_prepare=prepare_packages)
     changes.extend(native_configuration_changes)
     host = replace(host, tools=select_tools(profile, request['host']['tools']) |
                    {'python': request['python'], 'git': request['git']})

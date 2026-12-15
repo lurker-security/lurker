@@ -8,6 +8,7 @@
   "bootstrap": ["git", "python@3.15", "uv"],
   "tools": {"patch": "/opt/homebrew/bin/gpatch"},
   "tool_search": [
+    "/opt/homebrew/opt/rustup/bin",
     "/opt/homebrew/opt/openjdk/bin",
     "/opt/homebrew/opt/llvm@19/bin",
     "/opt/homebrew/opt/openssl@4/bin",

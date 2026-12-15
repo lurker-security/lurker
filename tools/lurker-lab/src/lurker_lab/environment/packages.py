@@ -148,6 +148,9 @@ def prepare_packages(profile, sudo, journal, *, apply):
     adapter = package_adapter(profile["manager"], sudo, pins)
     journal = Path(journal)
     before = {name: adapter.installed(name) for name in profile["packages"]}
+    from .providers import alternatives
+    providers = alternatives(profile, before)
+    before = {name: version for name, version in before.items() if name not in providers}
     missing = [name for name, version in before.items() if not satisfies(profile, name, version)]
     if missing and apply and adapter.refresh:
         update = command(adapter.refresh, timeout=600)
@@ -158,7 +161,7 @@ def prepare_packages(profile, sudo, journal, *, apply):
         if not satisfies(profile, name, selected[name]):
             raise ValueError(f"{name} candidate {selected[name]} does not meet the profile requirement")
     lock = {"schema": 1, "profile_sha256": profile["sha256"], "manager": adapter.manager,
-            "packages": selected, "observed_before": before, "repository": adapter.repository_state()}
+            "packages": selected, "providers": providers, "observed_before": before, "repository": adapter.repository_state()}
     atomic_json(journal / "dependency-lock.json", lock)
     changes = []
     if missing and apply:
