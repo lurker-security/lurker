@@ -74,7 +74,8 @@ def probe(host, environment, journal):
     records, trace, fixture = [], None, None
     if gpg and gpgconf.is_file():
         # AF_UNIX limits the complete socket path on Linux, BSD and macOS.
-        root = Path(tempfile.mkdtemp(prefix="ll-gpg-", dir="/tmp"))
+        scratch = environment.get("TMPDIR", "/tmp") if "temp_root" in getattr(host, "roots", {}) else "/tmp"
+        root = Path(tempfile.mkdtemp(prefix="ll-gpg-", dir=scratch))
         info = root.stat()
         fixture = {"path": str(root), "uid": info.st_uid, "device": info.st_dev, "inode": info.st_ino}
         trace = None

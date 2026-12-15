@@ -24,7 +24,7 @@ def references(home):
     return active
 
 
-def reconcile(root):
+def reconcile(root, *, temp_root="/tmp"):
     root = Path(root).resolve()
     source = root / "gnupg-probe.json"
     original = read_json(source)
@@ -51,7 +51,7 @@ def reconcile(root):
     expected = original.get("fixture")
     if expected:
         measured = {"path": str(fixture), "uid": info.st_uid, "device": info.st_dev, "inode": info.st_ino}
-        if (expected != measured or fixture.parent.resolve() != Path("/tmp").resolve()
+        if (expected != measured or fixture.parent.resolve() != Path(temp_root).resolve()
                 or not fixture.name.startswith("ll-gpg-")):
             return {"status": "blocked", "reason": "recorded GnuPG fixture identity changed"}
     elif fixture.parent.resolve() != root or not fixture.name.startswith("gnupg-probe-"):

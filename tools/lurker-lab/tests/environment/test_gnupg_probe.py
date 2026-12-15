@@ -88,11 +88,12 @@ class GnuPGProbeTests(unittest.TestCase):
                  patch("lurker_lab.common.checks.gnupg_probe.ProbeCommands", return_value=trace), \
                  patch("lurker_lab.common.checks.gnupg_probe.close_agent", return_value=False):
                 with self.assertRaisesRegex(RuntimeError, "retain"):
-                    probe(SimpleNamespace(), {}, root)
+                    probe(SimpleNamespace(roots={"temp_root": str(root)}), {"TMPDIR": str(root)}, root)
             record = read_json(root / "gnupg-probe.json")
             self.assertFalse(record["observed"]["cleanup"])
             home = Path(record["observed"]["retained_keyring"])
             self.assertTrue(home.is_dir())
+            self.assertEqual(home.parent.parent, root)
             self.assertLess(len(os.fsencode(home / "S.gpg-agent")), 100)
             self.assertEqual(record["fixture"]["inode"], home.parent.stat().st_ino)
             shutil.rmtree(home.parent)

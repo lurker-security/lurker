@@ -20,7 +20,7 @@ PACKAGE_PROCESSES = {
 }
 
 
-def observe_recovery(root, request_sha256, token, *, reconcile_resources=False):
+def observe_recovery(root, request_sha256, token, *, reconcile_resources=False, temp_root="/tmp"):
     root = private_directory(root)
     claim = read_json(root / "claim.json")
     if claim["module"] != "lurker_lab.environment.worker" or claim["request_sha256"] != request_sha256 or claim["token"] != token:
@@ -48,7 +48,7 @@ def observe_recovery(root, request_sha256, token, *, reconcile_resources=False):
         if crypto.get("observed", {}).get("retained_keyring") and not crypto["observed"].get("cleanup"):
             if reconcile_resources:
                 from .gnupg_recovery import reconcile
-                gnupg_proof = reconcile(root)
+                gnupg_proof = reconcile(root, temp_root=temp_root)
             if not gnupg_proof or gnupg_proof["status"] != "ready":
                 return {"eligible": False, "reason": "retained GnuPG probe resources require verified reconciliation",
                         "resources": gnupg_proof or crypto.get("agent")}
@@ -86,7 +86,7 @@ tools=pathlib.Path(sys.argv[1])
 if hashlib.sha256(tools.read_bytes()).hexdigest()!=sys.argv[2]: raise ValueError('tool digest mismatch')
 sys.path.insert(0,str(tools))
 from lurker_lab.environment.recovery import observe_recovery
-print(json.dumps(observe_recovery(sys.argv[3],sys.argv[4],sys.argv[5],reconcile_resources=True)))
+print(json.dumps(observe_recovery(sys.argv[3],sys.argv[4],sys.argv[5],reconcile_resources=True,temp_root=sys.argv[6])))
 '''
 
 
@@ -117,7 +117,8 @@ def recover(site, host, identity, operation):
     remote_tools = transfer_file(transport, request["python"], tools, roots["work_root"])
     job_root = str(setup_directory(roots, operation))
     observed = transport.python(request["python"], REMOTE_PROBE,
-                                [remote_tools, artifact["sha256"], job_root, sha256_file(request_path), request["token"]])
+                                [remote_tools, artifact["sha256"], job_root, sha256_file(request_path),
+                                 request["token"], roots.get("temp_root", "/tmp")])
     proof = json.loads(observed.stdout)
     record = {"schema": 1, "operation": operation, "host_id": host.id, "identity": identity.record(),
               "tools_commit": version["commit"], "proof": proof, "status": "blocked"}
