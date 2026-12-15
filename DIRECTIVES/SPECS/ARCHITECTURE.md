@@ -48,7 +48,7 @@ The [Linux userspace study](../../docs/research/linux-userspace.md) describes
 earlier validation. The following core invariants define current behavior.
 
 
-- `crates/lurker-core`
+- `lurker/crates/lurker-core`
   - `src/file_crypto/`: login-user single-file age, GnuPG, and OpenSSL CMS workflows with private output staging
   - `src/folder.rs`: shared gocryptfs/CryFS/Cryptomator lifecycle, fixed profiles, private backend discovery and identity-checked sessions. Directory engines normally run as the login user. DragonFly Go/Cryptomator retain that identity while the existing authorized helper owns native mount/unmount. DragonFly CryFS runs its trusted engine as root with upstream memory locking and stock inherited-FUSE descriptors; `folder/openbsd.rs` supplies OpenBSD's native CryFS confinement. Both authorized CryFS routes reuse `folder/publication.rs` for caller-owned publication from private initialization.
   - `src/bsd.rs`, `src/bsd/`: shared BSD file-container lifecycle with FreeBSD GELI and PEFS, NetBSD CGD, OpenBSD CRYPTO and RAID1C, and DragonFly LUKS1. FreeBSD and OpenBSD use the private VeraCrypt engine. DragonFly VeraCrypt uses the private `tcplay` wrapper and native device mapper.
@@ -67,15 +67,15 @@ earlier validation. The following core invariants define current behavior.
   - `src/linux.rs`: mapper naming, path resolution, mountinfo parsing, target detection
   - `src/system.rs`: tool discovery, subprocess execution, privilege-aware context
   - `src/output.rs`: structured human-facing output
-- `crates/lurker-cli`
+- `lurker/crates/lurker-cli`
   - `src/file_cli.rs`: single-file encryption and decryption arguments and CLI dispatch
   - `src/cli.rs`: manual argv parsing and help rendering
   - `src/main.rs`: parse -> run core
-- `crates/lurker-helper`
+- `lurker/crates/lurker-helper`
   - `src/main.rs`: desktop helper; reads `CommandAction` JSON on stdin and writes `OperationResponse` JSON on stdout
   - Privileged Linux/BSD requests rerun through a trusted helper via `pkexec` first, then `sudo`; without a TTY, `sudo -n` uses existing authorization without prompting. Login-user directory engines and macOS operations run directly.
   - BSD `list-native` uses the same authorization boundary to expose the native session namespace without making its root-owned registry readable. OpenBSD includes that caller's authorized CryFS records; other login-user directory rows are merged separately by the desktop.
-- `crates/lurker-desktop`
+- `lurker/crates/lurker-desktop`
   - `src/main.rs`: UI callbacks, zoom state, background threading, refresh flow
   - `src/logic.rs`: form validation and conversion into shared commands
   - `src/helper.rs`: helper discovery and process launch
@@ -89,7 +89,7 @@ earlier validation. The following core invariants define current behavior.
 - `scripts/legacy/remote-test.py`: isolated exact-commit remote jobs with bounded summaries; see `DIRECTIVES/TEST_SUITES/REMOTE.md`
 - `scripts/checks/test-backends.py`: CLI conformance using private `/tmp` fixtures, PTY passwords and retained JSON evidence
 - `scripts/packaging/build-macos-dmg.py`: native release app bundle and drag-to-Applications DMG packaging; helper stays beside the desktop executable inside `Contents/MacOS`
-- `scripts/backends/build-linux-userspace.py`: builds only the private VeraCrypt userspace transport and creator from verified sources, without installation or elevation. `native/linux/userspace/build-host-filesystem.py` separately builds the administrator-installed LKL filesystem prerequisite, applying the pinned Linux stable and integration patches. Filesystem drivers and FUSE stay outside the application bundle.
+- `scripts/backends/build-linux-userspace.py`: builds only the private VeraCrypt userspace transport and creator from verified sources, without installation or elevation. `lurker/native/linux/userspace/build-host-filesystem.py` separately builds the administrator-installed LKL filesystem prerequisite, applying the pinned Linux stable and integration patches. Filesystem drivers and FUSE stay outside the application bundle.
 - `docs/research/linux-userspace.md`: stock VeraCrypt/FUSE distinction, Linux privileged/unprivileged comparison, security findings, implementation lessons, validation evidence and open hardening work
 
 ## Core Invariants
@@ -136,16 +136,16 @@ earlier validation. The following core invariants define current behavior.
 ## Request Flow
 
 - CLI: parse args -> build `CommandAction` -> `lurker_core::run()`
-- Desktop: gather form state -> `crates/lurker-desktop/src/logic.rs` builds shared command -> `helper.rs` checks required capabilities -> `lurker-helper` runs core -> desktop refreshes active volumes
+- Desktop: gather form state -> `lurker/crates/lurker-desktop/src/logic.rs` builds shared command -> `helper.rs` checks required capabilities -> `lurker-helper` runs core -> desktop refreshes active volumes
 - Active volume listing comes from `lurker_core::list_active_volumes()`, which scans `/dev/mapper/lurker_*` and correlates mountinfo on Linux, merged with private directory sessions. BSD native volumes come from their identity-checked registry and native mount tables. The ordinary-user desktop obtains those private native records through authorized `lurker-helper list-native`, separately from its own folder sessions; root's unrelated folder registry is excluded. On macOS it reads hdiutil plists and VeraCrypt verbose listings, showing the user's attached encrypted disk images and VeraCrypt volumes
 
 ## What Lives Where
 
 - Change shared behavior in `lurker-core` first.
-- Change CLI syntax/help in `crates/lurker-cli/src/cli.rs`.
-- Change desktop validation/form semantics in `crates/lurker-desktop/src/logic.rs` and `ui/app-window.slint`.
-- Change desktop helper lookup/spawn behavior in `crates/lurker-desktop/src/helper.rs`.
-- Change desktop privilege escalation behavior in `crates/lurker-helper/src/main.rs`.
+- Change CLI syntax/help in `lurker/crates/lurker-cli/src/cli.rs`.
+- Change desktop validation/form semantics in `lurker/crates/lurker-desktop/src/logic.rs` and `ui/app-window.slint`.
+- Change desktop helper lookup/spawn behavior in `lurker/crates/lurker-desktop/src/helper.rs`.
+- Change desktop privilege escalation behavior in `lurker/crates/lurker-helper/src/main.rs`.
 - Change cipher profiles only after reading `DIRECTIVES/SPECS/ENCRYPTION.md`.
 
 ## UI Rules
@@ -155,22 +155,22 @@ earlier validation. The following core invariants define current behavior.
 - Derive create choices from the core's implemented capabilities and use the native OS default. Directory targets hide size and generic cipher fields; fixed native profiles hide alternate ciphers. Show keyfiles and physical-device creation only where the backend supports them.
 - Linux offers Privileged/Unprivileged in the main header. Unprivileged offers VeraCrypt files and portable directory engines, hides LUKS/devices, and cannot unmount privileged rows. Each row retains its own backend mode across selector changes. BSD/macOS hide the Linux selector and keyslot screen.
 - Keep the custom Slint controls unless you re-verify text zoom behavior.
-- `crates/lurker-desktop/build.rs` intentionally uses Slint `material`. Preserve runtime text zoom and layout.
+- `lurker/crates/lurker-desktop/build.rs` intentionally uses Slint `material`. Preserve runtime text zoom and layout.
 
 ## Sync Rules
 
 When changing create cipher profiles or create-time crypto defaults, update all of:
 
-- `crates/lurker-core/src/workflow.rs`
+- `lurker/crates/lurker-core/src/workflow.rs`
 - `DIRECTIVES/SPECS/ENCRYPTION.md`
 - `README.md` if user-visible behavior changed
 
 If you add or remove a supported create cipher, also update:
 
-- `crates/lurker-core/src/model.rs`
-- `crates/lurker-cli/src/cli.rs`
-- `crates/lurker-desktop/src/logic.rs`
-- `crates/lurker-desktop/ui/app-window.slint`
+- `lurker/crates/lurker-core/src/model.rs`
+- `lurker/crates/lurker-cli/src/cli.rs`
+- `lurker/crates/lurker-desktop/src/logic.rs`
+- `lurker/crates/lurker-desktop/ui/app-window.slint`
 
 See the [workspace and native verification specs](../TEST_SUITES/README.md).
 
@@ -182,7 +182,7 @@ See the [workspace and native verification specs](../TEST_SUITES/README.md).
 - Prefer the packaged native VeraCrypt backend under `Contents/Helpers` or the private CLI layout. The default VeraCrypt build uses native macFUSE/kext. Network-based FUSE-T code is retained for historical development, but product packages reject that variant. Use local FUSE-T FSKit for gocryptfs, CryFS and Cryptomator. gocryptfs uses the qualified FUSE-T 1.2.9 helper. Optional inner-filesystem adapters may additionally require separately installed macFUSE or native filesystem extensions; they do not replace the encryption transport. Diagnose each missing prerequisite explicitly.
 - Passphrases travel over stdin only. hdiutil uses a NUL terminator; VeraCrypt uses a newline. Reject embedded NUL/newline characters and preserve spaces.
 - The desktop still invokes lurker-helper, never the CLI; macOS helper requests run in the login user session without Linux escalation.
-- Reject LUKS on macOS and Apple images on Linux with platform-specific errors. The macOS create routes accept files, directories, native APFS external partitions and qualified VeraCrypt external GPT data partitions. Physical VeraCrypt requires an administrator-controlled private engine before its native authorization service can run; bind native/GPT/hardware identities and refuse internal/system/whole/mounted/reserved targets. Its initial physical inner filesystem is exFAT; file-only foreign-filesystem adapters remain separate. See `native/macos/veracrypt-partitions.md`. Native APFS data-volume setup uses `/usr/sbin/diskutil`. Separate startup-volume FileVault management is not planned.
+- Reject LUKS on macOS and Apple images on Linux with platform-specific errors. The macOS create routes accept files, directories, native APFS external partitions and qualified VeraCrypt external GPT data partitions. Physical VeraCrypt requires an administrator-controlled private engine before its native authorization service can run; bind native/GPT/hardware identities and refuse internal/system/whole/mounted/reserved targets. Its initial physical inner filesystem is exFAT; file-only foreign-filesystem adapters remain separate. See `lurker/native/macos/veracrypt-partitions.md`. Native APFS data-volume setup uses `/usr/sbin/diskutil`. Separate startup-volume FileVault management is not planned.
 - Mac create stages in a private same-directory folder, publishes atomically, and refuses to overwrite attached images. Apple ext4/NTFS/ZFS creation wraps an identified zero-only native virtual disk using the fixed `workflow.rs` AES-256 profile, then formats the authenticated device. Filesystem sessions journal Apple-versus-VeraCrypt crypto ownership and image/device/mount identities before writable operations. Close the filesystem or export its recorded sole-vdev ZFS pool before normal hdiutil detach. See the [Apple filesystem prerequisites](../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
 - macOS active volume listing includes attached encrypted images belonging to the current user and VeraCrypt volumes, including those mounted outside Lurker. Unmount is always scoped to one identified encrypted container.
 - See the [macOS native checks](../TEST_SUITES/WORKSPACE.md) for disposable container verification.
