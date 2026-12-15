@@ -26,4 +26,4 @@ back. Minimum encrypted-file sizes are 513MiB XFS and 2049MiB Btrfs including
 headers. Existing legacy sessions retain their old close implementation; new
 sessions never launch the legacy VM/SSHFS route.
 
-See the [host prerequisite](../../DIRECTIVES/ENVIRONMENT_SETUP/native/macos/lkl-macfuse.md).
+See the [host prerequisite](../../../DIRECTIVES/ENVIRONMENT_SETUP/native/macos/lkl-macfuse.md).
