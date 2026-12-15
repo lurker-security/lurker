@@ -282,8 +282,8 @@ If cipher choices change, also update:
 
 - `crates/lurker-core/src/model.rs`
 - `crates/lurker-cli/src/cli.rs`
-- `apps/lurker-desktop/src/logic.rs`
-- `apps/lurker-desktop/ui/app-window.slint`
+- `crates/lurker-desktop/src/logic.rs`
+- `crates/lurker-desktop/ui/app-window.slint`
 
 ## Apple Encrypted Disk Image (macOS)
 
