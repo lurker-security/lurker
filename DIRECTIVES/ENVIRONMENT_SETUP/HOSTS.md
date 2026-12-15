@@ -74,8 +74,31 @@ Test each optional tool's actual operation. A matching executable name or versio
 
 ## macOS tools and FUSE runtimes
 
-Install Xcode Command Line Tools, arm64 Homebrew dependencies, rustup, Rust,
-uv, Python, GNU make, pkg-config, Go, CMake, a build JDK and Maven.
+Use the native Apple silicon Homebrew installation at `/opt/homebrew`.
+
+```sh
+lurker-env doctor --config /absolute/private/site.toml --host macos
+lurker-env apply --config /absolute/private/site.toml --host macos --repo /absolute/lurker
+```
+
+Doctor checks Homebrew and the Xcode command line tools over SSH before it
+needs Python. It reports the Homebrew path and version when available. It
+marks formula checks as unchecked if it cannot read the inventory. Doctor
+does not request an installation.
+
+Apply checks the macOS SDK and clang first. If the command line tools are
+absent, Apply requests installation and stops for console approval. Complete
+the installation on the Mac. [Resume the operation](TOOL.md#continue-an-interrupted-operation).
+
+Apply installs missing Homebrew with the pinned official installer. It checks
+the installer size and SHA-256, runs it as the login user in noninteractive
+mode and verifies the prefix and version. It reuses a working installation.
+If the installation is incomplete or broken, repair it before resuming.
+
+Apply reads the local formula versions and requests only missing requirements
+through Homebrew as the login user. It checks Git, Python, uv, rustup, Rust,
+GNU make, pkg-config, Go, CMake, the JDK and Maven. Homebrew can install
+dependencies of the requested formulae.
 
 Install and approve native macFUSE for VeraCrypt and the local FUSE-T FSKit
 extension for directory engines. Enable File System Extensions in System
