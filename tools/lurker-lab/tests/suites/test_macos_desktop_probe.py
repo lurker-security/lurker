@@ -4,7 +4,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites import macos_desktop_probe as probe
+from lurker_lab.suites.macos import macos_desktop_probe as probe
 
 
 class MacDesktopProbeTests(unittest.TestCase):

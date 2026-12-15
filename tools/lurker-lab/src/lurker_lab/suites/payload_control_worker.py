@@ -17,7 +17,7 @@ from .mounted_namespace import NamespaceFailure, run_namespace_phase
 from .mount_privacy import validate_privacy_denials
 from .mount_privacy_program import administrator_mount_privacy_source
 from lurker_lab.common.checks import native_probe
-from .openbsd_mount import administrator_mount_source
+from lurker_lab.suites.openbsd.openbsd_mount import administrator_mount_source
 from .payload_inputs import load_payload_inputs
 
 

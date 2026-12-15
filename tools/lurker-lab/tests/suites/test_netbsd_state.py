@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.netbsd_state import installed_state
+from lurker_lab.suites.netbsd.netbsd_state import installed_state
 import test_netbsd_database as fixtures
 
 
@@ -36,8 +36,8 @@ class NetbsdInstalledStateControls(unittest.TestCase):
         return path
 
     def state(self):
-        with patch('lurker_lab.suites.netbsd_state.root_path', side_effect=self.root_path), \
-                patch('lurker_lab.suites.netbsd_state.observe_files', return_value=self.observed):
+        with patch('lurker_lab.suites.netbsd.netbsd_state.root_path', side_effect=self.root_path), \
+                patch('lurker_lab.suites.netbsd.netbsd_state.observe_files', return_value=self.observed):
             return installed_state(self.candidate, self.audited, self.query)
 
     def install_fixture(self):

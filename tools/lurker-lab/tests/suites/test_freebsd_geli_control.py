@@ -7,7 +7,7 @@ import subprocess
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites import freebsd_geli_control as control
+from lurker_lab.suites.freebsd import freebsd_geli_control as control
 
 
 class GeliControlFailureChecks(unittest.TestCase):

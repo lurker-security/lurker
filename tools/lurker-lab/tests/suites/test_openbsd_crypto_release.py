@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.openbsd_crypto_release import openbsd_crypto_released
+from lurker_lab.suites.openbsd.openbsd_crypto_release import openbsd_crypto_released
 
 
 class OpenBSDCryptoReleaseTests(unittest.TestCase):
@@ -9,7 +9,7 @@ class OpenBSDCryptoReleaseTests(unittest.TestCase):
         self.claim = {'source_parent': '/private/source', 'image': '/private/source/image',
                       'mountpoint': '/private/mnt', 'source': {'device': 4, 'inode': 830}}
         self.chain = {'crypto': {'disk': 'sd1'}, 'vnode': {'unit': 'vnd0'}}
-        module = 'lurker_lab.suites.openbsd_crypto_release.'
+        module = 'lurker_lab.suites.openbsd.openbsd_crypto_release.'
         self.enterContext(patch(module + 'root_path'))
         self.nodes = self.enterContext(patch(module + 'vnode_nodes', return_value=(['vnd0', 'vnd1'], [])))
         self.backing = self.enterContext(patch(module + 'vnode_backing_identity',

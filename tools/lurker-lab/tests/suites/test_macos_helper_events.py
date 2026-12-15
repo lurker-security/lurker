@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from lurker_lab.suites.macos_helper_events import HelperEvent, helper_phase_evidence, project_event, refusal_evidence
+from lurker_lab.suites.macos.macos_helper_events import HelperEvent, helper_phase_evidence, project_event, refusal_evidence
 
 
 DESKTOP = '/private/app/Contents/MacOS/lurker-desktop'

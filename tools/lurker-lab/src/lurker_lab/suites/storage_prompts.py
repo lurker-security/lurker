@@ -7,7 +7,7 @@ import re
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .catalog import LINUX
-from .linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 from .storage_commands import (LINUX_STORAGE_FILESYSTEMS, TCRYPT_STORAGE_FILESYSTEMS, linux_explicit_create_profile,

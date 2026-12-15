@@ -1,0 +1,1 @@
+"""FreeBSD adapters and checks."""

@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import linux_helper_create_policy as policy
+from lurker_lab.suites.linux import linux_helper_create_policy as policy
 from lurker_lab.common.mount_paths import mount_root_metadata
 
 

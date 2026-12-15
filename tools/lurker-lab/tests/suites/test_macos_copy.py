@@ -4,8 +4,8 @@ import os
 import resource
 import unittest
 
-import lurker_lab.suites.macos_copy as copying
-from lurker_lab.suites.macos_tree import observe_app_files
+import lurker_lab.suites.macos.macos_copy as copying
+from lurker_lab.suites.macos.macos_tree import observe_app_files
 import test_macos_tree as fixtures
 
 

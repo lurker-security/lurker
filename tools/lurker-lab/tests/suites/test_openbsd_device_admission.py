@@ -4,8 +4,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.openbsd_crypto_disk_case import OpenBSDSoftraidDiskCase, openbsd_crypto_disk_case
-from lurker_lab.suites.openbsd_veracrypt_partition_case import openbsd_veracrypt_partition_case
+from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OpenBSDSoftraidDiskCase, openbsd_crypto_disk_case
+from lurker_lab.suites.openbsd.openbsd_veracrypt_partition_case import openbsd_veracrypt_partition_case
 from lurker_lab.suites.qa_catalog import qa_catalog
 
 
@@ -46,8 +46,8 @@ class OpenBSDDeviceAdmissionTests(unittest.TestCase):
         second = first | {'serial': 'second'}
         invalid = first | {'transport': 'other'}
         gpt = {'partition_uuid': '10203040-5060-4708-8090-a0b0c0d0e0f0'}
-        with (patch('lurker_lab.suites.openbsd_crypto_disk_case.OpenBSDSoftraidDiskCase') as worker,
-              patch('lurker_lab.suites.openbsd_veracrypt_partition_case.administrator_python') as admin):
+        with (patch('lurker_lab.suites.openbsd.openbsd_crypto_disk_case.OpenBSDSoftraidDiskCase') as worker,
+              patch('lurker_lab.suites.openbsd.openbsd_veracrypt_partition_case.administrator_python') as admin):
             admin.side_effect = AssertionError('unexpected native observer')
             for backend, rows in (('softraid', [invalid, second]),
                                   ('raid1c', [invalid, second, first | {'serial': 'third'}]),
@@ -62,7 +62,7 @@ class OpenBSDDeviceAdmissionTests(unittest.TestCase):
         first = dict(kind='guest-disk', serial='first', transport='scsi', bytes=512 * 1024**2)
         second = first | {'serial': 'second'}
         gpt = first | {'serial': 'third', 'partition_uuid': '10203040-5060-4708-8090-a0b0c0d0e0f0'}
-        with patch('lurker_lab.suites.openbsd_crypto_disk_case.OpenBSDSoftraidDiskCase') as worker:
+        with patch('lurker_lab.suites.openbsd.openbsd_crypto_disk_case.OpenBSDSoftraidDiskCase') as worker:
             for backend, expected in (('softraid', [second]), ('raid1c', [second, first])):
                 recipe = next(r for k, r in self.devices.items() if f'/{backend}/ufs2/' in k)
                 self.admit(recipe, [gpt, second, first])

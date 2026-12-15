@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites import dragonfly_virtual_partition as virtual
+from lurker_lab.suites.dragonfly import dragonfly_virtual_partition as virtual
 
 
 class VirtualPartitionTests(unittest.TestCase):
@@ -105,7 +105,7 @@ class VirtualPartitionTests(unittest.TestCase):
 
 class VirtualDirectoryRecipes(unittest.TestCase):
     def test_only_plain_device_backings_admit_a_private_partition(self):
-        from lurker_lab.suites.dragonfly_preferences import dragonfly_directory_lifecycle_recipe
+        from lurker_lab.suites.dragonfly.dragonfly_preferences import dragonfly_directory_lifecycle_recipe
         from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
 
         for engine in DIRECTORY_ENGINES:
@@ -118,7 +118,7 @@ class VirtualDirectoryRecipes(unittest.TestCase):
             self.assertEqual(disk['assertions'], plain['assertions'])
 
     def test_private_and_assigned_partitions_use_distinct_administrator_requests(self):
-        from lurker_lab.suites import dragonfly_preferences as adapter
+        from lurker_lab.suites.dragonfly import dragonfly_preferences as adapter
 
         identity = Mock(system='DragonFly', host_id='dragonflybsd', uid=os.getuid(), sudo='/usr/local/bin/sudo')
         recipe = adapter.dragonfly_directory_lifecycle_recipe('cryfs', assigned=True)

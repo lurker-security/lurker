@@ -5,7 +5,7 @@ from pathlib import PurePosixPath
 from lurker_lab.common.records import json_bytes
 from .helper_create_client import HelperCreateObserverClient
 from .helper_open_facts import helper_open_completed_valid, helper_open_ready_valid, validate_helper_open_context
-from .linux_helper_open_observer import administrator_helper_open_observer_source
+from lurker_lab.suites.linux.linux_helper_open_observer import administrator_helper_open_observer_source
 from .storage_commands import storage_helper_request
 from .storage_helper_input import validate_helper_admission
 

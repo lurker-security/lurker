@@ -4,7 +4,7 @@ import inspect
 import json
 import unittest
 
-from lurker_lab.suites.linux_helper_crypto_policy import cryptsetup_helper_create_policy
+from lurker_lab.suites.linux.linux_helper_crypto_policy import cryptsetup_helper_create_policy
 
 
 class HelperCryptoPolicyControls(unittest.TestCase):

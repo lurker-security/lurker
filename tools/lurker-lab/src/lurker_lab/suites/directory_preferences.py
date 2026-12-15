@@ -10,22 +10,22 @@ import sys
 
 from lurker_lab.common.records import atomic_bytes, json_bytes, sha256_file
 from .age_passphrase import terminal_check
-from .bsd_reader_admin import bounded_regular_file
+from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .catalog import assertion, key_for
 from .directory_busy import exercise_busy_close
 from .directory_credential_recipe import REFUSALS, credential_entry_secret
 from .directory_duplicate import exercise_duplicate_opens
 from .directory_profile import read_directory_profile
-from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
+from lurker_lab.suites.dragonfly.dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
 from .file_objects import object_snapshot, same_protected_object
 from .installed import installed_candidate, private_environment
 from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe
 from .mounted_identity import MountGuard
 from .mounted_preferences import PreferencesInventoryFailure, preferences_expected, run_preferences_phase
-from .netbsd_cryfs_mapping import cryfs_mount_matches
-from .openbsd_preferences_observer import openbsd_preferences_observer, openbsd_preferences_paths
+from lurker_lab.suites.netbsd.netbsd_cryfs_mapping import cryfs_mount_matches
+from lurker_lab.suites.openbsd.openbsd_preferences_observer import openbsd_preferences_observer, openbsd_preferences_paths
 from .private_cleanup import cleanup_private_trees
 from .qualification_scope import DIRECTORY_ENGINES
 from .storage_inventory import capture_storage
@@ -508,7 +508,7 @@ class DirectoryPreferences:
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'),
                               after_first_payload=lambda _secret, native: exercise_busy_close(self, native))
             elif case.recipe['id'] in {'V02', 'Y04'} and self.identity.system != 'Linux':
-                from .bsd_directory_lifecycle import exercise_bsd_directory_lifecycle
+                from lurker_lab.suites.bsd.bsd_directory_lifecycle import exercise_bsd_directory_lifecycle
                 exercise_bsd_directory_lifecycle(self, secrets.token_urlsafe(24).encode('ascii'))
             else:
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'))

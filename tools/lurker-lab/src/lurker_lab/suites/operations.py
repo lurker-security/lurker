@@ -6,10 +6,10 @@ from pathlib import Path
 from lurker_lab.common.inventory import HOST_IDS
 from .age_passphrase import age_passphrase
 from .age_recipients import age_recipients
-from .bsd_veracrypt_keyfile import OPERATION as BSD_VERACRYPT_KEYFILE, ROUTES as BSD_VERACRYPT_ROUTES, bsd_veracrypt_keyfile_case
-from .bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_PROFILE_HOSTS, OPERATION as BSD_VERACRYPT_PROFILE, bsd_veracrypt_profile_case
-from .bsd_veracrypt_refusal import OPERATION as BSD_VERACRYPT_REFUSAL, bsd_veracrypt_refusal_case
-from .bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT, bsd_veracrypt_reboot_case
+from lurker_lab.suites.bsd.bsd_veracrypt_keyfile import OPERATION as BSD_VERACRYPT_KEYFILE, ROUTES as BSD_VERACRYPT_ROUTES, bsd_veracrypt_keyfile_case
+from lurker_lab.suites.bsd.bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_PROFILE_HOSTS, OPERATION as BSD_VERACRYPT_PROFILE, bsd_veracrypt_profile_case
+from lurker_lab.suites.bsd.bsd_veracrypt_refusal import OPERATION as BSD_VERACRYPT_REFUSAL, bsd_veracrypt_refusal_case
+from lurker_lab.suites.bsd.bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT, bsd_veracrypt_reboot_case
 from .gpg_passphrase import gpg_passphrase
 from .gpg_recipients import gpg_recipients
 from .gpg_mixed import gpg_mixed
@@ -23,124 +23,124 @@ from .helper_smoke import helper_smoke
 from .credential_smoke import credential_smoke
 from .desktop_smoke import desktop_smoke
 from .desktop_mismatch import desktop_mismatch
-from .macos_desktop_mismatch import macos_desktop_mismatch
+from lurker_lab.suites.macos.macos_desktop_mismatch import macos_desktop_mismatch
 from .desktop_storage import desktop_storage
 from .wayland_desktop import run_wayland_desktop
 from .deb_install import cycle_deb, install_deb
 from .arch_install import cycle_arch, install_arch
 from .gentoo_install import cycle_gentoo, install_gentoo
 from .gentoo_device_case import gentoo_ufs1_device
-from .freebsd_smoke import cli_smoke as freebsd_cli_smoke
-from .freebsd_backing_case import CRYFS_OPERATION as FREEBSD_CRYFS, OPERATION as FREEBSD_PEFS, freebsd_backing_case
-from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR, freebsd_cryptomator_case
-from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE, freebsd_guardian_file_case
-from .freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
-from .freebsd_guardian_storage import (GELI_PARTITION_OPERATION, OPERATION as FREEBSD_GUARDIAN_STORAGE, VERACRYPT_PARTITION_OPERATION,
+from lurker_lab.suites.freebsd.freebsd_smoke import cli_smoke as freebsd_cli_smoke
+from lurker_lab.suites.freebsd.freebsd_backing_case import CRYFS_OPERATION as FREEBSD_CRYFS, OPERATION as FREEBSD_PEFS, freebsd_backing_case
+from lurker_lab.suites.freebsd.freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR, freebsd_cryptomator_case
+from lurker_lab.suites.freebsd.freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE, freebsd_guardian_file_case
+from lurker_lab.suites.freebsd.freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
+from lurker_lab.suites.freebsd.freebsd_guardian_storage import (GELI_PARTITION_OPERATION, OPERATION as FREEBSD_GUARDIAN_STORAGE, VERACRYPT_PARTITION_OPERATION,
                                        freebsd_guardian_storage_case)
-from .dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
-from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI, run_dragonfly_abi
-from .dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32, dragonfly_fat32_case
-from .dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT, dragonfly_go_replacement_case
-from .bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_case
-from .dragonfly_partition_case import dragonfly_partition_case
-from .dragonfly_luks1_case import dragonfly_luks1_profile_case
-from .dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION, dragonfly_luks1_partition_case
-from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
-from .linux_smoke import cli_smoke
-from .macos_install import cycle_macos, install_macos
-from .macos_smoke import cli_smoke as macos_cli_smoke
-from .macos_desktop_smoke import desktop_smoke as macos_desktop_smoke
-from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_case
-from .macos_keyfile_case import OPERATION as MACOS_KEYFILE, macos_keyfile_case
-from .macos_veracrypt_profile import OPERATION as MACOS_VERACRYPT_PROFILE, macos_veracrypt_profile_case
-from .macos_image_case import macos_image_case
-from .macos_desktop_storage import macos_desktop_storage
-from .macos_storage_smoke import macos_storage_smoke
-from .macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
-from .macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_guardian_case
-from .macos_device_refusal import macos_device_policy
-from .macos_directory_case import OPERATION as MACOS_DIRECTORY_BACKING, macos_directory_case
-from .macos_directory_storage import OPERATION as MACOS_DIRECTORY_STORAGE, macos_directory_storage_case
-from .macos_preferences import OPERATION as MACOS_PREFERENCES, macos_preferences_case
-from .linux_directory_lifecycle import OPERATION as LINUX_DIRECTORY_LIFECYCLE, linux_directory_lifecycle_case
-from .linux_directory_reboot import OPERATION as LINUX_DIRECTORY_REBOOT, linux_directory_reboot_case
-from .linux_directory_busy import OPERATION as LINUX_DIRECTORY_BUSY, linux_directory_busy_case
-from .linux_directory_duplicate import OPERATION as LINUX_DIRECTORY_DUPLICATE, linux_directory_duplicate_case
-from .linux_directory_refusal import OPERATION as LINUX_DIRECTORY_REFUSAL, linux_directory_refusal_case
-from .linux_directory_wrong_credential import (OPERATION as LINUX_DIRECTORY_WRONG_CREDENTIAL,
+from lurker_lab.suites.dragonfly.dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
+from lurker_lab.suites.dragonfly.dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI, run_dragonfly_abi
+from lurker_lab.suites.dragonfly.dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32, dragonfly_fat32_case
+from lurker_lab.suites.dragonfly.dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT, dragonfly_go_replacement_case
+from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_case
+from lurker_lab.suites.dragonfly.dragonfly_partition_case import dragonfly_partition_case
+from lurker_lab.suites.dragonfly.dragonfly_luks1_case import dragonfly_luks1_profile_case
+from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION, dragonfly_luks1_partition_case
+from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
+from lurker_lab.suites.linux.linux_smoke import cli_smoke
+from lurker_lab.suites.macos.macos_install import cycle_macos, install_macos
+from lurker_lab.suites.macos.macos_smoke import cli_smoke as macos_cli_smoke
+from lurker_lab.suites.macos.macos_desktop_smoke import desktop_smoke as macos_desktop_smoke
+from lurker_lab.suites.macos.macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_case
+from lurker_lab.suites.macos.macos_keyfile_case import OPERATION as MACOS_KEYFILE, macos_keyfile_case
+from lurker_lab.suites.macos.macos_veracrypt_profile import OPERATION as MACOS_VERACRYPT_PROFILE, macos_veracrypt_profile_case
+from lurker_lab.suites.macos.macos_image_case import macos_image_case
+from lurker_lab.suites.macos.macos_desktop_storage import macos_desktop_storage
+from lurker_lab.suites.macos.macos_storage_smoke import macos_storage_smoke
+from lurker_lab.suites.macos.macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
+from lurker_lab.suites.macos.macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_guardian_case
+from lurker_lab.suites.macos.macos_device_refusal import macos_device_policy
+from lurker_lab.suites.macos.macos_directory_case import OPERATION as MACOS_DIRECTORY_BACKING, macos_directory_case
+from lurker_lab.suites.macos.macos_directory_storage import OPERATION as MACOS_DIRECTORY_STORAGE, macos_directory_storage_case
+from lurker_lab.suites.macos.macos_preferences import OPERATION as MACOS_PREFERENCES, macos_preferences_case
+from lurker_lab.suites.linux.linux_directory_lifecycle import OPERATION as LINUX_DIRECTORY_LIFECYCLE, linux_directory_lifecycle_case
+from lurker_lab.suites.linux.linux_directory_reboot import OPERATION as LINUX_DIRECTORY_REBOOT, linux_directory_reboot_case
+from lurker_lab.suites.linux.linux_directory_busy import OPERATION as LINUX_DIRECTORY_BUSY, linux_directory_busy_case
+from lurker_lab.suites.linux.linux_directory_duplicate import OPERATION as LINUX_DIRECTORY_DUPLICATE, linux_directory_duplicate_case
+from lurker_lab.suites.linux.linux_directory_refusal import OPERATION as LINUX_DIRECTORY_REFUSAL, linux_directory_refusal_case
+from lurker_lab.suites.linux.linux_directory_wrong_credential import (OPERATION as LINUX_DIRECTORY_WRONG_CREDENTIAL,
                                                 linux_directory_wrong_credential_case)
-from .linux_folder_recovery import OPERATION as LINUX_FOLDER_RECOVERY, linux_folder_recovery_case
-from .linux_preferences import OPERATION as LINUX_PREFERENCES, linux_preferences_case
-from .linux_directory_profile import OPERATION as LINUX_DIRECTORY_PROFILE, linux_directory_profile_case
-from .linux_userspace_file import OPERATION as USERSPACE_VERACRYPT_FILE, linux_userspace_file_case
-from .linux_userspace_veracrypt import OPERATION as USERSPACE_VERACRYPT_REFUSAL, linux_userspace_veracrypt_case
-from .freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
-from .freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, freebsd_reboot_case
-from .dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
-from .dragonfly_combined_reboot import OPERATION as DRAGONFLY_COMBINED_REBOOT, dragonfly_combined_reboot_case
-from .dragonfly_directory_reboot import OPERATION as DRAGONFLY_DIRECTORY_REBOOT, dragonfly_directory_reboot_case
-from .freebsd_directory_reboot import OPERATION as FREEBSD_DIRECTORY_REBOOT, freebsd_directory_reboot_case
-from .linux_reboot_case import dragonfly_reboot_case, linux_reboot_case, netbsd_reboot_case, openbsd_reboot_case
-from .linux_reboot_recipe import OPERATION as LINUX_REBOOT
-from .dragonfly_preferences import OPERATION as DRAGONFLY_PREFERENCES, dragonfly_preferences_case
-from .dragonfly_folder_lifecycle import OPERATION as DRAGONFLY_FOLDER_LIFECYCLE, dragonfly_folder_lifecycle_case
-from .macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
-from .macos_image_storage import OPERATION as MACOS_IMAGE_STORAGE, macos_image_storage_case
-from .macos_ext4_storage import OPERATION as MACOS_EXT4_STORAGE, macos_ext4_storage_case
-from .macos_veracrypt_storage import OPERATION as MACOS_VERACRYPT_STORAGE, macos_veracrypt_storage_case
-from .macos_partition_storage import OPERATION as MACOS_PARTITION_STORAGE, macos_partition_storage_case
-from .macos_ufs_rename import OPERATION as MACOS_UFS_RENAME, macos_ufs_rename_case
-from .netbsd_install import cycle_netbsd, install_netbsd
-from .netbsd_cgd_metadata_case import netbsd_cgd_metadata_case
-from .netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
-from .netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT, netbsd_directory_reboot_case
-from .netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
-from .openbsd_directory_reboot import OPERATION as OPENBSD_DIRECTORY_REBOOT, openbsd_directory_reboot_case
-from .openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
-from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION, netbsd_partition_case
-from .netbsd_smoke import cli_smoke as netbsd_cli_smoke
-from .openbsd_install import cycle_openbsd, install_openbsd
-from .openbsd_cryfs_case import openbsd_cryfs_case
-from .openbsd_cryfs_recipe import OPERATION as OPENBSD_CRYFS_AUTHORIZATION
-from .openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE, openbsd_crypto_disk_case
-from .openbsd_preferences import OPERATION as OPENBSD_PREFERENCES, openbsd_preferences_case
-from .openbsd_raid1c_case import openbsd_raid1c_case
-from .openbsd_raid1c_reboot import openbsd_raid1c_reboot_case
-from .openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL,
+from lurker_lab.suites.linux.linux_folder_recovery import OPERATION as LINUX_FOLDER_RECOVERY, linux_folder_recovery_case
+from lurker_lab.suites.linux.linux_preferences import OPERATION as LINUX_PREFERENCES, linux_preferences_case
+from lurker_lab.suites.linux.linux_directory_profile import OPERATION as LINUX_DIRECTORY_PROFILE, linux_directory_profile_case
+from lurker_lab.suites.linux.linux_userspace_file import OPERATION as USERSPACE_VERACRYPT_FILE, linux_userspace_file_case
+from lurker_lab.suites.linux.linux_userspace_veracrypt import OPERATION as USERSPACE_VERACRYPT_REFUSAL, linux_userspace_veracrypt_case
+from lurker_lab.suites.freebsd.freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
+from lurker_lab.suites.freebsd.freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, freebsd_reboot_case
+from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
+from lurker_lab.suites.dragonfly.dragonfly_combined_reboot import OPERATION as DRAGONFLY_COMBINED_REBOOT, dragonfly_combined_reboot_case
+from lurker_lab.suites.dragonfly.dragonfly_directory_reboot import OPERATION as DRAGONFLY_DIRECTORY_REBOOT, dragonfly_directory_reboot_case
+from lurker_lab.suites.freebsd.freebsd_directory_reboot import OPERATION as FREEBSD_DIRECTORY_REBOOT, freebsd_directory_reboot_case
+from lurker_lab.suites.linux.linux_reboot_case import dragonfly_reboot_case, linux_reboot_case, netbsd_reboot_case, openbsd_reboot_case
+from lurker_lab.suites.linux.linux_reboot_recipe import OPERATION as LINUX_REBOOT
+from lurker_lab.suites.dragonfly.dragonfly_preferences import OPERATION as DRAGONFLY_PREFERENCES, dragonfly_preferences_case
+from lurker_lab.suites.dragonfly.dragonfly_folder_lifecycle import OPERATION as DRAGONFLY_FOLDER_LIFECYCLE, dragonfly_folder_lifecycle_case
+from lurker_lab.suites.macos.macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
+from lurker_lab.suites.macos.macos_image_storage import OPERATION as MACOS_IMAGE_STORAGE, macos_image_storage_case
+from lurker_lab.suites.macos.macos_ext4_storage import OPERATION as MACOS_EXT4_STORAGE, macos_ext4_storage_case
+from lurker_lab.suites.macos.macos_veracrypt_storage import OPERATION as MACOS_VERACRYPT_STORAGE, macos_veracrypt_storage_case
+from lurker_lab.suites.macos.macos_partition_storage import OPERATION as MACOS_PARTITION_STORAGE, macos_partition_storage_case
+from lurker_lab.suites.macos.macos_ufs_rename import OPERATION as MACOS_UFS_RENAME, macos_ufs_rename_case
+from lurker_lab.suites.netbsd.netbsd_install import cycle_netbsd, install_netbsd
+from lurker_lab.suites.netbsd.netbsd_cgd_metadata_case import netbsd_cgd_metadata_case
+from lurker_lab.suites.netbsd.netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
+from lurker_lab.suites.netbsd.netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT, netbsd_directory_reboot_case
+from lurker_lab.suites.netbsd.netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
+from lurker_lab.suites.openbsd.openbsd_directory_reboot import OPERATION as OPENBSD_DIRECTORY_REBOOT, openbsd_directory_reboot_case
+from lurker_lab.suites.openbsd.openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
+from lurker_lab.suites.netbsd.netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION, netbsd_partition_case
+from lurker_lab.suites.netbsd.netbsd_smoke import cli_smoke as netbsd_cli_smoke
+from lurker_lab.suites.openbsd.openbsd_install import cycle_openbsd, install_openbsd
+from lurker_lab.suites.openbsd.openbsd_cryfs_case import openbsd_cryfs_case
+from lurker_lab.suites.openbsd.openbsd_cryfs_recipe import OPERATION as OPENBSD_CRYFS_AUTHORIZATION
+from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE, openbsd_crypto_disk_case
+from lurker_lab.suites.openbsd.openbsd_preferences import OPERATION as OPENBSD_PREFERENCES, openbsd_preferences_case
+from lurker_lab.suites.openbsd.openbsd_raid1c_case import openbsd_raid1c_case
+from lurker_lab.suites.openbsd.openbsd_raid1c_reboot import openbsd_raid1c_reboot_case
+from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL,
                                     REBOOT_OPERATION as OPENBSD_RAID1C_REBOOT)
-from .openbsd_softraid_case import openbsd_softraid_metadata_case
-from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
-from .openbsd_veracrypt_partition_case import openbsd_veracrypt_partition_case
-from .bsd_reader_case import bsd_reader_case
-from .bsd_reader_recipe import FREEBSD as FREEBSD_READER_IMPORT, OPENBSD as OPENBSD_READER_IMPORT
-from .openbsd_smoke import cli_smoke as openbsd_cli_smoke
+from lurker_lab.suites.openbsd.openbsd_softraid_case import openbsd_softraid_metadata_case
+from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
+from lurker_lab.suites.openbsd.openbsd_veracrypt_partition_case import openbsd_veracrypt_partition_case
+from lurker_lab.suites.bsd.bsd_reader_case import bsd_reader_case
+from lurker_lab.suites.bsd.bsd_reader_recipe import FREEBSD as FREEBSD_READER_IMPORT, OPENBSD as OPENBSD_READER_IMPORT
+from lurker_lab.suites.openbsd.openbsd_smoke import cli_smoke as openbsd_cli_smoke
 from .pkg_install import cycle_pkg, install_pkg
 from .reboot_policy import OPERATION as GUEST_REBOOT_POLICY, guest_reboot_policy
 from .rpm_install import cycle_rpm, install_rpm
 from .workspace import script_tests, workspace_check, workspace_tests
 from .catalog import LINUX
 from .storage_smoke import installed_storage_smoke, linux_storage_smoke
-from .freebsd_storage_smoke import freebsd_storage_smoke
-from .freebsd_geli_case import freebsd_geli_profile_case
-from .freebsd_geli_recipe import OPERATION as FREEBSD_GELI_PROFILE
-from .netbsd_storage_smoke import netbsd_storage_smoke
-from .netbsd_mapping_case import netbsd_mapping_case
-from .netbsd_mapping_recipe import OPERATION as NETBSD_CRYFS_MAPPING
-from .netbsd_preferences import OPERATION as NETBSD_PREFERENCES, netbsd_preferences_case
-from .linux_create_policy import linux_create_policy
-from .linux_destination_recipe import OPERATION as LINUX_CREATE_REFUSAL
-from .linux_destination_refusal import linux_destination_refusal
-from .linux_device_policy import linux_device_policy
-from .linux_keyslot_payload import OPERATION as LINUX_KEYSLOT_PAYLOAD, keyslot_payload
-from .linux_keyslots import linux_keyslots
-from .linux_luks_device import OPERATION as LINUX_LUKS_DEVICE, linux_luks_device
-from .linux_metadata import linux_metadata
-from .linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA, VERACRYPT_OPERATION
+from lurker_lab.suites.freebsd.freebsd_storage_smoke import freebsd_storage_smoke
+from lurker_lab.suites.freebsd.freebsd_geli_case import freebsd_geli_profile_case
+from lurker_lab.suites.freebsd.freebsd_geli_recipe import OPERATION as FREEBSD_GELI_PROFILE
+from lurker_lab.suites.netbsd.netbsd_storage_smoke import netbsd_storage_smoke
+from lurker_lab.suites.netbsd.netbsd_mapping_case import netbsd_mapping_case
+from lurker_lab.suites.netbsd.netbsd_mapping_recipe import OPERATION as NETBSD_CRYFS_MAPPING
+from lurker_lab.suites.netbsd.netbsd_preferences import OPERATION as NETBSD_PREFERENCES, netbsd_preferences_case
+from lurker_lab.suites.linux.linux_create_policy import linux_create_policy
+from lurker_lab.suites.linux.linux_destination_recipe import OPERATION as LINUX_CREATE_REFUSAL
+from lurker_lab.suites.linux.linux_destination_refusal import linux_destination_refusal
+from lurker_lab.suites.linux.linux_device_policy import linux_device_policy
+from lurker_lab.suites.linux.linux_keyslot_payload import OPERATION as LINUX_KEYSLOT_PAYLOAD, keyslot_payload
+from lurker_lab.suites.linux.linux_keyslots import linux_keyslots
+from lurker_lab.suites.linux.linux_luks_device import OPERATION as LINUX_LUKS_DEVICE, linux_luks_device
+from lurker_lab.suites.linux.linux_metadata import linux_metadata
+from lurker_lab.suites.linux.linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA, VERACRYPT_OPERATION
 from .storage_options import storage_option_refusal
-from .bsd_destination_refusal import OPERATION as BSD_DESTINATION_REFUSAL, ROUTES as BSD_DESTINATION_ROUTES, bsd_destination_refusal
+from lurker_lab.suites.bsd.bsd_destination_refusal import OPERATION as BSD_DESTINATION_REFUSAL, ROUTES as BSD_DESTINATION_ROUTES, bsd_destination_refusal
 from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS, OPERATION as STORAGE_OPTION_REFUSAL
-from .linux_cross_mode import cross_mode
-from .linux_tagged_mount import tagged_mount
+from lurker_lab.suites.linux.linux_cross_mode import cross_mode
+from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount
 
 
 SOURCE = {"workspace-check": workspace_check, "workspace-tests": workspace_tests, "script-tests": script_tests}

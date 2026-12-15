@@ -6,7 +6,7 @@ import unittest
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.openbsd_guard import administrator_python
-from lurker_lab.suites.openbsd_program import AUDITOR_SOURCE
+from lurker_lab.suites.openbsd.openbsd_program import AUDITOR_SOURCE
 import test_openbsd_metadata as fixtures
 
 

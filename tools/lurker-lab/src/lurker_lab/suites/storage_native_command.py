@@ -1,6 +1,6 @@
 """Frozen administrator command supervision with private input and withheld output."""
 
-from .linux_guard import root_path,save_record
+from lurker_lab.suites.linux.linux_guard import root_path,save_record
 
 _storage_children=[]
 

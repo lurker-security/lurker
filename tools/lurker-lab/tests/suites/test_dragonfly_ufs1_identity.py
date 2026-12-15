@@ -1,7 +1,7 @@
 import sys
 import unittest
 
-from lurker_lab.suites.dragonfly_ufs1_identity import dragonfly_ufs1_identity
+from lurker_lab.suites.dragonfly.dragonfly_ufs1_identity import dragonfly_ufs1_identity
 
 
 SUPERBLOCK = (

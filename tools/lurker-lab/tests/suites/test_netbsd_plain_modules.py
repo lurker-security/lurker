@@ -5,10 +5,10 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites import netbsd_plain_ffs as backing
+from lurker_lab.suites.netbsd import netbsd_plain_ffs as backing
 from lurker_lab.suites.cases import CaseBlocked
 from lurker_lab.suites.directory_preferences import DirectoryPreferences
-from lurker_lab.suites.netbsd_preferences import NetBSDPreferences
+from lurker_lab.suites.netbsd.netbsd_preferences import NetBSDPreferences
 
 
 class NetBSDPlainModuleTests(unittest.TestCase):

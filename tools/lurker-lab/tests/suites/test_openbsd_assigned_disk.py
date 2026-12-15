@@ -3,11 +3,11 @@ import sys
 import unittest
 from unittest.mock import Mock, call, patch
 
-from lurker_lab.suites.openbsd_assigned_disk import (administrator_openbsd_whole_disk_source, inspect_openbsd_whole_disk,
+from lurker_lab.suites.openbsd.openbsd_assigned_disk import (administrator_openbsd_whole_disk_source, inspect_openbsd_whole_disk,
                                                     openbsd_whole_disklabel, scsi_capacity, scsi_serial)
-from lurker_lab.suites.openbsd_crypto_disk import administrator_openbsd_crypto_disk_source, physical_crypto_disk
-from lurker_lab.suites.openbsd_crypto_disk_case import openbsd_disk_preserved
-from lurker_lab.suites import openbsd_raid1c_disk
+from lurker_lab.suites.openbsd.openbsd_crypto_disk import administrator_openbsd_crypto_disk_source, physical_crypto_disk
+from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import openbsd_disk_preserved
+from lurker_lab.suites.openbsd import openbsd_raid1c_disk
 
 
 class OpenBSDAssignedDiskTests(unittest.TestCase):

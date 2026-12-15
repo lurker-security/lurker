@@ -7,7 +7,7 @@ from .bundles import load_json
 from .isolation_authority import native_guards
 from .isolation_root import root_record
 from .isolation_startup import startup_process, startup_query
-from .linux_guard import save_record
+from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
 from .payload_fixture import (PAYLOAD_CONTROL_BASE, control_commands, control_mount_signature, control_process_absent,
@@ -15,7 +15,7 @@ from .payload_fixture import (PAYLOAD_CONTROL_BASE, control_commands, control_mo
 from .payload_fixture import control_worker_inputs
 from .payload_fixture import drop_control_user
 from .payload_mfs import control_mfs_provider, control_mfs_terminal
-from .openbsd_mount import observe_openbsd_mount
+from lurker_lab.suites.openbsd.openbsd_mount import observe_openbsd_mount
 from .isolation_references import (bsd_file_references, linux_file_references, linux_root_users,
                                    other_bsd_file_references, root_references)
 

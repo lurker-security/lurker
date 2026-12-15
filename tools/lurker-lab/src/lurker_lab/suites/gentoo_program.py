@@ -8,8 +8,8 @@ from lurker_lab.common.formats.gentoo_metadata import DEPENDENCIES, REPOSITORY, 
 from .gentoo_native import (gentoo_repository, portage_command, reference_inventory, repository_configuration,
                             seal_repository, selected_packages)
 from lurker_lab.common.formats.gentoo_package import DIRECTORIES, REPOSITORY_DIRECTORIES, DistfileReader, archive_inventory, inspect_gentoo, member_identity, payload_inventory
-from .linux_guard import administrator_python
-from .linux_program import BASE_SOURCE
+from lurker_lab.suites.linux.linux_guard import administrator_python
+from lurker_lab.suites.linux.linux_program import BASE_SOURCE
 
 
 FUNCTIONS = (repository_files, inspect_metadata, DistfileReader, member_identity, payload_inventory, archive_inventory, inspect_gentoo,

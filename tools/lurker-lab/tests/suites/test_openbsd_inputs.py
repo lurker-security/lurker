@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from lurker_lab.common.recipes.openbsd_inputs import dependency_paths, native_toolchain, observe_inputs, relink_input, stock_relink_archive
-from lurker_lab.suites.openbsd_context import verify_context
+from lurker_lab.suites.openbsd.openbsd_context import verify_context
 from lurker_lab.common.checks.native_probe import native_query
 import test_workspace as fixtures
 

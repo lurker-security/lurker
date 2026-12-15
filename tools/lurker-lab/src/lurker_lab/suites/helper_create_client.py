@@ -16,10 +16,10 @@ from lurker_lab.common.source import private_directory
 from .bundles import load_json
 from lurker_lab.common.commands import utc_now
 from .helper_create_facts import helper_create_completed_valid,helper_create_ready_valid,helper_process_record,same_helper_process
-from .linux_guard import administrator_python,root_path
-from .linux_helper_create_observer import administrator_helper_create_observer_source
-from .linux_process_identity import linux_process_identity
-from .linux_storage_fixture import STORAGE_FIXTURE_BASE
+from lurker_lab.suites.linux.linux_guard import administrator_python,root_path
+from lurker_lab.suites.linux.linux_helper_create_observer import administrator_helper_create_observer_source
+from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
+from lurker_lab.suites.linux.linux_storage_fixture import STORAGE_FIXTURE_BASE
 from .schema import timestamp
 from .storage_helper_input import validate_helper_admission
 from .storage_commands import storage_helper_request

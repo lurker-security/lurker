@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.netbsd_install import cycle_netbsd, install_netbsd
+from lurker_lab.suites.netbsd.netbsd_install import cycle_netbsd, install_netbsd
 import test_workspace as fixtures
 
 
@@ -74,8 +74,8 @@ class NetbsdLifecycleReceiptControls(unittest.TestCase):
         case = self.fixture.case(identifier, host='netbsd')
         original = case._operation
         with patch.object(case, '_operation', side_effect=lambda *args, **kwargs: self.operation(case, original, *args, **kwargs)), \
-                patch('lurker_lab.suites.netbsd_install.administrator_python', return_value='/usr/pkg/bin/python3.14'), \
-                patch('lurker_lab.suites.netbsd_install.root_path', return_value=self.fixture.root), \
+                patch('lurker_lab.suites.netbsd.netbsd_install.administrator_python', return_value='/usr/pkg/bin/python3.14'), \
+                patch('lurker_lab.suites.netbsd.netbsd_install.root_path', return_value=self.fixture.root), \
                 patch('lurker_lab.build.netbsd_build.build_netbsd', side_effect=self.builder):
             result = case.run(lambda current: install_netbsd(current, self.inputs, self.identity, self.state, self.transaction, {'token': 'inert-control'})
                               if identifier == 'B05' else cycle_netbsd(current, self.inputs, self.identity, self.state))

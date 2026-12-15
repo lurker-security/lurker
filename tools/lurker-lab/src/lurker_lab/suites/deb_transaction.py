@@ -3,7 +3,7 @@
 import inspect
 
 from .installed_files import observe_files
-from .linux_guard import confirmed_linux_handoff, root_path
+from lurker_lab.suites.linux.linux_guard import confirmed_linux_handoff, root_path
 
 
 def prepare_transaction(data, *, read_prepared_after_reboot=False):

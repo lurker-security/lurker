@@ -209,7 +209,7 @@ class Case:
             if administrator_file(argv[0])[0] != argv[0]:
                 raise ValueError('BSD cleanup sudo differs from its administrator path')
         if host == 'netbsd':
-            from .netbsd_guard import root_path
+            from lurker_lab.suites.netbsd.netbsd_guard import root_path
             if str(root_path(argv[0], single=True)) != argv[0]:
                 raise ValueError('NetBSD cleanup sudo differs from its administrator path')
         if host == 'openbsd':

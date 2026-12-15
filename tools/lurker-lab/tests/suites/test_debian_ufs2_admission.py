@@ -2,8 +2,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.debian_ufs2_admission import admit_debian_ufs2
-from lurker_lab.suites.debian_ufs2_recipe import debian_ufs2_recipe
+from lurker_lab.suites.linux.debian_ufs2_admission import admit_debian_ufs2
+from lurker_lab.suites.linux.debian_ufs2_recipe import debian_ufs2_recipe
 
 
 class DebianUfs2AdmissionTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class DebianUfs2AdmissionTests(unittest.TestCase):
             "candidate_processes": [], "files": {"bytes_match": True, "admin_owned": True},
             "registration": {"exit": 0, "stdout": "ii \t1.0\tamd64\n", "stderr": ""},
         }
-        module = "lurker_lab.suites.debian_ufs2_admission."
+        module = "lurker_lab.suites.linux.debian_ufs2_admission."
         self.native = self.enterContext(patch(module + "native_action", return_value=(self.command, self.observation, None)))
         self.driver = self.enterContext(patch(module + "admit_corrected_ufs2_driver", return_value="b" * 64))
 
@@ -45,7 +45,7 @@ class DebianUfs2AdmissionTests(unittest.TestCase):
         self.state["verified_installation_lock"] = {"token": "current"}
         self.inputs = SimpleNamespace(source="/tmp/suite", environment={})
         self.case.operation.return_value = self.command | {"log": "query.log"}
-        module = "lurker_lab.suites.debian_ufs2_admission."
+        module = "lurker_lab.suites.linux.debian_ufs2_admission."
         with (patch(module + "installed_package_unchanged", return_value=self.observation["files"]),
               patch(module + "Path", return_value=Mock(read_text=lambda: self.observation["registration"]["stdout"]))):
             self.assertEqual(admit_debian_ufs2(self.case, self.inputs, self.identity, self.state), "b" * 64)

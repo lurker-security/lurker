@@ -5,8 +5,8 @@ import os
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_lease_identity import lease_primitives_source
-from lurker_lab.suites.linux_observer_handles import linux_root_observer_witness
+from lurker_lab.suites.linux.linux_lease_identity import lease_primitives_source
+from lurker_lab.suites.linux.linux_observer_handles import linux_root_observer_witness
 
 
 class RootObserverHandleControls(unittest.TestCase):
@@ -16,7 +16,7 @@ class RootObserverHandleControls(unittest.TestCase):
                        'namespaces':{name:name+':[1]' for name in ('mnt','pid','net','user')}}
         self.original=self.observer|{'pid':74,'ppid':73,'start_ticks':701}
         self.enterContext(patch('os.getuid',return_value=0));self.enterContext(patch('os.geteuid',return_value=0))
-        self.identity=self.enterContext(patch('lurker_lab.suites.linux_observer_handles.linux_process_identity',
+        self.identity=self.enterContext(patch('lurker_lab.suites.linux.linux_observer_handles.linux_process_identity',
                                             side_effect=lambda pid:self.observer if pid==os.getpid() else self.original))
         self.link=self.enterContext(patch('os.readlink',return_value='anon_inode:[pidfd]'))
         self.opened=self.enterContext(patch('os.open',return_value=9));self.enterContext(patch('os.close'))

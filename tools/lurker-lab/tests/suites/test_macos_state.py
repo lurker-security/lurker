@@ -2,7 +2,7 @@ from copy import deepcopy
 import plistlib
 import unittest
 
-from lurker_lab.suites.macos_state import disk_inventory
+from lurker_lab.suites.macos.macos_state import disk_inventory
 
 
 UUID = 'd1a24042-6309-4ed3-bb3d-0221a6ed5796'

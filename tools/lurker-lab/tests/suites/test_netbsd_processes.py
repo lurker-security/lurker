@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.netbsd_processes import active_references
+from lurker_lab.suites.netbsd.netbsd_processes import active_references
 
 
 class NetbsdProcessControls(unittest.TestCase):

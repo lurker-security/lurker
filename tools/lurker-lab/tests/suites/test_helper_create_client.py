@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.helper_create_client import HelperCreateObserverClient,validate_helper_create_context
-from lurker_lab.suites.linux_storage_fixture import STORAGE_FIXTURE_BASE
+from lurker_lab.suites.linux.linux_storage_fixture import STORAGE_FIXTURE_BASE
 from test_helper_create_facts import observer_facts
 
 

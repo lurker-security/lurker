@@ -2,7 +2,7 @@
 
 import inspect
 
-from .bsd_processes import active_references
+from lurker_lab.suites.bsd.bsd_processes import active_references
 from .bundles import load_json
 from .installed_files import observe_files
 from .pkg_program import AUDITOR_SOURCE

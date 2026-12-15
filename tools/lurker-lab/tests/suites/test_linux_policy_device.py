@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import linux_policy_device as device
+from lurker_lab.suites.linux import linux_policy_device as device
 
 
 class PolicyDeviceControls(unittest.TestCase):

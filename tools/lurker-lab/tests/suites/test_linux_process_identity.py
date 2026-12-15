@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_process_identity import (decode_linux_process_stat,decode_linux_process_status,
+from lurker_lab.suites.linux.linux_process_identity import (decode_linux_process_stat,decode_linux_process_status,
                                                       linux_original_process_absence)
 
 
@@ -27,7 +27,7 @@ class LinuxProcessIdentityControls(unittest.TestCase):
 
     def test_absence_requires_original_boot_and_birth_and_does_not_treat_a_zombie_as_absent(self):
         original={'system':'Linux','birth_authority':'proc-start-ticks','boot':'original-boot','pid':73,'start_ticks':700}
-        module='lurker_lab.suites.linux_process_identity.'
+        module='lurker_lab.suites.linux.linux_process_identity.'
         with patch(module+'linux_process_boot',return_value='original-boot'),patch(module+'linux_process_stat') as stat:
             stat.return_value={'start_ticks':700,'state':'Z'}
             self.assertFalse(linux_original_process_absence(original)['original_absent'])

@@ -6,8 +6,8 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.macos_directory_storage import MacDirectoryStorage
-from lurker_lab.suites.macos_preferences import (OPERATION, PHASES, MacPreferencesLifecycle,
+from lurker_lab.suites.macos.macos_directory_storage import MacDirectoryStorage
+from lurker_lab.suites.macos.macos_preferences import (OPERATION, PHASES, MacPreferencesLifecycle,
                                                 containing_mount, preferences_expected, run_phase)
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.worker import required_capabilities, required_tools
@@ -44,7 +44,7 @@ class MacPreferencesTests(unittest.TestCase):
 
         lifecycle.case.cleanup_operation.side_effect = unmount
         with (patch('lurker_lab.suites.directory_preferences.case_sessions', side_effect=[[record], []]),
-              patch('lurker_lab.suites.macos_preferences.cleanup_private_trees', return_value={'clean': True}) as cleanup):
+              patch('lurker_lab.suites.macos.macos_preferences.cleanup_private_trees', return_value={'clean': True}) as cleanup):
             self.assertEqual(lifecycle.cleanup(), {'clean': True})
         lifecycle.case.cleanup_operation.assert_called_once_with(
             'preferences-restore-detached-fence',
@@ -57,7 +57,7 @@ class MacPreferencesTests(unittest.TestCase):
         lifecycle, _, record = self.retained_fence()
         record['source_identity']['inode'] = 0
         with (patch('lurker_lab.suites.directory_preferences.case_sessions', return_value=[record]),
-              patch('lurker_lab.suites.macos_preferences.cleanup_private_trees', return_value={'clean': True}) as cleanup):
+              patch('lurker_lab.suites.macos.macos_preferences.cleanup_private_trees', return_value={'clean': True}) as cleanup):
             self.assertFalse(lifecycle.cleanup()['clean'])
         lifecycle.case.cleanup_operation.assert_not_called()
         cleanup.assert_not_called()
@@ -84,7 +84,7 @@ class MacPreferencesTests(unittest.TestCase):
         lifecycle.case.cleanup_operation.side_effect = unmount
         lifecycle.retire = Mock(side_effect=retire)
         with (patch('lurker_lab.suites.directory_preferences.case_sessions', side_effect=[[record], []]),
-              patch('lurker_lab.suites.macos_directory_storage.cleanup_private_trees',
+              patch('lurker_lab.suites.macos.macos_directory_storage.cleanup_private_trees',
                     side_effect=lambda _: {'clean': point.stat().st_mode & 0o777 == 0o700})):
             self.assertEqual(lifecycle.cleanup(), {'clean': True})
         self.assertEqual(actions, ['restore-fence', 'retire-backing'])
@@ -192,9 +192,9 @@ class MacPreferencesTests(unittest.TestCase):
         self.assertEqual(after['preferences_sha256'], verified['preferences_sha256'])
         self.assertEqual(before['sentinel_sha256'], verified['sentinel_sha256'])
         with (patch('platform.system', return_value='Darwin'), patch('os.getuid', return_value=501),
-              patch('os.geteuid', return_value=501), patch('lurker_lab.suites.macos_preferences.NativeMountProbe') as probe,
-              patch('lurker_lab.suites.macos_preferences.MountGuard') as guard,
-              patch('lurker_lab.suites.macos_preferences.run_preferences_phase', return_value=verified) as workload):
+              patch('os.geteuid', return_value=501), patch('lurker_lab.suites.macos.macos_preferences.NativeMountProbe') as probe,
+              patch('lurker_lab.suites.macos.macos_preferences.MountGuard') as guard,
+              patch('lurker_lab.suites.macos.macos_preferences.run_preferences_phase', return_value=verified) as workload):
             for modified in ({'readonly': True}, {'mountpoint': '/elsewhere/mount'}, {'filesystem': 'apfs'}):
                 with self.assertRaisesRegex(ValueError, 'exact writable FSKit mount'):
                     run_phase(request | {'mount': mount | modified})

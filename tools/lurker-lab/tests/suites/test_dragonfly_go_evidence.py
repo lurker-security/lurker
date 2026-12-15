@@ -2,7 +2,7 @@
 
 import unittest
 
-from lurker_lab.suites.dragonfly_go_evidence import gocryptfs_caller_process, gocryptfs_capacity_matches
+from lurker_lab.suites.dragonfly.dragonfly_go_evidence import gocryptfs_caller_process, gocryptfs_capacity_matches
 
 
 class DragonFlyGoEvidenceTests(unittest.TestCase):

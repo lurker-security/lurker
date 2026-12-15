@@ -5,10 +5,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.netbsd_cgd_chain import (cgd_backing_unit, cgd_ext4_identity, cgd_hammer2_identity,
+from lurker_lab.suites.netbsd.netbsd_cgd_chain import (cgd_backing_unit, cgd_ext4_identity, cgd_hammer2_identity,
                                               cgd_partition_identity, cgd_source_chain, disklabel_mount_record,
                                               observe_mounted_cgd)
-from lurker_lab.suites.netbsd_storage_smoke import netbsd_chain_matches
+from lurker_lab.suites.netbsd.netbsd_storage_smoke import netbsd_chain_matches
 
 
 class NetBSDCgdChainTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class NetBSDCgdChainTests(unittest.TestCase):
 
     def test_chain_binds_kernel_vnode_observation_to_the_original_identity(self):
         vnode = {"unit": "vnd1", "source_device": 25, "source_inode": 100, "authority": "VNDIOCGET"}
-        with patch("lurker_lab.suites.netbsd_cgd_chain.vnode_backing_identity", return_value=vnode) as probe:
+        with patch("lurker_lab.suites.netbsd.netbsd_cgd_chain.vnode_backing_identity", return_value=vnode) as probe:
             value = cgd_source_chain("cgd2: vnd1d aes-xts \n", "cgd2", {"device": 25, "inode": 100})
             self.assertEqual(value["path"], "/dev/cgd2d")
             self.assertEqual(value["backing"], vnode)
@@ -52,9 +52,9 @@ class NetBSDCgdChainTests(unittest.TestCase):
         def query(argv):
             return {"stdout": outputs[tuple(argv)], "exit": 0, "stderr": ""}
 
-        with (patch("lurker_lab.suites.netbsd_cgd_chain.root_path", side_effect=lambda path: path),
-              patch("lurker_lab.suites.netbsd_cgd_chain.Path.lstat", autospec=True, side_effect=lambda path: devices[path.name]),
-              patch("lurker_lab.suites.netbsd_cgd_chain.vnode_backing_identity",
+        with (patch("lurker_lab.suites.netbsd.netbsd_cgd_chain.root_path", side_effect=lambda path: path),
+              patch("lurker_lab.suites.netbsd.netbsd_cgd_chain.Path.lstat", autospec=True, side_effect=lambda path: devices[path.name]),
+              patch("lurker_lab.suites.netbsd.netbsd_cgd_chain.vnode_backing_identity",
                     return_value={"unit": "vnd1", "source_device": 25, "source_inode": 100})):
             value = observe_mounted_cgd(claim, descriptor, query)
             self.assertEqual(value["ffs"]["filesystem_id"], "1234:5678")
@@ -91,10 +91,10 @@ class NetBSDCgdChainTests(unittest.TestCase):
             return {"stdout": outputs[tuple(argv)], "exit": 0, "stderr": ""}
 
         facts = {"raw_partition": "/dev/rcgd0a", "type": "ntfs", "filesystem_id": "1234567890abcdef"}
-        with (patch("lurker_lab.suites.netbsd_cgd_chain.cgd_partition_identity", return_value=facts) as read,
-              patch("lurker_lab.suites.netbsd_cgd_chain.root_path", side_effect=lambda path: path),
-              patch("lurker_lab.suites.netbsd_cgd_chain.Path.lstat", autospec=True, side_effect=lambda path: devices[path.name]),
-              patch("lurker_lab.suites.netbsd_cgd_chain.vnode_backing_identity",
+        with (patch("lurker_lab.suites.netbsd.netbsd_cgd_chain.cgd_partition_identity", return_value=facts) as read,
+              patch("lurker_lab.suites.netbsd.netbsd_cgd_chain.root_path", side_effect=lambda path: path),
+              patch("lurker_lab.suites.netbsd.netbsd_cgd_chain.Path.lstat", autospec=True, side_effect=lambda path: devices[path.name]),
+              patch("lurker_lab.suites.netbsd.netbsd_cgd_chain.vnode_backing_identity",
                     return_value={"unit": "vnd1", "source_device": 25, "source_inode": 100})):
             value = observe_mounted_cgd(claim, descriptor, query, filesystem="ntfs")
             self.assertEqual(value["ntfs"], facts)
@@ -129,11 +129,11 @@ class NetBSDCgdChainTests(unittest.TestCase):
         struct.pack_into('<HB', sector, 11, 512, 8)
         struct.pack_into('<QQQ', sector, 0x28, image_bytes // 512 - 2048 - 1, 4, 100)
         struct.pack_into('<Q', sector, 0x48, 0x1234567890abcdef)
-        with (patch('lurker_lab.suites.netbsd_cgd_chain.os.open', return_value=73),
-              patch('lurker_lab.suites.netbsd_cgd_chain.os.close') as close,
-              patch('lurker_lab.suites.netbsd_cgd_chain.os.fstat', return_value=node),
-              patch('lurker_lab.suites.netbsd_cgd_chain.os.pread', return_value=bytes(sector)) as read,
-              patch('lurker_lab.suites.netbsd_cgd_chain.Path.lstat', return_value=node) as current):
+        with (patch('lurker_lab.suites.netbsd.netbsd_cgd_chain.os.open', return_value=73),
+              patch('lurker_lab.suites.netbsd.netbsd_cgd_chain.os.close') as close,
+              patch('lurker_lab.suites.netbsd.netbsd_cgd_chain.os.fstat', return_value=node),
+              patch('lurker_lab.suites.netbsd.netbsd_cgd_chain.os.pread', return_value=bytes(sector)) as read,
+              patch('lurker_lab.suites.netbsd.netbsd_cgd_chain.Path.lstat', return_value=node) as current):
             result = cgd_partition_identity(raw, node, image_bytes, 'ntfs')
             self.assertEqual(result['filesystem_id'], '1234567890abcdef')
             self.assertEqual(result['raw_partition'], raw)
@@ -228,11 +228,11 @@ class NetBSDCgdChainTests(unittest.TestCase):
         struct.pack_into('<H', packet, 104, 0x100)
         packet[108:111] = bytes((9, 6, 1))
 
-        with (patch('lurker_lab.suites.netbsd_cgd_chain.os.open', return_value=73),
-              patch('lurker_lab.suites.netbsd_cgd_chain.os.close'),
-              patch('lurker_lab.suites.netbsd_cgd_chain.os.fstat', return_value=node),
-              patch('lurker_lab.suites.netbsd_cgd_chain.os.pread', return_value=bytes(packet)) as read,
-              patch('lurker_lab.suites.netbsd_cgd_chain.Path.lstat', return_value=node)):
+        with (patch('lurker_lab.suites.netbsd.netbsd_cgd_chain.os.open', return_value=73),
+              patch('lurker_lab.suites.netbsd.netbsd_cgd_chain.os.close'),
+              patch('lurker_lab.suites.netbsd.netbsd_cgd_chain.os.fstat', return_value=node),
+              patch('lurker_lab.suites.netbsd.netbsd_cgd_chain.os.pread', return_value=bytes(packet)) as read,
+              patch('lurker_lab.suites.netbsd.netbsd_cgd_chain.Path.lstat', return_value=node)):
             facts = cgd_partition_identity(raw, node, image_bytes, 'exfat', output=lambda argv: label)
             self.assertTrue(facts['within_slice'])
             self.assertEqual((facts['filesystem_id'], facts['slice_bytes']), ('02468ace', slice_bytes))
@@ -254,7 +254,7 @@ class NetBSDCgdChainTests(unittest.TestCase):
         facts = {'filesystem': 'ntfs', 'type': 'ntfs', 'filesystem_id': '1234567890abcdef',
                  'raw_partition': '/dev/rcgd0a', 'within_slice': True}
         chain = claim | {'system': 'NetBSD', 'boot': 'original', 'cgd': cgd, 'mount': mount, 'ntfs': facts}
-        with patch('lurker_lab.suites.netbsd_storage_smoke.netbsd_backend_matches', return_value=True):
+        with patch('lurker_lab.suites.netbsd.netbsd_storage_smoke.netbsd_backend_matches', return_value=True):
             self.assertTrue(netbsd_chain_matches(chain, claim, 'original'))
             facts['within_slice'] = False
             self.assertFalse(netbsd_chain_matches(chain, claim, 'original'))
@@ -273,7 +273,7 @@ class NetBSDCgdChainTests(unittest.TestCase):
                  'filesystem_id': '000000000000007b00000000000001c8', 'raw_partition': '/dev/rcgd0a',
                  'slice_bytes': capacity - 1024**2, 'filesystem_bytes': 504 * 1024**2, 'within_slice': True}
         chain = claim | {'system': 'NetBSD', 'boot': 'original', 'cgd': cgd, 'mount': mount, 'zfs': facts}
-        with patch('lurker_lab.suites.netbsd_storage_smoke.netbsd_backend_matches', return_value=True):
+        with patch('lurker_lab.suites.netbsd.netbsd_storage_smoke.netbsd_backend_matches', return_value=True):
             self.assertTrue(netbsd_chain_matches(chain, claim, 'original'))
             for modified in ({'pool_guid': '321'}, {'dataset_guid': '654'}, {'filesystem_bytes': capacity},
                              {'raw_partition': '/dev/rcgd1a'}, {'pool': 'lurker_43-1234-0'}):

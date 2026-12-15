@@ -3,7 +3,7 @@
 import os
 
 from lurker_lab.common.records import json_bytes
-from .bsd_reader_admin import bounded_regular_file
+from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .directory_payload import directory_payload_actions
 

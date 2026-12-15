@@ -2,7 +2,7 @@
 
 import unittest
 
-from lurker_lab.suites.freebsd_md_backing import freebsd_md_backing
+from lurker_lab.suites.freebsd.freebsd_md_backing import freebsd_md_backing
 
 
 LISTING = '''Geom name: md7

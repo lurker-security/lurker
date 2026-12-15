@@ -12,10 +12,10 @@ from .candidates import publish_candidates
 from .development_catalog import DEVELOPMENT_SUITES
 from .coordinator import collect_round, run_pilot, start_round
 from .qa_planner import prepare_qa
-from .freebsd_shutdown import resume_shutdown, run_shutdown
-from .freebsd_shutdown_payload import SHUTDOWN_CASES
+from lurker_lab.suites.freebsd.freebsd_shutdown import resume_shutdown, run_shutdown
+from lurker_lab.suites.freebsd.freebsd_shutdown_payload import SHUTDOWN_CASES
 from .full_report import publish_full_report
-from .macos_recovery import recover_macos
+from lurker_lab.suites.macos.macos_recovery import recover_macos
 from .publication import replay_snapshot
 from .reader_seeds import prepare_reader_seeds
 from .snapshots import exit_code

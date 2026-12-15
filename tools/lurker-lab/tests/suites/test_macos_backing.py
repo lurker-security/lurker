@@ -3,7 +3,7 @@ import struct
 import tempfile
 import unittest
 
-from lurker_lab.suites.macos_backing import (IMAGE_BYTES, backing_command, backing_file, backing_transport,
+from lurker_lab.suites.macos.macos_backing import (IMAGE_BYTES, backing_command, backing_file, backing_transport,
                                            exact_transport, macos_ufs2_capabilities)
 
 

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites import macos_window_server as mac
+from lurker_lab.suites.macos import macos_window_server as mac
 
 
 class MacWindowServerTest(unittest.TestCase):

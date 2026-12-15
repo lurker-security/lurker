@@ -8,7 +8,7 @@ import re
 
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
-from .debian_ufs2_recipe import debian_ufs2_recipe
+from lurker_lab.suites.linux.debian_ufs2_recipe import debian_ufs2_recipe
 from .helper_protocol import capabilities_match, helper_json
 from .installed_helper import installed_helper, installed_package_unchanged
 from .storage_commands import STORAGE_COMMANDS, storage_helper_request

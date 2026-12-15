@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites import dragonfly_modules as mapper
+from lurker_lab.suites.dragonfly import dragonfly_modules as mapper
 
 
 class ModulePreparation(unittest.TestCase):

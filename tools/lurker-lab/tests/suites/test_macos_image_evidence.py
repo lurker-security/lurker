@@ -3,8 +3,8 @@ import plistlib
 import struct
 import unittest
 
-from lurker_lab.suites.macos_image_evidence import apfs_volume, apple_image_profile, disk_image_encryption, image_topology
-from lurker_lab.suites.macos_image_evidence import mounted_dos_image, mounted_volume
+from lurker_lab.suites.macos.macos_image_evidence import apfs_volume, apple_image_profile, disk_image_encryption, image_topology
+from lurker_lab.suites.macos.macos_image_evidence import mounted_dos_image, mounted_volume
 
 
 class MacImageEvidenceControls(unittest.TestCase):

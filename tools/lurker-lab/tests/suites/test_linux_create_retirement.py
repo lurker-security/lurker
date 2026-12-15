@@ -6,7 +6,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_create_retirement import administrator_create_absence_source,observe_create_process_absence
+from lurker_lab.suites.linux.linux_create_retirement import administrator_create_absence_source,observe_create_process_absence
 
 
 class CreateRetirementControls(unittest.TestCase):
@@ -15,7 +15,7 @@ class CreateRetirementControls(unittest.TestCase):
         self.guardian={'pid':73,'uids':[1000]*4,'boot':'original','namespaces':{},'state':'S'}
         self.processes={'format':self.guardian|{'pid':74},'initialize':self.guardian|{'pid':75,'uids':[0]*4}}
         self.request={'schema':1,'lock':self.owner,'guardian':self.guardian,'processes':self.processes}
-        module='lurker_lab.suites.linux_create_retirement.'
+        module='lurker_lab.suites.linux.linux_create_retirement.'
         self.enterContext(patch(module+'guard_owner',return_value=self.owner))
         self.enterContext(patch(module+'linux_process_identity',return_value=self.guardian))
         self.absence=self.enterContext(patch(module+'linux_original_process_absence',side_effect=lambda original:

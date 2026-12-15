@@ -7,9 +7,9 @@ import re
 
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
-from .linux_device_policy_recipe import linux_device_policy_recipe
-from .linux_guard import administrator_python
-from .linux_policy_device import POLICY_DEVICE_BASE,administrator_policy_device_source
+from lurker_lab.suites.linux.linux_device_policy_recipe import linux_device_policy_recipe
+from lurker_lab.suites.linux.linux_guard import administrator_python
+from lurker_lab.suites.linux.linux_policy_device import POLICY_DEVICE_BASE,administrator_policy_device_source
 
 
 class PolicyDeviceFailure(ValueError):

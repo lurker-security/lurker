@@ -7,12 +7,12 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.netbsd_cgd_parameters import read_cgd_sidecar
-from lurker_lab.suites.netbsd_recovery_case import netbsd_missing_sidecar, withhold_netbsd_sidecar
+from lurker_lab.suites.netbsd.netbsd_cgd_parameters import read_cgd_sidecar
+from lurker_lab.suites.netbsd.netbsd_recovery_case import netbsd_missing_sidecar, withhold_netbsd_sidecar
 from lurker_lab.suites.storage_source_digest import storage_fixture_image_hash
-from lurker_lab.suites.netbsd_recovery_recipe import SIDECAR_CHECKS, netbsd_recovery_recipe
+from lurker_lab.suites.netbsd.netbsd_recovery_recipe import SIDECAR_CHECKS, netbsd_recovery_recipe
 from test_netbsd_cgd_parameters import SIDE_CAR
 
 
@@ -94,7 +94,7 @@ class NetBSDRecoveryCaseTests(unittest.TestCase):
             fixture = SimpleNamespace(case=case, claim=claim, state={"status": "closed", "next_phase": 1}, uncertain=False,
                                       environment={}, inputs={}, call=Mock(side_effect=verify_closed))
             frontend = SimpleNamespace(last_dispatched="close-write", state={}, command_argv=Mock(return_value=[]))
-            module = "lurker_lab.suites.netbsd_recovery_case."
+            module = "lurker_lab.suites.netbsd.netbsd_recovery_case."
             with (patch(module + "open_mount_directory", side_effect=open_source),
                   patch(module + "installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True})):
                 netbsd_missing_sidecar(case, frontend, fixture, b"fixed-control-passphrase")

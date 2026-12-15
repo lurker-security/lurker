@@ -11,7 +11,7 @@ from unittest.mock import patch
 from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_json,read_json
 from lurker_lab.suites.helper_open_client import validate_helper_open_request
-from lurker_lab.suites.linux_storage_fixture import STORAGE_FIXTURE_BASE
+from lurker_lab.suites.linux.linux_storage_fixture import STORAGE_FIXTURE_BASE
 from lurker_lab.suites.private_json import execute_private_json
 from lurker_lab.suites.private_json_facts import admit_private_json_result
 from lurker_lab.suites.private_json_worker import helper_input,serve

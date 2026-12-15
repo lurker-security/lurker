@@ -4,10 +4,10 @@ import struct
 import tempfile
 import unittest
 
-from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.openbsd_softraid_case import read_original_profile
-from lurker_lab.suites.openbsd_softraid_profile import decode_softraid_profile
+from lurker_lab.suites.openbsd.openbsd_softraid_case import read_original_profile
+from lurker_lab.suites.openbsd.openbsd_softraid_profile import decode_softraid_profile
 
 
 def native_profile(members, index, level, *, algorithm=2):

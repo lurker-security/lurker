@@ -2,9 +2,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.macos_directory_case import macos_directory_recipe
-from lurker_lab.suites.macos_fuse_reopen import MacVeraCryptReopen, fuse_reopens, macos_fuse_reopen_recipe
-from lurker_lab.suites.macos_ufs_rename import macos_ufs_rename_recipe
+from lurker_lab.suites.macos.macos_directory_case import macos_directory_recipe
+from lurker_lab.suites.macos.macos_fuse_reopen import MacVeraCryptReopen, fuse_reopens, macos_fuse_reopen_recipe
+from lurker_lab.suites.macos.macos_ufs_rename import macos_ufs_rename_recipe
 from lurker_lab.suites.payload_spec import storage_sources
 
 
@@ -27,8 +27,8 @@ class MacFuseReopenControls(unittest.TestCase):
     def test_fourth_open_verifies_final_bytes_after_the_third_release(self):
         lifecycle = Mock(backend='cryfs', mountpoint='/fixture/plain', compiled={'library': '/fixture/probe'})
         lifecycle.identity = SimpleNamespace(boot='C81E5907-BC84-42B8-A8E3-0042A1B6B619')
-        with (patch('lurker_lab.suites.macos_fuse_reopen.reopen_boot', return_value='C81E5907-BC84-42B8-A8E3-0042A1B6B619'),
-              patch('lurker_lab.suites.macos_fuse_reopen.reopen_payload') as payload):
+        with (patch('lurker_lab.suites.macos.macos_fuse_reopen.reopen_boot', return_value='C81E5907-BC84-42B8-A8E3-0042A1B6B619'),
+              patch('lurker_lab.suites.macos.macos_fuse_reopen.reopen_payload') as payload):
             lifecycle.attach_mock(payload, 'payload')
             fuse_reopens(lifecycle, '/fixture/source', b'inert')
         self.assertEqual([call.args[1:3] for call in payload.call_args_list],

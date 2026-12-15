@@ -4,11 +4,11 @@ import hashlib
 from pathlib import Path
 
 from lurker_lab.common.records import atomic_json
-from .bsd_retained_candidate import retained_bsd_package
+from lurker_lab.suites.bsd.bsd_retained_candidate import retained_bsd_package
 from .bundles import load_json, regular_bytes, verify_bundle
 from .classification import classify_host
 from .gentoo_retained_candidate import retained_gentoo_package
-from .linux_retained_candidate import retained_linux_package
+from lurker_lab.suites.linux.linux_retained_candidate import retained_linux_package
 from .pkg_retained_candidate import retained_pkg_package
 from .schema import digest, evidence_path, fields, integer, schema, slug, text
 

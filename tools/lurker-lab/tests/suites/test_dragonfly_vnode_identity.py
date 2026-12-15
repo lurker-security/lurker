@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.dragonfly_vnode_identity import decode_dragonfly_vnode, dragonfly_vnode_identity
+from lurker_lab.suites.dragonfly.dragonfly_vnode_identity import decode_dragonfly_vnode, dragonfly_vnode_identity
 
 
 class DragonFlyVnodeIdentityTests(unittest.TestCase):
@@ -20,7 +20,7 @@ class DragonFlyVnodeIdentityTests(unittest.TestCase):
             with self.subTest(unit=unit, path=path, identity=current), self.assertRaises(ValueError):
                 decode_dragonfly_vnode(packet, unit, path, current)
 
-    @patch('lurker_lab.suites.dragonfly_vnode_identity.read_dragonfly_vnode')
+    @patch('lurker_lab.suites.dragonfly.dragonfly_vnode_identity.read_dragonfly_vnode')
     def test_only_a_retired_suite_duplicate_can_name_the_bound_original_inode(self, read_vnode):
         with tempfile.TemporaryDirectory() as temporary:
             image = Path(temporary).resolve() / 'image'

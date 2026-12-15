@@ -30,7 +30,7 @@ class PermissionSelection(unittest.TestCase):
                       if r["host"].endswith("bsd") and r["fixture"].startswith("assigned-")]
         freebsd = [r for r in partitions if r["host"] == "freebsd"]
         self.assertEqual(sorted(r["id"] for r in freebsd), ["F02"] * 4 + ["V01"] * 18)
-        from lurker_lab.suites.freebsd_guardian_storage import freebsd_guardian_storage_recipe
+        from lurker_lab.suites.freebsd.freebsd_guardian_storage import freebsd_guardian_storage_recipe
         for recipe in freebsd:
             self.assertIn(recipe["key"].replace("/device/", "/file/"), recipe["requires"])
             if recipe["id"] == "V01":
@@ -178,7 +178,7 @@ class PackageOnlyCatalog(unittest.TestCase):
                 self.assertEqual([row["id"] for row in ordered], ["B05", *sorted(set(selection) - {"B05", "B06"}), "B06"])
 
     def test_mac_partition_adapter_and_planner_bind_the_same_file_prerequisite(self):
-        from lurker_lab.suites.macos_partition_storage import macos_partition_storage_recipe
+        from lurker_lab.suites.macos.macos_partition_storage import macos_partition_storage_recipe
         for backend in ("apfs", "veracrypt"):
             expected = macos_partition_storage_recipe(backend)
             catalog, rows = qa_catalog(hosts=["macos"], cases=[expected["key"]], reboot_hosts=set())

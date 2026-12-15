@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.freebsd_backing_admin import administrator_backing_source, backing_result
-from lurker_lab.suites.freebsd_backing_admin import project_backing_facts, read_backing_request
+from lurker_lab.suites.freebsd.freebsd_backing_admin import administrator_backing_source, backing_result
+from lurker_lab.suites.freebsd.freebsd_backing_admin import project_backing_facts, read_backing_request
 
 
 class FreeBSDPEFSAdministratorTests(unittest.TestCase):
@@ -28,7 +28,7 @@ class FreeBSDPEFSAdministratorTests(unittest.TestCase):
         request = {"owner": {"uid": 1001}, "transaction": "a" * 32, "credential": "password", "action": "run",
                    "product_commit": "b" * 40, "tools": "/private/tools.zip", "tools_sha256": "c" * 64,
                    "cli_sha256": "d" * 64, "pdf": "/private/bitcoin.pdf"}
-        with patch("lurker_lab.suites.freebsd_backing_admin.guard_owner", return_value=request["owner"]) as guard:
+        with patch("lurker_lab.suites.freebsd.freebsd_backing_admin.guard_owner", return_value=request["owner"]) as guard:
             self.assertEqual(read_backing_request(request, "pefs"), request["owner"])
             for changed in ({"credential": "both"}, {"extra": "argument"}, {"transaction": "../outside"}):
                 with self.assertRaises(ValueError):
@@ -43,7 +43,7 @@ class FreeBSDPEFSAdministratorTests(unittest.TestCase):
                                         "credential": "keyfile", "verify_sha256": {"page.txt": "fixed"},
                                         "cases": [{"action": "mount", "exit_code": 0, "timed_out": False,
                                                    "prompts": 0, "log": "private"}]}))
-            with patch("lurker_lab.suites.freebsd_backing_admin.root_path", return_value=path):
+            with patch("lurker_lab.suites.freebsd.freebsd_backing_admin.root_path", return_value=path):
                 self.assertEqual(project_backing_facts(path), {
                     "credential": "keyfile", "verify_sha256": {"page.txt": "fixed"},
                     "commands": [{"action": "mount", "exit_code": 0, "timed_out": False, "prompts": 0}],
@@ -54,8 +54,8 @@ class FreeBSDPEFSAdministratorTests(unittest.TestCase):
         receipt = {"status": "passed", "patches": {}, "cryfs_revision": "a" * 40,
                    "runs": [{"backing": "ntfs", "native_type": "ntfs", "resources_restored": True}]}
         path = Path("/case/scratch/cryfs-backing-12345678")
-        with (patch("lurker_lab.suites.freebsd_backing_admin.backing_receipt", return_value=(path, receipt)),
-              patch("lurker_lab.suites.freebsd_backing_admin.project_backing_facts", return_value={}) as facts):
+        with (patch("lurker_lab.suites.freebsd.freebsd_backing_admin.backing_receipt", return_value=(path, receipt)),
+              patch("lurker_lab.suites.freebsd.freebsd_backing_admin.project_backing_facts", return_value={}) as facts):
             observed = backing_result(path.parent, "cryfs-backing-", "cryfs", "ntfs")
             self.assertTrue(observed["resources_restored"])
             self.assertEqual(observed["backing_format"], "ntfs")

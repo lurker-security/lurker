@@ -8,7 +8,7 @@ import unittest
 
 from lurker_lab.common.records import read_json
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.dragonfly_smoke import cli_smoke
+from lurker_lab.suites.dragonfly.dragonfly_smoke import cli_smoke
 import test_workspace as fixtures
 
 
@@ -33,7 +33,7 @@ class NativeDragonFlySmokeTests(unittest.TestCase):
 
     def execute(self):
         case = self.fixture.case("S01", host="dragonflybsd")
-        with patch("lurker_lab.suites.freebsd_smoke.installed_candidate", side_effect=self.installed):
+        with patch("lurker_lab.suites.freebsd.freebsd_smoke.installed_candidate", side_effect=self.installed):
             return case.run(lambda current: cli_smoke(current, self.inputs, self.identity, {}))
 
     def test_native_help_and_unknown_command_leave_native_storage_state_unchanged(self):

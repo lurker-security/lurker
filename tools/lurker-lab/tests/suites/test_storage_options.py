@@ -8,9 +8,9 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.macos_option_fixture import MacOptionFixture
+from lurker_lab.suites.macos.macos_option_fixture import MacOptionFixture
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import refusal_scope_keys
 from lurker_lab.suites.storage_options import exercise_options, storage_option_refusal
@@ -212,9 +212,9 @@ class StorageOptionControls(unittest.TestCase):
 
         case.operation.side_effect = case.cleanup_operation.side_effect = operation
         fixture = MacOptionFixture(case, object(), SimpleNamespace(uid=os.getuid()), original.environment, {})
-        with patch('lurker_lab.suites.macos_option_fixture.capture_storage', return_value=(None, inventory)), \
-             patch('lurker_lab.suites.macos_option_fixture.case_sessions', return_value=[]), \
-             patch('lurker_lab.suites.macos_option_fixture.registry_sessions', return_value=[]):
+        with patch('lurker_lab.suites.macos.macos_option_fixture.capture_storage', return_value=(None, inventory)), \
+             patch('lurker_lab.suites.macos.macos_option_fixture.case_sessions', return_value=[]), \
+             patch('lurker_lab.suites.macos.macos_option_fixture.registry_sessions', return_value=[]):
             def create(_action, image, *_args):
                 Path(image).write_bytes(b'private image')
                 Path(image).chmod(0o600)

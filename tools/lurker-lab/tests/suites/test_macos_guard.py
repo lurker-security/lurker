@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites import macos_guard
+from lurker_lab.suites.macos import macos_guard
 
 
 class MacTransactionGuardControls(unittest.TestCase):

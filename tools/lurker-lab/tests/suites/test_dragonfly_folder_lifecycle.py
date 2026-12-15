@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
 
-from lurker_lab.suites.dragonfly_folder_lifecycle import DragonFlyFolderLifecycle
+from lurker_lab.suites.dragonfly.dragonfly_folder_lifecycle import DragonFlyFolderLifecycle
 
 
 class DragonFlyFolderLifecycleTests(unittest.TestCase):

@@ -1,7 +1,7 @@
 """Freeze V05 duplicate opens of one native file vault."""
 
 from .catalog import assertion
-from .linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
+from lurker_lab.suites.linux.linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 
 
 DUPLICATE_INPUTS = ('original', 'hardlink')

@@ -4,8 +4,8 @@ import json
 import platform
 import unittest
 
-from lurker_lab.suites.linux_desktop_ready import prepare_desktop_inventory
-from lurker_lab.suites.linux_state import storage_state
+from lurker_lab.suites.linux.linux_desktop_ready import prepare_desktop_inventory
+from lurker_lab.suites.linux.linux_state import storage_state
 
 
 @unittest.skipUnless(platform.system() == 'Linux', 'native Linux mount observation is required')

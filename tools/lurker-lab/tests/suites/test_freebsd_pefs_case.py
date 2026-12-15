@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 from lurker_lab.suites.catalog import BITCOIN, key_for
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.freebsd_backing_case import CHECKS, CRYFS_CHECKS, backing_checks
-from lurker_lab.suites.freebsd_backing_case import freebsd_cryfs_recipe, freebsd_pefs_recipe
+from lurker_lab.suites.freebsd.freebsd_backing_case import CHECKS, CRYFS_CHECKS, backing_checks
+from lurker_lab.suites.freebsd.freebsd_backing_case import freebsd_cryfs_recipe, freebsd_pefs_recipe
 from lurker_lab.suites.operations import execute_case, supported_operations
 
 

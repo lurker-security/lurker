@@ -3,10 +3,10 @@
 import inspect
 
 from .bundles import load_json
-from .linux_guard import guard_owner,root_directory,root_path,save_record
-from .linux_loop_identity import observe_linux_loop,storage_source_record
-from .linux_state import mount_inventory
-from .linux_storage_identity import administrator_storage_source,luks2_header_identity,linux_mapper_identity,observe_linux_storage
+from lurker_lab.suites.linux.linux_guard import guard_owner,root_directory,root_path,save_record
+from lurker_lab.suites.linux.linux_loop_identity import observe_linux_loop,storage_source_record
+from lurker_lab.suites.linux.linux_state import mount_inventory
+from lurker_lab.suites.linux.linux_storage_identity import administrator_storage_source,luks2_header_identity,linux_mapper_identity,observe_linux_storage
 from lurker_lab.common.mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import linux_mount_identity,mount_unescape
 from .storage_native_command import storage_native_command

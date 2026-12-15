@@ -8,10 +8,10 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites import linux_reboot_case as reboot
+from lurker_lab.suites.linux import linux_reboot_case as reboot
 from lurker_lab.suites.storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
 from lurker_lab.suites.storage_recipe import storage_smoke_recipe
-from lurker_lab.suites.linux_reboot_recipe import linux_reboot_recipe
+from lurker_lab.suites.linux.linux_reboot_recipe import linux_reboot_recipe
 from lurker_lab.suites.sqlite_recipe import sqlite_profile_recipe
 
 

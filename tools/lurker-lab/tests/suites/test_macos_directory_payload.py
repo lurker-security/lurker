@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from lurker_lab.suites.macos_directory_payload import APPLEDOUBLE_PREFIX, SIDECAR, chmod_directory, page_sidecar
+from lurker_lab.suites.macos.macos_directory_payload import APPLEDOUBLE_PREFIX, SIDECAR, chmod_directory, page_sidecar
 from lurker_lab.common.mount_paths import mount_root_metadata
 
 
@@ -16,7 +16,7 @@ class MacDirectoryPayloadControls(unittest.TestCase):
         fixture = b'\x00\x05\x16\x07\x00\x02\x00\x00' + b'\0' * 4088
         self.assertEqual(fixture[:8], APPLEDOUBLE_PREFIX)
         opened.read.return_value = (fixture, {'sha256': 'recorded'})
-        with patch('lurker_lab.suites.macos_directory_payload.PayloadDirectory', return_value=directory) as held:
+        with patch('lurker_lab.suites.macos.macos_directory_payload.PayloadDirectory', return_value=directory) as held:
             self.assertEqual(page_sidecar(guard), {'name': '._page.txt', 'bytes': 4096, 'sha256': 'recorded'})
             held.assert_called_once_with(guard)
             opened.read.assert_called_once_with(SIDECAR)

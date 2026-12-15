@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.bsd_desktop_trace import (bsd_exec_paths, bsd_storage_interval, freebsd_mismatch_interval,
+from lurker_lab.suites.bsd.bsd_desktop_trace import (bsd_exec_paths, bsd_storage_interval, freebsd_mismatch_interval,
                                                  openbsd_text_matches, root_source, separate_trace_interval, trace_interval)
 
 

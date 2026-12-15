@@ -9,17 +9,17 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.bsd_directory_lifecycle import bsd_directory_lifecycle_recipe
-from lurker_lab.suites.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe
+from lurker_lab.suites.bsd.bsd_directory_lifecycle import bsd_directory_lifecycle_recipe
+from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe
 from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
 from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
-from lurker_lab.suites.dragonfly_preferences import dragonfly_preferences_recipe
-from lurker_lab.suites.freebsd_preferences import freebsd_preferences_recipe
-from lurker_lab.suites.netbsd_preferences import netbsd_preferences_recipe
-from lurker_lab.suites.netbsd_partition_case import netbsd_partition_recipe
-from lurker_lab.suites.openbsd_directory_reboot import openbsd_directory_reboot_recipe
-from lurker_lab.suites.openbsd_preferences import openbsd_preferences_recipe, openbsd_worker_loss_recipe
+from lurker_lab.suites.dragonfly.dragonfly_preferences import dragonfly_preferences_recipe
+from lurker_lab.suites.freebsd.freebsd_preferences import freebsd_preferences_recipe
+from lurker_lab.suites.netbsd.netbsd_preferences import netbsd_preferences_recipe
+from lurker_lab.suites.netbsd.netbsd_partition_case import netbsd_partition_recipe
+from lurker_lab.suites.openbsd.openbsd_directory_reboot import openbsd_directory_reboot_recipe
+from lurker_lab.suites.openbsd.openbsd_preferences import openbsd_preferences_recipe, openbsd_worker_loss_recipe
 from lurker_lab.suites.storage_case_inputs import bounded_storage_input,prepare_storage_case_inputs
 from lurker_lab.suites.storage_recipe import storage_smoke_recipe
 

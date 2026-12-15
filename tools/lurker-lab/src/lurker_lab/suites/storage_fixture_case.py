@@ -7,10 +7,10 @@ import platform
 
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
-from .linux_guard import administrator_python
-from .linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA, VERACRYPT_OPERATION, linux_metadata_recipe
-from .linux_storage_fixture import STORAGE_FIXTURE_BASE,administrator_storage_fixture_source
-from .linux_storage_identity import linux_storage_route
+from lurker_lab.suites.linux.linux_guard import administrator_python
+from lurker_lab.suites.linux.linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA, VERACRYPT_OPERATION, linux_metadata_recipe
+from lurker_lab.suites.linux.linux_storage_fixture import STORAGE_FIXTURE_BASE,administrator_storage_fixture_source
+from lurker_lab.suites.linux.linux_storage_identity import linux_storage_route
 from .mounted_identity import MountGuard
 from .storage_commands import TCRYPT_BLOCK_FILESYSTEMS
 from .storage_recipe import storage_case_recipe

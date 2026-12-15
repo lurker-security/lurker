@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import call, patch
 from uuid import UUID
 
-from lurker_lab.suites import dragonfly_luks1_partition as observer
+from lurker_lab.suites.dragonfly import dragonfly_luks1_partition as observer
 from test_linux_luks1_profile import header
 
 

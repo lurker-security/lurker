@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.openbsd_mount import administrator_mount_source, observe_openbsd_mount
+from lurker_lab.suites.openbsd.openbsd_mount import administrator_mount_source, observe_openbsd_mount
 
 
 class OpenBsdMountAuthorityControls(unittest.TestCase):
@@ -26,15 +26,15 @@ class OpenBsdMountAuthorityControls(unittest.TestCase):
                                    (0,'OpenBSD',{'schema':1,'lock':{},'path':'/','command':'forbidden'}),
                                    (0,'OpenBSD',{'schema':True,'lock':{},'path':'/'})):
             with patch('os.geteuid',return_value=uid), patch('platform.system',return_value=system), \
-                 patch('platform.machine',return_value='amd64'), patch('lurker_lab.suites.openbsd_mount.open_mount_directory') as opening:
+                 patch('platform.machine',return_value='amd64'), patch('lurker_lab.suites.openbsd.openbsd_mount.open_mount_directory') as opening:
                 with self.assertRaises(ValueError):
                     observe_openbsd_mount(request)
                 opening.assert_not_called()
 
     def test_original_lock_must_authorize_even_a_read_only_root_directory_observation(self):
         with patch('os.geteuid',return_value=0), patch('platform.system',return_value='OpenBSD'), \
-             patch('platform.machine',return_value='amd64'), patch('lurker_lab.suites.openbsd_mount.guard_owner',side_effect=ValueError('different owner')) as guard, \
-             patch('lurker_lab.suites.openbsd_mount.open_mount_directory') as opening:
+             patch('platform.machine',return_value='amd64'), patch('lurker_lab.suites.openbsd.openbsd_mount.guard_owner',side_effect=ValueError('different owner')) as guard, \
+             patch('lurker_lab.suites.openbsd.openbsd_mount.open_mount_directory') as opening:
             with self.assertRaisesRegex(ValueError,'different owner'):
                 observe_openbsd_mount({'schema':1,'lock':{'token':'original'},'path':'/'})
         guard.assert_called_once_with({'token':'original'})

@@ -14,7 +14,7 @@ from .bundles import load_json
 from lurker_lab.common.commands import utc_now, utc_text
 from .helper_response import helper_response_facts
 from .schema import timestamp
-from .linux_process_identity import linux_process_identity
+from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
 from .storage_helper_input import LinuxHelperInputAuthority
 from .helper_create_client import HelperCreateObserverClient,validate_helper_create_request
 from .helper_open_client import HelperOpenObserverClient,validate_helper_open_request

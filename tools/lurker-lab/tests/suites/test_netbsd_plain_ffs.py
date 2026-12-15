@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import netbsd_plain_ffs as backing
+from lurker_lab.suites.netbsd import netbsd_plain_ffs as backing
 
 
 class PlainNetBSDBackingControls(unittest.TestCase):

@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_helper_lease import (administrator_helper_lease_source,linux_helper_run_role,
+from lurker_lab.suites.linux.linux_helper_lease import (administrator_helper_lease_source,linux_helper_run_role,
                                                 observe_helper_loop_lease)
 
 
@@ -41,7 +41,7 @@ class HelperRunRoleControls(unittest.TestCase):
 
 class PrivateHelperLeaseControls(unittest.TestCase):
     def setUp(self):
-        self.module='lurker_lab.suites.linux_helper_lease.'
+        self.module='lurker_lab.suites.linux.linux_helper_lease.'
         self.owner={'uid':1000,'boot':'original'}
         self.launcher={'pid':100001,'ppid':100000,'uids':[1000]*4,'boot':'original','start_ticks':700,'state':'S'}
         self.client=self.launcher|{'pid':100002,'ppid':100001,'uids':[0]*4,'start_ticks':701}

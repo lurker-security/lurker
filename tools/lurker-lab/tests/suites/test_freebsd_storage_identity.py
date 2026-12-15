@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import freebsd_storage_identity as control
+from lurker_lab.suites.freebsd import freebsd_storage_identity as control
 
 
 class FreeBSDStorageChainControls(unittest.TestCase):

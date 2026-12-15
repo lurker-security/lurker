@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.dragonfly_storage_release import dragonfly_mapper_names
+from lurker_lab.suites.dragonfly.dragonfly_storage_release import dragonfly_mapper_names
 
 
 class DragonFlyStorageReleaseTests(unittest.TestCase):

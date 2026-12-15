@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
+from lurker_lab.suites.netbsd.netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
 
 
 SUPERBLOCK = (

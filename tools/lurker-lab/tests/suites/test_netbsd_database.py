@@ -1,7 +1,7 @@
 import hashlib
 import unittest
 
-from lurker_lab.suites.netbsd_database import inspect_database
+from lurker_lab.suites.netbsd.netbsd_database import inspect_database
 import test_netbsd_package as fixtures
 
 

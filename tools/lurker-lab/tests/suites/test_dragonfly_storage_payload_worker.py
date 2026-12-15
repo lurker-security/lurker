@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from lurker_lab.suites import storage_payload_worker as worker
-from lurker_lab.suites import dragonfly_mount
+from lurker_lab.suites.dragonfly import dragonfly_mount
 from lurker_lab.suites.storage_payload_profile import DRAGONFLY_CONFIGURED_CLOSE
 
 

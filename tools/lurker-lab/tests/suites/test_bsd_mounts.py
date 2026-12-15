@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.bsd_mounts import parse_native_mounts
+from lurker_lab.suites.bsd.bsd_mounts import parse_native_mounts
 
 
 class BsdMountInventoryControls(unittest.TestCase):

@@ -4,8 +4,8 @@ import subprocess
 import sys
 import unittest
 
-from lurker_lab.suites.macos_fixed import BASE_SOURCE
-from lurker_lab.suites.macos_prepare import ROOT_PREPARE
+from lurker_lab.suites.macos.macos_fixed import BASE_SOURCE
+from lurker_lab.suites.macos.macos_prepare import ROOT_PREPARE
 
 
 class MacProtectedInputControls(unittest.TestCase):

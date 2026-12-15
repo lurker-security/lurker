@@ -6,9 +6,9 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.linux_luks_refusal import observe_wrong_luks_passphrase
-from lurker_lab.suites.linux_luks_refusal_recipe import WRONG_OPEN_ASSERTIONS, linux_luks_refusal_recipe
-from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_luks_refusal import observe_wrong_luks_passphrase
+from lurker_lab.suites.linux.linux_luks_refusal_recipe import WRONG_OPEN_ASSERTIONS, linux_luks_refusal_recipe
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata
 
 
@@ -38,7 +38,7 @@ class LuksCredentialRefusalControls(unittest.TestCase):
         self.frontend = SimpleNamespace(last_dispatched="close-write", next_action=3, state={},
             lease_tools={"cli_sha256": "a" * 64, "helper_sha256": "b" * 64},
             command_argv=Mock(return_value=["/usr/lib/lurker/bin/lurker", "mount", "--type", "luks", str(image), self.target]))
-        module = "lurker_lab.suites.linux_luks_refusal."
+        module = "lurker_lab.suites.linux.linux_luks_refusal."
         self.digest = self.enterContext(patch(module + "storage_fixture_image_hash", return_value="a" * 64))
         self.enterContext(patch(module + "installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}))
         self.enterContext(patch(module + "no_private_sessions", return_value=True))

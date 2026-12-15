@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.macos_veracrypt_storage import MacNTFSVeraCryptStorage, veracrypt_provider_filesystem
+from lurker_lab.suites.macos.macos_veracrypt_storage import MacNTFSVeraCryptStorage, veracrypt_provider_filesystem
 
 
 class MacVeraCryptProviderControls(unittest.TestCase):
@@ -26,12 +26,12 @@ class MacVeraCryptProviderControls(unittest.TestCase):
                   'mountpoint': storage.mountpoint, 'kind': 'Ntfs', 'readonly': False, 'pid': 0,
                   'native_device': '/dev/disk12', 'mount_identity': row, 'mount_dev': 8}
         args = (provider, provider_id, row, auxiliary, mount)
-        with patch('lurker_lab.suites.macos_veracrypt_storage.registry_sessions', return_value=storage.registry_before):
+        with patch('lurker_lab.suites.macos.macos_veracrypt_storage.registry_sessions', return_value=storage.registry_before):
             storage.verify_session(engine | {'mount': storage.mountpoint}, *args)
             with self.assertRaisesRegex(ValueError, 'unexpected original session'):
                 storage.verify_session(engine, *args)
-        with (patch('lurker_lab.suites.macos_veracrypt_storage.registry_sessions', return_value=['session-2-3', 'session-4-5']),
-              patch('lurker_lab.suites.macos_veracrypt_storage.private_session', return_value=native) as record):
+        with (patch('lurker_lab.suites.macos.macos_veracrypt_storage.registry_sessions', return_value=['session-2-3', 'session-4-5']),
+              patch('lurker_lab.suites.macos.macos_veracrypt_storage.private_session', return_value=native) as record):
             storage.verify_session(engine, *args)
             for changed in ({'image_ino': 9}, {'native_device': '/dev/disk7'}, {'mount_dev': 2}, {'readonly': True}):
                 record.return_value = native | changed
@@ -45,7 +45,7 @@ class MacVeraCryptProviderControls(unittest.TestCase):
         provider.write_bytes(block + b'outside-superblock')
         info = provider.stat()
         volume = {'provider': str(provider), 'provider_identity': (info.st_dev, info.st_ino), 'provider_bytes': info.st_size}
-        with patch('lurker_lab.suites.macos_veracrypt_storage.decode_xfs_superblock', return_value={'filesystem': 'xfs'}) as reader:
+        with patch('lurker_lab.suites.macos.macos_veracrypt_storage.decode_xfs_superblock', return_value={'filesystem': 'xfs'}) as reader:
             self.assertEqual(veracrypt_provider_filesystem(volume, 'xfs'), {'filesystem': 'xfs'})
             reader.assert_called_once_with(block, info.st_size)
             with self.assertRaisesRegex(ValueError, 'admitted file identity'):

@@ -1,7 +1,7 @@
 from hashlib import sha256
 import unittest
 
-from lurker_lab.suites.openbsd_signature_campaign import EXITS, signature_recipe, verify_signature_result
+from lurker_lab.suites.openbsd.openbsd_signature_campaign import EXITS, signature_recipe, verify_signature_result
 
 
 class NativeSignatureTests(unittest.TestCase):

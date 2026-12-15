@@ -4,7 +4,7 @@ from pathlib import Path
 
 from lurker_lab.common.commands import execute
 from lurker_lab.common.records import read_json, sha256_file
-from .linux_state import mount_inventory
+from lurker_lab.suites.linux.linux_state import mount_inventory
 
 
 def linux_volume_matches(claim, chain, *, directory=Path('/dev/mapper'), mounts=Path('/proc/self/mountinfo')):

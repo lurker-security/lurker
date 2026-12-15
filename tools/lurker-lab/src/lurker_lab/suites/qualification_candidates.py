@@ -1,7 +1,7 @@
 """Combine executable candidates from all native development selections."""
 
 from lurker_lab.common.inventory import HOST_IDS
-from .bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_PROFILE_HOSTS
+from lurker_lab.suites.bsd.bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_PROFILE_HOSTS
 from .catalog import LINUX
 from .development_catalog import (BSD_STORAGE_HOSTS, DEVELOPMENT_SUITES, DIRECTORY_METADATA_HOSTS, DISTRIBUTION_CASES,
                                   development_catalog)

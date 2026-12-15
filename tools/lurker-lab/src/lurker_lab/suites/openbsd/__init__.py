@@ -1,0 +1,1 @@
+"""OpenBSD adapters and checks."""

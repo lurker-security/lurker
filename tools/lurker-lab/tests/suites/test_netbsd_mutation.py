@@ -5,8 +5,8 @@ import subprocess
 import unittest
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.netbsd_guard import administrator_python
-from lurker_lab.suites.netbsd_mutation import ROOT_MUTATE
+from lurker_lab.suites.netbsd.netbsd_guard import administrator_python
+from lurker_lab.suites.netbsd.netbsd_mutation import ROOT_MUTATE
 
 
 class NetbsdLifecycleProgramControls(unittest.TestCase):

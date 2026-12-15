@@ -3,7 +3,7 @@
 import hashlib
 import os
 
-from .linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from .file_objects import identity as file_identity
 
 

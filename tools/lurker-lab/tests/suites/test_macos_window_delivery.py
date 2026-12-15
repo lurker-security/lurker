@@ -2,7 +2,7 @@ from contextlib import nullcontext
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.macos_window_delivery import EVENTS, MacInputDelivery, USER_DATA
+from lurker_lab.suites.macos.macos_window_delivery import EVENTS, MacInputDelivery, USER_DATA
 
 
 class MacInputDeliveryTests(unittest.TestCase):
@@ -38,7 +38,7 @@ class MacInputDeliveryTests(unittest.TestCase):
         d = self.delivery
         with self.assertRaises(ValueError), d.watch(self.owner):
             d.tag([8, 9])
-            with patch('lurker_lab.suites.macos_window_delivery.time.monotonic', side_effect=[0, 3]):
+            with patch('lurker_lab.suites.macos.macos_window_delivery.time.monotonic', side_effect=[0, 3]):
                 d.confirm()
         d.invalidate.assert_called_once()
 

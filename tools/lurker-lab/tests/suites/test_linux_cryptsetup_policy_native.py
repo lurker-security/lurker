@@ -17,10 +17,10 @@ from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes,atomic_json,sha256_file
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.encrypted_control import encrypted_control_unreferenced
-from lurker_lab.suites.linux_cryptsetup_policy import cryptsetup_policy_primitives_source,native_cryptsetup_tool
-from lurker_lab.suites.linux_loop_identity import storage_source_record
-from lurker_lab.suites.linux_process_identity import linux_process_identity
-from lurker_lab.suites.linux_process_watch import LinuxProcessWatch
+from lurker_lab.suites.linux.linux_cryptsetup_policy import cryptsetup_policy_primitives_source,native_cryptsetup_tool
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
+from lurker_lab.suites.linux.linux_process_watch import LinuxProcessWatch
 from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.suites.terminal_worker import WITHHELD_LOG
 
@@ -98,7 +98,7 @@ class NativeCryptsetupOptionControl(unittest.TestCase):
             code,out,err=command(['/bin/sh','-c','request=$1; shift; exec "$@" < "$request"','native-policy-read',str(path),
                                  identity.sudo,'-n',native_os_python,'-I','-S','-B','-c',native_policy_control_source(action)])
             self.assertEqual(err,b'');return code,json.loads(out)
-        from lurker_lab.suites.linux_guard import administrator_python
+        from lurker_lab.suites.linux.linux_guard import administrator_python
         native_os_python=administrator_python()
         try:
             pid,master=pty.fork()

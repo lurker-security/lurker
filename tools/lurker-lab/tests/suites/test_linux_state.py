@@ -3,7 +3,7 @@ import platform
 import tempfile
 import unittest
 
-from lurker_lab.suites.linux_state import mount_inventory, storage_restored, storage_state
+from lurker_lab.suites.linux.linux_state import mount_inventory, storage_restored, storage_state
 
 
 class NativeMountRecordsTests(unittest.TestCase):

@@ -15,7 +15,7 @@ from .bundles import load_json
 from .desktop_smoke import installed_desktop
 from .installed import installed_under_lock, private_environment
 from .installed_helper import installed_package_unchanged
-from .linux_guard import root_path
+from lurker_lab.suites.linux.linux_guard import root_path
 from .wayland_recipe import wayland_recipe
 from .wayland_window import owned_wayland_window, software_toplevel_presented, wayland_input_events
 

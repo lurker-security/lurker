@@ -19,7 +19,7 @@ from .isolation_input import public_input_packet
 from .isolation_loader import IsolationLoaderQuery
 from .isolation_runtime import freeze_file_root
 from .isolation_transaction import FileIsolationTransaction
-from .macos_file_dependencies import macos_file_dependencies
+from lurker_lab.suites.macos.macos_file_dependencies import macos_file_dependencies
 
 
 def isolated_terminal_valid(command, whole, prepared, name, uid, gid):

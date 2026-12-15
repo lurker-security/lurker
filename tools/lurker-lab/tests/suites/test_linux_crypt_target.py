@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_crypt_target import decode_crypt_status,linux_crypt_target
+from lurker_lab.suites.linux.linux_crypt_target import decode_crypt_status,linux_crypt_target
 
 
 def mapper():
@@ -54,7 +54,7 @@ class LinuxCryptTargetControls(unittest.TestCase):
                     expected=bytearray(4096);struct.pack_into('=IIIII',expected,0,4,0,0,4096,312);expected[48:53]=b'owned'
                     self.assertEqual(packet,expected);packet[:]=status_packet(value)
                 with patch('os.geteuid',return_value=0),patch('platform.system',return_value='Linux'), \
-                     patch('lurker_lab.suites.linux_crypt_target.root_path'),patch('os.open',return_value=91), \
+                     patch('lurker_lab.suites.linux.linux_crypt_target.root_path'),patch('os.open',return_value=91), \
                      patch('os.fstat',return_value=info),patch('os.lstat',return_value=info),patch('os.close') as close, \
                      patch('fcntl.ioctl',side_effect=ioctl) as query:
                     self.assertEqual(linux_crypt_target(value)['target'],'crypt')

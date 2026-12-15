@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.macos_install import cycle_macos, install_macos
+from lurker_lab.suites.macos.macos_install import cycle_macos, install_macos
 import test_workspace as fixtures
 
 
@@ -78,7 +78,7 @@ class MacInstalledLifecycleProtocolControls(unittest.TestCase):
         case.artifact_sha256 = None
         original = case._operation
         with patch.object(case, '_operation', side_effect=lambda *args, **kwargs: self.operation(case, original, *args, **kwargs)), \
-             patch('lurker_lab.suites.macos_install.administrator_python', return_value='/protected/apple/python3'):
+             patch('lurker_lab.suites.macos.macos_install.administrator_python', return_value='/protected/apple/python3'):
             result = case.run(lambda item: install_macos(item, self.inputs, self.identity, self.state, self.transaction, {'token': 'private-control'})
                               if identifier == 'B05' else cycle_macos(item, self.inputs, self.identity, self.state))
         return case, result

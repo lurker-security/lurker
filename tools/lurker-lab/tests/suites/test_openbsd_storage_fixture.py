@@ -8,9 +8,9 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json
-from lurker_lab.suites import openbsd_plain_ffs as backing
-from lurker_lab.suites import openbsd_storage_fixture as fixture
-from lurker_lab.suites.openbsd_plain_ffs import openbsd_plain_ffs_label, openbsd_plain_ntfs_daemon
+from lurker_lab.suites.openbsd import openbsd_plain_ffs as backing
+from lurker_lab.suites.openbsd import openbsd_storage_fixture as fixture
+from lurker_lab.suites.openbsd.openbsd_plain_ffs import openbsd_plain_ffs_label, openbsd_plain_ntfs_daemon
 
 
 class OpenBSDStorageAuthorityTests(unittest.TestCase):

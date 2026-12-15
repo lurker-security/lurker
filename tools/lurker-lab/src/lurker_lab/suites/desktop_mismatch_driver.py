@@ -9,9 +9,9 @@ import subprocess
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from .bsd_desktop_trace import BSDDesktopTrace
+from lurker_lab.suites.bsd.bsd_desktop_trace import BSDDesktopTrace
 from .helper_exec_client import HelperExecClient
-from .linux_create_mismatch import linux_create_mismatch
+from lurker_lab.suites.linux.linux_create_mismatch import linux_create_mismatch
 from .schema import digest, timestamp
 from .x11_desktop import run_desktop
 

@@ -11,10 +11,10 @@ from lurker_lab.suites.catalog import LINUX
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.file_objects import object_snapshot, same_protected_object
-from lurker_lab.suites.linux_directory_refusal import linux_directory_refusal_recipe
-from lurker_lab.suites.linux_preferences import LinuxPreferences
-from lurker_lab.suites.linux_destination_recipe import linux_destination_recipe
-from lurker_lab.suites.linux_destination_refusal import SENTINEL, linux_destination_refusal, original_lease_released
+from lurker_lab.suites.linux.linux_directory_refusal import linux_directory_refusal_recipe
+from lurker_lab.suites.linux.linux_preferences import LinuxPreferences
+from lurker_lab.suites.linux.linux_destination_recipe import linux_destination_recipe
+from lurker_lab.suites.linux.linux_destination_refusal import SENTINEL, linux_destination_refusal, original_lease_released
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import refusal_scope_keys
 
@@ -65,7 +65,7 @@ class DestinationRefusalControls(unittest.TestCase):
         self.inputs = SimpleNamespace(environment={"PATH": "/usr/bin:/bin"})
         self.inventory = {"valid": True, "mounts": [], "devices": []}
         self.binary = "/usr/lib/lurker/bin/lurker"
-        module = "lurker_lab.suites.linux_destination_refusal."
+        module = "lurker_lab.suites.linux.linux_destination_refusal."
         self.enterContext(patch(module + "capture_storage", return_value=(None, self.inventory)))
         self.enterContext(patch(module + "installed_candidate", side_effect=self.installed))
         self.enterContext(patch(module + "installed_package_unchanged",

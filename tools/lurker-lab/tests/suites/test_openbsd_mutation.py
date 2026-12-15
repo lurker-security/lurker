@@ -6,7 +6,7 @@ import unittest
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.openbsd_guard import administrator_python
-from lurker_lab.suites.openbsd_mutation import ROOT_MUTATE
+from lurker_lab.suites.openbsd.openbsd_mutation import ROOT_MUTATE
 
 
 class OpenbsdLifecycleProgramControls(unittest.TestCase):

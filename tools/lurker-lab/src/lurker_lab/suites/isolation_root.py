@@ -21,7 +21,7 @@ from .isolation_devfs import devfs_view, inspect_devfs_lease, inspect_file_devfs
 from .isolation_references import root_references
 from .isolation_spec import validate_isolation_spec
 from .isolation_authority import guard_owner, root_directory, root_path
-from .linux_guard import save_record
+from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.common.checks.native_probe import native_query
 
 

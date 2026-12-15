@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from lurker_lab.suites import storage_payload_worker as worker
-from lurker_lab.suites.netbsd_cgd_parameters import cgd_parameters
+from lurker_lab.suites.netbsd.netbsd_cgd_parameters import cgd_parameters
 from test_netbsd_cgd_parameters import SIDE_CAR
 
 

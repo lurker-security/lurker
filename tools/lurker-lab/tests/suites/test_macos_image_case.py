@@ -10,13 +10,13 @@ from unittest.mock import call, patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.macos_directory_storage import MacDirectoryStorage, macos_directory_storage_recipe
-from lurker_lab.suites.macos_image_case import HDIUTIL, MacImageLifecycle, payload_digest
-from lurker_lab.suites.macos_image_recipe import macos_image_recipe
-from lurker_lab.suites.macos_image_storage import MacImageStorage, macos_image_storage_recipe
-from lurker_lab.suites.macos_keyfile_case import ENGINE
-from lurker_lab.suites.macos_partition_storage import MacPartitionStorage, macos_partition_storage_recipe
-from lurker_lab.suites.macos_veracrypt_storage import (
+from lurker_lab.suites.macos.macos_directory_storage import MacDirectoryStorage, macos_directory_storage_recipe
+from lurker_lab.suites.macos.macos_image_case import HDIUTIL, MacImageLifecycle, payload_digest
+from lurker_lab.suites.macos.macos_image_recipe import macos_image_recipe
+from lurker_lab.suites.macos.macos_image_storage import MacImageStorage, macos_image_storage_recipe
+from lurker_lab.suites.macos.macos_keyfile_case import ENGINE
+from lurker_lab.suites.macos.macos_partition_storage import MacPartitionStorage, macos_partition_storage_recipe
+from lurker_lab.suites.macos.macos_veracrypt_storage import (
     MacNTFSVeraCryptStorage, MacZFSVeraCryptStorage, macos_veracrypt_storage_recipe,
 )
 from lurker_lab.common.mount_paths import mount_root_metadata
@@ -42,7 +42,7 @@ class MacImageCaseControls(unittest.TestCase):
     def run_image(self, backend, *, bad_read=False, unavailable_mount=False):
         case = self.case(backend)
         inputs = SimpleNamespace(environment={})
-        with patch('lurker_lab.suites.macos_image_case.installed_candidate',
+        with patch('lurker_lab.suites.macos.macos_image_case.installed_candidate',
                    side_effect=lambda current, _: current.check('installed-artifact-match', True) and '/candidate/lurker'):
             lifecycle = MacImageLifecycle(case, inputs, {}, backend)
         actions = []
@@ -91,8 +91,8 @@ class MacImageCaseControls(unittest.TestCase):
              patch.object(lifecycle, 'inventory', return_value={}), patch.object(lifecycle, 'detached', side_effect=detached), \
              patch.object(lifecycle, 'observe', side_effect=observe), patch.object(lifecycle, 'probe_locked', side_effect=inspect), \
              patch.object(case, 'command', side_effect=close), \
-             patch('lurker_lab.suites.macos_image_case.payload_digest', side_effect=payload) as payload_io, \
-             patch('lurker_lab.suites.macos_image_case.mount_permissions',
+             patch('lurker_lab.suites.macos.macos_image_case.payload_digest', side_effect=payload) as payload_io, \
+             patch('lurker_lab.suites.macos.macos_image_case.mount_permissions',
                    return_value={'uid': 0, 'gid': 0, 'mode': 0o755, 'writable': False}):
             result = case.run(lambda _: lifecycle.run())
             if backend == 'apfs':
@@ -132,10 +132,10 @@ class MacImageCaseControls(unittest.TestCase):
                 case = self.case('apple', recipe=macos_image_storage_recipe('apple', filesystem))
                 inputs = SimpleNamespace(environment={})
                 identity = SimpleNamespace(sudo='/usr/bin/sudo')
-                with (patch('lurker_lab.suites.macos_image_case.installed_candidate',
+                with (patch('lurker_lab.suites.macos.macos_image_case.installed_candidate',
                             side_effect=lambda current, _: current.check('installed-artifact-match', True)),
-                      patch('lurker_lab.suites.macos_image_storage.administrator_python'),
-                      patch('lurker_lab.suites.macos_image_storage.prepare_storage_case_inputs',
+                      patch('lurker_lab.suites.macos.macos_image_storage.administrator_python'),
+                      patch('lurker_lab.suites.macos.macos_image_storage.prepare_storage_case_inputs',
                             side_effect=lambda current, _: current.check('pinned-inputs-match', True))):
                     lifecycle = MacImageStorage(case, inputs, {}, identity, None, None)
 
@@ -147,7 +147,7 @@ class MacImageCaseControls(unittest.TestCase):
                 with (patch.object(lifecycle, 'inventory', side_effect=inventory),
                       patch.object(lifecycle, 'native', return_value=b''),
                       patch.object(lifecycle, 'create_image') as create,
-                      patch('lurker_lab.suites.macos_zfs_vault.trusted_path', side_effect=ValueError('unavailable'))):
+                      patch('lurker_lab.suites.macos.macos_zfs_vault.trusted_path', side_effect=ValueError('unavailable'))):
                     result = case.run(lambda _: lifecycle.run())
                 self.assertEqual((result['status'], result['reason'], result['cleanup']), ('BLOCKED', 'setup', 'not-needed'))
                 self.assertEqual([step['id'] for step in result['steps']],
@@ -157,13 +157,13 @@ class MacImageCaseControls(unittest.TestCase):
                 create.assert_not_called()
 
     def test_v01_veracrypt_missing_tools_block_before_creating_a_fixture(self):
-        module = 'lurker_lab.suites.macos_veracrypt_storage'
+        module = 'lurker_lab.suites.macos.macos_veracrypt_storage'
         for filesystem, storage in (('ntfs', MacNTFSVeraCryptStorage), ('zfs', MacZFSVeraCryptStorage)):
             with self.subTest(filesystem=filesystem):
                 case = self.case('veracrypt', recipe=macos_veracrypt_storage_recipe(filesystem))
                 inputs = SimpleNamespace(environment={}, tools={'cc': '/usr/bin/cc'})
                 state = {'installed': {'files': {ENGINE: {'sha256': '3' * 64}}}}
-                with patch('lurker_lab.suites.macos_image_case.installed_candidate',
+                with patch('lurker_lab.suites.macos.macos_image_case.installed_candidate',
                            side_effect=lambda current, _: current.check('installed-artifact-match', True)
                            and '/candidate/Contents/MacOS/lurker'):
                     lifecycle = storage(case, inputs, state)
@@ -183,7 +183,7 @@ class MacImageCaseControls(unittest.TestCase):
                       patch.object(lifecycle, 'terminal') as terminal,
                       patch(module + '.registry_sessions', return_value=[]),
                       patch(module + '.case_mount_probe', return_value=(None, None)) as probe,
-                      patch('lurker_lab.suites.macos_zfs_vault.trusted_path', side_effect=ValueError('unavailable'))):
+                      patch('lurker_lab.suites.macos.macos_zfs_vault.trusted_path', side_effect=ValueError('unavailable'))):
                     result = case.run(lambda _: lifecycle.run())
                 self.assertEqual((result['status'], result['reason'], result['cleanup']), ('BLOCKED', 'setup', 'not-needed'))
                 self.assertEqual([step['id'] for step in result['steps']],
@@ -195,13 +195,13 @@ class MacImageCaseControls(unittest.TestCase):
                 terminal.assert_not_called()
 
     def test_v02_missing_backing_tools_block_before_creating_a_fixture(self):
-        module = 'lurker_lab.suites.macos_directory_storage'
+        module = 'lurker_lab.suites.macos.macos_directory_storage'
         for filesystem in ('ntfs', 'zfs'):
             with self.subTest(filesystem=filesystem):
                 case = self.case('cryfs', recipe=macos_directory_storage_recipe('cryfs', filesystem))
                 inputs = SimpleNamespace(environment={}, tools={'cc': '/usr/bin/cc'})
                 identity = SimpleNamespace(sudo='/usr/bin/sudo')
-                with (patch('lurker_lab.suites.macos_image_case.installed_candidate',
+                with (patch('lurker_lab.suites.macos.macos_image_case.installed_candidate',
                             side_effect=lambda current, _: current.check('installed-artifact-match', True)),
                       patch(module + '.administrator_python'),
                       patch(module + '.prepare_storage_case_inputs',
@@ -217,7 +217,7 @@ class MacImageCaseControls(unittest.TestCase):
                       patch.object(lifecycle, 'native', side_effect=native),
                       patch.object(lifecycle, 'terminal') as terminal,
                       patch(module + '.case_mount_probe', return_value=(None, None)) as probe,
-                      patch('lurker_lab.suites.macos_plain_zfs.administrator_file', side_effect=ValueError('unavailable'))):
+                      patch('lurker_lab.suites.macos.macos_plain_zfs.administrator_file', side_effect=ValueError('unavailable'))):
                     result = case.run(lambda _: lifecycle.run())
                 self.assertEqual((result['status'], result['reason'], result['cleanup']), ('BLOCKED', 'setup', 'not-needed'))
                 self.assertEqual([step['id'] for step in result['steps']],
@@ -244,8 +244,8 @@ class MacImageCaseControls(unittest.TestCase):
 
     def apfs_partition_lifecycle(self):
         case = self.case('apfs', recipe=macos_partition_storage_recipe('apfs'))
-        with patch('lurker_lab.suites.macos_image_case.installed_candidate', return_value='/candidate/lurker'), \
-             patch('lurker_lab.suites.macos_partition_storage.administrator_python', return_value='/usr/bin/python3'):
+        with patch('lurker_lab.suites.macos.macos_image_case.installed_candidate', return_value='/candidate/lurker'), \
+             patch('lurker_lab.suites.macos.macos_partition_storage.administrator_python', return_value='/usr/bin/python3'):
             lifecycle = MacPartitionStorage(case, SimpleNamespace(environment={}), {},
                                             SimpleNamespace(sudo='/usr/bin/sudo'), None, None)
         mountpoint = Path(lifecycle.mountpoint)
@@ -261,7 +261,7 @@ class MacImageCaseControls(unittest.TestCase):
              patch.object(lifecycle, 'observe', return_value=lifecycle.volume), \
              patch.object(lifecycle, 'source_unchanged', side_effect=[True, False]), \
              patch.object(lifecycle, 'native') as native, \
-             patch('lurker_lab.suites.macos_partition_storage.cleanup_private_trees',
+             patch('lurker_lab.suites.macos.macos_partition_storage.cleanup_private_trees',
                    return_value={'clean': True}) as retire:
             self.assertEqual(lifecycle.cleanup(), {'clean': True})
             self.assertEqual(lifecycle.cleanup(), {'clean': False, 'problem': 'detached-apfs-fixture-identity-changed'})
@@ -287,7 +287,7 @@ class MacImageCaseControls(unittest.TestCase):
         self.assertEqual(lifecycle.partition, moved)
 
     def test_payload_rejects_a_directory_on_a_different_device_before_writing(self):
-        with patch('lurker_lab.suites.macos_image_case.os.stat',
+        with patch('lurker_lab.suites.macos.macos_image_case.os.stat',
                    return_value=SimpleNamespace(st_mode=0o060600, st_rdev=-1)) as observed:
             with self.assertRaisesRegex(ValueError, 'held mount descriptor'):
                 payload_digest(str(self.root), 'disk3s1', write=True)

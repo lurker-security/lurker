@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch
 
 from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.netbsd_cryfs_mapping import cryfs_mount_matches, netbsd_cryfs_mapping
+from lurker_lab.suites.netbsd.netbsd_cryfs_mapping import cryfs_mount_matches, netbsd_cryfs_mapping
 
 
 VAULT = "/private/cryfs/vault/abc123"
@@ -30,7 +30,7 @@ class NetBSDCryFSMappingTests(unittest.TestCase):
         original = (b"Lurker NetBSD CryFS ordinary I/O\n" * mmap.PAGESIZE)[:mmap.PAGESIZE]
         directory.read.side_effect = [(original, identity), (original + b"verified private append\n", identity)]
         with (patch("platform.system", return_value="NetBSD"),
-              patch("lurker_lab.suites.netbsd_cryfs_mapping.PayloadDirectory", payloads),
+              patch("lurker_lab.suites.netbsd.netbsd_cryfs_mapping.PayloadDirectory", payloads),
               patch("os.close") as close,
               patch("mmap.mmap", side_effect=OSError(errno.EOPNOTSUPP, "mapping unsupported")) as mapping):
             result = netbsd_cryfs_mapping(guard, VAULT)
@@ -48,7 +48,7 @@ class NetBSDCryFSMappingTests(unittest.TestCase):
         payloads = MagicMock()
         payloads.return_value.__enter__.return_value._open_regular.return_value = (40, {})
         with (patch("platform.system", return_value="NetBSD"),
-              patch("lurker_lab.suites.netbsd_cryfs_mapping.PayloadDirectory", payloads),
+              patch("lurker_lab.suites.netbsd.netbsd_cryfs_mapping.PayloadDirectory", payloads),
               patch("os.close") as close, patch("mmap.mmap", side_effect=OSError(errno.EACCES, "permission denied"))):
             with self.assertRaises(OSError) as failed:
                 netbsd_cryfs_mapping(guard, VAULT)

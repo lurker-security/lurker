@@ -43,7 +43,7 @@ def desktop_prerequisites(environment):
 
 def prepare_linux_inventory(case, inputs, environment):
     code = ("import sys;sys.path.insert(0,sys.argv.pop(1));"
-            "from lurker_lab.suites.linux_desktop_ready import main;raise SystemExit(main())")
+            "from lurker_lab.suites.linux.linux_desktop_ready import main;raise SystemExit(main())")
     result = case.operation("desktop-inventory-preparation", [inputs.tools["python"], "-I", "-B", "-c", code,
                             str(inputs.tools_archive)], case.work, environment, timeout_seconds=30)
     try:

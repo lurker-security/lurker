@@ -5,55 +5,55 @@ import platform
 import secrets
 
 from lurker_lab.common.records import json_bytes
-from .bsd_file_lifecycle import observe_bsd_file_lifecycle
-from .bsd_passphrase_refusal import observe_bsd_passphrase_refusal
+from lurker_lab.suites.bsd.bsd_file_lifecycle import observe_bsd_file_lifecycle
+from lurker_lab.suites.bsd.bsd_passphrase_refusal import observe_bsd_passphrase_refusal
 from .credential_smoke import keyfile_snapshot
-from .debian_ufs2_admission import admit_debian_ufs2
-from .dragonfly_fixture_case import DragonFlyStorageFixture
-from .dragonfly_luks1_chain import dragonfly_chain_matches
-from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
-from .dragonfly_plain_fuse import require_dragonfly_fuse_tools
-from .fedora_ufs2_admission import admit_fedora_ufs2
+from lurker_lab.suites.linux.debian_ufs2_admission import admit_debian_ufs2
+from lurker_lab.suites.dragonfly.dragonfly_fixture_case import DragonFlyStorageFixture
+from lurker_lab.suites.dragonfly.dragonfly_luks1_chain import dragonfly_chain_matches
+from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
+from lurker_lab.suites.dragonfly.dragonfly_plain_fuse import require_dragonfly_fuse_tools
+from lurker_lab.suites.linux.fedora_ufs2_admission import admit_fedora_ufs2
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
-from .linux_block_file_recipe import require_apfs_formatter, require_exfat_formatter, require_hammer2_formatter
-from .linux_btrfs_features import (observe_apfs_features, observe_btrfs_features, observe_exfat_features, observe_ext4_features, observe_hammer2_features,
+from lurker_lab.suites.linux.linux_block_file_recipe import require_apfs_formatter, require_exfat_formatter, require_hammer2_formatter
+from lurker_lab.suites.linux.linux_btrfs_features import (observe_apfs_features, observe_btrfs_features, observe_exfat_features, observe_ext4_features, observe_hammer2_features,
                                    observe_ntfs_features, observe_ufs1_features, observe_ufs2_features, observe_xfs_features,
                                    observe_zfs_features)
-from .linux_hammer2_identity import hammer2_mount_matches
-from .linux_zfs_identity import require_zfs_tools
+from lurker_lab.suites.linux.linux_hammer2_identity import hammer2_mount_matches
+from lurker_lab.suites.linux.linux_zfs_identity import require_zfs_tools
 from .storage_duplicate import observe_file_duplicate_opens
-from .linux_guard import root_path as linux_root_path
+from lurker_lab.suites.linux.linux_guard import root_path as linux_root_path
 from .storage_keyfile_regression import observe_changed_keyfile, prepare_binary_keyfiles
-from .linux_force import refuse_open_replacement, replace_closed_image
-from .linux_luks_refusal import observe_wrong_luks_passphrase
+from lurker_lab.suites.linux.linux_force import refuse_open_replacement, replace_closed_image
+from lurker_lab.suites.linux.linux_luks_refusal import observe_wrong_luks_passphrase
 from lurker_lab.common.mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import mounted_mode_matches
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, CGD_REFUSE_FILESYSTEMS, require_netbsd_cgd_tools
-from .netbsd_guard import root_path as netbsd_root_path
-from .openbsd_crypto_chain import openbsd_chain_matches
-from .openbsd_fixture_case import OpenBSDStorageFixture
+from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, CGD_REFUSE_FILESYSTEMS, require_netbsd_cgd_tools
+from lurker_lab.suites.netbsd.netbsd_guard import root_path as netbsd_root_path
+from lurker_lab.suites.openbsd.openbsd_crypto_chain import openbsd_chain_matches
+from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture
 from lurker_lab.common.openbsd_guard import root_path as openbsd_root_path
-from .opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
-from .opensuse_ufs2_access import unrelated_account, verify_reopened_access
+from lurker_lab.suites.linux.opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
+from lurker_lab.suites.linux.opensuse_ufs2_access import unrelated_account, verify_reopened_access
 from .pkg_guard import root_path as freebsd_root_path
 from .private_cleanup import cleanup_private_trees
 from .storage_busy import observe_busy_close
 from .storage_case_inputs import prepare_storage_case_inputs, require_sqlite_runtime
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
-from .freebsd_fixture_case import FreeBSDStorageFixture
-from .freebsd_storage_smoke import freebsd_backend_matches, freebsd_chain_matches
-from .netbsd_fixture_case import NetBSDStorageFixture
-from .netbsd_recovery_case import netbsd_missing_sidecar
-from .netbsd_storage_smoke import netbsd_backend_matches, netbsd_chain_matches
+from lurker_lab.suites.freebsd.freebsd_fixture_case import FreeBSDStorageFixture
+from lurker_lab.suites.freebsd.freebsd_storage_smoke import freebsd_backend_matches, freebsd_chain_matches
+from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
+from lurker_lab.suites.netbsd.netbsd_recovery_case import netbsd_missing_sidecar
+from lurker_lab.suites.netbsd.netbsd_storage_smoke import netbsd_backend_matches, netbsd_chain_matches
 from .storage_helper_frontend import HelperStorageFrontend
 from .storage_inventory import capture_storage
 from .storage_payload_case import storage_payload_case
 from .storage_recipe import storage_case_recipe
 from .storage_smoke_cleanup import cleanup_storage_smoke
-from .linux_ntfs_case import require_native_ntfs
-from .linux_ufs_module import admit_corrected_ufs2_driver, admit_writable_ufs1, read_ufs_formatter, read_ufs_module
+from lurker_lab.suites.linux.linux_ntfs_case import require_native_ntfs
+from lurker_lab.suites.linux.linux_ufs_module import admit_corrected_ufs2_driver, admit_writable_ufs1, read_ufs_formatter, read_ufs_module
 
 
 def storage_leaf_matches(path,expected,uid,gid,*,mode=0o40700):
@@ -200,7 +200,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     cli = CliStorageFrontend(case,inputs,identity,state,environment,owner=owner) if d02 or not helper else None
     ntfs_driver = require_native_ntfs(case, identity, environment) if ntfs else None
     if netbsd_disklabel and filesystem == 'ntfs':
-        from .netbsd_ntfs_case import admit_ntfs
+        from lurker_lab.suites.netbsd.netbsd_ntfs_case import admit_ntfs
         admit_ntfs(case, environment)
     if netbsd_disklabel and filesystem in {'hammer2', 'zfs', *CGD_REFUSE_FILESYSTEMS}:
         require_netbsd_cgd_tools(case, filesystem)

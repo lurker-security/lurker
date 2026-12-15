@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_guard import administrator_python, confirmed_linux_handoff, root_directory, root_path
+from lurker_lab.suites.linux.linux_guard import administrator_python, confirmed_linux_handoff, root_directory, root_path
 
 
 @unittest.skipUnless(sys.platform == 'linux', 'native Linux OS Python paths are required')
@@ -22,7 +22,7 @@ class LinuxAdministratorPaths(unittest.TestCase):
             records = {'from': owner['boot'], 'owner.json': json.dumps(owner), 'boot': boot, 'release': os.uname().release}
             for name, value in records.items():
                 (marker / name).write_text(value)
-            with patch('lurker_lab.suites.linux_guard.root_path', side_effect=lambda path: path):
+            with patch('lurker_lab.suites.linux.linux_guard.root_path', side_effect=lambda path: path):
                 self.assertTrue(confirmed_linux_handoff(active, owner, boot))
                 for name, invalid in (('from', boot), ('release', 'old-kernel'), ('boot', owner['boot']), ('owner.json', '{}')):
                     with self.subTest(record=name):

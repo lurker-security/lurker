@@ -2,7 +2,7 @@ import struct
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_exec_watch import LinuxExecWatch, decode_exec_event
+from lurker_lab.suites.linux.linux_exec_watch import LinuxExecWatch, decode_exec_event
 
 
 class LinuxExecutionEventTests(unittest.TestCase):

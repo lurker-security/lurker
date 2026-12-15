@@ -5,38 +5,38 @@ import hashlib
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.assertions import validate_expected
 from .catalog import LINUX, bounded_close_recipe, pilot_catalog
-from .bsd_file_lifecycle import BSD_FILE_HOSTS as BSD_STORAGE_HOSTS, bsd_file_lifecycle_recipe
-from .bsd_passphrase_refusal import ROUTES as BSD_PASSPHRASE_ROUTES, bsd_passphrase_refusal_recipe
-from .linux_folder_recovery import linux_folder_recovery_recipe
-from .linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS, linux_force_recipe
-from .linux_preferences import linux_preferences_recipe
+from lurker_lab.suites.bsd.bsd_file_lifecycle import BSD_FILE_HOSTS as BSD_STORAGE_HOSTS, bsd_file_lifecycle_recipe
+from lurker_lab.suites.bsd.bsd_passphrase_refusal import ROUTES as BSD_PASSPHRASE_ROUTES, bsd_passphrase_refusal_recipe
+from lurker_lab.suites.linux.linux_folder_recovery import linux_folder_recovery_recipe
+from lurker_lab.suites.linux.linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS, linux_force_recipe
+from lurker_lab.suites.linux.linux_preferences import linux_preferences_recipe
 from .directory_profile import DIRECTORY_PROFILE_READERS
-from .linux_directory_profile import linux_directory_profile_recipe
-from .linux_directory_lifecycle import linux_directory_lifecycle_recipe
-from .linux_directory_reboot import linux_directory_reboot_recipe
-from .linux_directory_busy import linux_directory_busy_recipe
-from .linux_directory_duplicate import linux_directory_duplicate_recipe
-from .linux_directory_refusal import linux_directory_refusal_recipe
-from .linux_directory_wrong_credential import linux_directory_wrong_credential_recipe
-from .linux_plain_btrfs import DIRECTORY_FILESYSTEMS as DIRECTORY_BACKINGS
-from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
-from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
-from .freebsd_reboot_case import freebsd_reboot_recipe
-from .freebsd_directory_reboot import freebsd_directory_reboot_recipe
-from .dragonfly_reboot_recipe import dragonfly_reboot_recipe
-from .dragonfly_directory_reboot import dragonfly_directory_reboot_recipe
-from .dragonfly_combined_reboot import dragonfly_combined_reboot_recipe
-from .linux_reboot_recipe import BACKENDS as LINUX_REBOOT_BACKENDS, linux_reboot_recipe
-from .netbsd_directory_reboot import netbsd_directory_reboot_recipe
-from .netbsd_reboot_recipe import netbsd_reboot_recipe
-from .openbsd_directory_reboot import openbsd_directory_reboot_recipe
-from .openbsd_reboot_recipe import openbsd_reboot_recipe
-from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
+from lurker_lab.suites.linux.linux_directory_profile import linux_directory_profile_recipe
+from lurker_lab.suites.linux.linux_directory_lifecycle import linux_directory_lifecycle_recipe
+from lurker_lab.suites.linux.linux_directory_reboot import linux_directory_reboot_recipe
+from lurker_lab.suites.linux.linux_directory_busy import linux_directory_busy_recipe
+from lurker_lab.suites.linux.linux_directory_duplicate import linux_directory_duplicate_recipe
+from lurker_lab.suites.linux.linux_directory_refusal import linux_directory_refusal_recipe
+from lurker_lab.suites.linux.linux_directory_wrong_credential import linux_directory_wrong_credential_recipe
+from lurker_lab.suites.linux.linux_plain_btrfs import DIRECTORY_FILESYSTEMS as DIRECTORY_BACKINGS
+from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
+from lurker_lab.suites.freebsd.freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
+from lurker_lab.suites.freebsd.freebsd_reboot_case import freebsd_reboot_recipe
+from lurker_lab.suites.freebsd.freebsd_directory_reboot import freebsd_directory_reboot_recipe
+from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import dragonfly_reboot_recipe
+from lurker_lab.suites.dragonfly.dragonfly_directory_reboot import dragonfly_directory_reboot_recipe
+from lurker_lab.suites.dragonfly.dragonfly_combined_reboot import dragonfly_combined_reboot_recipe
+from lurker_lab.suites.linux.linux_reboot_recipe import BACKENDS as LINUX_REBOOT_BACKENDS, linux_reboot_recipe
+from lurker_lab.suites.netbsd.netbsd_directory_reboot import netbsd_directory_reboot_recipe
+from lurker_lab.suites.netbsd.netbsd_reboot_recipe import netbsd_reboot_recipe
+from lurker_lab.suites.openbsd.openbsd_directory_reboot import openbsd_directory_reboot_recipe
+from lurker_lab.suites.openbsd.openbsd_reboot_recipe import openbsd_reboot_recipe
+from lurker_lab.suites.freebsd.freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe, freebsd_worker_loss_recipe)
-from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
-from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
-from .dragonfly_folder_lifecycle import FOLDER_VARIANTS, dragonfly_folder_lifecycle_recipe, dragonfly_worker_loss_recipe
-from .dragonfly_preferences import (dragonfly_directory_lifecycle_recipe, dragonfly_directory_profile_recipe,
+from lurker_lab.suites.dragonfly.dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
+from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
+from lurker_lab.suites.dragonfly.dragonfly_folder_lifecycle import FOLDER_VARIANTS, dragonfly_folder_lifecycle_recipe, dragonfly_worker_loss_recipe
+from lurker_lab.suites.dragonfly.dragonfly_preferences import (dragonfly_directory_lifecycle_recipe, dragonfly_directory_profile_recipe,
                                     dragonfly_go_backing_recipe, dragonfly_preferences_recipe)
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe, macos_credential_refusal_recipe
@@ -46,14 +46,14 @@ from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe, macos_desktop_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe, macos_desktop_mismatch_recipe
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
-from .dragonfly_abi import dragonfly_abi_recipe
-from .dragonfly_fat32_case import dragonfly_fat32_recipe
-from .dragonfly_luks1_partition_case import dragonfly_luks1_partition_recipe
-from .dragonfly_go_replacement import dragonfly_go_replacement_recipe
-from .bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe, dragonfly_veracrypt_lifecycle_recipe
-from .bsd_veracrypt_reboot import bsd_veracrypt_reboot_recipe
-from .dragonfly_luks1_recipe import CREDENTIALS as DRAGONFLY_LUKS1_CREDENTIALS, dragonfly_luks1_profile_recipe
-from .dragonfly_storage_fixture import DRAGONFLY_LUKS1_CIPHERS
+from lurker_lab.suites.dragonfly.dragonfly_abi import dragonfly_abi_recipe
+from lurker_lab.suites.dragonfly.dragonfly_fat32_case import dragonfly_fat32_recipe
+from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import dragonfly_luks1_partition_recipe
+from lurker_lab.suites.dragonfly.dragonfly_go_replacement import dragonfly_go_replacement_recipe
+from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe, dragonfly_veracrypt_lifecycle_recipe
+from lurker_lab.suites.bsd.bsd_veracrypt_reboot import bsd_veracrypt_reboot_recipe
+from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import CREDENTIALS as DRAGONFLY_LUKS1_CREDENTIALS, dragonfly_luks1_profile_recipe
+from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import DRAGONFLY_LUKS1_CIPHERS
 from .file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
                            cms_shared_recipe, gpg_mixed_recipe, gpg_passphrase_recipe,
                            gpg_recipient_recipe)
@@ -61,80 +61,80 @@ from .file_dependencies_recipe import file_dependencies_recipe
 from .file_output_recipe import file_output_recipe
 from .file_truncated_recipe import file_truncated_recipe
 from .helper_recipe import helper_smoke_recipe
-from .linux_block_file_recipe import linux_block_file_recipe
-from .linux_btrfs_recipe import linux_btrfs_recipe
-from .linux_luks_device import luks_device_recipe
+from lurker_lab.suites.linux.linux_block_file_recipe import linux_block_file_recipe
+from lurker_lab.suites.linux.linux_btrfs_recipe import linux_btrfs_recipe
+from lurker_lab.suites.linux.linux_luks_device import luks_device_recipe
 from .storage_busy_recipe import bsd_busy_recipe, linux_busy_recipe
 from .storage_duplicate_recipe import linux_duplicate_recipe
-from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
-from .linux_metadata_recipe import METADATA_PROFILES, VERACRYPT_METADATA_PROFILES, linux_metadata_recipe
+from lurker_lab.suites.linux.linux_luks_refusal_recipe import linux_luks_refusal_recipe
+from lurker_lab.suites.linux.linux_metadata_recipe import METADATA_PROFILES, VERACRYPT_METADATA_PROFILES, linux_metadata_recipe
 from .storage_keyfile_regression import (dragonfly_keyfile_regression_recipe, freebsd_keyfile_regression_recipe,
                                          linux_keyfile_regression_recipe)
-from .bsd_veracrypt_keyfile import ROUTES as BSD_VERACRYPT_ROUTES, bsd_veracrypt_keyfile_recipe
-from .bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_PROFILE_HOSTS, bsd_veracrypt_profile_recipe
-from .bsd_veracrypt_refusal import bsd_veracrypt_refusal_recipe
-from .bsd_destination_refusal import ROUTES as BSD_DESTINATION_ROUTES, bsd_destination_recipe
-from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_metadata_recipe, macos_image_recipe
-from .macos_image_storage import macos_image_storage_recipe
-from .macos_ext4_storage import BACKENDS as MACOS_EXT4_BACKENDS, macos_ext4_storage_recipe
-from .macos_directory_storage import FILESYSTEMS as MACOS_DIRECTORY_FILESYSTEMS, macos_directory_storage_recipe
-from .macos_veracrypt_storage import FILESYSTEMS as MACOS_VERACRYPT_FILESYSTEMS, macos_veracrypt_storage_recipe
-from .macos_partition_storage import FILESYSTEMS as MACOS_PARTITION_BACKENDS, macos_partition_storage_recipe
-from .macos_veracrypt_profile import macos_veracrypt_profile_recipe
+from lurker_lab.suites.bsd.bsd_veracrypt_keyfile import ROUTES as BSD_VERACRYPT_ROUTES, bsd_veracrypt_keyfile_recipe
+from lurker_lab.suites.bsd.bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_PROFILE_HOSTS, bsd_veracrypt_profile_recipe
+from lurker_lab.suites.bsd.bsd_veracrypt_refusal import bsd_veracrypt_refusal_recipe
+from lurker_lab.suites.bsd.bsd_destination_refusal import ROUTES as BSD_DESTINATION_ROUTES, bsd_destination_recipe
+from lurker_lab.suites.macos.macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_metadata_recipe, macos_image_recipe
+from lurker_lab.suites.macos.macos_image_storage import macos_image_storage_recipe
+from lurker_lab.suites.macos.macos_ext4_storage import BACKENDS as MACOS_EXT4_BACKENDS, macos_ext4_storage_recipe
+from lurker_lab.suites.macos.macos_directory_storage import FILESYSTEMS as MACOS_DIRECTORY_FILESYSTEMS, macos_directory_storage_recipe
+from lurker_lab.suites.macos.macos_veracrypt_storage import FILESYSTEMS as MACOS_VERACRYPT_FILESYSTEMS, macos_veracrypt_storage_recipe
+from lurker_lab.suites.macos.macos_partition_storage import FILESYSTEMS as MACOS_PARTITION_BACKENDS, macos_partition_storage_recipe
+from lurker_lab.suites.macos.macos_veracrypt_profile import macos_veracrypt_profile_recipe
 from .veracrypt_listing import VERACRYPT_CIPHERS, VERACRYPT_CREDENTIALS
-from .macos_keyfile_case import macos_keyfile_recipe
-from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_recipe
-from .macos_guardian_case import ROUTES as MACOS_GUARDIAN_ROUTES, macos_guardian_recipe
-from .macos_device_refusal import macos_device_policy_recipe
-from .macos_directory_case import ROUTES as MACOS_DIRECTORY_ROUTES, macos_directory_recipe
-from .macos_preferences import macos_directory_profile_recipe, macos_preferences_recipe
-from .macos_worker_loss import macos_worker_loss_recipe
-from .macos_reopen import macos_reopen_recipe
-from .macos_ufs_rename import macos_ufs_rename_recipe
-from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_metadata_recipe, freebsd_geli_recipe
-from .freebsd_backing_case import freebsd_cryfs_recipe, freebsd_pefs_metadata_recipe, freebsd_pefs_recipe
-from .freebsd_cryptomator_case import freebsd_cryptomator_recipe
-from .freebsd_guardian_file import BACKENDS as FREEBSD_GUARDIAN_BACKENDS, FILE_SYSTEMS as FREEBSD_GUARDIAN_FILESYSTEMS
-from .freebsd_guardian_file import freebsd_guardian_file_recipe
-from .freebsd_guardian_file_admin import NATIVE_PARTITIONS as FREEBSD_NATIVE_PARTITIONS
-from .freebsd_guardian_storage import freebsd_guardian_storage_recipe
+from lurker_lab.suites.macos.macos_keyfile_case import macos_keyfile_recipe
+from lurker_lab.suites.macos.macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_recipe
+from lurker_lab.suites.macos.macos_guardian_case import ROUTES as MACOS_GUARDIAN_ROUTES, macos_guardian_recipe
+from lurker_lab.suites.macos.macos_device_refusal import macos_device_policy_recipe
+from lurker_lab.suites.macos.macos_directory_case import ROUTES as MACOS_DIRECTORY_ROUTES, macos_directory_recipe
+from lurker_lab.suites.macos.macos_preferences import macos_directory_profile_recipe, macos_preferences_recipe
+from lurker_lab.suites.macos.macos_worker_loss import macos_worker_loss_recipe
+from lurker_lab.suites.macos.macos_reopen import macos_reopen_recipe
+from lurker_lab.suites.macos.macos_ufs_rename import macos_ufs_rename_recipe
+from lurker_lab.suites.freebsd.freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_metadata_recipe, freebsd_geli_recipe
+from lurker_lab.suites.freebsd.freebsd_backing_case import freebsd_cryfs_recipe, freebsd_pefs_metadata_recipe, freebsd_pefs_recipe
+from lurker_lab.suites.freebsd.freebsd_cryptomator_case import freebsd_cryptomator_recipe
+from lurker_lab.suites.freebsd.freebsd_guardian_file import BACKENDS as FREEBSD_GUARDIAN_BACKENDS, FILE_SYSTEMS as FREEBSD_GUARDIAN_FILESYSTEMS
+from lurker_lab.suites.freebsd.freebsd_guardian_file import freebsd_guardian_file_recipe
+from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import NATIVE_PARTITIONS as FREEBSD_NATIVE_PARTITIONS
+from lurker_lab.suites.freebsd.freebsd_guardian_storage import freebsd_guardian_storage_recipe
 from .gentoo_device_recipe import gentoo_device_recipe
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
-from .netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
-from .netbsd_partition_case import netbsd_partition_recipe
-from .netbsd_recovery_recipe import netbsd_recovery_recipe
-from .netbsd_mapping_recipe import netbsd_mapping_recipe
-from .netbsd_preferences import (netbsd_cryfs_profile_recipe, netbsd_directory_lifecycle_recipe, netbsd_preferences_recipe,
+from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
+from lurker_lab.suites.netbsd.netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
+from lurker_lab.suites.netbsd.netbsd_partition_case import netbsd_partition_recipe
+from lurker_lab.suites.netbsd.netbsd_recovery_recipe import netbsd_recovery_recipe
+from lurker_lab.suites.netbsd.netbsd_mapping_recipe import netbsd_mapping_recipe
+from lurker_lab.suites.netbsd.netbsd_preferences import (netbsd_cryfs_profile_recipe, netbsd_directory_lifecycle_recipe, netbsd_preferences_recipe,
                                  netbsd_worker_loss_recipe)
-from .netbsd_plain_ffs import NETBSD_PLAIN_BACKINGS
-from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
-from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
-from .openbsd_crypto_disk import OPENBSD_CRYPTO_DISK_FILESYSTEMS
-from .openbsd_crypto_disk_case import openbsd_crypto_disk_recipe
-from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
-from .openbsd_preferences import (openbsd_cryfs_profile_recipe, openbsd_directory_lifecycle_recipe,
+from lurker_lab.suites.netbsd.netbsd_plain_ffs import NETBSD_PLAIN_BACKINGS
+from lurker_lab.suites.netbsd.netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
+from lurker_lab.suites.openbsd.openbsd_cryfs_recipe import openbsd_cryfs_recipe
+from lurker_lab.suites.openbsd.openbsd_crypto_disk import OPENBSD_CRYPTO_DISK_FILESYSTEMS
+from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import openbsd_crypto_disk_recipe
+from lurker_lab.suites.openbsd.openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
+from lurker_lab.suites.openbsd.openbsd_preferences import (openbsd_cryfs_profile_recipe, openbsd_directory_lifecycle_recipe,
                                   openbsd_preferences_recipe, openbsd_worker_loss_recipe)
-from .openbsd_plain_ffs import OPENBSD_PLAIN_BACKINGS
-from .openbsd_raid1c_recipe import (SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
+from lurker_lab.suites.openbsd.openbsd_plain_ffs import OPENBSD_PLAIN_BACKINGS
+from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
                                      openbsd_raid1c_input_refusal_recipe, openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
                                      openbsd_raid1c_passphrase_recipe, openbsd_raid1c_reboot_recipe, openbsd_raid1c_storage_recipe,
                                      openbsd_raid1c_survivor_recipe)
-from .openbsd_softraid_recipe import openbsd_softraid_metadata_recipe
-from .bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
+from lurker_lab.suites.openbsd.openbsd_softraid_recipe import openbsd_softraid_metadata_recipe
+from lurker_lab.suites.bsd.bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
 from .qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
 from .schema import case_key, fields, slug
 from .sqlite_recipe import sqlite_profile_recipe
 from .storage_recipe import UFS1_FILE_PACKAGES, dragonfly_luks1_lifecycle_recipe, storage_case_recipe, storage_smoke_recipe
 from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS, macos_storage_refusal_recipe, storage_options_recipe
-from .linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux_create_policy_recipe
-from .linux_device_policy_recipe import linux_device_policy_recipe
-from .linux_destination_recipe import LINUX_DESTINATION_ROUTES, linux_destination_recipe
-from .linux_keyslot_payload import keyslot_payload_recipe
-from .linux_keyslots_recipe import linux_keyslots_recipe
-from .linux_cross_mode import cross_mode_recipe
-from .linux_userspace_file import FILESYSTEM_READERS as USERSPACE_FILESYSTEMS, linux_userspace_file_recipe
-from .linux_userspace_veracrypt import linux_userspace_veracrypt_recipe
-from .linux_tagged_mount import tagged_mount_recipe
+from lurker_lab.suites.linux.linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux_create_policy_recipe
+from lurker_lab.suites.linux.linux_device_policy_recipe import linux_device_policy_recipe
+from lurker_lab.suites.linux.linux_destination_recipe import LINUX_DESTINATION_ROUTES, linux_destination_recipe
+from lurker_lab.suites.linux.linux_keyslot_payload import keyslot_payload_recipe
+from lurker_lab.suites.linux.linux_keyslots_recipe import linux_keyslots_recipe
+from lurker_lab.suites.linux.linux_cross_mode import cross_mode_recipe
+from lurker_lab.suites.linux.linux_userspace_file import FILESYSTEM_READERS as USERSPACE_FILESYSTEMS, linux_userspace_file_recipe
+from lurker_lab.suites.linux.linux_userspace_veracrypt import linux_userspace_veracrypt_recipe
+from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount_recipe
 from .wayland_recipe import wayland_recipe
 
 

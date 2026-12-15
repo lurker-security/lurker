@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_cryptsetup_policy import (administrator_create_policy_source,cryptsetup_create_policy,
+from lurker_lab.suites.linux.linux_cryptsetup_policy import (administrator_create_policy_source,cryptsetup_create_policy,
                                                      observe_cli_create_invocation)
 
 
@@ -91,7 +91,7 @@ class CryptsetupOptionPolicyControls(unittest.TestCase):
 
 class InstalledCreateSelectionControls(unittest.TestCase):
     def setUp(self):
-        module='lurker_lab.suites.linux_cryptsetup_policy.'
+        module='lurker_lab.suites.linux.linux_cryptsetup_policy.'
         self.owner={'uid':1000,'boot':'original'};self.client={'pid':73,'ppid':72,'uids':[1000]*4,'boot':'original','namespaces':{}}
         self.crypto={'pid':74,'uids':[1000]*4,'boot':'original'}
         self.request={'schema':1,'lock':self.owner,'image':'/owned/image','stage':'/owned/.image.lurker-tmp-73-1-0',
@@ -126,7 +126,7 @@ class InstalledCreateSelectionControls(unittest.TestCase):
 
     def test_caller_process_handle_must_belong_to_the_original_cli_guardian(self):
         watcher={'process':{'pid':72,'uids':[1000]*4},'fd':8}
-        with patch('lurker_lab.suites.linux_cryptsetup_policy.linux_process_pidfd_witness',return_value={'authority':'kernel-pidfd'}) as witness:
+        with patch('lurker_lab.suites.linux.linux_cryptsetup_policy.linux_process_pidfd_witness',return_value={'authority':'kernel-pidfd'}) as witness:
             result=observe_cli_create_invocation(self.request|{'watcher':watcher})
             self.assertEqual(result['watcher'],{'authority':'kernel-pidfd'})
             witness.assert_called_once_with(watcher['process'],8,self.crypto,1000)
@@ -135,7 +135,7 @@ class InstalledCreateSelectionControls(unittest.TestCase):
     def test_initialization_requires_root_crypto_and_original_format_absence(self):
         previous=self.client|{'pid':71};self.crypto['uids']=[0]*4
         request=self.request|{'phase':'initialize','previous_format':previous}
-        with patch('lurker_lab.suites.linux_cryptsetup_policy.linux_original_process_absence',return_value={'original_absent':True}) as absence:
+        with patch('lurker_lab.suites.linux.linux_cryptsetup_policy.linux_original_process_absence',return_value={'original_absent':True}) as absence:
             result=observe_cli_create_invocation(request);self.assertTrue(result['previous_format_absence']['original_absent'])
             absence.assert_called_once_with(previous)
             absence.return_value={'original_absent':False}

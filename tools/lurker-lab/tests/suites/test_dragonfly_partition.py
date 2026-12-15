@@ -7,12 +7,12 @@ import stat
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from lurker_lab.suites.dragonfly_partition import (dragonfly_disk_geometry, dragonfly_disk_output, dragonfly_disk_unit,
+from lurker_lab.suites.dragonfly.dragonfly_partition import (dragonfly_disk_geometry, dragonfly_disk_output, dragonfly_disk_unit,
                                                    dragonfly_gpt_partition)
-from lurker_lab.suites.dragonfly_partition_case import DragonFlyVeraCryptPartition
-from lurker_lab.suites.dragonfly_partition_guard import (administrator_dragonfly_partition_source, dragonfly_open_device,
+from lurker_lab.suites.dragonfly.dragonfly_partition_case import DragonFlyVeraCryptPartition
+from lurker_lab.suites.dragonfly.dragonfly_partition_guard import (administrator_dragonfly_partition_source, dragonfly_open_device,
                                                         dragonfly_partition_use)
-from lurker_lab.suites.dragonfly_plain_partition import (administrator_dragonfly_plain_partition_source,
+from lurker_lab.suites.dragonfly.dragonfly_plain_partition import (administrator_dragonfly_plain_partition_source,
                                                         dragonfly_plain_partition_operation)
 
 
@@ -37,7 +37,7 @@ GEOMETRY = (f"{DATA}       blksize=512  offset=0x000000100000 size=0x00003fdfbe0
 
 class DragonFlyPartitionTests(unittest.TestCase):
     def test_only_the_native_pstat_link_is_accepted_for_swapinfo(self):
-        prefix = 'lurker_lab.suites.dragonfly_partition.'
+        prefix = 'lurker_lab.suites.dragonfly.dragonfly_partition.'
         with (tempfile.TemporaryDirectory() as tmp,
               patch(prefix + 'root_path', side_effect=lambda path, **kw: Path(tmp) / Path(path).name),
               patch(prefix + 'subprocess.run', return_value=SimpleNamespace(returncode=0, stdout=b'ok', stderr=b'')) as run):
@@ -120,7 +120,7 @@ class DragonFlyPartitionTests(unittest.TestCase):
         def stat_device(path):
             return SimpleNamespace(st_mode=stat.S_IFCHR, st_rdev=0x1e121917 if str(path) == DATA else 0x1e121927)
 
-        with (patch('lurker_lab.suites.dragonfly_partition_guard.dragonfly_disk_output', side_effect=lambda *argv: output[argv]),
+        with (patch('lurker_lab.suites.dragonfly.dragonfly_partition_guard.dragonfly_disk_output', side_effect=lambda *argv: output[argv]),
               patch.object(Path, 'stat', autospec=True, side_effect=stat_device)):
             self.assertIsNone(dragonfly_partition_use(partition, mounted_at=target))
             with self.assertRaisesRegex(ValueError, 'mounted or used'):
@@ -147,7 +147,7 @@ class DragonFlyPartitionTests(unittest.TestCase):
                                         b'private')
 
     def test_directory_partition_checks_idle_assignment_before_creating_its_fixture(self):
-        module = 'lurker_lab.suites.dragonfly_plain_partition'
+        module = 'lurker_lab.suites.dragonfly.dragonfly_plain_partition'
         request = {'schema': 1, 'transaction': '5' * 32, 'action': 'prepare', 'lock': {}, 'assignment': {}}
         with (patch(module + '.guard_owner', return_value={'host_id': 'dragonflybsd'}),
               patch(module + '.dragonfly_assigned_partition', return_value={'source': DATA}),

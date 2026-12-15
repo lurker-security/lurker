@@ -1,8 +1,8 @@
 """Verify an admitted native CLI and isolate installed runtime commands."""
 
 from .installed_files import observe_files
-from .macos_guard import trusted_path
-from .macos_tree import observe_app_files
+from lurker_lab.suites.macos.macos_guard import trusted_path
+from lurker_lab.suites.macos.macos_tree import observe_app_files
 import re
 
 

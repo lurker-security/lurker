@@ -8,7 +8,7 @@ import socket
 import unittest
 
 from lurker_lab.common.transport.ssh import Identity
-from lurker_lab.suites.linux_unix_peer import linux_unix_peer
+from lurker_lab.suites.linux.linux_unix_peer import linux_unix_peer
 
 
 @unittest.skipUnless(platform.system()=='Linux' and os.environ.get('LURKER_LAB_ISOLATION_HOST'),

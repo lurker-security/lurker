@@ -4,7 +4,7 @@ import subprocess
 import sys
 import unittest
 
-from lurker_lab.suites.macos_mutation import ROOT_MUTATE
+from lurker_lab.suites.macos.macos_mutation import ROOT_MUTATE
 
 
 class FixedMacLifecycleControls(unittest.TestCase):

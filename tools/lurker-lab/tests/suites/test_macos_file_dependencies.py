@@ -56,9 +56,9 @@ else:
         post = {'bytes_match': post_match, 'admin_owned': True}
         with (patch('lurker_lab.suites.file_dependencies.administrator_python', side_effect=AssertionError),
               patch('lurker_lab.suites.file_dependencies.installed_candidate', side_effect=self.installed),
-              patch('lurker_lab.suites.macos_file_dependencies.macos_candidate', return_value=post),
-              patch('lurker_lab.suites.macos_file_dependencies.sandbox_prefix', side_effect=launcher),
-              patch('lurker_lab.suites.macos_file_dependencies.secrets.token_urlsafe', return_value=PASSWORD) as generated):
+              patch('lurker_lab.suites.macos.macos_file_dependencies.macos_candidate', return_value=post),
+              patch('lurker_lab.suites.macos.macos_file_dependencies.sandbox_prefix', side_effect=launcher),
+              patch('lurker_lab.suites.macos.macos_file_dependencies.secrets.token_urlsafe', return_value=PASSWORD) as generated):
             result = self.case.run(lambda case: file_dependencies(case, inputs, identity, state, self.payload, lock))
         self.credential_calls = generated.call_count
         self.testcase.assertEqual(result['cleanup'], 'clean')

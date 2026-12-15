@@ -4,11 +4,12 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites import dragonfly_mount, linux_reboot_case
-from lurker_lab.suites.dragonfly_plain_hammer2 import (administrator_dragonfly_plain_backing_source, dragonfly_data_fsid,
+from lurker_lab.suites.dragonfly import dragonfly_mount
+from lurker_lab.suites.linux import linux_reboot_case
+from lurker_lab.suites.dragonfly.dragonfly_plain_hammer2 import (administrator_dragonfly_plain_backing_source, dragonfly_data_fsid,
                                                       same_reopened_hammer2)
-from lurker_lab.suites.dragonfly_storage_fixture import DRAGONFLY_FIXTURE_BASE, administrator_dragonfly_fixture_source
-from lurker_lab.suites.dragonfly_storage_fixture import dragonfly_fixture_operation
+from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import DRAGONFLY_FIXTURE_BASE, administrator_dragonfly_fixture_source
+from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import dragonfly_fixture_operation
 
 
 class DragonFlyStorageFixtureTests(unittest.TestCase):
@@ -90,7 +91,7 @@ class DragonFlyStorageFixtureTests(unittest.TestCase):
         source = administrator_dragonfly_fixture_source(configured_close=True)
         compile(source, 'DragonFly fixture authority', 'exec')
         with (patch('platform.system', return_value='DragonFly'), patch('platform.machine', return_value='x86_64'),
-              patch('lurker_lab.suites.dragonfly_storage_fixture.guard_owner') as guard):
+              patch('lurker_lab.suites.dragonfly.dragonfly_storage_fixture.guard_owner') as guard):
             original = {'schema': 1, 'lock': {}, 'transaction': transaction}
             for request in (original | {'action': 'detach'}, original | {'action': 'prepare', 'path': '/other'},
                             original | {'action': 'observe-payload'}, original | {'action': 'retire', 'transaction': '../other'}):
@@ -104,7 +105,7 @@ class DragonFlyStorageFixtureTests(unittest.TestCase):
         self.assertIn("PROFILE_CIPHER='twofish'", source)
         request = {'schema': 1, 'lock': {}, 'transaction': 'f' * 32, 'action': 'prepare'}
         with (patch('platform.system', return_value='DragonFly'), patch('platform.machine', return_value='x86_64'),
-              patch('lurker_lab.suites.dragonfly_storage_fixture.guard_owner') as guard):
+              patch('lurker_lab.suites.dragonfly.dragonfly_storage_fixture.guard_owner') as guard):
             for invalid, cipher in ((request | {'profile_cipher': 'aes'}, 'twofish'), (request, 'unknown')):
                 with self.assertRaises(ValueError):
                     dragonfly_fixture_operation(invalid, configured_close=False, profile_cipher=cipher)

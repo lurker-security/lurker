@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import freebsd_storage_release as control
+from lurker_lab.suites.freebsd import freebsd_storage_release as control
 
 
 class FreeBSDStorageReleaseControls(unittest.TestCase):

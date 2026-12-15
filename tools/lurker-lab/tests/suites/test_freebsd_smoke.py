@@ -7,7 +7,7 @@ from unittest.mock import patch
 import unittest
 
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.freebsd_smoke import cli_smoke
+from lurker_lab.suites.freebsd.freebsd_smoke import cli_smoke
 import test_workspace as fixtures
 
 
@@ -32,7 +32,7 @@ class NativeFreeBsdSmokeTests(unittest.TestCase):
 
     def execute(self):
         case = self.fixture.case("S01", host="freebsd")
-        with patch("lurker_lab.suites.freebsd_smoke.installed_candidate", side_effect=self.installed):
+        with patch("lurker_lab.suites.freebsd.freebsd_smoke.installed_candidate", side_effect=self.installed):
             return case.run(lambda current: cli_smoke(current, self.inputs, self.identity, {}))
 
     def test_native_help_and_unknown_command_leave_mount_and_geom_state_unchanged(self):

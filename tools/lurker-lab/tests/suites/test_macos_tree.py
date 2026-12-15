@@ -7,7 +7,7 @@ import resource
 import tempfile
 import unittest
 
-from lurker_lab.suites.macos_tree import observe_app_files, validate_app_files
+from lurker_lab.suites.macos.macos_tree import observe_app_files, validate_app_files
 
 
 class ProtectedMacAppInventoryControls(unittest.TestCase):

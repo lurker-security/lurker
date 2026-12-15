@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case
-from lurker_lab.suites import macos_worker_loss as loss, macos_fence_campaign as fence
+from lurker_lab.suites.macos import macos_worker_loss as loss, macos_fence_campaign as fence
 from lurker_lab.suites.campaign_catalog import campaign_catalog
 from lurker_lab.suites.mounted_payload import payload_actions
 from test_schema import plan
@@ -29,9 +29,9 @@ class MacWorkerFixture(unittest.TestCase):
         inputs = SimpleNamespace(environment={}, tools={'cc': '/usr/bin/cc'})
         identity = SimpleNamespace(uid=os.getuid(), sudo='/usr/bin/sudo')
         self.case, self.events = case, []
-        with (patch('lurker_lab.suites.macos_image_case.installed_candidate',
+        with (patch('lurker_lab.suites.macos.macos_image_case.installed_candidate',
                     side_effect=lambda current, _: current.check('installed-artifact-match', True) and '/app/lurker'),
-              patch('lurker_lab.suites.macos_directory_storage.prepare_storage_case_inputs',
+              patch('lurker_lab.suites.macos.macos_directory_storage.prepare_storage_case_inputs',
                     side_effect=lambda current, _: current.check('pinned-inputs-match', True))):
             self.life = life = lifecycle(case, inputs, identity, {'installed': {}}, None, None)
         life.root = work / 'sessions'
@@ -59,8 +59,8 @@ class MacWorkerFixture(unittest.TestCase):
         self.enterContext(patch.object(loss, 'case_sessions', return_value=[]))
         probe = Mock()
         probe.mount_present.side_effect = lambda _: self.active
-        self.enterContext(patch('lurker_lab.suites.macos_directory_storage.case_mount_probe', return_value=({}, probe)))
-        self.enterContext(patch('lurker_lab.suites.macos_directory_storage.installed_package_unchanged',
+        self.enterContext(patch('lurker_lab.suites.macos.macos_directory_storage.case_mount_probe', return_value=({}, probe)))
+        self.enterContext(patch('lurker_lab.suites.macos.macos_directory_storage.installed_package_unchanged',
                                 return_value={'bytes_match': True, 'admin_owned': True}))
         self.enterContext(patch.object(loss, 'verify_macos_storage_workload', self.payload))
         self.result = {'signal': 9, 'code': None, 'closed_ack': False}

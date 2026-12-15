@@ -10,7 +10,7 @@ from unittest.mock import Mock
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case, CaseFailed
-from lurker_lab.suites.freebsd_fixture_case import FreeBSDStorageFixture
+from lurker_lab.suites.freebsd.freebsd_fixture_case import FreeBSDStorageFixture
 from lurker_lab.suites.storage_recipe import storage_smoke_recipe
 
 

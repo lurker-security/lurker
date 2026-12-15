@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.macos_guardian_evidence import guardian_capabilities, guardian_ready, mount_record
+from lurker_lab.suites.macos.macos_guardian_evidence import guardian_capabilities, guardian_ready, mount_record
 
 
 class MacGuardianEvidenceControls(unittest.TestCase):

@@ -2,7 +2,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.netbsd_storage_release import netbsd_storage_released
+from lurker_lab.suites.netbsd.netbsd_storage_release import netbsd_storage_released
 
 
 class NetBSDStorageReleaseTests(unittest.TestCase):
@@ -16,7 +16,7 @@ class NetBSDStorageReleaseTests(unittest.TestCase):
         def query(argv):
             return {"exit": 0, "stdout": outputs[argv[-1]], "stderr": ""}
 
-        prefix = "lurker_lab.suites.netbsd_storage_release."
+        prefix = "lurker_lab.suites.netbsd.netbsd_storage_release."
         with (patch(prefix + "root_path") as root,
               patch("os.lstat", return_value=SimpleNamespace(st_gid=2)),
               patch("grp.getgrgid", return_value=SimpleNamespace(gr_name="kmem")) as group,

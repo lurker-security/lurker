@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.bsd_directories import retire_private_directories
+from lurker_lab.suites.bsd.bsd_directories import retire_private_directories
 
 
 class BsdPrivateDirectoryControls(unittest.TestCase):

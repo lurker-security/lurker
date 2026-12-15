@@ -4,7 +4,7 @@ import tempfile
 import time
 import unittest
 
-from lurker_lab.suites.linux_create_mismatch import linux_create_mismatch
+from lurker_lab.suites.linux.linux_create_mismatch import linux_create_mismatch
 from lurker_lab.suites.x11_input_owner import DesktopInputUnavailable
 
 

@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.bsd_worker_loss import bound_worker_session
+from lurker_lab.suites.bsd.bsd_worker_loss import bound_worker_session
 
 
 class BSDWorkerLossTests(unittest.TestCase):

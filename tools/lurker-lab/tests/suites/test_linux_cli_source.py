@@ -8,12 +8,12 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_cli_source import administrator_cli_source_lease_source,observe_cli_source_lease
+from lurker_lab.suites.linux.linux_cli_source import administrator_cli_source_lease_source,observe_cli_source_lease
 
 
 class CliSourceDiscoveryControls(unittest.TestCase):
     def setUp(self):
-        self.module='lurker_lab.suites.linux_cli_source.';self.owner={'uid':1000,'boot':'original'}
+        self.module='lurker_lab.suites.linux.linux_cli_source.';self.owner={'uid':1000,'boot':'original'}
         self.client={'pid':100001,'uids':[1000]*4,'boot':'original','start_ticks':700,'state':'S','namespaces':{}}
         self.helper=self.client|{'pid':100002,'uids':[0]*4,'start_ticks':701}
         self.processes={item['pid']:item for item in (self.client,self.helper)}

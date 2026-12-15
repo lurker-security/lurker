@@ -1,7 +1,7 @@
 import unittest
 
 from lurker_lab.suites.catalog import key_for
-from lurker_lab.suites.debian_ufs2_recipe import debian_ufs2_recipe
+from lurker_lab.suites.linux.debian_ufs2_recipe import debian_ufs2_recipe
 from lurker_lab.suites.storage_recipe import storage_smoke_recipe
 
 

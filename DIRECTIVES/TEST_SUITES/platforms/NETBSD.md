@@ -55,7 +55,7 @@ another disk or a file in its place.
 Supply an idle ATA or SATA disk with an assigned FFS GPT data partition. Record the disk serial, full disk size in bytes, transport, and partition UUID in the site inventory. Run the installed suite Python as an administrator and give it the same values.
 
 ```sh
-sudo -n "$suite_python" -m lurker_lab.suites.netbsd_partition \
+sudo -n "$suite_python" -m lurker_lab.suites.netbsd.netbsd_partition \
   --serial "$serial" --bytes "$disk_bytes" --transport "$transport" \
   --partition-uuid "$partition_uuid"
 ```

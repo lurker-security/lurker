@@ -1,7 +1,7 @@
 import plistlib
 import unittest
 
-from lurker_lab.suites.macos_plain_zfs import (
+from lurker_lab.suites.macos.macos_plain_zfs import (
     administrator_zfs_directory_source,
     macos_zfs_backing_identity,
     macos_zfs_disk_identity,

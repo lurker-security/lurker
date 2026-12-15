@@ -2,9 +2,9 @@ from copy import deepcopy
 import plistlib
 import unittest
 
-from lurker_lab.suites.macos_backing import IMAGE_BYTES
-from lurker_lab.suites.macos_image_evidence import owned_whole_image_device
-from lurker_lab.suites.macos_plain_ntfs import ATTACH_DEPRECATION, mounted_ntfs_volume, ntfs_attachment
+from lurker_lab.suites.macos.macos_backing import IMAGE_BYTES
+from lurker_lab.suites.macos.macos_image_evidence import owned_whole_image_device
+from lurker_lab.suites.macos.macos_plain_ntfs import ATTACH_DEPRECATION, mounted_ntfs_volume, ntfs_attachment
 
 
 class MacPlainNTFSTests(unittest.TestCase):

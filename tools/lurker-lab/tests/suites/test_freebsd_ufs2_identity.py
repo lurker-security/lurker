@@ -3,7 +3,7 @@
 import sys
 import unittest
 
-from lurker_lab.suites.freebsd_ufs2_identity import freebsd_ufs2_identity
+from lurker_lab.suites.freebsd.freebsd_ufs2_identity import freebsd_ufs2_identity
 
 
 LISTING = '''magic\t19540119 (UFS2)

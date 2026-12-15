@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import freebsd_shutdown_cli as cli
+from lurker_lab.suites.freebsd import freebsd_shutdown_cli as cli
 
 
 class FreeBSDShutdownCliTests(unittest.TestCase):

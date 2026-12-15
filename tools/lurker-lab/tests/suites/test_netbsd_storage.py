@@ -3,7 +3,7 @@ import platform
 import tempfile
 import unittest
 
-from lurker_lab.suites.netbsd_storage import observe, parse_modules, parse_mounts
+from lurker_lab.suites.netbsd.netbsd_storage import observe, parse_modules, parse_mounts
 
 
 class NetbsdStorageParserControls(unittest.TestCase):

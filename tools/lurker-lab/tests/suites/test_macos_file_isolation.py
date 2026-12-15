@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.file_discovery import discovery_candidates
-from lurker_lab.suites.macos_file_isolation import check_discovery, discovery_scope, sandbox_prefix
+from lurker_lab.suites.macos.macos_file_isolation import check_discovery, discovery_scope, sandbox_prefix
 
 
 class MacFileIsolationControls(unittest.TestCase):
@@ -27,7 +27,7 @@ class MacFileIsolationControls(unittest.TestCase):
         for missing, retained in [('gnupg', 'openssl'), ('openssl', 'gpg')]:
             with self.subTest(missing=missing):
                 scope = discovery_scope(missing, self.bin / retained, self.control)
-                with patch('lurker_lab.suites.macos_file_isolation.trusted_path', return_value=self.work / retained):
+                with patch('lurker_lab.suites.macos.macos_file_isolation.trusted_path', return_value=self.work / retained):
                     prefix = sandbox_prefix('/private/python', scope)
                 self.assertEqual(prefix[1], '-p')
                 expected = discovery_candidates(missing, str(self.bin))
@@ -69,7 +69,7 @@ class MacFileIsolationControls(unittest.TestCase):
 
     def test_embedded_program_rechecks_identity_before_exec(self):
         scope = discovery_scope('openssl', self.bin / 'gpg', self.control)
-        with patch('lurker_lab.suites.macos_file_isolation.trusted_path', return_value=self.work / 'gpg'):
+        with patch('lurker_lab.suites.macos.macos_file_isolation.trusted_path', return_value=self.work / 'gpg'):
             program, packet = sandbox_prefix('/private/python', scope)[-2:]
         command = [scope['retained'], '--version']
         with (patch.dict(os.environ, PATH=scope['search_path']), patch('sys.argv', ['-c', packet, *command]),

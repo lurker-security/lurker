@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_luks1_profile import decode_luks1_profile, read_luks1_profile
+from lurker_lab.suites.linux.linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 
 
 def header(cipher):

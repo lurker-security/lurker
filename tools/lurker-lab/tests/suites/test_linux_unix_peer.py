@@ -2,7 +2,7 @@ import struct
 import unittest
 from unittest.mock import MagicMock,patch
 
-from lurker_lab.suites.linux_unix_peer import decode_unix_peer,linux_unix_peer
+from lurker_lab.suites.linux.linux_unix_peer import decode_unix_peer,linux_unix_peer
 
 
 def response(inode=73,peer=74,sequence=1,port=1001,cookie=(17,0)):

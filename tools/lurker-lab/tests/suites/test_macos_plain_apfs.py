@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.macos_plain_apfs import MacPlainAPFSImage
+from lurker_lab.suites.macos.macos_plain_apfs import MacPlainAPFSImage
 
 
 class MacPlainAPFSControls(unittest.TestCase):
@@ -24,10 +24,10 @@ class MacPlainAPFSControls(unittest.TestCase):
         self.lifecycle.detached.return_value = True
         self.image.original = {'mount': {'carrier': '/dev/disk7'}}
         self.image.observe = Mock(return_value=self.image.original)
-        with patch('lurker_lab.suites.macos_plain_apfs.image_topology', return_value={'carrier': '/dev/disk8'}):
+        with patch('lurker_lab.suites.macos.macos_plain_apfs.image_topology', return_value={'carrier': '/dev/disk8'}):
             with self.assertRaisesRegex(ValueError, 'changed its carrier'):
                 self.image.retire('test-retire', cleanup=True)
         self.lifecycle.native.assert_not_called()
-        with patch('lurker_lab.suites.macos_plain_apfs.image_topology', return_value={'carrier': '/dev/disk7'}):
+        with patch('lurker_lab.suites.macos.macos_plain_apfs.image_topology', return_value={'carrier': '/dev/disk7'}):
             self.assertTrue(self.image.retire('test-retire', cleanup=True))
         self.lifecycle.native.assert_called_once_with('test-retire-detach', ['/usr/bin/hdiutil', 'detach', '/dev/disk7'], cleanup=True)

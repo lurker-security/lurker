@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_smoke import cli_smoke, help_commands
+from lurker_lab.suites.linux.linux_smoke import cli_smoke, help_commands
 import test_workspace as fixtures
 
 
@@ -30,7 +30,7 @@ class NativeCliSmokeTests(unittest.TestCase):
 
     def execute(self):
         case = self.fixture.case("S01")
-        with patch("lurker_lab.suites.linux_smoke.installed_candidate", side_effect=self.installed):
+        with patch("lurker_lab.suites.linux.linux_smoke.installed_candidate", side_effect=self.installed):
             return case.run(lambda item: cli_smoke(item, self.fixture.inputs, SimpleNamespace(system="Linux"), {}))
 
     def test_native_help_unknown_exit_and_unchanged_storage_are_all_required(self):

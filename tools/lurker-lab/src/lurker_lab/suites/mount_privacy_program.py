@@ -7,7 +7,7 @@ from .bundles import load_json
 from .isolation_authority import native_guards
 from .isolation_root import root_record
 from .isolation_startup import startup_process, startup_query
-from .linux_guard import save_record
+from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
 from .payload_fixture import PAYLOAD_CONTROL_BASE, control_mount_signature, control_process_absent, drop_control_user

@@ -6,7 +6,7 @@ import re
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .helper_create_facts import helper_create_executable, helper_create_ready_valid, helper_process_record, same_helper_process
-from .linux_storage_fixture import STORAGE_FIXTURE_BASE
+from lurker_lab.suites.linux.linux_storage_fixture import STORAGE_FIXTURE_BASE
 from .storage_create_authority import create_absence_matches
 from .storage_helper_input import validate_helper_admission
 

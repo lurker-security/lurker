@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import linux_helper_create_discovery as discovery
+from lurker_lab.suites.linux import linux_helper_create_discovery as discovery
 
 
 class HelperCreateDiscoveryControls(unittest.TestCase):

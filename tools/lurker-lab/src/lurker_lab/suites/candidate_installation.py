@@ -16,10 +16,10 @@ from .catalog import pilot_recipes
 from .deb_install import install_deb, restore_deb
 from .installed_files import observe_files
 from .installed import macos_candidate
-from .linux_install import install_linux, restore_linux
-from .macos_install import install_macos, restore_macos
-from .netbsd_install import install_netbsd, restore_netbsd
-from .openbsd_install import install_openbsd, restore_openbsd
+from lurker_lab.suites.linux.linux_install import install_linux, restore_linux
+from lurker_lab.suites.macos.macos_install import install_macos, restore_macos
+from lurker_lab.suites.netbsd.netbsd_install import install_netbsd, restore_netbsd
+from lurker_lab.suites.openbsd.openbsd_install import install_openbsd, restore_openbsd
 from .pkg_install import install_pkg, restore_pkg
 
 

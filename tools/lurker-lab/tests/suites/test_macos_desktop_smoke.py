@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
-from lurker_lab.suites import macos_desktop_smoke as desktop
+from lurker_lab.suites.macos import macos_desktop_smoke as desktop
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.desktop_recipe import desktop_smoke_recipe

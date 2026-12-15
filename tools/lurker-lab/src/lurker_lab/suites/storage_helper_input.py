@@ -10,8 +10,8 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import private_directory
 from .bundles import load_json
 from .catalog import LINUX
-from .linux_helper_launch import administrator_helper_launch_source
-from .linux_process_identity import linux_process_identity
+from lurker_lab.suites.linux.linux_helper_launch import administrator_helper_launch_source
+from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
 from .schema import timestamp
 from .storage_prompt_authority import native_storage_query
 

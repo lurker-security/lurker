@@ -18,8 +18,8 @@ from .permissions import require_power_target
 from .bundles import load_json, regular_bytes
 from .catalog import LINUX
 from lurker_lab.common.commands import utc_now
-from .freebsd_reboot_case import REBOOT_KEYS
-from .freebsd_shutdown import FIXTURE_ROOT, NativeShutdown, exercise, reboot_and_observe, verify_shutdown
+from lurker_lab.suites.freebsd.freebsd_reboot_case import REBOOT_KEYS
+from lurker_lab.suites.freebsd.freebsd_shutdown import FIXTURE_ROOT, NativeShutdown, exercise, reboot_and_observe, verify_shutdown
 from .power_campaign import power_key, power_recipe
 from .qualification_scope import reboot_scope_keys
 from .progress import record_progress

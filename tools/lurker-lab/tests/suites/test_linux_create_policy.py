@@ -13,8 +13,8 @@ from unittest.mock import patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case, CaseBlocked, CaseFailed
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.linux_create_policy import linux_create_policy, no_private_sessions
-from lurker_lab.suites.linux_create_policy_recipe import FILESYSTEMS, REFUSAL, linux_create_policy_recipe
+from lurker_lab.suites.linux.linux_create_policy import linux_create_policy, no_private_sessions
+from lurker_lab.suites.linux.linux_create_policy_recipe import FILESYSTEMS, REFUSAL, linux_create_policy_recipe
 from lurker_lab.suites.schema import plan_row
 
 
@@ -28,11 +28,11 @@ class LinuxCreatePolicyControls(unittest.TestCase):
         self.inputs = SimpleNamespace(environment={"PATH": "/usr/bin:/bin"})
         self.before = {"valid": True, "mounts": ["original"]}
         self.after = self.before
-        self.inventory = self.enterContext(patch("lurker_lab.suites.linux_create_policy.capture_storage",
+        self.inventory = self.enterContext(patch("lurker_lab.suites.linux.linux_create_policy.capture_storage",
                                                 side_effect=self.observe))
-        self.package = self.enterContext(patch("lurker_lab.suites.linux_create_policy.installed_package_unchanged",
+        self.package = self.enterContext(patch("lurker_lab.suites.linux.linux_create_policy.installed_package_unchanged",
                                                return_value={"bytes_match": True, "admin_owned": True}))
-        self.admission = self.enterContext(patch("lurker_lab.suites.linux_create_policy.installed_candidate",
+        self.admission = self.enterContext(patch("lurker_lab.suites.linux.linux_create_policy.installed_candidate",
                                                  side_effect=self.admit))
         self.diagnostic = True
         self.mutation = None

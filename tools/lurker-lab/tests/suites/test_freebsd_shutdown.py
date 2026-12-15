@@ -7,7 +7,7 @@ from unittest.mock import Mock, call, patch
 from lurker_lab.common.records import atomic_bytes, atomic_json, sha256_file
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.common.transport.guest_reboot import owner_record
-from lurker_lab.suites.freebsd_shutdown import FIXTURE_ROOT, exercise, resume_shutdown, run_shutdown
+from lurker_lab.suites.freebsd.freebsd_shutdown import FIXTURE_ROOT, exercise, resume_shutdown, run_shutdown
 from lurker_lab.suites.payload_spec import payload_expectations
 
 
@@ -54,7 +54,7 @@ class FreeBSDShutdownConsoleTests(unittest.TestCase):
         target = FIXTURE_ROOT / 'assigned' / 'mount'
         host = SimpleNamespace(id='freebsd', allow_reboot=False)
         site = SimpleNamespace(selected=lambda _: [host])
-        with patch('lurker_lab.suites.freebsd_shutdown.SSH') as ssh:
+        with patch('lurker_lab.suites.freebsd.freebsd_shutdown.SSH') as ssh:
             with self.assertRaisesRegex(ValueError, 'assigned disposable guest'):
                 run_shutdown(site, target, 'a' * 64, 'b' * 40, 30)
             host.allow_reboot = True
@@ -94,12 +94,12 @@ class FreeBSDShutdownConsoleTests(unittest.TestCase):
             verified_boot = {'status': 'verified', 'after': after.record()}
             machine_lock = Mock()
             machine_lock.inspect.side_effect = (owner, owner, None, None, None)
-            with patch('lurker_lab.suites.freebsd_shutdown.SSH'), \
-                 patch('lurker_lab.suites.freebsd_shutdown.identify', return_value=after), \
-                 patch('lurker_lab.suites.freebsd_shutdown.HostLock', return_value=machine_lock), \
-                 patch('lurker_lab.suites.freebsd_shutdown.NativeShutdown') as native, \
-                 patch('lurker_lab.suites.freebsd_shutdown.reboot_and_observe', return_value=verified_boot) as reboot, \
-                 patch('lurker_lab.suites.freebsd_shutdown.verify_shutdown',
+            with patch('lurker_lab.suites.freebsd.freebsd_shutdown.SSH'), \
+                 patch('lurker_lab.suites.freebsd.freebsd_shutdown.identify', return_value=after), \
+                 patch('lurker_lab.suites.freebsd.freebsd_shutdown.HostLock', return_value=machine_lock), \
+                 patch('lurker_lab.suites.freebsd.freebsd_shutdown.NativeShutdown') as native, \
+                 patch('lurker_lab.suites.freebsd.freebsd_shutdown.reboot_and_observe', return_value=verified_boot) as reboot, \
+                 patch('lurker_lab.suites.freebsd.freebsd_shutdown.verify_shutdown',
                        return_value={'boot': verified_boot, 'files': payload_expectations('verify'),
                                      'cleanup': 'clean'}) as verify:
                 result = resume_shutdown(site, operation)

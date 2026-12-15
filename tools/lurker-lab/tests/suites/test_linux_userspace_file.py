@@ -2,7 +2,7 @@ import struct
 import unittest
 import uuid
 
-from lurker_lab.suites.linux_userspace_file import (OPERATION, RAW_BYTES, decode_fat32_boot_sector, decode_raw_btrfs,
+from lurker_lab.suites.linux.linux_userspace_file import (OPERATION, RAW_BYTES, decode_fat32_boot_sector, decode_raw_btrfs,
                                                   linux_userspace_file_recipe)
 from lurker_lab.suites.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities

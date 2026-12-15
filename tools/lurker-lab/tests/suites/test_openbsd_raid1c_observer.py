@@ -4,8 +4,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.openbsd_mount import create_openbsd_reboot_mountpoint
-from lurker_lab.suites.openbsd_raid1c_observer import (administrator_raid1c_observer_source, observe_raid1c,
+from lurker_lab.suites.openbsd.openbsd_mount import create_openbsd_reboot_mountpoint
+from lurker_lab.suites.openbsd.openbsd_raid1c_observer import (administrator_raid1c_observer_source, observe_raid1c,
                                                       raid1c_exchange_disk, raid1c_status)
 
 
@@ -24,7 +24,7 @@ softraid0 0 Degraded        536600576 sd1     RAID1C
 class OpenBSDRaid1cObserverTests(unittest.TestCase):
     def test_native_observer_accepts_the_o01_platform_mount_only_in_its_scope(self):
         request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker-o01-abcdefgh/mnt', 'members': {'0': {}, '1': {}}}
-        with patch('lurker_lab.suites.openbsd_raid1c_observer.observe_openbsd_mount',
+        with patch('lurker_lab.suites.openbsd.openbsd_raid1c_observer.observe_openbsd_mount',
                    side_effect=RuntimeError('native mount check reached')) as mount:
             with self.assertRaisesRegex(RuntimeError, 'native mount check reached'):
                 observe_raid1c(request)
@@ -40,7 +40,7 @@ class OpenBSDRaid1cObserverTests(unittest.TestCase):
 
     def test_ffs1_observation_requires_the_normal_v01_scope(self):
         request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker-v01-abcdefgh/mnt', 'members': {'0': {}, '1': {}}}
-        with patch('lurker_lab.suites.openbsd_raid1c_observer.observe_openbsd_mount',
+        with patch('lurker_lab.suites.openbsd.openbsd_raid1c_observer.observe_openbsd_mount',
                    side_effect=RuntimeError('native mount check reached')) as mount:
             with self.assertRaisesRegex(ValueError, 'private test mount'):
                 observe_raid1c(request | {'path': '/tmp/lurker-o01-abcdefgh/mnt'}, filesystem='ufs1')
@@ -59,7 +59,7 @@ class OpenBSDRaid1cObserverTests(unittest.TestCase):
         self.enterContext(patch('pwd.getpwuid', return_value=SimpleNamespace(pw_dir=home)))
         point = create_openbsd_reboot_mountpoint(os.getuid())
         request = {'schema': 1, 'lock': {'uid': os.getuid()}, 'path': str(point), 'members': {'0': {}, '1': {}}}
-        with patch('lurker_lab.suites.openbsd_raid1c_observer.observe_openbsd_mount',
+        with patch('lurker_lab.suites.openbsd.openbsd_raid1c_observer.observe_openbsd_mount',
                    side_effect=RuntimeError('native mount check reached')) as mount:
             with self.assertRaisesRegex(ValueError, 'private test mount'):
                 observe_raid1c(request | {'path': '/tmp/lurker-v01-abcdefgh/mnt'}, allow_confirmed_reboot=True)
@@ -93,7 +93,7 @@ class OpenBSDRaid1cObserverTests(unittest.TestCase):
         original = {'0': {'source': {'device': 4, 'inode': 111}}, '1': {'source': {'device': 4, 'inode': 222}}}
         other = LISTING.split('\n', 1)[1].replace('sd1', 'sd2').replace('vnd0', 'vnd2').replace('vnd1', 'vnd3')
         facts = {'vnd0': 111, 'vnd1': 222, 'vnd2': 333, 'vnd3': 444}
-        with patch('lurker_lab.suites.openbsd_raid1c_observer.vnode_backing_identity',
+        with patch('lurker_lab.suites.openbsd.openbsd_raid1c_observer.vnode_backing_identity',
                    side_effect=lambda unit: {'source_device': 4, 'source_inode': facts[unit]}):
             self.assertEqual(raid1c_exchange_disk(LISTING + other, original), 'sd1')
             with self.assertRaisesRegex(ValueError, 'both original FUSE members'):
@@ -106,7 +106,7 @@ class OpenBSDRaid1cObserverTests(unittest.TestCase):
         for filesystem in ('ntfs', 'exfat'):
             source = administrator_raid1c_observer_source(filesystem)
             compile(source, f'OpenBSD RAID1C {filesystem} authority', 'exec')
-            with patch('lurker_lab.suites.openbsd_raid1c_observer.observe_openbsd_mount',
+            with patch('lurker_lab.suites.openbsd.openbsd_raid1c_observer.observe_openbsd_mount',
                        side_effect=RuntimeError('native mount check reached')) as mount:
                 with self.assertRaisesRegex(ValueError, 'private test mount'):
                     observe_raid1c(request | {'path': '/tmp/lurker-o01-abcdefgh/mnt'}, filesystem=filesystem)

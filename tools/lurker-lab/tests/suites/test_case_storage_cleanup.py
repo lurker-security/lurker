@@ -116,7 +116,7 @@ class CaseStorageCleanupControls(unittest.TestCase):
                         native[:3] + ['/other/lurker'] + native[4:]):
             with self.subTest(argv=invalid), self.assertRaises(ValueError):
                 self.close(invalid)
-        with patch('lurker_lab.suites.netbsd_guard.root_path', return_value=Path(native[0])) as protect:
+        with patch('lurker_lab.suites.netbsd.netbsd_guard.root_path', return_value=Path(native[0])) as protect:
             self.assertEqual(self.close(native)['argv'], native)
         protect.assert_called_once_with(native[0], single=True)
 

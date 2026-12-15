@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, Mock, patch
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.storage_duplicate import ALIAS, TARGET, dragonfly_hardlink_inventory_matches, observe_file_duplicate_opens
 from lurker_lab.suites.storage_duplicate_recipe import DUPLICATE_ASSERTIONS, linux_duplicate_recipe
-from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.mounted_payload import PayloadMismatch
 

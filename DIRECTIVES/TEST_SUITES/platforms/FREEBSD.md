@@ -201,7 +201,7 @@ sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-shutdown-
 
 The check verifies the enabled service, its position in the native shutdown order, and the exact cohort. It reads the current boot identity and the configured watchdog timeout. Stop if the service is absent or the cohort differs from the assignment.
 
-The `lurker_lab.suites.freebsd_shutdown_cli` module runs the installed `create`, `mount`, and `unmount` commands as the assigned login with noninteractive sudo. It uses `vault.img` next to the assigned empty mountpoint. Give it the installed CLI digest and the frozen suite archive with its digest. Use a new private work directory for each command. Supply the test credential on standard input for `create` and `mount`. For `unmount`, supply empty standard input. The module records the command result and keeps the credential outside its output.
+The `lurker_lab.suites.freebsd.freebsd_shutdown_cli` module runs the installed `create`, `mount`, and `unmount` commands as the assigned login with noninteractive sudo. It uses `vault.img` next to the assigned empty mountpoint. Give it the installed CLI digest and the frozen suite archive with its digest. Use a new private work directory for each command. Supply the test credential on standard input for `create` and `mount`. For `unmount`, supply empty standard input. The module records the command result and keeps the credential outside its output.
 
 With the assigned writable GELI/XFS file mounted, add `--measure --source "$image"` to the command. Use a 512 MiB private image below the same fixture directory. The script verifies that the mounted memory disk uses the assigned image. It runs the normal service stop and checks that the mount and its memory disk are released. Save the output in an administrator-owned file. Before a reboot, reopen the same image. Use `--rehearsal "$receipt" --source "$image"` to check the boot, cohort, and backing file against the saved result. Check that the remaining watchdog time also covers other shutdown services. If the measured close fails, preserve the fixture and stop. Complete F06 only after a normal reboot, a new boot identity, and a reopen with all five matching hashes.
 
@@ -210,11 +210,11 @@ Save the output of `--rehearsal` in a second administrator-owned file. After the
 Use the four fixed files from [the storage fixture specification](../FIXTURES.md). After each mount, run the cohort script with `--observe-mount --source "$image"` to record the native GELI provider. Use the installed suite's Python as the assigned login. Give each phase a new private work directory outside the mounted fixture.
 
 ```sh
-"$suite_python" -m lurker_lab.suites.freebsd_shutdown_payload write \
+"$suite_python" -m lurker_lab.suites.freebsd.freebsd_shutdown_payload write \
   --inputs "$payload" --work "$write_work" < "$write_mount_receipt" > "$write_result"
-"$suite_python" -m lurker_lab.suites.freebsd_shutdown_payload append \
+"$suite_python" -m lurker_lab.suites.freebsd.freebsd_shutdown_payload append \
   --inputs "$payload" --work "$append_work" < "$append_mount_receipt" > "$append_result"
-"$suite_python" -m lurker_lab.suites.freebsd_shutdown_payload verify \
+"$suite_python" -m lurker_lab.suites.freebsd.freebsd_shutdown_payload verify \
   --inputs "$payload" --work "$verify_work" --before "$append_result" \
   < "$reopened_mount_receipt" > "$verify_result"
 ```

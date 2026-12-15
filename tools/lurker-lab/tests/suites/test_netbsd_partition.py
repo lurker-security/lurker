@@ -8,9 +8,9 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import ObserverError
-from lurker_lab.suites.netbsd_partition import assigned_partition, wedge_extent
-from lurker_lab.suites.netbsd_partition_case import NetBsdPartitionCase, netbsd_partition_case, netbsd_partition_recipe
-from lurker_lab.suites.netbsd_partition_fixture import administrator_wedge_source, wedge_fixture
+from lurker_lab.suites.netbsd.netbsd_partition import assigned_partition, wedge_extent
+from lurker_lab.suites.netbsd.netbsd_partition_case import NetBsdPartitionCase, netbsd_partition_case, netbsd_partition_recipe
+from lurker_lab.suites.netbsd.netbsd_partition_fixture import administrator_wedge_source, wedge_fixture
 from lurker_lab.suites.qa_catalog import assigned_catalog
 from lurker_lab.suites.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
@@ -89,7 +89,7 @@ class NetBsdPartitionControls(unittest.TestCase):
                 fixture.case.private_terminal_operation.assert_not_called()
 
     def test_wedge_parent_can_be_opened_without_exposing_its_private_files(self):
-        module = 'lurker_lab.suites.netbsd_partition_fixture.'
+        module = 'lurker_lab.suites.netbsd.netbsd_partition_fixture.'
         owner = {'uid': os.getuid()}
         partition = {'partition_uuid': PARTITION}
         request = {'schema': 1, 'action': 'prepare', 'lock': owner, 'transaction': 'a' * 32,
@@ -106,7 +106,7 @@ class NetBsdPartitionControls(unittest.TestCase):
             self.assertEqual((mountpoint.parent / 'identity').stat().st_mode & 0o777, 0o600)
 
     def test_cleanup_requires_the_original_owner_partition_and_mount_directory(self):
-        module = 'lurker_lab.suites.netbsd_partition_fixture.'
+        module = 'lurker_lab.suites.netbsd.netbsd_partition_fixture.'
         owner = {'uid': os.getuid(), 'token': '1' * 32}
         partition = {'partition_uuid': PARTITION, 'source': '/dev/dk2'}
         request = {'schema': 1, 'action': 'prepare', 'lock': owner, 'transaction': 'a' * 32,
@@ -140,7 +140,7 @@ class NetBsdPartitionControls(unittest.TestCase):
             self.assertFalse(target.exists())
 
     def test_retirement_verifies_the_disk_again_before_removing_a_recovery_record(self):
-        module = 'lurker_lab.suites.netbsd_partition_fixture.'
+        module = 'lurker_lab.suites.netbsd.netbsd_partition_fixture.'
         owner = {'uid': os.getuid()}
         partition = {'partition_uuid': PARTITION, 'source': '/dev/dk2'}
         request = {'schema': 1, 'action': 'prepare', 'lock': owner, 'transaction': 'a' * 32,
@@ -181,7 +181,7 @@ class NetBsdPartitionControls(unittest.TestCase):
                 'USER     CMD          PID  FD MOUNT INUM MODE SZ|DV R/W\n',
         }
         self.lookups = []
-        scope = 'lurker_lab.suites.netbsd_partition.'
+        scope = 'lurker_lab.suites.netbsd.netbsd_partition.'
         self.enterContext(patch(scope + 'platform.system', return_value='NetBSD'))
         self.enterContext(patch(scope + 'os.geteuid', return_value=0))
         self.enterContext(patch(scope + 'node_identity', side_effect=lambda path, **_: {'path': path}))
@@ -296,7 +296,7 @@ class NetBsdPartitionControls(unittest.TestCase):
         self.native['/sbin/cgdconfig', '-lv'] = 'cgd0: dk2 aes-xts \n'
         self.native['/sbin/mount',] = baseline + row
         link = Path('/var/run/lurker-bsd/zfs-' + pool) / 'device'
-        with patch('lurker_lab.suites.netbsd_cgd_chain.netbsd_cgd_zfs_device',
+        with patch('lurker_lab.suites.netbsd.netbsd_cgd_chain.netbsd_cgd_zfs_device',
                    return_value=(Path('/dev/cgd0a'), link)) as device:
             mapping = assigned_partition(ASSIGNMENT, mounted_on='/fixture', filesystem='zfs')['mapping']
             self.assertEqual((mapping['path'], mapping['mount']['source']), ('/dev/cgd0a', pool))

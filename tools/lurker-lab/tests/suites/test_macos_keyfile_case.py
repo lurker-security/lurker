@@ -5,7 +5,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.macos_keyfile_case import MacVeraCryptKeyfile, PAYLOAD, macos_keyfile_recipe
+from lurker_lab.suites.macos.macos_keyfile_case import MacVeraCryptKeyfile, PAYLOAD, macos_keyfile_recipe
 import test_workspace
 
 
@@ -47,8 +47,8 @@ class MacKeyfileControls(unittest.TestCase):
                         diagnostics={'no-key': reject and fault != 'diagnostic'}, argv=argv, duration_ms=0, published_log=None)
 
         case.private_operation = private
-        with (patch('lurker_lab.suites.macos_keyfile_case.VERACRYPT_FILE_BYTES', len(b'private image')),
-              patch('lurker_lab.suites.macos_keyfile_case.exfat_payload', return_value=hashlib.sha256(PAYLOAD).hexdigest())):
+        with (patch('lurker_lab.suites.macos.macos_keyfile_case.VERACRYPT_FILE_BYTES', len(b'private image')),
+              patch('lurker_lab.suites.macos.macos_keyfile_case.exfat_payload', return_value=hashlib.sha256(PAYLOAD).hexdigest())):
             result = case.run(lambda item: (lifecycle.exercise(None), item.check('cleanup-complete', True)))
         return result, calls
 

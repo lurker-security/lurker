@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.openbsd_storage import observe, parse_disks, vnode_nodes
+from lurker_lab.suites.openbsd.openbsd_storage import observe, parse_disks, vnode_nodes
 
 
 class OpenbsdStorageParserControls(unittest.TestCase):
@@ -21,7 +21,7 @@ class OpenbsdStorageParserControls(unittest.TestCase):
 
     def test_vnode_alias_or_regular_file_cannot_be_reported_as_a_device(self):
         with tempfile.TemporaryDirectory() as directory, \
-                patch('lurker_lab.suites.openbsd_storage.root_path', return_value=Path(directory)):
+                patch('lurker_lab.suites.openbsd.openbsd_storage.root_path', return_value=Path(directory)):
             (Path(directory)/'vnd0c').write_bytes(b'not a native device')
             with self.assertRaisesRegex(ValueError, 'owner or type'):
                 vnode_nodes()

@@ -5,17 +5,17 @@ from pathlib import Path
 import stat
 
 from lurker_lab.common.capacity import GIB, MIB, RESERVE, allocation_capacity
-from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
-from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
-from .freebsd_geli_profile import freebsd_geli_image_bytes
-from .freebsd_guardian_file_admin import FIXTURE_ROOT as FREEBSD_GUARDIAN_FIXTURE_ROOT
-from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
-from .macos_partition_evidence import PARTITION_IMAGE_BYTES
-from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE
-from .openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL,
+from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
+from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_FIXTURE_BASE
+from lurker_lab.suites.freebsd.freebsd_geli_profile import freebsd_geli_image_bytes
+from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import FIXTURE_ROOT as FREEBSD_GUARDIAN_FIXTURE_ROOT
+from lurker_lab.suites.freebsd.freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
+from lurker_lab.suites.macos.macos_partition_evidence import PARTITION_IMAGE_BYTES
+from lurker_lab.suites.netbsd.netbsd_storage_fixture import NETBSD_FIXTURE_BASE
+from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL,
                                     REBOOT_OPERATION as OPENBSD_RAID1C_REBOOT)
-from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
-from .openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
+from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
+from lurker_lab.suites.openbsd.openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
 
 
 def allocated_target(path):

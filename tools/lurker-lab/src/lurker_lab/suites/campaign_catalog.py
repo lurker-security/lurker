@@ -19,11 +19,11 @@ def campaign_catalog(hosts, campaign, *, stress_hosts=()):
         raise ValueError("select one campaign host")
     host = hosts[0]
     if host == "openbsd" and campaign == "signatures":
-        from .openbsd_signature_campaign import signature_recipe
+        from lurker_lab.suites.openbsd.openbsd_signature_campaign import signature_recipe
         catalog, rows = {"schema": 1, "kind": "qa", "recipes": {}}, []
         recipes = [signature_recipe()]
     elif host == "macos" and campaign == "cryptomator-fence":
-        from .macos_fence_campaign import fence_recipe
+        from lurker_lab.suites.macos.macos_fence_campaign import fence_recipe
         catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
         recipes = [fence_recipe()]
     elif campaign == "power-loss":

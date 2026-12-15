@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from lurker_lab.suites import openbsd_crypto_devices as devices
+from lurker_lab.suites.openbsd import openbsd_crypto_devices as devices
 
 
 def ffs2_block():

@@ -4,10 +4,10 @@ import os
 
 from .age_passphrase import terminal_check
 from .installed_helper import installed_package_unchanged
-from .linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_namespace import protected_payload_snapshot
-from .netbsd_cgd_parameters import read_cgd_sidecar
+from lurker_lab.suites.netbsd.netbsd_cgd_parameters import read_cgd_sidecar
 from .payload_inputs import load_payload_inputs
 from .storage_duplicate_recipe import DUPLICATE_ASSERTIONS, DUPLICATE_INPUTS
 from .storage_inventory import capture_storage

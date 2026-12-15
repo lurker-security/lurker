@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.freebsd_geli_profile import decode_geli_smoke_profile, freebsd_geli_image_bytes, read_geli_smoke_profile
+from lurker_lab.suites.freebsd.freebsd_geli_profile import decode_geli_smoke_profile, freebsd_geli_image_bytes, read_geli_smoke_profile
 
 
 IMAGE_BYTES = 536870912

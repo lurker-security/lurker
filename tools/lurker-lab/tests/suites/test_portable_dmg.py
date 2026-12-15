@@ -9,7 +9,7 @@ from unittest.mock import patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites import portable_dmg as dmg
 from lurker_lab.suites import portable_dmg_profile as profile
-from lurker_lab.suites.macos_copy import copy_app_files
+from lurker_lab.suites.macos.macos_copy import copy_app_files
 from test_mach_o import image, linkage
 import test_macos_app
 

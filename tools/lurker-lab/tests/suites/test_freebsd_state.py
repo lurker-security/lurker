@@ -2,7 +2,7 @@ import platform
 import shutil
 import unittest
 
-from lurker_lab.suites.freebsd_state import assigned_partition_restored, observe, parse_geom, parse_mounts, storage_restored
+from lurker_lab.suites.freebsd.freebsd_state import assigned_partition_restored, observe, parse_geom, parse_mounts, storage_restored
 
 
 MESH = b'<mesh><class id="class"><name>DISK</name><geom id="geom"><class ref="class"/><provider id="provider"><geom ref="geom"/><name>disk0</name><mediasize>1048576</mediasize></provider></geom></class></mesh>'

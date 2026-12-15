@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 import uuid
 
-from lurker_lab.suites import freebsd_storage_fixture as control
+from lurker_lab.suites.freebsd import freebsd_storage_fixture as control
 
 
 class FreeBSDFixtureControls(unittest.TestCase):

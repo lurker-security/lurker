@@ -2,7 +2,7 @@ import ast
 import inspect
 import unittest
 
-from lurker_lab.suites.macos_processes import app_references
+from lurker_lab.suites.macos.macos_processes import app_references
 
 
 class MacAppReferenceControls(unittest.TestCase):

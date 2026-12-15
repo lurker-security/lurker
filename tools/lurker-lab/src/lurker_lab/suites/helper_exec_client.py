@@ -16,8 +16,8 @@ from lurker_lab.common.source import private_directory
 from .bundles import load_json
 from lurker_lab.common.commands import utc_now, utc_text
 from .helper_exec_observer import helper_exec_observer_source
-from .linux_guard import administrator_python, root_path
-from .linux_process_identity import linux_process_identity
+from lurker_lab.suites.linux.linux_guard import administrator_python, root_path
+from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
 from .schema import timestamp
 from .x11_input_process import _BOOTSTRAP
 

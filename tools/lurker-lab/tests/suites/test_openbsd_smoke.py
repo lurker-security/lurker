@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.openbsd_smoke import capture_state, cli_smoke
+from lurker_lab.suites.openbsd.openbsd_smoke import capture_state, cli_smoke
 import test_workspace as fixtures
 
 
@@ -54,7 +54,7 @@ class NativeOpenbsdSmokeControls(unittest.TestCase):
 
     def run_smoke(self):
         case = self.fixture.case('S01', host='openbsd')
-        with patch('lurker_lab.suites.freebsd_smoke.installed_candidate', side_effect=self.installed):
+        with patch('lurker_lab.suites.freebsd.freebsd_smoke.installed_candidate', side_effect=self.installed):
             return case.run(lambda current: cli_smoke(current, self.inputs, self.identity, {}))
 
     def test_help_and_unknown_command_leave_all_native_storage_inventories_unchanged(self):

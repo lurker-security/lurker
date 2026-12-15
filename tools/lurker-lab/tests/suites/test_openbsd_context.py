@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.openbsd_context import verify_context
+from lurker_lab.suites.openbsd.openbsd_context import verify_context
 
 
 class OpenbsdContextControls(unittest.TestCase):
@@ -25,9 +25,9 @@ class OpenbsdContextControls(unittest.TestCase):
 
     def verify(self, native=None, query=None):
         with patch('platform.system', return_value='OpenBSD'), patch('platform.release', return_value='8.0'), patch('platform.machine', return_value='amd64'), \
-                patch('lurker_lab.suites.openbsd_context.root_path', side_effect=lambda value, directory=False, single=False: Path(value)), \
-                patch('lurker_lab.suites.openbsd_context.native_toolchain', return_value=self.toolchain), \
-                patch('lurker_lab.suites.openbsd_context.sha256_file', return_value=self.sha), \
+                patch('lurker_lab.suites.openbsd.openbsd_context.root_path', side_effect=lambda value, directory=False, single=False: Path(value)), \
+                patch('lurker_lab.suites.openbsd.openbsd_context.native_toolchain', return_value=self.toolchain), \
+                patch('lurker_lab.suites.openbsd.openbsd_context.sha256_file', return_value=self.sha), \
                 patch.object(Path, 'resolve', autospec=True, side_effect=lambda path, strict=False: path):
             return verify_context(self.native if native is None else native, query or self.query)
 
@@ -65,17 +65,17 @@ class OpenbsdContextControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'runtime bytes or resolved path changed'):
             self.verify(native)
         native.update(schema=2, relink={original: archive})
-        with patch('lurker_lab.suites.openbsd_context.relink_input', return_value=archive) as observe:
+        with patch('lurker_lab.suites.openbsd.openbsd_context.relink_input', return_value=archive) as observe:
             value = self.verify(native)
             self.assertTrue(value['valid'])
             self.assertEqual(value['relinked_runtime'], {original: {'sha256': self.sha, 'input_sha256': archive['sha256']}})
             observe.assert_called_once_with(original, Path(original), 'amd64')
         for changed in (None, archive | {'sha256': '3'*64}, archive | {'path': '/other/input.a'}):
-            with (self.subTest(changed=changed), patch('lurker_lab.suites.openbsd_context.relink_input', return_value=changed),
+            with (self.subTest(changed=changed), patch('lurker_lab.suites.openbsd.openbsd_context.relink_input', return_value=changed),
                   self.assertRaisesRegex(ValueError, 'relink input changed or is unavailable')):
                 self.verify(native)
         native['paths'][original]['sha256'] = self.sha
-        with (patch('lurker_lab.suites.openbsd_context.relink_input', return_value=None),
+        with (patch('lurker_lab.suites.openbsd.openbsd_context.relink_input', return_value=None),
               self.assertRaisesRegex(ValueError, 'relink input changed or is unavailable')):
             self.verify(native)
 

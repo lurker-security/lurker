@@ -12,8 +12,8 @@ from unittest.mock import patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
 from lurker_lab.common.commands import utc_now,utc_text
-from lurker_lab.suites.linux_device_policy import linux_device_policy
-from lurker_lab.suites.linux_device_policy_recipe import linux_device_policy_recipe
+from lurker_lab.suites.linux.linux_device_policy import linux_device_policy
+from lurker_lab.suites.linux.linux_device_policy_recipe import linux_device_policy_recipe
 from lurker_lab.suites.schema import plan_row
 
 
@@ -26,9 +26,9 @@ class LinuxDevicePolicyControls(unittest.TestCase):
         self.mutation=None;self.diagnostic=True;self.fixture_calls=[];self.requests=[];self.fixtures=[]
         self.enterContext(patch('platform.system',return_value='Linux'))
         self.loop=self.enterContext(patch('pathlib.Path.is_char_device',return_value=True))
-        self.enterContext(patch('lurker_lab.suites.linux_device_policy.capture_storage',side_effect=self.capture))
-        self.enterContext(patch('lurker_lab.suites.linux_device_policy.installed_candidate',side_effect=self.admit))
-        self.enterContext(patch('lurker_lab.suites.linux_device_policy.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}))
+        self.enterContext(patch('lurker_lab.suites.linux.linux_device_policy.capture_storage',side_effect=self.capture))
+        self.enterContext(patch('lurker_lab.suites.linux.linux_device_policy.installed_candidate',side_effect=self.admit))
+        self.enterContext(patch('lurker_lab.suites.linux.linux_device_policy.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}))
         controls=self
         class Fixture:
             def __init__(self,*args):
@@ -39,7 +39,7 @@ class LinuxDevicePolicyControls(unittest.TestCase):
                     self.uncertain=True;raise ValueError('fixture verification failed')
                 self.claim={'loop':{'loop':'/dev/loop73'}};self.state={'status':'retired' if action=='retire' else 'ready'}
                 return {'claim':self.claim,'state':self.state}
-        self.enterContext(patch('lurker_lab.suites.linux_device_policy.PolicyDeviceFixture',Fixture))
+        self.enterContext(patch('lurker_lab.suites.linux.linux_device_policy.PolicyDeviceFixture',Fixture))
 
     def capture(self,case,inputs,identity,environment,label,**options):
         if label in {'storage-before','storage-after-release'}:return None,self.before

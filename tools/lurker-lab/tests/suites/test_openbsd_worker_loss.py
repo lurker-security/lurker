@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites import openbsd_worker_loss as worker
-from lurker_lab.suites.openbsd_preferences import openbsd_worker_loss_recipe
+from lurker_lab.suites.openbsd import openbsd_worker_loss as worker
+from lurker_lab.suites.openbsd.openbsd_preferences import openbsd_worker_loss_recipe
 
 
 class OpenBSDWorkerLossProgramTests(unittest.TestCase):

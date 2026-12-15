@@ -14,8 +14,8 @@ from .bundles import load_json
 
 from lurker_lab.common.formats.elf_libraries import dynamic_strings, elf_library_names
 from lurker_lab.common.checks.native_probe import native_query
-from .netbsd_context import NATIVE_TOOLS
-from .netbsd_guard import root_path
+from lurker_lab.suites.netbsd.netbsd_context import NATIVE_TOOLS
+from lurker_lab.suites.netbsd.netbsd_guard import root_path
 from lurker_lab.common.recipes.netbsd_inputs import dependency_paths
 from lurker_lab.common.formats.netbsd_metadata import PREFIX, inspect_build_info, inspect_plist
 from lurker_lab.common.formats.netbsd_package import CONTROLS, archive_inventory

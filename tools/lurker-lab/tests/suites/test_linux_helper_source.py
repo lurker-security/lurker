@@ -8,13 +8,13 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_helper_source import (administrator_helper_source_lease_source,linux_source_loop_candidates,
+from lurker_lab.suites.linux.linux_helper_source import (administrator_helper_source_lease_source,linux_source_loop_candidates,
                                                  find_helper_source_lease,observe_helper_source_lease)
 
 
 class HelperSourceDiscoveryControls(unittest.TestCase):
     def setUp(self):
-        self.module='lurker_lab.suites.linux_helper_source.';self.owner={'uid':1000,'boot':'original'}
+        self.module='lurker_lab.suites.linux.linux_helper_source.';self.owner={'uid':1000,'boot':'original'}
         self.launcher={'schema':1,'system':'Linux','birth_authority':'proc-start-ticks','pid':100001,'ppid':100000,
                        'uids':[1000]*4,'boot':'original','start_ticks':700,'state':'S','namespaces':{}}
         self.client=self.launcher|{'pid':100002,'ppid':100001,'uids':[0]*4,'start_ticks':701}

@@ -5,9 +5,9 @@ import unittest
 import uuid
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_ext4_identity import decode_ext4_superblock, linux_ext4_identity
-from lurker_lab.suites.linux_storage_fixture import administrator_storage_fixture_source
-from lurker_lab.suites.linux_storage_identity import linux_storage_route
+from lurker_lab.suites.linux.linux_ext4_identity import decode_ext4_superblock, linux_ext4_identity
+from lurker_lab.suites.linux.linux_storage_fixture import administrator_storage_fixture_source
+from lurker_lab.suites.linux.linux_storage_identity import linux_storage_route
 
 
 class LinuxExt4IdentityTests(unittest.TestCase):

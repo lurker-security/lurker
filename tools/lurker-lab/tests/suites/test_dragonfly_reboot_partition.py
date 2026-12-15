@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.dragonfly_plain_partition import administrator_dragonfly_plain_partition_source
-from lurker_lab.suites.dragonfly_preferences_observer import administrator_preferences_observer_source
+from lurker_lab.suites.dragonfly.dragonfly_plain_partition import administrator_dragonfly_plain_partition_source
+from lurker_lab.suites.dragonfly.dragonfly_preferences_observer import administrator_preferences_observer_source
 from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
 
 

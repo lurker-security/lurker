@@ -9,7 +9,7 @@ from unittest.mock import Mock,patch
 
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.suites.storage_commands import LINUX_STORAGE_FILESYSTEMS, TCRYPT_STORAGE_FILESYSTEMS, storage_cli_command
 from lurker_lab.suites.storage_prompts import (LinuxStoragePrompts,linux_prompt_context,storage_prompt_sequence,
                                                validate_linux_prompt_context)

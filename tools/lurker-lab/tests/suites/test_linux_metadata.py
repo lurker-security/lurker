@@ -8,8 +8,8 @@ from unittest.mock import Mock, patch
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.catalog import LINUX
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.linux_metadata import exercise_metadata
-from lurker_lab.suites.linux_metadata_recipe import linux_metadata_recipe
+from lurker_lab.suites.linux.linux_metadata import exercise_metadata
+from lurker_lab.suites.linux.linux_metadata_recipe import linux_metadata_recipe
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_scope import metadata_scope_keys
@@ -66,7 +66,7 @@ class LinuxMetadataControls(unittest.TestCase):
         fixture = SimpleNamespace(identity=SimpleNamespace(host_id='debian'), environment={'TMPDIR': root / 'tmp'},
                                   owner={'host_id': 'debian', 'uid': os.getuid()},
                                   call=Mock(side_effect=({'claim': claim}, bound, bound)))
-        module = 'lurker_lab.suites.linux_metadata.'
+        module = 'lurker_lab.suites.linux.linux_metadata.'
         self.enterContext(patch(module + 'storage_leaf_matches', return_value=True))
         self.enterContext(patch(module + 'linux_installed_lease_tools', return_value={'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}))
         self.enterContext(patch(module + 'installed_package_unchanged', return_value={'bytes_match': True, 'admin_owned': True}))
@@ -108,7 +108,7 @@ class LinuxMetadataControls(unittest.TestCase):
     def test_veracrypt_authenticates_the_original_keyfile_without_opening_a_mapper(self):
         case, fixture = self.make_case('keyfile', 'veracrypt')
         case.private_terminal_operation.return_value['tcrypt_header'] = expected_tcrypt_header('twofish')
-        with patch('lurker_lab.suites.linux_metadata.closed_ciphertext_digest', side_effect=['a'*64, 'a'*64]):
+        with patch('lurker_lab.suites.linux.linux_metadata.closed_ciphertext_digest', side_effect=['a'*64, 'a'*64]):
             self.exercise('keyfile', case, fixture)
         create = case.private_operation.call_args.args[1]
         authentication = case.private_terminal_operation.call_args
@@ -126,7 +126,7 @@ class LinuxMetadataControls(unittest.TestCase):
     def test_veracrypt_retains_a_changed_ciphertext_image(self):
         case, fixture = self.make_case('keyfile', 'veracrypt')
         case.private_terminal_operation.return_value['tcrypt_header'] = expected_tcrypt_header('twofish')
-        with patch('lurker_lab.suites.linux_metadata.closed_ciphertext_digest', side_effect=['a'*64, 'b'*64]):
+        with patch('lurker_lab.suites.linux.linux_metadata.closed_ciphertext_digest', side_effect=['a'*64, 'b'*64]):
             with self.assertRaisesRegex(CaseFailed, 'metadata-closed-source-preserved'):
                 self.exercise('keyfile', case, fixture)
         self.assertTrue(fixture.uncertain)
@@ -137,7 +137,7 @@ class LinuxMetadataControls(unittest.TestCase):
         case, fixture = self.make_case('passphrase', 'veracrypt', 'login-user')
         case.private_terminal_operation.return_value['tcrypt_header'] = expected_tcrypt_header('twofish')
         self.assertEqual(required_capabilities(case.recipe), {'fuse.device-access', 'kernel.module.fuse'})
-        namespace = 'lurker_lab.suites.linux_metadata.'
+        namespace = 'lurker_lab.suites.linux.linux_metadata.'
         with (patch(namespace + 'closed_ciphertext_digest', return_value='a'*64),
               patch(namespace + 'no_private_sessions', return_value=True) as empty):
             self.exercise('passphrase', case, fixture)
@@ -154,7 +154,7 @@ class LinuxMetadataControls(unittest.TestCase):
     def test_mixed_veracrypt_binds_the_native_prompt_sequence_to_its_original_stage(self):
         case, fixture = self.make_case('passphrase', 'veracrypt')
         case.private_terminal_operation.return_value['tcrypt_header'] = expected_tcrypt_header('twofish')
-        with patch('lurker_lab.suites.linux_metadata.closed_ciphertext_digest', return_value='a'*64):
+        with patch('lurker_lab.suites.linux.linux_metadata.closed_ciphertext_digest', return_value='a'*64):
             self.exercise('passphrase', case, fixture)
         create, read = case.private_terminal_operation.call_args_list
         self.assertEqual(create.args[1], [self.binary, 'create', '--type', 'veracrypt', '--cipher', 'twofish', self.image, '0.5'])

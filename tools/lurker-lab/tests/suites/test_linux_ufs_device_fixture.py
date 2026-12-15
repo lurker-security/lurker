@@ -12,12 +12,12 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import UUID
 
-from lurker_lab.suites.linux_hammer2_identity import decode_hammer2_superblock, hammer2_header_crc
-from lurker_lab.suites.linux_loop_identity import storage_source_record
-from lurker_lab.suites.linux_mapper_superblock import observe_mapper_superblock
-from lurker_lab.suites.linux_ufs_device_fixture import UFS_DEVICE_BYTES, administrator_ufs_device_source, ufs_device_profile
+from lurker_lab.suites.linux.linux_hammer2_identity import decode_hammer2_superblock, hammer2_header_crc
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_mapper_superblock import observe_mapper_superblock
+from lurker_lab.suites.linux.linux_ufs_device_fixture import UFS_DEVICE_BYTES, administrator_ufs_device_source, ufs_device_profile
 from lurker_lab.suites.storage_smoke import storage_open_chain_matches
-from lurker_lab.suites import linux_btrfs_features
+from lurker_lab.suites.linux import linux_btrfs_features
 
 
 class UfsDeviceFixtureControls(unittest.TestCase):

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
-from lurker_lab.suites.macos_payload import MacImageMountProbe, run_phase
+from lurker_lab.suites.macos.macos_payload import MacImageMountProbe, run_phase
 
 
 class MacPayloadMountControls(unittest.TestCase):
@@ -21,7 +21,7 @@ class MacPayloadMountControls(unittest.TestCase):
     def test_held_descriptor_and_named_mount_match_the_apfs_block_device(self):
         st_dev = os.fstat(self.descriptor).st_dev
         block = SimpleNamespace(st_mode=stat.S_IFBLK, st_rdev=st_dev)
-        with patch('lurker_lab.suites.macos_payload.os.stat', return_value=block):
+        with patch('lurker_lab.suites.macos.macos_payload.os.stat', return_value=block):
             observed = self.probe.identity(str(self.root), self.descriptor)
             self.assertEqual(observed['filesystem'], 'apfs')
             self.assertEqual(observed['root']['device'], st_dev)
@@ -32,7 +32,7 @@ class MacPayloadMountControls(unittest.TestCase):
     def test_foreign_descriptor_device_is_rejected(self):
         st_dev = os.fstat(self.descriptor).st_dev
         block = SimpleNamespace(st_mode=stat.S_IFBLK, st_rdev=st_dev + 1)
-        with patch('lurker_lab.suites.macos_payload.os.stat', return_value=block):
+        with patch('lurker_lab.suites.macos.macos_payload.os.stat', return_value=block):
             with self.assertRaisesRegex(ValueError, 'admitted Mac block device'):
                 self.probe.identity(str(self.root), self.descriptor)
 
@@ -42,13 +42,13 @@ class MacPayloadMountControls(unittest.TestCase):
         request = {'schema': 1, 'phase': 'append', 'journal': str(self.root / 'journal'),
                    'inputs': str(self.root / 'inputs'), 'mount': mount, 'compiled': compiled}
         guard = MagicMock()
-        with (patch('lurker_lab.suites.macos_payload.platform.system', return_value='Darwin'),
-              patch('lurker_lab.suites.macos_payload.os.getuid', return_value=501),
-              patch('lurker_lab.suites.macos_payload.os.geteuid', return_value=501),
-              patch('lurker_lab.suites.macos_payload.load_payload_inputs') as inputs,
-              patch('lurker_lab.suites.macos_payload.NativeMountProbe') as probe,
-              patch('lurker_lab.suites.macos_payload.MountGuard', return_value=guard) as held,
-              patch('lurker_lab.suites.macos_payload.run_payload_phase') as run):
+        with (patch('lurker_lab.suites.macos.macos_payload.platform.system', return_value='Darwin'),
+              patch('lurker_lab.suites.macos.macos_payload.os.getuid', return_value=501),
+              patch('lurker_lab.suites.macos.macos_payload.os.geteuid', return_value=501),
+              patch('lurker_lab.suites.macos.macos_payload.load_payload_inputs') as inputs,
+              patch('lurker_lab.suites.macos.macos_payload.NativeMountProbe') as probe,
+              patch('lurker_lab.suites.macos.macos_payload.MountGuard', return_value=guard) as held,
+              patch('lurker_lab.suites.macos.macos_payload.run_payload_phase') as run):
             self.assertIs(run_phase(request), run.return_value)
             probe.assert_called_once_with(compiled)
             held.assert_called_once_with(mount['mountpoint'], mount, 501, probe=probe.return_value)
@@ -70,13 +70,13 @@ class MacPayloadMountControls(unittest.TestCase):
         request = {'schema': 1, 'phase': 'namespace', 'journal': str(self.root / 'namespace'),
                    'inputs': str(self.root / 'inputs'), 'mount': mount}
         guard = MagicMock()
-        with (patch('lurker_lab.suites.macos_payload.platform.system', return_value='Darwin'),
-              patch('lurker_lab.suites.macos_payload.os.getuid', return_value=501),
-              patch('lurker_lab.suites.macos_payload.os.geteuid', return_value=501),
-              patch('lurker_lab.suites.macos_payload.load_payload_inputs') as inputs,
-              patch('lurker_lab.suites.macos_payload.MacImageMountProbe') as probe,
-              patch('lurker_lab.suites.macos_payload.MountGuard', return_value=guard) as held,
-              patch('lurker_lab.suites.macos_payload.run_namespace_phase') as namespace):
+        with (patch('lurker_lab.suites.macos.macos_payload.platform.system', return_value='Darwin'),
+              patch('lurker_lab.suites.macos.macos_payload.os.getuid', return_value=501),
+              patch('lurker_lab.suites.macos.macos_payload.os.geteuid', return_value=501),
+              patch('lurker_lab.suites.macos.macos_payload.load_payload_inputs') as inputs,
+              patch('lurker_lab.suites.macos.macos_payload.MacImageMountProbe') as probe,
+              patch('lurker_lab.suites.macos.macos_payload.MountGuard', return_value=guard) as held,
+              patch('lurker_lab.suites.macos.macos_payload.run_namespace_phase') as namespace):
             self.assertIs(run_phase(request), namespace.return_value)
             held.assert_called_once_with(mount['mountpoint'], probe.return_value.identity.return_value, 501,
                                          probe=probe.return_value)
@@ -88,13 +88,13 @@ class MacPayloadMountControls(unittest.TestCase):
         request = {'schema': 1, 'phase': 'namespace', 'journal': str(self.root / 'namespace'),
                    'inputs': str(self.root / 'inputs'), 'mount': mount, 'compiled': compiled}
         guard = MagicMock()
-        with (patch('lurker_lab.suites.macos_payload.platform.system', return_value='Darwin'),
-              patch('lurker_lab.suites.macos_payload.os.getuid', return_value=501),
-              patch('lurker_lab.suites.macos_payload.os.geteuid', return_value=501),
-              patch('lurker_lab.suites.macos_payload.load_payload_inputs') as inputs,
-              patch('lurker_lab.suites.macos_payload.NativeMountProbe') as probe,
-              patch('lurker_lab.suites.macos_payload.MountGuard', return_value=guard) as held,
-              patch('lurker_lab.suites.macos_payload.run_namespace_phase') as namespace):
+        with (patch('lurker_lab.suites.macos.macos_payload.platform.system', return_value='Darwin'),
+              patch('lurker_lab.suites.macos.macos_payload.os.getuid', return_value=501),
+              patch('lurker_lab.suites.macos.macos_payload.os.geteuid', return_value=501),
+              patch('lurker_lab.suites.macos.macos_payload.load_payload_inputs') as inputs,
+              patch('lurker_lab.suites.macos.macos_payload.NativeMountProbe') as probe,
+              patch('lurker_lab.suites.macos.macos_payload.MountGuard', return_value=guard) as held,
+              patch('lurker_lab.suites.macos.macos_payload.run_namespace_phase') as namespace):
             self.assertIs(run_phase(request), namespace.return_value)
             held.assert_called_once_with(mount['mountpoint'], mount, 501, probe=probe.return_value)
             namespace.assert_called_once_with(guard.__enter__.return_value, inputs.return_value, 'write', request['journal'])
@@ -107,13 +107,13 @@ class MacPayloadMountControls(unittest.TestCase):
         profile = {'directory': {'inode': 3}, 'database': {'inode': 4}}
         request = {'schema': 1, 'phase': 'append', 'journal': str(self.root / 'sqlite'),
                    'expected_profile': profile, 'mount': mount}
-        with (patch('lurker_lab.suites.macos_payload.platform.system', return_value='Darwin'),
-              patch('lurker_lab.suites.macos_payload.os.getuid', return_value=501),
-              patch('lurker_lab.suites.macos_payload.os.geteuid', return_value=501),
-              patch('lurker_lab.suites.macos_payload.load_payload_inputs') as inputs,
-              patch('lurker_lab.suites.macos_payload.MacImageMountProbe') as probe,
-              patch('lurker_lab.suites.macos_payload.MountGuard') as held,
-              patch('lurker_lab.suites.macos_payload.run_mounted_sqlite') as sqlite):
+        with (patch('lurker_lab.suites.macos.macos_payload.platform.system', return_value='Darwin'),
+              patch('lurker_lab.suites.macos.macos_payload.os.getuid', return_value=501),
+              patch('lurker_lab.suites.macos.macos_payload.os.geteuid', return_value=501),
+              patch('lurker_lab.suites.macos.macos_payload.load_payload_inputs') as inputs,
+              patch('lurker_lab.suites.macos.macos_payload.MacImageMountProbe') as probe,
+              patch('lurker_lab.suites.macos.macos_payload.MountGuard') as held,
+              patch('lurker_lab.suites.macos.macos_payload.run_mounted_sqlite') as sqlite):
             self.assertIs(run_phase(request), sqlite.return_value)
             held.assert_called_once_with(mount['mountpoint'], probe.return_value.identity.return_value, 501,
                                          probe=probe.return_value)

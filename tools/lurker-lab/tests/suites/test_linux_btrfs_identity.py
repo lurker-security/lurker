@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_btrfs_identity import decode_btrfs_identity,linux_btrfs_identity
+from lurker_lab.suites.linux.linux_btrfs_identity import decode_btrfs_identity,linux_btrfs_identity
 
 
 def packets(**changes):

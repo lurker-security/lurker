@@ -9,9 +9,9 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_lease_identity import lease_primitives_source
-from lurker_lab.suites.linux_lease_watch import LinuxLeaseWatch,linux_pidfd_witness
-from lurker_lab.suites.linux_process_identity import linux_process_identity
+from lurker_lab.suites.linux.linux_lease_identity import lease_primitives_source
+from lurker_lab.suites.linux.linux_lease_watch import LinuxLeaseWatch,linux_pidfd_witness
+from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
 
 
 @unittest.skipUnless(platform.system()=='Linux','Linux pidfds are required')
@@ -42,7 +42,7 @@ class LinuxLeaseWatchControls(unittest.TestCase):
         helper=watcher|{'pid':74,'uids':[0]*4,'start_ticks':8}
         def identity(pid):return watcher if pid==73 else helper
         read=unittest.mock.Mock(return_value=b'Pid:\t74\nNSpid:\t74\n')
-        with patch('os.geteuid',return_value=0),patch('lurker_lab.suites.linux_lease_watch.linux_process_identity',side_effect=identity), \
+        with patch('os.geteuid',return_value=0),patch('lurker_lab.suites.linux.linux_lease_watch.linux_process_identity',side_effect=identity), \
              patch('os.readlink',return_value='anon_inode:[pidfd]'),patch('os.open',return_value=8),patch('os.close'),patch('os.read',read):
             self.assertEqual(linux_pidfd_witness(watcher,9,helper)['original_start_ticks'],8)
             with self.assertRaises(ValueError):linux_pidfd_witness(watcher,9,helper|{'start_ticks':9})

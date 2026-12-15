@@ -8,10 +8,10 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_lease_identity import lease_primitives_source
-from lurker_lab.suites.linux_lease_watch import LinuxLeaseWatch
-from lurker_lab.suites.linux_process_identity import linux_process_identity
-from lurker_lab.suites.linux_process_watch import LinuxProcessWatch,linux_process_pidfd_witness
+from lurker_lab.suites.linux.linux_lease_identity import lease_primitives_source
+from lurker_lab.suites.linux.linux_lease_watch import LinuxLeaseWatch
+from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
+from lurker_lab.suites.linux.linux_process_watch import LinuxProcessWatch,linux_process_pidfd_witness
 
 
 @unittest.skipUnless(platform.system()=='Linux','Linux process handles are required')
@@ -35,7 +35,7 @@ class ExplicitProcessWatchControls(unittest.TestCase):
         watcher={'pid':73,'uids':[1000]*4,'boot':'original','namespaces':{},'state':'S','start_ticks':700}
         target=watcher|{'pid':74,'start_ticks':701}
         def identity(pid):return watcher if pid==73 else target
-        with patch('os.geteuid',return_value=0),patch('lurker_lab.suites.linux_process_watch.linux_process_identity',side_effect=identity), \
+        with patch('os.geteuid',return_value=0),patch('lurker_lab.suites.linux.linux_process_watch.linux_process_identity',side_effect=identity), \
              patch('os.readlink',return_value='anon_inode:[pidfd]'),patch('os.open',return_value=8),patch('os.close'), \
              patch('os.read',return_value=b'Pid:\t74\nNSpid:\t74\n'):
             self.assertEqual(linux_process_pidfd_witness(watcher,9,target,1000)['pid'],74)

@@ -7,8 +7,8 @@ from unittest.mock import MagicMock, Mock, patch
 
 from lurker_lab.suites.catalog import PILOT_IDS
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.netbsd_mapping_case import netbsd_mapping_case
-from lurker_lab.suites.netbsd_mapping_recipe import netbsd_mapping_recipe
+from lurker_lab.suites.netbsd.netbsd_mapping_case import netbsd_mapping_case
+from lurker_lab.suites.netbsd.netbsd_mapping_recipe import netbsd_mapping_recipe
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.worker import required_capabilities
 
@@ -45,7 +45,7 @@ class NetBSDMappingCaseTests(unittest.TestCase):
                 return result
 
             case.private_terminal_operation = Mock(side_effect=private_terminal)
-            context = "lurker_lab.suites.netbsd_mapping_case."
+            context = "lurker_lab.suites.netbsd.netbsd_mapping_case."
             with (patch("platform.system", return_value="NetBSD"),
                   patch(context + "installed_candidate", return_value="/usr/pkg/bin/lurker"),
                   patch(context + "installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}),

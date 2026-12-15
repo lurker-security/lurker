@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.linux_directory_access import observe_unrelated_directory_access
+from lurker_lab.suites.linux.linux_directory_access import observe_unrelated_directory_access
 from lurker_lab.suites.directory_payload import directory_payload
 from lurker_lab.suites.directory_payload_case import directory_payload_receipt
 

@@ -5,15 +5,15 @@ import platform
 import secrets
 
 from .age_passphrase import terminal_check
-from .dragonfly_fixture_case import DragonFlyStorageFixture
-from .freebsd_fixture_case import FreeBSDStorageFixture
+from lurker_lab.suites.dragonfly.dragonfly_fixture_case import DragonFlyStorageFixture
+from lurker_lab.suites.freebsd.freebsd_fixture_case import FreeBSDStorageFixture
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from .macos_option_fixture import MacOptionFixture
-from .macos_storage_refusal import macos_storage_refusal
-from .netbsd_fixture_case import NetBSDStorageFixture
-from .openbsd_fixture_case import OpenBSDStorageFixture
+from lurker_lab.suites.macos.macos_option_fixture import MacOptionFixture
+from lurker_lab.suites.macos.macos_storage_refusal import macos_storage_refusal
+from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
+from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture
 from .private_cleanup import cleanup_private_trees, observe_tree
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure

@@ -3,7 +3,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_lease_identity import lease_primitives_source,linux_lease_source_peer
+from lurker_lab.suites.linux.linux_lease_identity import lease_primitives_source,linux_lease_source_peer
 
 
 class NativeLeaseJoinControls(unittest.TestCase):
@@ -20,7 +20,7 @@ class NativeLeaseJoinControls(unittest.TestCase):
                          {'fd':6,'kind':'socket','inode':92}]
         self.peers={91:{'socket_inode':91,'peer_inode':92,'uid':1000,'cookie':[11,0]},
                     92:{'socket_inode':92,'peer_inode':91,'uid':0,'cookie':[12,0]}}
-        module='lurker_lab.suites.linux_lease_identity.'
+        module='lurker_lab.suites.linux.linux_lease_identity.'
         self.enterContext(patch('os.geteuid',return_value=0));self.enterContext(patch('platform.system',return_value='Linux'))
         self.identities=self.enterContext(patch(module+'linux_process_identity',side_effect=self.identity))
         self.descriptors=self.enterContext(patch(module+'linux_process_descriptors',side_effect=self.fds))

@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.bsd_directory_access import observe_unrelated_directory
-from lurker_lab.suites.bsd_file_lifecycle import observe_pathconf_feature
-from lurker_lab.suites.bsd_storage_access import (ACTIONS, BASES, administrator_bsd_access_source,
+from lurker_lab.suites.bsd.bsd_directory_access import observe_unrelated_directory
+from lurker_lab.suites.bsd.bsd_file_lifecycle import observe_pathconf_feature
+from lurker_lab.suites.bsd.bsd_storage_access import (ACTIONS, BASES, administrator_bsd_access_source,
                                                   unrelated_bsd_access_denied)
 
 

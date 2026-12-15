@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.macos_device_refusal import MacDeviceRefusal, macos_device_policy_recipe, private_image_digest
+from lurker_lab.suites.macos.macos_device_refusal import MacDeviceRefusal, macos_device_policy_recipe, private_image_digest
 from lurker_lab.suites.operations import execute_case
 
 
@@ -54,8 +54,8 @@ class MacDeviceRefusalControls(unittest.TestCase):
         fixture = self.lifecycle
         self.steps = [item['id'] for item in self.recipe['assertions'][:3]]
         fixture.prepare_partition, fixture.verify, fixture.native = Mock(), Mock(return_value={}), Mock()
-        with patch('lurker_lab.suites.macos_device_refusal.macos_partition_node', return_value=(1, 2, 3)), \
-             patch('lurker_lab.suites.macos_device_refusal.installed_package_unchanged',
+        with patch('lurker_lab.suites.macos.macos_device_refusal.macos_partition_node', return_value=(1, 2, 3)), \
+             patch('lurker_lab.suites.macos.macos_device_refusal.installed_package_unchanged',
                    return_value={'bytes_match': True, 'admin_owned': True}):
             fixture.exercise(b'private')
         self.assertEqual(self.steps[-1], 'installed-source-unchanged')

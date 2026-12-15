@@ -2,7 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 
-from lurker_lab.suites.macos_smoke import cli_smoke
+from lurker_lab.suites.macos.macos_smoke import cli_smoke
 import test_workspace as fixtures
 
 
@@ -36,8 +36,8 @@ if sys.argv[1:] == ['--help']:
 
     def run_case(self):
         case = self.fixture.case('S01', host='macos')
-        with patch('lurker_lab.suites.freebsd_smoke.installed_candidate', side_effect=self.installed), \
-             patch('lurker_lab.suites.macos_smoke.capture_state', side_effect=self.capture):
+        with patch('lurker_lab.suites.freebsd.freebsd_smoke.installed_candidate', side_effect=self.installed), \
+             patch('lurker_lab.suites.macos.macos_smoke.capture_state', side_effect=self.capture):
             return case.run(lambda current: cli_smoke(current, self.fixture.inputs, SimpleNamespace(system='Darwin'), {}))
 
     def test_help_and_unknown_command_leave_native_storage_unchanged(self):

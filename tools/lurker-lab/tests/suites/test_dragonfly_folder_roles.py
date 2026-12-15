@@ -2,7 +2,7 @@
 
 import unittest
 
-from lurker_lab.suites.dragonfly_folder_roles import dragonfly_folder_roles_match
+from lurker_lab.suites.dragonfly.dragonfly_folder_roles import dragonfly_folder_roles_match
 
 
 class DragonFlyFolderRoleTests(unittest.TestCase):

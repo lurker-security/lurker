@@ -8,8 +8,8 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.netbsd_guard import administrator_python
-from lurker_lab.suites.netbsd_prepare import ROOT_PREPARE, namespace_state, prepare_netbsd
+from lurker_lab.suites.netbsd.netbsd_guard import administrator_python
+from lurker_lab.suites.netbsd.netbsd_prepare import ROOT_PREPARE, namespace_state, prepare_netbsd
 
 
 class NetbsdPreparationControls(unittest.TestCase):

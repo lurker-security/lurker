@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import json_bytes, read_json
-from lurker_lab.suites import macos_recovery as recovery
+from lurker_lab.suites.macos import macos_recovery as recovery
 
 
 class MacRecoveryTests(unittest.TestCase):

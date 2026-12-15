@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites import macos_window_lifecycle as desktop
+from lurker_lab.suites.macos import macos_window_lifecycle as desktop
 
 
 class MacWindowLifecycleTests(unittest.TestCase):

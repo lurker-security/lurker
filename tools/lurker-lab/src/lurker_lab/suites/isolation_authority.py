@@ -8,8 +8,8 @@ def native_guards(system):
     if system == 'OpenBSD':
         from lurker_lab.common import openbsd_guard
         return openbsd_guard
-    names = {'Linux': 'linux_guard', 'FreeBSD': 'pkg_guard', 'DragonFly': 'pkg_guard',
-             'NetBSD': 'netbsd_guard'}
+    names = {'Linux': 'linux.linux_guard', 'FreeBSD': 'pkg_guard', 'DragonFly': 'pkg_guard',
+             'NetBSD': 'netbsd.netbsd_guard'}
     if system not in names:
         raise ValueError('file isolation has no administrator adapter for this OS')
     return importlib.import_module('lurker_lab.suites.' + names[system])

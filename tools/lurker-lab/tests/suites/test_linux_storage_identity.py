@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_storage_identity import (administrator_storage_source,luks2_header_identity,
+from lurker_lab.suites.linux.linux_storage_identity import (administrator_storage_source,luks2_header_identity,
                                                       linux_storage_route,observe_linux_storage)
 
 
@@ -49,7 +49,7 @@ class NativeStorageChainControls(unittest.TestCase):
         self.profile={'uuid':self.header['uuid'],'payload_bytes':self.mapper['bytes']}
         self.request={'schema':1,'lock':{'uid':os.getuid(),'boot':'original-boot'},'image':str(self.image),
                       'expected_image':self.source,'loop':'/dev/loop7','mountpoint':str(self.root),'expected_mount':self.mounted}
-        prefix='lurker_lab.suites.linux_storage_identity.'
+        prefix='lurker_lab.suites.linux.linux_storage_identity.'
         self.enterContext(patch('os.geteuid',return_value=0));self.enterContext(patch('platform.system',return_value='Linux'))
         self.guard=self.enterContext(patch(prefix+'guard_owner',return_value=self.request['lock']))
         self.mount=self.enterContext(patch(prefix+'linux_mount_identity',return_value=self.mounted))
@@ -100,7 +100,7 @@ class NativeStorageChainControls(unittest.TestCase):
         with self.assertRaises(ValueError):observe_linux_storage(self.request)
 
     def test_luks1_requires_explicit_admission_and_matching_mapper_format(self):
-        prefix = 'lurker_lab.suites.linux_storage_identity.'
+        prefix = 'lurker_lab.suites.linux.linux_storage_identity.'
         luks1_uuid = self.mapper['uuid'].replace('LUKS2', 'LUKS1')
         profile = self.profile | {'format': 'luks1'}
         self.dm.return_value = self.mapper | {'uuid': luks1_uuid}
@@ -138,7 +138,7 @@ class NativeStorageChainControls(unittest.TestCase):
             observe_linux_storage(self.request, luks_format='tcrypt')
 
     def test_luks1_block_filesystem_chain_rechecks_the_matched_mapper(self):
-        prefix = 'lurker_lab.suites.linux_storage_identity.'
+        prefix = 'lurker_lab.suites.linux.linux_storage_identity.'
         mapper = self.mapper | {'uuid': self.mapper['uuid'].replace('LUKS2', 'LUKS1')}
         profile = self.profile | {'format': 'luks1'}
         lock = self.request['lock'] | {'host_id': 'debian'}
@@ -159,7 +159,7 @@ class NativeStorageChainControls(unittest.TestCase):
                     inspect.assert_called_with(mount, mapper)
 
     def test_wrong_schema_or_original_lock_refuses_before_mount_open(self):
-        prefix='lurker_lab.suites.linux_storage_identity.'
+        prefix='lurker_lab.suites.linux.linux_storage_identity.'
         with patch(prefix+'open_mount_directory') as opening:
             for request in (self.request|{'schema':True},self.request|{'command':'forbidden'}):
                 with self.assertRaises(ValueError):observe_linux_storage(request)

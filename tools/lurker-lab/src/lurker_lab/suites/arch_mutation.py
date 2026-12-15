@@ -3,7 +3,7 @@
 import inspect
 
 from .installed_files import observe_files
-from .linux_processes import active_references
+from lurker_lab.suites.linux.linux_processes import active_references
 from .arch_program import AUDITOR_SOURCE
 
 

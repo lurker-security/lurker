@@ -14,8 +14,8 @@ from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.common.commands import utc_now,utc_text
-from lurker_lab.suites.linux_guard import administrator_python,root_directory,save_record
-from lurker_lab.suites.linux_loop_identity import administrator_loop_source,storage_source_record
+from lurker_lab.suites.linux.linux_guard import administrator_python,root_directory,save_record
+from lurker_lab.suites.linux.linux_loop_identity import administrator_loop_source,storage_source_record
 from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.suites.storage_prompt_authority import LinuxPromptAuthority
 from lurker_lab.suites.storage_prompts import LinuxStoragePrompts,linux_prompt_context

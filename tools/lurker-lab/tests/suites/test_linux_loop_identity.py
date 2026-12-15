@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_loop_identity import (administrator_loop_source,decode_loop_status,
+from lurker_lab.suites.linux.linux_loop_identity import (administrator_loop_source,decode_loop_status,
                                                    observe_linux_loop,storage_source_record)
 
 
@@ -62,12 +62,12 @@ class LinuxLoopIdentityControls(unittest.TestCase):
         for uid,system,request in ((1000,'Linux',base),(0,'FreeBSD',base),
                                    (0,'Linux',base|{'schema':True}),(0,'Linux',base|{'command':'forbidden'})):
             with patch('os.geteuid',return_value=uid),patch('platform.system',return_value=system), \
-                 patch('lurker_lab.suites.linux_loop_identity.open_mount_directory') as opening:
+                 patch('lurker_lab.suites.linux.linux_loop_identity.open_mount_directory') as opening:
                 with self.assertRaises(ValueError):observe_linux_loop(request)
                 opening.assert_not_called()
         with patch('os.geteuid',return_value=0),patch('platform.system',return_value='Linux'), \
-             patch('lurker_lab.suites.linux_loop_identity.guard_owner',side_effect=ValueError('foreign owner')), \
-             patch('lurker_lab.suites.linux_loop_identity.open_mount_directory') as opening:
+             patch('lurker_lab.suites.linux.linux_loop_identity.guard_owner',side_effect=ValueError('foreign owner')), \
+             patch('lurker_lab.suites.linux.linux_loop_identity.open_mount_directory') as opening:
             with self.assertRaisesRegex(ValueError,'foreign owner'):observe_linux_loop(base)
             opening.assert_not_called()
 
@@ -101,7 +101,7 @@ class LinuxLoopDescriptorControls(unittest.TestCase):
         self.enterContext(patch('os.lstat',side_effect=lambda path,*a,**k:self.block if str(path)=='/dev/loop8' else real_lstat(path,*a,**k)))
         self.enterContext(patch('fcntl.ioctl',side_effect=ioctl))
         self.enterContext(patch('os.geteuid',return_value=0))
-        self.guard=self.enterContext(patch('lurker_lab.suites.linux_loop_identity.guard_owner',return_value=self.owner))
+        self.guard=self.enterContext(patch('lurker_lab.suites.linux.linux_loop_identity.guard_owner',return_value=self.owner))
 
     def test_original_held_image_matches_both_kernel_snapshots_and_the_current_path(self):
         result=observe_linux_loop(self.request)

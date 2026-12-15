@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.netbsd_cgd_parameters import cgd_parameters, read_cgd_sidecar
+from lurker_lab.suites.netbsd.netbsd_cgd_parameters import cgd_parameters, read_cgd_sidecar
 
 
 SIDE_CAR = (

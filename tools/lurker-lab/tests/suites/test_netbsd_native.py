@@ -5,19 +5,19 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.netbsd_native import configuration_text, retire_directories
+from lurker_lab.suites.netbsd.netbsd_native import configuration_text, retire_directories
 
 
 class NetbsdNativeBoundaryControls(unittest.TestCase):
     def test_private_configuration_cannot_encode_database_path_with_a_new_setting(self):
-        with patch('lurker_lab.suites.netbsd_native.root_path', side_effect=lambda value, directory=False: Path(value)):
+        with patch('lurker_lab.suites.netbsd.netbsd_native.root_path', side_effect=lambda value, directory=False: Path(value)):
             for value in ('/protected/database\nPKG_PATH=unbound', '/protected/ambiguous database'):
                 with self.subTest(value=value), self.assertRaises(ValueError):
                     configuration_text({'database': value, 'refcount_database': '/protected/refcount'})
 
     def test_registered_candidate_refuses_directory_retirement_before_any_filesystem_change(self):
         with tempfile.TemporaryDirectory() as directory, \
-                patch('lurker_lab.suites.netbsd_native.root_path', side_effect=lambda value, directory=False: Path(value)), \
+                patch('lurker_lab.suites.netbsd.netbsd_native.root_path', side_effect=lambda value, directory=False: Path(value)), \
                 patch.object(Path, 'rmdir') as remove:
             with self.assertRaisesRegex(ValueError, 'registration must be absent'):
                 retire_directories({}, directory, lambda argv: {'exit': 0, 'stdout': 'lurker-0.1.0\n', 'stderr': ''})
@@ -29,7 +29,7 @@ class NetbsdNativeBoundaryControls(unittest.TestCase):
             identity = {'device': 1, 'inode': 2, 'mode': 0o755}
             def checked(value, directory=False):
                 return database if str(value) == str(database) else SimpleNamespace(stat=lambda: SimpleNamespace(st_dev=1, st_ino=3, st_mode=0o40755))
-            with patch('lurker_lab.suites.netbsd_native.root_path', side_effect=checked), patch('os.path.lexists', return_value=True), \
+            with patch('lurker_lab.suites.netbsd.netbsd_native.root_path', side_effect=checked), patch('os.path.lexists', return_value=True), \
                     patch.object(Path, 'rmdir') as remove:
                 for value in ('usr/pkg/share/other', 'usr/pkg/bin', 'usr/pkg/share/lurker/../other', '/usr/pkg/share/lurker',
                               'usr/pkg/share/lurker'):

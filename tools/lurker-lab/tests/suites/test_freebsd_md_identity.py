@@ -2,7 +2,7 @@
 
 import unittest
 
-from lurker_lab.suites.freebsd_md_identity import freebsd_md_identity, freebsd_md_units
+from lurker_lab.suites.freebsd.freebsd_md_identity import freebsd_md_identity, freebsd_md_units
 
 
 SOURCE = {'device': 6118498389081897868, 'inode': 192201, 'mode': 0o100600, 'uid': 0, 'gid': 0, 'links': 1, 'bytes': 536870912}

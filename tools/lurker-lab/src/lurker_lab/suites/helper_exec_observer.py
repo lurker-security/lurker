@@ -4,10 +4,10 @@ import inspect
 
 from lurker_lab.common.records import reject_constant, unique_object
 from .bundles import load_json
-from .linux_exec_watch import linux_exec_watch_source
-from .linux_guard import guard_owner
-from .linux_helper_observer_channel import helper_observer_frame, read_helper_observer_initial
-from .linux_process_identity import (decode_linux_process_stat, decode_linux_process_status, linux_proc_bytes,
+from lurker_lab.suites.linux.linux_exec_watch import linux_exec_watch_source
+from lurker_lab.suites.linux.linux_guard import guard_owner
+from lurker_lab.suites.linux.linux_helper_observer_channel import helper_observer_frame, read_helper_observer_initial
+from lurker_lab.suites.linux.linux_process_identity import (decode_linux_process_stat, decode_linux_process_status, linux_proc_bytes,
                                      linux_process_boot, linux_process_identity, linux_process_stat, linux_original_process_absence)
 
 

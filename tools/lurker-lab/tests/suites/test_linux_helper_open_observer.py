@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 
-from lurker_lab.suites.linux_helper_open_observer import administrator_helper_open_observer_source
+from lurker_lab.suites.linux.linux_helper_open_observer import administrator_helper_open_observer_source
 
 
 CONTROL_LIFETIME='''

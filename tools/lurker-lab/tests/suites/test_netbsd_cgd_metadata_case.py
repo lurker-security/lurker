@@ -14,9 +14,9 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case, CaseFailed
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.netbsd_cgd_metadata_case import netbsd_cgd_metadata_case
-from lurker_lab.suites.netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
-from lurker_lab.suites.netbsd_cgd_parameters import cgd_parameters
+from lurker_lab.suites.netbsd.netbsd_cgd_metadata_case import netbsd_cgd_metadata_case
+from lurker_lab.suites.netbsd.netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
+from lurker_lab.suites.netbsd.netbsd_cgd_parameters import cgd_parameters
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import metadata_scope_keys
 
@@ -71,7 +71,7 @@ class NetBSDCgdMetadataCaseTests(unittest.TestCase):
             case.check("installed-artifact-match", True)
             return SimpleNamespace(command=command)
 
-        module = "lurker_lab.suites.netbsd_cgd_metadata_case."
+        module = "lurker_lab.suites.netbsd.netbsd_cgd_metadata_case."
         with (patch(module + "private_environment", return_value={}),
               patch(module + "NetBSDStorageFixture", return_value=fixture),
               patch(module + "CliStorageFrontend", side_effect=frontend),

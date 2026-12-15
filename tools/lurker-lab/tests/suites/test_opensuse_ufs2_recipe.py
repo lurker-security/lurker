@@ -1,7 +1,7 @@
 import unittest
 
 from lurker_lab.suites.catalog import key_for
-from lurker_lab.suites.opensuse_ufs2_recipe import opensuse_ufs2_recipe
+from lurker_lab.suites.linux.opensuse_ufs2_recipe import opensuse_ufs2_recipe
 from lurker_lab.suites.storage_recipe import storage_case_recipe, storage_smoke_recipe
 from lurker_lab.suites.worker import required_capabilities
 

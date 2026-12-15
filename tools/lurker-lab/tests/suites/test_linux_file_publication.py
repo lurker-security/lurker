@@ -3,9 +3,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.linux_file_publication import (CLOSE_WRITE, CREATE, INOTIFY_EVENT, MODIFY, MOVED_FROM, MOVED_TO,
+from lurker_lab.suites.linux.linux_file_publication import (CLOSE_WRITE, CREATE, INOTIFY_EVENT, MODIFY, MOVED_FROM, MOVED_TO,
                                                       OVERFLOW, ReplacementWatch, publish_events)
-from lurker_lab.suites.linux_force import fresh_source_names
+from lurker_lab.suites.linux.linux_force import fresh_source_names
 
 
 def event(leaf, mask, cookie=0, descriptor=3):

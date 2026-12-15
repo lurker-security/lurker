@@ -13,7 +13,7 @@ from lurker_lab.common.records import atomic_json
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.common.openbsd_guard import administrator_python
-from lurker_lab.suites.openbsd_mount import administrator_mount_source
+from lurker_lab.suites.openbsd.openbsd_mount import administrator_mount_source
 
 
 @unittest.skipUnless(platform.system()=='OpenBSD' and os.environ.get('LURKER_LAB_ISOLATION_HOST'),

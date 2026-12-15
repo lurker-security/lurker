@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_btrfs_features import ACL, FICLONE, observe_btrfs_features, observe_xfs_features
+from lurker_lab.suites.linux.linux_btrfs_features import ACL, FICLONE, observe_btrfs_features, observe_xfs_features
 
 
 @unittest.skipUnless(platform.system() == "Linux", "requires Linux filesystem probe APIs")

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_bytes, atomic_json
 from lurker_lab.common.transport.ssh import Identity
-from lurker_lab.suites.freebsd_shutdown import V10_KEY
+from lurker_lab.suites.freebsd.freebsd_shutdown import V10_KEY
 from lurker_lab.suites.payload_spec import payload_expectations
 from lurker_lab.suites.round_reboot import FIXTURE_ROOT, reboot_stage_name, run_reboot_case
 

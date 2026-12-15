@@ -8,10 +8,10 @@ import re
 from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import private_directory
-from .linux_create_retirement import administrator_create_absence_source
-from .linux_cryptsetup_policy import administrator_create_policy_source, expected_cryptsetup_create
-from .linux_process_identity import linux_process_identity
-from .linux_process_watch import LinuxProcessWatch
+from lurker_lab.suites.linux.linux_create_retirement import administrator_create_absence_source
+from lurker_lab.suites.linux.linux_cryptsetup_policy import administrator_create_policy_source, expected_cryptsetup_create
+from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
+from lurker_lab.suites.linux.linux_process_watch import LinuxProcessWatch
 from .schema import timestamp
 from .storage_prompt_authority import native_storage_query
 from .storage_prompts import validate_linux_prompt_context

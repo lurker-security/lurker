@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.dragonfly_luks1_chain import (dragonfly_chain_matches, dragonfly_hammer2_luks1_identity,
+from lurker_lab.suites.dragonfly.dragonfly_luks1_chain import (dragonfly_chain_matches, dragonfly_hammer2_luks1_identity,
                                                     dragonfly_luks1_session)
 
 
@@ -70,7 +70,7 @@ class DragonFlyLuks1SessionTests(unittest.TestCase):
     def test_hammer2_reads_both_ids_for_the_exact_data_pfs(self):
         target = '/owned/mnt'
         pfs, cluster = 'a1a2b3b4-c1c2-4321-841a-1234567890ab', 'b1b2c3c4-d1d2-4321-841a-1234567890ab'
-        with patch('lurker_lab.suites.dragonfly_luks1_chain.dragonfly_storage_read', side_effect=[pfs, cluster]) as read:
+        with patch('lurker_lab.suites.dragonfly.dragonfly_luks1_chain.dragonfly_storage_read', side_effect=[pfs, cluster]) as read:
             result = dragonfly_hammer2_luks1_identity(target, 4096, 'query')
             self.assertEqual(result, {'system': 'DragonFly', 'filesystem': 'hammer2', 'bytes': 4096,
                                       'pfs_fsid': pfs, 'cluster_uuid': cluster})

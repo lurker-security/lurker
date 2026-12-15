@@ -3,13 +3,13 @@
 from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX, key_for
 from .development_catalog import DISTRIBUTION_CASES
-from .bsd_veracrypt_lifecycle import dragonfly_veracrypt_lifecycle_recipe
-from .dragonfly_folder_lifecycle import FOLDER_VARIANTS, dragonfly_folder_lifecycle_recipe
-from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
-from .dragonfly_preferences import dragonfly_go_backing_recipe
-from .freebsd_guardian_file import BACKENDS as GUARDIAN_BACKENDS, FILE_SYSTEMS as GUARDIAN_FILESYSTEMS, guardian_case_key
-from .linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS
-from .openbsd_raid1c_recipe import SURVIVOR_SLOTS, openbsd_raid1c_survivor_recipe
+from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import dragonfly_veracrypt_lifecycle_recipe
+from lurker_lab.suites.dragonfly.dragonfly_folder_lifecycle import FOLDER_VARIANTS, dragonfly_folder_lifecycle_recipe
+from lurker_lab.suites.dragonfly.dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
+from lurker_lab.suites.dragonfly.dragonfly_preferences import dragonfly_go_backing_recipe
+from lurker_lab.suites.freebsd.freebsd_guardian_file import BACKENDS as GUARDIAN_BACKENDS, FILE_SYSTEMS as GUARDIAN_FILESYSTEMS, guardian_case_key
+from lurker_lab.suites.linux.linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS
+from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import SURVIVOR_SLOTS, openbsd_raid1c_survivor_recipe
 from .qualification_scope import (DIRECTORY_ENGINES, bsd_macos_worker_loss_keys, credential_scope_keys, keyfile_regression_keys,
                                   linux_worker_loss_key, preferences_scope_keys)
 from .storage_recipe import dragonfly_luks1_lifecycle_recipe, storage_smoke_key

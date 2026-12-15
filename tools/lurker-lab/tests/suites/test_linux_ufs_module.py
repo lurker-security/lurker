@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.linux_ufs_module import (
+from lurker_lab.suites.linux.linux_ufs_module import (
     admit_writable_ufs1, arch_ufs_write_support, loaded_build_id, module_build_id, read_ufs_formatter, read_ufs_module,
     ubuntu_ufs_write_support,
 )
@@ -24,9 +24,9 @@ class LinuxUfsModuleTests(unittest.TestCase):
             "srcversion": "DEADBEEF",
             "loaded": False,
         }
-        module = patch("lurker_lab.suites.linux_ufs_module.module")
-        system = patch("lurker_lab.suites.linux_ufs_module.platform.system", return_value="Linux")
-        release = patch("lurker_lab.suites.linux_ufs_module.platform.release", return_value=self.identity.release)
+        module = patch("lurker_lab.suites.linux.linux_ufs_module.module")
+        system = patch("lurker_lab.suites.linux.linux_ufs_module.platform.system", return_value="Linux")
+        release = patch("lurker_lab.suites.linux.linux_ufs_module.platform.release", return_value=self.identity.release)
         for context in (module, system, release):
             self.addCleanup(context.stop)
         self.module = module.start()
@@ -46,7 +46,7 @@ class LinuxUfsModuleTests(unittest.TestCase):
         self.identity.host_id = 'debian'
         configuration = {'available': True, 'options': {'CONFIG_UFS_FS_WRITE': 'n'}}
         case = Mock()
-        with patch('lurker_lab.suites.linux_ufs_module.ufs_boot_configuration', return_value=configuration):
+        with patch('lurker_lab.suites.linux.linux_ufs_module.ufs_boot_configuration', return_value=configuration):
             self.assertEqual(admit_writable_ufs1(case, self.identity), self.source['sha256'])
         case.block.assert_not_called()
         label, evidence = case.add_evidence.call_args.args
@@ -74,8 +74,8 @@ class LinuxUfsModuleTests(unittest.TestCase):
         self.source.update(srcversion="", loaded=True)
         build_id = "ab" * 20
         with (
-            patch("lurker_lab.suites.linux_ufs_module.module_build_id", return_value=build_id),
-            patch("lurker_lab.suites.linux_ufs_module.loaded_build_id", return_value=build_id) as loaded,
+            patch("lurker_lab.suites.linux.linux_ufs_module.module_build_id", return_value=build_id),
+            patch("lurker_lab.suites.linux.linux_ufs_module.loaded_build_id", return_value=build_id) as loaded,
         ):
             observation = read_ufs_module(self.identity, require_loaded=True)
             self.assertTrue(observation["ready"])
@@ -92,9 +92,9 @@ class LinuxUfsModuleTests(unittest.TestCase):
         build_id = "ab" * 20
         output = ("    Build ID: " + build_id + "\n").encode()
         with (
-            patch("lurker_lab.suites.linux_ufs_module.trusted_path"),
-            patch("lurker_lab.suites.linux_ufs_module.sha256_file", return_value=self.source["sha256"]),
-            patch("lurker_lab.suites.linux_ufs_module.subprocess.check_output", return_value=output) as invoke,
+            patch("lurker_lab.suites.linux.linux_ufs_module.trusted_path"),
+            patch("lurker_lab.suites.linux.linux_ufs_module.sha256_file", return_value=self.source["sha256"]),
+            patch("lurker_lab.suites.linux.linux_ufs_module.subprocess.check_output", return_value=output) as invoke,
         ):
             self.assertEqual(module_build_id(name, self.source["sha256"]), build_id)
             self.assertIsNone(module_build_id(name, "b" * 64))
@@ -119,7 +119,7 @@ class LinuxUfsModuleTests(unittest.TestCase):
         self.module.assert_not_called()
 
     def test_missing_or_untrusted_ufs_formatter_stays_blocked(self):
-        namespace = "lurker_lab.suites.linux_ufs_module"
+        namespace = "lurker_lab.suites.linux.linux_ufs_module"
         with patch(namespace + ".find_formatter", return_value=None) as find:
             result = read_ufs_formatter({"PATH": "/usr/local/bin:/usr/bin"})
             self.assertFalse(result["ready"])
@@ -141,8 +141,8 @@ class UbuntuUfsConfigurationTests(unittest.TestCase):
             path.parent.mkdir(parents=True)
         self.module.write_bytes(b"packaged UFS driver fixture")
         self.selected = {"filename": self.module_name, "sha256": hashlib.sha256(self.module.read_bytes()).hexdigest()}
-        self.enterContext(patch("lurker_lab.suites.linux_ufs_module.Path", side_effect=self.local))
-        self.enterContext(patch("lurker_lab.suites.linux_ufs_module.trusted_path"))
+        self.enterContext(patch("lurker_lab.suites.linux.linux_ufs_module.Path", side_effect=self.local))
+        self.enterContext(patch("lurker_lab.suites.linux.linux_ufs_module.trusted_path"))
 
     def local(self, name):
         return self.root / name.lstrip("/")
@@ -202,7 +202,7 @@ class ArchUfsConfigurationTests(unittest.TestCase):
         row = f".{module} time=1796402490.0 size=22 sha256digest={checksum}\n".encode("ascii")
         manifest.write_bytes(gzip.compress(row))
         config.write_bytes(gzip.compress(b"CONFIG_UFS_FS=m\n# CONFIG_UFS_FS_WRITE is not set\n"))
-        namespace = "lurker_lab.suites.linux_ufs_module."
+        namespace = "lurker_lab.suites.linux.linux_ufs_module."
         with (patch(namespace + "Path", side_effect=local), patch(namespace + "trusted_path"),
               patch(namespace + "subprocess.check_output", side_effect=[b"linux\n", b"linux 7.3.7.arch1-1\n"] * 3)):
             result = arch_ufs_write_support(release, selection)

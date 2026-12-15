@@ -4,7 +4,7 @@ import inspect
 import unittest
 from unittest.mock import Mock
 
-from lurker_lab.suites.freebsd_fstat import freebsd_fstat_empty
+from lurker_lab.suites.freebsd.freebsd_fstat import freebsd_fstat_empty
 
 
 class FreeBSDFstatControls(unittest.TestCase):

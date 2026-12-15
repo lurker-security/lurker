@@ -10,8 +10,8 @@ import unittest
 from unittest import mock
 
 
-from lurker_lab.suites import openbsd_cryfs_authorization as AUTH
-from lurker_lab.suites.openbsd_cryfs_case import authorization_accepted
+from lurker_lab.suites.openbsd import openbsd_cryfs_authorization as AUTH
+from lurker_lab.suites.openbsd.openbsd_cryfs_case import authorization_accepted
 
 
 class OpenBSDCryFSAuthorization(unittest.TestCase):

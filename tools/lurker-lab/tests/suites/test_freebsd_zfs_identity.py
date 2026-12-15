@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.freebsd_zfs_identity import freebsd_vault_pool_exported, read_freebsd_zfs_filesystem
+from lurker_lab.suites.freebsd.freebsd_zfs_identity import freebsd_vault_pool_exported, read_freebsd_zfs_filesystem
 
 
 class FreeBSDZfsIdentityTests(unittest.TestCase):

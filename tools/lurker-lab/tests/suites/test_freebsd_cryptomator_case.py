@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.catalog import BITCOIN, key_for
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.freebsd_cryptomator_case import KEY, busy_checks, check_backing, freebsd_cryptomator_recipe
+from lurker_lab.suites.freebsd.freebsd_cryptomator_case import KEY, busy_checks, check_backing, freebsd_cryptomator_recipe
 from lurker_lab.suites.operations import execute_case, supported_operations
 from lurker_lab.suites.worker import required_capabilities
 
@@ -66,7 +66,7 @@ class FreeBSDCryptomatorCaseTests(unittest.TestCase):
             identity = SimpleNamespace(sudo="/usr/local/bin/sudo")
             mounts = [{"target": "/", "source": "/dev/gpt/rootfs", "type": "ufs", "flags": ["rw"]},
                       {"target": str(work).replace(" ", r"\040"), "source": "/dev/gpt/work", "type": "ufs", "flags": ["rw"]}]
-            with patch("lurker_lab.suites.freebsd_cryptomator_case.administrator_file", side_effect=lambda path: (path, "digest")):
+            with patch("lurker_lab.suites.freebsd.freebsd_cryptomator_case.administrator_file", side_effect=lambda path: (path, "digest")):
                 superblock.write_bytes(b"magic\t19540119 (UFS2)\n")
                 self.assertTrue(check_backing(case, identity, {"mounts": mounts}, {}))
                 self.assertEqual(operation.call_args.args[1][-1], "/dev/gpt/work")

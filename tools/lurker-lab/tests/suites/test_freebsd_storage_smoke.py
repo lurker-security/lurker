@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 import unittest
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.freebsd_storage_smoke import freebsd_backend_matches, freebsd_storage_smoke
+from lurker_lab.suites.freebsd.freebsd_storage_smoke import freebsd_backend_matches, freebsd_storage_smoke
 
 
 class FreeBSDStorageSmokeControls(unittest.TestCase):

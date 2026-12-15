@@ -34,46 +34,46 @@ from .capacity import case_capacity, checkout_capacity
 from .capacity_settling import capacity_after_retirement
 from .catalog import LINUX, qualification_catalog
 from .development_catalog import CATALOG_SUITES, development_catalog
-from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI
-from .dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32
-from .dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION
-from .dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT
-from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
-from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
-from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
-from .freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, RebootCasePending
-from .linux_reboot_recipe import OPERATION as LINUX_REBOOT
-from .linux_directory_reboot import OPERATION as LINUX_DIRECTORY_REBOOT
+from lurker_lab.suites.dragonfly.dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI
+from lurker_lab.suites.dragonfly.dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32
+from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION
+from lurker_lab.suites.dragonfly.dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT
+from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
+from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
+from lurker_lab.suites.freebsd.freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
+from lurker_lab.suites.freebsd.freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, RebootCasePending
+from lurker_lab.suites.linux.linux_reboot_recipe import OPERATION as LINUX_REBOOT
+from lurker_lab.suites.linux.linux_directory_reboot import OPERATION as LINUX_DIRECTORY_REBOOT
 from .frozen import verify_archive
-from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
-from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
-from .freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
-from .freebsd_guardian_storage import GELI_PARTITION_OPERATION, OPERATION as FREEBSD_GUARDIAN_STORAGE, VERACRYPT_PARTITION_OPERATION
+from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
+from lurker_lab.suites.freebsd.freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
+from lurker_lab.suites.freebsd.freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
+from lurker_lab.suites.freebsd.freebsd_guardian_storage import GELI_PARTITION_OPERATION, OPERATION as FREEBSD_GUARDIAN_STORAGE, VERACRYPT_PARTITION_OPERATION
 from lurker_lab.common.recipes.linux_assets import ASSETS as LINUX_ASSETS
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
-from .macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
+from lurker_lab.suites.macos.macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
 from lurker_lab.common.commands import utc_now, utc_text
 from .execution_order import REBOOT_OPERATIONS, execution_order
-from .bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT
-from .netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT
+from lurker_lab.suites.bsd.bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT
+from lurker_lab.suites.netbsd.netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT
 from .inputs_transfer import unpack_inputs
 from lurker_lab.common.checks.physical_mac import hardware_problem
 from .preflight import observe_inputs
-from .dragonfly_modules import prepare_mapper
+from lurker_lab.suites.dragonfly.dragonfly_modules import prepare_mapper
 from .native_report import publish_host_report
-from .netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
-from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
-from .netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
-from .openbsd_directory_reboot import OPERATION as OPENBSD_DIRECTORY_REBOOT
-from .openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
-from .dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
-from .dragonfly_combined_reboot import OPERATION as DRAGONFLY_COMBINED_REBOOT
-from .dragonfly_directory_reboot import OPERATION as DRAGONFLY_DIRECTORY_REBOOT
-from .freebsd_directory_reboot import OPERATION as FREEBSD_DIRECTORY_REBOOT
-from .openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE
-from .openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL,
+from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
+from lurker_lab.suites.netbsd.netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
+from lurker_lab.suites.netbsd.netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
+from lurker_lab.suites.openbsd.openbsd_directory_reboot import OPERATION as OPENBSD_DIRECTORY_REBOOT
+from lurker_lab.suites.openbsd.openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
+from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
+from lurker_lab.suites.dragonfly.dragonfly_combined_reboot import OPERATION as DRAGONFLY_COMBINED_REBOOT
+from lurker_lab.suites.dragonfly.dragonfly_directory_reboot import OPERATION as DRAGONFLY_DIRECTORY_REBOOT
+from lurker_lab.suites.freebsd.freebsd_directory_reboot import OPERATION as FREEBSD_DIRECTORY_REBOOT
+from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE
+from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL,
                                     REBOOT_OPERATION as OPENBSD_RAID1C_REBOOT)
-from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
+from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
 from .qualification_scope import DIRECTORY_ENGINES, filesystem_scope
 from .receipts import host_record
@@ -638,7 +638,7 @@ def execute(request, job, *, resume=None):
                     from .power_worker import run_power
                     return run_power(current, context)
                 if selection["campaign"] == "signatures":
-                    from .openbsd_signature_campaign import run_signature
+                    from lurker_lab.suites.openbsd.openbsd_signature_campaign import run_signature
                     return run_signature(current, context)
                 if selection["campaign"] in {"raid1c-descriptor", "firefox"}:
                     from .conformance_worker import run_conformance

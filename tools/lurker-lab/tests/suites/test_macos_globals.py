@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.macos_globals import global_installation
+from lurker_lab.suites.macos.macos_globals import global_installation
 
 
 class ExistingMacInstallationControls(unittest.TestCase):

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
 
-from lurker_lab.suites.macos_guardian_case import GUARDIAN_QUERY, MacGuardianLifecycle, macos_guardian_recipe
+from lurker_lab.suites.macos.macos_guardian_case import GUARDIAN_QUERY, MacGuardianLifecycle, macos_guardian_recipe
 
 
 class MacGuardianCaseControls(unittest.TestCase):

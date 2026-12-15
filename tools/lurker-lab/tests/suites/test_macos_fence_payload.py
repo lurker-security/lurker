@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites import macos_fence_payload as payload
+from lurker_lab.suites.macos import macos_fence_payload as payload
 
 
 class FenceRecords(unittest.TestCase):

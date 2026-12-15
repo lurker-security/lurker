@@ -6,7 +6,7 @@ import tempfile
 import unittest
 import uuid
 
-from lurker_lab.suites.macos_ext4_storage import ext4_mount_matches, ext4_provider_identity
+from lurker_lab.suites.macos.macos_ext4_storage import ext4_mount_matches, ext4_provider_identity
 
 
 class MacExt4StorageTests(unittest.TestCase):

@@ -7,7 +7,7 @@ import shutil
 import subprocess
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
-from .bsd_desktop_trace import BSDDesktopTrace, dragonfly_setid_trace_policy
+from lurker_lab.suites.bsd.bsd_desktop_trace import BSDDesktopTrace, dragonfly_setid_trace_policy
 from .cases import CaseBlocked, CaseFailed
 from .desktop_exec import DesktopAppendExecClient, DesktopExecClient
 from .desktop_mismatch_driver import helper_processes_closed, private_home_state
@@ -15,13 +15,13 @@ from .desktop_smoke import desktop_prerequisites, installed_desktop, prepare_lin
 from .desktop_storage_cleanup import cleanup_desktop_storage
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from .desktop_volumes import desktop_volume_matches
-from .dragonfly_fixture_case import DragonFlyStorageFixture
-from .freebsd_fixture_case import FreeBSDStorageFixture
+from lurker_lab.suites.dragonfly.dragonfly_fixture_case import DragonFlyStorageFixture
+from lurker_lab.suites.freebsd.freebsd_fixture_case import FreeBSDStorageFixture
 from .installed import installed_under_lock, private_environment
 from .installed_helper import installed_package_unchanged
 from .mounted_identity import mounted_mode_matches
-from .netbsd_fixture_case import NetBSDStorageFixture
-from .openbsd_fixture_case import OpenBSDStorageFixture
+from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
+from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure

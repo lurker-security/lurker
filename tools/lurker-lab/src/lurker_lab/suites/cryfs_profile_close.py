@@ -11,7 +11,7 @@ from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from lurker_lab.common.mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe
-from .netbsd_cryfs_mapping import cryfs_mount_matches
+from lurker_lab.suites.netbsd.netbsd_cryfs_mapping import cryfs_mount_matches
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 

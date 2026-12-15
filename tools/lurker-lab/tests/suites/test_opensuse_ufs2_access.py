@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 
-from lurker_lab.suites.opensuse_ufs2_access import (
+from lurker_lab.suites.linux.opensuse_ufs2_access import (
     ACTIONS, DROP_LOGIN_PRIVILEGES, UNRELATED_ACCESS, unrelated_access_denied, unrelated_account,
     unrelated_command, verify_reopened_access,
 )
@@ -47,17 +47,17 @@ class OpenSuseUfs2AccessTests(unittest.TestCase):
         for uid, gid in ((0, 65533), (1401, 65533), (65534, 0), (65534, 1401), (65534, 1402)):
             account = SimpleNamespace(pw_name="nobody", pw_uid=uid, pw_gid=gid)
             with self.subTest(uid=uid, gid=gid), patch(
-                "lurker_lab.suites.opensuse_ufs2_access.pwd.getpwnam", return_value=account,
-            ), patch("lurker_lab.suites.opensuse_ufs2_access.os.getuid", return_value=1401), patch(
-                "lurker_lab.suites.opensuse_ufs2_access.os.getgid", return_value=1401,
-            ), patch("lurker_lab.suites.opensuse_ufs2_access.os.getgroups", return_value=[1401, 1402]):
+                "lurker_lab.suites.linux.opensuse_ufs2_access.pwd.getpwnam", return_value=account,
+            ), patch("lurker_lab.suites.linux.opensuse_ufs2_access.os.getuid", return_value=1401), patch(
+                "lurker_lab.suites.linux.opensuse_ufs2_access.os.getgid", return_value=1401,
+            ), patch("lurker_lab.suites.linux.opensuse_ufs2_access.os.getgroups", return_value=[1401, 1402]):
                 with self.assertRaisesRegex(ValueError, "distinct UID and GID"):
                     unrelated_account()
 
     def test_missing_setpriv_uses_protected_python_for_the_same_access_probe(self):
         path = '/usr/bin/python3.13'
-        with (patch('lurker_lab.suites.opensuse_ufs2_access.os.path.lexists', return_value=False),
-              patch('lurker_lab.suites.opensuse_ufs2_access.root_path', return_value=Path(path)) as protected):
+        with (patch('lurker_lab.suites.linux.opensuse_ufs2_access.os.path.lexists', return_value=False),
+              patch('lurker_lab.suites.linux.opensuse_ufs2_access.root_path', return_value=Path(path)) as protected):
             argv = unrelated_command('/usr/bin/sudo', path, self.account, self.mount['mountpoint'], 'payload')
         protected.assert_called_once_with(path, single=False)
         self.assertEqual(argv, ['/usr/bin/sudo', '-n', '--', path, '-I', '-S', '-B', '-c', DROP_LOGIN_PRIVILEGES,
@@ -87,10 +87,10 @@ class OpenSuseUfs2AccessTests(unittest.TestCase):
                 claim={"gid": os.getgid()}, state={"status": "open", "next_phase": 2, "current_chain": {"mount": mount}},
                 mount_guard=lambda: guard, environment={}, python="/usr/bin/python3",
             )
-            with (patch('lurker_lab.suites.opensuse_ufs2_access.root_path', side_effect=lambda value, **_: Path(value)),
-                  patch('lurker_lab.suites.opensuse_ufs2_access.os.path.lexists', return_value=True),
-                  patch('lurker_lab.suites.opensuse_ufs2_access.os.access', return_value=True),
-                  patch('lurker_lab.suites.opensuse_ufs2_access.PayloadDirectory', return_value=payload)):
+            with (patch('lurker_lab.suites.linux.opensuse_ufs2_access.root_path', side_effect=lambda value, **_: Path(value)),
+                  patch('lurker_lab.suites.linux.opensuse_ufs2_access.os.path.lexists', return_value=True),
+                  patch('lurker_lab.suites.linux.opensuse_ufs2_access.os.access', return_value=True),
+                  patch('lurker_lab.suites.linux.opensuse_ufs2_access.PayloadDirectory', return_value=payload)):
                 verify_reopened_access(case, fixture, self.account)
                 self.assertEqual([call.args for call in case.check.call_args_list], [
                     ("reopened-ufs2-owner-access", True),

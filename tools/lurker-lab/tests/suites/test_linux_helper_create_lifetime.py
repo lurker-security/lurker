@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import linux_helper_create_lifetime as lifetime
-from lurker_lab.suites import linux_helper_lifetime as handles
+from lurker_lab.suites.linux import linux_helper_create_lifetime as lifetime
+from lurker_lab.suites.linux import linux_helper_lifetime as handles
 
 
 class HelperCreateLifetimeControls(unittest.TestCase):

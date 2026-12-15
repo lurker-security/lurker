@@ -16,10 +16,10 @@ from lurker_lab.common.formats.gentoo_package import inspect_gentoo
 from .gentoo_ufs_module import gentoo_ufs_write_support
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
-from .linux_guard import administrator_python, root_path
-from .linux_install import native_action
-from .linux_ufs_device_fixture import DEVICE_BASES, UFS_DEVICE_BASE, UFS_DEVICE_BYTES, administrator_ufs_device_source
-from .linux_ufs_module import read_ufs_module
+from lurker_lab.suites.linux.linux_guard import administrator_python, root_path
+from lurker_lab.suites.linux.linux_install import native_action
+from lurker_lab.suites.linux.linux_ufs_device_fixture import DEVICE_BASES, UFS_DEVICE_BASE, UFS_DEVICE_BYTES, administrator_ufs_device_source
+from lurker_lab.suites.linux.linux_ufs_module import read_ufs_module
 from .mounted_identity import MountGuard
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout

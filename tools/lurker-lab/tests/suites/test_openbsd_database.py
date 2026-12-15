@@ -1,7 +1,7 @@
 import hashlib
 import unittest
 
-from lurker_lab.suites.openbsd_database import inspect_database
+from lurker_lab.suites.openbsd.openbsd_database import inspect_database
 import test_openbsd_metadata as fixtures
 
 

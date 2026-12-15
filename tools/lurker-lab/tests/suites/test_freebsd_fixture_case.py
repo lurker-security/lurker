@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites import freebsd_fixture_case as control
+from lurker_lab.suites.freebsd import freebsd_fixture_case as control
 from lurker_lab.suites.storage_fixture_case import StorageFixtureFailure
 from lurker_lab.suites.storage_recipe import storage_smoke_recipe
 from lurker_lab.suites.sqlite_recipe import sqlite_profile_recipe

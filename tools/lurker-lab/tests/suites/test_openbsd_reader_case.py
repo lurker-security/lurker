@@ -9,9 +9,9 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, json_bytes
 from lurker_lab.suites.cases import Case
-from lurker_lab.suites.bsd_reader_admin import BACKEND, CLI, administrator_source
-from lurker_lab.suites.bsd_reader_case import bsd_reader_case, reader_observations
-from lurker_lab.suites.bsd_reader_recipe import openbsd_reader_recipe
+from lurker_lab.suites.bsd.bsd_reader_admin import BACKEND, CLI, administrator_source
+from lurker_lab.suites.bsd.bsd_reader_case import bsd_reader_case, reader_observations
+from lurker_lab.suites.bsd.bsd_reader_recipe import openbsd_reader_recipe
 
 
 PRODUCT = "1" * 40
@@ -90,7 +90,7 @@ class OpenBSDReaderCaseTests(unittest.TestCase):
                 row = dict(key=recipe["key"], host="openbsd", recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(),
                            assertions=[item["id"] for item in recipe["assertions"]])
                 case = Case({"round": "reader-control"}, row, recipe, "6" * 64, root / "facts", root / "work", "8" * 64)
-                module = "lurker_lab.suites.bsd_reader_case."
+                module = "lurker_lab.suites.bsd.bsd_reader_case."
                 stack.enter_context(patch(module + "platform.system", return_value="OpenBSD"))
                 stack.enter_context(patch.dict(module + "READER_TOOLS", ext4=str(tool)))
                 stack.enter_context(patch(module + "read_json", return_value={

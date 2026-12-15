@@ -2,9 +2,13 @@
 
 import platform
 
-from . import dragonfly_smoke, freebsd_smoke, macos_smoke, netbsd_smoke, openbsd_smoke
+from lurker_lab.suites.dragonfly import dragonfly_smoke
+from lurker_lab.suites.freebsd import freebsd_smoke
+from lurker_lab.suites.macos import macos_smoke
+from lurker_lab.suites.netbsd import netbsd_smoke
+from lurker_lab.suites.openbsd import openbsd_smoke
 from .helper_recipe import helper_system
-from .linux_state import storage_state
+from lurker_lab.suites.linux.linux_state import storage_state
 
 
 class CleanupInventory:

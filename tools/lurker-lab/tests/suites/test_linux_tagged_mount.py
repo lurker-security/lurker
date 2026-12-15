@@ -6,8 +6,8 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.suites.capacity import GIB, case_capacity
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.linux_tagged_mount import tagged_mount_recipe
-from lurker_lab.suites.linux_tagged_mount_control import TaggedSource, check
+from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount_recipe
+from lurker_lab.suites.linux.linux_tagged_mount_control import TaggedSource, check
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.worker import required_capabilities
 
@@ -61,8 +61,8 @@ class TaggedMountTests(unittest.TestCase):
         process = Mock(pid=321)
         process.wait.side_effect = subprocess.TimeoutExpired(["lurker"], 120)
         birth = {"pid": 321, "start_ticks": 457}
-        with patch("lurker_lab.suites.linux_tagged_mount_control.subprocess.Popen", return_value=process), \
-             patch("lurker_lab.suites.linux_tagged_mount_control.linux_process_identity", return_value=birth):
+        with patch("lurker_lab.suites.linux.linux_tagged_mount_control.subprocess.Popen", return_value=process), \
+             patch("lurker_lab.suites.linux.linux_tagged_mount_control.linux_process_identity", return_value=birth):
             with self.assertRaises(subprocess.TimeoutExpired):
                 fixture.execute_product(["lurker"])
         self.assertEqual(fixture.timeout_process, birth)

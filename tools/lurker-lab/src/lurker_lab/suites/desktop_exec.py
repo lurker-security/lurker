@@ -2,7 +2,7 @@
 
 from .helper_exec_client import HelperExecClient
 from .helper_exec_observer import helper_exec_observer_source, same_exec_process
-from .linux_process_identity import linux_process_identity, linux_original_process_absence
+from lurker_lab.suites.linux.linux_process_identity import linux_process_identity, linux_original_process_absence
 
 
 class DesktopExecActivity:

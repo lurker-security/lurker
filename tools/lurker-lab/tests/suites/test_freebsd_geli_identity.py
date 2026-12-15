@@ -2,7 +2,7 @@
 
 import unittest
 
-from lurker_lab.suites.freebsd_geli_identity import freebsd_geli_identity
+from lurker_lab.suites.freebsd.freebsd_geli_identity import freebsd_geli_identity
 
 
 LISTING = '''Geom name: md0.eli

@@ -13,8 +13,8 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case, CaseFailed
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.freebsd_geli_case import freebsd_geli_profile_case
-from lurker_lab.suites.freebsd_geli_recipe import OPERATION, freebsd_geli_metadata_recipe, freebsd_geli_recipe
+from lurker_lab.suites.freebsd.freebsd_geli_case import freebsd_geli_profile_case
+from lurker_lab.suites.freebsd.freebsd_geli_recipe import OPERATION, freebsd_geli_metadata_recipe, freebsd_geli_recipe
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import metadata_scope_keys
 from lurker_lab.suites.terminal_worker import output_options
@@ -109,17 +109,17 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
 
             case.private_terminal_operation = Mock(side_effect=private_terminal)
             with (
-                patch('lurker_lab.suites.freebsd_fixture_case.platform.system', return_value='FreeBSD'),
-                patch('lurker_lab.suites.freebsd_fixture_case.administrator_python', return_value='/usr/local/bin/python3.15'),
-                patch('lurker_lab.suites.freebsd_geli_case.FreeBSDGeliProfileFixture.call', autospec=True,
+                patch('lurker_lab.suites.freebsd.freebsd_fixture_case.platform.system', return_value='FreeBSD'),
+                patch('lurker_lab.suites.freebsd.freebsd_fixture_case.administrator_python', return_value='/usr/local/bin/python3.15'),
+                patch('lurker_lab.suites.freebsd.freebsd_geli_case.FreeBSDGeliProfileFixture.call', autospec=True,
                       side_effect=[{'claim': claim}, bound]) as call,
-                patch('lurker_lab.suites.freebsd_geli_case.private_environment', return_value={}),
-                patch('lurker_lab.suites.freebsd_geli_case.administrator_file', return_value=(identity.sudo, 'a'*64)),
-                patch('lurker_lab.suites.freebsd_geli_case.installed_candidate', side_effect=admit),
-                patch('lurker_lab.suites.freebsd_geli_case.capture_storage', return_value=({}, before)),
-                patch('lurker_lab.suites.freebsd_geli_case.storage_leaf_matches', return_value=True),
-                patch('lurker_lab.suites.freebsd_geli_case.installed_package_unchanged', return_value=installed),
-                patch('lurker_lab.suites.freebsd_geli_case.cleanup_storage_smoke',
+                patch('lurker_lab.suites.freebsd.freebsd_geli_case.private_environment', return_value={}),
+                patch('lurker_lab.suites.freebsd.freebsd_geli_case.administrator_file', return_value=(identity.sudo, 'a'*64)),
+                patch('lurker_lab.suites.freebsd.freebsd_geli_case.installed_candidate', side_effect=admit),
+                patch('lurker_lab.suites.freebsd.freebsd_geli_case.capture_storage', return_value=({}, before)),
+                patch('lurker_lab.suites.freebsd.freebsd_geli_case.storage_leaf_matches', return_value=True),
+                patch('lurker_lab.suites.freebsd.freebsd_geli_case.installed_package_unchanged', return_value=installed),
+                patch('lurker_lab.suites.freebsd.freebsd_geli_case.cleanup_storage_smoke',
                       return_value={'inventory_restored': True, 'clean': True}) as cleanup
             ):
                 args = case, inputs, identity, state, owner

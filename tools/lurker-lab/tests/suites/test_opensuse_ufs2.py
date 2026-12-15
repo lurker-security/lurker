@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
+from lurker_lab.suites.linux.opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
 
 
 class OpenSuseUfs2Inputs(unittest.TestCase):
@@ -34,8 +34,8 @@ class OpenSuseUfs2Inputs(unittest.TestCase):
     def test_checks_module_bytes_and_corrected_driver_against_setup(self):
         live = deepcopy(self.module)
         live["observed"].update(loaded=True, loaded_srcversion="source-version")
-        with patch("lurker_lab.suites.opensuse_ufs2.module", return_value=live) as observe, patch(
-            "lurker_lab.suites.opensuse_ufs2.observe_installation", return_value=self.driver
+        with patch("lurker_lab.suites.linux.opensuse_ufs2.module", return_value=live) as observe, patch(
+            "lurker_lab.suites.linux.opensuse_ufs2.observe_installation", return_value=self.driver
         ):
             self.assertEqual(verify_ufs_drivers(self.case, self.identity, self.providers), "c" * 64)
             observe.assert_called_once_with("ufs", self.identity.release, Path("/sbin/modinfo"))
@@ -53,15 +53,15 @@ class OpenSuseUfs2Inputs(unittest.TestCase):
         ):
             self.case.reset_mock()
             with self.subTest(capability=blocked), patch(
-                "lurker_lab.suites.opensuse_ufs2.module", return_value=live,
-            ), patch("lurker_lab.suites.opensuse_ufs2.observe_installation", return_value=driver):
+                "lurker_lab.suites.linux.opensuse_ufs2.module", return_value=live,
+            ), patch("lurker_lab.suites.linux.opensuse_ufs2.observe_installation", return_value=driver):
                 with self.assertRaisesRegex(RuntimeError, "blocked"):
                     verify_ufs_drivers(self.case, self.identity, self.providers)
             self.assertEqual(self.case.block.call_args.args[1]["capability"], blocked)
 
     def test_missing_native_module_blocks_without_touching_the_host(self):
         del self.providers["kernel.module.ufs"]
-        with patch("lurker_lab.suites.opensuse_ufs2.module") as observe:
+        with patch("lurker_lab.suites.linux.opensuse_ufs2.module") as observe:
             with self.assertRaisesRegex(RuntimeError, "blocked"):
                 verify_ufs_drivers(self.case, self.identity, self.providers)
         observe.assert_not_called()
@@ -82,7 +82,7 @@ class OpenSuseUfs2Inputs(unittest.TestCase):
             "stage": "installed", "initial_restored": False,
             "files": {"bytes_match": True, "admin_owned": True},
         }
-        with patch("lurker_lab.suites.opensuse_ufs2.native_action", return_value=(operation, observed, 0)) as action:
+        with patch("lurker_lab.suites.linux.opensuse_ufs2.native_action", return_value=(operation, observed, 0)) as action:
             verify_leap_rpm(self.case, None, self.identity, state)
             action.assert_called_once_with(self.case, None, self.identity, state, "probe")
             self.assertEqual(self.case.check.call_args.args, ("leap-rpm-installed", True))
@@ -108,7 +108,7 @@ class OpenSuseUfs2Inputs(unittest.TestCase):
             "stage": "installed", "initial_restored": False,
             "files": {"bytes_match": True, "admin_owned": True},
         }
-        with patch("lurker_lab.suites.opensuse_ufs2.native_action", return_value=(operation, observed, 0)) as action:
+        with patch("lurker_lab.suites.linux.opensuse_ufs2.native_action", return_value=(operation, observed, 0)) as action:
             verify_leap_rpm(self.case, None, self.identity, state)
             action.assert_called_once_with(self.case, None, self.identity, state, "probe")
             self.assertEqual(self.case.check.call_args.args, ("leap-rpm-installed", True))

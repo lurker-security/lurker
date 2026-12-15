@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import freebsd_plain_ufs2 as backing
+from lurker_lab.suites.freebsd import freebsd_plain_ufs2 as backing
 
 
 class FreeBSDPlainUfs2Tests(unittest.TestCase):

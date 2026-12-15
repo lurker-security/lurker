@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import json_bytes, sha256_file
-from lurker_lab.suites import macos_desktop_storage as mac
+from lurker_lab.suites.macos import macos_desktop_storage as mac
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.storage_recipe import storage_command_assertions
 from test_schema import plan
@@ -40,7 +40,7 @@ class MacDesktopStorageTest(unittest.TestCase):
         self.enterContext(patch.object(mac, 'installed_desktop', side_effect=admitted))
         self.enterContext(patch.object(mac, 'trusted_path', side_effect=Path))
         self.enterContext(patch.object(mac, 'installed_package_unchanged', return_value={'admin_owned': True, 'bytes_match': True}))
-        self.enterContext(patch('lurker_lab.suites.macos_storage_smoke.prepare_storage_case_inputs',
+        self.enterContext(patch('lurker_lab.suites.macos.macos_storage_smoke.prepare_storage_case_inputs',
                                 side_effect=lambda case, archive: case.check('pinned-inputs-match', True)))
         self.server = self.enterContext(patch.object(mac, 'MacWindowServer')).return_value
         self.server.readiness.return_value = None

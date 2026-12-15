@@ -110,7 +110,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                         context["archive"], context["lock"])
 
     def test_linux_directory_lifecycle_dispatches_with_the_original_lock_and_fixtures(self):
-        from lurker_lab.suites.linux_directory_lifecycle import linux_directory_lifecycle_recipe
+        from lurker_lab.suites.linux.linux_directory_lifecycle import linux_directory_lifecycle_recipe
 
         case = SimpleNamespace(recipe=linux_directory_lifecycle_recipe('debian', 'cryfs', 'ext4'))
         context = {'inputs': object(), 'identity': SimpleNamespace(host_id='debian'), 'state': {},
@@ -121,7 +121,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                            context['lock'], context['archive'])
 
     def test_macos_fuse_reopen_dispatches_with_the_native_mount_compiler(self):
-        from lurker_lab.suites.macos_fuse_reopen import BACKENDS, macos_fuse_reopen_recipe
+        from lurker_lab.suites.macos.macos_fuse_reopen import BACKENDS, macos_fuse_reopen_recipe
         from lurker_lab.suites.worker import required_tools
 
         context = {'inputs': object(), 'identity': SimpleNamespace(host_id='macos'), 'state': {}, 'archive': object()}
@@ -134,7 +134,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                     worker.assert_called_once_with(case, context['inputs'], context['identity'], context['state'], context['archive'])
 
     def test_btrfs_v01_requires_both_filesystem_and_encryption_modules(self):
-        from lurker_lab.suites.linux_btrfs_recipe import linux_btrfs_recipe
+        from lurker_lab.suites.linux.linux_btrfs_recipe import linux_btrfs_recipe
         from lurker_lab.suites.worker import required_capabilities
 
         self.assertEqual(required_capabilities(linux_btrfs_recipe("debian")),
@@ -292,7 +292,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
 
     def test_linux_filesystem_refusals_dispatch_only_with_the_host_filesystem_prerequisite(self):
         from lurker_lab.suites.catalog import LINUX
-        from lurker_lab.suites.linux_create_policy_recipe import FILESYSTEMS, linux_create_policy_recipe
+        from lurker_lab.suites.linux.linux_create_policy_recipe import FILESYSTEMS, linux_create_policy_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
         for host in LINUX:
             for filesystem in FILESYSTEMS:
@@ -306,7 +306,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
 
     def test_linux_device_refusal_keeps_the_original_lock_without_an_unrelated_filesystem_prerequisite(self):
         from lurker_lab.suites.catalog import LINUX
-        from lurker_lab.suites.linux_device_policy_recipe import linux_device_policy_recipe
+        from lurker_lab.suites.linux.linux_device_policy_recipe import linux_device_policy_recipe
         from lurker_lab.suites.worker import required_capabilities,required_tools
         for host in LINUX:
             case=SimpleNamespace(recipe=linux_device_policy_recipe(host))

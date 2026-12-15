@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import call, patch
 
-from lurker_lab.suites import freebsd_fuse_filesystem as fuse
+from lurker_lab.suites.freebsd import freebsd_fuse_filesystem as fuse
 
 
 class FreeBSDFuseFilesystemControls(unittest.TestCase):

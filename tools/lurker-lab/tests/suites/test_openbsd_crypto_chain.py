@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from lurker_lab.suites import openbsd_crypto_chain as chain
+from lurker_lab.suites.openbsd import openbsd_crypto_chain as chain
 
 
 BIOCTL = """Volume      Status               Size Device

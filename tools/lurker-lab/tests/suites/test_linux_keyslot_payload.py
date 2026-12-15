@@ -2,7 +2,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, call, patch
 
-from lurker_lab.suites.linux_keyslot_payload_control import PayloadVolume, STEPS, check
+from lurker_lab.suites.linux.linux_keyslot_payload_control import PayloadVolume, STEPS, check
 
 
 class LinuxKeyslotPayloadTests(unittest.TestCase):
@@ -39,6 +39,6 @@ class LinuxKeyslotPayloadTests(unittest.TestCase):
     def test_cleanup_retains_a_timed_out_original_process_without_dispatching_commands(self):
         volume = self.volume()
         volume.retained = True
-        with patch("lurker_lab.suites.linux_keyslot_payload_control.mount_at") as lookup:
+        with patch("lurker_lab.suites.linux.linux_keyslot_payload_control.mount_at") as lookup:
             self.assertFalse(volume.cleanup_owned())
         lookup.assert_not_called()

@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.linux_zfs_identity import decode_zfs_pool
+from lurker_lab.suites.linux.linux_zfs_identity import decode_zfs_pool
 
 
 POOL = 'lurker_qa_vault'

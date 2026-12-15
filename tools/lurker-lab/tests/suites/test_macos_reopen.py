@@ -6,8 +6,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.macos_image_recipe import macos_image_recipe
-from lurker_lab.suites.macos_reopen import MacReopenLifecycle, macos_reopen_recipe, reopen_boot
+from lurker_lab.suites.macos.macos_image_recipe import macos_image_recipe
+from lurker_lab.suites.macos.macos_reopen import MacReopenLifecycle, macos_reopen_recipe, reopen_boot
 from lurker_lab.suites.payload_spec import storage_sources
 
 
@@ -74,7 +74,7 @@ class MacExtraReopenControls(unittest.TestCase):
             lifecycle.payload_inputs = root / 'inputs'
             lifecycle.volume = {'volume': 'disk3s1', 'uuid': 'fixture-volume'}
             permissions = {'uid': 0, 'gid': 0, 'mode': 0o755, 'writable': False}
-            with patch('lurker_lab.suites.macos_reopen.mount_permissions', return_value=permissions):
+            with patch('lurker_lab.suites.macos.macos_reopen.mount_permissions', return_value=permissions):
                 lifecycle.payload('initial', 'write')
             lifecycle.case.add_evidence.assert_any_call('initial-root-permissions', permissions)
             lifecycle.case.add_evidence.assert_any_call('initial-payload-observation', failed)

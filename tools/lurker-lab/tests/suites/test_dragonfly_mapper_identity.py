@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.dragonfly_mapper_identity import dragonfly_luks1_mappers
+from lurker_lab.suites.dragonfly.dragonfly_mapper_identity import dragonfly_luks1_mappers
 
 
 LINEAR = {'deps': '2 dependencies\t: (8, 504430639) (8, 504430631)', 'status': '0 4040 linear\n4040 1044536 linear'}

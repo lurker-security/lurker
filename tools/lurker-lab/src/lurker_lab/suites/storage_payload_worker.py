@@ -10,30 +10,30 @@ import sys
 
 from lurker_lab.common.records import atomic_json,json_bytes
 from .bundles import load_json
-from .dragonfly_luks1_chain import dragonfly_chain_matches
-from .dragonfly_mount import administrator_dragonfly_mount_source
-from .dragonfly_storage_fixture import administrator_dragonfly_fixture_source
-from .linux_guard import administrator_python
-from .linux_storage_identity import administrator_storage_source, linux_storage_route
-from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
-from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS, administrator_freebsd_storage_source
-from .freebsd_storage_smoke import (freebsd_ext4_mount_matches, freebsd_fuse_mount_matches,
+from lurker_lab.suites.dragonfly.dragonfly_luks1_chain import dragonfly_chain_matches
+from lurker_lab.suites.dragonfly.dragonfly_mount import administrator_dragonfly_mount_source
+from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import administrator_dragonfly_fixture_source
+from lurker_lab.suites.linux.linux_guard import administrator_python
+from lurker_lab.suites.linux.linux_storage_identity import administrator_storage_source, linux_storage_route
+from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
+from lurker_lab.suites.freebsd.freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS, administrator_freebsd_storage_source
+from lurker_lab.suites.freebsd.freebsd_storage_smoke import (freebsd_ext4_mount_matches, freebsd_fuse_mount_matches,
                                    freebsd_hammer2_mount_matches, freebsd_zfs_mount_matches)
 from .pkg_program import administrator_python as freebsd_administrator_python
 from .mount_probe import NativeMountProbe, compile_mount_probe
 from .mounted_identity import MountGuard, mounted_mode_matches
 from .mounted_payload import PayloadFailure,run_payload_phase
 from .mounted_namespace import run_namespace_phase
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, CGD_REFUSE_FILESYSTEMS, cgd_mount_names
-from .netbsd_guard import administrator_python as netbsd_administrator_python
-from .netbsd_guard import boot_identity as netbsd_boot_identity
-from .netbsd_storage_fixture import administrator_netbsd_fixture_source
-from .netbsd_storage_smoke import netbsd_chain_matches
-from .openbsd_crypto_chain import openbsd_chain_matches
+from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, CGD_REFUSE_FILESYSTEMS, cgd_mount_names
+from lurker_lab.suites.netbsd.netbsd_guard import administrator_python as netbsd_administrator_python
+from lurker_lab.suites.netbsd.netbsd_guard import boot_identity as netbsd_boot_identity
+from lurker_lab.suites.netbsd.netbsd_storage_fixture import administrator_netbsd_fixture_source
+from lurker_lab.suites.netbsd.netbsd_storage_smoke import netbsd_chain_matches
+from lurker_lab.suites.openbsd.openbsd_crypto_chain import openbsd_chain_matches
 from lurker_lab.common.openbsd_guard import administrator_python as openbsd_administrator_python
 from lurker_lab.common.openbsd_guard import boot_identity as openbsd_boot_identity
-from .openbsd_mount import administrator_mount_source
-from .openbsd_storage_fixture import administrator_openbsd_fixture_source
+from lurker_lab.suites.openbsd.openbsd_mount import administrator_mount_source
+from lurker_lab.suites.openbsd.openbsd_storage_fixture import administrator_openbsd_fixture_source
 from .payload_inputs import load_payload_inputs
 from .pkg_guard import pkg_boot_identity
 from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_REBOOT, NETBSD_CONFIGURED_CLOSE, NETBSD_FFS1, NETBSD_REBOOT, NETBSD_ZFS_REBOOT,

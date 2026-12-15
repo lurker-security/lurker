@@ -1,11 +1,11 @@
 """Fixed mounted payload profiles and persistent native source-chain facts."""
 
-from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
-from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
-from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS
-from .linux_storage_identity import stable_linux_filesystem
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
-from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
+from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
+from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
+from lurker_lab.suites.freebsd.freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS
+from lurker_lab.suites.linux.linux_storage_identity import stable_linux_filesystem
+from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
+from lurker_lab.suites.openbsd.openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 from .storage_commands import TCRYPT_BLOCK_FILESYSTEMS
 
 SQLITE_PROFILES = ('installed-linux-sqlite-v1', 'installed-freebsd-sqlite-v1', 'installed-netbsd-sqlite-v1',

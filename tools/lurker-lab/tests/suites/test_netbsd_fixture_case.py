@@ -2,7 +2,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.netbsd_fixture_case import NetBSDStorageFixture
+from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
 
 
 class NetBSDStorageCaseTests(unittest.TestCase):
@@ -14,7 +14,7 @@ class NetBSDStorageCaseTests(unittest.TestCase):
         fixture.filesystem = "ffs"
         fixture.claim = {"mountpoint": "/private/mnt"}
         fixture.state = {"status": "closed", "sequence": 2}
-        prefix = "lurker_lab.suites.netbsd_fixture_case."
+        prefix = "lurker_lab.suites.netbsd.netbsd_fixture_case."
         with (patch(prefix + "open_mount_directory", return_value=33),
               patch(prefix + "os.close") as close):
             fixture.probe = SimpleNamespace(identity=lambda path, fd: {"mountpoint": path, "fd": fd})

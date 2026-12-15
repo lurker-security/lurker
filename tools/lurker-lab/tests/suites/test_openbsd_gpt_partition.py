@@ -4,9 +4,9 @@ import sys
 import unittest
 from unittest.mock import Mock
 
-from lurker_lab.suites.openbsd_gpt_partition import (administrator_openbsd_gpt_partition_source,
+from lurker_lab.suites.openbsd.openbsd_gpt_partition import (administrator_openbsd_gpt_partition_source,
                                                      openbsd_gpt_disklabel, openbsd_gpt_extent)
-from lurker_lab.suites.openbsd_veracrypt_partition_case import OpenBSDVeraCryptPartition
+from lurker_lab.suites.openbsd.openbsd_veracrypt_partition_case import OpenBSDVeraCryptPartition
 
 
 DATA_UUID = '10203040-5060-4708-8090-a0b0c0d0e0f0'

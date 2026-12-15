@@ -3,10 +3,10 @@
 from pathlib import PurePosixPath
 
 from .catalog import LINUX
-from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
-from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
+from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
+from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from .helper_recipe import helper_system
-from .netbsd_cgd_chain import CGD_HAMMER2_FILE_MIB
+from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_HAMMER2_FILE_MIB
 
 
 STORAGE_COMMANDS=('create','open-write','close-write','open-append','close-append','open-verify','close-verify')

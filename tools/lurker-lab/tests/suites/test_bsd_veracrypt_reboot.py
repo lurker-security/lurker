@@ -5,9 +5,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
-from lurker_lab.suites import bsd_veracrypt_reboot as reboot
-from lurker_lab.suites.bsd_veracrypt_reboot import (
+from lurker_lab.suites.bsd.bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
+from lurker_lab.suites.bsd import bsd_veracrypt_reboot as reboot
+from lurker_lab.suites.bsd.bsd_veracrypt_reboot import (
     bsd_veracrypt_reboot_recipe, confirmed_round_handoff, reboot_inventory_matches,
 )
 from lurker_lab.suites.qualification_scope import reboot_scope_keys
@@ -43,7 +43,7 @@ class BSDVeraCryptRebootTests(unittest.TestCase):
         recipe = bsd_veracrypt_reboot_recipe('openbsd')
         case = SimpleNamespace(recipe=recipe, planned={'key': recipe['key']},
                                retained=[], status='PASS', guard=Mock())
-        admission = 'lurker_lab.suites.bsd_veracrypt_keyfile'
+        admission = 'lurker_lab.suites.bsd.bsd_veracrypt_keyfile'
         with (patch(admission + '.platform.system', return_value='OpenBSD'),
               patch(admission + '.os.getuid', return_value=1401),
               patch(admission + '.os.geteuid', return_value=1401)):

@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.macos_storage_refusal import MacDirectoryRefusal, MacFileRefusal, MacVeraCryptRefusal
+from lurker_lab.suites.macos.macos_storage_refusal import MacDirectoryRefusal, MacFileRefusal, MacVeraCryptRefusal
 from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
 from lurker_lab.suites.storage_options_recipe import macos_storage_refusal_recipe
 from lurker_lab.suites.terminal_protocol import terminal_diagnostics
@@ -19,7 +19,7 @@ from lurker_lab.suites.terminal_worker import output_options
 
 BACKENDS = ('apple', 'apfs', 'veracrypt', *DIRECTORY_ENGINES)
 SECRET = b'opaque-test-only'
-MODULE = 'lurker_lab.suites.macos_storage_refusal'
+MODULE = 'lurker_lab.suites.macos.macos_storage_refusal'
 
 
 @contextmanager
@@ -76,7 +76,7 @@ class MacStorageRefusalControls(unittest.TestCase):
         return fixture
 
     def vault(self, identifier, backend):
-        self.enterContext(patch('lurker_lab.suites.macos_refusal_checks.held_volume', local_volume))
+        self.enterContext(patch('lurker_lab.suites.macos.macos_refusal_checks.held_volume', local_volume))
         fixture = self.fixture(identifier, backend)
         case = fixture.case
         fixture.volume = fixture.source_identity = None
@@ -91,7 +91,7 @@ class MacStorageRefusalControls(unittest.TestCase):
             return [{'backend': backend, 'source': str(source), 'mountpoint': str(point),
                      'source_identity': {'device': device, 'inode': inode}, 'mounted_directory': root}]
 
-        self.enterContext(patch('lurker_lab.suites.macos_refusal_checks.case_sessions', side_effect=sessions))
+        self.enterContext(patch('lurker_lab.suites.macos.macos_refusal_checks.case_sessions', side_effect=sessions))
         fixture.native = Mock(return_value=plistlib.dumps({'encrypted': backend == 'apple'}))
         fixture.probe_locked = Mock(return_value='native-id')
 

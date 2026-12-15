@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import json_bytes, sha256_file
-from lurker_lab.suites import macos_desktop_mismatch as mac
+from lurker_lab.suites.macos import macos_desktop_mismatch as mac
 from lurker_lab.suites.cases import Case
 from test_schema import plan
 

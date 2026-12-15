@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.bsd_processes import active_references
+from lurker_lab.suites.bsd.bsd_processes import active_references
 
 
 class BsdReferenceProtocolTests(unittest.TestCase):

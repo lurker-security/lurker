@@ -8,7 +8,7 @@ import stat
 
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
-from .linux_state import mount_inventory
+from lurker_lab.suites.linux.linux_state import mount_inventory
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 
 

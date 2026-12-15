@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.bsd_veracrypt_keyfile import BSDVeraCryptKeyfile, PAYLOAD, bsd_veracrypt_keyfile_recipe
+from lurker_lab.suites.bsd.bsd_veracrypt_keyfile import BSDVeraCryptKeyfile, PAYLOAD, bsd_veracrypt_keyfile_recipe
 
 
 class BSDVeraCryptKeyfileTests(unittest.TestCase):
@@ -37,7 +37,7 @@ class BSDVeraCryptKeyfileTests(unittest.TestCase):
                 lifecycle.observe = Mock(return_value={'source': '/dev/original'})
                 lifecycle.released = Mock(return_value=True)
                 lifecycle.payload = Mock(return_value=hashlib.sha256(PAYLOAD).hexdigest())
-                with patch('lurker_lab.suites.bsd_veracrypt_keyfile.native_veracrypt_filesystem',
+                with patch('lurker_lab.suites.bsd.bsd_veracrypt_keyfile.native_veracrypt_filesystem',
                            return_value={'filesystem': filesystem, 'id': 'original-filesystem'}):
                     lifecycle.exercise()
                 self.assertEqual(list(expected), [])

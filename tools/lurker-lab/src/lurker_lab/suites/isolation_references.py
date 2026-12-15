@@ -1,8 +1,8 @@
 """Observe process roots as well as runtime files before isolated-root removal."""
 
-from .bsd_processes import active_references as bsd_file_references
-from .bsd_vnodes import bsd_active_references as other_bsd_file_references
-from .linux_processes import active_references as linux_file_references
+from lurker_lab.suites.bsd.bsd_processes import active_references as bsd_file_references
+from lurker_lab.suites.bsd.bsd_vnodes import bsd_active_references as other_bsd_file_references
+from lurker_lab.suites.linux.linux_processes import active_references as linux_file_references
 
 
 def linux_root_users(root, proc='/proc'):

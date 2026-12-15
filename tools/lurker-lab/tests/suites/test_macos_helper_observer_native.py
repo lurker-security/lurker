@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import time
 import unittest
 
-from lurker_lab.suites.macos_helper_observer import MacHelperObserver
+from lurker_lab.suites.macos.macos_helper_observer import MacHelperObserver
 
 
 APPLICATION = '''\

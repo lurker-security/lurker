@@ -1,7 +1,7 @@
 import plistlib
 import unittest
 
-from lurker_lab.suites.macos_veracrypt_evidence import mounted_dos_volume, veracrypt_listing
+from lurker_lab.suites.macos.macos_veracrypt_evidence import mounted_dos_volume, veracrypt_listing
 
 
 class MacVeraCryptEvidenceTests(unittest.TestCase):

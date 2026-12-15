@@ -14,7 +14,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
 from lurker_lab.suites.catalog import pilot_recipes,qualification_catalog
 from lurker_lab.common.commands import utc_now,utc_text
-from lurker_lab.suites.linux_force_recipe import CLOSED_ASSERTIONS, OPEN_ASSERTIONS
+from lurker_lab.suites.linux.linux_force_recipe import CLOSED_ASSERTIONS, OPEN_ASSERTIONS
 from lurker_lab.suites.mounted_sqlite import sqlite_mount_actions
 from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.mounted_payload import payload_actions
@@ -178,7 +178,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
             self.assertEqual((case.status,case.cleanup),('PASS','clean'));self.assertEqual(case.retained,[])
 
     def test_read_only_package_configuration_blocks_before_fixture_creation(self):
-        namespace = "lurker_lab.suites.linux_ufs_module."
+        namespace = "lurker_lab.suites.linux.linux_ufs_module."
         selected = {"filename": "/lib/modules/7.3.0-test/kernel/fs/ufs/ufs.ko.zst", "sha256": "a" * 64}
         for host, identifier, adapter in (("archlinux", "D01", "arch"), ("ubuntu", "D03", "ubuntu")):
             with self.subTest(host=host):
@@ -278,7 +278,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
             self.assertEqual(commands[f'open-{phase}-completed'][2:4], ['--type', 'auto'])
 
     def test_wrong_luks_passphrase_case_reopens_with_its_original_passphrase(self):
-        from lurker_lab.suites.linux_luks_refusal_recipe import WRONG_OPEN_ASSERTIONS
+        from lurker_lab.suites.linux.linux_luks_refusal_recipe import WRONG_OPEN_ASSERTIONS
 
         case = self.make_case("V04")
         with patch("lurker_lab.suites.storage_smoke.observe_wrong_luks_passphrase") as wrong:

@@ -4,7 +4,7 @@ import signal
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.dragonfly_folder_fault import administrator_fault_source, archived_folder_fault_matches
+from lurker_lab.suites.dragonfly.dragonfly_folder_fault import administrator_fault_source, archived_folder_fault_matches
 
 
 class DragonFlyFolderFaultTests(unittest.TestCase):

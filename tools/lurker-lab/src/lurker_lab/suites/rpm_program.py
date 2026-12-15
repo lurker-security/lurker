@@ -3,7 +3,7 @@
 import inspect
 
 from lurker_lab.common.formats.cpio import inspect_newc
-from .linux_program import BASE_SOURCE
+from lurker_lab.suites.linux.linux_program import BASE_SOURCE
 from lurker_lab.common.formats.rpm_headers import (DEPENDENCIES, FILE_TAGS, HEADER_QUERY, HOOKS, IDENTITY, REQUIRES_QUERY, RPMLIB,
                           dependency_inventory, header_inventory, scalar)
 from lurker_lab.common.formats.rpm_package import RPM, RPM_DB, RPM2CPIO, RPM_MACROS, RPM_RC, inspect_rpm

@@ -2,7 +2,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, call, patch
 
-from lurker_lab.suites import macos_storage_controls as ui
+from lurker_lab.suites.macos import macos_storage_controls as ui
 
 
 class MacStorageControlsTest(unittest.TestCase):

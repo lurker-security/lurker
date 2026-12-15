@@ -6,12 +6,12 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_helper_launch import administrator_helper_launch_source,observe_helper_launch
+from lurker_lab.suites.linux.linux_helper_launch import administrator_helper_launch_source,observe_helper_launch
 
 
 class OriginalHelperLaunchControls(unittest.TestCase):
     def setUp(self):
-        self.module='lurker_lab.suites.linux_helper_launch.';self.owner={'uid':1000,'boot':'original'}
+        self.module='lurker_lab.suites.linux.linux_helper_launch.';self.owner={'uid':1000,'boot':'original'}
         self.guardian={'pid':73,'ppid':70,'uids':[1000]*4,'boot':'original','start_ticks':700,'state':'S','namespaces':{}}
         self.child=self.guardian|{'pid':74,'ppid':73,'start_ticks':701}
         self.request={'schema':1,'lock':self.owner,'guardian':self.guardian,'child':self.child,'helper_sha256':'a'*64}

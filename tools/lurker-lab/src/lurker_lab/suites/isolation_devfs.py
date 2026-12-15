@@ -2,7 +2,7 @@
 
 from .isolation_authority import root_path
 from .isolation_devices import FILE_DEVICE_MODES, native_file_devices
-from .linux_guard import save_record
+from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.common.checks.native_probe import native_query
 
 

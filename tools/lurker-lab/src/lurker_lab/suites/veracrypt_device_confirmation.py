@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import stat
 
-from .linux_ufs_device_fixture import DEVICE_BASES
+from lurker_lab.suites.linux.linux_ufs_device_fixture import DEVICE_BASES
 
 QUICK_FORMAT_PROMPT = b'Are you sure you want to use Quick Format? (y=Yes/n=No) [No]:'
 

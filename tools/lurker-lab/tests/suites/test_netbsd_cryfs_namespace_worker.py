@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
-from lurker_lab.suites.netbsd_cryfs_namespace_worker import cryfs_namespace
+from lurker_lab.suites.netbsd.netbsd_cryfs_namespace_worker import cryfs_namespace
 
 
 class NetBSDCryfsNamespaceWorkerTests(unittest.TestCase):
@@ -24,7 +24,7 @@ class NetBSDCryfsNamespaceWorkerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary).resolve() / "journal"
             request = {"vault": vault, "mount": mount, "compiled": {}, "inputs": "/work/payloads", "journal": str(path)}
-            module = "lurker_lab.suites.netbsd_cryfs_namespace_worker."
+            module = "lurker_lab.suites.netbsd.netbsd_cryfs_namespace_worker."
             with (patch("platform.system", return_value="NetBSD"), patch(module + "load_payload_inputs"),
                   patch(module + "MountGuard"), patch(module + "NativeMountProbe"),
                   patch(module + "run_payload_phase", side_effect=operation),

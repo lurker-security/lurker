@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.linux_process_fds import linux_fdinfo
+from lurker_lab.suites.linux.linux_process_fds import linux_fdinfo
 
 
 class NativeDescriptorMetadataControls(unittest.TestCase):

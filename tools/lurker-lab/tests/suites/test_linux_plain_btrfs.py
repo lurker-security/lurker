@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import linux_plain_btrfs as backing
+from lurker_lab.suites.linux import linux_plain_btrfs as backing
 
 
 class LinuxPlainBackingTests(unittest.TestCase):

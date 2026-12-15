@@ -8,9 +8,9 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import CaseBlocked
 from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.netbsd_ntfs_access import ntfs_access
-from lurker_lab.suites.netbsd_ntfs_case import admit_ntfs
-from lurker_lab.suites.netbsd_ntfs_recipe import netbsd_ntfs_recipe
+from lurker_lab.suites.netbsd.netbsd_ntfs_access import ntfs_access
+from lurker_lab.suites.netbsd.netbsd_ntfs_case import admit_ntfs
+from lurker_lab.suites.netbsd.netbsd_ntfs_recipe import netbsd_ntfs_recipe
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.storage_commands import storage_cli_command
 from lurker_lab.suites.storage_recipe import storage_case_recipe
@@ -37,7 +37,7 @@ class NetBSDNtfsCaseTests(unittest.TestCase):
             case.retained = []
             case.operation.return_value = {"log": str(log), "status": "completed", "exit": 0}
             case.block.side_effect = CaseBlocked
-            with patch("lurker_lab.suites.netbsd_ntfs_case.root_path") as root_path:
+            with patch("lurker_lab.suites.netbsd.netbsd_ntfs_case.root_path") as root_path:
                 root_path.return_value.stat.return_value.st_mode = 0o100755
                 log.write_bytes(b"262144\n")
                 with self.assertRaises(CaseBlocked):
@@ -55,8 +55,8 @@ class NetBSDNtfsCaseTests(unittest.TestCase):
         with (patch("platform.system", return_value="NetBSD"), patch("pwd.getpwnam", return_value=SimpleNamespace(pw_uid=32767)),
               patch("os.geteuid", return_value=uid), patch("os.getegid", return_value=gid), patch("os.fchmod"),
               patch("os.close"), patch("os.fstat") as observe,
-              patch("lurker_lab.suites.netbsd_ntfs_access.named_acl_result") as acl,
-              patch("lurker_lab.suites.netbsd_ntfs_access.PayloadDirectory") as payloads):
+              patch("lurker_lab.suites.netbsd.netbsd_ntfs_access.named_acl_result") as acl,
+              patch("lurker_lab.suites.netbsd.netbsd_ntfs_access.PayloadDirectory") as payloads):
             directory = payloads.return_value.__enter__.return_value
             directory._open_regular.return_value = (40, {})
             directory.read.return_value = (b"Lurker NetBSD NTFS access fixture\n", {"sha256": "unchanged"})

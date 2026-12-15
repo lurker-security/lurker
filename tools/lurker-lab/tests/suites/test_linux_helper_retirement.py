@@ -6,7 +6,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_helper_retirement import administrator_helper_absence_source,observe_helper_process_absence
+from lurker_lab.suites.linux.linux_helper_retirement import administrator_helper_absence_source,observe_helper_process_absence
 
 
 class HelperRetirementControls(unittest.TestCase):
@@ -17,7 +17,7 @@ class HelperRetirementControls(unittest.TestCase):
         self.lease=self.workflow|{'pid':75,'ppid':74}
         self.request={'schema':1,'lock':self.owner,'guardian':self.guardian,
                       'processes':{'workflow':self.workflow,'lease':self.lease}}
-        module='lurker_lab.suites.linux_helper_retirement.'
+        module='lurker_lab.suites.linux.linux_helper_retirement.'
         self.enterContext(patch(module+'guard_owner',return_value=self.owner))
         self.observe=self.enterContext(patch(module+'observe_lease_helper_absence',side_effect=lambda request:
                 {'helper':{'pid':request['helper']['pid'],'state':'present','original_absent':False}}))

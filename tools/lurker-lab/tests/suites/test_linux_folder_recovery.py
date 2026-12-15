@@ -1,7 +1,7 @@
 import signal
 import unittest
 
-from lurker_lab.suites.linux_folder_recovery import PAYLOAD_DIGEST, linux_folder_recovery_recipe, recovery_matches
+from lurker_lab.suites.linux.linux_folder_recovery import PAYLOAD_DIGEST, linux_folder_recovery_recipe, recovery_matches
 from lurker_lab.suites.worker import required_capabilities, required_tools
 
 

@@ -4,8 +4,8 @@ import os
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.macos_helper_events import HelperEvent
-from lurker_lab.suites.macos_helper_observer import MacHelperObserver
+from lurker_lab.suites.macos.macos_helper_events import HelperEvent
+from lurker_lab.suites.macos.macos_helper_observer import MacHelperObserver
 
 
 class MacHelperObserverTest(unittest.TestCase):
@@ -25,7 +25,7 @@ class MacHelperObserverTest(unittest.TestCase):
     def test_no_control_credit_until_both_original_events_arrive(self):
         begin = HelperEvent(9, (52, 3), (os.getpid(), 7))
         end = HelperEvent(10, (52, 3), status=0)
-        with patch('lurker_lab.suites.macos_helper_observer.subprocess.Popen') as launch:
+        with patch('lurker_lab.suites.macos.macos_helper_observer.subprocess.Popen') as launch:
             child = launch.return_value
             child.pid, child.wait.return_value = 52, 0
             self.events = [end, begin]

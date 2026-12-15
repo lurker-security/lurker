@@ -10,13 +10,13 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.bsd_veracrypt_reboot import bsd_veracrypt_reboot_recipe
+from lurker_lab.suites.bsd.bsd_veracrypt_reboot import bsd_veracrypt_reboot_recipe
 from lurker_lab.suites.catalog import LINUX, key_for, qualification_catalog
 from lurker_lab.suites.development_catalog import DIRECTORY_METADATA_HOSTS, development_catalog
-from lurker_lab.suites.dragonfly_fixture_case import DragonFlyStorageFixture
-from lurker_lab.suites.netbsd_fixture_case import NetBSDStorageFixture
+from lurker_lab.suites.dragonfly.dragonfly_fixture_case import DragonFlyStorageFixture
+from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.openbsd_fixture_case import OpenBSDStorageFixture
+from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture
 from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps, required_fixed_keys
 from lurker_lab.suites.qualification_scope import bsd_macos_worker_loss_keys, metadata_scope_keys, refusal_scope_keys, storage_scope_keys
@@ -654,7 +654,7 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_dragonfly_go_replacement_requires_the_installed_control_and_native_fuse(self):
         from pathlib import Path
-        from lurker_lab.suites.dragonfly_go_replacement import CHECKS, replacement_receipt
+        from lurker_lab.suites.dragonfly.dragonfly_go_replacement import CHECKS, replacement_receipt
 
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-directory-storage')
         [row] = [row for row in rows if row['id'] == 'Y05']
@@ -678,7 +678,7 @@ class QualificationCandidateTests(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
 
-        from lurker_lab.suites.dragonfly_fat32_case import administrator_fat32_source
+        from lurker_lab.suites.dragonfly.dragonfly_fat32_case import administrator_fat32_source
 
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
         [row] = [row for row in rows if row['id'] == 'Y08']
@@ -1323,8 +1323,8 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_unassigned_hosts_freeze_v10_policy_and_assigned_guests_still_require_native_cases(self):
         from lurker_lab.suites.cases import CaseBlocked
-        from lurker_lab.suites.freebsd_directory_reboot import freebsd_directory_reboot_recipe
-        from lurker_lab.suites.freebsd_reboot_case import freebsd_reboot_recipe
+        from lurker_lab.suites.freebsd.freebsd_directory_reboot import freebsd_directory_reboot_recipe
+        from lurker_lab.suites.freebsd.freebsd_reboot_case import freebsd_reboot_recipe
         from lurker_lab.suites.operations import execute_case
         from lurker_lab.suites.qualification_scope import reboot_scope_keys
         from lurker_lab.suites.reboot_policy import apply_reboot_assignments
@@ -1366,7 +1366,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertIn(mirror, {row['key'] for row in assigned})
 
     def test_platform_reboot_policy_applies_only_to_hosts_without_an_assignment(self):
-        from lurker_lab.suites.freebsd_reboot_case import freebsd_reboot_recipe
+        from lurker_lab.suites.freebsd.freebsd_reboot_case import freebsd_reboot_recipe
         from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS, apply_reboot_assignments
 
         candidates = qualification_candidates('1' * 64, self.registered)
@@ -1393,7 +1393,7 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_linux_reboot_selects_all_default_file_and_directory_backends(self):
         from lurker_lab.suites.candidate_catalog import candidate_catalog
         from lurker_lab.suites.execution_order import execution_order
-        from lurker_lab.suites.linux_directory_reboot import linux_directory_reboot_recipe
+        from lurker_lab.suites.linux.linux_directory_reboot import linux_directory_reboot_recipe
         from lurker_lab.suites.qualification_scope import reboot_scope_keys
 
         catalog, rows = candidate_catalog(
@@ -1429,10 +1429,10 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_openbsd_candidate_reboot_selects_all_four_vaults_without_build_steps(self):
         from lurker_lab.suites.candidate_catalog import candidate_catalog
-        from lurker_lab.suites.openbsd_directory_reboot import openbsd_directory_reboot_recipe
+        from lurker_lab.suites.openbsd.openbsd_directory_reboot import openbsd_directory_reboot_recipe
         from lurker_lab.suites.execution_order import REBOOT_OPERATIONS
-        from lurker_lab.suites.openbsd_raid1c_recipe import openbsd_raid1c_reboot_recipe
-        from lurker_lab.suites.openbsd_reboot_recipe import openbsd_reboot_recipe
+        from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import openbsd_raid1c_reboot_recipe
+        from lurker_lab.suites.openbsd.openbsd_reboot_recipe import openbsd_reboot_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
 
         catalog, rows = candidate_catalog(
@@ -1502,7 +1502,7 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_freebsd_candidate_reboot_selects_geli_veracrypt_and_all_four_directory_engines(self):
         from lurker_lab.suites.candidate_catalog import candidate_catalog
-        from lurker_lab.suites.freebsd_reboot_case import REBOOT_KEYS
+        from lurker_lab.suites.freebsd.freebsd_reboot_case import REBOOT_KEYS
 
         catalog, rows = candidate_catalog(
             ['freebsd'], '1' * 64, self.registered, suites=['freebsd-reboot'], cases=['V10'], reboot_hosts={'freebsd'})

@@ -1,6 +1,6 @@
 """OpenBSD's fixed memory FFS provider, with native FSID and original daemon birth."""
 
-from .openbsd_mount import observe_openbsd_mount
+from lurker_lab.suites.openbsd.openbsd_mount import observe_openbsd_mount
 from .isolation_startup import startup_process
 
 

@@ -17,13 +17,13 @@ from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json,json_bytes,sha256_file
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.encrypted_control import encrypted_control_unreferenced
-from lurker_lab.suites.linux_guard import administrator_python,root_directory,save_record
-from lurker_lab.suites.linux_lease_identity import lease_primitives_source
-from lurker_lab.suites.linux_lease_admission import trusted_process_executable
-from lurker_lab.suites.linux_lease_watch import LinuxLeaseWatch,linux_pidfd_witness
-from lurker_lab.suites.linux_lease_retirement import administrator_lease_absence_source
-from lurker_lab.suites.linux_loop_identity import storage_source_record
-from lurker_lab.suites.linux_process_identity import linux_process_identity
+from lurker_lab.suites.linux.linux_guard import administrator_python,root_directory,save_record
+from lurker_lab.suites.linux.linux_lease_identity import lease_primitives_source
+from lurker_lab.suites.linux.linux_lease_admission import trusted_process_executable
+from lurker_lab.suites.linux.linux_lease_watch import LinuxLeaseWatch,linux_pidfd_witness
+from lurker_lab.suites.linux.linux_lease_retirement import administrator_lease_absence_source
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
 from lurker_lab.common.checks.native_probe import native_query
 
 

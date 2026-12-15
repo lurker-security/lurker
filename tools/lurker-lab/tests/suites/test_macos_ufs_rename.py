@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.macos_ufs_rename import DATA, cross_parent_move, macos_ufs_rename_recipe, renamed_payload
+from lurker_lab.suites.macos.macos_ufs_rename import DATA, cross_parent_move, macos_ufs_rename_recipe, renamed_payload
 
 
 class MacUfsRenameControls(unittest.TestCase):

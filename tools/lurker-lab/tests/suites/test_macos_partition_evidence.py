@@ -4,7 +4,7 @@ from copy import deepcopy
 import plistlib
 import unittest
 
-from lurker_lab.suites.macos_partition_evidence import (
+from lurker_lab.suites.macos.macos_partition_evidence import (
     PARTITION_IMAGE_BYTES, macos_partition_details, macos_partition_image, macos_partition_only,
 )
 

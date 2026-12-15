@@ -2,7 +2,7 @@ from contextlib import nullcontext
 import unittest
 from unittest.mock import Mock, call, patch
 
-from lurker_lab.suites.macos_window_input import MacWindowInput
+from lurker_lab.suites.macos.macos_window_input import MacWindowInput
 
 
 class MacWindowInputTests(unittest.TestCase):
@@ -16,7 +16,7 @@ class MacWindowInputTests(unittest.TestCase):
         self.server.focused.return_value = True
         self.server.visible.return_value = self.geometry
         self.server.executable.return_value = '/app/lurker-desktop'
-        with patch('lurker_lab.suites.macos_window_input.ct.CDLL'), patch('lurker_lab.suites.macos_window_input.MacInputDelivery'):
+        with patch('lurker_lab.suites.macos.macos_window_input.ct.CDLL'), patch('lurker_lab.suites.macos.macos_window_input.MacInputDelivery'):
             self.controls = MacWindowInput(self.server, self.child, '/app/lurker-desktop', self.window)
         self.controls.approved.return_value = True
 

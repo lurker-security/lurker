@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.debian_ufs2_recipe import debian_ufs2_recipe
+from lurker_lab.suites.linux.debian_ufs2_recipe import debian_ufs2_recipe
 from lurker_lab.suites.storage_helper_frontend import HelperStorageFrontend
 from lurker_lab.suites.storage_recipe import storage_command_assertions, storage_smoke_recipe
 

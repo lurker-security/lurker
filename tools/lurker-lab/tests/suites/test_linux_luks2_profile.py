@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_luks2_profile import decode_luks2_copy,project_luks2_profile,read_luks2_profile
+from lurker_lab.suites.linux.linux_luks2_profile import decode_luks2_copy,project_luks2_profile,read_luks2_profile
 
 
 def fixture_metadata():

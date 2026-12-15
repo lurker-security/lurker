@@ -4,8 +4,8 @@ import struct
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_ntfs_identity import decode_ntfs_boot_sector, linux_ntfs_identity
-from lurker_lab.suites.linux_storage_identity import administrator_storage_source, linux_storage_route
+from lurker_lab.suites.linux.linux_ntfs_identity import decode_ntfs_boot_sector, linux_ntfs_identity
+from lurker_lab.suites.linux.linux_storage_identity import administrator_storage_source, linux_storage_route
 
 
 class LinuxNtfsIdentityTests(unittest.TestCase):

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import linux_ufs2_identity as identity
+from lurker_lab.suites.linux import linux_ufs2_identity as identity
 
 
 class LinuxUfs2IdentityTests(unittest.TestCase):

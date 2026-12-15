@@ -16,14 +16,14 @@ UFS1_FILE_PACKAGES = {'archlinux': 'arch', 'debian': 'deb', 'fedora': 'rpm',
 
 def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, credential=None, cipher=None):
     if identifier == 'V09' and host == 'dragonflybsd':
-        from .dragonfly_luks1_recipe import dragonfly_luks1_profile_recipe
+        from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import dragonfly_luks1_profile_recipe
         if filesystem is not None or backend != 'luks1':
             raise ValueError('DragonFly V09 requires LUKS1 on its default UFS1')
         return dragonfly_luks1_profile_recipe(cipher, credential)
     if cipher is not None:
         raise ValueError('This CLI storage recipe has no selectable cipher')
     if identifier == 'N06':
-        from .netbsd_reboot_recipe import netbsd_reboot_recipe
+        from lurker_lab.suites.netbsd.netbsd_reboot_recipe import netbsd_reboot_recipe
         if (host != 'netbsd' or filesystem not in (None, 'zfs') or backend not in (None, 'cgd')
                 or credential not in (None, 'passphrase')):
             raise ValueError('N06 requires an assigned NetBSD CGD and ZFS passphrase vault')
@@ -31,26 +31,26 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
     linux_backend = 'luks' if backend is None else backend
     if identifier == 'V10':
         if host == 'netbsd':
-            from .netbsd_reboot_recipe import netbsd_reboot_recipe
+            from lurker_lab.suites.netbsd.netbsd_reboot_recipe import netbsd_reboot_recipe
             if filesystem is not None or backend not in (None, 'cgd') or credential not in (None, 'passphrase'):
                 raise ValueError('NetBSD V10 requires a CGD passphrase vault with default FFSv2')
             return netbsd_reboot_recipe()
         if host == 'openbsd':
-            from .openbsd_reboot_recipe import openbsd_reboot_recipe
+            from lurker_lab.suites.openbsd.openbsd_reboot_recipe import openbsd_reboot_recipe
             if filesystem is not None or backend not in (None, 'softraid') or credential not in (None, 'passphrase'):
                 raise ValueError('OpenBSD V10 requires a CRYPTO passphrase vault with default FFSv2')
             return openbsd_reboot_recipe()
         if host == 'dragonflybsd':
-            from .dragonfly_reboot_recipe import dragonfly_reboot_recipe
+            from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import dragonfly_reboot_recipe
             if filesystem is not None or backend not in (None, 'luks1') or credential not in (None, 'passphrase'):
                 raise ValueError('DragonFly V10 requires a LUKS1 passphrase vault with its default UFS1')
             return dragonfly_reboot_recipe()
-        from .linux_reboot_recipe import BACKENDS, linux_reboot_recipe
+        from lurker_lab.suites.linux.linux_reboot_recipe import BACKENDS, linux_reboot_recipe
         if filesystem is not None or linux_backend not in BACKENDS or credential not in (None, 'passphrase'):
             raise ValueError('Linux V10 requires an assigned passphrase vault with Btrfs')
         return linux_reboot_recipe(host, backend=linux_backend)
     if identifier == 'L03':
-        from .linux_force_recipe import linux_force_recipe
+        from lurker_lab.suites.linux.linux_force_recipe import linux_force_recipe
         if filesystem is not None or linux_backend != 'luks':
             raise ValueError('L03 requires the default native LUKS2 file profile')
         return linux_force_recipe(host, 'passphrase' if credential is None else credential)
@@ -61,26 +61,26 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
         return dragonfly_luks1_lifecycle_recipe()
     if identifier == 'V01':
         if host in {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
-            from .bsd_file_lifecycle import bsd_file_lifecycle_recipe
+            from lurker_lab.suites.bsd.bsd_file_lifecycle import bsd_file_lifecycle_recipe
             return bsd_file_lifecycle_recipe(host, backend, filesystem=filesystem)
         if filesystem == 'ufs2':
-            from .linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
+            from lurker_lab.suites.linux.linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
             return linux_ufs2_namespace_recipe(host, identifier, backend=linux_backend)
         if filesystem == 'ufs1':
             return linux_ufs1_lifecycle_recipe(host, linux_backend)
         if filesystem == 'ntfs':
-            from .linux_ntfs_case import linux_ntfs_recipe
+            from lurker_lab.suites.linux.linux_ntfs_case import linux_ntfs_recipe
             return linux_ntfs_recipe(host, identifier, backend=linux_backend)
         if filesystem is not None:
-            from .linux_block_file_recipe import linux_block_file_recipe
+            from lurker_lab.suites.linux.linux_block_file_recipe import linux_block_file_recipe
             return linux_block_file_recipe(host, filesystem, backend=linux_backend)
-        from .linux_btrfs_recipe import linux_btrfs_recipe
+        from lurker_lab.suites.linux.linux_btrfs_recipe import linux_btrfs_recipe
         return linux_btrfs_recipe(host, backend=linux_backend)
     if identifier == 'V04':
-        from .bsd_passphrase_refusal import ROUTES, bsd_passphrase_refusal_recipe
+        from lurker_lab.suites.bsd.bsd_passphrase_refusal import ROUTES, bsd_passphrase_refusal_recipe
         if host in ROUTES:
             return bsd_passphrase_refusal_recipe(host, backend)
-        from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
+        from lurker_lab.suites.linux.linux_luks_refusal_recipe import linux_luks_refusal_recipe
         return linux_luks_refusal_recipe(host, backend=linux_backend)
     if identifier == 'V05':
         from .storage_duplicate_recipe import bsd_duplicate_recipe, linux_duplicate_recipe
@@ -96,31 +96,31 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
         from .storage_options_recipe import storage_options_recipe
         return storage_options_recipe(host)
     if identifier == 'V09' and host == 'netbsd':
-        from .netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
+        from lurker_lab.suites.netbsd.netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
         return netbsd_cgd_metadata_recipe()
     if identifier == 'V09' and host == 'openbsd':
-        from .openbsd_softraid_recipe import openbsd_softraid_metadata_recipe
+        from lurker_lab.suites.openbsd.openbsd_softraid_recipe import openbsd_softraid_metadata_recipe
         if filesystem is not None or backend not in (None, 'softraid') or credential not in (None, 'passphrase'):
             raise ValueError('OpenBSD V09 requires the assigned softraid CRYPTO passphrase route')
         return openbsd_softraid_metadata_recipe()
     if identifier == 'L05':
-        from .linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
+        from lurker_lab.suites.linux.linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
         return linux_ufs2_namespace_recipe(host)
     if identifier == 'L04':
-        from .linux_ntfs_case import linux_ntfs_recipe
+        from lurker_lab.suites.linux.linux_ntfs_case import linux_ntfs_recipe
         if filesystem not in (None, 'ntfs') or backend not in (None, 'luks'):
             raise ValueError('L04 requires the assigned LUKS2 NTFS profile')
         return linux_ntfs_recipe(host)
     if identifier == 'D02':
-        from .debian_ufs2_recipe import debian_ufs2_recipe
+        from lurker_lab.suites.linux.debian_ufs2_recipe import debian_ufs2_recipe
         if host != 'debian':
             raise ValueError('D02 requires its assigned Debian host')
         return debian_ufs2_recipe()
     if identifier == 'D05':
-        from .opensuse_ufs2_recipe import opensuse_ufs2_recipe
+        from lurker_lab.suites.linux.opensuse_ufs2_recipe import opensuse_ufs2_recipe
         return opensuse_ufs2_recipe(host)
     if identifier == 'D04':
-        from .fedora_ufs2_recipe import fedora_ufs2_recipe
+        from lurker_lab.suites.linux.fedora_ufs2_recipe import fedora_ufs2_recipe
         if host != 'fedora':
             raise ValueError('D04 requires its assigned Fedora host')
         return fedora_ufs2_recipe()
@@ -145,10 +145,10 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
             return dragonfly_keyfile_regression_recipe()
         return linux_keyfile_regression_recipe(host, linux_backend)
     if identifier == 'N01':
-        from .netbsd_recovery_recipe import netbsd_recovery_recipe
+        from lurker_lab.suites.netbsd.netbsd_recovery_recipe import netbsd_recovery_recipe
         return netbsd_recovery_recipe(host)
     if identifier in {"N03", "N04"}:
-        from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
+        from lurker_lab.suites.netbsd.netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
         if host != "netbsd":
             raise ValueError("The NTFS case requires its assigned NetBSD host")
         return netbsd_ntfs_recipe() if identifier == "N03" else netbsd_cryfs_namespace_recipe()

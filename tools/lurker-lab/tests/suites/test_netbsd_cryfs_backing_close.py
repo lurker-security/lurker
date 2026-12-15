@@ -4,8 +4,8 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.netbsd_cryfs_backing_close import close_cryfs_backing
-from lurker_lab.suites.netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe
+from lurker_lab.suites.netbsd.netbsd_cryfs_backing_close import close_cryfs_backing
+from lurker_lab.suites.netbsd.netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe
 from lurker_lab.suites.storage_recipe import storage_case_recipe
 from lurker_lab.suites.worker import required_capabilities
 
@@ -21,7 +21,7 @@ class NetBSDCryFSBackingCloseTests(unittest.TestCase):
                                    state={}, environment={}, inputs={}, command_argv=Mock(return_value=self.argv))
         self.fixture = SimpleNamespace(uncertain=False, mount_guard=MagicMock(),
                                       call=Mock(return_value={"state": {"status": "closed"}}))
-        verify = patch("lurker_lab.suites.netbsd_cryfs_backing_close.installed_package_unchanged",
+        verify = patch("lurker_lab.suites.netbsd.netbsd_cryfs_backing_close.installed_package_unchanged",
                        return_value={"bytes_match": True, "admin_owned": True})
         verify.start()
         self.addCleanup(verify.stop)

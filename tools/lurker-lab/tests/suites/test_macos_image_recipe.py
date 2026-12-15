@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.macos_image_recipe import BACKENDS, macos_image_recipe
+from lurker_lab.suites.macos.macos_image_recipe import BACKENDS, macos_image_recipe
 
 
 class MacImageRecipeControls(unittest.TestCase):

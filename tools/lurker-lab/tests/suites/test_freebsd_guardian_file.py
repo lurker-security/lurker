@@ -12,14 +12,14 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.suites.catalog import BITCOIN
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FILE
-from lurker_lab.suites.freebsd_guardian_file import freebsd_guardian_file_case, freebsd_guardian_file_recipe
-from lurker_lab.suites.freebsd_guardian_file import guardian_case_key, guardian_file_checks, partition_fixture
-from lurker_lab.suites.freebsd_guardian_file_admin import administrator_guardian_file_source, choose_partition, guardian_file_request
-from lurker_lab.suites.freebsd_guardian_storage import (GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
+from lurker_lab.suites.freebsd.freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FILE
+from lurker_lab.suites.freebsd.freebsd_guardian_file import freebsd_guardian_file_case, freebsd_guardian_file_recipe
+from lurker_lab.suites.freebsd.freebsd_guardian_file import guardian_case_key, guardian_file_checks, partition_fixture
+from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import administrator_guardian_file_source, choose_partition, guardian_file_request
+from lurker_lab.suites.freebsd.freebsd_guardian_storage import (GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
                                                        freebsd_guardian_storage_case, freebsd_guardian_storage_recipe,
                                                        freebsd_partition_storage_binding)
-from lurker_lab.suites.freebsd_ufs2_identity import freebsd_ufs2_identity
+from lurker_lab.suites.freebsd.freebsd_ufs2_identity import freebsd_ufs2_identity
 from lurker_lab.suites.operations import execute_case, supported_operations
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps
 from lurker_lab.suites.qualification_scope import storage_scope_keys
@@ -51,7 +51,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
                 retire.write_text(json.dumps({"status": "removed"}))
                 case.operation.return_value = {"status": "completed", "exit": 0, "log": prepare}
                 case.cleanup_operation.return_value = {"status": "completed", "exit": 0, "log": retire}
-                with patch("lurker_lab.suites.freebsd_guardian_file.capture_storage",
+                with patch("lurker_lab.suites.freebsd.freebsd_guardian_file.capture_storage",
                            side_effect=[(None, {"valid": True}), (None, {"valid": restored})]):
                     with partition_fixture(case, None, None, {}, request, []):
                         self.assertEqual(request["assignments"], [assignment])
@@ -72,7 +72,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
             log = Path(work) / "probe"
             log.write_text(json.dumps({"status": "blocked", "problem": "existing LUN"}))
             case.operation.return_value = {"status": "completed", "exit": 0, "log": log}
-            with (patch("lurker_lab.suites.freebsd_guardian_file.capture_storage", return_value=(None, {"valid": True})),
+            with (patch("lurker_lab.suites.freebsd.freebsd_guardian_file.capture_storage", return_value=(None, {"valid": True})),
                   self.assertRaisesRegex(RuntimeError, "blocked"),
                   partition_fixture(case, None, None, {}, {"assignments": []}, [])):
                 self.fail("Unavailable CTL must not reach the partition test")
@@ -83,7 +83,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
         recipe = freebsd_guardian_file_recipe("geli", "xfs", "device")
         case = Mock(recipe=recipe, retained=[])
         case.operation.return_value = {"status": "completed", "exit": 1}
-        with (patch("lurker_lab.suites.freebsd_guardian_file.capture_storage", return_value=(None, {"valid": True})),
+        with (patch("lurker_lab.suites.freebsd.freebsd_guardian_file.capture_storage", return_value=(None, {"valid": True})),
               self.assertRaisesRegex(ValueError, "disk operation"),
               partition_fixture(case, None, None, {}, {"assignments": [], "transaction": "b" * 32}, [])):
             self.fail("Uncertain setup must retain the disk")
@@ -126,7 +126,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
         inputs = SimpleNamespace(tools_archive=Path("/private/tools.zip"))
         with (patch("platform.system", return_value="FreeBSD"), patch("os.getuid", return_value=1001),
               patch("os.geteuid", return_value=1001),
-              patch("lurker_lab.suites.freebsd_guardian_file.installed_candidate") as install):
+              patch("lurker_lab.suites.freebsd.freebsd_guardian_file.installed_candidate") as install):
             with self.assertRaises(RuntimeError):
                 freebsd_guardian_file_case(case, inputs, identity, {}, None, {"uid": 1001}, ({"kind": "guest-disk"},))
             case.block.assert_called_once_with("device", {"capability": "assigned-freebsd-gpt-partition", "available": False})
@@ -164,8 +164,8 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
         case = SimpleNamespace(recipe=recipe, block=Mock(side_effect=RuntimeError))
         identity = SimpleNamespace(host_id="freebsd")
         inputs = SimpleNamespace(tools_archive=Path("/private/tools.zip"))
-        with (patch("lurker_lab.suites.freebsd_guardian_storage.admit_bsd_veracrypt_case"),
-              patch("lurker_lab.suites.freebsd_guardian_storage.FreeBSDVaultStorage") as lifecycle):
+        with (patch("lurker_lab.suites.freebsd.freebsd_guardian_storage.admit_bsd_veracrypt_case"),
+              patch("lurker_lab.suites.freebsd.freebsd_guardian_storage.FreeBSDVaultStorage") as lifecycle):
             with self.assertRaises(RuntimeError):
                 freebsd_guardian_storage_case(case, inputs, identity, {}, None, {}, ({"kind": "guest-disk"},))
             case.block.assert_called_once_with("device", {"capability": "assigned-freebsd-gpt-partition", "available": False})
@@ -178,7 +178,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
                    "product_commit": "b" * 40, "tools": "/archive/tools.zip", "tools_sha256": "c" * 64,
                    "cli_sha256": "d" * 64, "guardian_sha256": None, "pdf": "/archive/pdf",
                    "action": "prepare-storage", "assignments": [device]}
-        with patch("lurker_lab.suites.freebsd_guardian_file_admin.guard_owner", return_value=request["owner"]):
+        with patch("lurker_lab.suites.freebsd.freebsd_guardian_file_admin.guard_owner", return_value=request["owner"]):
             self.assertEqual(guardian_file_request(request), request["owner"])
             self.assertEqual(guardian_file_request(request | {"backend": "veracrypt"}), request["owner"])
             for changed in ({"assignments": []}, {"backend": "cgd"}, {"action": "run"}, {"guardian_sha256": "e" * 64}):
@@ -287,7 +287,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
         request = {"transaction": "1" * 32, "product_commit": "2" * 40, "tools_sha256": "3" * 64,
                    "cli_sha256": "4" * 64, "guardian_sha256": "5" * 64, "backend": "geli", "filesystem": "xfs",
                    "owner": {}, "action": "run", "tools": "/inputs/tools.zip", "pdf": "/inputs/bitcoin.pdf"}
-        with patch("lurker_lab.suites.freebsd_guardian_file_admin.guard_owner", return_value={}) as guard:
+        with patch("lurker_lab.suites.freebsd.freebsd_guardian_file_admin.guard_owner", return_value={}) as guard:
             self.assertEqual(guardian_file_request(request), {})
             guard.assert_called_once_with({})
             with self.assertRaises(ValueError):
@@ -305,7 +305,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
         first, second = (fields | {"serial": name} for name in ("first", "second"))
         request = {"assignments": [second, first], "backend": "geli", "filesystem": "xfs"}
         identity = {"source": "/dev/vtbd1p1"}
-        with patch("lurker_lab.suites.freebsd_guardian_file_admin.original_partition", side_effect=(ValueError, identity)) as observe:
+        with patch("lurker_lab.suites.freebsd.freebsd_guardian_file_admin.original_partition", side_effect=(ValueError, identity)) as observe:
             self.assertEqual(choose_partition(Path("/private/transaction"), request, 1001),
                              {"uid": 1001, "backend": "geli", "filesystem": "xfs", "assignment": second, "identity": identity})
             self.assertEqual([call.args[1]["assignment"] for call in observe.call_args_list], [first, second])

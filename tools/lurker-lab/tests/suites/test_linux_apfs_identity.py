@@ -2,7 +2,7 @@ import struct
 import unittest
 from uuid import UUID
 
-from lurker_lab.suites.linux_apfs_identity import apfs_object_checksum, decode_apfs_superblock
+from lurker_lab.suites.linux.linux_apfs_identity import apfs_object_checksum, decode_apfs_superblock
 
 
 class LinuxApfsIdentityTests(unittest.TestCase):

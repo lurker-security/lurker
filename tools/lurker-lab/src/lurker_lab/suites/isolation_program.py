@@ -26,7 +26,7 @@ from .isolation_commands import DEPENDENCY_DIAGNOSTICS, isolation_command
 from .isolation_execution import run_isolated_file_command
 from .isolation_execution_root import inspect_execution_root
 from .isolation_retirement import retire_file_case
-from .linux_guard import save_record
+from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
 from .terminal_protocol import (AUTHORIZATION, CREDENTIAL, CSI, OSC, terminal_diagnostics, terminal_echo,
                                 terminal_prompt, visible_terminal_text)

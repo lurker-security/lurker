@@ -7,15 +7,15 @@ import stat
 import time
 
 from .desktop_exec import DesktopAppendExecActivity, DesktopExecActivity
-from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
-from .dragonfly_storage_fixture import DRAGONFLY_FIXTURE_SCOPE
-from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
-from .linux_create_mismatch import CREATE_LAYOUTS, _field
-from .linux_loop_identity import storage_source_record
-from .linux_storage_fixture import STORAGE_FIXTURE_BASE
+from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_FIXTURE_BASE
+from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import DRAGONFLY_FIXTURE_SCOPE
+from lurker_lab.suites.freebsd.freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
+from lurker_lab.suites.linux.linux_create_mismatch import CREATE_LAYOUTS, _field
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_storage_fixture import STORAGE_FIXTURE_BASE
 from lurker_lab.common.mount_paths import mount_root_metadata
-from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE
-from .openbsd_storage_fixture import OPENBSD_FIXTURE_BASE, OPENBSD_FIXTURE_SCOPE
+from lurker_lab.suites.netbsd.netbsd_storage_fixture import NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE
+from lurker_lab.suites.openbsd.openbsd_storage_fixture import OPENBSD_FIXTURE_BASE, OPENBSD_FIXTURE_SCOPE
 from .x11_input_owner import DesktopInputUnavailable
 
 

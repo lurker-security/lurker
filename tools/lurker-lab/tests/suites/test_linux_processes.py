@@ -6,7 +6,7 @@ import tempfile
 import time
 import unittest
 
-from lurker_lab.suites.linux_processes import active_references
+from lurker_lab.suites.linux.linux_processes import active_references
 
 
 def stat_row(pid, start=100):

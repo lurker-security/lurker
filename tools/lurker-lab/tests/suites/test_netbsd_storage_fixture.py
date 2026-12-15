@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json
-from lurker_lab.suites.netbsd_storage_fixture import administrator_netbsd_fixture_source, netbsd_fixture_operation
+from lurker_lab.suites.netbsd.netbsd_storage_fixture import administrator_netbsd_fixture_source, netbsd_fixture_operation
 
 
 class NetBSDStorageFixtureTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class NetBSDStorageFixtureTests(unittest.TestCase):
 
     def test_ffs1_requires_its_original_fixture_authority(self):
         request = {"schema": 1, "action": "prepare", "transaction": "c" * 32, "lock": {}}
-        guard_path = "lurker_lab.suites.netbsd_storage_fixture.guard_owner"
+        guard_path = "lurker_lab.suites.netbsd.netbsd_storage_fixture.guard_owner"
         with patch(guard_path, side_effect=ValueError("original host lock required")) as guard:
             with self.assertRaisesRegex(ValueError, "planned filesystem"):
                 netbsd_fixture_operation(request | {"filesystem": "ufs1"})
@@ -36,7 +36,7 @@ class NetBSDStorageFixtureTests(unittest.TestCase):
             guard.assert_called_once_with(request["lock"], allow_confirmed_reboot=False)
 
     def test_original_fixture_observation_order_and_retirement(self):
-        prefix = "lurker_lab.suites.netbsd_storage_fixture."
+        prefix = "lurker_lab.suites.netbsd.netbsd_storage_fixture."
         owner = {"uid": os.getuid(), "boot": "123"}
         transaction = "a" * 32
 
@@ -94,7 +94,7 @@ class NetBSDStorageFixtureTests(unittest.TestCase):
                     request("retire")
 
     def test_configured_close_has_a_protected_cgd_source_directory(self):
-        prefix = "lurker_lab.suites.netbsd_storage_fixture."
+        prefix = "lurker_lab.suites.netbsd.netbsd_storage_fixture."
         owner = {"uid": os.getuid()}
         request = {"schema": 1, "action": "prepare", "lock": owner, "transaction": "b" * 32}
 

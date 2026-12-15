@@ -10,9 +10,9 @@ import unittest
 from unittest.mock import patch
 import uuid
 
-from lurker_lab.suites.linux_storage_fixture import (administrator_storage_fixture_source,storage_fixture_operation,
+from lurker_lab.suites.linux.linux_storage_fixture import (administrator_storage_fixture_source,storage_fixture_operation,
                                                     storage_fixture_directories)
-from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata
 
 
@@ -21,7 +21,7 @@ class StorageFixtureControls(unittest.TestCase):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
         self.base=Path(temporary.name)/'fixtures';self.owner={'uid':os.getuid(),'token':uuid.uuid4().hex}
         self.request={'schema':1,'lock':self.owner,'transaction':uuid.uuid4().hex,'action':'prepare'}
-        module='lurker_lab.suites.linux_storage_fixture.'
+        module='lurker_lab.suites.linux.linux_storage_fixture.'
         self.enterContext(patch(module+'STORAGE_FIXTURE_BASE',str(self.base)))
         self.guard=self.enterContext(patch(module+'guard_owner',side_effect=lambda owner, **_:owner))
         self.enterContext(patch(module+'root_path',side_effect=lambda path,directory=False:Path(path)))
@@ -37,7 +37,7 @@ class StorageFixtureControls(unittest.TestCase):
     def action(self,action):return storage_fixture_operation(self.request|{'action':action})
 
     def test_reboot_retires_only_the_original_open_append_phase(self):
-        module = 'lurker_lab.suites.linux_storage_fixture.'
+        module = 'lurker_lab.suites.linux.linux_storage_fixture.'
         boot_file = Path('/proc/sys/kernel/random/boot_id')
         current = 'original-boot'
         read_text = Path.read_text
@@ -145,7 +145,7 @@ class StorageFixtureControls(unittest.TestCase):
         Path(prepared['image']).write_bytes(b'inert')
         source, profile = {'device': 1, 'inode': 2}, {'uuid': 'original'}
         self.probe.return_value = (source, profile)
-        module = 'lurker_lab.suites.linux_storage_fixture.'
+        module = 'lurker_lab.suites.linux.linux_storage_fixture.'
         with patch(module + 'protect_configured_close_directory') as protect:
             self.release.side_effect = ValueError('live reference')
             with self.assertRaisesRegex(ValueError, 'live reference'):
@@ -169,7 +169,7 @@ class StorageFixtureControls(unittest.TestCase):
         self.assertTrue(Path(claim['image']).exists());self.assertEqual(observed['claim']['profile'],profile)
 
     def test_all_three_native_observation_phases_are_ordered_and_keep_original_profile(self):
-        claim,profile=self.bind();module='lurker_lab.suites.linux_storage_fixture.'
+        claim,profile=self.bind();module='lurker_lab.suites.linux.linux_storage_fixture.'
         mount={'root':{'uid':os.getuid(),'gid':os.getgid(),'mode':0o40700}}
         mapper={'name':'inert-fixture-mapper-'+uuid.uuid4().hex,'path':str(self.base/'absent'),'loop':'/dev/loop7'}
         chain={'mapper':mapper,'mount':mount,'profile':profile,'btrfs':{'filesystem_uuid':'original-filesystem'}}
@@ -203,9 +203,9 @@ class StorageFixtureControls(unittest.TestCase):
             'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o40700}}
         mapper = {'loop': '/dev/loop7'}
         chain = {'mapper': mapper, 'mount': mount, 'profile': profile, 'zfs': {'filesystem_id': '123:456'}}
-        module = 'lurker_lab.suites.linux_storage_fixture.'
+        module = 'lurker_lab.suites.linux.linux_storage_fixture.'
         with (patch(module + 'linux_mount_identity', return_value=mount),
-              patch('lurker_lab.suites.linux_storage_identity.linux_mapper_identity', return_value=mapper) as lookup,
+              patch('lurker_lab.suites.linux.linux_storage_identity.linux_mapper_identity', return_value=mapper) as lookup,
               patch(module + 'observe_linux_storage', return_value=chain)):
             self.assertEqual(action('observe-open-write')['state']['current_chain'], chain)
             lookup.assert_called_once_with('/dev/mapper/lurker_image_123', luks_format='tcrypt')
@@ -276,7 +276,7 @@ class StorageFixtureControls(unittest.TestCase):
         process = {'pid': 27, 'start_ticks': 100}
         chain = {'mapper': mapper, 'mount': mount, 'profile': profile,
                  'ufs2': {'driver': {'process': process}, 'filesystem_id': ['00000001', '00000002']}}
-        prefix = 'lurker_lab.suites.linux_storage_fixture.'
+        prefix = 'lurker_lab.suites.linux.linux_storage_fixture.'
         with (patch(prefix+'linux_mount_identity', return_value=mount),
               patch(prefix+'linux_profile_mapper', return_value=mapper),
               patch(prefix+'observe_linux_storage', return_value=chain) as observe,

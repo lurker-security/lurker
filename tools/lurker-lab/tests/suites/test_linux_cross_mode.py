@@ -9,8 +9,8 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.suites.capacity import GIB, case_capacity
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.linux_cross_mode import cross_mode_recipe
-from lurker_lab.suites.linux_cross_mode_control import CrossMode, prove_kernel_backing
+from lurker_lab.suites.linux.linux_cross_mode import cross_mode_recipe
+from lurker_lab.suites.linux.linux_cross_mode_control import CrossMode, prove_kernel_backing
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.worker import required_capabilities
 
@@ -42,8 +42,8 @@ class CrossModeTests(unittest.TestCase):
             mounted = (287, "0:74", "fuse.lurker-fs", "lurker-fs", ["rw"])
             raw = (245, "0:64", "fuse.veracrypt", "veracrypt", ["rw"])
             with patch.object(case, "loop_records", return_value=[]), \
-                 patch("lurker_lab.suites.linux_cross_mode_control.mount_at", return_value=mounted), \
-                 patch("lurker_lab.suites.linux_cross_mode_control.mounts") as mounts:
+                 patch("lurker_lab.suites.linux.linux_cross_mode_control.mount_at", return_value=mounted), \
+                 patch("lurker_lab.suites.linux.linux_cross_mode_control.mounts") as mounts:
                 mounts.return_value = [(session / "raw" / ".veracrypt_aux_mnt1", raw)]
                 self.assertEqual(case.identify("unprivileged"), (287, 245, *case.claim))
                 mounts.return_value = [(session / "raw-foreign" / ".veracrypt_aux_mnt1", raw)]
@@ -88,8 +88,8 @@ class CrossModeTests(unittest.TestCase):
                 with self.subTest(losing_status=losing_status):
                     first = Mock(**{"poll.return_value": None, "wait.return_value": 0})
                     second = Mock(**{"poll.return_value": None, "wait.return_value": losing_status})
-                    with patch("lurker_lab.suites.linux_cross_mode_control.subprocess.Popen", side_effect=[first, second]) as start, \
-                         patch("lurker_lab.suites.linux_cross_mode_control.mount_at",
+                    with patch("lurker_lab.suites.linux.linux_cross_mode_control.subprocess.Popen", side_effect=[first, second]) as start, \
+                         patch("lurker_lab.suites.linux.linux_cross_mode_control.mount_at",
                                side_effect=lambda path: (9, "253:1", "ext4", "/dev/mapper/lurker-test", ["rw"])
                                if path == case.mounts["privileged"] else None):
                         self.assertEqual(case.race(), expected)
@@ -100,7 +100,7 @@ class CrossModeTests(unittest.TestCase):
     def test_native_command_timeout_retains_the_fixture(self):
         case = CrossMode("/usr/lib/lurker/bin/lurker", "/usr/bin/sudo", "/usr/bin/losetup",
                          Path("/private-test"), Path("/private-test/runtime"))
-        with patch("lurker_lab.suites.linux_cross_mode_control.subprocess.run",
+        with patch("lurker_lab.suites.linux.linux_cross_mode_control.subprocess.run",
                    side_effect=subprocess.TimeoutExpired(["operation"], 120)):
             with self.assertRaises(subprocess.TimeoutExpired):
                 case.run(["operation"])

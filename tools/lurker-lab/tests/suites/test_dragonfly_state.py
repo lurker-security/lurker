@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.dragonfly_state import mapper_state, parse_disks, parse_modules
+from lurker_lab.suites.dragonfly.dragonfly_state import mapper_state, parse_disks, parse_modules
 
 
 MODULES = '''Id Refs Address                Size Name

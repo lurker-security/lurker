@@ -1,7 +1,7 @@
 import struct
 import unittest
 
-from lurker_lab.suites.linux_ufs1_identity import check_ufs1_mount, decode_ufs1_superblock
+from lurker_lab.suites.linux.linux_ufs1_identity import check_ufs1_mount, decode_ufs1_superblock
 
 
 def superblock(order):

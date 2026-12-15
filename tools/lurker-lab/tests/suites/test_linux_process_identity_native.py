@@ -10,8 +10,8 @@ import unittest
 import tempfile
 
 from lurker_lab.common.transport.ssh import Identity
-from lurker_lab.suites.linux_process_identity import linux_original_process_absence,linux_process_identity
-from lurker_lab.suites.linux_process_fds import linux_process_descriptors
+from lurker_lab.suites.linux.linux_process_identity import linux_original_process_absence,linux_process_identity
+from lurker_lab.suites.linux.linux_process_fds import linux_process_descriptors
 
 
 @unittest.skipUnless(platform.system()=='Linux' and os.environ.get('LURKER_LAB_ISOLATION_HOST'),

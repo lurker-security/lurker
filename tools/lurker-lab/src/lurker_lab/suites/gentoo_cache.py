@@ -4,7 +4,7 @@ from pathlib import Path
 import stat
 
 from .bundles import load_json
-from .linux_guard import root_directory, root_path, save_record
+from lurker_lab.suites.linux.linux_guard import root_directory, root_path, save_record
 from .schema import fields
 
 

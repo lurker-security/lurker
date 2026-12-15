@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.capacity import GIB, MIB, RESERVE, allocated_target, allocation_capacity, case_capacity, checkout_capacity
-from lurker_lab.suites.macos_veracrypt_storage import FILESYSTEMS, macos_veracrypt_storage_recipe
+from lurker_lab.suites.macos.macos_veracrypt_storage import FILESYSTEMS, macos_veracrypt_storage_recipe
 
 
 def observed(path, free=16 * GIB, device=1):
@@ -156,7 +156,7 @@ class CaseCapacityTests(unittest.TestCase):
         self.assertTrue(all(item["additional_bytes"] == 0 for item in result["paths"].values()))
 
     def test_mac_changed_keyfile_uses_the_full_image_budget(self):
-        from lurker_lab.suites.macos_keyfile_case import macos_keyfile_recipe
+        from lurker_lab.suites.macos.macos_keyfile_case import macos_keyfile_recipe
         with patch('lurker_lab.common.capacity.volume', side_effect=observed):
             report = case_capacity(self.roots, '/lab/job', self.environment, 'macos', macos_keyfile_recipe(True))
         self.assertEqual(report['paths']['work']['additional_bytes'], GIB)

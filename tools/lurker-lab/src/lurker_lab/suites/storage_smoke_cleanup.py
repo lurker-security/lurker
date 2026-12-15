@@ -3,12 +3,12 @@
 import os
 import platform
 
-from .freebsd_state import storage_restored as freebsd_storage_restored
-from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
-from .linux_metadata_recipe import VERACRYPT_OPERATION
-from .linux_state import storage_restored as linux_storage_restored
-from .netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
-from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
+from lurker_lab.suites.freebsd.freebsd_state import storage_restored as freebsd_storage_restored
+from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
+from lurker_lab.suites.linux.linux_metadata_recipe import VERACRYPT_OPERATION
+from lurker_lab.suites.linux.linux_state import storage_restored as linux_storage_restored
+from lurker_lab.suites.netbsd.netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
+from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .storage_inventory import capture_storage
 
 

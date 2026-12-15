@@ -5,7 +5,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import macos_dmg_probe as dmg
+from lurker_lab.suites.macos import macos_dmg_probe as dmg
 
 
 class MacPackagingProbeTests(unittest.TestCase):

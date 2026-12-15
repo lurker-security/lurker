@@ -1,0 +1,1 @@
+"""NetBSD adapters and checks."""

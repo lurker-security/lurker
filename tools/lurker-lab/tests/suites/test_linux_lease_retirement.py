@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_lease_retirement import administrator_lease_absence_source,observe_lease_helper_absence
+from lurker_lab.suites.linux.linux_lease_retirement import administrator_lease_absence_source,observe_lease_helper_absence
 
 
 class LeaseAbsenceControls(unittest.TestCase):
@@ -19,9 +19,9 @@ class LeaseAbsenceControls(unittest.TestCase):
                        'uids':[1000]*4,'gids':[1000]*4,'namespaces':{'mnt':'mnt:[3]'}}
         self.helper=self.guardian|{'pid':74,'uids':[0]*4,'gids':[0]*4,'start_ticks':701}
         self.request={'schema':1,'lock':self.owner,'guardian':self.guardian,'helper':self.helper}
-        self.enterContext(patch('lurker_lab.suites.linux_lease_retirement.guard_owner',return_value=self.owner))
-        self.identity=self.enterContext(patch('lurker_lab.suites.linux_lease_retirement.linux_process_identity',return_value=self.guardian))
-        self.absence=self.enterContext(patch('lurker_lab.suites.linux_lease_retirement.linux_original_process_absence',
+        self.enterContext(patch('lurker_lab.suites.linux.linux_lease_retirement.guard_owner',return_value=self.owner))
+        self.identity=self.enterContext(patch('lurker_lab.suites.linux.linux_lease_retirement.linux_process_identity',return_value=self.guardian))
+        self.absence=self.enterContext(patch('lurker_lab.suites.linux.linux_lease_retirement.linux_original_process_absence',
                      return_value={'schema':1,'pid':74,'boot':'original','original_start_ticks':701,'state':'absent','original_absent':True}))
 
     def test_absence_comes_from_the_original_native_process_reader(self):

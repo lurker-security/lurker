@@ -4,9 +4,9 @@ import struct
 import unittest
 import uuid
 
-from lurker_lab.suites.linux_xfs_identity import decode_xfs_superblock
-from lurker_lab.suites.linux_storage_fixture import administrator_storage_fixture_source
-from lurker_lab.suites.linux_storage_identity import linux_storage_route
+from lurker_lab.suites.linux.linux_xfs_identity import decode_xfs_superblock
+from lurker_lab.suites.linux.linux_storage_fixture import administrator_storage_fixture_source
+from lurker_lab.suites.linux.linux_storage_identity import linux_storage_route
 
 
 class LinuxXfsIdentityTests(unittest.TestCase):

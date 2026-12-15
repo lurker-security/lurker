@@ -6,17 +6,17 @@ from pathlib import Path
 
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
-from .dragonfly_fixture_case import DragonFlyStorageFixture
-from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
+from lurker_lab.suites.dragonfly.dragonfly_fixture_case import DragonFlyStorageFixture
+from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
 from .storage_fixture_case import LinuxStorageFixture
-from .freebsd_fixture_case import FreeBSDStorageFixture
-from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
-from .netbsd_fixture_case import NetBSDStorageFixture
-from .openbsd_fixture_case import OpenBSDStorageFixture
-from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
+from lurker_lab.suites.freebsd.freebsd_fixture_case import FreeBSDStorageFixture
+from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
+from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
+from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
+from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture
+from lurker_lab.suites.openbsd.openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_HAMMER2, DRAGONFLY_REBOOT,
                                       FREEBSD_KEYFILE, FREEBSD_UFS1, LINUX_REBOOT_PROFILES, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
                                       NETBSD_FFS1, NETBSD_REBOOT, NETBSD_ZFS_REBOOT, OPENBSD_CONFIGURED_CLOSE, OPENBSD_FFS1, OPENBSD_REBOOT,

@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, call, patch
 
-from lurker_lab.suites.freebsd_guardian_file_admin import guardian_file_request
-from lurker_lab.suites import freebsd_virtual_disk as disk
+from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import guardian_file_request
+from lurker_lab.suites.freebsd import freebsd_virtual_disk as disk
 
 
 class PrivateDiskTests(unittest.TestCase):
@@ -29,7 +29,7 @@ class PrivateDiskTests(unittest.TestCase):
         self.users = stack.enter_context(patch.object(disk, "freebsd_fstat_empty"))
         stack.enter_context(patch.object(disk, "require_released_native_sessions"))
         stack.enter_context(patch.object(disk, "root_path", side_effect=lambda path, **kw: Path(path)))
-        stack.enter_context(patch("lurker_lab.suites.linux_guard.root_path"))
+        stack.enter_context(patch("lurker_lab.suites.linux.linux_guard.root_path"))
         stack.enter_context(patch.object(disk.os, "statvfs", return_value=SimpleNamespace(f_bavail=self.size, f_frsize=1)))
         stack.enter_context(patch.object(disk.os.path, "lexists", side_effect=lambda p: str(p) == "/dev/cam/ctl"))
         self.mkimg = stack.enter_context(patch.object(disk.subprocess, "run"))

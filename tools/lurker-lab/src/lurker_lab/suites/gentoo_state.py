@@ -6,7 +6,7 @@ import re
 
 from .gentoo_database import EMPTY_FIELDS, IDENTITY_FIELDS, inspect_database
 from .gentoo_native import reference_inventory
-from .linux_guard import root_path
+from lurker_lab.suites.linux.linux_guard import root_path
 
 
 def registration_snapshot(registration, candidate, audit):
