@@ -30,7 +30,7 @@ def is_mounted(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prefix", type=Path, required=True)
-    parser.add_argument("--user", default="adjutant")
+    parser.add_argument("--user", default=os.environ.get("SUDO_USER"))
     parser.add_argument("--result", type=Path, required=True)
     parser.add_argument("--race-rounds", type=int, default=3)
     args = parser.parse_args()
@@ -45,7 +45,11 @@ def main():
         metadata = path.stat()
         if metadata.st_uid != 0 or metadata.st_mode & 0o022:
             parser.error("Root tests require an administrator-controlled executable and ancestors")
+    if not args.user:
+        parser.error("Supply --user or invoke through sudo")
     user = pwd.getpwnam(args.user)
+    if user.pw_uid == 0:
+        parser.error("The fixture owner must be unprivileged")
     root = Path(tempfile.mkdtemp(prefix="lurker-cross-mode-", dir="/tmp"))
     os.chown(root, user.pw_uid, user.pw_gid)
     key = root / "binary key.bin"
