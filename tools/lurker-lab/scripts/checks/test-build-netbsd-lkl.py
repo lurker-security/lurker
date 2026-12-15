@@ -116,7 +116,7 @@ class BuildInputs(unittest.TestCase):
     def test_actual_refuse_sync_forwarding_and_request_pid(self):
         root = Path(os.environ["LURKER_NETBSD_REFUSE_SOURCE"]).resolve(strict=True)
         self.assertEqual(BUILDER.digest(root / "refuse.c"), BUILDER.REFUSE_SOURCE_SHA256)
-        spec = importlib.util.spec_from_file_location("native_fuse", BUILDER.ROOT / "scripts/prerequisites/build-netbsd-fuse-prerequisite.py")
+        spec = importlib.util.spec_from_file_location("native_fuse", BUILDER.ROOT / "tools/lurker-lab/scripts/prerequisites/build-netbsd-fuse-prerequisite.py")
         base = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(base)
         with tempfile.TemporaryDirectory() as tmp:

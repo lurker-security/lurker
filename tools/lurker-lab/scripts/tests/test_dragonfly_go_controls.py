@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = ROOT / "lurker/native/folder/gocryptfs/dragonfly/build.py"
 SPEC = importlib.util.spec_from_file_location("dragonfly_go_controls", SCRIPT)
 controls = importlib.util.module_from_spec(SPEC)
@@ -17,7 +17,7 @@ SPEC.loader.exec_module(controls)
 FREEZE_SPEC = importlib.util.spec_from_file_location("dragonfly_go_freeze", SCRIPT.with_name("freeze.py"))
 freeze = importlib.util.module_from_spec(FREEZE_SPEC)
 FREEZE_SPEC.loader.exec_module(freeze)
-RECOVERY_SPEC = importlib.util.spec_from_file_location("dragonfly_go_recovery", SCRIPT.with_name("recovery.py"))
+RECOVERY_SPEC = importlib.util.spec_from_file_location("dragonfly_go_recovery", Path(__file__).resolve().parents[1] / "checks/dragonfly/recovery.py")
 recovery = importlib.util.module_from_spec(RECOVERY_SPEC)
 RECOVERY_SPEC.loader.exec_module(recovery)
 

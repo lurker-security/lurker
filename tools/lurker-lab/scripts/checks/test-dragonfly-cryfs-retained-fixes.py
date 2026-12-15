@@ -9,7 +9,7 @@ import shutil
 import subprocess
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 UNIT = "src/blockstore/implementations/ondisk/OnDiskBlockStore2.cpp"
 HEADER = "src/blockstore/implementations/ondisk/OnDiskBlockStore2.h"
 ARCHIVES = {
@@ -82,7 +82,7 @@ def main():
                  "-I" + str(work / "src"), "-I" + str(src / "src"),
                  "-iquote", str((src / UNIT).parent), "-isystem", "/usr/local/include",
                  "-isystem", str(src / "vendor/cryptopp")]
-        control = ROOT / "scripts/tests/fixtures/cryfs_blockstore.cpp"
+        control = ROOT / "tools/lurker-lab/scripts/tests/fixtures/cryfs_blockstore.cpp"
         run(["/usr/bin/CC", *flags, "-c", control, "-o", work / "control.o"])
         run(["/usr/bin/CC", *flags, "-c", work / UNIT, "-o", work / "blockstore.o"])
         binary = work / "blockstore-control"

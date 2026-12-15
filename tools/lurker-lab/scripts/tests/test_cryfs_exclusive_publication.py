@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 HEADER = 'src/cpp-utils/io/DurableFile.h'
 PATCH = ROOT / 'lurker/native/folder/cryfs/linux-exclusive-publication.patch'
 
@@ -40,7 +40,7 @@ def compile_control(destination):
     subprocess.run(['git', 'apply', str(PATCH)], cwd=source, check=True, capture_output=True)
     binary = destination / 'publication-control'
     compiled = subprocess.run([shutil.which('c++') or '/missing/c++', '-std=c++17', '-O2', '-I', str(source),
-                               str(ROOT / 'scripts/tests/fixtures/cryfs_exclusive_publication.cpp'),
+                               str(ROOT / 'tools/lurker-lab/scripts/tests/fixtures/cryfs_exclusive_publication.cpp'),
                                '-lboost_filesystem', '-o', str(binary)], capture_output=True, text=True, timeout=120)
     if compiled.returncode:
         raise RuntimeError('Native publication control compilation failed: ' + compiled.stderr[-5000:])
