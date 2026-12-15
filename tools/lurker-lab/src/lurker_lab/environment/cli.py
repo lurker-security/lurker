@@ -21,6 +21,7 @@ from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256
 from lurker_lab.common.source import bundle_source, package_tools, private_directory, transfer_file
 from lurker_lab.common.transport.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.version import tools_identity
+from . import homebrew_bootstrap, xcode_bootstrap
 from .bootstrap import bootstrap, invalid_paths, missing_packages, resolve
 from .doctor import checklist, display
 from .inspection import packages as inspect_packages
@@ -44,22 +45,34 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
         profile = load_profile(host.id)
         identity = identities[host.id]
         transport = SSH(host)
-        tools = None
+        tools = {}
         try:
-            tools = resolve(transport)
+            if host.id == "macos":
+                tools["homebrew"] = homebrew_bootstrap.inspect(transport)
+                tools["xcode"] = xcode_bootstrap.inspect(transport)
+            # Invoking Apple's Python stub can open an installation dialog.
+            if "xcode" not in tools or tools["xcode"]["ready"] == "yes":
+                tools.update(resolve(transport))
+            brew = tools.get("homebrew", {}).get("state")
             native = None
-            if tools["python"]:
+            if tools.get("python") and brew in (None, "ready"):
                 profile = for_python(profile, tools.get("interpreter", {}).get("version"))
                 native = inspect_packages(transport, tools["python"], host, identity, profile, archive, bootstrap=tools)
             checks = checklist(profile, identity.record(), tools, native)
-            invalid = invalid_paths(host, tools)
+            invalid = invalid_paths(host, tools) if "python" in tools else []
+            proposed = []
+            if not invalid and brew != "broken":
+                if brew == "absent":
+                    proposed.append("homebrew")
+                if "python" in tools:
+                    proposed.extend(missing_packages(profile, tools))
             for row in checks:
                 if row["section"] == "Host" and row["name"] in invalid:
                     row["action"] = "Correct the configured path in the site file."
             pending = any(row["status"] != "ready" for row in checks)
             return {"status": "blocked" if pending else "ready", "identity": identity.record(),
                     "profile_sha256": profile["sha256"], "bootstrap": tools,
-                    "proposed_bootstrap": [] if invalid else missing_packages(profile, tools),
+                    "proposed_bootstrap": proposed,
                     "dependency_packages": profile["packages"], "native_packages": native, "checks": checks}
         except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
             return {"status": "blocked", "reason": str(error),

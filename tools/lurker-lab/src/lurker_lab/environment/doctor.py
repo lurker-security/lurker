@@ -29,13 +29,30 @@ def checklist(profile, identity, bootstrap, native):
 
     release = identity.get("distribution_release") or identity["release"]
     add("Host", "SSH and sudo", "non-root login, passwordless sudo", identity["system"] + " " + release)
-    if bootstrap is not None:
+    if bootstrap and "homebrew" in bootstrap:
+        brew = bootstrap["homebrew"]
+        state = brew["state"]
+        if state == "ready":
+            add("Host", "Homebrew", "arm64", describe(brew))
+        elif state == "absent":
+            add("Host", "Homebrew", "arm64", "missing", "missing", "Run apply to install Homebrew.")
+        else:
+            add("Host", "Homebrew", "arm64", "broken", "blocked", "Repair the installation at /opt/homebrew.")
+        if "xcode" in bootstrap and not any(c["id"] == "macos.xcode-tools" for c in (native or {}).get("capabilities", [])):
+            xcode = bootstrap["xcode"]
+            ready = xcode["ready"] == "yes"
+            add("Host", "Xcode tools", "macOS SDK and clang", xcode["developer"] or "missing",
+                "ready" if ready else "blocked", "" if ready else "Complete Command Line Tools setup at the Mac console.")
+    if bootstrap and "python" in bootstrap:
         for tool, needed in (("python", ">= 3.11"), ("git", "executable")):
             path = bootstrap[tool]
             info = bootstrap.get("interpreter", {}) if tool == "python" else {}
             version = ".".join(map(str, info.get("version", [])))
             add("Host", tool, needed, (version + " " + path).strip() if path else "missing",
                 "ready" if path else "missing", "" if path else "Check site tool paths or run apply.")
+    elif bootstrap and "xcode" in bootstrap:
+        for tool in ("python", "git"):
+            add("Host", tool, "executable", "unchecked", "unchecked")
     for name in profile["packages"]:
         needed = requirement(profile, name)
         if native is None:

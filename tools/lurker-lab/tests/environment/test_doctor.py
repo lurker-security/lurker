@@ -54,7 +54,7 @@ class DoctorTests(unittest.TestCase):
 
 
 class DoctorCommandTests(unittest.TestCase):
-    def invoke(self, *options, offline=None, no_python=False, inventory_error=False):
+    def invoke(self, *options, offline=None, no_python=False, inventory_error=False, brew="ready", xcode="yes"):
         from contextlib import redirect_stdout
         from io import StringIO
         from lurker_lab.environment.cli import main
@@ -77,18 +77,25 @@ class DoctorCommandTests(unittest.TestCase):
                 {"id": "tool.python", "status": "ready", "observed": {"path": python, "version": "Python 3.14"}}]}
 
         tools = {"python": "" if no_python else "/opt/python", "git": "/opt/git"}
+        homebrew = {"state": brew, "path": "/opt/homebrew/bin/brew", "version": "Homebrew 5.0" if brew == "ready" else ""}
+        developer = {"ready": xcode, "developer": "/Library/Developer/CommandLineTools" if xcode == "yes" else ""}
         output = StringIO()
         with patch("lurker_lab.environment.cli.inspect_hosts", side_effect=identities) as identify, \
              patch("lurker_lab.environment.cli.ssh_options"), \
              patch("lurker_lab.environment.cli.tools_identity", return_value={"commit": "test"}), \
              patch("lurker_lab.environment.cli.package_tools", side_effect=lambda path, version: path.write_bytes(b"zip")), \
-             patch("lurker_lab.environment.cli.resolve", return_value=tools), \
+             patch("lurker_lab.environment.cli.homebrew_bootstrap.inspect", return_value=homebrew) as probe, \
+             patch("lurker_lab.environment.cli.xcode_bootstrap.inspect", return_value=developer), \
+             patch("lurker_lab.environment.cli.resolve", return_value=tools) as resolve, \
              patch("lurker_lab.environment.cli.inspect_packages", side_effect=native) as inspect, \
              patch("lurker_lab.environment.cli.run") as mutate, redirect_stdout(output):
             code = main(["doctor", "--config", str(EXAMPLE), *options])
             mutate.assert_not_called()
             self.assertEqual(len(identify.call_args.args[0]), 1 if "--host" in options else 11)
-            if no_python:
+            self.assertEqual(probe.call_count, int("--host" not in options or "macos" in options))
+            if xcode == "no":
+                resolve.assert_not_called()
+            if no_python or brew != "ready" or xcode == "no":
                 inspect.assert_not_called()
         return code, output.getvalue()
 
@@ -100,6 +107,37 @@ class DoctorCommandTests(unittest.TestCase):
         self.assertEqual(list(hosts), list(load_site(EXAMPLE).hosts))
         self.assertEqual(hosts["debian"]["reason"], "offline")
         self.assertEqual(sum(item["status"] == "ready" for item in hosts.values()), 10)
+
+    def test_mac_bootstrap_is_visible_without_homebrew_or_python(self):
+        import json
+        code, output = self.invoke("--host", "macos", "--json", no_python=True, brew="absent")
+        self.assertEqual(code, 2)
+        mac = json.loads(output)["hosts"]["macos"]
+        self.assertEqual(mac["proposed_bootstrap"], ["homebrew", "python@3.15"])
+        self.assertEqual(mac["bootstrap"]["homebrew"]["state"], "absent")
+        rows = {row["name"]: row for row in mac["checks"]}
+        self.assertEqual(rows["Homebrew"]["status"], "missing")
+        self.assertEqual(rows["openjdk"]["status"], "unchecked")
+
+    def test_mac_without_xcode_avoids_apple_stubs_and_still_checks_brew(self):
+        code, output = self.invoke("--host", "macos", brew="absent", xcode="no")
+        self.assertEqual(code, 2)
+        self.assertIn("[ ] Homebrew", output)
+        self.assertIn("[ ] Xcode tools", output)
+        self.assertIn("[?] python", output)
+
+    def test_mac_broken_brew_is_not_an_install_request(self):
+        import json
+        code, output = self.invoke("--host", "macos", "--json", brew="broken")
+        self.assertEqual(code, 2)
+        mac = json.loads(output)["hosts"]["macos"]
+        self.assertEqual(mac["proposed_bootstrap"], [])
+        self.assertIn("Repair the installation", output)
+
+    def test_mac_ready_brew_reports_version_and_prefix(self):
+        code, output = self.invoke("--host", "macos")
+        self.assertEqual(code, 0)
+        self.assertIn("[x] Homebrew  arm64  |  Homebrew 5.0 /opt/homebrew/bin/brew", output)
 
     def test_unavailable_package_manager_does_not_propose_reinstalling_everything(self):
         code, output = self.invoke("--host", "macos", inventory_error=True)
