@@ -1,9 +1,9 @@
 //! Opt-in first real FreeBSD Cryptomator pilot. No production admission and no
 //! signal, unmount, path removal or failure cleanup of any real resource.
-use super::super::{AppError, AppResult, Process, alive, freebsd_boot_id, process_snapshot};
-use super::{Command as Rpc, Lease, State, random_hex, request};
+use super::super::{alive, freebsd_boot_id, process_snapshot, AppError, AppResult, Process};
+use super::{random_hex, request, Command as Rpc, Lease, State};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use std::ffi::OsStr;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{Read, Write};
@@ -16,7 +16,14 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const UID: u32 = 1300;
+fn pilot_uid() -> u32 {
+    static OWNER: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *OWNER.get_or_init(|| {
+        let uid = unsafe { libc::getuid() };
+        assert_ne!(uid, 0, "the mount pilot needs an unprivileged account");
+        uid
+    })
+}
 const OUTPUT_LIMIT: u64 = 65536;
 const STARTUP: Duration = Duration::from_secs(15);
 const IO_WAIT: Duration = Duration::from_secs(10);
@@ -28,7 +35,11 @@ fn failed() -> AppError {
     )
 }
 fn require(condition: bool) -> AppResult<()> {
-    if condition { Ok(()) } else { Err(failed()) }
+    if condition {
+        Ok(())
+    } else {
+        Err(failed())
+    }
 }
 fn time() -> u128 {
     SystemTime::now()
@@ -72,7 +83,7 @@ fn bounded(path: &Path, limit: u64) -> AppResult<Vec<u8>> {
     let m = f.metadata().map_err(|_| failed())?;
     require(
         m.is_file()
-            && m.uid() == UID
+            && m.uid() == pilot_uid()
             && m.mode() & 0o077 == 0
             && m.nlink() == 1
             && m.len() <= limit,
@@ -103,7 +114,7 @@ impl Node {
     }
     fn directory(path: &Path) -> AppResult<Self> {
         let m = fs::symlink_metadata(path).map_err(|_| failed())?;
-        require(m.is_dir() && m.uid() == UID && m.mode() & 0o7777 == 0o700)?;
+        require(m.is_dir() && m.uid() == pilot_uid() && m.mode() & 0o7777 == 0o700)?;
         Ok(Self::from(&m))
     }
     fn verify_directory(&self, path: &Path) -> AppResult<()> {
@@ -174,7 +185,7 @@ fn positive_mount(point: &Path) -> AppResult<Mount> {
         .ok_or_else(failed)?;
     require(
         m.filesystem == "fusefs"
-            && m.owner == UID
+            && m.owner == pilot_uid()
             && m.flags & libc::MNT_RDONLY as u64 == 0
             && m.fsid.iter().any(|b| *b != 0)
             && nonce.len() == 32
@@ -257,7 +268,9 @@ impl Pilot {
             .map_err(|_| failed())
     }
     fn stable(&self) -> AppResult<()> {
-        require(unsafe { libc::getuid() } == UID && unsafe { libc::geteuid() } == UID)?;
+        require(
+            unsafe { libc::getuid() } == pilot_uid() && unsafe { libc::geteuid() } == pilot_uid(),
+        )?;
         self.root_node.verify_directory(&self.root)?;
         self.source.verify_directory(&self.vault)?;
         self.short_node.verify_directory(&self.short)?;
@@ -281,7 +294,10 @@ impl Pilot {
                 "/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin",
             )
             .env("LC_ALL", "C")
-            .env("HOME", "/home/adjutant")
+            .env(
+                "HOME",
+                std::env::var_os("HOME").expect("pilot account needs HOME"),
+            )
             .current_dir(&self.root);
         c
     }
@@ -295,7 +311,7 @@ impl Pilot {
             .collect();
         record(
             &dir.join(format!("{name}-launch.json")),
-            &json!({"program":command.get_program().to_string_lossy(),"argv":args,"controller":process_snapshot(std::process::id()).map_err(|_| failed())?,"uid":UID,"phase":"before_spawn"}),
+            &json!({"program":command.get_program().to_string_lossy(),"argv":args,"controller":process_snapshot(std::process::id()).map_err(|_| failed())?,"uid":pilot_uid(),"phase":"before_spawn"}),
         )?;
         command
             .stdin(Stdio::piped())
@@ -422,7 +438,7 @@ impl Pilot {
             // after a failed request races Java's bind and permission setup.
             let published = match fs::symlink_metadata(session.directory.join("control.sock")) {
                 Ok(m) => {
-                    require(m.file_type().is_socket() && m.uid() == UID)?;
+                    require(m.file_type().is_socket() && m.uid() == pilot_uid())?;
                     m.mode() & 0o7777 == 0o600
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
@@ -515,17 +531,17 @@ impl Pilot {
         let receipt: PayloadReceipt = serde_json::from_str(found[0]).map_err(|_| failed())?;
         require(
             receipt.protocol == 1
-                && receipt.uid == UID
-                && receipt.euid == UID
+                && receipt.uid == pilot_uid()
+                && receipt.euid == pilot_uid()
                 && receipt.sha256 == self.payload_hash
                 && receipt.bytes == self.payload.len()
                 && receipt.file_fsync
                 && receipt.directory_fsync
                 && receipt.file_close
                 && receipt.directory_close
-                && receipt.file.owner == UID
+                && receipt.file.owner == pilot_uid()
                 && receipt.file.mode == 0o600
-                && receipt.root.owner == UID,
+                && receipt.root.owner == pilot_uid(),
         )?;
         if let Some(expected) = &s.mounted_root {
             require(expected == &receipt.root)?;
@@ -610,7 +626,7 @@ impl Pilot {
         let fm = fs::symlink_metadata(&fifo).map_err(|_| failed())?;
         require(
             fm.file_type().is_fifo()
-                && fm.uid() == UID
+                && fm.uid() == pilot_uid()
                 && fm.mode() & 0o7777 == 0o600
                 && fm.nlink() == 1,
         )?;
@@ -693,12 +709,12 @@ fn records(bytes: &[u8], eof: bool) -> AppResult<Vec<Value>> {
 fn safe_ancestors(path: &Path) -> AppResult<()> {
     for p in path.ancestors() {
         let m = fs::symlink_metadata(p).map_err(|_| failed())?;
-        require(m.is_dir() && (m.uid() == 0 || m.uid() == UID) && m.mode() & 0o022 == 0)?;
+        require(m.is_dir() && (m.uid() == 0 || m.uid() == pilot_uid()) && m.mode() & 0o022 == 0)?;
     }
     Ok(())
 }
 fn prepare() -> AppResult<Pilot> {
-    require(unsafe { libc::getuid() } == UID && unsafe { libc::geteuid() } == UID)?;
+    require(unsafe { libc::getuid() } == pilot_uid() && unsafe { libc::geteuid() } == pilot_uid())?;
     let launcher =
         PathBuf::from(std::env::var_os("LURKER_TEST_REAL_CRYPTOMATOR").ok_or_else(failed)?);
     let root = PathBuf::from(std::env::var_os("LURKER_TEST_REAL_EVIDENCE").ok_or_else(failed)?);
@@ -721,7 +737,7 @@ fn prepare() -> AppResult<Pilot> {
     let lm = fs::symlink_metadata(&launcher).map_err(|_| failed())?;
     require(
         lm.is_file()
-            && (lm.uid() == UID || lm.uid() == 0)
+            && (lm.uid() == pilot_uid() || lm.uid() == 0)
             && lm.mode() & 0o022 == 0
             && lm.mode() & 0o111 != 0
             && lm.len() <= 1024 * 1024,
@@ -760,7 +776,7 @@ fn prepare() -> AppResult<Pilot> {
     let boot = freebsd_boot_id().map_err(|_| failed())?;
     record(
         &root.join("prepared.json"),
-        &json!({"protocol":1,"uid":UID,"controller":process_snapshot(std::process::id()).map_err(|_| failed())?,"boot":boot,"root":root,"root_identity":root_node,"vault":vault,"source_identity":source,"short":short,"short_identity":short_node,"point":point,"underlay":underlay,"launcher":launcher,"launcher_sha256":launcher_hash,"payload_sha256":payload_hash,"payload_bytes":payload.len(),"secrets":"private-password and mount-N/private-session.json only; never publish"}),
+        &json!({"protocol":1,"uid":pilot_uid(),"controller":process_snapshot(std::process::id()).map_err(|_| failed())?,"boot":boot,"root":root,"root_identity":root_node,"vault":vault,"source_identity":source,"short":short,"short_identity":short_node,"point":point,"underlay":underlay,"launcher":launcher,"launcher_sha256":launcher_hash,"payload_sha256":payload_hash,"payload_bytes":payload.len(),"secrets":"private-password and mount-N/private-session.json only; never publish"}),
     )?;
     let mut pilot = Pilot {
         root,
@@ -785,7 +801,7 @@ fn prepare() -> AppResult<Pilot> {
     pilot.stage(
         "prepare",
         "passed",
-        json!({"uid":UID,"no_runtime_started":true}),
+        json!({"uid":pilot_uid(),"no_runtime_started":true}),
     )?;
     Ok(pilot)
 }
@@ -823,7 +839,7 @@ fn checked_payload_close(file: File) -> AppResult<()> {
 }
 
 fn payload_child() -> AppResult<PayloadReceipt> {
-    require(unsafe { libc::getuid() } == UID && unsafe { libc::geteuid() } == UID)?;
+    require(unsafe { libc::getuid() } == pilot_uid() && unsafe { libc::geteuid() } == pilot_uid())?;
     let input: Payload =
         serde_json::from_reader(std::io::stdin().lock().take(16385)).map_err(|_| failed())?;
     require(input.bytes.len() <= 4096 && input.point.file_name() == Some(OsStr::new("m")))?;
@@ -841,7 +857,7 @@ fn payload_child() -> AppResult<PayloadReceipt> {
         .open(&input.point)
         .map_err(|_| failed())?;
     let dm = directory.metadata().map_err(|_| failed())?;
-    require(dm.is_dir() && dm.uid() == UID)?;
+    require(dm.is_dir() && dm.uid() == pilot_uid())?;
     let root = Node::from(&dm);
     require(root != input.underlay)?;
     if let Some(expected) = input.expected_root {
@@ -874,7 +890,9 @@ fn payload_child() -> AppResult<PayloadReceipt> {
     };
     let mut file = open_payload(input.write, false)?;
     let fm = file.metadata().map_err(|_| failed())?;
-    require(fm.is_file() && fm.uid() == UID && fm.mode() & 0o7777 == 0o600 && fm.nlink() == 1)?;
+    require(
+        fm.is_file() && fm.uid() == pilot_uid() && fm.mode() & 0o7777 == 0o600 && fm.nlink() == 1,
+    )?;
     if input.write {
         file.write_all(&input.bytes).map_err(|_| failed())?;
     }
