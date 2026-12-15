@@ -30,7 +30,7 @@ lurker-test campaign --config site.toml --packages ./packages --host macos --cam
 ```
 
 The installed CLI selects `Contents/Helpers` before `LURKER_BACKEND_DIR`.
-See `private_program` in [folder.rs](../../crates/lurker-core/src/folder.rs).
+See `private_program` in [folder.rs](../../lurker/crates/lurker-core/src/folder.rs).
 The wrapper in `scripts/checks/test-cryptomator-fence.py` cannot own that JVM.
 It still returns exit 2 for the installed app. C07 uses the installed
 helper unchanged. Do not substitute a development CLI or a VM.
