@@ -96,7 +96,7 @@ or discover them relative to its CLI/app. Stage the following files in a private
 build directory, then copy them into that administrator-owned host directory:
 
 - `fuse-ufs`: the patched release executable, mode 0755.
-- `ufs2tool`: `native/macos/ufs2tool.sh`, copied with mode 0755.
+- `ufs2tool`: `lurker/native/macos/ufs2tool.sh`, copied with mode 0755.
 - `ufs2tool-runtime/`: the complete .NET build output, including `.dll`,
   `.deps.json`, `.runtimeconfig.json` and dependencies.
 - Original license notices from all three pinned sources.
