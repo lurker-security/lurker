@@ -1,8 +1,8 @@
-# Lurker Codebase Directive
+# Lurker architecture
 
 ## Product Model
 
-`lurker` is a disk/container and directory encryption utility with two first-class frontends. The CLI also handles encryption and decryption of individual files. Native BSD CLI support and the additional selected backends are being qualified alongside Linux/macOS:
+`lurker` is a disk/container and directory encryption utility with two first-class frontends. The CLI also handles encryption and decryption of individual files. The two frontends share the volume workflows.
 
 - `lurker`: CLI for terminal/scripting use
 - `lurker-desktop`: Slint desktop app for simple create/mount/unmount flows
@@ -140,7 +140,7 @@ Use the [development policy](DEVELOPMENT.md), [environment setup](../ENVIRONMENT
 - Change desktop validation/form semantics in `apps/lurker-desktop/src/logic.rs` and `ui/app-window.slint`.
 - Change desktop helper lookup/spawn behavior in `apps/lurker-desktop/src/helper.rs`.
 - Change desktop privilege escalation behavior in `crates/lurker-helper/src/main.rs`.
-- Change cipher profiles only after reading `DIRECTIVES/LLM/ENCRYPTION.md`.
+- Change cipher profiles only after reading `DIRECTIVES/SPECS/ENCRYPTION.md`.
 
 ## UI Rules
 
@@ -156,7 +156,7 @@ Use the [development policy](DEVELOPMENT.md), [environment setup](../ENVIRONMENT
 When changing create cipher profiles or create-time crypto defaults, update all of:
 
 - `crates/lurker-core/src/workflow.rs`
-- `DIRECTIVES/LLM/ENCRYPTION.md`
+- `DIRECTIVES/SPECS/ENCRYPTION.md`
 - `README.md` if user-visible behavior changed
 
 If you add or remove a supported create cipher, also update:

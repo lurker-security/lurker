@@ -17,7 +17,7 @@ This note records source research and proposed checks. No QEMU/LUKS native
 build, mount, interoperability or fault test was executed for this assessment.
 It does not change support tables, create profiles or authorize implementation.
 The approved scope and profiles remain in
-[ENCRYPTION.md](../DIRECTIVES/LLM/ENCRYPTION.md). The separately deferred
+[ENCRYPTION.md](../DIRECTIVES/SPECS/ENCRYPTION.md). The separately deferred
 [macOS interoperability work](../DIRECTIVES/FUTURE_WORK/MACOS_LINUX_INTEROPERABILITY/README.md)
 remains deferred.
 

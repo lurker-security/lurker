@@ -116,7 +116,7 @@ filesystem inside an already encrypted Apple or VeraCrypt image. See [S14].
 The table classifies filesystem adapters, not the entire encryption transport.
 In particular, a local macOS NTFS, ZFS or UFS2 driver does not make the current
 VeraCrypt path network-free: its decrypted-image underlay uses FUSE-T SMB.
-See  and the transport contract in [the codebase directive](../DIRECTIVES/LLM/CODEBASE.md).
+See the transport contract in [the architecture specification](../DIRECTIVES/SPECS/ARCHITECTURE.md).
 
 ## Simplification candidates, not validated changes
 
@@ -218,7 +218,7 @@ historical records, and later receipts supersede earlier attempts where noted.
   [native APFS encryption](../crates/lurker-core/src/macos/apfs.rs).
 - [S15]: `create`, `start_filesystem`, `unmount` in
   [Linux login-user lifecycle](../crates/lurker-core/src/userspace.rs), with
-  the architectural contract in [the codebase directive](../DIRECTIVES/LLM/CODEBASE.md).
+  the architectural contract in [the architecture specification](../DIRECTIVES/SPECS/ARCHITECTURE.md).
 [S1]: ../crates/lurker-core/src/linux_workflow.rs
 [S2]: ../crates/lurker-core/src/system.rs
 [S3]: ../crates/lurker-core/src/bsd/freebsd/filesystems.rs

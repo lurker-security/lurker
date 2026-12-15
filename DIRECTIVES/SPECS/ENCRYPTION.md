@@ -10,7 +10,7 @@ requires writable support. Reader-only or import-only support does not complete
 Create + Read/Write, but remains available through the ordinary mount action.
 The README filesystem benchmark uses VeraCrypt or native OS disk/container
 encryption; directory-engine backing limits remain separate. Routine host
-prerequisites alone do not lower a cell. Follow `CODEBASE.md`.
+prerequisites alone do not lower a cell. Follow `ARCHITECTURE.md`.
 
 ## Approved Backend Scope
 

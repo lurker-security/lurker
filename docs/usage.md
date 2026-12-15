@@ -214,7 +214,7 @@ AES-XTS/password profile. Existing volumes keep their geometry. See the [FreeBSD
 
 DragonFly uses the stock `dm_target_linear` module. Unlock accepts the
 DragonFly LUKS1 cipher and keyslot profiles in
-`DIRECTIVES/LLM/ENCRYPTION.md` and uses a private metadata copy during each
+`DIRECTIVES/SPECS/ENCRYPTION.md` and uses a private metadata copy during each
 session. Preserve the complete original container as usual.
 
 ### DragonFly BSD VeraCrypt file containers

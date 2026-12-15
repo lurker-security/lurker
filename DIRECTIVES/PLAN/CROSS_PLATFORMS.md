@@ -1,6 +1,6 @@
 # Cross-platform architecture
 
-[Encryption policy](../LLM/ENCRYPTION.md) defines the approved backend selection and crypto profiles.
+[Encryption policy](../SPECS/ENCRYPTION.md) defines the approved backend selection and crypto profiles.
 
 ## 1. Required outcome
 
@@ -18,8 +18,8 @@ The broader distribution policy is:
 
 ## 2. Approved backend and physical-device scope
 
-Use the [backend matrix](../LLM/ENCRYPTION.md#approved-backend-scope) and
-[device rules](../LLM/ENCRYPTION.md#physical-device-setup-scope).
+Use the [backend matrix](../SPECS/ENCRYPTION.md#approved-backend-scope) and
+[device rules](../SPECS/ENCRYPTION.md#physical-device-setup-scope).
 Qualify each backend and source type on its native OS before advertising support.
 The [file commands](FILE_ENCRYPTION.md) cover age, GnuPG and OpenSSL CMS.
 LUKS may use dm-crypt internally. This does not add a plain dm-crypt workflow.

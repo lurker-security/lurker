@@ -2,14 +2,14 @@
 
 Read these before editing:
 
-1. `DIRECTIVES/LLM/CODEBASE.md`
-2. `DIRECTIVES/LLM/DEVELOPMENT.md` for development policy
-3. `DIRECTIVES/LLM/ENCRYPTION.md` if the task touches create defaults, ciphers, crypto flags, or related docs
+1. `DIRECTIVES/SPECS/ARCHITECTURE.md`
+2. `DIRECTIVES/SPECS/DEVELOPMENT.md` for development policy
+3. `DIRECTIVES/SPECS/ENCRYPTION.md` if the task touches create defaults, ciphers, crypto flags, or related docs
 4. `README.md` only for current user-facing build/install wording
 
 Non-negotiables:
 
-- Linux, macOS and the four BSDs follow the approved matrix in `DIRECTIVES/LLM/ENCRYPTION.md`. Physical-device encryption setup is in scope on all six OSes where feasible. Lurker currently supports this on Linux.
+- Linux, macOS and the four BSDs follow the approved matrix in `DIRECTIVES/SPECS/ENCRYPTION.md`. Physical-device encryption setup is in scope on all six OSes where feasible. Check the device adapter scope and native qualification for each OS.
 - First-class products are `lurker` CLI and `lurker-desktop`, both on top of `lurker-core`.
 - `lurker-helper` is internal. The desktop app uses it; the desktop app must not shell out to the CLI.
 - Use native system facilities for kernel crypto/filesystem operations (`cryptsetup`, formatters, mount tools, BSD base commands, macOS `hdiutil`/`diskutil`). Package third-party encryption engines privately; follow `DIRECTIVES/PLAN/CROSS_PLATFORMS.md`. Never elevate a user-writable private executable. macOS FUSE remains a separately installed prerequisite.
@@ -18,7 +18,17 @@ Non-negotiables:
 - The desktop app is Slint + winit + software renderer.
 - `apps/lurker-desktop/build.rs` intentionally uses Slint `material`; do not switch styles casually.
 - Create profiles are hardcoded and opinionated. Do not move them into an external config file.
-- If create cipher behavior changes, update `crates/lurker-core/src/workflow.rs`, `DIRECTIVES/LLM/ENCRYPTION.md`, and any user-facing docs together.
+- If create cipher behavior changes, update `crates/lurker-core/src/workflow.rs`, `DIRECTIVES/SPECS/ENCRYPTION.md`, and any user-facing docs together.
+
+## Directive lifecycle
+
+Keep current product behavior and development policy in `DIRECTIVES/SPECS/`.
+Write product specifications in the present tense. Describe inputs, behavior,
+limits and observable results. Keep only TODO or IN PROGRESS work in
+`DIRECTIVES/PLAN/`. Before retiring a plan, verify each item against the
+implementation, rewrite the completed behavior in its owning specification
+and update references. Keep unfinished work explicit. Remove the plan when
+no open items remain. Git retains its history.
 
 Keep current development and test host setup, configuration, prerequisites and packaging specs in `DIRECTIVES/ENVIRONMENT_SETUP/`. Keep current test cases, platform matrices, acceptance rules, test recipes and report templates in `DIRECTIVES/TEST_SUITES/`. Index modules from the respective README. Link to these specifications from other documentation. Keep historical run reports, failure logs and retired plans out of the tracked specifications. Use a plain filesystem for directory encryption cases and exercise disk encryption separately.
 
