@@ -10,9 +10,11 @@ import zipfile
 
 from lurker_lab.build.deb_build import ASSETS
 from lurker_lab.build.plan import prepare, read_plan
+from lurker_lab.build.retire import RETIRE
+from lurker_lab.build.workspace import checkout
 from lurker_lab.common.inventory import load_site
+from lurker_lab.common.layout import build_directory, prepare_layout
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
-from lurker_lab.common.source import checkout_source
 from test_planner import tool_identity
 
 
@@ -34,8 +36,11 @@ class BuildPlanTests(unittest.TestCase):
             subprocess.run(["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@invalid",
                             "commit", "-qm", "local only"], check=True)
             (repo / "lurker/Cargo.lock").write_text("dirty")
-            site = replace(load_site(Path(__file__).resolve().parents[2] / "examples/site.toml"),
-                           output_root=root / "results")
+            config = root / "site.toml"
+            example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+            worker_root = root / "native"
+            config.write_text(example.read_text().replace("/srv/build/lurker", str(worker_root)))
+            site = replace(load_site(config), output_root=root / "results")
             source = read_plan(prepare(site, repo, "HEAD", None, version=tool_identity()))
             self.assertIsNone(source["output"])
             self.assertEqual(source["assets"], {})
@@ -63,8 +68,22 @@ class BuildPlanTests(unittest.TestCase):
             subprocess.run([sys.executable, "-IB", "-c",
                             "import sys;sys.path.insert(0,sys.argv[1]);import lurker_lab.build.worker",
                             str(operation / "tools.zip")], check=True, cwd=root)
-            checkout_source(operation / "source.bundle", root / "private", plan["product"])
-            self.assertEqual((root / "private/lurker/Cargo.lock").read_text(), "committed")
+            roots = plan["hosts"]["debian"]["roots"]
+            prepare_layout(roots)
+            job = build_directory(roots, operation.name)
+            job.mkdir(mode=0o700)
+            request = plan | {"host": plan["hosts"]["debian"], "bundle": operation / "source.bundle",
+                              "tools_path": operation / "tools.zip", "tools_sha256": plan["tools"]["sha256"]}
+            inputs = checkout(job, request, roots, {"git": "git"}, {})
+            self.assertEqual(inputs.source, worker_root / "source" / operation.name)
+            self.assertTrue(inputs.source.name.startswith("build-"))
+            self.assertEqual((inputs.source / "lurker/Cargo.lock").read_text(), "committed")
+            self.assertFalse((site.output_root / "source").exists())
+            info = inputs.source.stat()
+            subprocess.run([sys.executable, "-IB", "-c", RETIRE, roots["source_root"], operation.name,
+                            str(info.st_dev), str(info.st_ino), plan["product"]["commit"], "", ""], check=True)
+            self.assertFalse(inputs.source.exists())
+            self.assertTrue((job / "checkout.json").is_file())
             self.assertEqual((repo / "lurker/Cargo.lock").read_text(), "dirty")
             with self.assertRaisesRegex(ValueError, "fresh"):
                 prepare(site, repo, "HEAD", output)
