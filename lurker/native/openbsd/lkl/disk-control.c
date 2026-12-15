@@ -43,9 +43,9 @@ static int controlled_fsync(int fd)
 
 int main(int argc,char **argv)
 {
-    assert(argc==2 && getuid()==1300 && geteuid()==1300);
+    assert(argc==2 && getuid()!=0 && getuid()==geteuid());
     int fd=open(argv[1],O_RDWR|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);assert(fd>=0);
-    printf("uid1300 native transport fixture=%s\n",argv[1]);fflush(stdout);
+    printf("uid%u native transport fixture=%s\n",(unsigned)getuid(),argv[1]);fflush(stdout);
     assert(!ftruncate(fd,4096));
     struct ob_disk host;
     assert(!ob_disk_identify(&host,fd));

@@ -37,7 +37,7 @@ _Static_assert(sizeof(((struct fuse_file_info*)0)->fh)==8,"native held token");
 _Static_assert(S_IFREG==LKL_S_IFREG && S_IFDIR==LKL_S_IFDIR && S_IFLNK==LKL_S_IFLNK,"file type bridge");
 int main(void)
 {
-    assert(getuid()==1300 && geteuid()==1300);
+    assert(getuid()!=0 && getuid()==geteuid());
     assert(ob_lkl_result(-LKL_ENOTEMPTY,0)==-ENOTEMPTY);
     assert(ob_lkl_result(-LKL_EEXIST,0)==-EEXIST);
     assert(ob_lkl_result(-LKL_ENOSYS,0)==-ENOSYS);

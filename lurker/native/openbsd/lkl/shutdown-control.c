@@ -12,7 +12,7 @@ static int source(void *arg){int *fd=arg;closes++;return close(fd[1])?errno:0;}
 static void cleanup(void *arg){(void)arg;cleanups++;}
 int main(void)
 {
-    assert(getuid()==1300 && geteuid()==1300);int fd[2];assert(!pipe(fd));
+    assert(getuid()!=0 && getuid()==geteuid());int fd[2];assert(!pipe(fd));
     struct ob_shutdown s={.published=true,.kernel_started=true,.channel_open=true,.source_open=true};
     struct ob_shutdown_ops ops={barrier,channel,source,cleanup};
     assert(ob_shutdown_halt(&s,halt)==EBUSY && ob_shutdown_release(&s,&ops,fd)==EBUSY);

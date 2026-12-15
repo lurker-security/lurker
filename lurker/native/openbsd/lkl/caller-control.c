@@ -32,7 +32,7 @@ static int changed_snapshot(pid_t tid,uid_t uid,gid_t gid,struct ob_caller *out)
 }
 int main(void)
 {
-    assert(getuid()==1300 && geteuid()==1300);
+    assert(getuid()!=0 && getuid()==geteuid());
     setvbuf(stdout,NULL,_IONBF,0);
     struct ob_caller self, other;
     assert(!ob_stable_caller(getthrid(),getuid(),getgid(),&self));
@@ -41,8 +41,8 @@ int main(void)
     for(int i=0;i<n;i++) {int present=0;for(unsigned j=0;j<self.ngroups;j++)present|=groups[i]==self.groups[j];assert(present);}
     assert(ob_stable_caller(getpid(),getuid(),getgid(),&other)==ESRCH);
     assert(ob_stable_caller(0,getuid(),getgid(),&other)==ESRCH);
-    assert(ob_stable_caller(getthrid(),32767,getgid(),&other)==EACCES);
-    assert(ob_stable_caller(getthrid(),getuid(),32767,&other)==EACCES);
+    assert(ob_stable_caller(getthrid(),getuid()==32767 ? 32766 : 32767,getgid(),&other)==EACCES);
+    assert(ob_stable_caller(getthrid(),getuid(),getgid()==32767 ? 32766 : 32767,&other)==EACCES);
     pthread_t worker; assert(!pthread_mutex_lock(&lock));assert(!pthread_create(&worker,NULL,thread,NULL));
     while(!thread_id)assert(!pthread_cond_wait(&ready,&lock));
     assert(!ob_stable_caller(thread_id,getuid(),getgid(),&other));

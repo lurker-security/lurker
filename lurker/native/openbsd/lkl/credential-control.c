@@ -24,23 +24,32 @@ static void *wrong_thread(void *unused)
 {(void)unused;assert(ob_restore_credentials(&state)==EPERM);return NULL;}
 int main(int argc,char **argv)
 {
-    assert(argc==2 && getuid()==1300 && geteuid()==1300);setvbuf(stdout,NULL,_IONBF,0);
+    assert(argc==2 && getuid()!=0 && getuid()==geteuid());setvbuf(stdout,NULL,_IONBF,0);
     int source=open(argv[1],O_CREAT|O_EXCL|O_RDWR|O_NOFOLLOW|O_CLOEXEC,0600);assert(source>=0);
     int channel[2];assert(!pipe(channel));pid_t child=fork();assert(child>=0);
     if(!child){close(channel[0]);pid_t tid=getthrid();assert(write(channel[1],&tid,sizeof(tid))==sizeof(tid));close(channel[1]);alarm(30);for(;;)pause();}
     close(channel[1]);pid_t tid;assert(read(channel[0],&tid,sizeof(tid))==sizeof(tid));close(channel[0]);
     struct ob_caller caller;assert(!ob_stable_caller(tid,getuid(),getgid(),&caller) && caller.pid==child);
+    /* Exercise group-only access through a real supplementary group. */
+    unsigned group=0;
+    while(group<caller.ngroups && caller.groups[group]==caller.gid)group++;
+    assert(group<caller.ngroups && "credential control requires a supplementary group");
+    gid_t shared=caller.groups[group];
     lkl_host_ops.print=NULL;assert(!lkl_init(&lkl_host_ops));assert(!lkl_start_kernel("mem=32M"));assert(!ob_credentials_init(&state));
-    assert(!lkl_sys_mkdir("/owned",0700));assert(!lkl_sys_chown("/owned",1300,1300));
-    assert(!lkl_sys_mkdir("/groups",0700));assert(!lkl_sys_chown("/groups",32766,0));assert(!lkl_sys_chmod("/groups",0070));
+    assert(!lkl_sys_mkdir("/owned",0700));assert(!lkl_sys_chown("/owned",caller.uid,caller.gid));
+    assert(!lkl_sys_mkdir("/groups",0700));assert(!lkl_sys_chown("/groups",0,shared));assert(!lkl_sys_chmod("/groups",0070));
     pthread_t t;assert(!pthread_create(&t,NULL,wrong_thread,NULL));assert(!pthread_join(t,NULL));
     assert(!ob_enter_credentials(&state,&caller,0077));assert(ob_enter_credentials(&state,&caller,0)==EDEADLK);
     long fd=lkl_sys_open("/owned/held",LKL_O_CREAT|LKL_O_EXCL|LKL_O_RDWR,0666);assert(fd>=0);
-    struct lkl_stat st;assert(!lkl_sys_fstat(fd,&st));assert(st.st_uid==1300 && st.st_gid==1300 && (st.st_mode&07777)==0600);
+    struct lkl_stat st;assert(!lkl_sys_fstat(fd,&st));assert(st.st_uid==caller.uid && st.st_gid==caller.gid && (st.st_mode&07777)==0600);
     assert(lkl_sys_fchown(fd,0,(lkl_gid_t)-1)==-LKL_EPERM);assert(!lkl_sys_fchmod(fd,06750));assert(lkl_sys_write(fd,"A",1)==1);assert(!lkl_sys_fstat(fd,&st) && !(st.st_mode&06000));
     long groupfd=lkl_sys_open("/groups/group-only",LKL_O_CREAT|LKL_O_EXCL|LKL_O_RDWR,0600);assert(groupfd>=0);assert(!lkl_sys_close(groupfd));
     assert(!ob_restore_credentials(&state));
-    struct ob_caller foreign=caller;foreign.uid=32767;foreign.gid=32767;foreign.ngroups=1;foreign.groups[0]=32767;
+    struct ob_caller foreign=caller;
+    foreign.uid=caller.uid==32767 ? 32766 : 32767;
+    foreign.gid=32767;
+    while(foreign.gid==caller.gid || foreign.gid==shared)foreign.gid--;
+    foreign.ngroups=1;foreign.groups[0]=foreign.gid;
     assert(!ob_enter_credentials(&state,&foreign,0));assert(lkl_sys_open("/owned/held",LKL_O_RDONLY,0)==-LKL_EACCES);assert(lkl_sys_open("/groups/group-only",LKL_O_RDONLY,0)==-LKL_EACCES);assert(!ob_restore_credentials(&state));
     assert(!ob_enter_credentials(&state,&caller,0));long modefd=lkl_sys_open("/owned/native-mode",LKL_O_CREAT|LKL_O_EXCL|LKL_O_RDWR,0644);assert(modefd>=0);assert(!lkl_sys_fstat(modefd,&st) && (st.st_mode&07777)==0644);assert(!lkl_sys_close(modefd));
     struct ob_handles handles={.next=1};uint64_t token;assert(!ob_register_handle(&handles,fd,LKL_O_RDWR,OB_FILE,&caller,&token));
