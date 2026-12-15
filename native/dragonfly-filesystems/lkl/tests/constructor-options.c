@@ -24,6 +24,6 @@ static void run_case(int unknown)
 }
 int main(void)
 {
-    assert(getuid()==1300 && geteuid()==1300);run_case(0);run_case(1);
+    assert(getuid() != 0 && geteuid() == getuid());run_case(0);run_case(1);
     puts("native parse→generated-fsname removal→unmounted constructor passes; unrelated unknown option still rejected; no source opened/mount published");return 0;
 }
