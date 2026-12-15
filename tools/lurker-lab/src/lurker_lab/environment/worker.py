@@ -8,6 +8,7 @@ import subprocess
 import sys
 import traceback
 
+from lurker_lab.common.layout import prepare_layout
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.transport.jobs import start_worker
 from lurker_lab.common.lock import HostLock
@@ -53,8 +54,11 @@ def execute(request, job):
     lock = HostLock(LocalTransport(), identity, request["token"], request["operation"])
     lock_owner = lock.acquire()
     roots = host.resolved_roots(identity.home)
-    for path in roots.values():
-        private_directory(path)
+    if "setup_root" in roots:
+        prepare_layout(roots)
+    else:
+        for path in roots.values():
+            private_directory(path)
     previous_path = Path(roots["result_root"]) / "latest-setup.json"
     previous = read_json(previous_path) if previous_path.exists() else None
     receipt_identity = {

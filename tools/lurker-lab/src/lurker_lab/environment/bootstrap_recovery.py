@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import zipfile
 
+from lurker_lab.common.layout import setup_base
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.transport.bootstrap_jobs import observe
@@ -120,7 +121,7 @@ def observe_failure(transport, host, identity, manifest, directory):
 
 
 def recover(site, host, identity, operation, manifest, transport):
-    directory = site.output_root / "setup" / operation
+    directory = setup_base(site) / operation
     lock = HostLock(transport, identity, manifest["tokens"][host.id], operation)
     expected = {"schema": 1, "token": lock.token, "operation": operation, "machine": identity.machine,
                 "boot": identity.boot, "uid": identity.uid, "host_id": host.id}

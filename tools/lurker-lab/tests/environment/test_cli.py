@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 
-from lurker_lab.common.inventory import load_site
+from lurker_lab.common.inventory import LAYOUT, load_site
 from lurker_lab.environment.cli import main, run
 
 
@@ -44,14 +44,17 @@ class CLITests(unittest.TestCase):
     def test_new_setup_outputs_are_private_before_qualification_uses_them(self):
         example = Path(__file__).resolve().parents[2] / "examples/site.toml"
         with tempfile.TemporaryDirectory() as temporary:
-            site = replace(load_site(example), output_root=Path(temporary) / "new-private-output")
+            site = replace(load_site(example), output_root=Path(temporary) / "new-private-output", paths=LAYOUT)
             args = SimpleNamespace(resume=None, action="verify")
             with patch("lurker_lab.environment.cli.tools_identity", return_value={"commit": "a" * 40}), \
                  patch("lurker_lab.environment.cli.package_tools", return_value={"sha256": "b" * 64, "bytes": 1}), \
                  patch("lurker_lab.environment.cli.operation_id", return_value="private-output-control"), \
                  contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(run(args, site, [site.hosts["debian"]], {}, {"debian": "offline control"}), 2)
-            for path in (site.output_root, site.output_root / "setup", site.output_root / "setup/private-output-control"):
+            operation = site.roots["setup_root"] / "private-output-control"
+            self.assertTrue((operation / "results.json").is_file())
+            self.assertEqual(set(site.output_root.iterdir()), set(site.roots.values()))
+            for path in (site.output_root, operation, *site.roots.values()):
                 self.assertEqual(path.stat().st_mode & 0o777, 0o700)
 
 

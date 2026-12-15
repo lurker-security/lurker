@@ -27,7 +27,7 @@ def bundle_source(repo, revision, destination):
     tree = git(repo, "rev-parse", commit + "^{tree}")
     destination = Path(destination).resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="lurker-bundle-") as directory:
+    with tempfile.TemporaryDirectory(prefix="lurker-bundle-", dir=destination.parent) as directory:
         subprocess.run(["git", "init", "--bare", "--quiet", directory], check=True)
         subprocess.run(["git", "-C", directory, "fetch", "--quiet", "--no-tags", str(repo),
                         commit + ":" + SOURCE_REF], check=True)
@@ -136,6 +136,7 @@ def checkout_source(bundle, destination, expected, git_path="git", development=F
 
 RECEIVE = r'''
 import hashlib, os, pathlib, stat, sys, tempfile
+os.umask(0o077)
 root = pathlib.Path(sys.argv[1])
 root.mkdir(parents=True, mode=0o700, exist_ok=True)
 info = root.lstat()

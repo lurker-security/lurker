@@ -82,12 +82,21 @@ def inspect_native(host, identity, profile, bootstrap, scratch):
 
 
 REMOTE = r'''
-import hashlib,json,pathlib,sys,tempfile
+import hashlib,json,os,pathlib,stat,sys,tempfile
 archive=sys.stdin.buffer.read(32*1024**2+1)
 if len(archive)>32*1024**2 or hashlib.sha256(archive).hexdigest()!=sys.argv[1]:
  raise ValueError('inspection tool digest mismatch')
 request=json.loads(sys.argv[2])
-with tempfile.TemporaryDirectory(prefix='lurker-inspect-') as temporary:
+scratch=request['host']['roots'].get('temp_root')
+if scratch:
+ scratch=pathlib.Path(scratch).expanduser()
+ if scratch.exists():
+  info=scratch.lstat()
+  if not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode & 0o077:
+   raise ValueError('unsafe inspection scratch directory')
+ else:
+  scratch=None
+with tempfile.TemporaryDirectory(prefix='lurker-inspect-',dir=scratch) as temporary:
  path=pathlib.Path(temporary)/'tools.zip';path.write_bytes(archive);sys.path.insert(0,str(path))
  import subprocess
  from lurker_lab.common.inventory import Host

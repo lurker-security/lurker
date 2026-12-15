@@ -14,6 +14,7 @@ import tempfile
 import time
 import uuid
 
+from lurker_lab.common.layout import prepare_layout, setup_base, setup_directory
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.transport.jobs import remote_job
 from lurker_lab.common.lock import HostLock
@@ -34,7 +35,10 @@ def operation_id():
 
 def inspect(site, selected, identities, errors, *, command="inspect", as_json=True):
     version = tools_identity()
-    with tempfile.TemporaryDirectory(prefix="lurker-lab-inspect-") as temporary:
+    scratch = site.roots.get("temp_root")
+    if scratch and not scratch.exists():
+        scratch = None
+    with tempfile.TemporaryDirectory(prefix="lurker-lab-inspect-", dir=private_directory(scratch) if scratch else None) as temporary:
         path = Path(temporary) / "tools.zip"
         package_tools(path, version)
         archive = path.read_bytes()
@@ -95,7 +99,7 @@ def run_host(site, host, identity, profile, directory, manifest):
     local.mkdir(parents=True, exist_ok=True)
     request_file = local / "request.json"
     roots = host.resolved_roots(identity.home)
-    job_root = str(Path(roots["work_root"]) / "operations" / manifest["operation"])
+    job_root = str(setup_directory(roots, manifest["operation"]))
     acquiring = None
     try:
         if request_file.exists():
@@ -189,6 +193,7 @@ def run_host(site, host, identity, profile, directory, manifest):
 
 def run(args, site, selected, identities, errors):
     private_directory(site.output_root)
+    prepare_layout(site.roots)
     profiles = {}
     for host in selected:
         if host.id in errors:
@@ -201,14 +206,14 @@ def run(args, site, selected, identities, errors):
     if args.resume:
         if not all(character.isalnum() or character == "-" for character in args.resume):
             raise ValueError("invalid setup operation ID")
-        directory = site.output_root / "setup" / args.resume
+        directory = setup_base(site) / args.resume
         manifest = read_json(directory / "manifest.json")
         if manifest["inventory_sha256"] != site.sha256 or manifest["action"] != args.action or manifest["hosts"] != [host.id for host in selected]:
             raise ValueError("resume inputs differ from the original setup operation")
     else:
         version = tools_identity()
         identifier = operation_id()
-        directory = site.output_root / "setup" / identifier
+        directory = setup_base(site) / identifier
         private_directory(directory.parent)
         directory.mkdir(mode=0o700)
         manifest = {"schema": 1, "operation": identifier, "action": args.action, "inventory_sha256": site.sha256,

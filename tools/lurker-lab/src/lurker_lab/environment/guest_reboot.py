@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 import uuid
 
+from lurker_lab.common.layout import prepare_layout
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.transport.ssh import Identity, RemoteError, SSH
@@ -19,9 +20,12 @@ def run(site, host, identity, *, expected_release=None, resume=None, timeout=300
     validate_target(host, expected_release, resume)
     if identity.system == "Darwin":
         raise ValueError("guest reboot requires an assigned disposable guest; macOS is excluded")
+    roots = getattr(site, "roots", {})
+    prepare_layout(roots)
+    reboot_root = roots.get("setup_root", site.output_root) / "reboot"
     transport = SSH(host)
     if resume:
-        directory = site.output_root / "reboot" / resume
+        directory = reboot_root / resume
         manifest = read_json(directory / "manifest.json")
         if manifest["inventory_sha256"] != site.sha256 or manifest["host_id"] != host.id:
             raise ValueError("guest reboot resume inventory differs from the original operation")
@@ -33,7 +37,7 @@ def run(site, host, identity, *, expected_release=None, resume=None, timeout=300
         transport.shell(PREFLIGHT, [identity.system, expected_release, identity.sudo])
         native_probe = capture(transport, host, identity)
         operation = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
-        directory = site.output_root / "reboot" / operation
+        directory = reboot_root / operation
         directory.mkdir(parents=True, mode=0o700)
         manifest = {"schema": 1, "operation": operation, "host_id": host.id, "inventory_sha256": site.sha256,
                     "before": identity.record(), "expected_release": expected_release, "token": uuid.uuid4().hex,
@@ -75,7 +79,7 @@ def run(site, host, identity, *, expected_release=None, resume=None, timeout=300
         if hashlib.sha256(REBOOT.encode()).hexdigest() != manifest["script_sha256"]:
             return save("restore the original tool version before observing its reboot claim")
         roots = host.resolved_roots(before.home)
-        job = str(Path(roots["work_root"]) / "reboot" / operation)
+        job = str(Path(roots.get("setup_root", roots["work_root"])) / "reboot" / operation)
         try:
             state = launch_locked_reboot(transport, host, before, lock, expected_owner, manifest["native_probe"], job)
             record["job"] = state

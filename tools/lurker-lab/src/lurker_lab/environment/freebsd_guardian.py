@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 
+from lurker_lab.common.layout import setup_directory
 from lurker_lab.common.checks.filesystem_probes import GUARDIAN_PROTOCOL, guardian_marker as marker
 from lurker_lab.common.transport.jobs import live_identity
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
@@ -53,7 +54,7 @@ def recover_completed_output(directory, roots, key, inputs, environment):
         operation = output.name
         if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}", operation):
             continue
-        job = Path(roots["work_root"]) / "operations" / operation
+        job = setup_directory(roots, operation)
         kernel = directory / "kernels" / operation
         required = [job / name for name in ("claim.json", "terminal.json", "worker.json",
                     "freebsd-guardian-inputs.json", "build-freebsd-guardian.json", "audit-freebsd-guardian-kernel.json")]

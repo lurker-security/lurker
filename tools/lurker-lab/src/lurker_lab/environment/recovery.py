@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 
+from lurker_lab.common.layout import setup_base, setup_directory
 from lurker_lab.common.transport.jobs import live_identity
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
@@ -90,7 +91,7 @@ print(json.dumps(observe_recovery(sys.argv[3],sys.argv[4],sys.argv[5],reconcile_
 
 
 def recover(site, host, identity, operation):
-    directory = site.output_root / "setup" / operation
+    directory = setup_base(site) / operation
     manifest = read_json(directory / "manifest.json")
     if manifest["inventory_sha256"] != site.sha256 or host.id not in manifest["hosts"]:
         raise ValueError("recovery inventory differs from the setup operation")
@@ -114,7 +115,7 @@ def recover(site, host, identity, operation):
     artifact = package_tools(tools, version)
     roots = host.resolved_roots(identity.home)
     remote_tools = transfer_file(transport, request["python"], tools, roots["work_root"])
-    job_root = str(Path(roots["work_root"]) / "operations" / operation)
+    job_root = str(setup_directory(roots, operation))
     observed = transport.python(request["python"], REMOTE_PROBE,
                                 [remote_tools, artifact["sha256"], job_root, sha256_file(request_path), request["token"]])
     proof = json.loads(observed.stdout)

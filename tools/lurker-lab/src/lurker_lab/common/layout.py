@@ -17,6 +17,10 @@ def prepare_layout(roots):
         private_directory(path)
 
 
+def setup_base(site):
+    return getattr(site, "roots", {}).get("setup_root", site.output_root / "setup")
+
+
 def setup_directory(roots, operation):
     if "setup_root" in roots:
         return Path(roots["setup_root"]) / operation
