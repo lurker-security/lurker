@@ -1401,7 +1401,7 @@ mod tests {
         ui.set_create_format("cryfs".into());
         render(&window);
         assert_eq!(ui.get_create_target_kind(), "directory");
-        ui.set_create_file_path("/home/adjutant/vaults".into());
+        ui.set_create_file_path("/home/tester/vaults".into());
         ui.set_create_file_name("work".into());
         ui.set_current_view("manage".into());
         ui.set_mount_source_kind("partition".into());
@@ -1419,7 +1419,7 @@ mod tests {
         assert_eq!(ui.get_mount_peer_source(), "");
         assert_eq!(ui.get_mount_auth_method(), "pass");
         assert_eq!(ui.get_mount_key_file(), "");
-        ui.set_mount_source("/home/adjutant/vaults/work".into());
+        ui.set_mount_source("/home/tester/vaults/work".into());
         ui.set_mount_point("/mnt/private/work".into());
         for scale in [1.0, 1.2] {
             ui.set_ui_scale(scale);
