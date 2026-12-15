@@ -5,16 +5,23 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.environment.packages import prepare_packages
-from lurker_lab.environment.profiles import load_profile
+from lurker_lab.environment.profiles import for_python, load_profile
 from lurker_lab.environment.providers import alternatives
 
 
 class ProviderTests(unittest.TestCase):
+    def test_pkg_sqlite_binding_matches_the_selected_interpreter(self):
+        for name in ("freebsd", "dragonflybsd"):
+            profile = for_python(load_profile(name), (3, 14, 2))
+            self.assertEqual([item for item in profile["packages"] if item.endswith("-sqlite3")], ["py314-sqlite3"])
+
     def test_alternative_tools_skip_native_transaction_on_both_runs(self):
         profile = load_profile("dragonflybsd") | {
             "packages": ["python312", "py312-sqlite3", "go126", "maven", "boost-libs"],
             "probe_host": SimpleNamespace(id="dragonflybsd", tools={}),
         }
+        profile = for_python(profile, (3, 14, 2))
+
         def probe(name, host, env, args, **kwargs):
             self.assertIn("/usr/local/go127/bin", env["PATH"])
             version = {"go": "go version go1.27.0", "python": "Python 3.14.0", "maven": "Apache Maven 3.9"}[name]

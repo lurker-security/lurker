@@ -70,7 +70,7 @@ class ProbeTests(unittest.TestCase):
         profile = load_profile("dragonflybsd")
         self.assertIn("jextract", profile["packages"])
         identity = SimpleNamespace(system="DragonFly")
-        with patch("lurker_lab.environment.probes.tool_probe", return_value={}) as probe:
+        with patch("lurker_lab.environment.probes.tool_probe", return_value={"observed": {}, "status": "ready"}) as probe:
             probe_capabilities(self.host, identity, profile)
             jextract, = [call.args for call in probe.call_args_list if call.args[0] == "jextract"]
             self.assertEqual(jextract[-1], ["--version"])

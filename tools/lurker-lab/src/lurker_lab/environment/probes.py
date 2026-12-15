@@ -69,6 +69,10 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
     if identity.system == "FreeBSD":
         definitions["gcc14"] = ["--version"]
     probes = [tool_probe(name, host, environment, args) for name, args in definitions.items()]
+    if identity.system in ("FreeBSD", "DragonFly"):
+        sqlite = tool_probe("python", host, environment, ["-I", "-B", "-c", "import sqlite3;print(sqlite3.sqlite_version)"])
+        probes.append(capability("python.sqlite3", {"import": True}, sqlite["observed"], sqlite["status"] == "ready",
+                                 "Provide the SQLite module for the selected Python interpreter."))
     if identity.system == "NetBSD":
         probes.append(tool_probe("bash", host, environment, ["--noprofile", "--norc", "-c", 'echo "$BASH_VERSION"'],
                                  minimum=5))

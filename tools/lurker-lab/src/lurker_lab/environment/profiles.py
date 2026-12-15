@@ -72,3 +72,14 @@ def check_setup_release(profile, identity):
     """The NetBSD FUSE recipe builds against the NetBSD 11 userland ABI."""
     if profile["id"] == "netbsd" and identity.release.split(".")[0] != "11":
         raise ValueError("The NetBSD FUSE prerequisite requires NetBSD 11.")
+
+
+def for_python(profile, version):
+    """The FreeBSD and DragonFly SQLite binding must match the selected Python."""
+    if profile["manager"] != "pkg" or not version:
+        return profile
+    if version[0] != 3 or type(version[1]) is not int or version[1] < 11:
+        raise ValueError("Select Python 3.11 or later for native pkg bindings.")
+    name = f"py3{version[1]}-sqlite3"
+    return profile | {"packages": [name if re.fullmatch(r"py3[0-9]+-sqlite3", item) else item
+                                   for item in profile["packages"]]}

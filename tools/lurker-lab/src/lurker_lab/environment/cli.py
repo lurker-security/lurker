@@ -24,7 +24,7 @@ from lurker_lab.common.version import tools_identity
 from .bootstrap import bootstrap, invalid_paths, missing_packages, resolve
 from .doctor import checklist, display
 from .inspection import packages as inspect_packages
-from .profiles import check_setup_release, load_profile
+from .profiles import check_setup_release, for_python, load_profile
 
 
 def operation_id():
@@ -49,6 +49,7 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
             tools = resolve(transport)
             native = None
             if tools["python"]:
+                profile = for_python(profile, tools.get("interpreter", {}).get("version"))
                 native = inspect_packages(transport, tools["python"], host, identity, profile, archive, bootstrap=tools)
             checks = checklist(profile, identity.record(), tools, native)
             invalid = invalid_paths(host, tools)
@@ -219,7 +220,10 @@ def run(args, site, selected, identities, errors):
             if lock:
                 native = {"installed": lock["packages"], "providers": lock.get("providers", {}),
                           "capabilities": receipt["capabilities"]}
-                record["checks"] = checklist(profiles[host.id], receipt["identity"], None, native)
+                profile = profiles[host.id]
+                if profile["manager"] == "pkg":
+                    profile = profile | {"packages": sorted(native["installed"].keys() | native["providers"].keys())}
+                record["checks"] = checklist(profile, receipt["identity"], None, native)
             elif receipt.get("reason"):
                 record["reason"] = receipt["reason"]
             display(host.id, record)

@@ -58,7 +58,7 @@ def alternatives(profile, installed):
             continue
         for name in sorted(targets):
             found[name] = observed
-    for name in sorted(missing.intersection({"py312-sqlite3", "py315-sqlite3"})):
+    for name in sorted(name for name in missing if re.fullmatch(r"py3[0-9]+-sqlite3", name)):
         result = tool_probe("python", host, environment, ["-I", "-B", "-c", "import sqlite3;print(sqlite3.sqlite_version)"])
         if result["status"] == "ready":
             found[name] = result["observed"]
