@@ -45,8 +45,17 @@ Use the [development policy](DEVELOPMENT.md), [environment setup](../ENVIRONMENT
 See the [repository layout](../../docs/usage.md#repository-layout) and
 [directory backend supervision](FOLDER_SUPERVISION.md).
 The [Linux userspace study](../../docs/research/linux-userspace.md) describes
-earlier validation. The following core invariants define current behavior.
+earlier validation.
 
+The application is in `lurker/`. It includes the Rust workspace and the
+native adapters, patches and headers that implement OS support.
+`tools/lurker-lab/` contains the development tools.
+
+The installed wheel provides `lurker-env`, `lurker-build` and `lurker-test`.
+Setup and Build use the prerequisite and packaging scripts from the selected
+source revision. The tool and product revisions can differ. Test Suites use
+the checks bundled with the tool and the supplied packages. They do not
+check out or rebuild Lurker.
 
 - `lurker/crates/lurker-core`
   - `src/file_crypto/`: login-user single-file age, GnuPG, and OpenSSL CMS workflows with private output staging
@@ -83,13 +92,16 @@ earlier validation. The following core invariants define current behavior.
   - `ui/controls.slint`: custom button/select/checkbox controls
   - `ui/theme.slint`: layout tokens
   - `ui/zoom-metrics.slint`: regression surface for text zoom tests
-- `scripts/backends/build-dragonfly-tcplay.py`: verifies and builds the pinned DragonFly userspace `tcplay` sources, then stages the private wrapper and notices for `scripts/packaging/stage-unix.py`.
-- `scripts/packaging/build-macos-backends.py`: pinned native VeraCrypt/wx build and audited private dependency staging; compatible FUSE remains external
-- `scripts/backends/build-folder-backends.py`, `scripts/backends/build-cryptomator.py`: pinned private directory engines and a private Cryptomator Java runtime
-- `scripts/legacy/remote-test.py`: isolated exact-commit remote jobs with bounded summaries; see `DIRECTIVES/TEST_SUITES/REMOTE.md`
-- `scripts/checks/test-backends.py`: CLI conformance using private `/tmp` fixtures, PTY passwords and retained JSON evidence
-- `scripts/packaging/build-macos-dmg.py`: native release app bundle and drag-to-Applications DMG packaging; helper stays beside the desktop executable inside `Contents/MacOS`
-- `scripts/backends/build-linux-userspace.py`: builds only the private VeraCrypt userspace transport and creator from verified sources, without installation or elevation. `lurker/native/linux/userspace/build-host-filesystem.py` separately builds the administrator-installed LKL filesystem prerequisite, applying the pinned Linux stable and integration patches. Filesystem drivers and FUSE stay outside the application bundle.
+
+### Development tools
+
+- `tools/lurker-lab/scripts/backends/build-dragonfly-tcplay.py`: verifies and builds the pinned DragonFly userspace `tcplay` sources, then stages the private wrapper and notices for `tools/lurker-lab/scripts/packaging/stage-unix.py`.
+- `tools/lurker-lab/scripts/packaging/build-macos-backends.py`: pinned native VeraCrypt/wx build and audited private dependency staging; compatible FUSE remains external
+- `tools/lurker-lab/scripts/backends/build-folder-backends.py`, `tools/lurker-lab/scripts/backends/build-cryptomator.py`: pinned private directory engines and a private Cryptomator Java runtime
+- `tools/lurker-lab/scripts/legacy/remote-test.py`: isolated exact-commit remote jobs with bounded summaries; see `DIRECTIVES/TEST_SUITES/REMOTE.md`
+- `tools/lurker-lab/scripts/checks/test-backends.py`: CLI conformance using private `/tmp` fixtures, PTY passwords and retained JSON evidence
+- `tools/lurker-lab/scripts/packaging/build-macos-dmg.py`: native release app bundle and drag-to-Applications DMG packaging; helper stays beside the desktop executable inside `Contents/MacOS`
+- `tools/lurker-lab/scripts/backends/build-linux-userspace.py`: builds only the private VeraCrypt userspace transport and creator from verified sources, without installation or elevation. `tools/lurker-lab/scripts/prerequisites/build-host-filesystem.py` separately builds the administrator-installed LKL filesystem prerequisite, applying the pinned Linux stable and integration patches. Filesystem drivers and FUSE stay outside the application bundle.
 - `docs/research/linux-userspace.md`: stock VeraCrypt/FUSE distinction, Linux privileged/unprivileged comparison, security findings, implementation lessons, validation evidence and open hardening work
 
 ## Core Invariants
