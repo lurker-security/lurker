@@ -22,6 +22,8 @@ def tool_environment(host, profile=None, alias_directory=None):
                 # The NetBSD loader resolves $ORIGIN from the invoked path.
                 # Use the toolchain directory before its symlinks for Rust tools.
                 directories.insert(0, str(rustc.parent))
+    if "CARGO_HOME" in os.environ:
+        directories.append(str(Path(os.environ["CARGO_HOME"]) / "bin"))
     directories += [str(home / ".local/bin"), str(home / ".cargo/bin")]
     if profile:
         directories += [str(home) + path[1:] if path.startswith("~/") else path

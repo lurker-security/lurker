@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from pathlib import Path
 import os
 import subprocess
@@ -8,6 +9,7 @@ from unittest.mock import patch
 import tempfile
 import unittest
 
+from lurker_lab.common.inventory import load_site
 from lurker_lab.common.transport.jobs import birth_signature, launch_job, live_identity, observe_job, process_identity
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.environment.report_runtime import inventory
@@ -113,8 +115,14 @@ class JobTests(unittest.TestCase):
             runtime = {"python": sys.executable, "context": {"python": {"sha256": sha256_file(Path(sys.executable).resolve())}},
                        "site": str(site), "files": inventory(site)}
             request, tools, job = root / "request.json", root / "tools.zip", root / "job"
-            atomic_json(request, {"token": "a" * 32, "python": sys.executable, "report_runtime": runtime})
-            worker = "import json,pathlib,sys,native_report_fixture\ndef main():\n pathlib.Path(sys.argv[2],'terminal.json').write_text(json.dumps({'status':native_report_fixture.VALUE}))\n return 0\n"
+            config = root / "site.toml"
+            example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+            config.write_text(example.read_text().replace("/srv/build/lurker", str(root / "lab")))
+            site_data = load_site(config, package_qa=True)
+            host = site_data.hosts["debian"]
+            atomic_json(request, {"token": "a" * 32, "python": sys.executable, "report_runtime": runtime,
+                                  "host": asdict(host), "identity": {"home": str(root)}})
+            worker = "import json,os,pathlib,sys,native_report_fixture\ndef main():\n pathlib.Path(sys.argv[2],'terminal.json').write_text(json.dumps({'status':native_report_fixture.VALUE,'tmp':os.environ['TMPDIR'],'uv':os.environ['UV_CACHE_DIR']}))\n return 0\n"
             with zipfile.ZipFile(tools, "w") as archive:
                 archive.writestr("lurker_lab/__init__.py", "")
                 archive.writestr("lurker_lab/suites/__init__.py", "")
@@ -125,12 +133,20 @@ class JobTests(unittest.TestCase):
                 time.sleep(0.01)
                 result = observe_job(job)
             self.assertEqual(result["status"], "terminal")
-            self.assertEqual(result["result"], {"status": "verified private runtime"})
+            self.assertEqual(result["result"], {"status": "verified private runtime",
+                                                "tmp": str(root / "lab/tmp"), "uv": str(root / "lab/cache/uv")})
+            self.assertEqual(set((root / "lab").iterdir()), set(site_data.roots.values()))
             self.assertEqual((job / "request.json").read_bytes(), request.read_bytes())
             self.assertEqual(sha256_file(job / "request.json"), sha256_file(request))
             atomic_json(request, {"token": "b" * 32})
             self.assertNotEqual((job / "request.json").read_bytes(), request.read_bytes())
-            atomic_json(request, {"token": "a" * 32, "python": sys.executable, "report_runtime": runtime})
+            config = root / "site.toml"
+            example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+            config.write_text(example.read_text().replace("/srv/build/lurker", str(root / "lab")))
+            site_data = load_site(config, package_qa=True)
+            host = site_data.hosts["debian"]
+            atomic_json(request, {"token": "a" * 32, "python": sys.executable, "report_runtime": runtime,
+                                  "host": asdict(host), "identity": {"home": str(root)}})
             (site / "native_report_fixture.py").write_text("VALUE='changed runtime'\n")
             with patch("subprocess.Popen") as popen:
                 with self.assertRaisesRegex(ValueError, "differs from its setup"):

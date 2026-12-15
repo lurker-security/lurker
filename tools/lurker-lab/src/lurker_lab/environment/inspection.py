@@ -100,11 +100,16 @@ with tempfile.TemporaryDirectory(prefix='lurker-inspect-',dir=scratch) as tempor
  path=pathlib.Path(temporary)/'tools.zip';path.write_bytes(archive);sys.path.insert(0,str(path))
  import subprocess
  from lurker_lab.common.inventory import Host
+ from lurker_lab.common.layout import tool_environment_paths
  from lurker_lab.common.transport.ssh import IDENTITY_PROBE,parse_identity
  from lurker_lab.environment.inspection import inspect_native
  host=Host(**request['host'])
  identity=parse_identity(host,subprocess.check_output(['/bin/sh','-c',IDENTITY_PROBE]))
  if identity.record()!=request['identity']:raise ValueError('host identity changed during inspection')
+ roots=host.resolved_roots(identity.home)
+ if 'temp_root' in roots:
+  if not pathlib.Path(roots['cache_root']).is_dir():roots['cache_root']=str(path.parent/'cache')
+  os.environ.update(tool_environment_paths(roots),TMPDIR=temporary)
  result=inspect_native(host,identity,request['profile'],request['bootstrap'],path.parent)
  result['tools_sha256']=sys.argv[1]
 print(json.dumps(result,sort_keys=True))

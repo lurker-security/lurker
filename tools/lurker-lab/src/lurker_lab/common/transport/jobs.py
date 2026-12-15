@@ -7,6 +7,7 @@ from pathlib import Path
 import platform
 import subprocess
 
+from lurker_lab.common.layout import prepare_layout, tool_environment_paths
 from lurker_lab.common.linux_process_birth import linux_process_boot, linux_process_stat
 from lurker_lab.common.records import atomic_bytes, atomic_json, bounded_regular_file, load_json, read_json, reject_constant, sha256_file, unique_object
 from lurker_lab.common.source import private_directory
@@ -67,6 +68,13 @@ def launch_job(root, request_path, request_digest, tools_path, tools_digest, mod
                 or inventory(runtime["site"]) != runtime["files"]):
             raise ValueError("worker report runtime differs from its setup receipt")
         prefixes.append(runtime["site"])
+    environment = None
+    assignment = request.get("host")
+    if isinstance(assignment, dict) and "temp_root" in assignment.get("roots", {}):
+        from lurker_lab.common.inventory import Host
+        roots = Host(**assignment).resolved_roots(request["identity"]["home"])
+        prepare_layout(roots)
+        environment = os.environ | tool_environment_paths(roots)
     private_directory(root.parent)
     root.mkdir(mode=0o700)
     atomic_json(root / "claim.json", expected)
@@ -76,7 +84,7 @@ def launch_job(root, request_path, request_digest, tools_path, tools_digest, mod
     with (root / "worker.log").open("xb") as log:
         process = subprocess.Popen(
             [request["python"], "-I", "-B", "-c", code, *prefixes, str(saved_request), str(root)],
-            stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, close_fds=True,
+            stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, close_fds=True, env=environment,
         )
     atomic_json(root / "launcher.json", {"pid": process.pid, "signature": birth_signature(process.pid)})
     return observe_job(root)

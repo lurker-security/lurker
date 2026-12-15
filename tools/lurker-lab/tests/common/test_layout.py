@@ -3,7 +3,7 @@ import tempfile
 import unittest
 
 from lurker_lab.common.inventory import HOST_IDS, LAYOUT, load_site
-from lurker_lab.common.layout import build_directory, prepare_layout, setup_directory, qa_directory
+from lurker_lab.common.layout import build_directory, prepare_layout, qa_directory, setup_directory, tool_environment_paths
 
 
 class LayoutTests(unittest.TestCase):
@@ -68,6 +68,17 @@ class LayoutTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "output_root"):
             self.load(self.text.replace('output_root = "~/lab"', ""))
         self.assertFalse((self.base / "mother").exists())
+
+    def test_worker_environment_uses_resolved_private_paths(self):
+        from lurker_lab.common.commands import BUILD_ENVIRONMENT
+        paths = self.load(self.text).hosts["debian"].resolved_roots(str(self.base))
+        environment = tool_environment_paths(paths)
+        self.assertFalse(set(environment) - BUILD_ENVIRONMENT)
+        self.assertEqual(environment.pop("TMPDIR"), paths["temp_root"])
+        self.assertEqual(environment.pop("PYTHONDONTWRITEBYTECODE"), "1")
+        for path in environment.values():
+            self.assertTrue(Path(path).is_relative_to(self.base / "lab/objects"))
+        self.assertEqual(tool_environment_paths({"cache_root": "/old"}), {})
 
     def test_linked_subdirectory_is_rejected(self):
         site = self.load(self.text)

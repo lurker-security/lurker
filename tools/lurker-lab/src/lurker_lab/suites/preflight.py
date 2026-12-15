@@ -4,6 +4,7 @@ from dataclasses import replace
 import os
 from pathlib import Path
 
+from lurker_lab.common.layout import tool_environment_paths
 from lurker_lab.common.checks.probes import capability, observe, resolve_tool, tool_environment
 from lurker_lab.suites.planning.host_capabilities import native_capabilities
 
@@ -18,6 +19,9 @@ def observe_inputs(host, profile, identity, roots, owner, journal, python, tools
     sdk_dirs = [str(path) for path in sorted(cache.glob("age/*"), reverse=True) if path.is_dir()]
     environment = {"HOME": identity.home, "PYTHONDONTWRITEBYTECODE": "1",
                    "PATH": os.pathsep.join([*sdk_dirs, tool_environment(host)["PATH"]])}
+    managed = tool_environment_paths(roots)
+    if managed:
+        environment.update({key: managed[key] for key in ("TMPDIR", "XDG_CACHE_HOME")})
     probes = environment | {"LC_ALL": "C"}
     selected, ready, inventory, records = {}, {}, [], []
     for name in sorted({"python"} | tools):

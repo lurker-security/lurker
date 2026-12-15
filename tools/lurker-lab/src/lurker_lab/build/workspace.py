@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 
+from lurker_lab.common.layout import tool_environment_paths
 from lurker_lab.common.capacity import GIB, MIB, allocation_capacity
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.source import checkout_source, private_directory
@@ -51,6 +52,9 @@ def observe(job, host, identity, roots, python, temporary, report, *, source=Fal
     search = [path for path in search if path not in ("/usr/bin", "/bin")]
     for pattern in ("go/*/bin", "jdk/*/bin"):
         search.extend(str(path) for path in sorted((cache / "sdks").glob(pattern), reverse=True) if path.is_dir())
+    managed = tool_environment_paths(roots)
+    if managed:
+        search.append(str(Path(managed["CARGO_HOME"]) / "bin"))
     search.extend([str(home / ".local/bin"), str(home / ".cargo/bin"), "/opt/homebrew/bin",
                    "/opt/homebrew/opt/openjdk/bin"])
     if identity.system == "Darwin":
@@ -77,6 +81,8 @@ def observe(job, host, identity, roots, python, temporary, report, *, source=Fal
     for name in ("CARGO_HOME", "RUSTUP_HOME", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR", "LURKER_GO_LICENSE_DIR"):
         if os.environ.get(name):
             env[name] = os.environ[name]
+    env.update(managed)
+    env["TMPDIR"] = str(temporary)
     rows = check(host, identity, configured, env, source=source, deadline=deadline)
     atomic_json(job / "prerequisites.json", rows)
     report["tools"] = {item["id"]: {key: item["observed"][key] for key in ("version", "sha256", "minimum")

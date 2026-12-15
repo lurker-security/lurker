@@ -17,6 +17,24 @@ def prepare_layout(roots):
         private_directory(path)
 
 
+def tool_environment_paths(roots):
+    """Use the same SDKs and dependency caches for setup and subsequent native workers."""
+    if "temp_root" not in roots:
+        return {}
+    cache = Path(roots["cache_root"])
+    return {
+        "CARGO_HOME": str(cache / "cargo"),
+        "RUSTUP_HOME": str(cache / "rustup"),
+        "UV_CACHE_DIR": str(cache / "uv"),
+        "UV_PYTHON_INSTALL_DIR": str(cache / "sdks/python"),
+        "GOPATH": str(cache / "go"),
+        "GOCACHE": str(cache / "go-build"),
+        "XDG_CACHE_HOME": str(cache / "xdg"),
+        "TMPDIR": str(roots["temp_root"]),
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+
+
 def setup_base(site):
     return getattr(site, "roots", {}).get("setup_root", site.output_root / "setup")
 

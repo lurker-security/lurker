@@ -8,7 +8,7 @@ import subprocess
 import sys
 import traceback
 
-from lurker_lab.common.layout import prepare_layout
+from lurker_lab.common.layout import prepare_layout, tool_environment_paths
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.transport.jobs import start_worker
 from lurker_lab.common.lock import HostLock
@@ -233,6 +233,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     for name in ("CARGO_HOME", "RUSTUP_HOME", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR"):
         if name in os.environ:
             exported[name] = os.environ[name]
+    exported.update(tool_environment_paths(roots))
     reporting, report_changes, report_capability = report_runtime.prepare(
         host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply",
         packages_sha256=report_runtime.package_fingerprint(lockfile))
