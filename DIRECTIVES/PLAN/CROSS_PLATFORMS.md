@@ -21,7 +21,7 @@ The broader distribution policy is:
 Use the [backend matrix](../SPECS/ENCRYPTION.md#approved-backend-scope) and
 [device rules](../SPECS/ENCRYPTION.md#physical-device-setup-scope).
 Qualify each backend and source type on its native OS before advertising support.
-The [file commands](FILE_ENCRYPTION.md) cover age, GnuPG and OpenSSL CMS.
+The [file commands](../SPECS/FILE_ENCRYPTION.md) cover age, GnuPG and OpenSSL CMS.
 LUKS may use dm-crypt internally. This does not add a plain dm-crypt workflow.
 
 ## Backend implementation choices
