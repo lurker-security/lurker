@@ -2,7 +2,7 @@
 
 These jobs require product sources. For installed package QA use the [package console](ROUND.md#package-console).
 
-The coordinator deploys one exact Git commit into private `/tmp/lurker-matrix-<uid>/runs/<job-id>/source` trees. Existing guest checkouts and installed Lurker are untouched. The tracked inventory names the eleven supplied SSH hosts; authentication uses the caller's SSH configuration and agent. No credentials are copied to guests.
+The coordinator deploys one exact Git commit into private `/tmp/lurker-matrix-<uid>/runs/<job-id>/source` trees. Existing guest checkouts and installed Lurker are untouched. The example inventory uses eleven generic SSH aliases. Supply your private JSON inventory with `start --inventory PATH` or configure those aliases; authentication uses the caller's SSH configuration and agent. No credentials are copied to guests.
 
 Run from the repository with its user-managed Python:
 

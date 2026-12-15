@@ -278,8 +278,8 @@ class RemoteRunnerTests(unittest.TestCase):
                 runner.selected_environment(spec, job)
 
     def test_uv_python_resolution_is_offline_and_never_falls_back(self):
-        host = {"ssh": "adjutant@buran", "uv": "/opt/homebrew/bin/uv", "python_request": "3.15"}
-        path = "/Users/adjutant/.local/share/uv/python/current/bin/python3.15"
+        host = {"ssh": "qa-mac", "uv": "/opt/homebrew/bin/uv", "python_request": "3.15"}
+        path = "/Users/qa/.local/share/uv/python/current/bin/python3.15"
         output = type("Process", (), {"returncode": 0, "stdout": path + "\n", "stderr": ""})()
         with mock.patch.object(coordinator.subprocess, "run", return_value=output) as run:
             resolved = coordinator.resolve_python(host)
@@ -327,7 +327,7 @@ class RemoteRunnerTests(unittest.TestCase):
     def test_inventory_has_every_supplied_host(self):
         inventory = json.loads(coordinator.INVENTORY.read_text())
         self.assertEqual(11, len(inventory))
-        self.assertEqual("adjutant@buran", inventory["macos"]["ssh"])
+        self.assertEqual("qa-mac", inventory["macos"]["ssh"])
         self.assertEqual("system", inventory["openbsd"]["rust"])
         self.assertEqual("system", inventory["dragonflybsd"]["rust"])
 

@@ -6,6 +6,12 @@ The host ID selects the test cases. An alias can change without a change to the 
 
 ## Site file
 
+Use one private copy of the [site template](../../tools/lurker-lab/examples/site.toml)
+for `lurker-env`, `lurker-build` and `lurker-test`. Pass its path with `--config`.
+Normal QA rounds and separate campaigns use `rounds/` and `campaigns/` under
+`output_root`. Set reboot and hardware permissions in each host table.
+The same file works for campaigns and reboot cases.
+
 This example selects all eleven hosts. The aliases are examples.
 The operator can use different paths on each host.
 
