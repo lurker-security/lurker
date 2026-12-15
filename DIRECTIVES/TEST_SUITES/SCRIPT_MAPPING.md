@@ -1,6 +1,6 @@
 # Existing test scripts
 
-Use this map when you select assertions for a recipe. Use `scripts/checks/` for the table below.
+Use this map when you select assertions for a recipe. Use `tools/lurker-lab/scripts/checks/` for the table below.
 Add the prefix `test-` to each name. Add `.py` unless the name ends in `.sh`.
 The destination identifies the required evidence class. Review each assertion before reuse.
 
@@ -22,12 +22,12 @@ The destination identifies the required evidence class. Review each assertion be
 | build-netbsd-lkl | Component control only. No NetBSD Btrfs/XFS product admission follows from a driver build. |
 | folder-fault | Separate bounded fault campaign. Run only on an assigned disposable target. |
 
-[C06](CAMPAIGNS.md#abrupt-power-loss) uses `powerloss_case.py` and `powerloss_workload.py` in `scripts/checks/`. The operator supplies the external power controller.
+[C06](CAMPAIGNS.md#abrupt-power-loss) uses `powerloss_case.py` and `powerloss_workload.py` in `tools/lurker-lab/scripts/checks/`. The operator supplies the external power controller.
 
-Use `scripts/checks/macos_cli.py` for native terminal controls. Use Rust workspace tests for parser, profile, recovery and Slint checks.
+Use `tools/lurker-lab/scripts/checks/macos_cli.py` for native terminal controls. Use Rust workspace tests for parser, profile, recovery and Slint checks.
 Bind each applicable ignored native Rust test to a named recipe, its environment and its privilege.
 Record an excluded test name and scope when the recipe cannot use it.
-Use `scripts/tests/` for Python unit tests. Use the native adapter tests in the selected backend build.
+Use `tools/lurker-lab/scripts/tests/` for Python unit tests. Use the native adapter tests in the selected backend build.
 ## Admission to the new catalog
 
 1. Identify the original test's subject, entry point, artifact and expected result.
