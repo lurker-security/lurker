@@ -19,8 +19,8 @@ def load(name, relative):
     return module
 
 
-runner = load("remote_runner", "scripts/remote-test/runner.py")
-coordinator = load("remote_coordinator", "scripts/remote-test.py")
+runner = load("remote_runner", "scripts/legacy/remote-test/runner.py")
+coordinator = load("remote_coordinator", "scripts/legacy/remote-test.py")
 
 
 class RemoteRunnerTests(unittest.TestCase):

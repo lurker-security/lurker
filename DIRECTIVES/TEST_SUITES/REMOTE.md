@@ -7,10 +7,10 @@ The coordinator deploys one exact Git commit into private `/tmp/lurker-matrix-<u
 Run from the repository with its user-managed Python:
 
 ```bash
-python scripts/remote-test.py start --hosts archlinux,freebsd,netbsd,dragonflybsd,openbsd --suite core
-python scripts/remote-test.py collect RUN_ID
-python scripts/remote-test.py log RUN_ID rust-check --host openbsd
-python scripts/remote-test.py cancel RUN_ID --host freebsd
+python scripts/legacy/remote-test.py start --hosts archlinux,freebsd,netbsd,dragonflybsd,openbsd --suite core
+python scripts/legacy/remote-test.py collect RUN_ID
+python scripts/legacy/remote-test.py log RUN_ID rust-check --host openbsd
+python scripts/legacy/remote-test.py cancel RUN_ID --host freebsd
 ```
 
 `start` returns a run ID immediately. A detached local dispatcher limits simultaneously active remote jobs (default two); each job also runs detached from SSH. `collect`, `inspect`, and `resume` collect persisted results without restarting jobs. Observation errors remain incomplete. Process identity is checked with its recorded start signature; a missing/replaced runner is reported incomplete rather than left running or assumed passed. The local manifest, summary, uploaded source, and dispatcher log live in ignored `target/remote-test/RUN_ID/`. The run is pinned to its original commit even if the local branch advances. Uncommitted edits are never deployed.

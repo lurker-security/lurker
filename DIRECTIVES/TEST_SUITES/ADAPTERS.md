@@ -5,7 +5,7 @@ The script below calls the same installed command code.
 The coordinator starts the worker from the verified tool ZIP on each host.
 
 ```text
-python scripts/test-round/worker.py --plan ROUND_JSON --host HOST_ID --result-dir RESULT_DIR
+python scripts/legacy/test-round/worker.py --plan ROUND_JSON --host HOST_ID --result-dir RESULT_DIR
 ```
 
 Set ROUND_JSON to `round.json` in the complete frozen input archive on that host.
