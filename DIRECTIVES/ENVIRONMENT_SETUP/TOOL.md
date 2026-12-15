@@ -27,7 +27,7 @@ Follow the [inventory contract](INVENTORY.md).
 Include all eleven host IDs, even when you select one host for an operation.
 Set the SSH aliases, remote roots, tool paths, and build concurrency for your site.
 
-For each host, provide a supported OS release, a POSIX shell, verified SSH access,
+For each host, provide the assigned OS and architecture, a POSIX shell, verified SSH access,
 and a login account with passwordless sudo. Use the ordinary SSH configuration
 to supply keys and connection settings. Verify the server key before setup.
 If you need a separate SSH configuration, set `LURKER_LAB_SSH_CONFIG` to its
@@ -35,34 +35,71 @@ absolute path.
 
 Keep the four remote roots separate. Keep credentials and device assignments
 outside Git. Never assign a shared system disk as scratch storage.
-The current profiles apply to the releases in
-`tools/lurker-lab/src/lurker_lab/environment/profiles/`.
-Add and verify a profile before you use another release.
+The [profiles](../../tools/lurker-lab/src/lurker_lab/environment/profiles/)
+give the reference releases. Setup checks the actual prerequisites on the
+selected release. The NetBSD FUSE recipe requires NetBSD 11. Kernel headers
+and modules must match the running kernel where specified.
 
 ## Run setup
 
 ```sh
-lurker-env inspect --config /absolute/private/site.toml
+lurker-env doctor --config /absolute/private/site.toml
+lurker-env doctor --config /absolute/private/site.toml --host debian --json
 lurker-env apply --config /absolute/private/site.toml --repo /absolute/lurker --commit HEAD
-lurker-env verify --config /absolute/private/site.toml
 ```
 
-Use `--host debian`, or another host ID, to select one host.
-The tool checks the full inventory and compares reachable machine identities
-before it changes a selected host.
+Use `--host debian`, or another host ID, to select one host. Without this
+option the tool selects all eleven hosts. Doctor contacts only the selected
+hosts. Apply checks the full inventory for duplicate machines before changes.
 
-`inspect` reads native package state and reports proposed package changes.
-It does not perform the complete functional setup verification.
-`apply` installs prerequisites and creates an editable development clone.
-It preserves an existing developer revision and local changes.
-`verify` checks the current environment. It does not install missing prerequisites.
-After package changes, the worker saves the completed transaction and starts
-again in the selected Python interpreter. It checks the saved package versions
-before it continues. It preserves the original changes and does not repeat installation.
+### Check the host
 
-`inspect` prints JSON. `recover` and `reboot` report their own results.
+Doctor uses SSH and the login account's noninteractive sudo access. It can
+run before the first Apply. It uses temporary files for the checks. It does
+not start a setup operation, install software, change settings or clone source.
+
+- `[x]` means that the check passed. The row shows the version or tool path when available.
+- `[ ]` means that a requirement is missing, incompatible or blocked. Read the action on that row.
+- `[?]` means that the tool could not check the requirement. For example, the native checks need Python 3.11 or later.
+
+Doctor reports each host separately in site order. Use `--json` for the
+checklist, package inventory, proposed package changes and capability details.
+The `inspect` command prints this report as JSON. A failed host does not stop
+the checks on the other selected hosts.
+
+### Apply missing requirements
+
+Apply checks the live host again. It needs no saved Doctor report. It selects
+a working Python and Git before it starts the native worker. It requests only
+missing bootstrap tools. Correct invalid explicit paths in the site file.
+
+The worker checks the native package inventory. It accepts a working alternative
+for supported standalone tools, including Go, a complete JDK, Maven and uv.
+Library, header and driver checks remain separate. A package row with
+`installed` requires presence. A numeric minimum applies only where specified.
+The tool checks executable versions and functions separately. For example,
+gocryptfs needs Go 1.26 or later. Cryptomator needs a JDK 25 or later with
+`javac` and `jlink`. NetBSD builds need Bash 5 or later.
+
+Apply requests missing packages and packages below a specified minimum.
+The native manager can resolve dependencies. On Arch, setup uses the current
+catalog and stops if the plan would change installed packages. Update the
+host separately if necessary. After a transaction the worker checks the
+installed versions and restarts in the selected interpreter.
+
+Apply creates an editable development clone if necessary. It leaves an existing
+developer revision and local changes in place. It checks the managed activation
+file and respects a direnv denial. It checks SDKs, host settings, drivers and
+runtime capabilities and prints the resulting checklist. Run Doctor again
+at any time to check the current state.
+
+Use `lurker-env verify --config /absolute/private/site.toml` to compare the
+host with a previous Apply receipt. This additional comparison checks the
+recorded package versions and toolchains. It does not install prerequisites.
+
 `apply` and `verify` print `setup_operation=OPERATION_ID` before dispatch.
 The coordinator writes results to `output_root/setup/OPERATION_ID/`.
+`recover` and `reboot` report their own results.
 
 Build and QA do their own checks and can use separate output directories.
 Neither requires an Apply receipt. Follow the [unattended execution rules](COMMON.md#deterministic-execution).
@@ -191,6 +228,9 @@ macOS product test results.
   possible, absent. Transfer a commit available only on the coordinator.
 - Check Xcode tools, Homebrew and the required Mac runtimes. With standard
   input closed, require a specific block for an approval that is missing.
+- Run Doctor before Apply. Check that the host has no new checkout or setup
+  state. Compare missing and incompatible packages with the native transaction.
+  Check an alternate tool provider and a newer compatible package version.
 - Repeat Apply after editing the checkout. Require zero changes and preservation
   of the edit. On a disposable host, remove a managed prerequisite. Require
   Verify to detect it and Apply to restore it.
