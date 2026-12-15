@@ -10,8 +10,8 @@ with `lurker-build validate`. A release uses `lurker-build all` or
 
 | ID | Procedure | Required evidence |
 | --- | --- | --- |
-| B01 | Run `cargo check --locked --workspace`. | All four workspace members compile on this host. Record the compiler, target triple and lockfile digest. |
-| B02 | Run `cargo test --locked --workspace`. | Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit. |
+| B01 | Run `cargo check --manifest-path lurker/Cargo.toml --locked --workspace`. | All four workspace members compile on this host. Record the compiler, target triple and lockfile digest. |
+| B02 | Run `cargo test --manifest-path lurker/Cargo.toml --locked --workspace`. | Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit. |
 | B03 | Run `python -m unittest discover -s scripts/tests` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
 
 On Linux and BSD, R05 runs `session_close::tests::timeout_leaves_worker_alive_to_complete`
@@ -19,7 +19,7 @@ in the checkout. Verify that the deadline expires while the worker is still
 alive. Record the worker observation. The CLI reserves exit code 124 for
 an unfinished close.
 On DragonFly BSD, Y03 runs the nine named native controls in
-`native/folder/gocryptfs/dragonfly/adapter_test.go`. Use the
+`lurker/native/folder/gocryptfs/dragonfly/adapter_test.go`. Use the
 [pinned Go inputs](../ENVIRONMENT_SETUP/HOSTS.md#dragonfly-native-go-component-inputs)
 and [Y03 expectations](../TEST_SUITES/platforms/DRAGONFLYBSD.md).
 

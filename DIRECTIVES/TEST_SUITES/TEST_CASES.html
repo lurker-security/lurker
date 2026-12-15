@@ -4441,7 +4441,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · regression</small></li>
 </ul></div></details>
 <details class="procedure" id="R05"><summary><span class="id">R05</span><span>Close deadline</span><span class="count">10</span></summary>
-<div class="body"><p class="action">Build only. Run the bounded-close control from crates/lurker-cli/src/session_close.rs on the R04 hosts.</p><p class="criterion"><strong>Expected</strong> A deadline expires with the worker still alive. The CLI contract reserves 124 for an unfinished close. Record the worker observation.</p><ul class="variants">
+<div class="body"><p class="action">Build only. Run the bounded-close control from lurker/crates/lurker-cli/src/session_close.rs on the R04 hosts.</p><p class="criterion"><strong>Expected</strong> A deadline expires with the worker still alive. The CLI contract reserves 124 for an unfinished close. Record the worker observation.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">archlinux/R05/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Arch Linux · workspace-tests · source <button type="button" class="checks" data-list="36" aria-haspopup="dialog">6 checks</button></div>
 <small>Runs separately from package QA.</small></li>
@@ -5482,7 +5482,7 @@ body:has(dialog[open]) { overflow:hidden; }
 </section>
 <section class="family" id="family-B"><div class="family-head"><h3>Build and installation</h3><a href="PACKAGE_INSTALLATION.md">Specification</a></div>
 <details class="procedure" id="B01"><summary><span class="id">B01</span><span>Check the Rust workspace</span><span class="count">11</span></summary>
-<div class="body"><p class="action">Run cargo check --locked --workspace.</p><p class="criterion"><strong>Expected</strong> All four workspace members compile on this host. Record the compiler, target triple and lockfile digest.</p><ul class="variants">
+<div class="body"><p class="action">Run cargo check --manifest-path lurker/Cargo.toml --locked --workspace.</p><p class="criterion"><strong>Expected</strong> All four workspace members compile on this host. Record the compiler, target triple and lockfile digest.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">archlinux/B01/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Arch Linux · workspace-check · source <button type="button" class="checks" data-list="0" aria-haspopup="dialog">6 checks</button></div>
 <small>Runs separately from package QA.</small></li>
@@ -5518,7 +5518,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Runs separately from package QA.</small></li>
 </ul></div></details>
 <details class="procedure" id="B02"><summary><span class="id">B02</span><span>Test the Rust workspace</span><span class="count">11</span></summary>
-<div class="body"><p class="action">Run cargo test --locked --workspace.</p><p class="criterion"><strong>Expected</strong> Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit.</p><ul class="variants">
+<div class="body"><p class="action">Run cargo test --manifest-path lurker/Cargo.toml --locked --workspace.</p><p class="criterion"><strong>Expected</strong> Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">archlinux/B02/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Arch Linux · workspace-tests · source <button type="button" class="checks" data-list="1" aria-haspopup="dialog">5 checks</button></div>
 <small>Runs separately from package QA.</small></li>
