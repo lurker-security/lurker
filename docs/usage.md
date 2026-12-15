@@ -161,7 +161,7 @@ Directory create takes no size, `--cipher` or replacement flag. Select `cryfs`,
 it. Packaged gocryptfs, CryFS and Cryptomator on macOS require separately
 installed FUSE-T with its File System Extensions entry enabled in System
 Settings. Install FUSE-T 1.2.9 for the full bundle, which uses its versioned
-gocryptfs helper. [macOS requirements](../DIRECTIVES/BUILD_AND_PACKAGING/packaging/macos-backends.md)
+gocryptfs helper. [macOS requirements](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
 
 FreeBSD can use privately packaged stable CryFS 1.0.3 with the host's FUSE
 facilities. It runs as the login user.

@@ -38,11 +38,11 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   Setup records the build account's soft and hard process data limits in bytes. A compiler process can reach its data limit while the host still has free memory. If the compiler reports an allocation failure, give the setup record and compiler log to the site administrator. The administrator manages the login class and host memory.
 - **DragonFly BSD.** Install repository Rust, Python, cryptsetup, dmsetup, HAMMER2 tools and stock libfuse2. Install `fusefs-exfat` for exFAT mounts and `exfat-utils` for the exFAT formatter. Build the private tcplay wrapper, patched gocryptfs/Go-FUSE, CryFS and private Cryptomator runtime with the project builders. Keep normal kernel storage settings.
   Install `py312-sqlite3` for the source and SQLite tests. Install `patch` from the native repository. Setup gives its GNU executable the command name `patch` in the lab workspace for source tests and native builds.
-  Install native `jextract` for Cryptomator. Setup checks that the executable runs before the suite builds its Java bindings.
+  Install native `jextract` for Cryptomator. Setup checks that the executable runs before the build tool generates its Java bindings.
   Setup checks `/dev/mapper/control` and the `crypt` and `linear` device-mapper targets. Apply loads the stock `dm`, `dm_target_crypt`, and `dm_target_linear` modules if they are necessary. Verify checks the current boot. If the targets are missing after a reboot, apply setup again before the LUKS1 and VeraCrypt tests.
   For login-user Xvfb tests, provide `/tmp/.X11-unix` as a directory owned by root and wheel, with mode `01777`.
   Setup creates this standard directory or corrects its ownership and mode. Preserve its contents. Reject a symlink or another file type.
-- **macOS.** Install the Xcode CLI tools, arm64 Homebrew build dependencies, rustup and uv. Set up macFUSE and local FUSE-T according to the [DMG guide](../BUILD_AND_PACKAGING/packaging/macos-backends.md). Provide a graphical login for desktop controls. Never reboot or shut down the shared Mac. Assign scratch images and only explicitly identified USB resources.
+- **macOS.** Prepare the [build tools and FUSE runtimes](#macos-tools-and-fuse-runtimes). Provide a graphical login for desktop controls. Never reboot or shut down the shared Mac. Assign scratch images and only explicitly identified USB resources.
   The setup receipt records the suite's selected Python and its Accessibility approval when a graphical session is available. The login-session result establishes console and graphical-domain access. The [desktop case checks approval](../TEST_SUITES/DESKTOP_WINDOW.md#macos-window-lifecycle) again before application launch. Give the assigned Python approval from the graphical session to run that case.
   For the [native helper observation control](../TEST_SUITES/DESKTOP_INPUT.md#macos-helper-execution-control), assign a Mac with `/usr/bin/eslogger` and support for `--select`. The site administrator manages Full Disk Access for the responsible SSH session in the macOS Remote Login settings. Setup leaves these settings under administrator control.
   Use the Homebrew `gpatch` formula for GNU patch. Setup selects `/opt/homebrew/bin/gpatch` for native builds and source tests.
@@ -61,9 +61,7 @@ Do not substitute lexical version ordering for pkgin policy.
 Record the repository configuration and optional `preferred.conf` content and hashes.
 Read root-private configuration with native administrator tools. Keep its permissions.
 
-Use the existing Unix, BSD and DMG builders with exact source and staging hashes.
-For the Mac DMG, select `--folder-backends gocryptfs cryfs cryptomator`.
-For Linux, run the two private VeraCrypt transport components against the separate host filesystem driver.
+For Linux, provide the separate host filesystem driver for the two private VeraCrypt transport components.
 Install the native PC/SC development headers and `libpcsclite` pkg-config metadata for these builds.
 Use `pcsclite` on Arch, `libpcsclite-dev` on Debian and Ubuntu, `pcsc-lite-devel` on Fedora and openSUSE,
 and `sys-apps/pcsc-lite` on Gentoo. Keep these packages explicit in the setup profiles.
@@ -72,6 +70,35 @@ After package installation, OpenBSD selects the native `eopenssl` alias or the
 available `eopenssl40` or `eopenssl35` program. An explicit site path takes priority.
 Record the selected program and matching libcrypto in the setup receipt.
 Test each optional tool's actual operation. A matching executable name or version string alone is insufficient.
+
+## macOS tools and FUSE runtimes
+
+Install Xcode Command Line Tools, arm64 Homebrew dependencies, rustup, Rust,
+uv, Python, GNU make, pkg-config, Go, CMake, a build JDK and Maven.
+
+Install and approve native macFUSE for VeraCrypt and the local FUSE-T FSKit
+extension for directory engines. Enable File System Extensions in System
+Settings. FSKit needs macOS 26 or later. The gocryptfs helper requires FUSE-T 1.2.9.
+
+### Python tools for DMG builds
+
+`lurker-env apply` prepares a private Python site for DMG builds.
+It installs verified `ds-store` and `mac-alias` wheels with the selected Python.
+The setup receipt records the wheel digests and the installed file digests.
+`lurker-env verify` checks these files again.
+
+The managed development activation exports this site through `PYTHONPATH`.
+It sets `PYTHONDONTWRITEBYTECODE=1` to prevent unverified Python cache files.
+
+For manual setup, install the dependencies in a private environment.
+
+```sh
+uv venv build/macos-dmg-tools
+uv pip install --python build/macos-dmg-tools/bin/python -r scripts/requirements-macos-dmg.txt
+```
+
+See [macOS app and DMG packaging](../BUILD_AND_PACKAGING/packaging/macos-backends.md)
+for the build commands.
 
 ## macOS filesystem prerequisites
 

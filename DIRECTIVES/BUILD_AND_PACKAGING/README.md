@@ -22,6 +22,13 @@ See the [QA procedure](../TEST_SUITES/ROUND.md).
 See the [private Cryptomator runtime](packaging/cryptomator.md) and
 [FreeBSD and OpenBSD VeraCrypt builds](packaging/bsd-veracrypt.md) for backend requirements.
 
+## Local development builds
+
+On the target, use `cargo build --locked --release -p lurker-cli` for the CLI.
+Build `lurker-helper` and `lurker-desktop` together for the desktop.
+Use the native packaging guides above for a full release with private engines.
+Verify source and staging hashes with the Unix, BSD and DMG builders.
+
 ## Verification
 
 - Use [source validation](BUILD.md#run-source-checks-separately) for workspace and component tests.

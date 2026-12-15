@@ -47,7 +47,7 @@ credential and format rules. The packages for eligible targets supply
 gocryptfs, stable CryFS 1.x or a Cryptomator helper with CryptoFS and a
 private reduced Java runtime. On macOS, directory engines use local FUSE-T
 with FSKit. The gocryptfs helper requires FUSE-T 1.2.9. The user installs
-the required [macOS FUSE runtime](../BUILD_AND_PACKAGING/packaging/macos-backends.md)
+the required [macOS FUSE runtime](../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
 separately.
 
 Creation needs writable storage. The single mount action selects a writable

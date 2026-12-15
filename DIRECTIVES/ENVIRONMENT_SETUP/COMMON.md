@@ -67,4 +67,5 @@ A missing build tool alone cannot block a product test.
 - **Workspace.** Allocate separate source, work, cache and results roots. Check free space on each volume used for extraction, linking, staging and fixtures. Serialize jobs per host, measure capacity before choosing concurrency and use only identified scratch media. Reconcile mounts, devices, workers and test-installed packages when releasing the host.
 - **Readiness.** Resolve the compiler, package manager, selected engine build tools and native filesystem tools as the identity that will use them. Verify kernel/module versions, driver permissions and display access. Record the selected revisions and hashes. Use the [host inventory](INVENTORY.md) for paths and assignments.
 
-For a local development build **on the target**, use `cargo build --locked --release -p lurker-cli`, or build both `lurker-helper` and `lurker-desktop` together. Use the native packaging guide for a full candidate with private engines. For the macOS DMG Python dependencies, use `uv venv build/macos-dmg-tools` and `uv pip install --python build/macos-dmg-tools/bin/python -r scripts/requirements-macos-dmg.txt`.
+See the [macOS Python prerequisites](HOSTS.md#python-tools-for-dmg-builds)
+and [local development builds](../BUILD_AND_PACKAGING/README.md#local-development-builds).
