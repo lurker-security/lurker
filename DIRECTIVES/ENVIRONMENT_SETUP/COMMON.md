@@ -52,7 +52,7 @@ VM configuration and storage capacity to the administrator.
 | Save operation results | Give the operator writable temporary space and a private output directory (mode `0700`). Require Unix permissions, locks and atomic rename. Allow space for the selected inputs, logs and retained results. Separate output roots are valid. |
 | Supply QA inputs | Provide the target packages. The suite includes the PDFs and [reader fixtures](../TEST_SUITES/FIXTURES.md#reader-fixtures). Retain the complete QA round for offline replay. |
 
-Use `lurker-env inspect --config /path/to/site.toml` to inspect hosts when requested. Build and QA check their own requirements directly.
+Use `lurker-env doctor --config /path/to/site.toml` to check the requirements on each host. Build and QA check their own requirements directly.
 
 ## Build and test host requirements
 
@@ -62,7 +62,7 @@ compilers, SDKs, development libraries and packaging tools. QA checks the
 A missing build tool alone cannot block a product test.
 
 - **Build account.** Install Git, a native C/C++ compiler and build tools, Python and Rust/Cargo. Use the existing user-managed uv and rustup on supported targets. Select the repository Rust package on DragonFly and OpenBSD. BSD packages may provide Python where uv has no native distribution. Resolve actual shim paths through noninteractive SSH. Use nvm for tools that require Node.
-- **Native engines.** The selected Unix stages require GNU make, patch, pkg-config and readelf or llvm-readelf. Install Go for gocryptfs, CMake and uv for CryFS, and a compatible JDK with javac and jlink plus Maven for Cryptomator. Use the dependency pins, input hashes and tool checks in the target builders. Provide GnuPG with the required PQ recipient capability and OpenSSL CMS with the selected ML-KEM provider for the corresponding file cases.
+- **Native engines.** The selected Unix stages require GNU make, patch, pkg-config and, outside macOS, readelf or llvm-readelf. Install Go for gocryptfs, CMake and uv for CryFS, and a compatible JDK with javac and jlink plus Maven for Cryptomator. Use the dependency pins, input hashes and tool checks in the target builders. Provide GnuPG with the required PQ recipient capability and OpenSSL CMS with the selected ML-KEM provider for the corresponding file cases.
 - **Host access.** Build as the login user. Verify batch SSH, nonzero login UID and scoped noninteractive sudo. Install elevated tools into administrator-controlled paths. Provide a distinct login identity for access checks. Make a private graphical session available for native desktop tests.
 - **Workspace.** Allocate separate source, work, cache and results roots. Check free space on each volume used for extraction, linking, staging and fixtures. Serialize jobs per host, measure capacity before choosing concurrency and use only identified scratch media. Reconcile mounts, devices, workers and test-installed packages when releasing the host.
 - **Readiness.** Resolve the compiler, package manager, selected engine build tools and native filesystem tools as the identity that will use them. Verify kernel/module versions, driver permissions and display access. Record the selected revisions and hashes. Use the [host inventory](INVENTORY.md) for paths and assignments.
