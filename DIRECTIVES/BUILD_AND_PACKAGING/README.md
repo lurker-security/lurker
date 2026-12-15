@@ -23,7 +23,8 @@ See the [private Cryptomator runtime](packaging/cryptomator.md) and
 
 ## Local development builds
 
-On the target, use `cargo build --locked --release -p lurker-cli` for the CLI.
+Run these commands from the repository root on the target.
+Use `cargo build --manifest-path lurker/Cargo.toml --locked --release -p lurker-cli` for the CLI.
 Build `lurker-helper` and `lurker-desktop` together for the desktop.
 Use the native packaging guides above for a full release with private engines.
 Verify source and staging hashes with the Unix, BSD and DMG builders.
