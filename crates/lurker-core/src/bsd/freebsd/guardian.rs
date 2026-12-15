@@ -876,7 +876,15 @@ mod tests {
                 let bytes =
                     crate::trust::trusted_runtime_file(Path::new(&path), 64 * 1024).unwrap();
                 let plan: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-                assert_eq!(plan["serial"], "lurker-hf28-freebsd");
+                let serial = std::env::var("LURKER_GUARDIAN_TEST_SERIAL").unwrap();
+                assert!(
+                    !serial.is_empty()
+                        && serial
+                            .chars()
+                            .all(|ch| ch.is_ascii_alphanumeric() || "-_.".contains(ch))
+                );
+                assert_eq!(plan["serial"], serial);
+                let expected = format!("ident: {serial}");
                 let disk = Path::new(plan["disk"].as_str().unwrap());
                 // The product selection API deliberately rejects a whole disk
                 // with a partition table. Inspect this test disk read-only;
@@ -900,17 +908,21 @@ mod tests {
                 assert_eq!(
                     listing
                         .lines()
-                        .filter(|line| line.trim() == "ident: lurker-hf28-freebsd")
+                        .filter(|line| line.trim() == expected)
                         .count(),
                     1
                 );
                 plan
             });
         let owner = crate::new_filesystem::invoking_owner().unwrap();
-        assert_eq!(owner.uid, 1300);
+        assert_ne!(owner.uid, 0);
+        let fixture_root =
+            std::path::PathBuf::from(std::env::var_os("LURKER_GUARDIAN_FIXTURES").unwrap());
+        assert!(fixture_root.is_absolute());
+        crate::trust::trusted_runtime_directory(&fixture_root).unwrap();
         let registry = Registry::open().unwrap();
         assert!(registry.records().unwrap().is_empty());
-        let targets = Path::new("/var/run/lurker-core-guardian-init-20261128");
+        let targets = Path::new("/var/run/lurker-core-guardian-init");
         match fs::DirBuilder::new().mode(0o711).create(targets) {
             Ok(()) => sync_directory(targets.parent().unwrap()).unwrap(),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
@@ -921,12 +933,12 @@ mod tests {
         // native sessions, guardians and mounts without recursive cleanup.
         let work = tempfile::Builder::new()
             .prefix("core-guardian-new-fs-")
-            .tempdir_in("/srv/lurker-fresh-20261127")
+            .tempdir_in(&fixture_root)
             .unwrap()
             .keep();
         fs::set_permissions(&work, fs::Permissions::from_mode(0o700)).unwrap();
         println!("CORE_GUARDIAN_FIXTURE={}", work.display());
-        let payload_script = Path::new("/usr/local/libexec/lurker-native-fresh-20261127-final-scripts/native-caller-payload.py");
+        let payload_script = &fixture_root.join("scripts/native-caller-payload.py");
         let payload_helper = payload_script.with_file_name("test-mounted-payload.py");
         let mut receipt = serde_json::json!({"scope": "native core new-format/owner/persistence/recovery control; installed product and device admission qualification are separate", "fixture": work,
             "component_sha256": component_hash(Path::new(COMPONENT)).unwrap(),
@@ -1021,7 +1033,7 @@ mod tests {
                 0
             );
             let target_metadata = underlay.metadata().unwrap();
-            assert_eq!(target_metadata.uid(), 1300);
+            assert_eq!(target_metadata.uid(), owner.uid);
             assert_eq!(target_metadata.mode() & 0o7777, 0o700);
             drop(underlay);
             let index = receipt["rows"].as_array().unwrap().len();
@@ -1031,7 +1043,12 @@ mod tests {
                 let captured = if planned.is_some() {
                     let info = super::super::physical_device(&image).unwrap();
                     let metadata = info.metadata_id.as_ref().unwrap();
-                    assert!(metadata.contains("gpt:") && metadata.contains("lurker-hf28-freebsd"));
+                    assert!(
+                        metadata.contains("gpt:")
+                            && metadata.contains(
+                                device_plan.as_ref().unwrap()["serial"].as_str().unwrap()
+                            )
+                    );
                     super::super::super::physical::ensure_idle(&image).unwrap();
                     Some(super::super::super::physical::capture(&image).unwrap())
                 } else {
@@ -1167,26 +1184,31 @@ mod tests {
                 let ids: std::collections::BTreeMap<_, _> =
                     keys.iter().copied().zip(values.iter().copied()).collect();
                 for key in ["EUID", "RUID", "SVUID", "EGID", "RGID", "SVGID"] {
-                    assert_eq!(ids[key], "1300");
+                    let expected = if key.ends_with("UID") {
+                        owner.uid
+                    } else {
+                        owner.gid
+                    };
+                    assert_eq!(ids[key], expected.to_string());
                 }
                 let payload = exec(
                     "/usr/local/bin/sudo",
                     &[
                         "-n".into(),
                         "-u".into(),
-                        "#1300".into(),
+                        format!("#{}", owner.uid).into(),
                         "/usr/local/bin/python3.14".into(),
                         payload_script.as_os_str().into(),
                         operation.into(),
                         active_target.as_os_str().into(),
-                        "/srv/lurker-fresh-20261127/payload".into(),
+                        fixture_root.join("payload").into_os_string(),
                     ],
                     None,
                 )
                 .unwrap();
                 let proof: serde_json::Value = serde_json::from_str(&payload).unwrap();
-                assert_eq!(proof["real_uid"], 1300);
-                assert_eq!(proof["effective_uid"], 1300);
+                assert_eq!(proof["real_uid"], owner.uid);
+                assert_eq!(proof["effective_uid"], owner.uid);
                 let original_record = fs::read(registry.path(&saved)).unwrap();
                 let mut mismatched = saved.clone();
                 mismatched
