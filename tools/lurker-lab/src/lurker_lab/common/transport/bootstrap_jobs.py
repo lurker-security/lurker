@@ -79,6 +79,7 @@ def observe(transport, root, token, script, arguments=(), *, launch=False):
     claim = identity(token, script, arguments)
     command = shlex.join(["/bin/sh", "-c", script, "lurker-bootstrap", *map(str, arguments)])
     wrapper = "\n".join(("#!/bin/sh", "umask 077", "root=" + shlex.quote(str(path)),
+                         'export TMPDIR="$root"',
                          'printf "%s\\n" "$$" > "$root/worker.pid"',
                          'ps -p "$$" -o lstart= > "$root/worker.signature"',
                          command, "result=$?", 'printf "%s\\n" "$result" > "$root/.terminal"',

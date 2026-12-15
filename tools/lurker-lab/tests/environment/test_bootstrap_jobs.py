@@ -42,7 +42,7 @@ class BootstrapJobTests(unittest.TestCase):
             root = Path(temporary)
             job = str(root / "private/work/bootstrap/operation")
             destination = root / "literal $(bad) `name`"
-            script = 'printf "%s\\n" "$2" >> "$1"; sleep 0.1'
+            script = 'printf "%s\\n" "$2" >> "$1"; printf "%s" "$TMPDIR"; sleep 0.1'
             args = [str(destination), "one installation; $(nothing)"]
             first = observe(LocalShell(), job, "a" * 32, script, args, launch=True)
             self.assertIn(first["status"], ("running", "terminal"))
@@ -53,6 +53,7 @@ class BootstrapJobTests(unittest.TestCase):
                 time.sleep(0.01)
             self.assertEqual(second["exit"], 0)
             self.assertEqual(destination.read_text(), args[1] + "\n")
+            self.assertEqual((Path(job) / "worker.log").read_text(), job)
             self.assertEqual(Path(job).stat().st_mode & 0o777, 0o700)
             self.assertEqual((root / "private/work").stat().st_mode & 0o777, 0o700)
             with self.assertRaises(RemoteCommandError):

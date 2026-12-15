@@ -43,14 +43,14 @@ test "$(id -u)" -ne 0
 test ! -e /opt/homebrew/bin/brew
 test ! -L /opt/homebrew/bin/brew
 test ! -d /opt/homebrew/Library/Homebrew
-directory=$(mktemp -d /tmp/lurker-brew.XXXXXXXX)
+directory=$(mktemp -d "$TMPDIR/lurker-brew.XXXXXXXX")
 installer=$directory/install.sh
 trap 'rm -f "$installer"; rmdir "$directory"' EXIT
 printf '%s' "$1" | /usr/bin/base64 -D > "$installer"
 test "$(/usr/bin/shasum -a 256 "$installer" | /usr/bin/awk '{print $1}')" = "$2"
 test "$(/usr/bin/wc -c < "$installer" | /usr/bin/tr -d ' ')" = "$3"
 /usr/bin/env -i HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" PATH="$PATH" \
-    NONINTERACTIVE=1 /bin/bash --noprofile --norc "$installer"
+    TMPDIR="$TMPDIR" HOMEBREW_CACHE="$TMPDIR/brew-cache" NONINTERACTIVE=1 /bin/bash --noprofile --norc "$installer"
 '''
 
 
