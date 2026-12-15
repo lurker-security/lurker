@@ -135,7 +135,7 @@ For an empty failed execution with exit 125 and no worker output, also require c
 Keep the mount and lock if completion, native observation, or ownership is uncertain.
 Do not signal a process, force unmount, or release a lock because an observation deadline expires.
 An absent transaction inspection must verify the protected parent and original host lock without creating a directory.
-Keep all native command and recovery journals outside Git.
+Do not commit native command or recovery journals to Git.
 
 ## Controls and remaining integration
 
@@ -149,7 +149,7 @@ Run `test_mount_probe_native.py` only on an assigned BSD VM with its verified cu
 It compiles the native observer, reads an existing root mount, and refuses an ordinary directory.
 It does not write to that root or supply storage qualification evidence.
 Run `test_openbsd_mount_native.py` on the assigned OpenBSD VM for positive FSID and original-owner controls.
-Keep native command journals. Retain the original process and lock if a query times out.
+Retain the original process and lock if a query times out.
 
 Use the [namespace contract](MOUNTED_NAMESPACE.md) and the [installed storage procedures](STORAGE_FRONTENDS.md). Require the original product lease, confirmed native source and mounted payload checks through close and reopen. Component controls alone give no installed-product credit.
 
