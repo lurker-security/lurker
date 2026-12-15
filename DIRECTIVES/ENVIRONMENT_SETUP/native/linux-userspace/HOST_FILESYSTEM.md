@@ -62,11 +62,9 @@ restored, qualified protocol-4 source/object cache. It verifies the original
 kernel object, configuration and complete base source inputs before applying the
 strictly host-only patch, derives and verifies every new source input from the
 pinned archive and all ordered patches, and checks that the kernel object and
-configuration bytes remain unchanged after rebuilding host objects. The output
-retains that cache receipt and exact build command. This option does not adopt
-arbitrary old objects or relabel an earlier build; keep the original archive,
-build logs and provenance. Without an explicit qualified cache receipt, build
-from fresh sources normally. No UFS1 configuration is added.
+configuration bytes remain unchanged after rebuilding host objects. This option
+does not adopt arbitrary old objects or relabel an earlier build. Without a
+qualified cache receipt, build from fresh sources. No UFS1 configuration is added.
 
 An administrator reviews the source/configuration, licenses, native FUSE ABI and
 loader dependencies, then installs the executable with mode 0755 at
