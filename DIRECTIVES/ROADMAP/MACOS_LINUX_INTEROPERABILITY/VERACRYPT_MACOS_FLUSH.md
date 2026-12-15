@@ -30,7 +30,7 @@ image and conditionally invokes global `sync()`. Native unmount and macFUSE may
 perform additional synchronization. Their actual order, semantics and error
 reporting must be established rather than assumed in either direction.
 
-Lurker's current macOS source patch list is in `scripts/packaging/macos_backend.py`.
+Lurker's current macOS source patch list is in `tools/lurker-lab/scripts/packaging/macos_backend.py`.
 The recorded UTF-8 and FUSE-T loopback patches do not themselves establish a
 macFUSE backing-flush callback. Verify the actual staged source and build defines
 before attributing behavior to this pin.
