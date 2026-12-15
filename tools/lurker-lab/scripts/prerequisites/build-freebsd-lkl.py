@@ -17,7 +17,7 @@ import sys
 import tarfile
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[2] / "lurker"
+ROOT = Path(__file__).resolve().parents[4] / "lurker"
 REVISION = "86dd3afb590eccc1903611bdaa8bac87757eb80d"
 SOURCE_SHA256 = "d63cccf64ab8938389b0054e3e68ee467100bfc98475b1864ab7dac542d51317"
 PORT_REVISION = "46cf3d9696491c61d91ecd22db11c7f7c1e62c24"
