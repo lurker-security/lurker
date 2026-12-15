@@ -15,7 +15,7 @@
 
 int main(void)
 {
-    assert(getuid() == 1300 && geteuid() == 1300);
+    assert(getuid() != 0 && geteuid() == getuid());
     struct fuse_context context = {.pid = getpid(), .uid = geteuid(), .gid = getegid(), .umask = 0077};
     struct df_request_identity a, b;
     assert(df_credential_snapshot(&context, &a) == 0 &&
@@ -23,8 +23,8 @@ int main(void)
     assert(lkl_start_kernel(&lkl_host_ops, "mem=128M") == 0);
     assert(df_enter_request(&context) == 0);
     assert(lkl_sys_umask(0077) == 0077);
-    assert(lkl_sys_getuid() == 1300 && lkl_sys_geteuid() == 1300);
-    assert(lkl_sys_getgid() == 1300 && lkl_sys_getegid() == 1300);
+    assert(lkl_sys_getuid() == getuid() && lkl_sys_geteuid() == getuid());
+    assert(lkl_sys_getgid() == getgid() && lkl_sys_getegid() == getgid());
     lkl_gid_t groups[NGROUPS];
     assert(lkl_sys_getgroups(NGROUPS, groups) == a.count);
     /* Linux stores supplementary groups in sorted order; native BSD keeps
@@ -41,8 +41,8 @@ int main(void)
            lkl_sys_getgroups(0, NULL) == 0);
     assert(lkl_sys_umask(0) == 0);
     context.umask = 01000; assert(df_enter_request(&context) == -EACCES); context.umask = 0077;
-    context.uid = 65534; assert(df_enter_request(&context) == -EACCES); context.uid = 1300;
-    context.gid = 65534; assert(df_enter_request(&context) == -EACCES); context.gid = 1300;
+    context.uid = getuid() == 65534 ? 65533 : 65534; assert(df_enter_request(&context) == -EACCES); context.uid = getuid();
+    context.gid = getgid() == 65534 ? 65533 : 65534; assert(df_enter_request(&context) == -EACCES); context.gid = getgid();
     context.pid = 0; assert(df_enter_request(&context) == -EACCES);
     pid_t child = fork(); assert(child >= 0);
     if (child == 0) _exit(0);
@@ -56,6 +56,6 @@ int main(void)
     assert(df_enter_request(&context) == -EACCES);
     assert(lkl_sys_getuid() == 0 && lkl_sys_getgroups(0, NULL) == 0);
     assert(lkl_sys_halt() == 0);
-    printf("native stable1048-byte process snapshots; actual uid/gid1300 and %d groups applied; syscall-error restore; mismatched uid/gid, pid0, zombie, reaped denied\n", a.count);
+    printf("native stable1048-byte process snapshots; actual caller UID/GID and %d groups applied; syscall-error restore; mismatched uid/gid, pid0, zombie, reaped denied\n", a.count);
     return 0;
 }
