@@ -35,7 +35,7 @@ from lurker_lab.suites.evidence_transfer import pack_bundle
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.common.checks.physical_mac import PROBE
-from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
+from archive_plans import execute_archive, prepare_pilot, prepare_qualification
 import test_planner as fixtures
 
 
@@ -154,7 +154,7 @@ class ConsoleCollectionControls(unittest.TestCase):
             patchers = {
                 'lurker_lab.suites.cli.load_site': lambda _path, **kwargs: site,
                 'lurker_lab.suites.worker.LocalTransport': lambda: SimpleNamespace(run=clock),
-                'lurker_lab.suites.planner.utc_now': lambda: started,
+                'archive_plans.utc_now': lambda: started,
                 'lurker_lab.suites.coordinator.inspect_hosts': lambda _hosts: (identities, {}),
                 'lurker_lab.suites.coordinator.SSH': lambda host: SimpleNamespace(host=host, python=pack, run=clock),
                 'lurker_lab.suites.coordinator.HostLock': lambda *_args: SimpleNamespace(acquire=lambda: None),
@@ -186,10 +186,10 @@ class ConsoleCollectionControls(unittest.TestCase):
                     'lurker_lab.suites.coordinator.time': SimpleNamespace(monotonic=monotonic, sleep=advance),
                 })
             elif qualification:
-                patchers.update({'lurker_lab.suites.planner.qualification_catalog': catalog,
+                patchers.update({'archive_plans.qualification_catalog': catalog,
                                  'lurker_lab.suites.cli.prepare_qa': prepare})
             else:
-                patchers.update({'lurker_lab.suites.planner.development_catalog': catalog,
+                patchers.update({'archive_plans.development_catalog': catalog,
                                  'lurker_lab.suites.coordinator.prepare_qa': prepare})
             for target, value in patchers.items():
                 context.enter_context(patch(target, value))
@@ -340,7 +340,7 @@ class ConsoleCollectionControls(unittest.TestCase):
         def run_host(_frozen, _host, _identity, job, request):
             path, digest = request
             self.assertEqual(sha256_file(path), digest)
-            result = worker.execute(read_json(path), private_directory(job))
+            result = execute_archive(read_json(path), private_directory(job))
             self.assertFalse(result['lock_retained'])
             return {'status': 'terminal', 'result': result}
 

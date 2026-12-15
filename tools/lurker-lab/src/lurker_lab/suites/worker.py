@@ -349,7 +349,7 @@ def prepare_workspace(host, profile, identity, roots, facts, job, checkout, sour
     return observed, temporary
 
 
-def execute(request, job, *, resume=None):
+def execute(request, job, *, resume=None, source_profile=None):
     fields(request, "schema round host identity token plan_sha256 archive archive_sha256 tools_path tools_sha256 python")
     schema(request["schema"])
     digest(request["plan_sha256"])
@@ -414,12 +414,13 @@ def execute(request, job, *, resume=None):
     if json_bytes(inventory["hosts"][host.id]) != json_bytes(request["host"]):
         raise ValueError("native host assignment differs from the frozen inventory")
     qa = plan["schema"] == 3
-    profile = None
+    # Only offline archive controls supply an independent source profile.
+    profile = None if qa else source_profile
     if not qa:
-        from .planner import load_profile
-        profile = load_profile(host.id)
-    if not qa and load_json(frozen["files"]["profiles.json"])["hosts"][host.id] != profile:
-        raise ValueError("native host profile differs from the frozen plan")
+        if profile is None:
+            raise ValueError("source rounds are historical evidence only. Supply a package QA plan")
+        if load_json(frozen["files"]["profiles.json"])["hosts"][host.id] != profile:
+            raise ValueError("native host profile differs from the frozen plan")
     if (host.tools.get("python", request["python"]) != request["python"]
             or not Path(request["python"]).is_absolute()
             or Path(request["python"]).resolve() != Path(sys.executable).resolve()):

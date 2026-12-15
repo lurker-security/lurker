@@ -11,7 +11,7 @@ from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.suites.planning.catalog import pilot_catalog
 from lurker_lab.suites.frozen import verify_archive
-from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
+from archive_plans import prepare_pilot, prepare_qualification
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
 from lurker_lab.build.deb_build import ASSETS as LINUX_ASSETS
 from lurker_lab.suites.storage import reader_seeds
@@ -68,7 +68,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             return catalog, [row for row in rows if not row["key"].startswith("macos/R06/")]
 
         with (patch("lurker_lab.suites.planning.qualification_candidates.qualification_candidates", side_effect=missing_handoff),
-              patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("must reject before source transfer"))):
+              patch("archive_plans.bundle_source", side_effect=AssertionError("must reject before source transfer"))):
             with self.assertRaisesRegex(ValueError, "1 R01–R08 procedures, starting with macos/R06"):
                 prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
         self.assertFalse(self.site.output_root.exists())
@@ -102,7 +102,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             catalog, rows = pilot_catalog(HOST_IDS, lockfile_sha256, registered)
             return catalog | {"kind": "qualification"}, rows
 
-        with (patch("lurker_lab.suites.planner.qualification_catalog", side_effect=control_catalog) as admission,
+        with (patch("archive_plans.qualification_catalog", side_effect=control_catalog) as admission,
               patch("lurker_lab.suites.fixtures.bundled_pdf", side_effect=OSError("missing bundled fixture")),
               patch("lurker_lab.common.transport.ssh.SSH.run", side_effect=AssertionError("planning must precede SSH"))):
             root = prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
@@ -134,7 +134,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
 
         data = b"small sealed archive substitute"
         digest = hashlib.sha256(data).hexdigest()
-        with patch("lurker_lab.suites.planner.development_catalog", reader_catalog), \
+        with patch("archive_plans.development_catalog", reader_catalog), \
              patch.multiple(reader_seeds, BUNDLE_BYTES=len(data), BUNDLE_SHA256=digest), \
              patch.multiple("lurker_lab.suites.fixtures", BUNDLE_BYTES=len(data), BUNDLE_SHA256=digest):
             first = self.prepare(identifier="reader-input-missing", host="openbsd")
@@ -155,7 +155,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             self.assertEqual(read_json(first / "fixtures.json")["reader_seeds"], absent)
 
     def test_dragonfly_abi_selection_freezes_only_y03_without_file_fixtures(self):
-        with patch('lurker_lab.suites.planner.pilot_fixtures', side_effect=AssertionError('Y03 needs no file fixture')):
+        with patch('archive_plans.pilot_fixtures', side_effect=AssertionError('Y03 needs no file fixture')):
             root = self.prepare(host='dragonflybsd', suite='dragonfly-abi')
         frozen = verify_archive(root)
         self.assertEqual(frozen['catalog']['kind'], 'dragonfly-abi-pilot')
@@ -164,7 +164,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertIn('Y03', frozen['presentation']['limits'][0])
 
     def test_dragonfly_abi_rejects_other_hosts_before_bundling(self):
-        with patch('lurker_lab.suites.planner.bundle_source', side_effect=AssertionError('must not read source')):
+        with patch('archive_plans.bundle_source', side_effect=AssertionError('must not read source')):
             with self.assertRaisesRegex(ValueError, 'requires the DragonFly host'):
                 self.prepare(host='debian', suite='dragonfly-abi')
 
@@ -373,8 +373,8 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_one_missing_host_adapter_rejects_the_entire_plan_before_source_or_ssh(self):
         def registry(host):
             return supported_operations(host) - ({"credential-smoke"} if host == "netbsd" else set())
-        with patch("lurker_lab.suites.planner.supported_operations", side_effect=registry), \
-             patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("must not read source")):
+        with patch("archive_plans.supported_operations", side_effect=registry), \
+             patch("archive_plans.bundle_source", side_effect=AssertionError("must not read source")):
             with self.assertRaisesRegex(ValueError, "credential-smoke"):
                 self.prepare(host="all", suite="implemented")
         self.assertFalse(self.site.output_root.exists())
@@ -470,7 +470,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
 
     def test_unknown_suite_is_rejected_before_source_or_host_operations(self):
-        with patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("invalid selection must not read source")):
+        with patch("archive_plans.bundle_source", side_effect=AssertionError("invalid selection must not read source")):
             with self.assertRaisesRegex(ValueError, "unknown development suite"):
                 self.prepare(suite="unknown")
         self.assertFalse(self.site.output_root.exists())
@@ -507,7 +507,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         operations = {"workspace-check", "workspace-tests", "script-tests", "release-build", "package-install", "package-cycle", "cli-smoke", "age-passphrase"}
         original = sha256_file(self.source / "LICENSE")
         (self.source / "LICENSE").write_bytes(b"uncommitted license edit")
-        with patch("lurker_lab.suites.planner.supported_operations", return_value=operations):
+        with patch("archive_plans.supported_operations", return_value=operations):
             root = self.prepare(host="macos")
         assets = read_json(root / "source-assets.json")
         self.assertEqual(set(assets["files"]), set(MACOS_ASSETS))
@@ -515,8 +515,8 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual((self.source / "LICENSE").read_bytes(), b"uncommitted license edit")
 
     def test_unimplemented_native_packaging_is_rejected_before_source_or_host_operations(self):
-        with patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("must reject before source transfer")), \
-                patch("lurker_lab.suites.planner.supported_operations", return_value={"workspace-check"}):
+        with patch("archive_plans.bundle_source", side_effect=AssertionError("must reject before source transfer")), \
+                patch("archive_plans.supported_operations", return_value={"workspace-check"}):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 prepare_pilot(self.site, self.source, "HEAD", "openbsd", version=tool_identity())
         self.assertFalse(self.site.output_root.exists())

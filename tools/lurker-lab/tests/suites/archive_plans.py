@@ -1,4 +1,4 @@
-"""Freeze the selected round and all expected inputs before host observation."""
+"""Build schema 1 and 2 archives for offline worker, collection and report controls."""
 
 from dataclasses import asdict
 from datetime import timedelta
@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import uuid
 
+import lurker_lab
 from lurker_lab.common.assets import source_path
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
@@ -27,12 +28,19 @@ from lurker_lab.common.recipes.linux_assets import ASSETS
 from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.planning.execution_order import execution_order
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
-from .fixtures import add_reader_bundle, pilot_fixtures, qualification_fixtures
-from .frozen import freeze_archive
-from .operations import supported_operations
+from lurker_lab.suites.fixtures import add_reader_bundle, pilot_fixtures, qualification_fixtures
+from lurker_lab.suites.frozen import freeze_archive
+from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.storage.payload_spec import storage_sources
 from lurker_lab.suites.planning.qualification_scope import PLATFORMS, filesystem_scope
-from .worker_dependencies import include_renderer
+from lurker_lab.suites.worker_dependencies import include_renderer
+
+
+def execute_archive(request, job):
+    """Supply the independent host profile that was used by source rounds."""
+    from lurker_lab.suites.worker import execute
+
+    return execute(request, job, source_profile=load_profile(request["host"]["id"]))
 
 
 def source_bytes(repo, commit, name):
@@ -204,7 +212,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                   "profiles.json": json_bytes({"schema": 1, "hosts": profiles}),
                   "presentation.json": json_bytes(presentation), "report.html.j2": files("lurker_lab").joinpath("_assets/report.html.j2").read_bytes()
                       if files("lurker_lab").joinpath("_assets/report.html.j2").is_file()
-                      else source_path(Path(__file__).resolve().parents[1], "_assets/report.html.j2").read_bytes(),
+                      else source_path(Path(lurker_lab.__file__).resolve().parent, "_assets/report.html.j2").read_bytes(),
                   "source.bundle": (temporary / "source.bundle").read_bytes(), "source.json": json_bytes(source),
                   "renderer.json": json_bytes(renderer),
                   "tools.zip": (temporary / "tools.zip").read_bytes(), "tools.json": json_bytes(version),

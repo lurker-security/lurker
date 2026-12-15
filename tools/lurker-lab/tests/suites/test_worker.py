@@ -20,7 +20,7 @@ from lurker_lab.suites.planning.catalog import pilot_catalog
 from lurker_lab.suites.packages.candidates import candidate_bytes, load_candidates, publish_candidates
 from lurker_lab.build.deb_build import ASSETS as LINUX_ASSETS
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
+from archive_plans import execute_archive, prepare_pilot, prepare_qualification
 import test_planner as fixtures
 
 
@@ -66,7 +66,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         archive = prepare_qa(self.fixture.site, packages, version=fixtures.tool_identity())
         request = self.packet(archive)
         count = sum(row["host"] == "debian" for row in read_json(archive / "round.json")["plan"])
-        with (patch("lurker_lab.suites.planner.load_profile", side_effect=AssertionError("no setup profile")),
+        with (patch("archive_plans.load_profile", side_effect=AssertionError("no setup profile")),
               patch("lurker_lab.suites.worker.retire_build_target", side_effect=AssertionError("no build")),
               patch("lurker_lab.suites.worker.case_capacity", side_effect=AssertionError("no case execution"))):
             result = self.check_blocked_preflight(request, count, host_ready=True, package_round=True)
@@ -136,7 +136,7 @@ class NativeWorkerControlTests(unittest.TestCase):
             catalog, rows = pilot_catalog(HOST_IDS, lockfile_sha256, registered)
             return catalog | {"kind": "qualification"}, rows
 
-        with (patch("lurker_lab.suites.planner.qualification_catalog", side_effect=control_catalog),
+        with (patch("archive_plans.qualification_catalog", side_effect=control_catalog),
               patch("lurker_lab.suites.fixtures.bundled_pdf", side_effect=OSError("missing bundled fixture"))):
             archive = prepare_qualification(self.fixture.site, self.fixture.source, "HEAD", version=fixtures.tool_identity())
         request = self.packet(archive)
@@ -190,7 +190,8 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.checkout_source", side_effect=AssertionError("blocked preflight must not clone")), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=AssertionError("blocked preflight must not execute")):
             lock.return_value.acquire.return_value = {"token": "1" * 32}
-            result = execute(request, self.job)
+            run = execute if package_round else execute_archive
+            result = run(request, self.job)
             if expected_retained:
                 lock.return_value.release.assert_not_called()
             else:
@@ -203,6 +204,15 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.assertTrue(Path(result["report"]).is_file())
         self.assertEqual(read_json(bundle / "host.json")["cleanup"], "retained" if expected_retained else "clean")
         return result
+
+    def test_native_worker_rejects_source_round_before_preflight(self):
+        with (patch("lurker_lab.suites.worker.native_identity", return_value=self.identity),
+              patch("lurker_lab.suites.worker.HostLock"),
+              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()),
+              patch("lurker_lab.suites.worker.observe_inputs", side_effect=AssertionError("unexpected preflight"))):
+            with self.assertRaisesRegex(ValueError, "source rounds are historical"):
+                execute(self.request, self.job)
+            self.assertFalse((self.job / "checkout").exists())
 
     def test_consistent_hash_relabeling_cannot_replace_the_native_recipe_catalog(self):
         plan, catalog = deepcopy(self.frozen["plan"]), deepcopy(self.frozen["catalog"])
@@ -221,7 +231,7 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
              patch("lurker_lab.suites.worker.observe_inputs", side_effect=AssertionError("must reject before native phases")):
             with self.assertRaisesRegex(ValueError, "predefined catalog"):
-                execute(request, self.job)
+                execute_archive(request, self.job)
             lock.return_value.release.assert_not_called()
 
     def test_missing_git_identifies_the_tool_and_stops_before_checkout(self):
@@ -294,7 +304,7 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.observe_inputs", return_value=observed), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=native_failure):
             lock.return_value.acquire.return_value = {"token": "1" * 32}
-            result = execute(request, self.job)
+            result = execute_archive(request, self.job)
             lock.return_value.release.assert_called_once()
         self.assertEqual(executed, ["B01", "B02", "B03", "B04"])
         results = read_json(Path(result["bundle"]) / "native" / result["round"] / "reports/1/hosts/debian/results.json")
@@ -347,7 +357,7 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch('lurker_lab.suites.worker.required_capabilities', side_effect=lambda recipe: {'fixture.provider'} if recipe['id'] == 'B01' else set()), \
              patch('lurker_lab.suites.worker.execute_case', side_effect=native_failure):
             lock.return_value.acquire.return_value = {'token': '1' * 32}
-            result = execute(self.request, self.job)
+            result = execute_archive(self.request, self.job)
             lock.return_value.release.assert_called_once()
         results = read_json(Path(result['bundle']) / 'native' / result['round'] / 'reports/1/hosts/debian/results.json')
         self.assertEqual(executed, ['B02', 'B03', 'B04'])
@@ -385,7 +395,7 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.observe_inputs", return_value=self.ready_observation()), \
              patch("lurker_lab.common.capacity.volume", side_effect=volume), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=script_failure):
-            result = execute(self.request, self.job)
+            result = execute_archive(self.request, self.job)
         self.assertEqual(executed, ["B03"])
         bundle = Path(result["bundle"])
         results = read_json(bundle / "native" / result["round"] / "reports/1/hosts/debian/results.json")
@@ -452,7 +462,7 @@ class NativeWorkerControlTests(unittest.TestCase):
                  patch(module + "observe_inputs", return_value=observed), \
                  patch("lurker_lab.common.capacity.volume", side_effect=volume), \
                  patch(module + "execute_case", side_effect=run_control):
-                result = execute(request, job)
+                result = execute_archive(request, job)
                 lock.return_value.release.assert_called_once()
             bundle = Path(result["bundle"])
             transfers[host] = ingest(archive, plan, frozen["plan_sha256"], host, bundle)
@@ -523,7 +533,7 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}), \
              patch("lurker_lab.suites.worker.case_capacity", side_effect=admission), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=scripted_control):
-            result = execute(self.request, self.job)
+            result = execute_archive(self.request, self.job)
             lock.return_value.release.assert_called_once()
         self.assertEqual(executed, ["B01", "B02", "B03", "B04", "B05", "E01", "S01", "B06"])
         results = read_json(Path(result["bundle"]) / "native" / result["round"] / "reports/1/hosts/debian/results.json")
@@ -564,7 +574,7 @@ class NativeWorkerControlTests(unittest.TestCase):
                     return_value={"bytes_match": True, "admin_owned": True}),
               patch("lurker_lab.suites.packages.candidate_installation.native_install") as install,
               patch("lurker_lab.suites.worker.execute_case", side_effect=use_candidate) as product_case):
-            repeat = execute(self.packet(later), later_job)
+            repeat = execute_archive(self.packet(later), later_job)
         install.assert_not_called()
         product_case.assert_called_once()
         self.assertEqual(repeat["status"], "PASS")
@@ -593,7 +603,7 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.case_capacity", return_value={"ready": True, "admission_enforced": True}), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=script_failure) as dispatched, \
              patch("lurker_lab.suites.worker.retire_build_target", side_effect=retirement) as removal:
-            result = execute(self.request, self.job)
+            result = execute_archive(self.request, self.job)
             lock.return_value.release.assert_not_called()
         self.assertEqual(dispatched.call_count, 3)
         self.assertEqual([call.kwargs["eligible"] for call in removal.call_args_list], [True, False])

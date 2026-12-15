@@ -24,6 +24,7 @@ from lurker_lab.suites.collection import collection_lock
 from lurker_lab.suites.collection import ingest
 from lurker_lab.suites.evidence_transfer import pack_bundle, unpack_bundle
 from lurker_lab.suites.inputs_transfer import pack_inputs
+from archive_plans import execute_archive
 from test_planner import tool_identity
 import test_worker as fixtures
 
@@ -431,7 +432,7 @@ class DurableCoordinatorTests(unittest.TestCase):
                 launches.append(arguments[1])
                 request = read_json(self.root / 'launch/debian/request.json')
                 local = self.fixture.request | {'token': request['token']}
-                atomic_json(private_directory(job) / 'terminal.json', worker.execute(local, job))
+                atomic_json(private_directory(job) / 'terminal.json', execute_archive(local, job))
             return observe_job(job)
 
         path = self.fixture.root / 'timeout-transfer.tar.gz'
