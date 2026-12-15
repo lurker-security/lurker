@@ -15,14 +15,21 @@ from .sdk_steps import command
 
 ROLE = "linux-filesystem"
 RESERVE = 10 * 1024**3
-BACKEND = "backends/build-linux-userspace.py"
+
+
+def recipe_inputs(source):
+    builder = script_input(source, "prerequisites/build-host-filesystem.py")
+    if not (Path(source) / builder).exists():
+        builder = "lurker/native/linux/userspace/build-host-filesystem.py"
+    return [builder, script_input(source, "backends/build-linux-userspace.py"), "lurker/native/linux/userspace"]
 
 
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):
     if identity.system != "Linux":
         raise ValueError("the Linux host filesystem recipe requires a native Linux host")
     if apply:
-        key, inputs = fingerprint(source, ["lurker/native/linux/userspace", script_input(source, BACKEND)], context)
+        recipes = recipe_inputs(source)
+        key, inputs = fingerprint(source, recipes, context)
     else:
         key = expected.get("fingerprint") if expected else None
         inputs = expected.get("inputs") if expected else None
@@ -51,7 +58,7 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
         directory = private_directory(Path(roots["cache_root"]) / "prerequisites" / ROLE / key)
         cache = private_directory(directory / "sources")
         output = directory / "output"
-        builder = Path(source) / "lurker/native/linux/userspace/build-host-filesystem.py"
+        builder = Path(source) / recipes[0]
         python = host.tools["python"]
         proof = {"fingerprint": key, "inputs": inputs, "source": source_record, "operation": lock["operation"]}
         state = directory / "build.json"

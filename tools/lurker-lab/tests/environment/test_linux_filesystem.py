@@ -5,10 +5,20 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.source import private_directory
-from lurker_lab.environment.linux_filesystem import prepare
+from lurker_lab.environment.build_inputs import fingerprint
+from lurker_lab.environment.linux_filesystem import prepare, recipe_inputs
 
 
 class LinuxFilesystemTests(unittest.TestCase):
+    def test_checkout_includes_the_driver_builder_and_source_helper_in_its_cache_key(self):
+        source = Path(__file__).resolve().parents[4]
+        recipes = recipe_inputs(source)
+        self.assertEqual(recipes[0], "tools/lurker-lab/scripts/prerequisites/build-host-filesystem.py")
+        _, inputs = fingerprint(source, recipes, {})
+        self.assertIn(recipes[0], inputs["files"])
+        self.assertIn("tools/lurker-lab/scripts/backends/build-linux-userspace.py", inputs["files"])
+        self.assertIn("lurker/native/linux/userspace/patches/lkl.patch", inputs["files"])
+
     def test_wrong_private_protocol_cannot_reach_administrator_installation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

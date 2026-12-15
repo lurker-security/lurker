@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[4]
-spec = importlib.util.spec_from_file_location('host_filesystem', ROOT / 'lurker/native/linux/userspace/build-host-filesystem.py')
+spec = importlib.util.spec_from_file_location('host_filesystem', Path(__file__).resolve().parents[1] / 'prerequisites/build-host-filesystem.py')
 host = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(host)
 
