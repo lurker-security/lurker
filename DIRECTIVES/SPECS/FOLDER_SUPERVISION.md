@@ -26,4 +26,4 @@ They remain available for inspection while an explicit reopen can inspect the
 vault. This does not claim that pending writes were recovered. Older sessions
 without a supervisor cannot acquire a manufactured successful exit result.
 
-See the [supervision and fault cases](../DIRECTIVES/TEST_SUITES/CAMPAIGNS.md).
+See the [supervision and fault cases](../TEST_SUITES/CAMPAIGNS.md).

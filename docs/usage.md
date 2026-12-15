@@ -2,18 +2,18 @@
 
 See the [product support tables](../README.md), [environment setup](../DIRECTIVES/ENVIRONMENT_SETUP/README.md), [build and packaging](../DIRECTIVES/BUILD_AND_PACKAGING/README.md), and [test suites](../DIRECTIVES/TEST_SUITES/README.md).
 
-## Repository Layout
+## Repository layout
 
-```text
-lurker/
-├── crates/
-│   ├── lurker-core/    # shared domain, backend lifecycles and native OS adapters
-│   ├── lurker-cli/     # `lurker` terminal binary
-│   └── lurker-helper/  # internal helper used by the desktop app
-├── apps/
-│   └── lurker-desktop/ # Slint desktop app
-└── extras/
-```
+| Directory | Contents |
+| --- | --- |
+| `apps/lurker-desktop/` | Desktop application, Slint theme, fonts and interface icons |
+| `crates/` | Shared Rust core, CLI and desktop helper |
+| `assets/` | Branding, README artwork, design references and installer artwork |
+| `native/` | Native adapters, patches and component checks |
+| `scripts/` | Packaging, backend and prerequisite builders, standalone checks and unit tests |
+| `tools/lurker-lab/` | Environment Setup, Build and Test Suites commands |
+| `DIRECTIVES/` | Current specifications, open plans and roadmap |
+| `docs/research/` | Dated engineering studies and assessments |
 
 ## Current Products
 
@@ -146,7 +146,7 @@ sessions before upgrading the Rust helper and native components together.
 For kernel operations on unreadable root-owned images, run the CLI as root;
 the source-inode guard must open the image before permitting attachment.
 
-This mode is experimental. It supports ordinary file access rather than kernel Btrfs management ioctls such as snapshots or scrub. See `docs/linux-userspace.md` for architecture, supported filesystems, recovery, and tests. macOS keeps its existing native workflows.
+This mode is experimental. It supports ordinary file access rather than kernel Btrfs management ioctls such as snapshots or scrub. See `docs/research/linux-userspace.md` for architecture, supported filesystems, recovery, and tests. macOS keeps its existing native workflows.
 
 ## Directory and native BSD CLI backends
 

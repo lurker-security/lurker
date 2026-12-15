@@ -19,8 +19,8 @@ implementation passes the applicable [native cases](../TEST_SUITES/README.md).
      access separately for existing Linux Lurker vaults.
    - gocryptfs, securefs and Cryptomator on OpenBSD and NetBSD.
 
-The [effort assessment](../../docs/os-encryption-effort.md) describes reusable
-engines and missing adapters. The [native LUKS study](../../docs/native-luks-feasibility.md)
+The [effort assessment](../../docs/research/os-encryption-effort.md) describes reusable
+engines and missing adapters. The [native LUKS study](../../docs/research/native-luks-feasibility.md)
 recommends investigating FreeBSD LUKS1 first, then NetBSD, before LUKS2.
 The QEMU/local-FUSE and CGD proposals remain unverified. Linux retains its
 LUKS2 default.

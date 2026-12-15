@@ -10,7 +10,7 @@ not measured probabilities or quotations of earlier provisional ratings. They
 supersede optimistic estimates that treated a missing native port as ordinary
 integration. No new backend build or storage test was run for this document.
 Approved scope and profiles are in
-[ENCRYPTION.md](../DIRECTIVES/SPECS/ENCRYPTION.md). This assessment does not change
+[ENCRYPTION.md](../../DIRECTIVES/SPECS/ENCRYPTION.md). This assessment does not change
 README support cells or the separately frozen filesystem-support scores.
 
 Only local native routes qualify: free/open-source software, completely free
@@ -114,7 +114,7 @@ Both can apply to the same pair.
 - **FreeBSD / Cryptomator**
   - Research: already implemented and natively qualified using the private
     Java runtime and FreeBSD FUSE provider. The missing-provider port is no
-    longer future work. See the [FreeBSD test profile](../DIRECTIVES/TEST_SUITES/platforms/FREEBSD.md).
+    longer future work. See the [FreeBSD test profile](../../DIRECTIVES/TEST_SUITES/platforms/FREEBSD.md).
   - Dev Effort: low new porting effort within the qualified scope; maintenance
     and regression testing remain for FFM layouts/callbacks, JVM shutdown,
     managed native close, backing filesystems and packaged helper/frontend use.

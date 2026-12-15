@@ -42,6 +42,12 @@ Use the [development policy](DEVELOPMENT.md), [environment setup](../ENVIRONMENT
 
 ## Workspace Map
 
+See the [repository layout](../../docs/usage.md#repository-layout) and
+[directory backend supervision](FOLDER_SUPERVISION.md).
+The [Linux userspace study](../../docs/research/linux-userspace.md) describes
+earlier validation. The following core invariants define current behavior.
+
+
 - `crates/lurker-core`
   - `src/file_crypto/`: login-user single-file age, GnuPG, and OpenSSL CMS workflows with private output staging
   - `src/folder.rs`: shared gocryptfs/CryFS/Cryptomator lifecycle, fixed profiles, private backend discovery and identity-checked sessions. Directory engines normally run as the login user. DragonFly Go/Cryptomator retain that identity while the existing authorized helper owns native mount/unmount. DragonFly CryFS runs its trusted engine as root with upstream memory locking and stock inherited-FUSE descriptors; `folder/openbsd.rs` supplies OpenBSD's native CryFS confinement. Both authorized CryFS routes reuse `folder/publication.rs` for caller-owned publication from private initialization.
@@ -84,7 +90,7 @@ Use the [development policy](DEVELOPMENT.md), [environment setup](../ENVIRONMENT
 - `scripts/test-backends.py`: CLI conformance using private `/tmp` fixtures, PTY passwords and retained JSON evidence
 - `scripts/build-macos-dmg.py`: native release app bundle and drag-to-Applications DMG packaging; helper stays beside the desktop executable inside `Contents/MacOS`
 - `scripts/build-linux-userspace.py`: builds only the private VeraCrypt userspace transport and creator from verified sources, without installation or elevation. `native/linux-userspace/build-host-filesystem.py` separately builds the administrator-installed LKL filesystem prerequisite, applying the pinned Linux stable and integration patches. Filesystem drivers and FUSE stay outside the application bundle.
-- `docs/linux-userspace.md`: stock VeraCrypt/FUSE distinction, Linux privileged/unprivileged comparison, security findings, implementation lessons, validation evidence and open hardening work
+- `docs/research/linux-userspace.md`: stock VeraCrypt/FUSE distinction, Linux privileged/unprivileged comparison, security findings, implementation lessons, validation evidence and open hardening work
 
 ## Core Invariants
 

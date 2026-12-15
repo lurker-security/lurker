@@ -29,7 +29,7 @@ This planning summary follows the stated use case: format a decrypted physical p
 
 Maturity is independent of feature completeness. Linux HAMMER2 physical-device reliability remains unqualified by its scratch-image tests. macOS UFS2 uses an experimental writer; moving directories between parents is unsupported. Windows OpenZFS is largely implemented; its remaining stream-renaming limitation does not prevent the core workflows.
 
-The table is a technology survey. See the [native case catalog](../DIRECTIVES/TEST_SUITES/FILESYSTEMS.md) for current Lurker qualification.
+The table is a technology survey. See the [native case catalog](../../DIRECTIVES/TEST_SUITES/FILESYSTEMS.md) for current Lurker qualification.
 
 ## Detailed solution survey
 
