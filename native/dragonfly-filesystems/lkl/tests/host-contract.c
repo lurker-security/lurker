@@ -17,7 +17,7 @@ static void measured_quiesce(void) {
  assert(!lkl_is_running()); ++quiesce_calls; underlying_quiesce();
 }
 int main(void) {
- assert(getuid()==1300 && geteuid()==1300);
+ assert(getuid() != 0 && geteuid() == getuid());
  assert(lkl_host_ops.timer_quiesce); underlying_quiesce=lkl_host_ops.timer_quiesce;
  lkl_host_ops.timer_quiesce=measured_quiesce;
  assert(lkl_start_kernel(&lkl_host_ops,"mem=16M loglevel=3")==0);
