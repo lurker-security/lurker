@@ -10,7 +10,7 @@ import tempfile
 
 assert sys.platform == "darwin" and os.getuid() == os.geteuid() == 501
 job = Path(os.environ["LURKER_TEST_JOB_DIR"])
-source = Path(__file__).resolve().parents[3]
+source = Path(__file__).resolve().parents[5]
 root = Path(tempfile.mkdtemp(prefix="lgs-", dir="/private/tmp"))
 result = {"source_commit": os.environ["LURKER_TEST_SOURCE_COMMIT"], "fixture": str(root),
           "scope": "native service/dummy worker only; no LKL/FUSE/encryption/mount/device", "commands": []}

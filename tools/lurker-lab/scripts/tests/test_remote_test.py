@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 
 
 def load(name, relative):
@@ -19,8 +19,8 @@ def load(name, relative):
     return module
 
 
-runner = load("remote_runner", "scripts/legacy/remote-test/runner.py")
-coordinator = load("remote_coordinator", "scripts/legacy/remote-test.py")
+runner = load("remote_runner", "tools/lurker-lab/scripts/legacy/remote-test/runner.py")
+coordinator = load("remote_coordinator", "tools/lurker-lab/scripts/legacy/remote-test.py")
 
 
 class RemoteRunnerTests(unittest.TestCase):
@@ -302,7 +302,7 @@ class RemoteRunnerTests(unittest.TestCase):
         changed = runner.cache_identities(spec, {"lurker/native/bsd/patch": {"sha256": "after"}}, versions, {})
         self.assertEqual(first["cargo_key"], changed["cargo_key"])
         self.assertNotEqual(first["native_key"], changed["native_key"])
-        recipe = runner.cache_identities(spec, {"scripts/build-native.py": {"sha256": "recipe"}}, versions, {})
+        recipe = runner.cache_identities(spec, {"tools/lurker-lab/scripts/build-native.py": {"sha256": "recipe"}}, versions, {})
         self.assertEqual(first["cargo_key"], recipe["cargo_key"])
         self.assertNotEqual(first["native_key"], recipe["native_key"])
         other_stage = runner.cache_identities({"stages": [{"name": "rust-tests", "commands": [["cargo", "test"]]}]}, {}, versions, {})
