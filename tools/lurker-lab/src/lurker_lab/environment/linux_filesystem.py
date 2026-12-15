@@ -7,7 +7,7 @@ import subprocess
 from lurker_lab.common.checks.filesystem_probes import linux_marker as marker
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import private_directory
-from .build_inputs import compatible_retained_inputs, fingerprint
+from .build_inputs import compatible_retained_inputs, fingerprint, script_input
 from .probes import capability
 from .protected_install import install, observe_installation
 from .sdk_steps import command
@@ -15,14 +15,14 @@ from .sdk_steps import command
 
 ROLE = "linux-filesystem"
 RESERVE = 10 * 1024**3
-RECIPES = ["lurker/native/linux/userspace", "scripts/backends/build-linux-userspace.py"]
+BACKEND = "backends/build-linux-userspace.py"
 
 
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):
     if identity.system != "Linux":
         raise ValueError("the Linux host filesystem recipe requires a native Linux host")
     if apply:
-        key, inputs = fingerprint(source, RECIPES, context)
+        key, inputs = fingerprint(source, ["lurker/native/linux/userspace", script_input(source, BACKEND)], context)
     else:
         key = expected.get("fingerprint") if expected else None
         inputs = expected.get("inputs") if expected else None

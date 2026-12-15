@@ -33,7 +33,7 @@ class LinuxFilesystemTests(unittest.TestCase):
              patch("lurker_lab.environment.linux_filesystem.command") as command, \
              patch("lurker_lab.environment.linux_filesystem.install") as install:
             changes, capability, record = prepare(None, SimpleNamespace(system="Linux"), {"cache_root": directory},
-                                                   None, None, {}, {}, {}, Path(directory), apply=True)
+                                                   Path(directory), None, {}, {}, {}, Path(directory), apply=True)
             self.assertEqual(changes, [])
             self.assertEqual(capability["status"], "blocked")
             self.assertEqual(capability["observed"]["free_bytes"], 1)

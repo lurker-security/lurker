@@ -21,7 +21,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "lurker/native/folder/cryptomator"
 MOUNT_PROFILES = {
     "Linux": {"provider": "org.cryptomator.frontend.fuse.mount.LinuxFuseMountProvider",
@@ -200,7 +200,7 @@ def main() -> None:
             raise SystemExit("Output already exists: " + str(output))
         output.parent.mkdir(parents=True, exist_ok=True)
         build = output.with_name(output.name + "-freebsd-build")
-        command = [sys.executable, str(ROOT / "scripts/backends/build-freebsd-cryptomator.py"),
+        command = [sys.executable, str(ROOT / "tools/lurker-lab/scripts/backends/build-freebsd-cryptomator.py"),
                    "--java-home", str(java_home), "--maven", args.maven, "--cc", args.cc,
                    "--source-cache", str(args.source_cache.absolute()), "--output", str(build)]
         if args.offline:
@@ -252,7 +252,7 @@ def main() -> None:
         if platform.system() == "DragonFly":
             dragonfly = runpy.run_path(str(project / "dragonfly/prepare.py"))["build"](
                 project, stage, java_home, maven, env, PATCH_DATE)
-            folder_builder = runpy.run_path(str(ROOT / "scripts/backends/build-folder-backends.py"))
+            folder_builder = runpy.run_path(str(ROOT / "tools/lurker-lab/scripts/backends/build-folder-backends.py"))
             with (work / "native-mount-tool.log").open("wb") as log:
                 native_mount_adapter = folder_builder["build_dragonfly_folder_tool"](stage, project, log, env)
         subprocess.run([

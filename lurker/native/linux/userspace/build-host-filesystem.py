@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def source_builder():
-    spec = importlib.util.spec_from_file_location('linux_sources', ROOT.parent / 'scripts/backends/build-linux-userspace.py')
+    spec = importlib.util.spec_from_file_location('linux_sources', ROOT.parent / 'tools/lurker-lab/scripts/backends/build-linux-userspace.py')
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
     return builder

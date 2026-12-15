@@ -12,13 +12,13 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 PORT = ROOT / 'lurker/native/folder/cryptomator/freebsd'
 sys.path.insert(0, str(PORT))
 import generate
 import prepare
 
-spec = importlib.util.spec_from_file_location('freebsd_cryptomator_builder', ROOT / 'scripts/backends/build-freebsd-cryptomator.py')
+spec = importlib.util.spec_from_file_location('freebsd_cryptomator_builder', ROOT / 'tools/lurker-lab/scripts/backends/build-freebsd-cryptomator.py')
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
 
