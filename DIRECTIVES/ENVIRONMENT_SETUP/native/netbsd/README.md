@@ -24,7 +24,7 @@ compiler and verifies the capability functions in a separate native process.
 
 ```sh
 mkdir -m 700 /path/to/netbsd-fuse-work
-python3 scripts/build-netbsd-fuse-prerequisite.py \
+python3 scripts/prerequisites/build-netbsd-fuse-prerequisite.py \
   --cache /path/to/netbsd-fuse-work/cache \
   --output /path/to/netbsd-fuse-work/output
 ```

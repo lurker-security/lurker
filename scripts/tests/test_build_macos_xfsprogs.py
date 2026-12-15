@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-SCRIPT = Path(__file__).resolve().parents[1] / "build-macos-xfsprogs.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "prerequisites/build-macos-xfsprogs.py"
 SPEC = importlib.util.spec_from_file_location("build_macos_xfsprogs", SCRIPT)
 builder = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(builder)

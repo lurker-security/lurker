@@ -16,7 +16,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("openbsd_lkl", ROOT / "scripts/build-openbsd-lkl.py")
+spec = importlib.util.spec_from_file_location("openbsd_lkl", ROOT / "scripts/prerequisites/build-openbsd-lkl.py")
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)
 

@@ -18,7 +18,7 @@ def main():
     args.output.mkdir(mode=0o700)
     files=[x for x in own.iterdir() if x.is_file()]
     receipt={'started':time.time(),'uid':os.getuid(),'scope':'native primitives/RAM only; no host disk registration, FUSE mount, formatter or install','library_sha256':expected,'inputs':{x.name:sha(x) for x in files}}
-    controller=pathlib.Path('/srv/lurker-openbsd-lkl-build/preview/scripts/build-openbsd-lkl.py')
+    controller=pathlib.Path('/srv/lurker-openbsd-lkl-build/preview/scripts/prerequisites/build-openbsd-lkl.py')
     receipt['controller_sha256']=sha(controller)
     headers=['fuse/fuse.h','fuse/fuse_common.h','sys/sysctl.h','sys/proc.h','sys/mount.h','sys/stat.h','sys/errno.h','sys/fcntl.h']
     receipt['native_headers']={x:sha(pathlib.Path('/usr/include')/x) for x in headers}

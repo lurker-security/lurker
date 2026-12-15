@@ -19,7 +19,7 @@ import sys
 import tarfile
 import time
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 COMMIT = "a13f5713f6a49522e4fac896c1982884fb784799"
 ARCHIVE_SHA256 = "344809bb4bebe5f27e13082b6dd9bdf7833af429de25936b44e4c3972c6aeab3"
 SOURCE_URL = f"https://codeload.github.com/maharmstone/ntfs2btrfs/tar.gz/{COMMIT}"

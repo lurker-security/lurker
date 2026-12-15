@@ -18,7 +18,7 @@ from .sdk_steps import command
 
 ROLE = "freebsd-guardian"
 RESERVE = 10 * 1024**3
-RECIPES = ["scripts/build-freebsd-lkl.py", "native/freebsd/lkl", "native/shared/lkl"]
+RECIPES = ["scripts/prerequisites/build-freebsd-lkl.py", "native/freebsd/lkl", "native/shared/lkl"]
 GUARDIAN_INPUTS = ("native/shared/lkl/guardian-protocol.h", "native/shared/lkl/guardian-runtime.h",
                    "native/freebsd/lkl/guardian-platform.h", "native/freebsd/lkl/guardian-service.h",
                    "native/freebsd/lkl/guardian-native.h", "native/freebsd/lkl/guardian-worker.h",
@@ -169,14 +169,14 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
             output = parent / operation
             proof = {"schema": 1, "fingerprint": key, "inputs": inputs, "source": source_record, "operation": operation}
             atomic_json(Path(journal) / "freebsd-guardian-inputs.json", proof)
-            step = command("build-freebsd-guardian", [host.tools["python"], str(Path(source) / "scripts/build-freebsd-lkl.py"),
+            step = command("build-freebsd-guardian", [host.tools["python"], str(Path(source) / "scripts/prerequisites/build-freebsd-lkl.py"),
                            "--guardian", "--cc", "/usr/local/bin/gcc14", "--work-dir", str(work), "--output", str(output)],
                            environment, journal, source=proof)
             proof = proof | {"build": step}
             verify_output(output, proof, environment)
             kernel_parent = private_directory(directory / "kernels")
             kernel_cache = kernel_parent / operation
-            command("audit-freebsd-guardian-kernel", [host.tools["python"], str(Path(source) / "scripts/build-freebsd-lkl.py"),
+            command("audit-freebsd-guardian-kernel", [host.tools["python"], str(Path(source) / "scripts/prerequisites/build-freebsd-lkl.py"),
                     "--work-dir", str(work), "--cc", "/usr/local/bin/gcc14", "--capture-kernel-from", str(output),
                     "--output", str(kernel_cache)], environment, journal, source={"fingerprint": key})
             receipt_path = kernel_cache / "kernel-inputs.json"

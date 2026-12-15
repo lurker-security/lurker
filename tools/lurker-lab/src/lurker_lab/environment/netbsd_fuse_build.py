@@ -17,7 +17,7 @@ from .sdk_steps import command
 ROLE = "netbsd-fuse"
 REVISION = "4299530ca04c23eff6e740a3d97d29bca16c22fe"
 PATCH_SHA256 = "4a4a17aded6be53dfac0776546bb01478d55100c284136b1272dde464ff5e6c2"
-RECIPES = ["scripts/build-netbsd-fuse-prerequisite.py", "native/netbsd/fuse-access.patch"]
+RECIPES = ["scripts/prerequisites/build-netbsd-fuse-prerequisite.py", "native/netbsd/fuse-access.patch"]
 HEADERS = ["/usr/include/puffs.h", "/usr/include/fs/puffs/puffs_msgif.h", "/usr/include/sys/vnode.h", "/usr/include/sys/stat.h"]
 PATCHED = {"lib/libperfuse/ops.c": "14c9420fdec410c1aa75708a7ed1da289afc71c4557b7d316edd804441dfa57d",
            "lib/libpuffs/dispatcher.c": "48258182f3afe0f02c5f95afc638bc62b4f981acb889088e7a020d35e5f890df",
