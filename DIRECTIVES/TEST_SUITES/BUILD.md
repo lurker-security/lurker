@@ -114,7 +114,7 @@ For B06, check native executable, mapped-file, and open-file references before r
 Remove only the owned candidate. Reinstall the same reference, verify it, and restore the initial absence of the candidate.
 Record each action intent, child identity, and terminal result in the protected transaction journal.
 Replay a completed attempt from its saved result. Retain the lock for an unresolved attempt.
-Do not terminate a live process to remove an app. Keep the protected input reference as an audit artifact.
+Do not terminate a live process to remove an app.
 
 For S01, verify CLI help and rejection of an unknown subcommand.
 Compare native disk, APFS store, mounted snapshot, mount point, and image identities before and after execution.
