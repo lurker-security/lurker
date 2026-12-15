@@ -52,7 +52,7 @@ Use `--suite bsd-file-storage` for the two RAID1C file cases. Use a new pair of 
 
 The 12 device cases require disposable SCSI guest disks. Without an assignment, run the 12 file cases and omit the device cases. Keep the results separate.
 
-The [OpenBSD device adapter](../../../crates/lurker-core/src/bsd/openbsd/physical.rs) requires a canonical `/dev/sdN` partition. It rejects `/dev/vndN` partitions and disks that the softraid controller supplies. A disklabel on a private vnode cannot meet this requirement. The native `vscsi` interface requires a user process to handle SCSI commands. The base `iscsid` initiator needs a separate target.
+The [OpenBSD device adapter](../../../lurker/crates/lurker-core/src/bsd/openbsd/physical.rs) requires a canonical `/dev/sdN` partition. It rejects `/dev/vndN` partitions and disks that the softraid controller supplies. A disklabel on a private vnode cannot meet this requirement. The native `vscsi` interface requires a user process to handle SCSI commands. The base `iscsid` initiator needs a separate target.
 
 For a device pilot, select `--suite bsd-file-storage --suite openbsd-device-storage`. Each device case requires the corresponding file case to pass. CRYPTO uses the first assigned whole disk. RAID1C uses both assigned whole disks in order. VeraCrypt requires one separate GPT disk. If an assignment fails verification, block the affected case. Never substitute another disk.
 
