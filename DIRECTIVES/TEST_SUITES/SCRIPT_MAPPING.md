@@ -22,7 +22,7 @@ The destination identifies the required evidence class. Review each assertion be
 | build-netbsd-lkl | Component control only. No NetBSD Btrfs/XFS product admission follows from a driver build. |
 | folder-fault, vm-powerloss | Separate bounded fault and guest-copy power-loss campaigns. Never run them implicitly on an assigned build host. |
 
-Use `tests/macos_cli.py` for native terminal controls. Use Rust workspace tests for parser, profile, recovery and Slint checks.
+Use `scripts/checks/macos_cli.py` for native terminal controls. Use Rust workspace tests for parser, profile, recovery and Slint checks.
 Bind each applicable ignored native Rust test to a named recipe, its environment and its privilege.
 Record an excluded test name and scope when the recipe cannot use it.
 Use `scripts/tests/` for Python unit tests. Use the native adapter tests in the selected backend build.

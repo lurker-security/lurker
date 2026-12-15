@@ -17,5 +17,5 @@ python scripts/test-credentials.py target/debug
 cargo test -p lurker-core --test macos_native -- --ignored --test-threads=1
 cargo test -p lurker-helper --test macos_native -- --include-ignored --test-threads=1
 cargo build -p lurker-cli
-python3 tests/macos_cli.py
+python3 scripts/checks/macos_cli.py
 ```
