@@ -39,7 +39,7 @@ original domain host key through `HostKeyAlias` with strict checking. The addres
 must come from the clone MAC's DHCP lease inside its verified isolated subnet.
 No hypervisor private SSH key is transferred to a guest; disk copies naturally retain existing guest keys.
 
-`inspect DIRECTORY`, `ssh DIRECTORY COMMAND`, `poweroff DIRECTORY` and
+`inspect DIRECTORY`, `ssh DIRECTORY --user LOGIN COMMAND`, `poweroff DIRECTORY` and
 `boot DIRECTORY` resume from the saved manifest. Poweroff uses `virsh destroy`
 after rechecking UUID, name, description, private disk and network identities.
 This is abrupt KVM poweroff, not a claim of sending literal SIGKILL. Restart
@@ -73,7 +73,7 @@ durable checks and any blockers. Cleanup may discard only verified owned clone
 resources after evidence collection; never force unmount or repair unrelated
 storage.
 
-Inside the verified clone, copy this script, `powerloss_workload.py` and `test-backends.py` beside each
+Inside the verified clone, copy this script, `scripts/checks/powerloss_workload.py` and `scripts/checks/test-backends.py` beside each
 other. Run `guest-setup --run RUN --cli ABSOLUTE_PACKAGE_CLI --backend BACKEND
 --commit FULL_COMMIT --persistent-home-confirmed` using the native privilege
 route (root for native containers, login user for directory backends). Add

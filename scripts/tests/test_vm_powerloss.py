@@ -38,6 +38,11 @@ def manifest(directory):
 
 
 class Ownership(unittest.TestCase):
+    def test_invalid_guest_login_is_rejected_before_contact(self):
+        for login in ("", "-o", "other@host", "two words"):
+            with self.assertRaisesRegex(RuntimeError, "Invalid guest login"):
+                VM.OwnedClone.ssh(None, "true", login)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -165,7 +170,7 @@ class Ownership(unittest.TestCase):
         clone = VM.OwnedClone.load(self.directory)
         with patch.object(VM.OwnedClone, "verify_domain"), patch.object(VM, "virsh", return_value="10.11.1.18/24"), patch.object(VM, "run") as call:
             with self.assertRaises(RuntimeError):
-                clone.ssh("true")
+                clone.ssh("true", "tester")
         call.assert_not_called()
 
     def test_disk_symlink_cannot_authorize_boot_or_poweroff(self):

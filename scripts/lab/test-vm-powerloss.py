@@ -483,7 +483,8 @@ class OwnedClone:
                 "Original guest address forbidden")
         return str(address)
 
-    def ssh(self, command, user="adjutant", timeout=60):
+    def ssh(self, command, user, timeout=60):
+        require(re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_.-]*", user), "Invalid guest login")
         address = self.lease()
         # Send multiline scripts to sh over stdin so BSD csh login shells
         # only have to parse the fixed invocation, never the script itself.
@@ -1114,7 +1115,7 @@ def main():
         command.add_argument("directory", type=Path)
         if action == "ssh":
             command.add_argument("command")
-            command.add_argument("--user", default="adjutant", choices=("adjutant", "root"))
+            command.add_argument("--user", required=True)
     setup = commands.add_parser("guest-setup", help="Inside an owned clone only; prepare persistent workload")
     setup.add_argument("--run", required=True)
     setup.add_argument("--cli", type=Path, required=True)
