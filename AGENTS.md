@@ -16,7 +16,7 @@ Non-negotiables:
 - Single-file CLI encryption embeds age and uses installed GnuPG and OpenSSL as unprivileged optional dependencies. Follow `DIRECTIVES/SPECS/FILE_ENCRYPTION.md` for these backends.
 - Do not reintroduce Tauri, Electron, or any WebView stack.
 - The desktop app is Slint + winit + software renderer.
-- `apps/lurker-desktop/build.rs` intentionally uses Slint `material`; do not switch styles casually.
+- `crates/lurker-desktop/build.rs` intentionally uses Slint `material`; do not switch styles casually.
 - Create profiles are hardcoded and opinionated. Do not move them into an external config file.
 - If create cipher behavior changes, update `crates/lurker-core/src/workflow.rs`, `DIRECTIVES/SPECS/ENCRYPTION.md`, and any user-facing docs together.
 
