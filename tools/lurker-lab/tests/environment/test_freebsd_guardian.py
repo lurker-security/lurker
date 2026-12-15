@@ -1,11 +1,13 @@
 from pathlib import Path
+import runpy
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from lurker_lab.environment.freebsd_guardian import GUARDIAN_INPUTS, PINS, prepare, verify_output
+from lurker_lab.environment.build_inputs import fingerprint
+from lurker_lab.environment.freebsd_guardian import PINS, RECIPES, prepare, verify_output
 
 
 class FreeBSDGuardianTests(unittest.TestCase):
@@ -87,21 +89,29 @@ class FreeBSDGuardianTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "lklfuse").write_bytes(b"native ELF fixture")
-            source = {name: "a" * 64 for name in GUARDIAN_INPUTS}
+            checkout = Path(__file__).resolve().parents[4]
+            _, inputs = fingerprint(checkout, RECIPES, {})
+            self.assertEqual(set(inputs["files"]), set(RECIPES))
+            builder = runpy.run_path(str(checkout / RECIPES[0]))
+            source = builder["guardian_inputs"]()
             manifest = PINS | {"guardian_inputs": source, "binary_sha256": sha256_file(root / "lklfuse")}
             atomic_json(root / "host-tool.json", manifest)
             with patch("lurker_lab.environment.freebsd_guardian.marker", return_value=True):
-                verify_output(root, {"inputs": {"files": source}}, {})
+                verify_output(root, {"inputs": inputs}, {})
+                altered = source | {next(iter(source)): "0" * 64}
+                atomic_json(root / "host-tool.json", manifest | {"guardian_inputs": altered})
+                with self.assertRaisesRegex(ValueError, "differs from the verified recipe"):
+                    verify_output(root, {"inputs": inputs}, {})
                 atomic_json(root / "host-tool.json", manifest | {"guardian_inputs": {}})
                 with self.assertRaisesRegex(ValueError, "header input"):
-                    verify_output(root, {"inputs": {"files": source}}, {})
+                    verify_output(root, {"inputs": inputs}, {})
                 atomic_json(root / "host-tool.json", manifest | {"guardian_protocol": "freebsd-lkl-guardian-4"})
                 with self.assertRaisesRegex(ValueError, "approved"):
-                    verify_output(root, {"inputs": {"files": source}}, {})
+                    verify_output(root, {"inputs": inputs}, {})
                 atomic_json(root / "host-tool.json", manifest)
                 (root / "lklfuse").write_bytes(b"changed binary")
                 with self.assertRaisesRegex(ValueError, "administrator"):
-                    verify_output(root, {"inputs": {"files": source}}, {})
+                    verify_output(root, {"inputs": inputs}, {})
 
 
 if __name__ == "__main__":

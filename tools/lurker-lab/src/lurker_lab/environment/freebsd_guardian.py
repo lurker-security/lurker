@@ -19,11 +19,12 @@ from .sdk_steps import command
 
 ROLE = "freebsd-guardian"
 RESERVE = 10 * 1024**3
-RECIPES = ["scripts/prerequisites/build-freebsd-lkl.py", "lurker/native/freebsd/lkl", "lurker/native/shared/lkl"]
 GUARDIAN_INPUTS = ("native/shared/lkl/guardian-protocol.h", "native/shared/lkl/guardian-runtime.h",
                    "native/freebsd/lkl/guardian-platform.h", "native/freebsd/lkl/guardian-service.h",
                    "native/freebsd/lkl/guardian-native.h", "native/freebsd/lkl/guardian-worker.h",
                    "native/freebsd/lkl/guardian-launch.h")
+RECIPES = ["scripts/prerequisites/build-freebsd-lkl.py", "lurker/native/freebsd/lkl/host-io.patch",
+           "lurker/native/freebsd/lkl/guardian-io.patch", *("lurker/" + name for name in GUARDIAN_INPUTS)]
 PINS = {"source_revision": "86dd3afb590eccc1903611bdaa8bac87757eb80d",
         "source_sha256": "d63cccf64ab8938389b0054e3e68ee467100bfc98475b1864ab7dac542d51317",
         "port_revision": "46cf3d9696491c61d91ecd22db11c7f7c1e62c24",
@@ -39,7 +40,7 @@ def verify_output(output, proof, environment):
     if set(manifest["guardian_inputs"]) != set(GUARDIAN_INPUTS):
         raise ValueError("FreeBSD guardian output has an incomplete header input set")
     for name, digest in manifest["guardian_inputs"].items():
-        if proof["inputs"]["files"].get(name) != digest:
+        if not digest or proof["inputs"]["files"].get("lurker/" + name) != digest:
             raise ValueError("FreeBSD guardian header input differs from the verified recipe")
     if sha256_file(output / "lklfuse") != manifest["binary_sha256"] or not marker(output / "lklfuse", environment):
         raise ValueError("FreeBSD guardian binary or protocol differs before administrator installation")

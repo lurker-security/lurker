@@ -19,10 +19,11 @@ class FreeBSDGuardianRecoveryTests(unittest.TestCase):
         for path in (output, kernel / "headers", job):
             path.mkdir(parents=True)
         (output / "lklfuse").write_bytes(b"native guardian")
-        inputs = {"files": {name: "a" * 64 for name in GUARDIAN_INPUTS}}
+        headers = {name: "a" * 64 for name in GUARDIAN_INPUTS}
+        inputs = {"files": {"lurker/" + name: digest for name, digest in headers.items()}}
         proof = {"operation": operation, "fingerprint": "recipe", "inputs": inputs,
                  "source": {"commit": "product", "tree": "tree"}}
-        manifest = PINS | {"guardian_inputs": inputs["files"], "binary_sha256": sha256_file(output / "lklfuse")}
+        manifest = PINS | {"guardian_inputs": headers, "binary_sha256": sha256_file(output / "lklfuse")}
         atomic_json(output / "host-tool.json", manifest)
         (kernel / "lkl.o").write_bytes(b"kernel object")
         (kernel / "headers/api.h").write_bytes(b"kernel header")
