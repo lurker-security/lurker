@@ -8,7 +8,7 @@ import shutil
 import subprocess
 
 from lurker_lab.common.downloads import fetch_pinned
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.runtime_inputs import RUNTIMES, inputs, inventory

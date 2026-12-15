@@ -7,7 +7,7 @@ import platform
 import socket
 import unittest
 
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.linux_unix_peer import linux_unix_peer
 
 

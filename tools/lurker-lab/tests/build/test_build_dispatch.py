@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from lurker_lab.build import dispatch
 from lurker_lab.common.inventory import Host
-from lurker_lab.common.ssh import Identity, RemoteError, RemoteTimeout, SSH
+from lurker_lab.common.transport.ssh import Identity, RemoteError, RemoteTimeout, SSH
 
 
 class DispatchTests(unittest.TestCase):
@@ -41,8 +41,8 @@ class DispatchTests(unittest.TestCase):
     def test_ssh_upload_uses_only_remaining_seconds(self):
         ssh = SSH(self.host)
         ssh.deadline = 100
-        with patch("lurker_lab.common.ssh.time.monotonic", return_value=98), \
-                patch("lurker_lab.common.ssh.subprocess.run", side_effect=subprocess.TimeoutExpired("ssh", 2)) as run:
+        with patch("lurker_lab.common.transport.ssh.time.monotonic", return_value=98), \
+                patch("lurker_lab.common.transport.ssh.subprocess.run", side_effect=subprocess.TimeoutExpired("ssh", 2)) as run:
             with self.assertRaises(RemoteTimeout):
                 ssh.run(["cat"], data=b"upload", timeout=300)
             self.assertEqual(run.call_args.kwargs["timeout"], 2)

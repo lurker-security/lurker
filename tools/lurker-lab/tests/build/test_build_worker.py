@@ -7,7 +7,7 @@ from unittest.mock import patch
 from lurker_lab.build import worker
 from lurker_lab.build.stage import BuildStopped
 from lurker_lab.common.inventory import Host
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 
 
 class BuildWorkerControls(unittest.TestCase):

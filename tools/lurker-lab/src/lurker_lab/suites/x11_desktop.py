@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import time
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .schema import digest, fields, integer, schema

@@ -16,7 +16,7 @@ from .freebsd_guardian_file_admin import CLI, FILE_SIZES, GUARDIAN, administrato
 from .freebsd_state import assigned_partition_restored, storage_restored
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 from .storage_inventory import capture_storage
 

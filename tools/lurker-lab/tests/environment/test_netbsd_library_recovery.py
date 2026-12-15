@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.records import atomic_json, sha256_file
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.environment.netbsd_library_recovery import reconcile
 
 

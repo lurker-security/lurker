@@ -23,10 +23,10 @@ from .linux_loop_identity import storage_source_record
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .linux_zfs_identity import decode_zfs_pool
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
+from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
 from .netbsd_cgd_chain import NETBSD_EXT4_TOOLS, NETBSD_HAMMER2_TOOLS, vnode_backing_identity
 from .netbsd_ffs_identity import ffs_superblock_identity
-from lurker_lab.common.bsd_reboot_handoff import confirmed_bsd_handoff
+from lurker_lab.common.transport.bsd_reboot_handoff import confirmed_bsd_handoff
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .netbsd_storage import device_units, parse_modules
 from .netbsd_storage_fixture import netbsd_fixture_query

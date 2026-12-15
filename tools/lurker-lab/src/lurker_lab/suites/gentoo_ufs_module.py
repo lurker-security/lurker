@@ -8,7 +8,7 @@ import re
 import subprocess
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.common.component_proof import trusted_path
+from lurker_lab.common.recipes.component_proof import trusted_path
 from .gentoo_database import contents_records
 
 

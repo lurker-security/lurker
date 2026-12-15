@@ -9,15 +9,15 @@ import subprocess
 import unittest
 import uuid
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.linux_guard import administrator_python,root_directory,save_record
 from lurker_lab.suites.linux_lease_identity import lease_primitives_source
 from lurker_lab.suites.linux_lease_retirement import administrator_lease_absence_source
 from lurker_lab.suites.linux_lease_watch import LinuxLeaseWatch
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 
 
 def root_zombie_control_source():

@@ -1,7 +1,7 @@
 import gzip
 import unittest
 
-from lurker_lab.common.arch_mtree import inspect_mtree, mtree_word
+from lurker_lab.common.formats.arch_mtree import inspect_mtree, mtree_word
 
 
 class ArchMtreeControls(unittest.TestCase):

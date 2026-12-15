@@ -4,7 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from lurker_lab.common.filesystem_probes import UFS2_SOURCE as SOURCE, REVISION
+from lurker_lab.common.checks.filesystem_probes import UFS2_SOURCE as SOURCE, REVISION
 from lurker_lab.common.downloads import extract_sdk, fetch_pinned
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory

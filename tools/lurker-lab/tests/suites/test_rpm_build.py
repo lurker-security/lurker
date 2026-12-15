@@ -11,7 +11,7 @@ from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
 from lurker_lab.build.deb_build import ASSETS, payload_expectations
 from lurker_lab.build.linux_build import build_linux
-from lurker_lab.common.rpm_headers import DEPENDENCIES
+from lurker_lab.common.formats.rpm_headers import DEPENDENCIES
 import test_rpm_package as native_fixtures
 import test_workspace as fixtures
 from test_unix_stage import payload

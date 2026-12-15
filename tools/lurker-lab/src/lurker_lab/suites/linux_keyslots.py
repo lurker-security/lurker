@@ -7,7 +7,7 @@ from pathlib import Path
 import platform
 import sys
 
-from lurker_lab.common.component_proof import trusted_path
+from lurker_lab.common.recipes.component_proof import trusted_path
 from . import linux_keyslot_control
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged

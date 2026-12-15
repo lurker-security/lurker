@@ -5,8 +5,8 @@ from pathlib import Path
 
 from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import atomic_json, read_json
-from lurker_lab.common.ssh import RemoteCommandError, RemoteError
-from lurker_lab.common import bootstrap_jobs
+from lurker_lab.common.transport.ssh import RemoteCommandError, RemoteError
+from lurker_lab.common.transport import bootstrap_jobs
 
 
 INSTALLER = {"commit": "1ab2a262b99a9ad41ad610719358647902ede66a",

@@ -8,8 +8,8 @@ from .candidate_installation import (compatible_target, existing_installation, n
                                      verify_arch_dependencies, verify_arch_registration)
 from .portable import inspect_assignment
 from .portable_dmg import RetainedAttachment
-from lurker_lab.common.deb_package import PackageProbeTimeout
-from lurker_lab.common.native_probe import NativeProbeTimeout
+from lurker_lab.common.formats.deb_package import PackageProbeTimeout
+from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 
 
 def install_assignment(case, context):

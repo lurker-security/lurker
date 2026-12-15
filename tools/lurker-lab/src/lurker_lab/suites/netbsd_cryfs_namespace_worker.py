@@ -6,7 +6,7 @@ from pathlib import Path
 import platform
 import sys
 
-from lurker_lab.common import native_probe
+from lurker_lab.common.checks import native_probe
 from .bundles import load_json
 from .mount_probe import NativeMountProbe
 from .mounted_identity import MountGuard

@@ -6,7 +6,7 @@ from pathlib import Path
 import signal
 import time
 
-from lurker_lab.common.local import LocalTransport
+from lurker_lab.common.transport.local import LocalTransport
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.records import bounded_regular_file

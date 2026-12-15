@@ -9,7 +9,7 @@ from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS
 from .freebsd_zfs_identity import validate_freebsd_vault_pool
 from .hammer2_data import HAMMER2_UUID
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 
 def freebsd_backend_matches(profile, *, credential='passphrase'):

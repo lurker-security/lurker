@@ -2,7 +2,7 @@
 
 import struct
 
-from lurker_lab.common.macos_images import WHOLE, native_plist
+from lurker_lab.common.formats.macos_images import WHOLE, native_plist
 from .macos_state import disk_identity, uuid_identity
 
 

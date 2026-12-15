@@ -4,7 +4,7 @@ from pathlib import Path
 
 from lurker_lab.common.records import atomic_json, read_json
 from .build_inputs import compatible_retained_inputs
-from lurker_lab.common import netbsd_fuse_probe
+from lurker_lab.common.checks import netbsd_fuse_probe
 from . import netbsd_fuse_build, netbsd_library_install
 from .probes import capability
 

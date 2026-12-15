@@ -6,7 +6,7 @@ import tarfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 
 import test_netbsd_package as fixtures
 from lurker_lab.suites import portable_netbsd as reader

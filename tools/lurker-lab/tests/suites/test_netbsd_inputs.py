@@ -4,7 +4,7 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 
-from lurker_lab.common.netbsd_inputs import administrator_directory, dependency_paths, observe_inputs
+from lurker_lab.common.recipes.netbsd_inputs import administrator_directory, dependency_paths, observe_inputs
 import test_workspace as fixtures
 
 

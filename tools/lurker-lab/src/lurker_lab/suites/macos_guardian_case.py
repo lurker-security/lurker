@@ -12,7 +12,7 @@ from .macos_guardian_evidence import (GUARDIAN_PREFIX, GUARDIAN_TOOLS, guardian_
                                       guardian_ready, guardian_session, mount_record, private_session, registry_sessions,
                                       session_path)
 from .macos_image_case import MacImageLifecycle, admit_image_case, image_identity
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .private_cleanup import cleanup_private_trees
 
 

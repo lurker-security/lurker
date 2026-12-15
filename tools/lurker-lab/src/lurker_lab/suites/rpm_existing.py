@@ -4,7 +4,7 @@ from pathlib import Path
 
 from .installed_helper import installed_package_unchanged
 from .linux_guard import root_path
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .rpm_program import HEADER_QUERY, RPM, RPM_DB, RPM_MACROS, RPM_RC, header_inventory
 
 

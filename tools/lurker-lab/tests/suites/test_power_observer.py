@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json
-from lurker_lab.common.guest_reboot import owner_record
+from lurker_lab.common.transport.guest_reboot import owner_record
 from lurker_lab.suites import power_observer as observer
 from test_power_event import PowerFixture
 

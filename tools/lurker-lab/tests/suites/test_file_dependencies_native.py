@@ -15,7 +15,7 @@ import uuid
 
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.catalog import BITCOIN
 from lurker_lab.common.commands import utc_now, utc_text
@@ -24,7 +24,7 @@ from lurker_lab.suites.file_dependencies import file_dependencies
 from lurker_lab.suites.file_dependencies_recipe import file_dependencies_recipe
 from lurker_lab.suites.isolation_authority import administrator_python
 from lurker_lab.suites.isolation_input import public_input_packet
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.suites.workspace import BuildInputs
 from test_schema import plan
 

@@ -5,8 +5,8 @@ from threading import Event
 import unittest
 from unittest.mock import Mock
 
-from lurker_lab.common.polling import poll
-from lurker_lab.common.ssh import RemoteCommandError, RemoteError, RemoteTimeout
+from lurker_lab.common.transport.polling import poll
+from lurker_lab.common.transport.ssh import RemoteCommandError, RemoteError, RemoteTimeout
 
 
 class Clock:

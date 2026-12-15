@@ -11,7 +11,7 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.frozen import freeze_archive, verify_archive
 from lurker_lab.suites.inputs_transfer import pack_inputs
 from lurker_lab.suites.worker import execute, main, required_tools

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from lurker_lab.common.records import read_json
 from lurker_lab.build.stage import Stage
-from lurker_lab.common.native_inputs import NativeInputs as BuildInputs
+from lurker_lab.common.recipes.native_inputs import NativeInputs as BuildInputs
 
 
 def source_clean(case, inputs):

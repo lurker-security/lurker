@@ -10,7 +10,7 @@ import unittest
 import uuid
 
 from lurker_lab.common.records import atomic_json,json_bytes
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.payload_inputs import load_payload_inputs

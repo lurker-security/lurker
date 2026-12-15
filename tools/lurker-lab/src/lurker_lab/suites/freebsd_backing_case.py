@@ -14,7 +14,7 @@ from .catalog import BITCOIN, assertion, key_for
 from .freebsd_backing_admin import CLI, administrator_backing_source
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 from .schema import case_key
 from .storage_inventory import capture_storage

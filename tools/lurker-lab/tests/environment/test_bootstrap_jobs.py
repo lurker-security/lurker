@@ -5,8 +5,8 @@ import time
 from types import SimpleNamespace
 import unittest
 
-from lurker_lab.common.ssh import RemoteCommandError
-from lurker_lab.common.bootstrap_jobs import identity, observe, run
+from lurker_lab.common.transport.ssh import RemoteCommandError
+from lurker_lab.common.transport.bootstrap_jobs import identity, observe, run
 
 
 class LocalShell:

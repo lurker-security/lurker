@@ -3,10 +3,10 @@
 import time
 
 from lurker_lab.common.lock import HostLock
-from lurker_lab.common.polling import poll
+from lurker_lab.common.transport.polling import poll
 from lurker_lab.common.records import atomic_json, bounded_regular_file, load_json, read_json
-from lurker_lab.common.ssh import Identity, identify
-from lurker_lab.common.guest_reboot import owner_record, same_machine
+from lurker_lab.common.transport.ssh import Identity, identify
+from lurker_lab.common.transport.guest_reboot import owner_record, same_machine
 from .permissions import require_power_target
 from .power_event import power_ticket, verify_cut
 

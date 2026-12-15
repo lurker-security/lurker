@@ -2,7 +2,7 @@
 
 from pathlib import PurePosixPath
 
-from .ssh import RemoteError
+from lurker_lab.common.transport.ssh import RemoteError
 
 
 PROBE = r'''

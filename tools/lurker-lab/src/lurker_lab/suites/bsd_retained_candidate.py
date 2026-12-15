@@ -1,6 +1,6 @@
 """Recover saved BSD packages and Mac DMGs from older verified receipts."""
 
-from lurker_lab.common.bsd_payload import validate_bsd_files
+from lurker_lab.common.formats.bsd_payload import validate_bsd_files
 from .macos_tree import validate_app_files
 
 

@@ -13,7 +13,7 @@ import subprocess
 import sys
 import time
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import sha256_file
 from .schema import digest
 from .x11_input import x11_input_command

@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.common.jobs import observe_claim
+from lurker_lab.common.transport.jobs import observe_claim
 from lurker_lab.common.records import atomic_json
 
 

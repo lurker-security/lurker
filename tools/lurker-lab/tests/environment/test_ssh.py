@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from lurker_lab.common.inventory import load_site
-from lurker_lab.common.ssh import RemoteCommandError, RemoteError, RemoteTimeout, SSH, inspect_hosts, parse_identity
+from lurker_lab.common.transport.ssh import RemoteCommandError, RemoteError, RemoteTimeout, SSH, inspect_hosts, parse_identity
 
 
 SITE = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml")

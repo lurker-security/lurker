@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes, sha256_file
-from lurker_lab.common.unix_stage import MANIFEST, PRODUCTS, inspect_archive, main
+from lurker_lab.common.formats.unix_stage import MANIFEST, PRODUCTS, inspect_archive, main
 
 
 COMMIT = "a" * 40

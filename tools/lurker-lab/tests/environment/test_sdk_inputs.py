@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.environment.sdk_inputs import go_input, java_input, uv_input, version
 
 

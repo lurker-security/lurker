@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.common.native_probe import NativeProbeTimeout
+from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 from lurker_lab.suites.cases import CaseBlocked
 from lurker_lab.suites.qa_install import install_assignment
 

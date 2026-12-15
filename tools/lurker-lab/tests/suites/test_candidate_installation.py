@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from lurker_lab.common.ssh import Identity, NATIVE_IDENTITIES
+from lurker_lab.common.transport.ssh import Identity, NATIVE_IDENTITIES
 from lurker_lab.suites.candidate_installation import admit_candidate, compatible_target, verify_arch_dependencies
 from lurker_lab.suites.cases import CaseBlocked
 

@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import sha256_file
 from .x11_input import x11_input_command
 from .x11_input_process import X11InputProcess

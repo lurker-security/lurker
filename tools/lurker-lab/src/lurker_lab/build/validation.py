@@ -1,7 +1,7 @@
 """Explicit source validation. This path has no release or package action."""
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.common.source_recipes import bounded_close_recipe, source_definitions
+from lurker_lab.common.recipes.source_recipes import bounded_close_recipe, source_definitions
 from .dragonfly_abi import dragonfly_abi_recipe, run_dragonfly_abi
 from .source_controls import script_tests, workspace_check, workspace_tests
 from .stage import BuildStopped, Stage, redact

@@ -1,6 +1,6 @@
 """DragonFly source recipe shared with historical QA archives."""
 
-from .source_recipes import assertion
+from lurker_lab.common.recipes.source_recipes import assertion
 from .validation import digest
 
 

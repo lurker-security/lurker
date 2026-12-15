@@ -3,7 +3,7 @@
 from .bsd_reader_admin import bounded_regular_file
 from .bsd_process_exit import bsd_process_matches
 from .bundles import load_json
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 
 NATIVE_PROGRAM = '/usr/local/libexec/lurker/backends/lurker-dragonfly-native'

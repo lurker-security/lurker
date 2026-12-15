@@ -8,7 +8,7 @@ import stat
 import subprocess
 import tempfile
 
-from lurker_lab.common.filesystem_probes import BINARY, find_formatter
+from lurker_lab.common.checks.filesystem_probes import BINARY, find_formatter
 from lurker_lab.common.downloads import extract_sdk, fetch_pinned
 from lurker_lab.common.records import atomic_json, sha256_file
 from .probes import capability

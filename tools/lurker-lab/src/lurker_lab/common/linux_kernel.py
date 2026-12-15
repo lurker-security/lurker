@@ -6,8 +6,8 @@ from pathlib import Path
 import subprocess
 
 from lurker_lab.common.records import atomic_json, sha256_file
-from .probes import capability
-from .component_proof import trusted_path
+from lurker_lab.common.checks.probes import capability
+from lurker_lab.common.recipes.component_proof import trusted_path
 
 
 MODULES = ("dm_crypt", "btrfs", "ext4", "xfs", "exfat", "fuse", "ufs", "hammer2", "zfs", "apfs")

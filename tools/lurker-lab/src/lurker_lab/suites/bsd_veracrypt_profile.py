@@ -10,7 +10,7 @@ from .catalog import assertion, key_for
 from .credential_smoke import keyfile_snapshot
 from .dragonfly_veracrypt_header import ITERATIONS, keyfile_header_credential, native_header_library, native_header_profiles
 from .file_objects import identity as file_identity
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .storage_keyfile_regression import prepare_binary_keyfiles
 from .storage_source_digest import read_veracrypt_header_regions, veracrypt_header_digests
 from .tcrypt_header import expected_tcrypt_header

@@ -6,9 +6,9 @@ import re
 
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json, regular_bytes
-from lurker_lab.common.mach_o import inspect_macho
-from lurker_lab.common.macos_app import PRODUCTS, inspect_app, resolve_member, tree_files
-from lurker_lab.common.macos_images import native_plist
+from lurker_lab.common.formats.mach_o import inspect_macho
+from lurker_lab.common.formats.macos_app import PRODUCTS, inspect_app, resolve_member, tree_files
+from lurker_lab.common.formats.macos_images import native_plist
 from .macos_tree import validate_app_files
 from .schema import digest, evidence_path
 

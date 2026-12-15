@@ -15,11 +15,11 @@ import time
 import uuid
 
 from lurker_lab.common.inventory import load_site
-from lurker_lab.common.jobs import remote_job
+from lurker_lab.common.transport.jobs import remote_job
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import bundle_source, package_tools, private_directory, transfer_file
-from lurker_lab.common.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
+from lurker_lab.common.transport.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.version import tools_identity
 from .bootstrap import bootstrap, resolve
 from .inspection import packages as inspect_packages

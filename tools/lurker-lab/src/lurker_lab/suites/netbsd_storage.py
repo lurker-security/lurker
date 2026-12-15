@@ -6,9 +6,9 @@ import platform
 import re
 
 from lurker_lab.common.records import atomic_json
-from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
+from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
 from .netbsd_guard import root_path
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .bsd_mounts import parse_native_mounts
 
 

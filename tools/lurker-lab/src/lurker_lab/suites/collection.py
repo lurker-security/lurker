@@ -7,7 +7,7 @@ import shutil
 import tempfile
 import uuid
 
-from lurker_lab.common.collection_lock import collection_lock
+from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sync_directory
 from lurker_lab.common.source import private_directory
 from .bundles import regular_bytes, tree_files, verify_bundle

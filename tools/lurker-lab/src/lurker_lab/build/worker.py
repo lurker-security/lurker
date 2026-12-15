@@ -11,13 +11,13 @@ from lurker_lab.common.build_cleanup import retire_build_target
 from lurker_lab.common.build_temporary import prepare_temporary, retire_temporary
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.inventory import Host
-from lurker_lab.common.jobs import start_worker
-from lurker_lab.common.local import LocalTransport
+from lurker_lab.common.transport.jobs import start_worker
+from lurker_lab.common.transport.local import LocalTransport
 from lurker_lab.common.lock import HostLock
-from lurker_lab.common.macos_inputs import ASSETS as MAC_ASSETS
-from lurker_lab.common.physical_mac import hardware_problem
+from lurker_lab.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
+from lurker_lab.common.checks.physical_mac import hardware_problem
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from lurker_lab.common.ssh import IDENTITY_PROBE, Identity, parse_identity
+from lurker_lab.common.transport.ssh import IDENTITY_PROBE, Identity, parse_identity
 from lurker_lab.common.validation import digest, fields, integer, timestamp
 from lurker_lab.common.version import tools_identity
 from .deb_build import ASSETS as LINUX_ASSETS

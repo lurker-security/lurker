@@ -8,12 +8,12 @@ import time
 import uuid
 
 from lurker_lab.common.inventory import Host
-from lurker_lab.common.jobs import launch_job, observe_job
+from lurker_lab.common.transport.jobs import launch_job, observe_job
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.common.local import LocalTransport
-from lurker_lab.common.physical_mac import hardware_problem
+from lurker_lab.common.transport.local import LocalTransport
+from lurker_lab.common.checks.physical_mac import hardware_problem
 from .bundles import load_json
 from .collection import collection_lock
 from lurker_lab.common.commands import utc_now

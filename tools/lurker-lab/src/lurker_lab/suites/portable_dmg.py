@@ -9,11 +9,11 @@ import stat
 import subprocess
 import sys
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_json, sha256_file
-from lurker_lab.common.ssh import Identity
-from lurker_lab.common.macos_app import tree_files
-from lurker_lab.common.macos_images import attachment, image_inventory, readonly_volume
+from lurker_lab.common.transport.ssh import Identity
+from lurker_lab.common.formats.macos_app import tree_files
+from lurker_lab.common.formats.macos_images import attachment, image_inventory, readonly_volume
 from .portable_dmg_profile import ASSETS, audit_app
 from .schema import digest
 

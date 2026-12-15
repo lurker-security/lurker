@@ -8,8 +8,8 @@ import tempfile
 import unittest
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.common.openbsd_metadata import inspect_plist
-from lurker_lab.common.openbsd_package import archive_inventory, inspect_openbsd
+from lurker_lab.common.formats.openbsd_metadata import inspect_plist
+from lurker_lab.common.formats.openbsd_package import archive_inventory, inspect_openbsd
 import test_openbsd_metadata as fixtures
 
 

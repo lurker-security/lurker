@@ -2,7 +2,7 @@
 
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .bundles import load_json
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 from .isolation_root import root_record
 from .isolation_startup import startup_query, startup_process
 from .linux_guard import save_record

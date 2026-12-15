@@ -8,13 +8,13 @@ import stat
 import struct
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.common.ssh import NATIVE_IDENTITIES
-from lurker_lab.common.native_probe import native_query
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.transport.ssh import NATIVE_IDENTITIES
+from lurker_lab.common.checks.native_probe import native_query
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .portable_rpm_payload import inspect_payload
-from lurker_lab.common.rpm_headers import (DEPENDENCIES, HEADER_QUERY, IDENTITY, REQUIRES_QUERY,
+from lurker_lab.common.formats.rpm_headers import (DEPENDENCIES, HEADER_QUERY, IDENTITY, REQUIRES_QUERY,
                           dependency_inventory, header_inventory, scalar)
-from lurker_lab.common.rpm_package import RPM, RPM2CPIO, RPM_MACROS, RPM_RC
+from lurker_lab.common.formats.rpm_package import RPM, RPM2CPIO, RPM_MACROS, RPM_RC
 
 
 # RPM wire-format tag IDs and their required storage types.

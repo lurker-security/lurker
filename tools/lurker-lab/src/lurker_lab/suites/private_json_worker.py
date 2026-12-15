@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json
 from .bundles import load_json
 from lurker_lab.common.commands import utc_now, utc_text

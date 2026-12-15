@@ -12,14 +12,14 @@ import uuid
 
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.elf_runtime import runtime_manifest
 from lurker_lab.suites.catalog import BITCOIN
 from lurker_lab.suites.isolation_authority import administrator_python
 from lurker_lab.suites.isolation_devices import native_file_devices
 from lurker_lab.suites.isolation_program import administrator_source
 from lurker_lab.suites.isolation_input import public_input_packet
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 
 
 @unittest.skipUnless(os.environ.get('LURKER_LAB_ISOLATION_HOST') and os.environ.get('LURKER_LAB_FILE_TOOLS'),

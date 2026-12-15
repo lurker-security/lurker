@@ -18,7 +18,7 @@ from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
 from .mount_probe import case_mount_probe
 from .payload_spec import storage_sources
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_source_digest import VERACRYPT_FILE_BYTES, VERACRYPT_HEADER_REGION, veracrypt_header_digests
 

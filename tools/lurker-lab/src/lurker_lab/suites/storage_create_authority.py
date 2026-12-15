@@ -5,7 +5,7 @@ from pathlib import Path
 import platform
 import re
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import private_directory
 from .linux_create_retirement import administrator_create_absence_source

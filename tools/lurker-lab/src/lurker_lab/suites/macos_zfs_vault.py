@@ -7,9 +7,9 @@ import stat
 from .macos_guard import trusted_path
 from .macos_guardian_evidence import mount_record, private_session, registry_sessions, session_path
 from .macos_image_case import DISKUTIL, image_identity
-from lurker_lab.common.macos_images import WHOLE, native_plist
+from lurker_lab.common.formats.macos_images import WHOLE, native_plist
 from .macos_plain_zfs import macos_zfs_disk_identity, macos_zfs_inventory, macos_zfs_mount_source, verify_macos_zfs_dataset_device
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 
 class MacZFSVault:

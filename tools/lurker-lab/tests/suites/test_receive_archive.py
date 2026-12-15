@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import json_bytes, read_json
-from lurker_lab.common.ssh import RemoteError
+from lurker_lab.common.transport.ssh import RemoteError
 from lurker_lab.suites.coordinator import receive_archive
 
 

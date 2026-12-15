@@ -9,7 +9,7 @@ from .freebsd_geli_profile import freebsd_geli_image_bytes
 from .freebsd_geli_recipe import freebsd_geli_metadata_recipe, freebsd_geli_recipe
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .private_cleanup import cleanup_private_trees
 from .storage_fixture_case import StorageFixtureFailure
 from .storage_inventory import capture_storage

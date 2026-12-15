@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes
 from lurker_lab.common.source import private_directory
-from lurker_lab.common.ssh import SSH, identify
+from lurker_lab.common.transport.ssh import SSH, identify
 from .bundles import load_json, regular_bytes, verify_bundle
 from .classification import case_path, classify_host
 from .collection import collection_lock

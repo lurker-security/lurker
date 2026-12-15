@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import time
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_json, read_json
 from .gpg_agent_paths import verify_directories
 from .gpg_agent_protocol import AgentConnection, socket_identity

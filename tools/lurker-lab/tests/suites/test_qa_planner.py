@@ -29,7 +29,7 @@ class PackagePlannerTests(unittest.TestCase):
             package.write_bytes(b"opaque until native inspection")
             version = tool_identity()
             with patch("subprocess.Popen", side_effect=AssertionError("unexpected subprocess")), \
-                 patch("lurker_lab.common.ssh.SSH.run", side_effect=AssertionError("unexpected SSH")):
+                 patch("lurker_lab.common.transport.ssh.SSH.run", side_effect=AssertionError("unexpected SSH")):
                 archive = prepare_qa(site, root / "input", version=version)
             package.unlink()
             with zipfile.ZipFile(archive / "tools.zip") as tools:

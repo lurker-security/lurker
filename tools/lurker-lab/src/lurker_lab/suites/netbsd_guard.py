@@ -1,6 +1,6 @@
 """Check the native NetBSD administrator boundary and active machine owner."""
 
-from lurker_lab.common.bsd_reboot_handoff import confirmed_bsd_handoff
+from lurker_lab.common.transport.bsd_reboot_handoff import confirmed_bsd_handoff
 from .bundles import load_json
 
 

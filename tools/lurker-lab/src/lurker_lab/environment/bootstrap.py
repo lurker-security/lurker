@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 
 from lurker_lab.common.records import atomic_json, read_json
-from lurker_lab.common.ssh import RemoteError
-from lurker_lab.common import bootstrap_jobs
+from lurker_lab.common.transport.ssh import RemoteError
+from lurker_lab.common.transport import bootstrap_jobs
 from . import homebrew_bootstrap, xcode_bootstrap
 
 

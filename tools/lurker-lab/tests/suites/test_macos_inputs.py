@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.macos_app import tree_files
-from lurker_lab.common.macos_inputs import ASSETS, constant, snapshot_inputs, verify_veracrypt, verify_folder, verify_cryptomator
+from lurker_lab.common.formats.macos_app import tree_files
+from lurker_lab.common.recipes.macos_inputs import ASSETS, constant, snapshot_inputs, verify_veracrypt, verify_folder, verify_cryptomator
 from test_mach_o import image
 
 
@@ -123,9 +123,9 @@ class MacBuildInputTests(unittest.TestCase):
         (java / 'build-evidence/empty-directory').mkdir(mode=0o755)
         # Provenance checks have separate byte/source controls above. This control
         # checks the app destination map with real tree and Mach-O observations.
-        with patch('lurker_lab.common.macos_inputs.verify_veracrypt', return_value={'artifacts': {'lurker-veracrypt': 'a' * 64}}), \
-             patch('lurker_lab.common.macos_inputs.verify_folder', return_value={'license_files': {'NOTICE': 'b' * 64}}), \
-             patch('lurker_lab.common.macos_inputs.verify_cryptomator', return_value={}):
+        with patch('lurker_lab.common.recipes.macos_inputs.verify_veracrypt', return_value={'artifacts': {'lurker-veracrypt': 'a' * 64}}), \
+             patch('lurker_lab.common.recipes.macos_inputs.verify_folder', return_value={'license_files': {'NOTICE': 'b' * 64}}), \
+             patch('lurker_lab.common.recipes.macos_inputs.verify_cryptomator', return_value={}):
             result = snapshot_inputs(self.source, self.output, references, 'arm64', 'c' * 40, assets)
         self.assertIn('native', result['files']['Contents/MacOS/lurker'])
         self.assertIn('native', result['files']['Contents/Resources/backends/cryptomator/runtime/bin/java'])

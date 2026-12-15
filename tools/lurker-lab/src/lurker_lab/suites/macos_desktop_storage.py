@@ -6,8 +6,8 @@ import platform
 import secrets
 import subprocess
 
-from lurker_lab.common.macos_images import native_plist
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.formats.macos_images import native_plist
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from lurker_lab.common.records import sha256_file
 from .desktop_mismatch_driver import private_home_state
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe

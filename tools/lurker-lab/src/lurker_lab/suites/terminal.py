@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from lurker_lab.common.jobs import birth_signature
+from lurker_lab.common.transport.jobs import birth_signature
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.commands import BUILD_ENVIRONMENT, utc_now, utc_text

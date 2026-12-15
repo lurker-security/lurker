@@ -9,14 +9,14 @@ import sys
 import traceback
 
 from lurker_lab.common.inventory import HOST_IDS, Host
-from lurker_lab.common.jobs import start_worker
+from lurker_lab.common.transport.jobs import start_worker
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import checkout_source, observe_checkout, private_directory
-from lurker_lab.common.ssh import IDENTITY_PROBE, Identity, parse_identity
+from lurker_lab.common.transport.ssh import IDENTITY_PROBE, Identity, parse_identity
 from lurker_lab.common.version import tools_identity
-from lurker_lab.common.guest_reboot import confirm_locked_handoff, owner_record, same_machine
-from lurker_lab.common.local import LocalTransport
+from lurker_lab.common.transport.guest_reboot import confirm_locked_handoff, owner_record, same_machine
+from lurker_lab.common.transport.local import LocalTransport
 from .bundles import load_json, publish_manifest
 from .candidate_catalog import candidate_catalog
 from .candidate_installation import RESTORERS, admit_candidate, installation_check
@@ -49,15 +49,15 @@ from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
 from .freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
 from .freebsd_guardian_storage import GELI_PARTITION_OPERATION, OPERATION as FREEBSD_GUARDIAN_STORAGE, VERACRYPT_PARTITION_OPERATION
-from lurker_lab.common.linux_assets import ASSETS as LINUX_ASSETS
-from lurker_lab.common.macos_inputs import ASSETS as MACOS_ASSETS
+from lurker_lab.common.recipes.linux_assets import ASSETS as LINUX_ASSETS
+from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
 from .macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
 from lurker_lab.common.commands import utc_now, utc_text
 from .execution_order import REBOOT_OPERATIONS, execution_order
 from .bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT
 from .netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT
 from .inputs_transfer import unpack_inputs
-from lurker_lab.common.physical_mac import hardware_problem
+from lurker_lab.common.checks.physical_mac import hardware_problem
 from .preflight import observe_inputs
 from .dragonfly_modules import prepare_mapper
 from .native_report import publish_host_report
@@ -80,7 +80,7 @@ from .receipts import host_record
 from .round_reboot import reboot_stage_name
 from .schema import digest, fields, schema
 from .snapshots import exit_code
-from lurker_lab.common.native_inputs import NativeInputs
+from lurker_lab.common.recipes.native_inputs import NativeInputs
 
 
 def required_capabilities(recipe):

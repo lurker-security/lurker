@@ -7,7 +7,7 @@ from .bsd_file_lifecycle import observe_pathconf_feature
 from .mounted_identity import MountGuard
 from .mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
-from lurker_lab.common.native_probe import NativeProbeTimeout
+from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 
 
 def verify_bsd_vault_payload(lifecycle, phase, mount, payloads):

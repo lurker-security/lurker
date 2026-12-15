@@ -4,10 +4,10 @@ import inspect
 
 from .gentoo_cache import check_distdir, create_distdir, portage_account
 from .gentoo_database import EMPTY_FIELDS, IDENTITY_FIELDS, contents_records, inspect_database
-from lurker_lab.common.gentoo_metadata import DEPENDENCIES, REPOSITORY, inspect_metadata, repository_files
+from lurker_lab.common.formats.gentoo_metadata import DEPENDENCIES, REPOSITORY, inspect_metadata, repository_files
 from .gentoo_native import (gentoo_repository, portage_command, reference_inventory, repository_configuration,
                             seal_repository, selected_packages)
-from lurker_lab.common.gentoo_package import DIRECTORIES, REPOSITORY_DIRECTORIES, DistfileReader, archive_inventory, inspect_gentoo, member_identity, payload_inventory
+from lurker_lab.common.formats.gentoo_package import DIRECTORIES, REPOSITORY_DIRECTORIES, DistfileReader, archive_inventory, inspect_gentoo, member_identity, payload_inventory
 from .linux_guard import administrator_python
 from .linux_program import BASE_SOURCE
 

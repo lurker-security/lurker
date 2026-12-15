@@ -22,7 +22,7 @@ from .isolation_references import root_references
 from .isolation_spec import validate_isolation_spec
 from .isolation_authority import guard_owner, root_directory, root_path
 from .linux_guard import save_record
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 
 
 ROOT_BASE = '/var/db/lurker-lab/file-roots'

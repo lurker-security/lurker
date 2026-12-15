@@ -6,8 +6,8 @@ import shutil
 import subprocess
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from lurker_lab.common.gnupg_probe import close_agent
-from lurker_lab.common.probe_commands import ProbeCommands
+from lurker_lab.common.checks.gnupg_probe import close_agent
+from lurker_lab.common.checks.probe_commands import ProbeCommands
 
 
 def references(home):

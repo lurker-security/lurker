@@ -8,7 +8,7 @@ from lurker_lab.common.records import atomic_json, json_bytes
 from .bundles import load_json
 from .mounted_identity import MountGuard
 from .mounted_payload import PayloadFailure, payload_journal_path
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 from .payload_files import PAYLOAD_DIRECTORY, PayloadDirectory
 from .sqlite_profile import run_sqlite_profile, sqlite_profile_actions
 

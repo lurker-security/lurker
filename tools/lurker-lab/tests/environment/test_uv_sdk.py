@@ -9,7 +9,7 @@ import zipfile
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.records import read_json
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.environment.uv_sdk import install_uv, prepare
 
 

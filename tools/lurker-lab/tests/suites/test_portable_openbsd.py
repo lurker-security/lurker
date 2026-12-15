@@ -5,7 +5,7 @@ import struct
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites import portable_openbsd as reader
 from test_elf_libraries import elf_fixture
 import test_openbsd_package as archives
@@ -136,7 +136,7 @@ class PortableOpenBSD(unittest.TestCase):
             reader.inspect_package(self.package(), HOST, self.scratch)
 
     def test_native_observer_checks_exact_owner_and_records_relink_input(self):
-        from lurker_lab.common import openbsd_inputs
+        from lurker_lab.common.recipes import openbsd_inputs
 
         self.observe.side_effect = openbsd_inputs.observe_inputs
         source = openbsd_inputs.administrator_relink_sources()

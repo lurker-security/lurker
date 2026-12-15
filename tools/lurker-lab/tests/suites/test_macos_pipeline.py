@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from lurker_lab.common.macos_inputs import ASSETS
+from lurker_lab.common.recipes.macos_inputs import ASSETS
 from lurker_lab.build.macos_pipeline import SCRIPT, build_commands, copy_reference, main, native_command, validate_request
 
 

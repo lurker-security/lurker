@@ -8,8 +8,8 @@ import tarfile
 import tempfile
 import unittest
 
-from lurker_lab.common.native_probe import native_query
-from lurker_lab.common.openbsd_metadata import inspect_plist, validate_dependencies, validate_wantlibs
+from lurker_lab.common.checks.native_probe import native_query
+from lurker_lab.common.formats.openbsd_metadata import inspect_plist, validate_dependencies, validate_wantlibs
 
 
 def metadata():

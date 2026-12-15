@@ -12,7 +12,7 @@ import tempfile
 
 from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 from .bsd_mounts import parse_native_mounts
-from lurker_lab.common.bsd_reboot_handoff import confirmed_bsd_handoff
+from lurker_lab.common.transport.bsd_reboot_handoff import confirmed_bsd_handoff
 from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
 from .linux_exfat_identity import decode_exfat_boot_sector
@@ -20,7 +20,7 @@ from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
+from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
 from .openbsd_crypto_chain import crypto_volume, native_mount_record, observe_openbsd_crypto_chain, openbsd_crypto_exchange_disk
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, ffs1_identity, ffs2_identity, node_identity, raw_ffs1_identity, raw_ffs2_identity,
                                      raw_node, vnode_backing_identity)

@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from lurker_lab.common.commands import utc_now
-from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
+from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
 from .schema import timestamp
 
 

@@ -24,10 +24,10 @@ class PackageCommandTests(unittest.TestCase):
             example = Path(__file__).resolve().parents[2] / "examples/site.toml"
             config.write_text("".join(line for line in example.read_text().splitlines(True)
                                       if not line.startswith(("source_root", "build_jobs"))))
-            from lurker_lab.common.ssh import RemoteError
+            from lurker_lab.common.transport.ssh import RemoteError
             with (patch("lurker_lab.suites.qa_planner.tools_identity", return_value=tool_identity()),
                   patch("lurker_lab.suites.coordinator.SSH", side_effect=RemoteError("offline")) as ssh,
-                  patch("lurker_lab.common.contact.poll", side_effect=TimeoutError("deadline")) as retries,
+                  patch("lurker_lab.common.transport.contact.poll", side_effect=TimeoutError("deadline")) as retries,
                   patch("lurker_lab.suites.candidates.publish_candidates", side_effect=AssertionError("no builds")),
                   patch("subprocess.Popen", side_effect=AssertionError("unexpected process")),
                   redirect_stdout(StringIO())):
@@ -74,7 +74,7 @@ class PackageCommandTests(unittest.TestCase):
             self.assertEqual(sum(len(entry["cases"]) for entry in repeat["hosts"].values()), 1886 - 56 - 32)
 
     def test_campaign_error_replays_outside_ordinary_results(self):
-        from lurker_lab.common.ssh import RemoteError
+        from lurker_lab.common.transport.ssh import RemoteError
         from lurker_lab.suites.full_report import full_report
 
         with tempfile.TemporaryDirectory() as directory:
@@ -86,7 +86,7 @@ class PackageCommandTests(unittest.TestCase):
             config.write_text(example.read_text())
             with (patch("lurker_lab.suites.qa_planner.tools_identity", return_value=tool_identity()),
                   patch("lurker_lab.suites.coordinator.SSH", side_effect=RemoteError("offline")),
-                  patch("lurker_lab.common.contact.poll", side_effect=TimeoutError("deadline")),
+                  patch("lurker_lab.common.transport.contact.poll", side_effect=TimeoutError("deadline")),
                   patch("subprocess.Popen", side_effect=AssertionError("unexpected process")),
                   redirect_stdout(StringIO())):
                 self.assertEqual(main(["campaign", "--config", str(config), "--packages", str(packages),

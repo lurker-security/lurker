@@ -15,7 +15,7 @@ import tomllib
 from lurker_lab.common.capacity import allocation_capacity
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.common.macos_inputs import ASSETS as MAC_ASSETS
+from lurker_lab.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import bundle_source, package_tools, private_directory
 from lurker_lab.common.version import tools_identity

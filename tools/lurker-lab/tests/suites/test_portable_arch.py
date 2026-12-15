@@ -6,7 +6,7 @@ import tarfile
 import tempfile
 import unittest
 
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.portable_arch import (
     BACKENDS, BACKEND_NAMES, CRYPTO, LICENSES, MANIFEST, PRODUCTS, PROVENANCE, ROOT, inspect_package,
 )

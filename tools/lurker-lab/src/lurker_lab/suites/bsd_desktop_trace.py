@@ -7,13 +7,13 @@ import platform
 import select
 import subprocess
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import reject_constant, sha256_file, unique_object
 from lurker_lab.common import openbsd_guard
 from . import netbsd_guard, pkg_guard
 from .bundles import load_json
 from .desktop_exec import DesktopAppendExecActivity, DesktopExecActivity
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 
 

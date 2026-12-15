@@ -11,7 +11,7 @@ import zipfile
 from lurker_lab.build.deb_build import ASSETS
 from lurker_lab.build.plan import prepare, read_plan
 from lurker_lab.common.inventory import load_site
-from lurker_lab.common.macos_inputs import ASSETS as MAC_ASSETS
+from lurker_lab.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_lab.common.source import checkout_source
 from test_planner import tool_identity
 

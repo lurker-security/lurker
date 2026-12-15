@@ -3,7 +3,7 @@
 import json
 import re
 
-from .ssh import RemoteError
+from lurker_lab.common.transport.ssh import RemoteError
 
 
 LOCK_SCRIPT = r'''

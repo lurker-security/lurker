@@ -3,9 +3,9 @@
 import inspect
 
 from .arch_database import database_sections, inspect_database
-from lurker_lab.common.arch_metadata import BUILD_FIELDS, DEPENDENCIES, PKG_FIELDS, inspect_metadata, parse_metadata
-from lurker_lab.common.arch_mtree import inspect_mtree, mtree_word
-from lurker_lab.common.arch_package import CONTROLS, DIRECTORIES, ZSTD, archive_inventory, inspect_arch
+from lurker_lab.common.formats.arch_metadata import BUILD_FIELDS, DEPENDENCIES, PKG_FIELDS, inspect_metadata, parse_metadata
+from lurker_lab.common.formats.arch_mtree import inspect_mtree, mtree_word
+from lurker_lab.common.formats.arch_package import CONTROLS, DIRECTORIES, ZSTD, archive_inventory, inspect_arch
 from .linux_program import BASE_SOURCE
 
 

@@ -10,7 +10,7 @@ from lurker_lab.common.source import private_directory
 from .bundles import load_json
 from .mounted_identity import MountGuard
 from lurker_lab.common.mount_paths import open_mount_directory
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 from .payload_files import PayloadDirectory, PayloadMismatch, appledouble_records
 from .payload_spec import PAGE_APPEND, SECOND, payload_expectations, verified_payloads
 

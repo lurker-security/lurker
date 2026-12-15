@@ -12,7 +12,7 @@ from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.build.prerequisites import runtime_inputs, inventory as runtime_inventory
 from lurker_lab.common.commands import BUILD_ENVIRONMENT, native_command
-from lurker_lab.common.macos_inputs import ASSETS, snapshot_inputs
+from lurker_lab.common.recipes.macos_inputs import ASSETS, snapshot_inputs
 from lurker_lab.common.validation import digest, fields, integer
 
 

@@ -11,7 +11,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.jobs import live_identity
+from lurker_lab.common.transport.jobs import live_identity
 from lurker_lab.common.records import read_json
 from lurker_lab.common.commands import execute, retained_children, utc_text
 

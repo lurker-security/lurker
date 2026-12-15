@@ -26,7 +26,7 @@ class CMSLibraryTests(unittest.TestCase):
             paths = sorted({path.resolve() for directory in directories for pattern in ("libcrypto.so*", "libcrypto.*.dylib")
                             for path in directory.glob(pattern) if path.is_file()})
             for path in paths:
-                argv = [sys.executable, "-m", "lurker_lab.common.cms_library_probe", str(path), version]
+                argv = [sys.executable, "-m", "lurker_lab.common.checks.cms_library_probe", str(path), version]
                 result = subprocess.run(argv, capture_output=True, text=True, timeout=30)
                 if result.returncode:
                     errors.append((str(path), result.returncode, result.stdout, result.stderr))

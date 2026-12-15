@@ -5,7 +5,7 @@ from pathlib import Path
 import stat
 import time
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import json_bytes, sha256_file
 from .bundles import load_json
 from .catalog import assertion, key_for
@@ -16,7 +16,7 @@ from .macos_image_case import HDIUTIL, MacImageLifecycle, admit_image_case
 from .mount_probe import case_mount_probe
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .payload_spec import storage_sources
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .private_cleanup import cleanup_private_trees
 from .storage_case_inputs import prepare_storage_case_inputs
 

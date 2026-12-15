@@ -10,9 +10,9 @@ import uuid
 
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.freebsd_storage_fixture import administrator_freebsd_fixture_source
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.suites.pkg_program import administrator_python
 
 

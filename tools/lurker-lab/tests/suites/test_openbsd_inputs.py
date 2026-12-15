@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
-from lurker_lab.common.openbsd_inputs import dependency_paths, native_toolchain, observe_inputs, relink_input, stock_relink_archive
+from lurker_lab.common.recipes.openbsd_inputs import dependency_paths, native_toolchain, observe_inputs, relink_input, stock_relink_archive
 from lurker_lab.suites.openbsd_context import verify_context
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 import test_workspace as fixtures
 
 
@@ -31,7 +31,7 @@ class OpenbsdInputBoundaryControls(unittest.TestCase):
             image.__str__.return_value = original
             header = b'\x7fELF\x02\x01\x01' + bytes(9) + b'\x03\x00\x3e\x00'
             image.open.return_value = BytesIO(header)
-            with patch('lurker_lab.common.openbsd_inputs.stock_relink_archive', side_effect=lambda name: (archive, archive.stat())) as protected:
+            with patch('lurker_lab.common.recipes.openbsd_inputs.stock_relink_archive', side_effect=lambda name: (archive, archive.stat())) as protected:
                 self.assertIsNone(relink_input('/usr/local/lib/libc.so.104.0', image, 'amd64'))
                 self.assertIsNone(relink_input('/usr/lib/libm.so.10.1', Path('/usr/lib/libm.so.10.1'), 'amd64'))
                 protected.assert_not_called()
@@ -52,7 +52,7 @@ class OpenbsdInputBoundaryControls(unittest.TestCase):
         archive = SimpleNamespace(st_uid=0, st_gid=2, st_mode=stat.S_IFREG | 0o444, st_nlink=1)
         for layout in ((build, libexec, archive), (build, build, archive), (libexec, libexec, build)):
             with (self.subTest(layout=layout), patch('pwd.getpwnam', return_value=SimpleNamespace(pw_uid=21)),
-                  patch('lurker_lab.common.openbsd_inputs.root_path', return_value=root),
+                  patch('lurker_lab.common.recipes.openbsd_inputs.root_path', return_value=root),
                   patch.object(Path, 'lstat', side_effect=layout)):
                 if layout == (build, libexec, archive):
                     self.assertEqual(stock_relink_archive(original), (root / 'usr/libexec/ld.so.a', archive))
@@ -104,5 +104,5 @@ class NativeOpenbsdInputControls(unittest.TestCase):
             dependency_paths(manifest)
 
     def test_user_controlled_module_search_roots_cannot_be_observed_as_native_tools(self):
-        with patch('lurker_lab.common.openbsd_inputs.PERL_ROOTS', (str(self.fixture.root),)), self.assertRaises(ValueError):
+        with patch('lurker_lab.common.recipes.openbsd_inputs.PERL_ROOTS', (str(self.fixture.root),)), self.assertRaises(ValueError):
             native_toolchain()

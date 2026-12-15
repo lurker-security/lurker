@@ -9,7 +9,7 @@ import subprocess
 
 from lurker_lab.common.commands import stop_group
 from lurker_lab.common.validation import seconds_left
-from lurker_lab.common.jobs import birth_signature
+from lurker_lab.common.transport.jobs import birth_signature
 from lurker_lab.common.records import sha256_file
 
 

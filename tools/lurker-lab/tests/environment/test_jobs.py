@@ -8,7 +8,7 @@ from unittest.mock import patch
 import tempfile
 import unittest
 
-from lurker_lab.common.jobs import birth_signature, launch_job, live_identity, observe_job, process_identity
+from lurker_lab.common.transport.jobs import birth_signature, launch_job, live_identity, observe_job, process_identity
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.environment.report_runtime import inventory
 
@@ -48,10 +48,10 @@ class JobTests(unittest.TestCase):
             self.assertEqual(process_identity(os.getpid(),'UTC'),expected)
 
     def test_linux_birth_uses_kernel_ticks_and_distinguishes_boots(self):
-        with (patch('lurker_lab.common.jobs.platform.system', return_value='Linux'),
-              patch('lurker_lab.common.jobs.linux_process_boot', return_value='original-boot') as boot,
-              patch('lurker_lab.common.jobs.linux_process_stat', return_value={'start_ticks': 321}) as stat,
-              patch('lurker_lab.common.jobs.process_identity', side_effect=['old wall time', 'new wall time']) as ps):
+        with (patch('lurker_lab.common.transport.jobs.platform.system', return_value='Linux'),
+              patch('lurker_lab.common.transport.jobs.linux_process_boot', return_value='original-boot') as boot,
+              patch('lurker_lab.common.transport.jobs.linux_process_stat', return_value={'start_ticks': 321}) as stat,
+              patch('lurker_lab.common.transport.jobs.process_identity', side_effect=['old wall time', 'new wall time']) as ps):
             record = {'pid': 42, 'signature': birth_signature(42, 'UTC'), 'signature_tz': 'UTC'}
             self.assertTrue(live_identity(record))
             ps.assert_not_called()
@@ -98,7 +98,7 @@ class JobTests(unittest.TestCase):
             root = Path(directory)
             original = {"pid": 42, "signature": "recorded process birth"}
             atomic_json(root / "worker.json", original)
-            with patch("lurker_lab.common.jobs.process_identity", side_effect=subprocess.TimeoutExpired("ps", 10)):
+            with patch("lurker_lab.common.transport.jobs.process_identity", side_effect=subprocess.TimeoutExpired("ps", 10)):
                 state = observe_job(root)
                 self.assertEqual((state["status"], state["worker"]), ("process-check-pending", original))
                 atomic_json(root / "terminal.json", {"status": "PASS"})

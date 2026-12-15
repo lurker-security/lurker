@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 import subprocess
 
-from lurker_lab.common.jobs import live_identity
+from lurker_lab.common.transport.jobs import live_identity
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import package_tools, private_directory, transfer_file
-from lurker_lab.common.ssh import SSH
+from lurker_lab.common.transport.ssh import SSH
 from lurker_lab.common.version import tools_identity
 
 

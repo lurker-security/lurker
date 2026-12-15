@@ -3,7 +3,7 @@ import io
 import stat
 import unittest
 
-from lurker_lab.common.cpio import inspect_newc
+from lurker_lab.common.formats.cpio import inspect_newc
 
 
 def archive(items, *, crc=False):

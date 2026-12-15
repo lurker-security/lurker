@@ -1,7 +1,7 @@
 import hashlib
 import unittest
 
-from lurker_lab.common.gentoo_metadata import inspect_metadata, repository_files
+from lurker_lab.common.formats.gentoo_metadata import inspect_metadata, repository_files
 
 
 COMMIT = 'a' * 40

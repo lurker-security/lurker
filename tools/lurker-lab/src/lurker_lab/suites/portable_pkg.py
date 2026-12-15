@@ -7,11 +7,11 @@ import subprocess
 import tarfile
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.common.pkg_inputs import PKG, administrator_file, dependency_paths
-from lurker_lab.common.pkg_package import inspect_pkg
+from lurker_lab.common.recipes.pkg_inputs import PKG, administrator_file, dependency_paths
+from lurker_lab.common.formats.pkg_package import inspect_pkg
 from .portable_pkg_archive import BACKENDS, CRYPTO, LICENSES, METADATA, PROVENANCE, read_payload
 from .schema import digest, fields
-from lurker_lab.common.unix_stage import MANIFEST, PRODUCTS, resolve_bundled_dependency
+from lurker_lab.common.formats.unix_stage import MANIFEST, PRODUCTS, resolve_bundled_dependency
 
 
 TARGETS = {"freebsd": ("FreeBSD", "amd64"), "dragonflybsd": ("DragonFly", "x86_64")}

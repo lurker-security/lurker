@@ -6,7 +6,7 @@ import unittest
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.lock import HostLock
-from lurker_lab.common.ssh import Identity, SSH
+from lurker_lab.common.transport.ssh import Identity, SSH
 
 
 class LockTests(unittest.TestCase):

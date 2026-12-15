@@ -9,9 +9,9 @@ import tempfile
 import unittest
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.common.native_probe import native_query
-from lurker_lab.common.netbsd_metadata import inspect_build_info, inspect_plist
-from lurker_lab.common.netbsd_package import archive_inventory, inspect_netbsd
+from lurker_lab.common.checks.native_probe import native_query
+from lurker_lab.common.formats.netbsd_metadata import inspect_build_info, inspect_plist
+from lurker_lab.common.formats.netbsd_package import archive_inventory, inspect_netbsd
 import test_netbsd_metadata as fixtures
 
 

@@ -15,17 +15,17 @@ import time
 from threading import Lock
 import uuid
 
-from lurker_lab.common.contact import contacts
+from lurker_lab.common.transport.contact import contacts
 from lurker_lab.common.inventory import Host
-from lurker_lab.common.jobs import remote_job
-from lurker_lab.common.polling import poll
+from lurker_lab.common.transport.jobs import remote_job
+from lurker_lab.common.transport.polling import poll
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory, transfer_file
-from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
-from lurker_lab.common.ssh import Identity, RemoteCommandError, RemoteError, SSH, inspect_hosts, ssh_options
+from lurker_lab.common.transport.ssh import IDENTITY_PROBE, parse_identity
+from lurker_lab.common.transport.ssh import Identity, RemoteCommandError, RemoteError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.interpreter import resolve
-from lurker_lab.common.guest_reboot import same_machine
+from lurker_lab.common.transport.guest_reboot import same_machine
 from .bundles import load_json
 from .collection import collection_lock, ingest
 from lurker_lab.common.commands import utc_now, utc_text
@@ -35,7 +35,7 @@ from .frozen import verify_archive
 from .full_report import publish_full_report
 from .inputs_transfer import pack_inputs
 from .package_transfer import transfer_package
-from lurker_lab.common.physical_mac import hardware_problem
+from lurker_lab.common.checks.physical_mac import hardware_problem
 from .qa_planner import prepare_qa
 from .publication import publish_snapshot
 from .progress import observed_progress, record_progress

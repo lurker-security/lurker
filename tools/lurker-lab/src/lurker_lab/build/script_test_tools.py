@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import platform
 
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 
 def input_stage(case, inputs, environment, label, argv):

@@ -12,7 +12,7 @@ from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256
 from lurker_lab.suites.catalog import pilot_catalog
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
-from lurker_lab.common.macos_inputs import ASSETS as MACOS_ASSETS
+from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
 from lurker_lab.build.deb_build import ASSETS as LINUX_ASSETS
 from lurker_lab.suites import reader_seeds
 from lurker_lab.suites.development_catalog import development_catalog
@@ -47,7 +47,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.site = replace(site, output_root=self.fixture.root / "coordinator", fixture_cache=self.fixture.root / "fixture-cache")
 
     def prepare(self, identifier="pilot-native-control", host="debian", suite="smoke"):
-        with patch("lurker_lab.common.ssh.SSH.run", side_effect=AssertionError("planning must precede SSH")), \
+        with patch("lurker_lab.common.transport.ssh.SSH.run", side_effect=AssertionError("planning must precede SSH")), \
              patch("lurker_lab.suites.fixtures.bundled_pdf", side_effect=OSError("missing bundled fixture")):
             return prepare_pilot(self.site, self.source, "HEAD", host, version=tool_identity(), identifier=identifier, suite=suite)
 
@@ -104,7 +104,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
 
         with (patch("lurker_lab.suites.planner.qualification_catalog", side_effect=control_catalog) as admission,
               patch("lurker_lab.suites.fixtures.bundled_pdf", side_effect=OSError("missing bundled fixture")),
-              patch("lurker_lab.common.ssh.SSH.run", side_effect=AssertionError("planning must precede SSH"))):
+              patch("lurker_lab.common.transport.ssh.SSH.run", side_effect=AssertionError("planning must precede SSH"))):
             root = prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
         lockfile_sha = sha256_file(self.source / "Cargo.lock")
         self.assertEqual([call.args[0] for call in admission.call_args_list], ["0" * 64, lockfile_sha])

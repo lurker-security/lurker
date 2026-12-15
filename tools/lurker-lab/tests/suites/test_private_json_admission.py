@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_json,read_json
 from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.linux_process_identity import linux_process_identity

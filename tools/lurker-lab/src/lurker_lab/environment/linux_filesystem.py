@@ -4,7 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from lurker_lab.common.filesystem_probes import linux_marker as marker
+from lurker_lab.common.checks.filesystem_probes import linux_marker as marker
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import private_directory
 from .build_inputs import compatible_retained_inputs, fingerprint

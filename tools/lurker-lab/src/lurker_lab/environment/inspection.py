@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory(prefix='lurker-inspect-') as temporary:
  import subprocess
  from lurker_lab.common.inventory import Host
  from lurker_lab.common.records import read_json,sha256_file
- from lurker_lab.common.ssh import IDENTITY_PROBE,parse_identity
+ from lurker_lab.common.transport.ssh import IDENTITY_PROBE,parse_identity
  from lurker_lab.environment.packages import package_adapter
  host=Host(**request['host'])
  identity=parse_identity(host,subprocess.check_output(['/bin/sh','-c',IDENTITY_PROBE]))

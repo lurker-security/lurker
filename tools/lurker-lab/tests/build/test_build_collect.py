@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.build.collect import collect, fetch
-from lurker_lab.common.ssh import RemoteError
+from lurker_lab.common.transport.ssh import RemoteError
 
 
 class CollectionControls(unittest.TestCase):

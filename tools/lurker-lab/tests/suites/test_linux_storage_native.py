@@ -15,14 +15,14 @@ import uuid
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.source import package_tools
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.encrypted_control import administrator_encrypted_control_source,administrator_encrypted_inspect_source
 from lurker_lab.suites.linux_guard import administrator_python
 from lurker_lab.suites.linux_storage_identity import administrator_storage_source
 from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.mounted_payload import payload_actions
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.suites.payload_inputs import load_payload_inputs
 from lurker_lab.suites.private_json import execute_private_json
 

@@ -10,7 +10,7 @@ import select
 import subprocess
 import time
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_json,json_bytes
 from lurker_lab.common.source import private_directory
 from .bundles import load_json

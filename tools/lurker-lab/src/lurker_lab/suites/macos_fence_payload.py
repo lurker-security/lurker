@@ -10,7 +10,7 @@ import stat
 import subprocess
 import sys
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import json_bytes, sha256_file
 from .mount_probe import NativeMountProbe
 from .mounted_identity import MountGuard

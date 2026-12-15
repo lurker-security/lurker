@@ -21,7 +21,7 @@ from unittest.mock import patch
 from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.common.ssh import Identity, NATIVE_IDENTITIES, inspect_hosts
+from lurker_lab.common.transport.ssh import Identity, NATIVE_IDENTITIES, inspect_hosts
 from lurker_lab.environment.profiles import load_profile
 from lurker_lab.environment.probes import tool_probe
 from lurker_lab.suites import worker
@@ -34,7 +34,7 @@ from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.evidence_transfer import pack_bundle
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.common.physical_mac import PROBE
+from lurker_lab.common.checks.physical_mac import PROBE
 from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
 import test_planner as fixtures
 
@@ -101,7 +101,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                     terminal[identity.host_id] = current
                 if identity.host_id == drop_launch_reply:
                     if package:
-                        from lurker_lab.common.ssh import RemoteError
+                        from lurker_lab.common.transport.ssh import RemoteError
                         raise RemoteError('controlled SSH interruption after launch acceptance')
                     raise RuntimeError('controlled SSH interruption after launch acceptance')
             if current is None:

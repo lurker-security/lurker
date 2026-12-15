@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 
 APPLE_PYTHON = Path('/Library/Developer/CommandLineTools/usr/bin/python3')

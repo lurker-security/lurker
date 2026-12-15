@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.inventory import Host
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.environment.profiles import load_profile
 from lurker_lab.suites import legacy_preflight as preflight, preflight as qa
 

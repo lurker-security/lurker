@@ -5,13 +5,13 @@ from pathlib import Path, PurePosixPath
 import secrets
 import time
 
-from lurker_lab.common.jobs import remote_job
-from lurker_lab.common.polling import poll
+from lurker_lab.common.transport.jobs import remote_job
+from lurker_lab.common.transport.polling import poll
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from lurker_lab.common.source import private_directory, transfer_file
-from lurker_lab.common.ssh import Identity, RemoteError, identify
-from lurker_lab.common.guest_reboot import (
+from lurker_lab.common.transport.ssh import Identity, RemoteError, identify
+from lurker_lab.common.transport.guest_reboot import (
     capture, require_reboot_assignment, launch_locked_reboot, observe_new_boot, owner_record, same_machine,
 )
 from .permissions import require_power_target

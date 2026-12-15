@@ -6,13 +6,13 @@ import time
 
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.interpreter import resolve
-from lurker_lab.common.jobs import remote_job
+from lurker_lab.common.transport.jobs import remote_job
 from lurker_lab.common.lock import HostLock
-from lurker_lab.common.physical_mac import hardware_problem
-from lurker_lab.common.polling import poll
+from lurker_lab.common.checks.physical_mac import hardware_problem
+from lurker_lab.common.transport.polling import poll
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory, transfer_file
-from lurker_lab.common.ssh import SSH, RemoteCommandError, identify
+from lurker_lab.common.transport.ssh import SSH, RemoteCommandError, identify
 from lurker_lab.common.validation import timestamp
 from .collect import collect
 from .retire import retire

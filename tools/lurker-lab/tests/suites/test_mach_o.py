@@ -4,7 +4,7 @@ import struct
 import tempfile
 import unittest
 
-from lurker_lab.common.mach_o import inspect_macho
+from lurker_lab.common.formats.mach_o import inspect_macho
 
 
 def image(code=b'fixed native executable text', cpu=0x0100000C, extra_command=b'', deployment=26 << 16, *, filetype=2):

@@ -9,11 +9,11 @@ import subprocess
 import tarfile
 
 from .bundles import load_json
-from lurker_lab.common.deb_package import CONTROL_FIELDS, DEPENDENCIES, archive_name, native_tar
-from lurker_lab.common.linux_payload import validate_files
+from lurker_lab.common.formats.deb_package import CONTROL_FIELDS, DEPENDENCIES, archive_name, native_tar
+from lurker_lab.common.formats.linux_payload import validate_files
 from .portable_deb_elf import LOADER, check_libraries, elf_info
 from .schema import digest, fields, schema, sequence, text
-from lurker_lab.common.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, resolve_bundled_dependency
+from lurker_lab.common.formats.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, resolve_bundled_dependency
 
 
 def check_container(path):

@@ -5,11 +5,11 @@ from datetime import timedelta
 from pathlib import Path
 
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.common.contact import contacts
+from lurker_lab.common.transport.contact import contacts
 from lurker_lab.common.inventory import HOST_IDS, Host
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import private_directory
-from lurker_lab.common.ssh import SSH
+from lurker_lab.common.transport.ssh import SSH
 from .dispatch import dispatch
 from .stage import RELEASE_SECONDS, redact
 from .verify import verify_host

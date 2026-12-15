@@ -6,11 +6,11 @@ import re
 import stat
 
 from .bundles import load_json
-from lurker_lab.common.cpio import inspect_newc
-from lurker_lab.common.elf_libraries import elf_library_names
-from lurker_lab.common.linux_payload import validate_files
+from lurker_lab.common.formats.cpio import inspect_newc
+from lurker_lab.common.formats.elf_libraries import elf_library_names
+from lurker_lab.common.formats.linux_payload import validate_files
 from .schema import digest, evidence_path, fields, schema, sequence, text
-from lurker_lab.common.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, link_target
+from lurker_lab.common.formats.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, link_target
 
 
 PREFIX = 'usr/lib/lurker/'

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from lurker_lab.build import cli
 from lurker_lab.common.records import read_json
-from lurker_lab.common.ssh import RemoteCommandError, RemoteError
+from lurker_lab.common.transport.ssh import RemoteCommandError, RemoteError
 
 
 class BuildCliTests(unittest.TestCase):
@@ -43,7 +43,7 @@ class BuildCliTests(unittest.TestCase):
         # An unreachable host that reconnects and rejects sudo has the same
         # prerequisite problem as one that was reachable on its first probe.
         replies = [RemoteError("disconnected")] + [RemoteCommandError("sudo", 1) for _ in range(11)]
-        self.enterContext(patch("lurker_lab.common.contact.time.sleep"))
+        self.enterContext(patch("lurker_lab.common.transport.contact.time.sleep"))
         ssh = self.enterContext(patch("lurker_lab.build.coordinator.SSH", side_effect=replies))
         output = self.enterContext(contextlib.redirect_stdout(io.StringIO()))
         self.assertEqual(cli.main(["all", "--config", str(site), "--repo", ".", "--commit", "HEAD",

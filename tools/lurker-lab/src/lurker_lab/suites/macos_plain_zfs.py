@@ -14,9 +14,9 @@ from .macos_backing import exact_transport
 from .macos_guard import boot_fields, guard_owner, trusted_path
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import DISKUTIL, image_identity
-from lurker_lab.common.macos_images import native_plist
+from lurker_lab.common.formats.macos_images import native_plist
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 
 IMAGE_BYTES = 256 * 1024**2

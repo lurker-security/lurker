@@ -51,7 +51,7 @@ def build_linux(case, inputs, identity, state, assets, kind):
         packet['commit'] = inputs.product['commit']
         del packet['journal']
     atomic_json(request, packet)
-    code = 'import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.common.' + selected['auditor'] + ' import main;raise SystemExit(main())'
+    code = 'import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.common.formats.' + selected['auditor'] + ' import main;raise SystemExit(main())'
     verifier = [inputs.tools['python'], '-I', '-B', '-c', code, str(inputs.tools_archive), '--request', str(request), '--output', str(output)]
 
     def audit(result):

@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.commands import utc_now,utc_text
-from lurker_lab.common.native_probe import NativeProbeTimeout
+from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 from lurker_lab.suites.storage_create_authority import LinuxCreatePromptAuthority
 from lurker_lab.suites.storage_prompts import linux_prompt_context
 

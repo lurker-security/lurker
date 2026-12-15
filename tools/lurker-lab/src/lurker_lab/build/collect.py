@@ -12,7 +12,7 @@ from lurker_lab.common.capacity import allocation_capacity
 from lurker_lab.common.packages import SUFFIX, target, validate_manifest
 from lurker_lab.common.records import sha256_file, sync_directory
 from lurker_lab.common.source import private_directory
-from lurker_lab.common.ssh import RemoteError, ssh_options
+from lurker_lab.common.transport.ssh import RemoteError, ssh_options
 from lurker_lab.common.validation import digest, integer
 from .pipeline import package_name, recipes
 from .stage import BuildStopped

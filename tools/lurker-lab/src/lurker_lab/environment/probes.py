@@ -6,7 +6,7 @@ import re
 import shutil
 import subprocess
 
-from lurker_lab.common.probes import capability, resolve_tool, tool_environment
+from lurker_lab.common.checks.probes import capability, resolve_tool, tool_environment
 
 
 def tool_probe(name, host, environment, args, *, minimum=None):

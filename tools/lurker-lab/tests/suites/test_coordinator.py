@@ -14,7 +14,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.common.jobs import live_identity, observe_job
+from lurker_lab.common.transport.jobs import live_identity, observe_job
 from lurker_lab.common.source import private_directory
 from lurker_lab.suites import worker
 from lurker_lab.common.commands import retained_children
@@ -30,7 +30,7 @@ import test_worker as fixtures
 
 class DurableCoordinatorTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("lurker_lab.common.ssh.SSH.run", side_effect=AssertionError("unexpected live SSH")))
+        self.enterContext(patch("lurker_lab.common.transport.ssh.SSH.run", side_effect=AssertionError("unexpected live SSH")))
         self.fixture = fixtures.NativeWorkerControlTests()
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
@@ -180,7 +180,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         lock.assert_not_called()
 
     def test_wait_retries_timed_out_observations_without_another_launch(self):
-        from lurker_lab.common.ssh import RemoteTimeout
+        from lurker_lab.common.transport.ssh import RemoteTimeout
 
         observed = [{"status": "absent"}, {"status": "running"}, RemoteTimeout("banner exchange timed out"),
                     {"status": "process-check-pending"}, {"status": "terminal", "result": {"worker": "original"}}]
@@ -200,7 +200,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         lock.return_value.acquire.assert_called_once()
 
     def test_qa_transfer_retry_rechecks_boot_and_never_replays_launch(self):
-        from lurker_lab.common.ssh import RemoteError
+        from lurker_lab.common.transport.ssh import RemoteError
         from lurker_lab.suites.coordinator import prepare_call
         plan = {"schema": 3, "deadline": "2099-01-01T00:00:00Z"}
         prefix = "lurker_lab.suites.coordinator."
@@ -222,7 +222,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         job = private_directory(self.root / "job")
         atomic_json(job / "worker.json", {"pid": 10})
         atomic_json(job / "progress.json", progress)
-        with patch("lurker_lab.common.jobs.live_identity", return_value=True):
+        with patch("lurker_lab.common.transport.jobs.live_identity", return_value=True):
             state = observe_job(job)
         with redirect_stdout(StringIO()) as output:
             self.assertEqual(record_progress(state, plan, self.host.id, self.root), progress)
@@ -232,7 +232,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.assertEqual(read_json(self.root / "progress.json"), progress)
 
     def test_lost_launch_reply_reconnects_to_original_job(self):
-        from lurker_lab.common.ssh import RemoteError
+        from lurker_lab.common.transport.ssh import RemoteError
 
         terminal = {"status": "terminal", "result": {"worker": "original"}}
         prefix = "lurker_lab.suites.coordinator."
@@ -295,7 +295,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.assertEqual([call.args[4] for call in job.call_args_list], ["observe-claim", "observe-claim"])
 
     def test_package_worker_missing_after_lost_reply_is_never_launched_twice(self):
-        from lurker_lab.common.ssh import RemoteError
+        from lurker_lab.common.transport.ssh import RemoteError
         prefix = "lurker_lab.suites.coordinator."
         self.start()
         frozen = self.frozen | {"plan": self.frozen["plan"] | {"schema": 3, "deadline": "2099-01-01T00:00:00Z"}}

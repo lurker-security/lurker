@@ -3,9 +3,9 @@
 import hashlib
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
-from lurker_lab.common.bsd_payload import validate_bsd_files
-from lurker_lab.common.pkg_inputs import observe_inputs
-from lurker_lab.common.pkg_package import validate_files
+from lurker_lab.common.formats.bsd_payload import validate_bsd_files
+from lurker_lab.common.recipes.pkg_inputs import observe_inputs
+from lurker_lab.common.formats.pkg_package import validate_files
 from lurker_lab.common.validation import digest
 
 
@@ -57,7 +57,7 @@ def build_pkg(case, inputs, identity, state):
     atomic_json(request, {"package": str(package), "sha256": package_sha, "files": files, "version": version,
                           "system": identity.system, "abi": native["abi"], "altabi": native["altabi"],
                           "osreldate": native["osreldate"], "dependencies": native["dependencies"]})
-    code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.common.pkg_package import main;raise SystemExit(main())"
+    code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.common.formats.pkg_package import main;raise SystemExit(main())"
     verifier = [inputs.tools["python"], "-I", "-B", "-c", code, str(inputs.tools_archive), "--request", str(request), "--output", str(output)]
 
     def observe(result):

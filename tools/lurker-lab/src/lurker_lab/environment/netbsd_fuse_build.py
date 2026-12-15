@@ -9,7 +9,7 @@ import subprocess
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .build_inputs import fingerprint
-from lurker_lab.common.netbsd_fuse_probe import LIBRARIES
+from lurker_lab.common.checks.netbsd_fuse_probe import LIBRARIES
 from .protected_install import artifact_inventory
 from .sdk_steps import command
 
@@ -23,7 +23,7 @@ PATCHED = {"lib/libperfuse/ops.c": "14c9420fdec410c1aa75708a7ed1da289afc71c4557b
            "lib/libpuffs/dispatcher.c": "48258182f3afe0f02c5f95afc638bc62b4f981acb889088e7a020d35e5f890df",
            "lib/librefuse/fuse_internal.h": "ba68b2e4dc97cb666baf4b90289b2369dd259585d934d3e607d5ed6299ebfe44",
            "lib/librefuse/refuse.c": "4ed7de2a96895c9bcb26bccaa21d3a264257dee91ef84be2c61f2eda76fe04a1"}
-PRIVATE_CHILD = "import json,sys; sys.path.insert(0,sys.argv.pop(1)); from lurker_lab.common.netbsd_fuse_probe import native; print(json.dumps(native(sys.argv[1],administrator=False)))"
+PRIVATE_CHILD = "import json,sys; sys.path.insert(0,sys.argv.pop(1)); from lurker_lab.common.checks.netbsd_fuse_probe import native; print(json.dumps(native(sys.argv[1],administrator=False)))"
 
 
 def verify_output(output, identity, inputs):

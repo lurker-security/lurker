@@ -7,15 +7,15 @@ import stat
 import tarfile
 import zlib
 
-from lurker_lab.common.arch_metadata import PKG_FIELDS, inspect_metadata, parse_metadata
-from lurker_lab.common.arch_package import ZSTD, archive_inventory
+from lurker_lab.common.formats.arch_metadata import PKG_FIELDS, inspect_metadata, parse_metadata
+from lurker_lab.common.formats.arch_package import ZSTD, archive_inventory
 from .bundles import load_json
-from lurker_lab.common.linux_payload import validate_files
-from lurker_lab.common.native_probe import native_query
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.formats.linux_payload import validate_files
+from lurker_lab.common.checks.native_probe import native_query
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .portable_arch_runtime import BACKENDS, CRYPTO, inspect_runtime
 from .schema import digest, evidence_path, sequence, text
-from lurker_lab.common.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, resolve_bundled_dependency
+from lurker_lab.common.formats.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, resolve_bundled_dependency
 
 
 ROOT = 'usr/lib/lurker/'

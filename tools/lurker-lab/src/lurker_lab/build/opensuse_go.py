@@ -8,7 +8,7 @@ import subprocess
 
 from lurker_lab.common.records import sha256_file
 
-from lurker_lab.common.rpm_package import RPM, RPM_DB, RPM_MACROS, RPM_RC
+from lurker_lab.common.formats.rpm_package import RPM, RPM_DB, RPM_MACROS, RPM_RC
 
 
 def trusted_path(path):

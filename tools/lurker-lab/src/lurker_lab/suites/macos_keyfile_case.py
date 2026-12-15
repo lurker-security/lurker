@@ -12,7 +12,7 @@ from .macos_guardian_evidence import mount_record
 from .macos_image_case import DISKUTIL, MacImageLifecycle, admit_image_case, held_image_mount, image_identity
 from .macos_veracrypt_evidence import mounted_dos_volume, veracrypt_listing
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .storage_source_digest import VERACRYPT_FILE_BYTES
 from .storage_keyfile_regression import keyfile_arguments, prepare_binary_keyfiles
 

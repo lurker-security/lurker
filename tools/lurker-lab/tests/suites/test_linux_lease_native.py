@@ -12,10 +12,10 @@ import subprocess
 import unittest
 import uuid
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json,json_bytes,sha256_file
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.encrypted_control import encrypted_control_unreferenced
 from lurker_lab.suites.linux_guard import administrator_python,root_directory,save_record
 from lurker_lab.suites.linux_lease_identity import lease_primitives_source
@@ -24,7 +24,7 @@ from lurker_lab.suites.linux_lease_watch import LinuxLeaseWatch,linux_pidfd_witn
 from lurker_lab.suites.linux_lease_retirement import administrator_lease_absence_source
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux_process_identity import linux_process_identity
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 
 
 def native_lease_holder_source(*,root_client=False):

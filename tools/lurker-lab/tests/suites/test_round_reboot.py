@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_bytes, atomic_json
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.freebsd_shutdown import V10_KEY
 from lurker_lab.suites.payload_spec import payload_expectations
 from lurker_lab.suites.round_reboot import FIXTURE_ROOT, reboot_stage_name, run_reboot_case
@@ -36,7 +36,7 @@ class RoundRebootTests(unittest.TestCase):
         atomic_bytes(self.local / 'credential', b'original credential')
 
     def test_interrupted_resume_observes_the_same_claim_without_relaunch(self):
-        from lurker_lab.common.ssh import RemoteError
+        from lurker_lab.common.transport.ssh import RemoteError
         from lurker_lab.suites.round_reboot import continue_reboot_case
         host = SimpleNamespace(id='freebsd', allow_reboot=True, allow_hardware_stress_tests=False)
         plan = {'schema': 3, 'round': 'round', 'plan': [{'key': V10_KEY}], 'deadline': '2099-01-01T00:00:00Z'}

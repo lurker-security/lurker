@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import read_json
-from lurker_lab.common.ssh import RemoteCommandError
+from lurker_lab.common.transport.ssh import RemoteCommandError
 from lurker_lab.environment.xcode_bootstrap import prepare
 
 

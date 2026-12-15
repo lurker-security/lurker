@@ -205,7 +205,7 @@ class Case:
         if sudo_prefix and (argv[:3] != [sudo_prefix + '/sudo', '-n', '--'] or close[0] != sudo_prefix + '/lurker'):
             raise ValueError('BSD cleanup requires noninteractive sudo and the installed CLI')
         if host in {'freebsd', 'dragonflybsd'}:
-            from lurker_lab.common.pkg_inputs import administrator_file
+            from lurker_lab.common.recipes.pkg_inputs import administrator_file
             if administrator_file(argv[0])[0] != argv[0]:
                 raise ValueError('BSD cleanup sudo differs from its administrator path')
         if host == 'netbsd':

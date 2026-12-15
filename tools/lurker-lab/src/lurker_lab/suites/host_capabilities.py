@@ -7,10 +7,11 @@ import stat
 import subprocess
 
 from lurker_lab.common.records import read_json, sha256_file
-from lurker_lab.common import age_probe, cms_probe, gnupg_probe, linux_kernel
-from lurker_lab.common.probes import capability
-from lurker_lab.common.component_proof import trusted_path
-from lurker_lab.common.component_proof import observe_installation
+from lurker_lab.common.checks import age_probe, cms_probe, gnupg_probe
+from lurker_lab.common import linux_kernel
+from lurker_lab.common.checks.probes import capability
+from lurker_lab.common.recipes.component_proof import trusted_path
+from lurker_lab.common.recipes.component_proof import observe_installation
 
 
 LINUX_FILESYSTEM_HELPERS = (
@@ -36,11 +37,11 @@ def linux_filesystem_helper():
 
 def filesystem_helper(system, environment):
     if system == "Linux":
-        from lurker_lab.common.filesystem_probes import linux_marker as marker
+        from lurker_lab.common.checks.filesystem_probes import linux_marker as marker
         path = linux_filesystem_helper()
         name = "host.linux-filesystem"
     else:
-        from lurker_lab.common.filesystem_probes import guardian_marker as marker
+        from lurker_lab.common.checks.filesystem_probes import guardian_marker as marker
         path = "/usr/local/sbin/lklfuse-host-guardian"
         name = "host.freebsd-guardian"
         trusted_path(path)
@@ -50,7 +51,7 @@ def filesystem_helper(system, environment):
 
 
 def corrected_driver(environment):
-    from lurker_lab.common.filesystem_probes import UFS2_SOURCE as SOURCE
+    from lurker_lab.common.checks.filesystem_probes import UFS2_SOURCE as SOURCE
     # Upstream fuse-ufs also accepts --help. Verify the protected artifact and
     # both corrections before any case can mount through this binary.
     installed = observe_installation("linux-ufs2", "fuse-ufs")
@@ -118,7 +119,7 @@ def native_capabilities(host, identity, owner, environment, journal, required):
     elif identity.system == "FreeBSD":
         measure(["host.freebsd-guardian"], lambda: filesystem_helper(identity.system, environment))
     elif identity.system == "NetBSD":
-        from lurker_lab.common import netbsd_fuse_probe
+        from lurker_lab.common.checks import netbsd_fuse_probe
         measure(["host.netbsd-fuse"], lambda: netbsd_fuse_probe.probe(host, environment, journal))
     elif identity.system == "Darwin":
         from lurker_lab.common import macos

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from lurker_lab.common.packages import SUFFIX, target
 from lurker_lab.common.records import sha256_file
-from lurker_lab.common.release_profile import BACKENDS, LINUX, PRODUCTS
+from lurker_lab.common.recipes.release_profile import BACKENDS, LINUX, PRODUCTS
 from .deb_build import build_deb
 from .linux_build import build_linux
 from .macos_release import build_macos

@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.suites.x11_desktop import run_desktop
 import test_x11_probe_native as fixture
 

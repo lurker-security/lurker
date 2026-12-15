@@ -2,7 +2,7 @@
 
 import hashlib
 
-from lurker_lab.common.netbsd_metadata import inspect_build_info, inspect_plist
+from lurker_lab.common.formats.netbsd_metadata import inspect_build_info, inspect_plist
 from .schema import digest
 
 

@@ -9,11 +9,11 @@ import sys
 import traceback
 
 from lurker_lab.common.inventory import Host
-from lurker_lab.common.jobs import start_worker
+from lurker_lab.common.transport.jobs import start_worker
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import checkout_source, observe_checkout, private_directory
-from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
+from lurker_lab.common.transport.ssh import IDENTITY_PROBE, parse_identity
 from lurker_lab.common import linux_kernel
 from .packages import prepare_packages
 from .package_checkpoint import prepare as prepare_package_stage
@@ -21,7 +21,7 @@ from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile, select_tools
 from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
-from lurker_lab.common import age_probe, cms_probe, gnupg_probe
+from lurker_lab.common.checks import age_probe, cms_probe, gnupg_probe
 from . import activation, build_inputs, freebsd_guardian, linux_filesystem, linux_ufs2, netbsd_fuse, report_runtime, sdks, tool_aliases
 from .linux_ufs_formatter import prepare_formatter
 

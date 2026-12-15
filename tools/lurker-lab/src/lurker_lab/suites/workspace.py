@@ -1,6 +1,6 @@
 """Compatibility adapters for archived source-round controls only."""
 
-from lurker_lab.common.native_inputs import NativeInputs as BuildInputs
+from lurker_lab.common.recipes.native_inputs import NativeInputs as BuildInputs
 
 
 def source_clean(case, inputs):

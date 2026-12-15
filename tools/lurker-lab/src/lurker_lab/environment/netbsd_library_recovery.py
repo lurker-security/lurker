@@ -6,7 +6,7 @@ import subprocess
 
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.records import read_json, sha256_file
-from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
+from lurker_lab.common.transport.ssh import IDENTITY_PROBE, parse_identity
 from .netbsd_library_install import execute
 
 

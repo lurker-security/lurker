@@ -6,9 +6,9 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.inventory import Host
-from lurker_lab.common.ssh import parse_identity
+from lurker_lab.common.transport.ssh import parse_identity
 from lurker_lab.suites.coordinator import observe_host
-from lurker_lab.common.physical_mac import hardware_problem
+from lurker_lab.common.checks.physical_mac import hardware_problem
 
 
 class PhysicalMacTests(unittest.TestCase):

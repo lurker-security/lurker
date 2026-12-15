@@ -5,7 +5,7 @@ import platform
 
 from lurker_lab.common.records import sha256_file
 from .netbsd_guard import root_path
-from lurker_lab.common.netbsd_metadata import validate_dependencies
+from lurker_lab.common.formats.netbsd_metadata import validate_dependencies
 from .schema import digest, fields
 
 

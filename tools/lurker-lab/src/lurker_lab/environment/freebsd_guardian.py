@@ -6,8 +6,8 @@ import re
 import shutil
 import subprocess
 
-from lurker_lab.common.filesystem_probes import GUARDIAN_PROTOCOL, guardian_marker as marker
-from lurker_lab.common.jobs import live_identity
+from lurker_lab.common.checks.filesystem_probes import GUARDIAN_PROTOCOL, guardian_marker as marker
+from lurker_lab.common.transport.jobs import live_identity
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .build_inputs import compatible_retained_inputs, fingerprint

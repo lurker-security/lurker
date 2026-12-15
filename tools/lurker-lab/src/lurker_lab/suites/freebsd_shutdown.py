@@ -12,10 +12,10 @@ from lurker_lab.common.inventory import remote_path
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, sha256_file
 from lurker_lab.common.source import package_tools, private_directory, transfer_file
-from lurker_lab.common.ssh import Identity, RemoteError, SSH, identify
+from lurker_lab.common.transport.ssh import Identity, RemoteError, SSH, identify
 from lurker_lab.common.version import tools_identity
 from lurker_lab.common.interpreter import resolve
-from lurker_lab.common.guest_reboot import (
+from lurker_lab.common.transport.guest_reboot import (
     capture, confirm_locked_handoff, launch_locked_reboot, observe_new_boot, owner_record,
     require_reboot_assignment, same_machine,
 )

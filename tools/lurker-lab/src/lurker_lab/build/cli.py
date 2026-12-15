@@ -6,7 +6,7 @@ import re
 import subprocess
 import sys
 
-from lurker_lab.common.collection_lock import collection_lock
+from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.records import atomic_bytes, read_json
 from .coordinator import coordinate

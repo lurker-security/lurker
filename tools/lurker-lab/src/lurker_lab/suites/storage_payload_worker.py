@@ -39,7 +39,7 @@ from .pkg_guard import pkg_boot_identity
 from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_REBOOT, NETBSD_CONFIGURED_CLOSE, NETBSD_FFS1, NETBSD_REBOOT, NETBSD_ZFS_REBOOT,
                                       OPENBSD_CONFIGURED_CLOSE, OPENBSD_REBOOT, SQLITE_PROFILES,
                                       stable_storage_chain, storage_payload_profile)
-from lurker_lab.common import native_probe
+from lurker_lab.common.checks import native_probe
 
 
 def storage_payload_manifest(path):

@@ -3,8 +3,8 @@
 from pathlib import Path
 
 from lurker_lab.common.records import atomic_json, read_json
-from lurker_lab.common.ssh import RemoteCommandError
-from lurker_lab.common.xcode import inspect
+from lurker_lab.common.transport.ssh import RemoteCommandError
+from lurker_lab.common.checks.xcode import inspect
 
 
 def prepare(transport, identity, journal):

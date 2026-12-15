@@ -15,13 +15,13 @@ import uuid
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes
 from lurker_lab.common.source import package_tools
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.helper_protocol import DECODE_DIAGNOSTIC, INVALID_REQUEST, helper_capabilities
 from lurker_lab.suites.helper_recipe import helper_smoke_recipe
 from lurker_lab.suites.helper_smoke import helper_smoke
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.suites.workspace import BuildInputs
 from test_schema import plan
 

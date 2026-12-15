@@ -7,12 +7,12 @@ import subprocess
 import sys
 import time
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_json, json_bytes
 from .bundles import load_json
 from .linux_ufs2_identity import decode_ufs2_superblock
 from .macos_guardian_evidence import GUARDIAN_PREFIX, mount_record
-from lurker_lab.common.pkg_inputs import administrator_file
+from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 
 DRIVERS = {'ext4': 'fuse-ext2-macfuse', 'exfat': 'fuse-exfat-macfuse', 'ufs2': 'fuse-ufs'}

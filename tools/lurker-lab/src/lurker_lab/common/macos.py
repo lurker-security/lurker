@@ -4,8 +4,8 @@ import os
 from pathlib import Path
 import subprocess
 
-from . import xcode
-from .probes import capability
+from lurker_lab.common.checks import xcode
+from lurker_lab.common.checks.probes import capability
 
 
 DESKTOP_APPROVAL_PREFLIGHT = '''\

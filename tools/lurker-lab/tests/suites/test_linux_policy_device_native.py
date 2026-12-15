@@ -10,11 +10,11 @@ import uuid
 
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.linux_guard import administrator_python
 from lurker_lab.suites.linux_policy_device import administrator_policy_device_source
 from lurker_lab.suites.linux_state import storage_state
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 
 
 @unittest.skipUnless(platform.system()=='Linux' and os.environ.get('LURKER_LAB_ISOLATION_HOST'),

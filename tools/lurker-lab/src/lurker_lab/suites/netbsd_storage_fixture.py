@@ -21,7 +21,7 @@ from .linux_zfs_identity import decode_zfs_pool
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.common.native_probe import NativeProbeTimeout, native_query
+from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .netbsd_cgd_chain import (CGD_DISKLABEL_MOUNTS, CGD_EXTENT_CHECK_FILESYSTEMS, CGD_HAMMER2_FILE_MIB,
                                CGD_HAMMER2_MIN_BYTES, CGD_REFUSE_FILESYSTEMS, cgd_backing_unit, cgd_ext4_identity,
@@ -29,7 +29,7 @@ from .netbsd_cgd_chain import (CGD_DISKLABEL_MOUNTS, CGD_EXTENT_CHECK_FILESYSTEM
                                cgd_source_chain, disklabel_mount_record, observe_mounted_cgd, vnode_backing_identity)
 from .netbsd_cgd_parameters import CGD_PARAMETERS, cgd_parameters, read_cgd_sidecar
 from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
-from lurker_lab.common.bsd_reboot_handoff import confirmed_bsd_handoff
+from lurker_lab.common.transport.bsd_reboot_handoff import confirmed_bsd_handoff
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .netbsd_storage import device_units
 from .netbsd_storage_release import netbsd_storage_released

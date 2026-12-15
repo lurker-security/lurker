@@ -4,7 +4,7 @@ from dataclasses import replace
 import os
 from pathlib import Path
 
-from lurker_lab.common.probes import capability, observe, resolve_tool, tool_environment
+from lurker_lab.common.checks.probes import capability, observe, resolve_tool, tool_environment
 from .host_capabilities import native_capabilities
 
 

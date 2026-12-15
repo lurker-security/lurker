@@ -8,7 +8,7 @@ import unittest
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.records import atomic_json, read_json
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.environment.profiles import load_profile
 from lurker_lab.environment.worker import execute
 

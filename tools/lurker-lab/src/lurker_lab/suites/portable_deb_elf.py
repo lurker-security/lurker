@@ -3,7 +3,7 @@
 from pathlib import Path
 import struct
 
-from lurker_lab.common.elf_libraries import dynamic_strings, elf_library_names
+from lurker_lab.common.formats.elf_libraries import dynamic_strings, elf_library_names
 
 
 LOADER = "/lib64/ld-linux-x86-64.so.2"

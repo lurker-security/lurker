@@ -7,9 +7,9 @@ import uuid
 
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, read_json
-from lurker_lab.common.ssh import Identity, RemoteError, SSH
+from lurker_lab.common.transport.ssh import Identity, RemoteError, SSH
 from lurker_lab.common.version import tools_identity
-from lurker_lab.common.guest_reboot import (
+from lurker_lab.common.transport.guest_reboot import (
     PREFLIGHT, REBOOT, capture, launch_locked_reboot, observe_new_boot, owner_record, same_machine, validate_target,
 )
 from .profiles import check_release, load_profile

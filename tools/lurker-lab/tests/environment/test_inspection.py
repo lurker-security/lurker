@@ -8,7 +8,7 @@ import unittest
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.source import package_tools
-from lurker_lab.common.ssh import IDENTITY_PROBE, NATIVE_IDENTITIES, RemoteCommandError, parse_identity, probe_fields
+from lurker_lab.common.transport.ssh import IDENTITY_PROBE, NATIVE_IDENTITIES, RemoteCommandError, parse_identity, probe_fields
 from lurker_lab.environment.inspection import packages
 from lurker_lab.environment.profiles import load_profile
 

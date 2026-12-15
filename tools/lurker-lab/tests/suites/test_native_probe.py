@@ -8,8 +8,8 @@ import time
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.jobs import live_identity
-from lurker_lab.common.native_probe import NativeProbeTimeout, _probe_children, native_query
+from lurker_lab.common.transport.jobs import live_identity
+from lurker_lab.common.checks.native_probe import NativeProbeTimeout, _probe_children, native_query
 
 
 class NativeInspectionControls(unittest.TestCase):

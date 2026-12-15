@@ -11,10 +11,10 @@ import time
 import unittest
 import uuid
 
-from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json,sha256_file
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.encrypted_control import encrypted_control_unreferenced
 from lurker_lab.suites.linux_guard import administrator_python,root_directory,save_record
 from lurker_lab.suites.linux_helper_retirement import administrator_helper_absence_source
@@ -26,7 +26,7 @@ from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux_process_ancestry import linux_original_ancestry
 from lurker_lab.suites.linux_process_identity import linux_process_identity
 from lurker_lab.suites.linux_observer_handles import linux_root_observer_witness
-from lurker_lab.common.native_probe import native_query
+from lurker_lab.common.checks.native_probe import native_query
 from test_linux_lease_native import native_lease_holder_source,native_lease_retirement_source
 
 

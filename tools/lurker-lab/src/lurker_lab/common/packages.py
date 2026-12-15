@@ -8,7 +8,7 @@ import stat
 
 from .inventory import HOST_IDS
 from .records import atomic_json, read_json, sha256_file
-from .ssh import NATIVE_IDENTITIES
+from lurker_lab.common.transport.ssh import NATIVE_IDENTITIES
 
 
 SUFFIX = {

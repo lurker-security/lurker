@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from lurker_lab.build.retire import retire
-from lurker_lab.common.local import LocalTransport
+from lurker_lab.common.transport.local import LocalTransport
 
 
 class CheckoutRetirementTests(unittest.TestCase):

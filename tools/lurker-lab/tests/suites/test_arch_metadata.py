@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.common.arch_metadata import DEPENDENCIES, inspect_metadata
+from lurker_lab.common.formats.arch_metadata import DEPENDENCIES, inspect_metadata
 
 
 def metadata():

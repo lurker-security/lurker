@@ -9,8 +9,8 @@ import tempfile
 import unittest
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.common.arch_metadata import DEPENDENCIES
-from lurker_lab.common.arch_package import archive_inventory, inspect_arch
+from lurker_lab.common.formats.arch_metadata import DEPENDENCIES
+from lurker_lab.common.formats.arch_package import archive_inventory, inspect_arch
 from lurker_lab.common.commands import native_command
 import test_arch_metadata as metadata_fixtures
 import test_rpm_headers as fixtures

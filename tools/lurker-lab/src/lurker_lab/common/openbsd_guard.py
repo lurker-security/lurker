@@ -1,6 +1,6 @@
 """Check OpenBSD administrator paths, native boot identity and machine owner."""
 
-from lurker_lab.common.bsd_reboot_handoff import confirmed_bsd_handoff
+from lurker_lab.common.transport.bsd_reboot_handoff import confirmed_bsd_handoff
 from lurker_lab.common.records import load_json
 
 

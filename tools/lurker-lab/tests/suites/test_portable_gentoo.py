@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites import portable_gentoo as reader
 from test_elf_libraries import elf_fixture
 from lurker_lab.suites.portable_gentoo import _dependencies, _entries, _repository
