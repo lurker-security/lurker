@@ -46,7 +46,7 @@ Keep VeraCrypt, gocryptfs and Cryptomator outside the positive matrix.
 N02 and the eight V01 device cases need a permitted disk assignment.
 NetBSD can attach a GPT image to a vnode disk. In this configuration,
 `dkctl getwedgeinfo` reports a `vnd` parent for the `dk` wedge.
-The [CGD device check](../../../crates/lurker-core/src/bsd/netbsd/physical.rs)
+The [CGD device check](../../../lurker/crates/lurker-core/src/bsd/netbsd/physical.rs)
 accepts only `ld`, `sd` and `wd` parents. Keep these nine cases out of the
 plan when the host has no permitted disk. Keep the CGD file cases in the plan.
 If the assigned disk fails verification, block the device cases. Do not use
@@ -120,6 +120,6 @@ Use `--suite bsd-directory-storage` for the CryFS case on plain ZFS. Supply the 
 
 Use `--suite bsd-directory-storage` for the installed CryFS case on plain NTFS. Supply the [native NTFS prerequisites](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-ntfs). The script checks the socket buffer limit before it allocates a fixture. It formats a private 512 MiB image and attaches it to one vnode disk. It verifies the image inode, writable perfuse mount, login ownership, and NTFS serial. The script runs the fixed payload and namespace sequence inside the CryFS vault. It checks access for both accounts. It closes the CryFS mount, unmounts NTFS, and verifies that the original vnode releases the image.
 
-Use `crates/lurker-core/src/bsd/netbsd/filesystems.rs` for the driver paths.
+Use `lurker/crates/lurker-core/src/bsd/netbsd/filesystems.rs` for the driver paths.
 Use `DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md` for the exact host prerequisites.
 Never classify a missing sidecar, forced import or successful retry as a clean first open or close.
