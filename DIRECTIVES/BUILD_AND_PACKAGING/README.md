@@ -8,7 +8,6 @@ arrives. It does not install Lurker, start Setup or invoke QA.
 
 Use `lurker-build collect` to recover an interrupted transfer. After you
 correct a failure, [retry unfinished targets](BUILD.md#continue-an-incomplete-qualification).
-Keep the original packages and operation records for verification.
 
 Test Suites can use those packages or compatible packages from another producer.
 See the [QA procedure](../TEST_SUITES/ROUND.md).
