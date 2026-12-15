@@ -1,17 +1,26 @@
-# Native package and installation contract
+# Package installation, reuse and restoration
 
-Follow the [independent tools contract](SCOPE.md#independent-tools). Build and QA record their respective B05 checks independently.
+Follow the [independent tools contract](SCOPE.md#independent-tools).
+QA starts with a supplied package and records its own B05 result.
 
 ## What needs a build
 
-| Procedure | Owner | Rule |
-| --- | --- | --- |
-| B01–B03, R05, DragonFly Y03 | Build, explicit source validation | Run source and component checks separately. They require product sources. |
-| B04 and package creation from B05 | Build | Build once per requested target. Verify the package contents. On macOS B04 creates the DMG. Publish the package before any installation. |
-| Installation checks from B05 | Test Suites | Verify the supplied file and the initial host state. When installation is required, test it with those bytes. Record an in-place check separately from an actual installation. |
-| B06 | Test Suites | Test removal and reinstallation with the same package after closing live resources. Verify restoration. |
+[Source validation](../BUILD_AND_PACKAGING/CHECKS.md#source-validation)
+covers B01–B03, R05 and Y03. [Release and package creation](../BUILD_AND_PACKAGING/CHECKS.md#release-and-package-creation)
+covers B04 and the packaging part of B05. These checks run separately from QA.
+A matching installation can establish in-place reuse. Record an installation
+only if the suite actually installed the package.
 
-### Test workspace
+| ID | Procedure | Required evidence |
+| --- | --- | --- |
+| B05 | Verify the supplied package. Install it if required or inspect the matching installation. | Check the digest, installation prefix, owners and installed files. Record the path taken. |
+| B06 | For a suite-owned installation, remove and reinstall the same package after product tests. Preserve a matching pre-existing installation. | Verify removal, reinstalled digests and restoration. For in-place reuse report the unexercised lifecycle as BLOCKED. |
+
+Verify the initial host state before installation. Use administrator-controlled
+paths for elevated operations and clear build-time overrides. Close live
+resources before the B06 removal and reinstallation checks.
+
+## Test workspace
 
 Use one short private workspace per host and round. Ship test utilities with the
 suite. Run no product checkout, source checks, compilation of Lurker or package
@@ -47,9 +56,8 @@ for historical runs.
    A different digest identifies a different release even at the same commit.
    See [native acceptance for reuse](ACCEPTANCE.md#native-acceptance-for-reuse).
 
-## Build stages and capacity
+## Test stages and capacity
 
-Apply checkout, Cargo, packaging and release estimates only to Build.
 In QA, measure the selected transfer, installation, test and cleanup operations.
 Use the paths for each stage. Do not require a source or build volume for QA.
 Add the additional allocations for paths on the same filesystem. Add one 256 MiB reserve per filesystem.
@@ -57,19 +65,17 @@ Do not reserve the full round before an independent case can run.
 
 | Stage | Additional allocation estimate |
 | --- | --- |
-| Checkout | Source 1 GiB; results 128 MiB. |
-| B01, B02 | Cargo target up to 8 GiB total; Cargo downloads 1 GiB; other work 256 MiB; temporary files 64 MiB; results 64 MiB. |
-| B03 | Work 512 MiB; temporary files 256 MiB; results 128 MiB. |
-| B04 | Cargo target up to 4 GiB total; Cargo downloads 1 GiB; native cache growth 6 GiB; other work 1 GiB; temporary files 1 GiB; results 512 MiB. |
-| B05 | Work 2 GiB; temporary files 256 MiB; results 256 MiB; installation 1 GiB; package records 64 MiB. Add 64 MiB for Linux desktop integration and 16 MiB for Linux launchers. |
+| B05 installation | Work 2 GiB; temporary files 256 MiB; results 256 MiB; installation 1 GiB; package records 64 MiB. Add 64 MiB for Linux desktop integration and 16 MiB for Linux launchers. |
 | E11 | Work 2 GiB; temporary files 64 MiB; results 64 MiB. |
 | X11 S05 | Work 256 MiB; private temporary files 64 MiB; native X11 global temporary files 64 MiB; results 64 MiB. |
 | macOS V01 virtual GPT | Work 768 MiB for the fixture image; temporary files 64 MiB; results 64 MiB. |
-| Other executable cases | Work 256 MiB; temporary files 64 MiB; results 64 MiB. |
+| Default for other cases | Work 256 MiB; temporary files 64 MiB; results 64 MiB. |
 | B06 | Record the free-space observation. Do not block final restoration because of low space. |
 
-The independent builder budgets the full Cargo target estimate at each applicable stage. It does not subtract files already allocated in the target.
-Use the selected Cargo cache path and the native installation prefix.
+Use the native installation prefix and the [case estimates](../../tools/lurker-lab/src/lurker_lab/suites/capacity.py)
+for each fixture. Keep [build allocations](../BUILD_AND_PACKAGING/CHECKS.md#build-stages-and-capacity)
+out of the QA calculation.
+
 Use one short, private `TMPDIR` per host and round, including saved-package runs.
 Resolve `/var/tmp` before allocation. Accept `/var/tmp`, `/tmp` or `/private/var/tmp` as the resolved parent.
 Create `ll-*` there as the test account with mode `0700`. Record its real path.
@@ -81,122 +87,14 @@ After all owned native resources close, remove only that same private directory 
 Preserve it and retain the machine lock if its identity or removal is unverified.
 For X11 S05, also measure global `/tmp`. Native X servers can write compiled keyboard files there despite `TMPDIR`.
 
-If checkout space is unavailable, block execution before checkout and publish all planned receipts.
 If a case budget does not fit, block that case and continue independent cases.
 Keep its capacity observation in the case evidence. Keep failed assertions as failures.
 These are admission estimates. They do not establish measured peaks or replace runtime space limits.
 
-Source validation and release builds use separate jobs. Each job owns its Cargo target.
-
-For FreeBSD and OpenBSD B04 with VeraCrypt selected, use `build/prerequisites.py` before the product builder.
-Check the required native tools and record their paths and digests. Use native `pkg-config` to check `fuse` and `libpcsclite`.
-Block B04 for a missing prerequisite. Keep the probe log. Report a timed-out release probe as ERROR.
-Stop its process group. Retain the host lock if you cannot confirm exit.
-Do not install packages during this check. These observations give no product acceptance credit.
-Run `tests/build/test_prerequisites.py` and `tests/build/test_build_worker.py` for missing tools, missing libraries, successful probes, unrelated selections, and timeout handling.
-
-After all cases finish, remove only that worker's remaining disposable `cargo-target` directory.
-Require a private job directory and closed native resources before removal.
-Keep the developer's checkout, case journals, staged archives, package evidence and reports.
-After a verified release transfer, remove only the matching private Build checkout and duplicate package.
-Preserve failed work and any checkout whose identity you cannot verify.
-Do not follow a target symlink or remove a target with an unverified owner.
-Write the retirement observation in the host evidence. Retain the machine lock if removal cannot be verified.
-
-After Unix B04 verifies the full staging archive, publish a separate archive in
-the case evidence. Use this published archive for native packaging. Then remove
-only the duplicate builder output in that case's private work directory.
-Verify that both archives have the recorded digest before removal. Accept only
-an owned staging directory or the native publisher's private staging link and
-container. Do not follow links in the payload. Keep the published archive,
-source, logs, caches, case journals, and reports. Record the removal result in
-the case evidence. Fail cleanup and retain the machine lock if removal cannot
-be verified. This procedure does not apply to the macOS release adapter.
-
-| ID | Procedure | Required evidence |
-| --- | --- | --- |
-| B01 | Run `cargo check --locked --workspace`. | All four workspace members compile on this host. Record the compiler, target triple and lockfile digest. |
-| B02 | Run `cargo test --locked --workspace`. | Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit. |
-| B03 | Run `python -m unittest discover -s scripts/tests` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
-| B04 | Build the full release with all applicable private backends. | Record the CLI, helper, desktop, private engines, native dependencies, notices and source digests. Match each file against the build manifest. |
-| B05 | Build verifies and publishes the distribution artifact or DMG. QA verifies and installs the selected package as required. | Build records the package identity and digest. QA records the digest, installation prefix, owners and installed file checks. |
-| B06 | For a suite-owned installation, remove and reinstall the same package after product tests. Preserve a matching pre-existing installation. | Verify removal, reinstalled digests and restoration. For in-place reuse report the unexercised lifecycle as BLOCKED. |
-
-For B03, record each test affected by a `setUpClass` or `setUpModule` error or skip.
-Keep the setup identifier and reason with each affected test. Do not count an unstarted test as executed.
-Check each skipped test ID against the frozen skip list. Continue independent classes after a setup error.
-The `complete` field describes the test records. An error still fails B03. Require at least one executed test.
-
-On FreeBSD, use `script_test_environment()` to give B03 a private `patch` command.
-Require the protected `/usr/local/bin/gpatch` executable and a completed GNU version probe.
-Verify its digest again before creating the case-local alias. Record the path and digest in case evidence.
-Prepend only that private alias directory to the source-test PATH. Keep the host configuration unchanged.
-Block B03 if this prerequisite is missing, unsafe, changed, or incomplete. Do not substitute BSD patch for GNU-only options.
-Keep unknown setup and teardown errors visible. Do not replace earlier test results with them.
-
-Run OpenBSD GNU-toolchain, memory, and timer checks on OpenBSD only.
-When the OpenBSD checkout contains the LKL source tests, use `openbsd_script_inputs.py` to prepare their input files in B03. Verify the pinned LKL archive, glibc ELF header, and GNU bc 1.08.2 source before use. Preserve the source archive's file times so that the GNU bc build can use its generated files. Build the calculator in the private case directory and record its digest. Give those three inputs to the Python source checks. If preparation fails, block B03 and continue independent cases.
-Run retained FreeBSD Cryptomator ABI and source checks on FreeBSD only.
-Freeze their individual skip IDs for the other hosts. Give skipped checks no execution credit.
-Keep missing inputs and failed checks on their assigned host visible as failures or blocks.
-
-Use the [build and packaging specifications](../BUILD_AND_PACKAGING/README.md) to produce the native artifact. Verify the two public programs, helper, desktop integration, private engines, private Java runtime where applicable, manifests, dependencies and permissions. On macOS run the copied app after detaching the DMG. Record signing status and signer identity. Use administrator-controlled paths for elevated operations and clear build-time overrides.
-
-## Unix staging controls
-
-Run `python -m unittest discover -s scripts/tests -p test_stage_unix.py` on the target. Cover external symlinks, traversal, special files, internal runtime links, source/binary identity, missing runtimes, dependency failure and competing publication. Verify FreeBSD ships the dormant shutdown materials at their expected package paths.
-
-For FreeBSD, admit `/libexec/ld-elf.so.1` as an external native dependency.
-Require that exact original and resolved path. Check administrator ownership, parent permissions, and the recorded digest.
-Do not admit a caller alias or the rest of `/libexec`. Run the native loader control in `test_unix_stage.py`.
-Use the FreeBSD runtime linker specification:
-https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+15.0-RELEASE&query=rtld&sektion=1
-
-For native FreeBSD and DragonFly PKG files, accept symlink modes 0700, 0755, and 0777 with zero payload bytes.
-Require root/wheel ownership, the exact declared target, and matching checksums and manifest permissions.
-Reject other modes, special bits, hard links, and targets outside the package.
-Run `test_pkg_package.py` with a private 0077 umask. FreeBSD applies the umask when it creates a symlink:
-https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/kern/vfs_syscalls.c
-
-Verify native PKG shared-library declarations with `elf_library_names()`.
-Read the AMD64 ELF bytes without loading or executing them. Bound each ELF file to 512 MiB, its program headers to 1024,
-its dynamic entries to 65536, its string table to 16 MiB, and each library name to 255 bytes.
-Require one file-backed string-table mapping. Reject missing terminators, duplicate string metadata, and path names.
-Compute provided libraries from `DT_SONAME`. Compute required libraries from `DT_NEEDED`, excluding provided libraries.
-Require exact `shlibs_provided` and `shlibs_required` sets after the payload digests match the independent staged files.
-Reject missing, extra, duplicate, or invalid declarations. Keep both package manifests consistent.
-Embed the same reader in the administrator verifier. Run `test_elf_libraries.py`, `test_pkg_package.py`, and `test_pkg_program.py`.
-
-## Mac release controls
-
-Use `tools/lurker-lab/src/lurker_lab/build/macos_release.py` for B04.
-Freeze the license, icon source, DMG background, and native launcher source before SSH dispatch.
-Check the installed `ds-store` and `mac-alias` versions and imports with the selected Python. Verify their file digests again before packaging. Missing DMG tools block the build only.
-Keep Cargo output and backend caches outside the detached product checkout.
-
-Record each native build command, child identity, exit status, and log digest.
-Before packaging, record the three Rust products and all selected private backends.
-Check source pins, patches, backend manifests, and license files without importing product build modules.
-Seal this input manifest before the DMG builder starts.
-
-Attach the candidate read-only at a private mount point.
-Bind the image path, device inventory, mount point, and volume UUIDs to this operation.
-Check the complete app inventory against the sealed inputs.
-Compare native sections across stripping and signing.
-Resolve private libraries within the app and reject developer library paths.
-Check the app metadata, signatures, signer identity, and distribution resources.
-Record Finder metadata bytes; this does not give interactive installer credit.
-
-Copy the audited app, then detach only the identified virtual disk with the ordinary native command.
-Verify the copied app signature after detach.
-Confirm that the original attachment inventory is restored.
-Publish the verified DMG without replacing earlier evidence.
-Keep the machine lock if build ownership or attachment cleanup is uncertain.
+## Mac installation controls
 
 Use the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac) for installed package tests.
 Keep privileged installer controls that change ownership or use malformed packages on a disposable host.
-Use inert compiler and image fixtures for tool controls.
-These controls do not qualify Lurker or its encryption backends.
 Verify the administrator-owned app before installed product cases. Run B06 after those cases when the suite owns the installation.
 Preserve the shared Mac's existing application, global commands, drivers, settings, and boot session.
 
@@ -210,6 +108,7 @@ Preserve existing app bundles and global CLI paths. Record their complete state 
 Verify all installed bytes, links, owners, modes, and signatures before publication.
 Before each installed case, verify the complete app again and bind its CLI path to the active transaction.
 Run the CLI as the login user with a private home and temporary directory.
+Run the installed copy after detaching the DMG. Record signing status and signer identity.
 
 For B06, check native executable, mapped-file, and open-file references before removal.
 Remove only the owned candidate. Reinstall the same reference, verify it, and restore the initial absence of the candidate.
@@ -225,12 +124,6 @@ Fail a retained observer deadline or a changed final inventory through the prede
 For E01, verify the successful round trip and wrong-passphrase refusal, including absence of output and temporary files.
 
 ## Linux RPM controls
-
-Use `build/linux_build.py` and `common/rpm_package.py` for the Fedora and openSUSE build and audit stage of B05.
-Compare the native RPM header and CPIO payload with the verified staging files and frozen integration assets.
-Check the package identity, architecture, release, runtime dependencies, and compiled glibc floor.
-Reject scriptlets, verification hooks, triggers, extra paths, special files, capabilities, and changed payload bytes.
-Read the CPIO stream without extracting it. Resolve each symbolic link within the payload.
 
 Use the fixed OS-Python program for administrator preparation.
 Bind the transaction to the active machine lock, native distribution, boot, source commit, and artifact digest.
@@ -260,11 +153,6 @@ Restore the initial namespace absence before the worker releases the machine loc
 
 ## Arch package controls
 
-Use `build/linux_build.py` and `common/arch_package.py` for native Arch packaging. Run makepkg as the login user.
-Read the package through the native zstd tool. Do not extract its members during inspection.
-Match file bytes, links, permissions, metadata, dependencies, and mtree records to the verified stage and frozen assets.
-Reject install scripts, extra files, special files, unsafe attributes, and inconsistent mtree records.
-
 Use `arch_install.py` for B05 and B06.
 Prepare a protected artifact under the active machine lock with the native OS Python.
 Use a private pacman configuration for this transaction. Keep the host configuration unchanged.
@@ -277,11 +165,6 @@ Preserve every action intent, child identity, terminal result, and replay record
 Restore the initial namespace absence before releasing the lock.
 
 ## Gentoo package controls
-
-Use `build/linux_build.py` and `common/gentoo_package.py` to build and audit the repository bundle as the login user.
-Check both archive layers without executing the ebuild or extracting payload members.
-Match the exact repository controls and ebuild to the fixed recipe.
-Match the distfile length, BLAKE2B, SHA-512, file bytes, links, and permissions to the verified inputs.
 
 Use `gentoo_prepare.py` to make the protected candidate reference under the active machine lock.
 Repeat the independent audit with the native OS Python.
@@ -313,12 +196,6 @@ Record the proven completion without repeating the installer. Preserve the origi
 Retain ownership if any required proof is missing. These inert controls give no product qualification credit.
 
 ## NetBSD package controls
-
-Use `netbsd_build.py` to build the native package from the verified staging archive.
-Use `netbsd_package.py` to inspect every archive member without extraction.
-Match the complete file set, SHA-256 digests, permissions, internal links, and native MD5 metadata.
-Check the complete compressed stream, including its end records.
-Admit only the four fixed package controls. Refuse scripts and executable packing-list directives.
 
 Use `netbsd_inputs.py` and `netbsd_context.py` to observe the native package context.
 Discover the package and reference-count databases. Check their administrator ownership.
@@ -355,11 +232,6 @@ Compare module configuration without live reference counters. Retain those count
 These controls do not complete the filesystem, device, desktop, or recovery qualification cases.
 
 ## OpenBSD package controls
-
-Use `openbsd_build.py` to build the native package from the verified staging archive.
-Use `openbsd_package.py` to inspect the complete compressed stream without extraction.
-Match every payload file, SHA-256 digest, native permission, internal link, and packing-list record.
-Admit only `+CONTENTS` and `+DESC` in the archive. Refuse scripts and executable directives.
 
 Use `openbsd_inputs.py` and `openbsd_context.py` to bind the native package context.
 Check the protected package tools, Perl interpreter, and complete native Perl module trees.
@@ -407,21 +279,18 @@ order. Look for `lurker-fs` in `/usr/local/libexec`, `/usr/local/bin`,
 resolved path and SHA-256. If its protocol differs from `lurker-userspace-5`,
 block the dependent cases. Do not select a later copy to get a passing probe.
 
-Two checks need build inputs for a specific executable. Verify root ownership
-of the protected files and match the executable SHA-256.
+For `linux-ufs2`, verify the patched driver at `/usr/local/bin/fuse-ufs`.
+Check root ownership of the protected files and match the executable SHA-256.
 Read the proof beside the resolved executable or in the component directory
 under `/usr/local/share/lurker-lab/`. A packaged directory can use its manifest
 digest as a subdirectory name. Verify all files in a supplied package manifest.
+Check `lab-inputs.json` for `binary_sha256` and the pinned
+upstream input. Verify both `retained-prerequisites.patch` and
+`fragment-boundary.patch` against the reviewed digests.
 
-- For `linux-ufs2`, verify the patched driver at `/usr/local/bin/fuse-ufs`.
-  Check `lab-inputs.json` for `binary_sha256` and the pinned
-  upstream input. Verify both `retained-prerequisites.patch` and
-  `fragment-boundary.patch` against the reviewed digests.
-- For the FreeBSD B03 guardian source checks, match `kernel-inputs.json` in
-  `freebsd-guardian` to the executable and `host-tool.json`. Verify the source
-  and generated headers before use. The installed guardian cases check
-  `/usr/local/sbin/lklfuse-host-guardian` and its protocol directly. They
-  do not require the B03 source files.
+The installed FreeBSD guardian cases check
+`/usr/local/sbin/lklfuse-host-guardian` and its protocol directly.
+They do not require the [B03 source files](../BUILD_AND_PACKAGING/CHECKS.md#source-validation).
 
 If the evidence is missing or mismatched, block only the dependent work.
 Do not build or install a replacement driver.

@@ -40,7 +40,7 @@ indicates incomplete work. Exit 64 indicates invalid input.
 | [Independent tools](../TEST_SUITES/SCOPE.md#independent-tools) and [deterministic execution](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution) | Inputs, operation boundaries, unattended execution and replay. No model or agent may participate from command start through exit or recovery. |
 | [Coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements), [inventory](../ENVIRONMENT_SETUP/INVENTORY.md#site-file) and [host profiles](../ENVIRONMENT_SETUP/HOSTS.md) | SSH, passwordless sudo, native identity, host assignments and tools. Record additional coordinator requirements there. |
 | [Package interface](packaging/package-interface.md) | The complete file exchange with QA. Implement one writer and one reader against these examples. |
-| [Procedure ownership](../TEST_SUITES/BUILD.md#what-needs-a-build) and [capacity and assertions](../TEST_SUITES/BUILD.md#build-stages-and-capacity) | Preserve the existing source, release and package checks. Separate them from installation. |
+| [Build checks](CHECKS.md) and [capacity estimates](CHECKS.md#build-stages-and-capacity) | Preserve the existing source, release and package checks. Separate them from installation. |
 | [Development policy](../SPECS/DEVELOPMENT.md) and [cross-platform policy](../SPECS/CROSS_PLATFORMS.md) | Approved native backends, platform boundaries and builder restrictions. |
 
 Keep the eleven-host inventory. Use the assigned physical Mac. Operate only
@@ -216,13 +216,13 @@ duration and log digest. Leave installation, B06 and product tests to QA.
 
 | Targets | Current files in `build/` or `common/` | Native procedure and checks |
 | --- | --- | --- |
-| All Unix targets | `release.py`, `unix_stage.py`, `staging_cleanup.py` | [Unix staging](packaging/unix-packaging.md) and [staging controls](../TEST_SUITES/BUILD.md#unix-staging-controls). Preserve the verified archive and clean only owned duplicate output. |
+| All Unix targets | `release.py`, `unix_stage.py`, `staging_cleanup.py` | [Unix staging](packaging/unix-packaging.md) and [staging controls](CHECKS.md#unix-staging-controls). Preserve the verified archive and clean only owned duplicate output. |
 | Debian, Ubuntu | `deb_build.py`, `deb_package.py` | [DEB](packaging/unix-packaging.md#debian-and-ubuntu-packages). Verify payload, control data and desktop integration. |
-| Arch Linux, Fedora, openSUSE Leap | `linux_build.py`, `arch_package.py`, `rpm_package.py` | [Linux packages](packaging/linux-native-packaging.md), [Arch checks](../TEST_SUITES/BUILD.md#arch-package-controls) and [RPM checks](../TEST_SUITES/BUILD.md#linux-rpm-controls). |
-| Gentoo | `linux_build.py`, `gentoo_package.py` | [Portage](packaging/linux-native-packaging.md#gentoo-portage) and [bundle audit](../TEST_SUITES/BUILD.md#gentoo-package-controls). Publish the verified local repository and prebuilt payload together. |
-| FreeBSD, DragonFly BSD | `pkg_build.py`, `pkg_package.py` | [BSD packaging](packaging/bsd-packaging.md) and [PKG checks](../TEST_SUITES/BUILD.md#unix-staging-controls). |
-| NetBSD, OpenBSD | `bsd_build.py`, `netbsd_build.py`, `openbsd_build.py` | [NetBSD checks](../TEST_SUITES/BUILD.md#netbsd-package-controls) and [OpenBSD checks](../TEST_SUITES/BUILD.md#openbsd-package-controls). Keep each system's native metadata and dependencies. |
-| Physical Mac | `macos_release.py`, `macos_pipeline.py`, `macos_dmg.py` | [Mac packaging](packaging/macos-backends.md) and [DMG audit](../TEST_SUITES/BUILD.md#mac-release-controls). B04 already makes the DMG. Verify the detached private copy and signatures. Leave installation and product launch to QA. |
+| Arch Linux, Fedora, openSUSE Leap | `linux_build.py`, `arch_package.py`, `rpm_package.py` | [Linux packages](packaging/linux-native-packaging.md), [Arch checks](CHECKS.md#arch-package-controls) and [RPM checks](CHECKS.md#linux-rpm-controls). |
+| Gentoo | `linux_build.py`, `gentoo_package.py` | [Portage](packaging/linux-native-packaging.md#gentoo-portage) and [bundle audit](CHECKS.md#gentoo-package-controls). Publish the verified local repository and prebuilt payload together. |
+| FreeBSD, DragonFly BSD | `pkg_build.py`, `pkg_package.py` | [BSD packaging](packaging/bsd-packaging.md) and [PKG checks](CHECKS.md#unix-staging-controls). |
+| NetBSD, OpenBSD | `bsd_build.py`, `netbsd_build.py`, `openbsd_build.py` | [NetBSD checks](CHECKS.md#netbsd-package-controls) and [OpenBSD checks](CHECKS.md#openbsd-package-controls). Keep each system's native metadata and dependencies. |
+| Physical Mac | `macos_release.py`, `macos_pipeline.py`, `macos_dmg.py` | [Mac packaging](packaging/macos-backends.md) and [DMG audit](CHECKS.md#mac-release-controls). B04 already makes the DMG. Verify the detached private copy and signatures. Leave installation and product launch to QA. |
 
 Preserve the [private runtime requirements](packaging/cryptomator.md),
 applicable [BSD VeraCrypt rules](packaging/bsd-veracrypt.md), source pins,
@@ -240,7 +240,7 @@ lurker-build validate --config site.toml --repo ./lurker --commit PRODUCT_COMMIT
 
 The command checks out the selected commit. It runs B01, B02 and B03 on
 all targets. It runs R05 on Linux and BSD. It runs Y03 only on DragonFly
-BSD. Use the [source check requirements](../TEST_SUITES/BUILD.md) for
+BSD. Use the [source check requirements](CHECKS.md#source-validation) for
 native tools and pinned inputs.
 
 Keep the operation ID. The command prints the paths to the JSON and HTML

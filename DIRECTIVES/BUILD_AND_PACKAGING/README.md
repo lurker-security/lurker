@@ -31,6 +31,7 @@ Verify source and staging hashes with the Unix, BSD and DMG builders.
 
 ## Verification
 
+- See [build checks](CHECKS.md) for capacity estimates, source checks, native audits and cleanup.
 - Use [source validation](BUILD.md#run-source-checks-separately) for workspace and component tests.
 - [Verify a saved operation](BUILD.md#verify-a-closed-operation-offline) to check the report, logs and package bytes.
 - Follow the [package interface](packaging/package-interface.md) for target paths, the optional manifest and QA input checks.

@@ -1,6 +1,6 @@
 # Targeted developer verification
 
-Run these checks on the corresponding native host with disposable fixtures. Use the [build cases](BUILD.md) for full workspace and installed package qualification.
+Run these checks on the corresponding native host with disposable fixtures. See [Build checks](../BUILD_AND_PACKAGING/CHECKS.md) for full workspace validation and [package QA](BUILD.md) for installation checks.
 
 ```sh
 cargo check --workspace --locked

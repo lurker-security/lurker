@@ -1,7 +1,7 @@
 # Application and recovery regressions
 
 Use a fresh owned fixture for each case. Apply the fixed selection below, even when the changed file belongs to another component.
-Use the installed product. R05 belongs to [Build source validation](BUILD.md#what-needs-a-build) and has no package QA row.
+Use the installed product. R05 belongs to [Build source validation](../BUILD_AND_PACKAGING/CHECKS.md#source-validation) and has no package QA row.
 
 | ID | Selection and action | Pass condition |
 | --- | --- | --- |
@@ -115,7 +115,7 @@ On DragonFly BSD, select the same suite. The suite creates the default LUKS1 fil
 
 ## R05 bounded close control
 
-Build can run `session_close::tests::timeout_leaves_worker_alive_to_complete` in a source checkout. Package QA uses R04 to verify installed native close behavior.
+See [Build source validation](../BUILD_AND_PACKAGING/CHECKS.md#source-validation) for the bounded close control. Package QA uses R04 to verify installed native close behavior.
 
 ## R07 credential entry
 

@@ -19,7 +19,8 @@ For a disposable VM that retains repeated native builds, use 80 GiB as an
 initial disk allowance for the OS, prerequisites, caches, work, and reports.
 Increase this allowance for long campaigns. This size does not prove readiness.
 Measure the actual free space on each configured filesystem before each stage.
-Use the [native build allocation estimates](../TEST_SUITES/BUILD.md).
+Use the [build allocation estimates](../BUILD_AND_PACKAGING/CHECKS.md#build-stages-and-capacity)
+and [QA estimates](../TEST_SUITES/BUILD.md#test-stages-and-capacity) for the selected operation.
 
 ## Host customizations
 

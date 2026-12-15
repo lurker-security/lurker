@@ -61,7 +61,7 @@ Check the [QA catalog](PLAN.md) before full dispatch.
 | Specification | Cases |
 | --- | --- |
 | [Targeted workspace checks](WORKSPACE.md) | Run native developer checks for the affected component. |
-| [Build and installation](BUILD.md) | Build owns source checks and packaging. QA verifies installation, reuse and restoration. |
+| [Package installation](BUILD.md) | B05 and B06. Verify the supplied package, reuse or install it, then restore the host. See [Build checks](../BUILD_AND_PACKAGING/CHECKS.md) for separate source and release checks. |
 | [Frontend smoke tests](FRONTENDS.md) | S01–S08. Check the installed CLI, helper, desktop and credential generators. |
 | [Installed helper contract](HELPER_SMOKE.md) | S02 native protocol fields, invalid-request refusal, inventory and Mac safeguards. |
 | [Installed desktop window](DESKTOP_WINDOW.md) | S05 window identity, software renderer, native response, normal close, and cleanup. |

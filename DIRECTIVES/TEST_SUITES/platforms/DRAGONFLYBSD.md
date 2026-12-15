@@ -27,7 +27,7 @@ Btrfs, XFS, APFS, UFS2 and ZFS have no qualified disk workflow here.
 | Y07 | Reboot a permitted guest with all three directory engines on one plain HAMMER2 partition. | Verify the new boot identity. Reopen each original vault and verify five hashes per engine. |
 | Y08 | Create a FAT32 exchange file of at least 260 MiB. Reopen with the installed wrapper. | Verify the FAT capacity, cluster size of at least 4 KiB, aligned data region and caller ownership. |
 
-For Y03, [Build](../BUILD.md#what-needs-a-build) owns the nine named source controls in `native/folder/gocryptfs/dragonfly/adapter_test.go`. Exclude Y03 from all package selections.
+See [Build source validation](../../BUILD_AND_PACKAGING/CHECKS.md#source-validation) for the Y03 controls. Exclude Y03 from all package selections.
 
 For the Y01 LUKS1 binary-keyfile development control, use the selected Python executable to run `scripts/test-bsd-keyfiles.py` as root from an administrator-controlled test source. Supply `--backend luks1`, `--binary` with the installed CLI path, and `--commit` with its full product revision. Use `--root` to select a disposable fixture directory below `/tmp`. Run the case once for each specified `--cipher` value. Use `--payload` to select the directory with the [fixed payload files](../FIXTURES.md).
 The `--suite bsd-file-storage` selection includes both Y01 file cases. It checks the LUKS1 PBKDF2 and SHA-256 fields before open. It authenticates both VeraCrypt headers with the tcplay profile before open. Each case uses one explicit mount and two Auto mounts. It checks the original filesystem and all five final hashes after normal close and reopen.

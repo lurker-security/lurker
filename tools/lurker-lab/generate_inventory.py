@@ -49,22 +49,21 @@ def table_rows(name, *, until=None):
 
 def procedures():
     result = {}
-    for family, filename in FILES.items():
+    # Build owns B01–B04. The QA table supplies the installation steps for B05 and B06.
+    for family, filename in [("B", "../BUILD_AND_PACKAGING/CHECKS"), *FILES.items()]:
         for cells in table_rows(filename + ".md"):
             if len(cells) == 3 and re.fullmatch(family + r"\d\d", cells[0]):
                 case, action, expected = cells
                 if family == "D":
                     action = "Use the distribution package on " + PLATFORMS[action] + "."
                 result[case] = action, expected
-    # V01 and V02 have separate sections. B05 in QA starts with the supplied package.
+    # V01 and V02 have separate sections.
     result["V01"] = ("Create an encrypted disk vault. Write four files, exercise file operations, "
                      "close, reopen, append, close and reopen again.",
                      "Check the filesystem, access, five final file hashes and release of test resources.")
     result["V02"] = ("Create a directory vault on the selected backing filesystem. Write, close, "
                      "reopen, append, close and reopen again.",
                      "Verify mount identity, file operations and five final hashes. Close the vault and its fixture.")
-    result["B05"] = ("Verify the supplied package. Install it if required or inspect the matching installation.",
-                     "Check the digest, installation prefix, owners and installed files. Record the path taken.")
     return result
 
 
