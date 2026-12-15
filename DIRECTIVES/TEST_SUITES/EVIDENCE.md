@@ -27,7 +27,7 @@ a producing report or prior B04 and B05 receipts.
 | `baseline_sha256` | Optional digest of the frozen comparison baseline |
 
 Use the schema 1 and 2 round definitions below only for archive replay.
-Keep the original validation rules and results.
+Apply the original validation rules without changing the results.
 
 ## Record types
 
@@ -66,7 +66,7 @@ Keep archived version 1 records readable. Version any record whose fields change
 
 ## Round archive
 
-Keep the worker's current observations in `evidence/preflight.json`.
+Write the worker's current observations to `evidence/preflight.json`.
 In the version 1 host record, `setup_sha256` now contains the digest of that file.
 Keep the field so the collector can read older archives. A digest in a previous
 report cannot establish current readiness.
@@ -136,17 +136,17 @@ A changed terminal identity or an unplanned key invalidates the affected host in
 
 1. Write beneath `result_root/ROUND_ID/HOST/` on the host.
 2. Put case receipts in `cases/<SHA-256 of UTF-8 case key>.json`. Put private redacted text logs in `logs/`.
-3. Keep raw evidence, inventories and native mount observations under `evidence/`. Retain cases on a persistent filesystem.
+3. Write case evidence, inventories and native mount observations to `evidence/`.
 4. Generate the host views from the frozen plan and current host receipts. Add them to the manifest.
 5. Sync each closed file. Publish the manifest by atomic rename after syncing its contents. Sync the parent directory.
 6. Copy to a temporary directory under `output_root/ROUND_ID/hosts/HOST/`. Verify lengths, hashes and identities before use.
-7. Store each verified host bundle under its manifest digest. Publish an immutable numbered snapshot from those digests.
+7. Write each verified host bundle under its manifest digest. Publish a numbered snapshot from those digests.
 8. Write the round views under `output_root/ROUND_ID/reports/REVISION/`. Publish the completed directory atomically.
 
 Use an authenticated SSH transfer. Keep files private to the assigned accounts.
 A repeated identical bundle is one input. A later host manifest can add receipts. It cannot replace terminal case facts.
 Allow a later snapshot to replace a missing transfer with newly verified evidence.
-Quarantine a changed terminal receipt or an unexpected case key. Preserve earlier snapshots.
+Quarantine a changed terminal receipt or an unexpected case key.
 Retry an interrupted copy of the same bundle. Quarantine a complete bundle that fails verification. Never import partial files as verified case results.
 
 Record safe argv tokens, stdout, stderr, exit status, signal, deadline and native identifiers for each executed operation.
@@ -159,6 +159,5 @@ private control pipe while output is withheld. Keep the echo and prompt checks.
 Record only predefined diagnostic matches as Boolean observations.
 Use a string for a literal substring match. Use `{"line": "literal"}` for exactly
 one complete status line. Embedded or duplicate status text cannot satisfy that match.
-Keep the exit, deadline and process ownership records. After an observation timeout, retain the
-original process and terminal if they are live. Do not retry or terminate them.
-An oversized log stays in a verified local file. Put its byte count and digest in the manifest.
+After an observation timeout, do not retry or terminate a live process or terminal.
+For an oversized log, include its byte count and digest in the manifest.
