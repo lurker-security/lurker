@@ -1,5 +1,6 @@
 #!/usr/local/bin/python3.12
 """Bounded native Go pilot using ordinary processes and native mount commands."""
+import argparse
 import hashlib
 import json
 import os
@@ -43,7 +44,7 @@ def opened(path):
 
 
 def root_pilot():
-    if os.getuid() != 0 or len(sys.argv) != 4:
+    if os.getuid() != 0 or len(sys.argv) != 5:
         raise RuntimeError('Authorized native pilot invocation required')
     prefix = Path(__file__).resolve().parent
     controlled(prefix)
@@ -58,8 +59,7 @@ def root_pilot():
     account = pwd.getpwuid(uid)
     groups = os.getgrouplist(account.pw_name, account.pw_gid)
     caller = {'user': uid, 'group': account.pw_gid, 'extra_groups': groups}
-    source, mountpoint, checkout = map(Path, sys.argv[1:])
-    payload = Path(account.pw_dir) / '.cache/lurker/native-fresh-20261127-dragonflybsd/evidence'
+    source, mountpoint, checkout, payload = map(Path, sys.argv[1:])
     native, engine = prefix / 'lurker-dragonfly-native', prefix / 'gocryptfs'
     sourcefd, targetfd, parentfd = opened(source), opened(mountpoint), opened(mountpoint.parent)
     for fd in [sourcefd, targetfd]:
@@ -256,7 +256,13 @@ def root_pilot():
 def caller_pilot():
     if os.getuid() == 0 or os.getuid() != os.geteuid():
         raise RuntimeError('Native login-user staging required')
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--payload', required=True, type=Path, help='Directory of fixed payload files')
+    payload = parser.parse_args().payload.resolve(strict=True)
+    if not payload.is_dir():
+        parser.error('Payload must name an existing directory')
     job = Path(os.environ['LURKER_TEST_JOB_DIR'])
+    cache = Path(os.environ['LURKER_NATIVE_CACHE_DIR']).resolve(strict=True)
     shared = os.environ.get('LURKER_DFLY_GO_SHARED_OUTPUT')
     if shared:
         build = Path(shared)
@@ -273,7 +279,7 @@ def caller_pilot():
         result = {'source': os.environ['LURKER_TEST_SOURCE_COMMIT'],
                   'binary_sha256': manifest['sha256'], 'native_helper_sha256': adapter['sha256']}
     else:
-        build = Path(os.environ['LURKER_NATIVE_CACHE_DIR']) / ('native-go-' + job.name)
+        build = cache / ('native-go-' + job.name)
         result = json.loads((build / 'result.json').read_text())
         if result['source'] != os.environ['LURKER_TEST_SOURCE_COMMIT'] or result['status'] != 'compiled-native-controls-passed-no-live-mount':
             raise RuntimeError('Native build gate differs')
@@ -305,7 +311,7 @@ def caller_pilot():
         raise RuntimeError('Installed manifest differs from the approved candidate')
     for name in inputs:
         controlled(prefix / name)
-    fixture = Path.home() / '.cache/lurker/host-finish-20261128-dragonflybsd' / ('native-go-pilot-' + secrets.token_hex(8))
+    fixture = cache / ('native-go-pilot-' + secrets.token_hex(8))
     fixture.mkdir(mode=0o700)
     source = fixture / 'vault'
     source.mkdir(mode=0o700)
@@ -325,7 +331,7 @@ def caller_pilot():
     (fixture / 'invocation.json').write_text(json.dumps({'prefix': str(prefix), 'target': str(target),
         'source': str(source), 'candidate': manifest}, indent=2) + '\n')
     checkout = Path(__file__).resolve().parents[5]
-    process = subprocess.run(['sudo', '-n', str(prefix / 'pilot.py'), str(source), str(target), str(checkout)],
+    process = subprocess.run(['sudo', '-n', str(prefix / 'pilot.py'), str(source), str(target), str(checkout), str(payload)],
                              input=password, capture_output=True, timeout=540)
     (fixture / 'root-pilot.stdout').write_bytes(process.stdout)
     (fixture / 'root-pilot.stderr').write_bytes(process.stderr)
