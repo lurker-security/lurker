@@ -8,10 +8,10 @@ from lurker_lab.environment.arch_packages import prepare
 
 
 class ArchPackageTests(unittest.TestCase):
-    def test_complete_cohort_and_changed_existing_prerequisites_are_frozen_before_upgrade(self):
+    def test_only_missing_packages_and_their_new_dependencies_are_installed(self):
         from subprocess import CompletedProcess
         before = {"bash": "1", "python": "3.14"}
-        planned = {"python": "3.15", "git": "2.56", "perl": "5.44"}
+        planned = {"git": "2.56", "perl": "5.44"}
         profile = {"manager": "pacman", "packages": ["bash", "python", "git"], "sha256": "profile"}
         current = dict(before)
         events = []
@@ -22,11 +22,11 @@ class ArchPackageTests(unittest.TestCase):
                 if name == "pacman-install":
                     lock = read_json(root / "dependency-lock.json")
                     self.assertEqual(lock["cohort"]["expected"], before | planned)
-                    self.assertEqual(lock["packages"], {"bash": "1", "python": "3.15", "git": "2.56"})
-                    self.assertIn("-Su", argv)
+                    self.assertEqual(lock["packages"], {"bash": "1", "python": "3.14", "git": "2.56"})
+                    self.assertEqual(argv[3:], ["-S", "--needed", "--noconfirm", "git"])
                     current.update(planned)
             with patch("lurker_lab.environment.arch_packages.inventory", side_effect=lambda: dict(current)), \
-                 patch("lurker_lab.environment.arch_packages.native.query", return_value=CompletedProcess([], 0, "python 3.15\ngit 2.56\nperl 5.44\n", "")), \
+                 patch("lurker_lab.environment.arch_packages.native.query", return_value=CompletedProcess([], 0, "git 2.56\nperl 5.44\n", "")), \
                  patch("lurker_lab.environment.arch_packages.native.repository_state", return_value={"catalog": "fixed"}), \
                  patch("lurker_lab.environment.arch_packages.step", side_effect=step):
                 lock, changes, missing = prepare(profile, "/usr/bin/sudo", root, apply=True)
@@ -36,7 +36,17 @@ class ArchPackageTests(unittest.TestCase):
                 _, repeat, missing = prepare(profile, "/usr/bin/sudo", root, apply=True)
                 self.assertEqual(repeat, [])
                 self.assertEqual(missing, [])
-        self.assertEqual(len(events), 2)
+        self.assertEqual(len(events), 1)
+
+    def test_plan_changing_existing_packages_stops_before_installation(self):
+        with tempfile.TemporaryDirectory() as root, \
+             patch("lurker_lab.environment.arch_packages.inventory", return_value={"bash": "1"}), \
+             patch("lurker_lab.environment.arch_packages.native.query") as query, \
+             patch("lurker_lab.environment.arch_packages.step") as step:
+            query.return_value.stdout = "git 2\nbash 2\n"
+            with self.assertRaisesRegex(ValueError, "Update the host separately"):
+                prepare({"packages": ["git"]}, "/usr/bin/sudo", root, apply=True)
+            step.assert_not_called()
 
     def test_verify_does_not_refresh_or_change_the_native_system(self):
         with tempfile.TemporaryDirectory() as temporary, \
@@ -62,7 +72,7 @@ class ArchPackageTests(unittest.TestCase):
                     query.return_value.stdout = "git 2\n"
                     with self.assertRaisesRegex(ValueError, "changed after"):
                         prepare({"packages": ["bash", "git"], "sha256": "profile"}, "/usr/bin/sudo", temporary, apply=True)
-                    self.assertEqual(step.call_count, 1)
+                    step.assert_not_called()
 
 
 if __name__ == "__main__":

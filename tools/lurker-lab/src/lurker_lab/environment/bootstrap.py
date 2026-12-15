@@ -62,13 +62,20 @@ apt)
     ;;
 pacman)
     printf 'LURKER_LAB_PACMAN_BEFORE\n'
-    /usr/bin/pacman -Q
+    before=$(/usr/bin/pacman -Q)
+    printf '%s\n' "$before"
     printf 'LURKER_LAB_PACMAN_END_BEFORE\n'
-    "$sudo" -n /usr/bin/pacman -Sy --noconfirm
     printf 'LURKER_LAB_PACMAN_PLAN\n'
-    /usr/bin/pacman -Sup --needed --noconfirm --print-format '%n %v' "$@"
+    planned=$(/usr/bin/pacman -Sp --needed --noconfirm --print-format '%n %v' "$@")
+    printf '%s\n' "$planned"
+    if [ -n "$planned" ]; then
+        printf '%s\n' "$before" "$planned" | awk 'seen[$1]++ {exit 1}' || {
+            echo "Arch bootstrap needs a separate host update" >&2
+            exit 69
+        }
+    fi
     printf 'LURKER_LAB_PACMAN_END_PLAN\n'
-    "$sudo" -n /usr/bin/pacman -Su --needed --noconfirm "$@"
+    "$sudo" -n /usr/bin/pacman -S --needed --noconfirm "$@"
     printf 'LURKER_LAB_PACMAN_AFTER\n'
     /usr/bin/pacman -Q
     printf 'LURKER_LAB_PACMAN_END_AFTER\n'

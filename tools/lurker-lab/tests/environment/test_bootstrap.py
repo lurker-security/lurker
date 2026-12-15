@@ -71,18 +71,17 @@ class BootstrapTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(len(commands.read_text().splitlines()), 3)
 
-    def test_native_arch_initial_install_freezes_and_applies_a_complete_upgrade(self):
+    def test_native_arch_initial_install_uses_existing_catalog_and_preserves_installed_packages(self):
         from lurker_lab.environment.pacman_cohort import bootstrap_log
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "native tools"
             root.mkdir()
-            pacman, sudo, commands, refreshed, installed = (root / name for name in ("pacman", "sudo", "commands", "refreshed", "installed"))
+            pacman, sudo, commands, installed = (root / name for name in ("pacman", "sudo", "commands", "installed"))
             pacman.write_text("#!/bin/sh\nset -eu\nprintf '%s\\n' \"$*\" >> " + shlex.quote(str(commands)) + "\n"
                 + "case \"$1\" in\n-Q) printf 'bash 5.3-1\\n'; if test -f " + shlex.quote(str(installed))
-                + "; then printf 'python 3.15-1\\ngit 2.56-2\\nperl 5.44-1\\n'; else printf 'python 3.14-1\\n'; fi;;\n"
-                + "-Sy) touch " + shlex.quote(str(refreshed)) + ";;\n"
-                + "-Sup) test -f " + shlex.quote(str(refreshed)) + "; printf 'python 3.15-1\\ngit 2.56-2\\nperl 5.44-1\\n';;\n"
-                + "-Su) test -f " + shlex.quote(str(refreshed)) + "; touch " + shlex.quote(str(installed)) + ";;\n*) exit 64;;\nesac\n")
+                + "; then printf 'python 3.14-1\\ngit 2.56-2\\nperl 5.44-1\\n'; else printf 'python 3.14-1\\n'; fi;;\n"
+                + "-Sp) printf 'git 2.56-2\\nperl 5.44-1\\n';;\n"
+                + "-S) touch " + shlex.quote(str(installed)) + ";;\n*) exit 64;;\nesac\n")
             sudo.write_text('#!/bin/sh\ntest "$1" = -n || exit 1\nshift\nexec "$@"\n')
             for path in (pacman, sudo):
                 path.chmod(0o755)
@@ -91,9 +90,9 @@ class BootstrapTests(unittest.TestCase):
                                     capture_output=True, check=True)
             cohort = bootstrap_log(result.stdout)
             self.assertEqual(cohort["before"], {"bash": "5.3-1", "python": "3.14-1"})
-            self.assertEqual(cohort["accepted"], {"bash": "5.3-1", "python": "3.15-1", "git": "2.56-2", "perl": "5.44-1"})
-            self.assertEqual(commands.read_text().splitlines(), ["-Q", "-Sy --noconfirm",
-                "-Sup --needed --noconfirm --print-format %n %v git python", "-Su --needed --noconfirm git python", "-Q"])
+            self.assertEqual(cohort["accepted"], {"bash": "5.3-1", "python": "3.14-1", "git": "2.56-2", "perl": "5.44-1"})
+            self.assertEqual(commands.read_text().splitlines(), ["-Q",
+                "-Sp --needed --noconfirm --print-format %n %v git python", "-S --needed --noconfirm git python", "-Q"])
 
     def test_native_pkg_is_bootstrapped_once_before_installing_initial_tools(self):
         with tempfile.TemporaryDirectory() as temporary:

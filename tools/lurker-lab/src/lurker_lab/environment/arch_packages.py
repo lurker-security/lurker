@@ -41,9 +41,10 @@ def prepare(profile, sudo, journal, *, apply):
     planned = {}
     if missing and apply:
         atomic_json(journal / "pacman-cohort-before.json", before)
-        step("pacman-refresh", [sudo, "-n", native.PACMAN, "-Sy", "--noconfirm"], journal)
-        planned = package_list(native.query([native.PACMAN, "-Sup", "--needed", "--noconfirm", "--print-format",
-                                            "%n %v", *profile["packages"]]).stdout)
+        planned = package_list(native.query([native.PACMAN, "-Sp", "--needed", "--noconfirm", "--print-format",
+                                            "%n %v", *missing]).stdout)
+        if planned.keys() & before.keys():
+            raise ValueError("Arch prerequisites require changes to installed packages. Update the host separately.")
         selected = {name: planned.get(name, before.get(name)) for name in profile["packages"]}
         if any(version is None for version in selected.values()):
             raise ValueError("native pacman upgrade plan omits a required package")
@@ -61,7 +62,7 @@ def prepare(profile, sudo, journal, *, apply):
         atomic_json(journal / "packages-step.json", record)
         if inventory() != before or native.repository_state() != repository:
             raise ValueError("native Arch package state changed after its plan was frozen")
-        step("pacman-install", [sudo, "-n", native.PACMAN, "-Su", "--needed", "--noconfirm", *profile["packages"]], journal)
+        step("pacman-install", [sudo, "-n", native.PACMAN, "-S", "--needed", "--noconfirm", *missing], journal)
         after = inventory()
         try:
             verified = verify(before, planned, after)
