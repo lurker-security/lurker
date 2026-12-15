@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.build import worker
+from lurker_lab.build import worker, workspace
 from lurker_lab.build.stage import BuildStopped
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.transport.ssh import Identity
@@ -16,14 +16,14 @@ class BuildWorkerControls(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.job = Path(temporary.name)
         roots = {"cache_root": str(self.job / "cache")}
-        host = Host("debian", "example", roots, {}, 2, (), False)
+        self.host = Host("debian", "example", roots, {}, 2, (), False)
         identity = Identity("debian", "Linux", "x86_64", "6", "debian", "12", 1001,
                             str(self.job), "machine", "boot", "/usr/bin/sudo")
         self.request = dict(host={"id": "debian"}, operation="build-example", identity=identity.record(),
                             token="a" * 32, python=sys.executable, version="1.2.3", deadline="deadline",
                             assets=dict.fromkeys(worker.LINUX_ASSETS, "a" * 64))
         self.lock = self.enterContext(patch.object(worker, "HostLock")).return_value
-        self.enterContext(patch.object(worker, "validate", return_value=(host, identity, roots)))
+        self.enterContext(patch.object(worker, "validate", return_value=(self.host, identity, roots)))
         self.enterContext(patch.object(worker, "prepare_temporary", return_value={"path": str(self.job)}))
         self.retire = self.enterContext(patch.object(worker, "retire_temporary", return_value={"clean": True}))
         self.observe = self.enterContext(patch.object(worker, "observe", return_value=({}, {}, {})))
@@ -53,6 +53,31 @@ class BuildWorkerControls(unittest.TestCase):
         run.assert_called_once()
         self.produce.assert_not_called()
         self.lock.release.assert_called_once()
+
+    def test_missing_git_identifies_the_tool_and_stops_before_checkout(self):
+        self.request["controls"] = list(worker.CONTROLS)
+        self.host.tools["git"] = "/unavailable/git"
+        self.observe.side_effect = workspace.observe
+        result = worker.execute(self.request, self.job)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn("git", result["problem"])
+        self.checkout.assert_not_called()
+        self.produce.assert_not_called()
+
+    def test_source_preflight_reaches_checkout_without_setup_or_cargo(self):
+        self.request["controls"] = list(worker.CONTROLS)
+        self.host.tools["cargo"] = "/unavailable/cargo"
+        self.observe.side_effect = workspace.observe
+        with patch.object(worker, "validate_sources") as controls:
+            result = worker.execute(self.request, self.job)
+        self.assertEqual(result["identity"]["machine"], self.request["identity"]["machine"])
+        self.checkout.assert_called_once()
+        selected = self.checkout.call_args.args[3]
+        self.assertEqual(selected["python"], sys.executable)
+        self.assertIn("git", selected)
+        self.assertNotIn("cargo", selected)
+        self.assertFalse((self.job / "setup").exists())
+        controls.assert_called_once()
 
     def test_only_missing_target_assets_block_checkout(self):
         missing = next(iter(worker.LINUX_ASSETS))
