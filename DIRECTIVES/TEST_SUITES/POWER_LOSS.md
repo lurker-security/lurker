@@ -13,7 +13,7 @@ Prepare a concrete plan without changing libvirt state:
 python scripts/test-vm-powerloss.py prepare --os archlinux --run example2026 --subnet 192.168.231.0/24
 ```
 
-The new `/mnt/virt/lurker-fault-RUN` directory retains a private manifest, exact
+The new `/mnt/virt/lurker-fault-RUN` directory contains a private manifest, exact
 source XML, sanitized clone XML and isolated network XML. Review these before
 running `copy-boot DIRECTORY`. The preflight rejects overlapping routes/libvirt
 networks, existing disk jobs, extra source media, writable firmware paths and
@@ -26,7 +26,7 @@ random test credentials must also remain private and outside Git.
 active; `--pivot` and shallow copies are forbidden. It verifies the original
 persistent XML, active source disk and running state afterwards and records
 standalone-copy evidence before booting. It never reads an active qcow2 with
-`qemu-img`. On failure, retain the run and inspect the block-copy log. Do not
+`qemu-img`. On failure, inspect the block-copy log. Do not
 abort a job unless its exact source and private destination establish ownership.
 Upstream command semantics: https://www.libvirt.org/manpages/virsh.html#blockcopy
 
@@ -45,7 +45,7 @@ after rechecking UUID, name, description, private disk and network identities.
 This is abrupt KVM poweroff, not a claim of sending literal SIGKILL. Restart
 recreates the saved transient definition. No command targets original guest
 names for shutdown or repairs filesystems. If a clone cannot boot without
-filesystem repair, stop and retain the concrete boot failure for characterization.
+filesystem repair, stop and report the boot failure.
 
 Run one copy/clone workload at a time. Stage the exact candidate package and
 record its source revision and binary hashes. All encrypted data must live under
@@ -54,7 +54,7 @@ checks. `/tmp` may be tmpfs. The application workload checks individual file
 fsync, atomic rename plus directory fsync, and SQLite `WAL`/`synchronous=FULL`
 commit while keeping its connection open. Do not call global `sync` or cleanly
 unmount before cutting power. Reopen through the candidate CLI and verify only
-acknowledged durable data; preserve database/WAL evidence before opening SQLite.
+acknowledged durable data. Copy the database and any WAL and SHM files before opening SQLite.
 The recovery result reports the acknowledged file and the committed SQLite row
 independently, including when one of them is missing.
 Record interrupted writes separately. This characterizes tested operations and
@@ -67,9 +67,8 @@ The ownership tests run without libvirt or product storage operations:
 python -m unittest discover -s scripts/tests -p test_vm_powerloss.py -v
 ```
 
-The coordinator alone does not qualify any backend. Retain full logs under the
-private run directory and publish only concise result JSON with candidate
-revision, package digest, OS/kernel/backend/filesystem, phase, poweroff method,
+The coordinator alone does not qualify any backend. Publish only concise
+result JSON with candidate revision, package digest, OS/kernel/backend/filesystem, phase, poweroff method,
 durable checks and any blockers. Cleanup may discard only verified owned clone
 resources after evidence collection; never force unmount or repair unrelated
 storage.
@@ -81,23 +80,21 @@ route (root for native containers, login user for directory backends). Add
 `--unprivileged` only for Linux's VeraCrypt user route. Check the guest's mount
 table before confirming persistent home storage; Linux tmpfs/ramfs is rejected
 by the script as well. Setup starts a detached worker and returns its PID and
-persistent directory. A returned PID alone is not readiness: read and retain
-`ready.json`, whose status must be `ready-for-abrupt-poweroff`, before using
+persistent directory. Check that `ready.json` reports
+`ready-for-abrupt-poweroff` before using
 the coordinator's guarded `poweroff` and `boot` operations. Keep the worker
 alive at the power cut. After boot, `guest-verify --run RUN` reopens through the
 same hash-checked candidate CLI and writes `result.json`. It rechecks the
 staged package manifest and files before reopening. It records the application
 readback results, then confirms normal close removed the mount and records
-`native_close: passed` even if readback found missing data. Preserve the separate
-hypervisor poweroff/boot evidence alongside the guest result; invoking a guest
-verification command alone does not prove a power cut happened. Setup and
-verification retain fixtures and never run filesystem repair.
+`native_close: passed` even if readback found missing data. Guest verification
+alone cannot prove a power cut. Setup and verification never run filesystem repair.
 
 Add `--prepare-only` to `guest-setup` to publish a vault before the measured
 boot. After a clean reboot, run `guest-arm --run RUN` to verify the package,
 mount the published vault, and start the same worker. Use `--filesystem hammer2`
 at setup to explicitly select the DragonFly VeraCrypt application
-profile. The host must retain the worker's readiness and verify its liveness
+profile. The host must verify the worker's readiness and liveness
 before cutting power to the owned clone.
 
 Use `--filesystem fat32` to test the DragonFly VeraCrypt exchange profile.
@@ -113,11 +110,10 @@ A completed daemon-owned copy can be mode 0600 and unreadable to the coordinator
 success and the source checks still pass. For this permission case, a unique
 transient `dir` pool registers only the owned run directory without `--build`.
 The daemon's volume XML proves qcow2 format, positive capacity and no backing
-file; the full copy completion is retained separately. The coordinator checks
+file. The coordinator checks
 pool name, UUID and target before stopping that metadata registration with
 `pool-destroy`. It never uses `pool-delete`, deletes volumes, changes permissions
-or modifies existing pools. `copy-volume.xml` and `probe-pool.json` retain this
-inspection evidence.
+or modifies existing pools. `copy-volume.xml` and `probe-pool.json` contain the inspection results.
 
 If host DHCP policy prevents a lease, configure only the owned clone with the
 manifest subnet's host 10 address and disable DHCP in that clone. Do not change
