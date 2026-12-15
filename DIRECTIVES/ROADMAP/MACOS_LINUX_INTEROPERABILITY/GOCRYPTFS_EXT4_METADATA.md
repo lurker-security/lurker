@@ -1,6 +1,6 @@
 # gocryptfs metadata on ext4 backing storage
 
-Full attribute preservation and repair of existing vaults remain deferred.
+Preserve all attributes and provide a way to repair existing vaults.
 
 ## Storage roles and the observed failure
 
@@ -84,7 +84,7 @@ metadata or ordinary file hashes. Test the logical plaintext attribute and its
 actual ciphertext-storage name in both creation directions. Do not invent a
 Lurker-only encrypted attribute format to hide a mismatch.
 
-## Proposed investigation
+## Investigation
 
 1. Freeze the CLI, gocryptfs, driver and FUSE identities. Keep the current working
    configuration as a positive control and the default failure as a preserved
@@ -99,7 +99,7 @@ Lurker-only encrypted attribute format to hide a mismatch.
 4. Add a small representative plaintext metadata sample through gocryptfs.
    Inspect actual backing attributes and sidecars before and after close.
 5. Run the same encrypted vault through the two-OS procedure in
-   the deferred macOS/Linux interoperability work. Verify both
+   the [macOS and Linux interoperability checks](README.md). Verify both
    original data and required attribute values after each transfer.
 6. Choose a candidate only when its benefit, privacy, metadata boundary and
    normal teardown are demonstrated. A narrow missing-prerequisite diagnostic

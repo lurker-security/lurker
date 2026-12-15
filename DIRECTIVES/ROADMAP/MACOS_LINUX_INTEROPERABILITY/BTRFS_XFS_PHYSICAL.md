@@ -1,10 +1,10 @@
 # Btrfs and XFS on physical VeraCrypt partitions
 
-Status: deferred integration and qualification. Current macOS Btrfs/XFS support
+Current macOS Btrfs/XFS support
 in the native guardian route covers writable VeraCrypt file containers. Its
 results do not qualify physical partitions or whole disks.
 
-## Proposed product outcome
+## Goal
 
 Create, open, use, normally close and reopen an identified external GPT data
 partition containing VeraCrypt encryption and either Btrfs or XFS. The same
@@ -117,7 +117,7 @@ Verify device authorization/ownership restoration where the native service
 temporarily changes it. Normal unmount must not use force, global cleanup or
 unrelated service termination to appear successful.
 
-## Proposed phases and acceptance
+## Phases and acceptance
 
 | Phase | Check | Required result before proceeding |
 | --- | --- | --- |

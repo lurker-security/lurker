@@ -1,7 +1,6 @@
 # Verify VeraCrypt flush forwarding on macOS
 
-Status: open source-review question, recorded for future work. No runtime
-flush-forwarding failure was established during the review. This question
+The source review established no runtime flush-forwarding failure. The question
 affects the existing regular decrypted-file interface as well as the proposed
 physical partition route.
 
@@ -64,7 +63,7 @@ Lurker references:
 No new kernel mechanism is proposed. Existing published interfaces and ordinary
 userspace request tracing are the starting point.
 
-## Proposed investigation
+## Investigation
 
 1. Freeze the installed encryption engine, source pin, applied patches, build
    defines, macFUSE version and host OS. Begin with a private disposable file
