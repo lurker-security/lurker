@@ -22,7 +22,7 @@ from lurker_lab.common.source import bundle_source, package_tools, private_direc
 from lurker_lab.common.transport.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.version import tools_identity
 from . import homebrew_bootstrap, xcode_bootstrap
-from .bootstrap import bootstrap, invalid_paths, missing_packages, resolve
+from .bootstrap import bootstrap, external_paths, invalid_paths, missing_packages, resolve
 from .doctor import checklist, display
 from .inspection import packages as inspect_packages
 from .profiles import check_setup_release, for_python, load_profile
@@ -59,7 +59,7 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
                 profile = for_python(profile, tools.get("interpreter", {}).get("version"))
                 native = inspect_packages(transport, tools["python"], host, identity, profile, archive, bootstrap=tools)
             checks = checklist(profile, identity.record(), tools, native)
-            invalid = invalid_paths(host, tools) if "python" in tools else []
+            invalid = invalid_paths(host, tools, profile) if "python" in tools else []
             proposed = []
             if not invalid and brew != "broken":
                 if brew == "absent":
@@ -103,9 +103,9 @@ def run_host(site, host, identity, profile, directory, manifest):
             if request["identity"] != identity.record():
                 raise ValueError("host identity changed since the setup operation started")
         else:
-            if (manifest["action"] == "apply" and {"python", "git"}.intersection(host.tools)
+            if (manifest["action"] == "apply" and external_paths(host, profile)
                     and not (local / "bootstrap.json").exists()):
-                invalid = invalid_paths(host, resolve(transport))
+                invalid = invalid_paths(host, resolve(transport), profile)
                 if invalid:
                     record = {"status": "blocked", "reason": "Correct configured tool paths for " + ", ".join(invalid),
                               "lock_retained": False, "remote_root": job_root}

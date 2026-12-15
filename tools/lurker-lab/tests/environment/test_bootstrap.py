@@ -164,7 +164,7 @@ class BootstrapTests(unittest.TestCase):
 
         self.assertEqual(resolve(ShellTransport()), {"python": "", "git": ""})
         from lurker_lab.environment.bootstrap import invalid_paths
-        self.assertEqual(invalid_paths(host, resolve(ShellTransport())), ["python", "git"])
+        self.assertEqual(invalid_paths(host, resolve(ShellTransport()), {"manager": "apt"}), ["python", "git"])
 
     def test_existing_tools_require_no_installation(self):
         host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
@@ -186,6 +186,16 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(changes, [])
         self.assertEqual(len(transport.shell_calls), 1)
         self.assertEqual(tools["interpreter"]["version"], [3, 13, 5])
+
+    def test_mac_configured_homebrew_paths_can_be_installed(self):
+        from lurker_lab.environment.bootstrap import invalid_paths
+        from lurker_lab.environment.profiles import load_profile
+        profile = load_profile("macos")
+        tools = {"python": "", "git": ""}
+        host = SimpleNamespace(tools={"python": "/opt/homebrew/bin/python3.15", "git": "/opt/homebrew/bin/git"})
+        self.assertEqual(invalid_paths(host, tools, profile), [])
+        host.tools["python"] = "/opt/homebrew/bin/custom-python"
+        self.assertEqual(invalid_paths(host, tools, profile), ["python"])
 
     def test_configured_paths_are_passed_as_data(self):
         host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["macos"]

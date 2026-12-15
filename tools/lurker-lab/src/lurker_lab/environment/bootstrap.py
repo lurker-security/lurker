@@ -116,7 +116,7 @@ brew)
         printf 'Homebrew requires its approved native installation before bootstrap\n' >&2
         exit 69
     fi
-    HOMEBREW_NO_AUTO_UPDATE=1 /opt/homebrew/bin/brew install "$@"
+    HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 /opt/homebrew/bin/brew install --formula "$@"
     ;;
 *) exit 64;;
 esac
@@ -143,8 +143,20 @@ def resolve(transport):
     return values
 
 
-def invalid_paths(host, tools):
-    return [name for name in ("python", "git") if host.tools.get(name) and not tools[name]]
+def external_paths(host, profile):
+    """Only pre-require configured paths that bootstrap cannot supply."""
+    names = {"python", "git"}.intersection(host.tools)
+    if profile.get("manager") == "brew":
+        python = profile["bootstrap"][1].replace("@", "")
+        if host.tools.get("python") in ("/opt/homebrew/bin/python3", "/opt/homebrew/bin/" + python):
+            names.discard("python")
+        if host.tools.get("git") == "/opt/homebrew/bin/git":
+            names.discard("git")
+    return [name for name in ("python", "git") if name in names]
+
+
+def invalid_paths(host, tools, profile):
+    return [name for name in external_paths(host, profile) if not tools[name]]
 
 
 def missing_packages(profile, tools):
