@@ -2,6 +2,7 @@
 
 import stat
 
+from lurker_lab.common.recipes import checkout_scripts
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.artifact_file import publish_artifact
 from lurker_lab.build.pkg_build import payload_expectations
@@ -23,7 +24,7 @@ def build_bsd(case, inputs, identity, state, observe_inputs):
         raise ValueError('verified BSD staging changed before native packaging')
     version = case.recipe['parameters']['version']
     package = case.work/('lurker-'+version+'.tgz')
-    argv = [inputs.tools['python'], '-B', str(inputs.source/'scripts/packaging/build-bsd-package.py'), '--archive', str(staged['archive']),
+    argv = [inputs.tools['python'], '-B', str(checkout_scripts(inputs.source) / 'packaging/build-bsd-package.py'), '--archive', str(staged['archive']),
             '--sha256', staged['sha256'], '--commit', inputs.product['commit'], '--version', version, '--output', str(package)]
     environment = inputs.environment | {'PYTHONDONTWRITEBYTECODE': '1'}
     case.command('native-package-exit', argv, inputs.source, environment)

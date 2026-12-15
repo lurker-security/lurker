@@ -3,6 +3,7 @@
 import ast
 from pathlib import Path, PurePosixPath
 
+from lurker_lab.common.recipes import checkout_scripts
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.records import load_json
 from lurker_lab.common.formats.mach_o import inspect_macho
@@ -77,7 +78,7 @@ def verify_hashes(inventory, declared, *, resolve_links=False):
 
 def verify_veracrypt(source, root, architecture, inventory):
     manifest = metadata(root, 'provenance.json')
-    recipe = Path(source) / 'scripts/packaging/macos_backend.py'
+    recipe = checkout_scripts(source) / 'packaging/macos_backend.py'
     pins = {name: {'url': value[0], 'sha256': value[1]} for name, value in constant(recipe, 'SOURCES').items()}
     patches = {name: sha256_file(Path(source) / 'lurker' / evidence_path(name)) for name in constant(recipe, 'VERACRYPT_PATCHES')}
     if (manifest.get('veracrypt_revision') != constant(recipe, 'VC_REVISION') or manifest.get('source_archives') != pins
@@ -99,7 +100,7 @@ def verify_veracrypt(source, root, architecture, inventory):
 
 def verify_folder(source, root, backend, architecture, inventory):
     manifest = metadata(root, backend + '.json')
-    recipe = Path(source) / 'scripts/backends/build-folder-backends.py'
+    recipe = checkout_scripts(source) / 'backends/build-folder-backends.py'
     url, revision, _ = constant(recipe, 'PINS')[backend]
     patches = constant(recipe, 'PATCHES').get(backend, []) + constant(recipe, 'PLATFORM_PATCHES')['Darwin'].get(backend, [])
     if backend == 'gocryptfs':

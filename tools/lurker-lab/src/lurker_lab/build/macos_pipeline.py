@@ -8,6 +8,7 @@ import stat
 import subprocess
 import sys
 
+from lurker_lab.common.recipes import checkout_scripts
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.build.prerequisites import runtime_inputs, inventory as runtime_inventory
@@ -61,7 +62,7 @@ def build_commands(request, references):
     triple = {'arm64': 'aarch64-apple-darwin', 'x86_64': 'x86_64-apple-darwin'}[architecture]
 
     def script(name, arguments):
-        return [tools['python'], '-I', '-B', '-c', SCRIPT, request['runtime']['site'], jobs, str(source / 'scripts' / name), *arguments]
+        return [tools['python'], '-I', '-B', '-c', SCRIPT, request['runtime']['site'], jobs, str(checkout_scripts(source) / name), *arguments]
 
     return [
         ('veracrypt', script('packaging/build-macos-backends.py', ['--cache-dir', str(cache / 'veracrypt'), '--output-dir', str(target / 'release/macos-backends'), '--jobs', jobs, '--fuse-runtime', 'macfuse'])),

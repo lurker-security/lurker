@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 
+from lurker_lab.common.recipes import checkout_scripts
 from lurker_lab.common.records import atomic_bytes, bounded_regular_file, load_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.build.opensuse_go import opensuse_go_notices
@@ -79,7 +80,7 @@ def build_unix(case, inputs, identity, cache_root, state):
     cache = private_directory(cache_root)
     output = case.work / "staged"
     seconds = case.seconds_left() if isinstance(case, Stage) else RELEASE_SECONDS
-    argv = [inputs.tools["python"], str(inputs.source / "scripts/packaging/build-unix.py"),
+    argv = [inputs.tools["python"], str(checkout_scripts(inputs.source) / "packaging/build-unix.py"),
             "--source-commit", inputs.product["commit"], "--output", str(output), "--cache-root", str(cache),
             "--jobs", str(inputs.jobs), "--stage-timeout", str(seconds), "--minimum-free-mib", "2048"]
     for backend in case.recipe["parameters"]["backends"]:

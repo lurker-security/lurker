@@ -3,6 +3,7 @@
 import hashlib
 import re
 
+from lurker_lab.common.recipes import checkout_scripts
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
 from lurker_lab.common.validation import digest
 from lurker_lab.common.recipes.linux_assets import ASSETS
@@ -49,7 +50,7 @@ def build_deb(case, inputs, identity, state, assets):
     version = case.recipe["parameters"]["version"]
     architecture = {"x86_64": "amd64", "aarch64": "arm64"}[identity.arch]
     package = case.work / "candidate.deb"
-    argv = [inputs.tools["python"], str(inputs.source / "scripts/packaging/build-linux-package.py"), "--archive", str(staged["archive"]),
+    argv = [inputs.tools["python"], str(checkout_scripts(inputs.source) / "packaging/build-linux-package.py"), "--archive", str(staged["archive"]),
             "--sha256", staged["sha256"], "--source-commit", inputs.product["commit"], "--version", version, "--output", str(package)]
     environment = inputs.environment | {"PYTHONDONTWRITEBYTECODE": "1"}
     case.command("native-package-exit", argv, inputs.source, environment)

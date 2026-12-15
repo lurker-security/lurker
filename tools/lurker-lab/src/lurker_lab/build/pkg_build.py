@@ -2,6 +2,7 @@
 
 import hashlib
 
+from lurker_lab.common.recipes import checkout_scripts
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
 from lurker_lab.common.formats.bsd_payload import validate_bsd_files
 from lurker_lab.common.recipes.pkg_inputs import observe_inputs
@@ -38,7 +39,7 @@ def build_pkg(case, inputs, identity, state):
         raise ValueError("verified native staging archive changed before packaging")
     version = case.recipe["parameters"]["version"]
     package = case.work / ("lurker-" + version + ".pkg")
-    argv = [inputs.tools["python"], str(inputs.source / "scripts/packaging/build-bsd-package.py"), "--archive", str(staged["archive"]),
+    argv = [inputs.tools["python"], str(checkout_scripts(inputs.source) / "packaging/build-bsd-package.py"), "--archive", str(staged["archive"]),
             "--sha256", staged["sha256"], "--commit", inputs.product["commit"], "--version", version, "--output", str(package)]
     environment = inputs.environment | {"PYTHONDONTWRITEBYTECODE": "1"}
     case.command("native-package-exit", argv, inputs.source, environment)
