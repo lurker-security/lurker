@@ -29,6 +29,13 @@ Btrfs, XFS, APFS, UFS2 and ZFS have no qualified disk workflow here.
 
 See [Build source validation](../../BUILD_AND_PACKAGING/CHECKS.md#source-validation) for the Y03 controls. Exclude Y03 from all package selections.
 
+The development mount pilot is `tools/lurker-lab/scripts/checks/dragonfly/pilot.py`.
+It uses the job's `LURKER_NATIVE_CACHE_DIR`, `LURKER_TEST_JOB_DIR` and
+`LURKER_TEST_SOURCE_COMMIT`. Give `--payload` a directory with `bitcoin.pdf`,
+`ethereum.pdf`, `transformer.pdf` or `lamport.pdf` as the third PDF, and `page.txt`.
+Y05 runs only `recovery.py` and `installed_product.py` against the installed
+package. It does not run the pilot or stage a development build.
+
 For the Y01 LUKS1 binary-keyfile development control, use the selected Python executable to run `tools/lurker-lab/scripts/checks/test-bsd-keyfiles.py` as root from an administrator-controlled test source. Supply `--backend luks1`, `--binary` with the installed CLI path, and `--commit` with its full product revision. Use `--root` to select a disposable fixture directory below `/tmp`. Run the case once for each specified `--cipher` value. Use `--payload` to select the directory with the [fixed payload files](../FIXTURES.md).
 The `--suite bsd-file-storage` selection includes both Y01 file cases. It checks the LUKS1 PBKDF2 and SHA-256 fields before open. It authenticates both VeraCrypt headers with the tcplay profile before open. Each case uses one explicit mount and two Auto mounts. It checks the original filesystem and all five final hashes after normal close and reopen.
 
