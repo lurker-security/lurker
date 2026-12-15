@@ -3,7 +3,7 @@
 `python scripts/backends/build-bsd-backends.py` runs natively as a normal user on amd64
 FreeBSD 14+ or OpenBSD 7.8+. It builds pinned upstream VeraCrypt and a static
 wxWidgets **base** library, then stages `lurker-veracrypt-bsd`, private shared
-libraries, notices and `bsd-veracrypt-source.json` in `target/release/backends`.
+libraries, notices and `bsd-veracrypt-source.json` in `lurker/target/release/backends`.
 It never installs packages, loads kernel modules, elevates or tests storage.
 
 The current source pin is official VeraCrypt 1.26.31 (`7afc449f2bc6`). Its Unix
@@ -34,7 +34,7 @@ that generation name with source/vnode identity, native mount fsid and owner UID
 OpenBSD can recycle fsid and vnode numbers immediately. A present device with the
 saved auxiliary generation absent is rejected. Legacy numeric helpers/proof v1
 cannot establish the new recovery contract. No encryption or format primitive
-is changed. The shared `native/shared/veracrypt/utf8-console.patch`
+is changed. The shared `lurker/native/shared/veracrypt/utf8-console.patch`
 fixes libc++ wide-stream listing output on BSD/macOS so a Unicode path cannot
 truncate the identity record.
 
