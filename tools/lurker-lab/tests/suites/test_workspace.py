@@ -149,7 +149,7 @@ class WorkspaceAdapterTests(unittest.TestCase):
         self.assertEqual([step["id"] for step in result["steps"]], ["source-clean"])
 
     def script_fixture(self, body):
-        tests = self.source / "scripts/tests"
+        tests = self.source / "tools/lurker-lab/scripts/tests"
         tests.mkdir(parents=True)
         (tests / "test_fixture.py").write_text(body)
         subprocess.run([self.git, "-C", str(self.source), "add", "."], check=True)
