@@ -59,7 +59,7 @@ def root_pilot():
     account = pwd.getpwuid(uid)
     groups = os.getgrouplist(account.pw_name, account.pw_gid)
     caller = {'user': uid, 'group': account.pw_gid, 'extra_groups': groups}
-    source, mountpoint, checkout, payload = map(Path, sys.argv[1:])
+    source, mountpoint, checks, payload = map(Path, sys.argv[1:])
     native, engine = prefix / 'lurker-dragonfly-native', prefix / 'gocryptfs'
     sourcefd, targetfd, parentfd = opened(source), opened(mountpoint), opened(mountpoint.parent)
     for fd in [sourcefd, targetfd]:
@@ -165,9 +165,9 @@ def root_pilot():
                     raise RuntimeError('Stale source identity affected the current engine')
                 current['stale_source_refused'] = True
                 current['fsid_reused'] = previous['fsid'] == row['fsid']
-            run([sys.executable, checkout / 'scripts/checks/test-mounted-payload.py', phase, mountpoint, payload], True)
+            run([sys.executable, checks / 'test-mounted-payload.py', phase, mountpoint, payload], True)
             if number == 0:
-                run([sys.executable, checkout / 'lurker/native/folder/gocryptfs/dragonfly/namespace.py', mountpoint,
+                run([sys.executable, checks / 'dragonfly/namespace.py', mountpoint,
                      '--expect-mount-id', row['fsid'], '--expect-source', native_source, '--expect-fstype', 'fuse',
                      '--expect-euid', str(uid), '--receipt', source.parent / 'namespace.json',
                      '--protect-tree', 'Lurker test payload'], True)
@@ -267,14 +267,14 @@ def caller_pilot():
     if shared:
         build = Path(shared)
         manifest = json.loads((build / 'gocryptfs.json').read_text())
-        root = Path(__file__).resolve().parents[4]
+        root = Path(__file__).resolve().parents[5] / 'lurker'
         patches = ['native/folder/gocryptfs/dragonfly/gocryptfs.patch',
                    'native/folder/gocryptfs/dragonfly/go-fuse.patch']
         if manifest['target'] != {'GOOS': 'dragonfly', 'GOARCH': 'amd64'} or manifest['patches'] != {
                 name: sha(root / name) for name in patches}:
             raise RuntimeError('Shared builder target/patch provenance differs')
         adapter = manifest['native_mount_adapter']
-        if adapter['name'] != 'lurker-dragonfly-native' or adapter['source_sha256'] != sha(Path(__file__).with_name('native.c')):
+        if adapter['name'] != 'lurker-dragonfly-native' or adapter['source_sha256'] != sha(root / 'native/folder/gocryptfs/dragonfly/native.c'):
             raise RuntimeError('Shared builder native tool differs')
         result = {'source': os.environ['LURKER_TEST_SOURCE_COMMIT'],
                   'binary_sha256': manifest['sha256'], 'native_helper_sha256': adapter['sha256']}
@@ -330,8 +330,8 @@ def caller_pilot():
                    input=password, check=True, timeout=120)
     (fixture / 'invocation.json').write_text(json.dumps({'prefix': str(prefix), 'target': str(target),
         'source': str(source), 'candidate': manifest}, indent=2) + '\n')
-    checkout = Path(__file__).resolve().parents[5]
-    process = subprocess.run(['sudo', '-n', str(prefix / 'pilot.py'), str(source), str(target), str(checkout), str(payload)],
+    checks = Path(__file__).resolve().parents[1]
+    process = subprocess.run(['sudo', '-n', str(prefix / 'pilot.py'), str(source), str(target), str(checks), str(payload)],
                              input=password, capture_output=True, timeout=540)
     (fixture / 'root-pilot.stdout').write_bytes(process.stdout)
     (fixture / 'root-pilot.stderr').write_bytes(process.stderr)

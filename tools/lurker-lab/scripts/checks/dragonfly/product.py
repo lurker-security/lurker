@@ -13,6 +13,9 @@ import installed_product
 from installed_product import sha
 
 
+CHECKS = Path(__file__).resolve().parents[1]
+
+
 def read_product(prefix, backend='gocryptfs'):
     """The development pilot can also check its private staging manifest."""
     record = prefix / 'manifest.json'
@@ -45,7 +48,7 @@ def install_product():
     tool = upstream['native_mount_adapter']
     if (upstream['target'] != {'GOOS': 'dragonfly', 'GOARCH': 'amd64'}
             or upstream['patches'] != {name: sha(checkout / 'lurker' / name) for name in patches}
-            or tool['source_sha256'] != sha(Path(__file__).with_name('native.c'))):
+            or tool['source_sha256'] != sha(checkout / 'lurker/native/folder/gocryptfs/dragonfly/native.c')):
         raise RuntimeError('Shared engine/native binding differs from the frozen source')
     inputs = {'bin/lurker': binaries / 'lurker', 'bin/lurker-helper': binaries / 'lurker-helper',
               'libexec/lurker/backends/gocryptfs': build / 'gocryptfs',
@@ -57,11 +60,11 @@ def install_product():
     package = Path(os.environ['LURKER_NATIVE_CACHE_DIR']) / (job.name + '-package')
     source_args = ['--source-root', str(checkout), '--source-commit', commit,
                    '--source-manifest', str(job / 'source-manifest.json')]
-    subprocess.run([sys.executable, str(checkout / 'scripts/packaging/stage-unix.py'), 'record', *source_args,
+    subprocess.run([sys.executable, str(CHECKS.parent / 'packaging/stage-unix.py'), 'record', *source_args,
                     '--kind', 'binaries', '--directory', str(binaries),
                     '--cargo-log', str(job / 'product-rust-build.log'),
                     '--output', str(job / 'go-product-binaries.json')], check=True)
-    subprocess.run([sys.executable, str(checkout / 'scripts/packaging/stage-unix.py'), 'stage', *source_args,
+    subprocess.run([sys.executable, str(CHECKS.parent / 'packaging/stage-unix.py'), 'stage', *source_args,
                     '--binaries', str(binaries), '--binary-manifest', str(job / 'go-product-binaries.json'),
                     '--select', 'gocryptfs', '--backend', 'gocryptfs=' + str(build),
                     '--output', str(package)], check=True)
@@ -132,7 +135,6 @@ def main():
     options = parse_args()
     if os.geteuid() == 0 or os.getuid() != os.geteuid():
         raise RuntimeError('Run the product pilot as the login user')
-    checkout = Path(__file__).resolve().parents[5]
     job = Path(os.environ['LURKER_TEST_JOB_DIR'])
     backend = options.backend
     helper_only = options.helper_only is not None
@@ -146,7 +148,7 @@ def main():
               'harness_source': os.environ['LURKER_TEST_SOURCE_COMMIT'], 'helper_only': helper_only,
               'backend': backend, 'fixture_root': str(options.fixture_root), 'payload': str(payload),
               'harness_sha256': sha(Path(__file__)),
-              'payload_harness_sha256': sha(checkout / 'scripts/checks/test-mounted-payload.py')}
+              'payload_harness_sha256': sha(CHECKS / 'test-mounted-payload.py')}
 
     def save():
         temporary = job / 'go-product-result.tmp'
@@ -172,7 +174,7 @@ def main():
     save()
     try:
         for auto in ([] if helper_only else [False, True]):
-            command = [sys.executable, checkout / 'scripts/checks/test-backends.py', '--binary', prefix / 'bin/lurker',
+            command = [sys.executable, CHECKS / 'test-backends.py', '--binary', prefix / 'bin/lurker',
                        '--backend', 'gocryptfs', '--native-folder-authorization', '--commit', manifest['source'],
                        '--root', options.fixture_root, '--payload', payload, '--timeout', '120']
             if options.mount_root is not None:
@@ -234,7 +236,7 @@ def main():
                 save()
                 if not valid:
                     raise RuntimeError('Installed Go mount capacity differs from its page-rounded backing capacity')
-            run([sys.executable, checkout / 'scripts/checks/test-mounted-payload.py', phase, target, payload])
+            run([sys.executable, CHECKS / 'test-mounted-payload.py', phase, target, payload])
             helper('unmount', target=str(target))
             if target_mounts() or os.path.ismount(target):
                 raise RuntimeError('Helper close left the owned target mounted')
