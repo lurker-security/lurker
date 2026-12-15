@@ -50,8 +50,8 @@ recorded commands and replays the reports without running another case.
 It compares the full HTML report byte for byte.
 
 Read `OUTPUT_ROOT/acceptance/result.json` for the verdict, audit and report
-digest. Keep the command logs and the original round ID. Use the ID for
-interrupted collection. Run fault campaigns separately on assigned resources.
+digest. Use the original round ID to resume an interrupted collection.
+Run fault campaigns separately on assigned resources.
 
 ## Compare three complete rounds
 
@@ -60,8 +60,7 @@ acceptance. Offline replay checks report reproducibility. It cannot establish
 repeatability of product behavior across runs.
 
 Run the same `all` command three times. Keep the same hosts, packages, test
-code and fixtures. Keep each round directory with all its report revisions.
-Use the three distinct directory paths in time order.
+code and fixtures. Supply the three round directories in time order.
 
 ```sh
 lurker-test compare OUTPUT_ROOT/rounds/ID_1 OUTPUT_ROOT/rounds/ID_2 OUTPUT_ROOT/rounds/ID_3 > comparison.json
@@ -130,7 +129,7 @@ selection on supported hosts. Keep full storage, injected I/O errors and
 power loss in [separate campaigns](CAMPAIGNS.md). After a restart, verify
 the installed release before data recovery. Keep the lock if cleanup is uncertain.
 
-For a retry, start a new pilot with the same packages. Keep the previous report.
+For a retry, start a new pilot with the same packages.
 After an unexpected restart on the same kernel, use `collect` to retrieve a
 terminal receipt from the original job. A restart without a terminal receipt
 does not authorize a new worker. For a planned FreeBSD reboot, use the
@@ -138,8 +137,8 @@ does not authorize a new worker. For a planned FreeBSD reboot, use the
 
 ### Export the candidate manifest
 
-Use this command only for historical producing archives. Keep the old receipts
-and manifest together. New QA rounds use the package directory directly.
+Use this command only for historical build archives.
+New QA rounds use the package directory directly.
 
 ```sh
 lurker-test candidates --output-root OUTPUT_ROOT/pilots --round PRODUCING_ROUND
@@ -322,7 +321,7 @@ Use this sequence for all package QA selections.
 8. Verify the existing installation or install the supplied package. Keep the same package for recovery and lifecycle tests.
 
 Probe native identities in a read-only first pass. Check for duplicate identities before installation on the reachable hosts.
-Check each late identity against the saved inventory before dispatch. Preserve any earlier terminal evidence.
+Check each late identity against the saved inventory before dispatch.
 If a required tool is missing, record it and block the affected work. Leave prerequisite installation to the administrator.
 After a reboot, verify the assigned machine, new boot and required capabilities before starting new work.
 Never access a product checkout or fetch a product revision during a QA round.
@@ -338,11 +337,11 @@ A live or uncertain owner blocks a new job.
 | Capacity | Measure the paths used by the selected stages. Record RAM and swap. Reserve the recipe peak plus its minimum free space on each affected filesystem. |
 | Installation | Verify the selected package and installed files. Preserve the initial package state for restoration. |
 | Test | Run the planned QA cases in dependency order. Run one storage case at a time on each host. |
-| Cleanup | Close owned sessions normally. Compare the final inventory with preflight. Retain identified failed fixtures and any uncertain lease. |
+| Cleanup | Close owned sessions normally. Compare the final inventory with preflight. Do not release an uncertain lease. |
 | Collect | Publish host evidence on the host. Copy it to the coordinator. Verify every listed file before report publication. |
 
 Use the same verified package for B06. Restore any installation changes after safe cleanup.
-Keep results on a filesystem outside the mounted test fixture.
+Write results to a filesystem outside the mounted test fixture.
 Monitor free space during the job. Stop new allocations at the recipe limit.
 
 ### Linux vault reboot in a round
@@ -470,7 +469,7 @@ Use the saved package and an assigned disposable guest with `allow_reboot = true
 
 Pass the full key with `--case`. The test creates a private VeraCrypt file, writes and closes it, then opens it again and appends data. It keeps the append mount open when it requests the reboot. On the new boot, the test verifies the installed package, the original image, and release of the old mount, native providers, and session. It opens the same vault, verifies the native filesystem identity and all five file hashes, and closes and retires the fixture. The worker restores the initial package state. The pilot runs zero Lurker builds.
 
-After an interruption, use `lurker-test collect` with the current site file and original round ID. Keep the original report and any fixture with uncertain ownership.
+After an interruption, use `lurker-test collect` with the current site file and original round ID. Do not remove a fixture if ownership is uncertain.
 
 ### FreeBSD and DragonFly directory vault reboot
 
@@ -504,15 +503,15 @@ for the original round or operation. Collection does not require the site
 file to have the same digest as at launch. For example, changing the Fedora
 SSH alias does not prevent collection of a Debian result.
 
-Keep the verified plan, assignments, paths, requests and evidence from the
+Use the verified plan, assignments, paths, requests and evidence from the
 original round. Use the current SSH alias to reconnect. Verify the recorded
 machine and account before continuing. A changed alias cannot start work on
 a host whose identity the coordinator has never recorded for this round.
 Retain the lock and boot checks. A reboot still requires permission in both
 the original assignment and the current site file.
 
-For standalone FreeBSD shutdown recovery, keep the operation directory
-and use the work root recorded in its manifest. Older manifests omit
+For standalone FreeBSD shutdown recovery, use the work root recorded in
+the operation manifest. Older manifests omit
 this path. For those operations, supply the original FreeBSD work root
 in the current site file.
 
