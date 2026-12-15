@@ -17,6 +17,7 @@ class BSDPackageTests(unittest.TestCase):
         for value in (None, "3.5.10v0", "unknown", "4.0.0-beta"):
             self.assertFalse(satisfies(profile, "openssl", value))
         self.assertTrue(satisfies(load_profile("netbsd"), "bash", "5.3.22nb1"))
+        self.assertFalse(satisfies(load_profile("netbsd"), "bash", "4.4.23nb3"))
 
     def test_coinstalled_openbsd_branches_prefer_latest_release_unless_locked(self):
         catalog = 'openssl-3.5.10v0\nopenssl-4.0.3v0\n'

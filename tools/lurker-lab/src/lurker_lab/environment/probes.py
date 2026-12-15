@@ -64,9 +64,14 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
         definitions["jextract"] = ["--version"]
     if profile["rust"] == "rustup":
         definitions["rustup"] = ["--version"]
+    if identity.system == "Darwin":
+        definitions.pop("readelf")
     if identity.system == "FreeBSD":
         definitions["gcc14"] = ["--version"]
     probes = [tool_probe(name, host, environment, args) for name, args in definitions.items()]
+    if identity.system == "NetBSD":
+        probes.append(tool_probe("bash", host, environment, ["--noprofile", "--norc", "-c", 'echo "$BASH_VERSION"'],
+                                 minimum=5))
     java_tools = ("javac", "jlink") if "cryptomator" in engines else ()
     if java_tools:
         probes.append(tool_probe("java", host, environment, ["-version"], minimum=25))

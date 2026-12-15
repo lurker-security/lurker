@@ -134,7 +134,7 @@ def satisfies(profile, name, version):
     minimum = profile.get("package_minimums", {}).get(name)
     if minimum:
         # Only profiles with numeric upstream release components use this rule.
-        match = re.fullmatch(r"([0-9]+(?:[.][0-9]+)*)(?:p[0-9]+)?(?:v[0-9]+)?", version)
+        match = re.fullmatch(r"([0-9]+(?:[.][0-9]+)*)(?:nb[0-9]+|(?:p[0-9]+)?(?:v[0-9]+)?)", version)
         return bool(match) and tuple(map(int, match[1].split("."))) >= tuple(map(int, minimum.split(".")))
     return profile.get("package_pins", {}).get(name, version) == version
 

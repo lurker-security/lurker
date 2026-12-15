@@ -9,6 +9,7 @@
   "bootstrap": ["git-base", "python314", "mozilla-rootcerts", "curl"],
   "tool_search": ["/usr/X11R7/bin"],
   "tools": {"make": "/usr/pkg/bin/gmake", "patch": "/usr/pkg/bin/gpatch", "openssl": "/usr/pkg/bin/openssl"},
+  "package_minimums": {"bash": "5"},
   "packages": [
     "age",
     "direnv", "bash",

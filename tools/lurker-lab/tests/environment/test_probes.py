@@ -56,6 +56,16 @@ class ProbeTests(unittest.TestCase):
         self.assertNotIn("java", names)
         self.assertNotIn("maven", names)
 
+    def test_native_tool_requirements_match_the_build_target(self):
+        with patch("lurker_lab.environment.probes.tool_probe", return_value={}) as probe:
+            probe_capabilities(self.host, SimpleNamespace(system="NetBSD"), load_profile("netbsd"))
+            bash, = [call for call in probe.call_args_list if call.args[0] == "bash"]
+            self.assertEqual(bash.kwargs["minimum"], 5)
+            probe.reset_mock()
+            with patch("lurker_lab.environment.probes.jdk_tool", return_value=None):
+                probe_capabilities(self.host, SimpleNamespace(system="Darwin"), load_profile("macos"))
+            self.assertNotIn("readelf", [call.args[0] for call in probe.call_args_list])
+
     def test_dragonfly_cryptomator_setup_installs_and_probes_native_jextract(self):
         profile = load_profile("dragonflybsd")
         self.assertIn("jextract", profile["packages"])
