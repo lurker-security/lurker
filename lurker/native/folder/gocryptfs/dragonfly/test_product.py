@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+import installed_product
 import product
 
 
@@ -120,11 +121,16 @@ class InstalledProductTests(unittest.TestCase):
                     value = {'source': 'a' * 40, 'sha256': hashes, 'symlinks': links}
                 record.parent.mkdir(parents=True, exist_ok=True)
                 record.write_text(json.dumps(value))
-                with patch.object(product, 'controlled') as trusted:
+                with patch.object(installed_product, 'controlled') as trusted:
                     observed = product.read_product(root, backend)
                     self.assertEqual(observed['source'], 'a' * 40)
                     self.assertEqual(observed['sha256'], hashes)
                     self.assertEqual(trusted.call_args_list[0].args, (record,))
+                    if installed:
+                        # A development manifest at the same prefix must never override QA.
+                        (root / 'manifest.json').write_text('invalid development manifest')
+                        self.assertEqual(installed_product.read_installed(root, backend), observed)
+                        (root / 'manifest.json').unlink()
                     if backend == 'cryptomator':
                         link.unlink()
                         link.symlink_to('../java.base/missing')

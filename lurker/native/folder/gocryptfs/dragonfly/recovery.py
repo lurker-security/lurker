@@ -18,23 +18,20 @@ def registry_entries(run, registry):
 
 
 def main():
-    from product import install_product, read_product
+    from installed_product import read_installed
 
     if os.geteuid() == 0 or os.getuid() != os.geteuid():
         raise RuntimeError('Run the recovery controller as the login user')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--product-prefix', type=Path)
+    parser.add_argument('--product-prefix', type=Path, required=True)
     parser.add_argument('--fixture-root', type=Path, default=Path('/tmp'),
                         help='Existing assigned directory for disposable replacement controls')
     options = parser.parse_args()
     fixture_root = options.fixture_root.resolve(strict=True)
     if not fixture_root.is_dir():
         parser.error('Fixture root must name an existing directory')
-    if options.product_prefix:
-        prefix = options.product_prefix
-        manifest = read_product(prefix)
-    else:
-        prefix, manifest = install_product()
+    prefix = options.product_prefix
+    manifest = read_installed(prefix)
     job = Path(os.environ['LURKER_TEST_JOB_DIR'])
     fixture = fixture_root / ('lg-recover-' + secrets.token_hex(6))
     fixture.mkdir(mode=0o700)

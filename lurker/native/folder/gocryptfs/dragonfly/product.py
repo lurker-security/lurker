@@ -9,44 +9,17 @@ import subprocess
 import sys
 
 from backing import backing_capacity
-from pilot import controlled, sha
+import installed_product
+from installed_product import sha
 
 
 def read_product(prefix, backend='gocryptfs'):
-    """Verify either the development payload or the actual installed package."""
+    """The development pilot can also check its private staging manifest."""
     record = prefix / 'manifest.json'
-    if record.exists():
-        controlled(record)
-        manifest = json.loads(record.read_text())
-    else:
-        record = prefix / 'share/lurker/manifest.json'
-        controlled(record)
-        staged = json.loads(record.read_text())
-        manifest = {'source': staged['source_commit'], 'package_manifest': str(record),
-                    'sha256': {name: entry['sha256'] for name, entry in staged['files'].items() if 'sha256' in entry},
-                    'symlinks': {name: entry['symlink'] for name, entry in staged['files'].items() if 'symlink' in entry}}
-    engine = 'cryptomator/lurker-cryptomator' if backend == 'cryptomator' else backend
-    required = {'bin/lurker', 'bin/lurker-helper', 'libexec/lurker/backends/' + engine,
-                'libexec/lurker/backends/lurker-dragonfly-native'}
-    if not required <= manifest['sha256'].keys():
-        raise RuntimeError('Product manifest misses the selected CLI/helper/native payload')
-    for name, expected in manifest['sha256'].items():
-        if Path(name).is_absolute() or '..' in Path(name).parts:
-            raise RuntimeError('Product manifest path escapes its prefix')
-        controlled(prefix / name)
-        if sha(prefix / name) != expected:
-            raise RuntimeError('Installed product differs: ' + name)
-    for name, expected in manifest.get('symlinks', {}).items():
-        if not name.startswith('libexec/lurker/backends/cryptomator/runtime/legal/') or '..' in Path(name).parts:
-            raise RuntimeError('Unexpected product symlink: ' + name)
-        path = prefix / name
-        controlled(path.parent)
-        if not path.is_symlink() or path.lstat().st_uid != prefix.stat().st_uid or os.readlink(path) != expected:
-            raise RuntimeError('Installed legal symlink differs: ' + name)
-        target = path.resolve(strict=True)
-        if not target.is_relative_to(prefix) or str(target.relative_to(prefix)) not in manifest['sha256']:
-            raise RuntimeError('Legal symlink does not resolve to a verified payload file')
-    return manifest
+    if not record.exists():
+        return installed_product.read_installed(prefix, backend)
+    installed_product.controlled(record)
+    return installed_product.verify_payload(prefix, json.loads(record.read_text()), backend)
 
 
 def worker_identity_matches(record, observed, expected_uid):
@@ -103,11 +76,11 @@ def install_product():
     inputs['share/lurker/manifest.json'] = package_manifest
     hashes = {name: sha(path) for name, path in inputs.items()}
     prefix = Path('/usr/local/libexec') / ('lurker-go-product-' + commit[:12])
-    controlled(prefix.parent)
+    installed_product.controlled(prefix.parent)
     if prefix.exists():
         raise RuntimeError('Existing product pilot must be reconciled before reuse')
     installer = Path('/usr/bin/install')
-    controlled(installer)
+    installed_product.controlled(installer)
     for directory in sorted({(prefix / name).parent for name in inputs}):
         subprocess.run(['sudo', '-n', str(installer), '-d', '-o', 'root', '-g', 'wheel',
                         '-m', '0755', str(directory)], check=True)
@@ -115,7 +88,7 @@ def install_product():
         subprocess.run(['sudo', '-n', str(installer), '-o', 'root', '-g', 'wheel',
                         '-m', '0555' if source.stat().st_mode & 0o111 else '0444',
                         str(source), str(prefix / name)], check=True)
-        controlled(prefix / name)
+        installed_product.controlled(prefix / name)
         if sha(prefix / name) != hashes[name]:
             raise RuntimeError('Administrator-owned copy differs: ' + name)
     manifest = {'source': commit, 'phase': 'development CLI/helper pilot',

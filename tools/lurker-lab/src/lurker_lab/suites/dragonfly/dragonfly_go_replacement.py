@@ -20,7 +20,7 @@ from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 OPERATION = 'dragonfly-go-replacement'
-SCRIPTS = ('recovery.py', 'product.py', 'pilot.py', 'backing.py')
+SCRIPTS = ('recovery.py', 'installed_product.py')
 CHECKS = (
     'public source refusal leaves no empty session', 'public target refusal leaves no empty session',
     'source replacement preserves the native FSID', 'source replacement does not replace the live mount',
