@@ -34,8 +34,9 @@ def campaign_args(case, inputs, identity, cli, env):
         browser_sha = sha256_file(Path(browser).resolve(strict=True))
         extra.extend(["--firefox", browser])
     prefix = [] if case.recipe["privilege"] == "login-user" else [identity.sudo, "-n", "--"]
+    scratch = "/tmp" if prefix else inputs.environment["TMPDIR"]
     return [*prefix, inputs.tools["python"], "-ISB", str(script), "--worker-report", "--binary", cli,
-            "--commit", inputs.product["commit"], "--root", "/tmp", *extra], browser_sha
+            "--commit", inputs.product["commit"], "--root", scratch, *extra], browser_sha
 
 
 def check_steps(case, report, detail):

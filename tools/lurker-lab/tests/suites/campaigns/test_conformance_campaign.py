@@ -41,7 +41,7 @@ class ConformanceProofTests(unittest.TestCase):
             root = Path(temp)
             archive = root / "tools.zip"
             package_tools(archive, tool_identity())
-            inputs = SimpleNamespace(tools_archive=archive, tools_sha256=sha256_file(archive),
+            inputs = SimpleNamespace(tools_archive=archive, tools_sha256=sha256_file(archive), environment={"TMPDIR": temp},
                                      product={"commit": "a" * 40}, tools={"python": "/usr/bin/python3"})
             browser = root / "firefox"
             browser.write_bytes(b"fixture")
@@ -52,6 +52,7 @@ class ConformanceProofTests(unittest.TestCase):
                 identity = SimpleNamespace(host_id=host, sudo="/usr/bin/sudo")
                 argv, browser_sha = campaign_args(case, inputs, identity, "/installed/lurker", {"PATH": temp})
                 self.assertEqual(argv[0], "/usr/bin/python3" if host == "debian" else identity.sudo)
+                self.assertEqual(argv[argv.index("--root") + 1], temp if host == "debian" else "/tmp")
                 self.assertIn("--worker-report", argv)
                 self.assertIn("/installed/lurker", argv)
                 self.assertEqual("--descriptor-recovery" in argv, name == DESCRIPTOR)

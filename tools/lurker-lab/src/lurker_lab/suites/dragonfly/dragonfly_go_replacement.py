@@ -104,7 +104,7 @@ def dragonfly_go_replacement_case(case, inputs, identity, state, owner):
             if not 0 < entry.file_size <= 256 * 1024:
                 raise ValueError('The replacement control exceeds its asset size limit')
             atomic_bytes(scripts / name, archive.read(entry))
-    root = Path(tempfile.mkdtemp(prefix='lurker-y05-', dir=Path('/tmp').resolve(strict=True)))
+    root = Path(tempfile.mkdtemp(prefix='lurker-y05-', dir=inputs.environment['TMPDIR']))
     initial = root.lstat()
     argv = [inputs.tools['python'], '-I', '-S', '-B', '-c', RUN_CONTROL, str(scripts / 'recovery.py'), str(case.work), str(root)]
     case.cleanup = 'unknown'

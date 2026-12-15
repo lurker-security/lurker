@@ -31,7 +31,7 @@ class GnuPGRecipients:
             case.block('setup', {'capability': 'private-native-gnupg-recipient-tools', 'available': False})
         # BSD agents use a socket below the home. The case's full SHA-256 work
         # path is too long for that native Unix socket, so own a short root.
-        self.root = Path(tempfile.mkdtemp(prefix='ll-gr-', dir='/tmp')).resolve()
+        self.root = Path(tempfile.mkdtemp(prefix='ll-gr-', dir=inputs.environment.get('TMPDIR'))).resolve()
         self.root_id = directory_identity(self.root)
         self.namespaces, self.scopes, self.realms, self.profiles, self.public = {}, {}, {}, {}, {}
         self.closed = None

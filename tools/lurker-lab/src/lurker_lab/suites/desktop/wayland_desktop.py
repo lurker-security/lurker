@@ -34,7 +34,7 @@ class DisplayUnavailable(Exception):
 class PrivateWaylandDesktop:
     def __init__(self, case, environment, tools, desktop):
         self.case, self.tools, self.desktop = case, tools, desktop
-        self.runtime = Path(tempfile.mkdtemp(prefix='lurker-wayland-', dir='/tmp')).resolve(strict=True)
+        self.runtime = Path(tempfile.mkdtemp(prefix='lurker-wayland-')).resolve(strict=True)
         self.environment = environment | {'XDG_RUNTIME_DIR': str(self.runtime), 'XDG_SESSION_TYPE': 'wayland',
                                           'WLR_BACKENDS': 'headless', 'WLR_RENDERER': 'pixman', 'WLR_HEADLESS_OUTPUTS': '1',
                                           'WINIT_UNIX_BACKEND': 'wayland', 'SLINT_BACKEND': 'winit-software', 'LC_ALL': 'C'}
