@@ -7,6 +7,8 @@ Read these before editing:
 3. `DIRECTIVES/SPECS/ENCRYPTION.md` if the task touches create defaults, ciphers, crypto flags, or related docs
 4. `README.md` only for current user-facing build/install wording
 
+The Rust workspace is in `lurker/`. Run Cargo there or pass `--manifest-path lurker/Cargo.toml` from the repository root. Run repository scripts from the repository root.
+
 Non-negotiables:
 
 - Linux, macOS and the four BSDs follow the approved matrix in `DIRECTIVES/SPECS/ENCRYPTION.md`. Physical-device encryption setup is in scope on all six OSes where feasible. Check the device adapter scope and native qualification for each OS.
@@ -16,9 +18,9 @@ Non-negotiables:
 - Single-file CLI encryption embeds age and uses installed GnuPG and OpenSSL as unprivileged optional dependencies. Follow `DIRECTIVES/SPECS/FILE_ENCRYPTION.md` for these backends.
 - Do not reintroduce Tauri, Electron, or any WebView stack.
 - The desktop app is Slint + winit + software renderer.
-- `crates/lurker-desktop/build.rs` intentionally uses Slint `material`; do not switch styles casually.
+- `lurker/crates/lurker-desktop/build.rs` intentionally uses Slint `material`; do not switch styles casually.
 - Create profiles are hardcoded and opinionated. Do not move them into an external config file.
-- If create cipher behavior changes, update `crates/lurker-core/src/workflow.rs`, `DIRECTIVES/SPECS/ENCRYPTION.md`, and any user-facing docs together.
+- If create cipher behavior changes, update `lurker/crates/lurker-core/src/workflow.rs`, `DIRECTIVES/SPECS/ENCRYPTION.md`, and any user-facing docs together.
 
 ## Directive lifecycle
 
