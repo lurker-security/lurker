@@ -4,7 +4,7 @@
 set -euo pipefail
 lurker_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$lurker_root"
-lurker_test_binary=$(cargo test --locked --offline -p lurker-core \
+lurker_test_binary=$(cargo test --manifest-path lurker/Cargo.toml --locked --offline -p lurker-core \
     --test linux_workflows --no-run --message-format=json \
     --target-dir target/linux-integration | python -c '
 import json, sys

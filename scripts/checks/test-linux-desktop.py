@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 
-binary = Path(sys.argv[1] if len(sys.argv) > 1 else 'target/release/lurker-desktop').resolve()
+binary = Path(sys.argv[1] if len(sys.argv) > 1 else 'lurker/target/release/lurker-desktop').resolve()
 x11 = '--x11' in sys.argv[2:]
 with tempfile.TemporaryDirectory(prefix='lurker-wayland-', dir='/tmp') as directory:
     root = Path(directory)

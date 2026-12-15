@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "native/folder/cryptomator"
+SOURCE = ROOT / "lurker/native/folder/cryptomator"
 MOUNT_PROFILES = {
     "Linux": {"provider": "org.cryptomator.frontend.fuse.mount.LinuxFuseMountProvider",
               "runtime": "libfuse3", "transport": "fuse3"},
@@ -185,7 +185,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--java-home", required=True, type=Path)
     parser.add_argument("--maven", default="mvn")
-    parser.add_argument("--output", type=Path, default=ROOT / "target/release/backends/cryptomator")
+    parser.add_argument("--output", type=Path, default=ROOT / "lurker/target/release/backends/cryptomator")
     parser.add_argument("--test", action="store_true", help="Run CryptoFS integration tests; use only a dedicated test host")
     parser.add_argument("--source-cache", type=Path, help="Native FreeBSD verified upstream source cache")
     parser.add_argument("--cc", default="cc", help="Native FreeBSD ABI probe compiler")
@@ -306,7 +306,7 @@ exec "$LURKER_CRYPTOMATOR_ROOT/runtime/bin/java" \\
             originals.mkdir()
             for name in ("jfuse-api-0.7.3.jar", "fuse-nio-adapter-5.1.0.jar"):
                 shutil.copy2(modules / name, originals / name)
-            shutil.copy2(ROOT / "native/folder/gocryptfs/dragonfly/native.c", stage / "source/lurker-dragonfly-native.c")
+            shutil.copy2(ROOT / "lurker/native/folder/gocryptfs/dragonfly/native.c", stage / "source/lurker-dragonfly-native.c")
             shutil.copy2(project / "dragonfly/LGPL-3.0.txt", licenses / "JFUSE-LGPL-3.0.txt")
             shutil.copy2(ROOT / "LICENSE", licenses / "JFUSE-GPL-3.0.txt")
         for entry in linux_patches:

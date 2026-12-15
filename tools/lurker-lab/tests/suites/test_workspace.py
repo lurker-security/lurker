@@ -26,10 +26,10 @@ class WorkspaceAdapterTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.source = self.root / "source"
-        self.source.mkdir()
+        (self.source / "lurker").mkdir(parents=True)
         self.git = shutil.which("git")
         subprocess.run([self.git, "init", "--quiet", str(self.source)], check=True)
-        (self.source / "Cargo.lock").write_text("fixed fixture lock\n")
+        (self.source / "lurker/Cargo.lock").write_text("fixed fixture lock\n")
         for manifest in MANIFESTS:
             path = self.source / manifest
             path.parent.mkdir(parents=True)
@@ -52,7 +52,7 @@ class WorkspaceAdapterTests(unittest.TestCase):
         return path
 
     def case(self, identifier, configure=None, host="debian"):
-        recipe = next(item for item in pilot_recipes(host, sha256_file(self.source / "Cargo.lock")) if item["id"] == identifier)
+        recipe = next(item for item in pilot_recipes(host, sha256_file(self.source / "lurker/Cargo.lock")) if item["id"] == identifier)
         if configure is not None:
             configure(recipe)
         frozen = plan()
@@ -107,7 +107,7 @@ class WorkspaceAdapterTests(unittest.TestCase):
                   'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s']
         log = '\n'.join(output)
         self.executable('cargo-fixture', 'import sys\n'
-                        f'assert sys.argv[1:7] == ["test", "--locked", "--package", "lurker-cli", "--bin", "lurker"]\n'
+                        f'assert sys.argv[1:9] == ["test", "--manifest-path", "lurker/Cargo.toml", "--locked", "--package", "lurker-cli", "--bin", "lurker"]\n'
                         f'assert sys.argv[-3:] == {[exact, "--", "--exact"]!r}\n'
                         f'print({log!r})')
         case = self.case('B02', lambda recipe: recipe.update(bounded_close_recipe('openbsd')), host='openbsd')
@@ -116,7 +116,7 @@ class WorkspaceAdapterTests(unittest.TestCase):
         self.assertEqual(result['steps'][-1]['id'], 'bounded-close-control-observed')
 
     def test_dragonfly_workspace_tests_build_and_use_the_frozen_native_observer(self):
-        source = self.source / "native/folder/gocryptfs/dragonfly/native.c"
+        source = self.source / "lurker/native/folder/gocryptfs/dragonfly/native.c"
         source.parent.mkdir(parents=True)
         source.write_text("/* native adapter source fixture */\n")
         self.script_fixture("import unittest\n")

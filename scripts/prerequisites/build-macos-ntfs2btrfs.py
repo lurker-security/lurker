@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 COMMIT = "a13f5713f6a49522e4fac896c1982884fb784799"
 ARCHIVE_SHA256 = "344809bb4bebe5f27e13082b6dd9bdf7833af429de25936b44e4c3972c6aeab3"
 SOURCE_URL = f"https://codeload.github.com/maharmstone/ntfs2btrfs/tar.gz/{COMMIT}"
-PATCH = ROOT / "native/macos/ntfs2btrfs-darwin.patch"
+PATCH = ROOT / "lurker/native/macos/ntfs2btrfs-darwin.patch"
 PATCH_SHA256 = "6bb7fd24cf83a3f15374e1d38efc0a01336d3d202060418b75637a2344ac1fd9"
 PATCH_FILES = {
     "CMakeLists.txt", "src/crc32c.cpp", "src/rollback.cpp", "src/ntfs.cpp",

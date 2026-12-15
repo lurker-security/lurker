@@ -106,7 +106,7 @@ def run_dragonfly_abi(case, inputs, identity, roots):
     case.check('native-go-version', running_version, argv=version['argv'], exit_value=version['exit'],
                duration_ms=version['duration_ms'], log=version['published_log'])
 
-    component = inputs.source / 'native/folder/gocryptfs/dragonfly'
+    component = inputs.source / 'lurker/native/folder/gocryptfs/dragonfly'
     python = [inputs.tools['python'], '-I', '-B']
     manifests, work = base / 'manifests', cache / ('native-go-' + case.work.name)
     frozen = {}

@@ -13,7 +13,7 @@ from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-PORT = ROOT / 'native/folder/cryptomator/freebsd'
+PORT = ROOT / 'lurker/native/folder/cryptomator/freebsd'
 sys.path.insert(0, str(PORT))
 import generate
 import prepare

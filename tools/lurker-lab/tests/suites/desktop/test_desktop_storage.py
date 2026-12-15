@@ -30,8 +30,8 @@ class DesktopStorageControls(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.source = self.root / 'source'
-        self.source.mkdir()
-        (self.source / 'Cargo.toml').write_text('[workspace.dependencies]\nslint={default-features=false,features=["renderer-software"]}\n')
+        (self.source / 'lurker').mkdir(parents=True)
+        (self.source / 'lurker/Cargo.toml').write_text('[workspace.dependencies]\nslint={default-features=false,features=["renderer-software"]}\n')
         archive = self.root / 'tools.zip'
         archive.write_bytes(b'script unit control')
         self.inputs = SimpleNamespace(source=self.source, environment={'PATH': '/usr/bin:/bin'},

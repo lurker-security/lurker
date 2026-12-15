@@ -238,7 +238,7 @@ class NativeMemory(unittest.TestCase):
     def test_real_stack_bounds_and_collision_preserving_mmap(self):
         with tempfile.TemporaryDirectory() as temp:
             binary = Path(temp) / "memory-control"
-            source = ROOT / "native/openbsd/lkl/memory-control.c"
+            source = ROOT / "lurker/native/openbsd/lkl/memory-control.c"
             subprocess.run(["/usr/bin/cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
                             "-pthread", "-I" + str(source.parent), str(source), "-o", str(binary)],
                            check=True, capture_output=True, timeout=30)
@@ -255,7 +255,7 @@ class NativeTimer(unittest.TestCase):
     def test_monotonic_refcounted_timer_and_explicit_quiescence(self):
         with tempfile.TemporaryDirectory() as temp:
             binary = Path(temp) / "timer-control"
-            source = ROOT / "native/openbsd/lkl/timer-control.c"
+            source = ROOT / "lurker/native/openbsd/lkl/timer-control.c"
             subprocess.run(["/usr/bin/cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
                             "-pthread", "-I" + str(source.parent), str(source), "-o", str(binary)],
                            check=True, capture_output=True, timeout=30)

@@ -14,7 +14,7 @@ from .script_test_tools import script_test_environment
 
 
 def cargo_argv(inputs, action, selection=('--workspace',)):
-    return [inputs.tools["cargo"], action, "--locked", *selection, "--message-format=json-render-diagnostics",
+    return [inputs.tools["cargo"], action, "--manifest-path", "lurker/Cargo.toml", "--locked", *selection, "--message-format=json-render-diagnostics",
             "--color", "never", "--jobs", str(inputs.jobs)]
 
 
@@ -38,8 +38,8 @@ def workspace_check(case, inputs):
     case.command("cargo-check-exit", cargo_argv(inputs, "check"), inputs.source, inputs.environment, collect=collect)
     case.check("compiler-artifacts-complete", observed["complete"])
     case.check("workspace-members", observed["members"])
-    lock = sha256_file(inputs.source / "Cargo.lock")
-    case.add_evidence("cargo-lockfile", {"path": str(inputs.source / "Cargo.lock"), "sha256": lock})
+    lock = sha256_file(inputs.source / "lurker/Cargo.lock")
+    case.add_evidence("cargo-lockfile", {"path": str(inputs.source / "lurker/Cargo.lock"), "sha256": lock})
     case.check("lockfile-preserved", lock == case.recipe["parameters"]["lockfile_sha256"])
 
 

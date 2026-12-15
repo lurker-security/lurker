@@ -36,6 +36,7 @@ class UnixBuild(unittest.TestCase):
 
     def test_default_package_builds_both_products_and_records_exact_commit(self):
         stages = dict(self.recipe("NetBSD", {"cgd"}))
+        self.assertEqual(stages["rust-build"][2:4], ["--manifest-path", "lurker/Cargo.toml"])
         self.assertIn("lurker-desktop", stages["rust-build"])
         self.assertIn("--locked", stages["rust-build"])
         self.assertIn("--message-format=json-render-diagnostics", stages["rust-build"])
@@ -108,8 +109,9 @@ class UnixBuild(unittest.TestCase):
             self.assertIn(str(self.args.source_manifest), stages[name])
 
     def test_manifest_snapshot_rejects_untracked_cargo_configuration(self):
-        source = mock.Mock(root=self.root, manifest={"files": {"Cargo.toml": {}}})
-        (self.root / "Cargo.toml").write_text("reviewed manifest")
+        source = mock.Mock(root=self.root, manifest={"files": {"lurker/Cargo.toml": {}}})
+        (self.root / "lurker").mkdir()
+        (self.root / "lurker/Cargo.toml").write_text("reviewed manifest")
         builder.verify_immutable_source(source)
         (self.root / ".cargo").mkdir()
         (self.root / ".cargo/config.toml").write_text("untracked build override")

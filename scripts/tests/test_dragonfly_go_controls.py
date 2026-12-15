@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "native/folder/gocryptfs/dragonfly/build.py"
+SCRIPT = ROOT / "lurker/native/folder/gocryptfs/dragonfly/build.py"
 SPEC = importlib.util.spec_from_file_location("dragonfly_go_controls", SCRIPT)
 controls = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(controls)

@@ -298,8 +298,8 @@ class RemoteRunnerTests(unittest.TestCase):
     def test_native_recipe_changes_preserve_cargo_cache_identity(self):
         spec = {"stages": [{"name": "rust-check", "commands": [["cargo", "check"]]}]}
         versions = {"rustc": {"path": "/managed/rustc", "version": "1"}, "cargo": {"path": "/managed/cargo", "version": "1"}}
-        first = runner.cache_identities(spec, {"native/bsd/patch": {"sha256": "before"}}, versions, {})
-        changed = runner.cache_identities(spec, {"native/bsd/patch": {"sha256": "after"}}, versions, {})
+        first = runner.cache_identities(spec, {"lurker/native/bsd/patch": {"sha256": "before"}}, versions, {})
+        changed = runner.cache_identities(spec, {"lurker/native/bsd/patch": {"sha256": "after"}}, versions, {})
         self.assertEqual(first["cargo_key"], changed["cargo_key"])
         self.assertNotEqual(first["native_key"], changed["native_key"])
         recipe = runner.cache_identities(spec, {"scripts/build-native.py": {"sha256": "recipe"}}, versions, {})

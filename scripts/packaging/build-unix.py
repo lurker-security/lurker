@@ -87,10 +87,10 @@ def supplied_artifacts(values, selected, system, module):
 def veracrypt_inputs(system):
     if system == "Linux":
         return ["scripts/backends/build-linux-userspace.py", "scripts/backends/linux_wx.py",
-                "scripts/backends/linux_private_elf.py", "native/linux/userspace", "native/shared/veracrypt"]
+                "scripts/backends/linux_private_elf.py", "lurker/native/linux/userspace", "lurker/native/shared/veracrypt"]
     if system == "DragonFly":
-        return ["scripts/backends/build-dragonfly-tcplay.py", "native/dragonflybsd/tcplay"]
-    return ["scripts/backends/build-bsd-backends.py", "native/shared/bsd-veracrypt", "native/shared/veracrypt"]
+        return ["scripts/backends/build-dragonfly-tcplay.py", "lurker/native/dragonflybsd/tcplay"]
+    return ["scripts/backends/build-bsd-backends.py", "lurker/native/shared/bsd-veracrypt", "lurker/native/shared/veracrypt"]
 
 
 def native_key(source, system, prefixes, java_home=None):
@@ -133,7 +133,7 @@ def recipe(args, system, selected, artifacts, cache, work, module):
     stages = []
     cargo_target = Path(os.environ.get("CARGO_TARGET_DIR", str(cache / "cargo"))).expanduser().absolute()
     binaries = cargo_target / "release"
-    build = ["cargo", "build", "--locked", "--release", "--message-format=json-render-diagnostics",
+    build = ["cargo", "build", "--manifest-path", "lurker/Cargo.toml", "--locked", "--release", "--message-format=json-render-diagnostics",
              "--jobs", str(args.jobs), "--target-dir", str(cargo_target),
              "-p", "lurker-cli", "-p", "lurker-helper"]
     if not args.cli_only:
@@ -371,8 +371,8 @@ def main():
         artifacts = supplied_artifacts(args.backend, selected, system, module)
         args.native_keys = {
             "veracrypt": native_key(source, system, veracrypt_inputs(system)),
-            "folders": native_key(source, system, ["scripts/backends/build-folder-backends.py", "native/folder/cryfs"]),
-            "cryptomator": native_key(source, system, ["scripts/backends/build-cryptomator.py", "native/folder/cryptomator"]
+            "folders": native_key(source, system, ["scripts/backends/build-folder-backends.py", "lurker/native/folder/cryfs"]),
+            "cryptomator": native_key(source, system, ["scripts/backends/build-cryptomator.py", "lurker/native/folder/cryptomator"]
                                      + (["scripts/backends/build-freebsd-cryptomator.py"] if system == "FreeBSD" else []), args.java_home),
         }
         cache = args.cache_root.expanduser().absolute() / (system + "-" + platform.machine())

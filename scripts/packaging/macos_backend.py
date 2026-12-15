@@ -206,7 +206,7 @@ def verify_veracrypt_manifest(root, provenance, project_root):
     if runtime != "macfuse":
         raise RuntimeError("VeraCrypt product packages require native macFUSE; network-based FUSE-T builds are retained for historical development only.")
     expected = {name: {"url": spec[0], "sha256": spec[1]} for name, spec in SOURCES.items()}
-    patches = {name: sha256(Path(project_root) / name) for name in VERACRYPT_PATCHES}
+    patches = {name: sha256(Path(project_root) / "lurker" / name) for name in VERACRYPT_PATCHES}
     if (provenance.get("veracrypt_revision") != VC_REVISION
             or provenance.get("source_archives") != expected
             or provenance.get("patches") != patches):
@@ -235,7 +235,7 @@ def verify_folder_manifest(root, backend, manifest, project_root, architecture):
         revision_go_fuse = source_constant(project_root, recipe, "DARWIN_GO_FUSE")[1]
         if manifest.get("go_fuse_revision") != revision_go_fuse or manifest.get("external_libraries") != []:
             raise RuntimeError("Private gocryptfs must use the reviewed FUSE-T helper transport")
-    expected = {relative: sha256(Path(project_root) / relative) for relative in patches}
+    expected = {relative: sha256(Path(project_root) / "lurker" / relative) for relative in patches}
     if manifest.get("source") != url or manifest.get("revision") != revision or manifest.get("patches", {}) != expected:
         raise RuntimeError(f"Private {backend} differs from reviewed source/patch pins")
     target = manifest.get("target", {})
@@ -266,7 +266,7 @@ def verify_gocryptfs_fuse_helper():
 
 
 def verify_cryptomator_manifest(root, manifest, project_root, architecture):
-    source = Path(project_root) / "native/folder/cryptomator"
+    source = Path(project_root) / "lurker/native/folder/cryptomator"
     expected_mount = {"provider": "org.cryptomator.frontend.fuse.mount.FuseTMountProvider",
                       "runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"}
     if manifest.get("mount") != expected_mount:

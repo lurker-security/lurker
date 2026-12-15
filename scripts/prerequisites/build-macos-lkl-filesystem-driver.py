@@ -131,9 +131,9 @@ def main() -> int:
             parser.error(f"Expected pinned companion LKL {LKL_COMMIT}")
     checked_host_dependency(MACFUSE_LIBRARY)
     root = Path(__file__).resolve().parents[2]
-    patch = root / "native/macos/lklfuse-darwin.patch"
-    flush_patch = root / "native/macos/lkl-darwin-flush.patch"
-    symbols_patch = root / "native/macos/lkl-darwin-symbols.patch"
+    patch = root / "lurker/native/macos/lklfuse-darwin.patch"
+    flush_patch = root / "lurker/native/macos/lkl-darwin-flush.patch"
+    symbols_patch = root / "lurker/native/macos/lkl-darwin-symbols.patch"
     output = args.output_dir.resolve()
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     work = output / "source"
@@ -206,8 +206,8 @@ def main() -> int:
             shutil.copy2(args.source_provenance, output / "source-provenance.json")
         guardian_headers = {
             name: root / directory / name for directory, names in (
-                ("native/shared/lkl", ("guardian-protocol.h", "guardian-runtime.h")),
-                ("native/macos", ("lkl-guardian.h", "guardian-service.h", "guardian-client.h",
+                ("lurker/native/shared/lkl", ("guardian-protocol.h", "guardian-runtime.h")),
+                ("lurker/native/macos", ("lkl-guardian.h", "guardian-service.h", "guardian-client.h",
                                   "lkl-guardian-native.h", "lkl-guardian-worker.h",
                                   "lkl-guardian-launch.h")),
             ) for name in names

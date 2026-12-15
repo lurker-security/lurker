@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location('host_filesystem', ROOT / 'native/linux/userspace/build-host-filesystem.py')
+spec = importlib.util.spec_from_file_location('host_filesystem', ROOT / 'lurker/native/linux/userspace/build-host-filesystem.py')
 host = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(host)
 
@@ -26,8 +26,8 @@ class RetainedHostDriver(unittest.TestCase):
         self.manifest = {'schema': 1, 'role': 'external-host-filesystem-prerequisite', 'protocol': 5,
             'os': platform.system(), 'architecture': platform.machine(), 'source': list(builder.SOURCES['lkl']),
             'source_archive_sha256': builder.SOURCE_ARCHIVE_SHA256['lkl'], 'stable_patch': builder.LKL_STABLE_PATCH,
-            'integration_patch_sha256': hashlib.sha256((ROOT / 'native/linux/userspace/patches/lkl.patch').read_bytes()).hexdigest(),
-            'host_io_error_patch_sha256': hashlib.sha256((ROOT / 'native/linux/userspace/patches/host-io-error.patch').read_bytes()).hexdigest(), 'sticky_io_errors': True,
+            'integration_patch_sha256': hashlib.sha256((ROOT / 'lurker/native/linux/userspace/patches/lkl.patch').read_bytes()).hexdigest(),
+            'host_io_error_patch_sha256': hashlib.sha256((ROOT / 'lurker/native/linux/userspace/patches/host-io-error.patch').read_bytes()).hexdigest(), 'sticky_io_errors': True,
             'config_sha256': hashlib.sha256((self.output / 'build-config').read_bytes()).hexdigest(),
             'source_inputs': inputs, 'files': {'lurker-fs': {'sha256': hashlib.sha256((self.output / 'lurker-fs').read_bytes()).hexdigest()}}}
         self.write_manifest()

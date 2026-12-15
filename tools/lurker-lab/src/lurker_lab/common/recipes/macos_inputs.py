@@ -10,7 +10,7 @@ from lurker_lab.common.formats.macos_app import MACHO_MAGIC, resolve_member, tre
 from lurker_lab.common.validation import digest, evidence_path
 
 
-ASSETS = ('LICENSE', 'assets/macos/lurker-circle.png', 'assets/macos/dmg-background.tiff', 'native/macos/cryptomator-launcher.c')
+ASSETS = ('LICENSE', 'assets/macos/lurker-circle.png', 'assets/macos/dmg-background.tiff', 'lurker/native/macos/cryptomator-launcher.c')
 MOUNT = {'runtime': 'fuse-t', 'transport': 'fskit', 'minimum_os': '26.0'}
 
 
@@ -79,7 +79,7 @@ def verify_veracrypt(source, root, architecture, inventory):
     manifest = metadata(root, 'provenance.json')
     recipe = Path(source) / 'scripts/packaging/macos_backend.py'
     pins = {name: {'url': value[0], 'sha256': value[1]} for name, value in constant(recipe, 'SOURCES').items()}
-    patches = {name: sha256_file(Path(source) / evidence_path(name)) for name in constant(recipe, 'VERACRYPT_PATCHES')}
+    patches = {name: sha256_file(Path(source) / 'lurker' / evidence_path(name)) for name in constant(recipe, 'VERACRYPT_PATCHES')}
     if (manifest.get('veracrypt_revision') != constant(recipe, 'VC_REVISION') or manifest.get('source_archives') != pins
             or manifest.get('patches') != patches or manifest.get('architecture') != architecture
             or manifest.get('fuse_runtime', {}).get('implementation') != 'macfuse'
@@ -109,7 +109,7 @@ def verify_folder(source, root, backend, architecture, inventory):
     target = manifest.get('target')
     targets = ({'GOOS': 'darwin', 'GOARCH': {'arm64': 'arm64', 'x86_64': 'amd64'}[architecture]}, {'os': 'Darwin', 'machine': architecture})
     if (manifest.get('source') != url or manifest.get('revision') != revision or target not in targets
-            or manifest.get('patches', {}) != {name: sha256_file(Path(source) / evidence_path(name)) for name in patches}
+            or manifest.get('patches', {}) != {name: sha256_file(Path(source) / 'lurker' / evidence_path(name)) for name in patches}
             or manifest.get('mount') != MOUNT):
         raise ValueError('folder backend differs from its frozen native source, target or transport')
     private = manifest.get('private_libraries', {})
@@ -131,7 +131,7 @@ def verify_folder(source, root, backend, architecture, inventory):
 
 def verify_cryptomator(source, root, architecture, inventory):
     manifest = metadata(root, 'manifest.json')
-    source = Path(source) / 'native/folder/cryptomator'
+    source = Path(source) / 'lurker/native/folder/cryptomator'
     if (manifest.get('os') != 'Darwin' or manifest.get('architecture') != architecture
             or manifest.get('sources') != metadata(source, 'dependencies.lock.json')
             or manifest.get('mount') != {'provider': 'org.cryptomator.frontend.fuse.mount.FuseTMountProvider', **MOUNT}

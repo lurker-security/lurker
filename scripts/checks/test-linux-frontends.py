@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Exercise CLI terminal prompts and desktop helper JSON on disposable images.
 Run outside a filesystem sandbox:
-  python scripts/checks/test-linux-frontends.py target/release --unprivileged
-  python scripts/checks/test-linux-frontends.py target/release  # cached/NOPASSWD sudo
+  python scripts/checks/test-linux-frontends.py lurker/target/release --unprivileged
+  python scripts/checks/test-linux-frontends.py lurker/target/release  # cached/NOPASSWD sudo
 Never accesses an existing vault. All test sources live in one fresh /tmp directory.
 """
 import errno
@@ -22,7 +22,7 @@ import tempfile
 import termios
 import time
 
-BIN = Path(sys.argv[1] if len(sys.argv) > 1 else 'target/release').resolve()
+BIN = Path(sys.argv[1] if len(sys.argv) > 1 else 'lurker/target/release').resolve()
 UNPRIVILEGED = '--unprivileged' in sys.argv[2:]
 # Keep whitespace/Unicode coverage without failing native dictionary policies.
 PASSWORD = '  Frontend 密碼 9!' + secrets.token_urlsafe(24) + '  '

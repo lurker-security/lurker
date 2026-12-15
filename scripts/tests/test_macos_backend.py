@@ -47,7 +47,7 @@ class MacBackendTests(unittest.TestCase):
             manifest = {"fuse_runtime": {"implementation": "macfuse", "version": "2.9.9"},
                         "veracrypt_revision": backend.VC_REVISION,
                         "source_archives": {n: {"url": s[0], "sha256": s[1]} for n, s in backend.SOURCES.items()},
-                        "patches": {name: backend.sha256(project_root / name) for name in backend.VERACRYPT_PATCHES},
+                        "patches": {name: backend.sha256(project_root / "lurker" / name) for name in backend.VERACRYPT_PATCHES},
                         "artifacts": {"lurker-veracrypt": backend.sha256(root / "lurker-veracrypt")}}
             self.assertEqual(backend.verify_veracrypt_manifest(root, manifest, project_root), "macfuse")
             old_runtime = copy.deepcopy(manifest)
@@ -77,7 +77,7 @@ class MacBackendTests(unittest.TestCase):
             paths = backend.source_constant(project, recipe, "PATCHES")["cryfs"]
             paths += backend.source_constant(project, recipe, "PLATFORM_PATCHES")["Darwin"]["cryfs"]
             manifest = {"source": url, "revision": revision, "target": {"os": "Darwin", "machine": "arm64"},
-                        "patches": {r: backend.sha256(project / r) for r in paths},
+                        "patches": {r: backend.sha256(project / "lurker" / r) for r in paths},
                         "sha256": backend.sha256(root / "cryfs"),
                         "private_libraries": {"cryfs-libs/libomp.dylib": backend.sha256(root / "cryfs-libs/libomp.dylib")},
                         "license_files": {"LICENSE.txt": backend.sha256(root / "licenses/cryfs/LICENSE.txt"),
@@ -104,7 +104,7 @@ class MacBackendTests(unittest.TestCase):
     def test_cryptomator_package_rejects_old_helper_even_with_current_dependency_lock(self):
         import json
         project = Path(__file__).parents[2]
-        source = project / "native/folder/cryptomator"
+        source = project / "lurker/native/folder/cryptomator"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary); files = {}
             for relative in ["pom.xml", "src/main/java/module-info.java", "src/main/java/org/lurker/cryptomator/Main.java"]:

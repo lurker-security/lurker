@@ -14,7 +14,7 @@ import tempfile
 import time
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--binaries', type=Path, default=Path('target/release'))
+parser.add_argument('--binaries', type=Path, default=Path('lurker/target/release'))
 parser.add_argument('--formatters', type=Path)
 args = parser.parse_args()
 if os.geteuid() == 0:

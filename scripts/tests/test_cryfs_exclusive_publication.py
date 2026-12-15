@@ -10,13 +10,13 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 HEADER = 'src/cpp-utils/io/DurableFile.h'
-PATCH = ROOT / 'native/folder/cryfs/linux-exclusive-publication.patch'
+PATCH = ROOT / 'lurker/native/folder/cryfs/linux-exclusive-publication.patch'
 
 
 def base_header():
     selected = body = False
     lines = []
-    for line in (ROOT / 'native/folder/cryfs/linux-localstate.patch').read_text().splitlines():
+    for line in (ROOT / 'lurker/native/folder/cryfs/linux-localstate.patch').read_text().splitlines():
         if line.startswith('diff --git '):
             if selected:
                 break

@@ -11,7 +11,7 @@ import tempfile
 import termios
 import time
 
-binary = Path(__file__).resolve().parents[2] / "target/debug/lurker"
+binary = Path(__file__).resolve().parents[2] / "lurker/target/debug/lurker"
 password = b"CLI test password with spaces"
 
 

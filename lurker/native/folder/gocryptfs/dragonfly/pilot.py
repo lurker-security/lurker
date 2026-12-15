@@ -167,7 +167,7 @@ def root_pilot():
                 current['fsid_reused'] = previous['fsid'] == row['fsid']
             run([sys.executable, checkout / 'scripts/checks/test-mounted-payload.py', phase, mountpoint, payload], True)
             if number == 0:
-                run([sys.executable, checkout / 'native/folder/gocryptfs/dragonfly/namespace.py', mountpoint,
+                run([sys.executable, checkout / 'lurker/native/folder/gocryptfs/dragonfly/namespace.py', mountpoint,
                      '--expect-mount-id', row['fsid'], '--expect-source', native_source, '--expect-fstype', 'fuse',
                      '--expect-euid', str(uid), '--receipt', source.parent / 'namespace.json',
                      '--protect-tree', 'Lurker test payload'], True)
@@ -324,7 +324,7 @@ def caller_pilot():
                    input=password, check=True, timeout=120)
     (fixture / 'invocation.json').write_text(json.dumps({'prefix': str(prefix), 'target': str(target),
         'source': str(source), 'candidate': manifest}, indent=2) + '\n')
-    checkout = Path(__file__).resolve().parents[4]
+    checkout = Path(__file__).resolve().parents[5]
     process = subprocess.run(['sudo', '-n', str(prefix / 'pilot.py'), str(source), str(target), str(checkout)],
                              input=password, capture_output=True, timeout=540)
     (fixture / 'root-pilot.stdout').write_bytes(process.stdout)

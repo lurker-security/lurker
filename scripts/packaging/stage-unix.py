@@ -271,7 +271,7 @@ def verify_bsd_patches(manifest, source):
         patches.append(("native/shared/bsd-veracrypt/openbsd-device-discovery.patch", "OPENBSD_DEVICE_DISCOVERY_PATCH_SHA256"))
     expected = []
     for name, constant in patches:
-        actual = hashlib.sha256(source.read(name)).hexdigest()
+        actual = hashlib.sha256(source.read("lurker/" + name)).hexdigest()
         if source.constant("scripts/backends/build-bsd-backends.py", constant) != actual:
             fail("BSD VeraCrypt source patch differs from its reviewed digest: " + name)
         expected.append({"path": name, "sha256": actual})
@@ -343,7 +343,7 @@ def verify_folder_patches(kind, manifest, source):
     paths = paths + platform_patches.get(platform.system(), {}).get(kind, [])
     if platform.system() == "DragonFly" and kind == "gocryptfs":
         paths = paths + [source.constant("scripts/backends/build-folder-backends.py", "DRAGONFLY_GO_FUSE_PATCH")]
-    expected = {name: hashlib.sha256(source.read(name)).hexdigest() for name in paths}
+    expected = {name: hashlib.sha256(source.read("lurker/" + name)).hexdigest() for name in paths}
     if manifest.get("patches", {}) != expected:
         fail("folder artifact patch provenance differs from exact source: " + kind)
 
@@ -352,7 +352,7 @@ def verify_dragonfly_folder_tool(root, manifest, source):
     binding = "native/folder/gocryptfs/dragonfly/native.c"
     tool = manifest.get("native_mount_adapter", {})
     if (tool.get("name") != "lurker-dragonfly-native" or tool.get("source") != binding
-            or tool.get("source_sha256") != hashlib.sha256(source.read(binding)).hexdigest()
+            or tool.get("source_sha256") != hashlib.sha256(source.read("lurker/" + binding)).hexdigest()
             or tool.get("sha256") != digest(root / "lurker-dragonfly-native")):
         fail("DragonFly native mount tool provenance differs from source/artifact")
 
@@ -407,7 +407,7 @@ def verify_openbsd_cryfs(root, manifest):
 def verify_cryptomator_sources(root, source):
     # The helper is Lurker code, so a dependency lock alone cannot identify its
     # runtime behavior. Documentation changes do not require rebuilding Java.
-    prefix = "native/folder/cryptomator/"
+    prefix = "lurker/native/folder/cryptomator/"
     names = {name.removeprefix(prefix) for name in source.files(prefix + "src/main/")}
     names.update({"src/main/java/org/lurker/cryptomator/Main.java", "src/main/java/module-info.java"})
     actual = {str(path.relative_to(root / "source")) for path in (root / "source/src/main").rglob("*")
@@ -448,7 +448,7 @@ def verify_dragonfly_cryptomator(root, manifest, source, lock):
     for name, expected in proof["jars"].items():
         if digest(root / "mods" / name) != expected:
             fail("DragonFly Cryptomator derived module differs: " + name)
-    prefix = "native/folder/cryptomator/dragonfly/"
+    prefix = "lurker/native/folder/cryptomator/dragonfly/"
     expected_inputs = source.constant(prefix + "prepare.py", "INPUTS")
     if proof.get("sources") != {n: {"artifact": a, "sha256": h} for n, (a, h) in expected_inputs.items()}:
         fail("DragonFly Cryptomator upstream source pins differ")
@@ -482,7 +482,7 @@ def verify_dragonfly_cryptomator(root, manifest, source, lock):
     for packaged_name, original in [("JFUSE-LGPL-3.0.txt", prefix + "LGPL-3.0.txt"), ("JFUSE-GPL-3.0.txt", "LICENSE")]:
         if digest(root / "licenses" / packaged_name) != hashlib.sha256(source.read(original)).hexdigest():
             fail("DragonFly jFUSE license text differs")
-    if digest(root / "source/lurker-dragonfly-native.c") != hashlib.sha256(source.read("native/folder/gocryptfs/dragonfly/native.c")).hexdigest():
+    if digest(root / "source/lurker-dragonfly-native.c") != hashlib.sha256(source.read("lurker/native/folder/gocryptfs/dragonfly/native.c")).hexdigest():
         fail("DragonFly Cryptomator native mount source differs")
     return proof["jars"]
 
@@ -496,7 +496,7 @@ def verify_freebsd_cryptomator(root, manifest, source, lock):
             or manifest.get("native_fs_fuse_bundled") is not False
             or manifest.get("crypto_algorithms_changed") is not False):
         fail("FreeBSD Cryptomator requires the native managed-close contract")
-    prefix = "native/folder/cryptomator/"
+    prefix = "lurker/native/folder/cryptomator/"
     names = source.files(prefix) + ["scripts/backends/build-freebsd-cryptomator.py", "scripts/backends/build-cryptomator.py"]
     inputs = {name: hashlib.sha256(source.read(name)).hexdigest() for name in names}
     if manifest.get("source_files") != inputs or manifest.get("complete_build_source_kit") != inputs:
@@ -543,7 +543,7 @@ def verify_freebsd_cryptomator_host_fuse():
 
 
 def verify_cryptomator_patches(root, manifest, source, lock):
-    prefix = "native/folder/cryptomator/linux-patches/"
+    prefix = "lurker/native/folder/cryptomator/linux-patches/"
     paths = sorted(name for name in source.files(prefix) if name.startswith(prefix))
     proof = manifest.get("linux_patches")
     if not paths:
@@ -798,7 +798,7 @@ def verify_linux_crypto_contract(root, source, pin, archives):
         "contract": "private-crypto-external-filesystem",
         "source": list(pin["veracrypt"]),
         "source_archive_sha256": archives["veracrypt"],
-        "patch_sha256": hashlib.sha256(source.read("native/linux/userspace/patches/veracrypt.patch")).hexdigest(),
+        "patch_sha256": hashlib.sha256(source.read("lurker/native/linux/userspace/patches/veracrypt.patch")).hexdigest(),
         "binary_sha256": digest(root / "lurker-veracrypt"),
         "private_libraries_sha256": digest(root / "private-libraries.json")}
     if crypto != expected:
@@ -844,7 +844,7 @@ def validate_backend(kind, directory, source):
         if actual != set(manifest["files"]):
             fail("Cryptomator payload contains unmanifested/missing files")
         verify_cryptomator_sources(root, source)
-        lock = json.loads(source.read("native/folder/cryptomator/dependencies.lock.json"))
+        lock = json.loads(source.read("lurker/native/folder/cryptomator/dependencies.lock.json"))
         if manifest.get("sources") != lock:
             fail("Cryptomator dependency provenance differs from source lock")
         if platform.system() == "FreeBSD":
@@ -861,7 +861,7 @@ def validate_backend(kind, directory, source):
     elif kind == "veracrypt-dragonfly":
         manifest = json_file(root / "dragonfly-tcplay-source.json")
         verify_platform(manifest)
-        upstream = "native/dragonflybsd/tcplay/"
+        upstream = "lurker/native/dragonflybsd/tcplay/"
         pin = json.loads(source.read(upstream + "sources.json"))
         inputs = {name: hashlib.sha256(source.read(upstream + name)).hexdigest()
                   for name in ("sources.json", "lurker.patch", "wrapper.c")}
@@ -886,7 +886,7 @@ def validate_backend(kind, directory, source):
     elif kind in {"veracrypt-create", "veracrypt-userspace"}:
         manifest = json_file(root / "creator-source.json")
         pin = source.constant("scripts/backends/build-linux-userspace.py", "SOURCES")
-        patch = source.read("native/linux/userspace/patches/veracrypt-create.patch")
+        patch = source.read("lurker/native/linux/userspace/patches/veracrypt-create.patch")
         if tuple(manifest.get("source", [])) != tuple(pin["veracrypt-create"]) or manifest.get("patch_sha256") != hashlib.sha256(patch).hexdigest():
             fail("VeraCrypt creator source/patch provenance differs")
         archives = source.constant("scripts/backends/build-linux-userspace.py", "SOURCE_ARCHIVE_SHA256")
@@ -1150,7 +1150,7 @@ def audit_dependencies(prefix):
 
 
 def cargo_artifacts(log, source, binaries, products):
-    lock = tomllib.loads(source.read("Cargo.lock").decode())
+    lock = tomllib.loads(source.read("lurker/Cargo.lock").decode())
     locked = {f"{p['source']}#{p['name']}@{p['version']}": p
               for p in lock["package"] if "source" in p}
     dependencies = {}
@@ -1327,7 +1327,7 @@ def stage_freebsd_host_setup(prefix, source):
     destination = prefix / "share/lurker/host-setup/freebsd"
     destination.mkdir(parents=True)
     (destination / "README.md").write_bytes(source.read("DIRECTIVES/ENVIRONMENT_SETUP/native/freebsd/README.md"))
-    (destination / "lurker_shutdown").write_bytes(source.read("native/freebsd/lurker_shutdown"))
+    (destination / "lurker_shutdown").write_bytes(source.read("lurker/native/freebsd/lurker_shutdown"))
 
 
 def stage(args):
@@ -1415,7 +1415,7 @@ def stage(args):
             fonts = share / "licenses/fonts"
             fonts.mkdir()
             for name in ("InterTight-OFL.txt", "JetBrainsMono-OFL.txt", "README.md"):
-                (fonts / name).write_bytes(source.read("crates/lurker-desktop/ui/fonts/" + name))
+                (fonts / name).write_bytes(source.read("lurker/crates/lurker-desktop/ui/fonts/" + name))
         if system == "FreeBSD":
             stage_freebsd_host_setup(prefix, source)
         if "rust_notices" in provenance:

@@ -14,7 +14,7 @@ from macos_backend import (
     require_veracrypt_fuse_t_version, run, sha256, source, stage_macho, write_json,
 )
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[2] / "lurker"
 
 
 def toolchain_suffix(cache, toolchain):

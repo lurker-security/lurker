@@ -88,7 +88,7 @@ class FreeBSDSourceInputControls(unittest.TestCase):
     def test_pinned_archives_and_native_profile_reach_child_only_after_verification(self):
         case = SimpleNamespace(work=self.root / 'case', retained=[], block=Mock(side_effect=Blocked),
                                add_evidence=Mock())
-        port = self.source / 'native/folder/cryptomator/freebsd'
+        port = self.source / 'lurker/native/folder/cryptomator/freebsd'
         archives = {name: {'url': 'https://example.invalid/' + name,
                           'sha256': hashlib.sha256(name.encode()).hexdigest()} for name in CRYPTOMATOR_ARCHIVES}
         atomic_json(port / 'sources.json', {'archives': archives})

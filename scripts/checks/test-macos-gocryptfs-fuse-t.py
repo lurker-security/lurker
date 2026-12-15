@@ -17,7 +17,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-PATCH = ROOT / "native/macos/gocryptfs-fuse-t.patch"
+PATCH = ROOT / "lurker/native/macos/gocryptfs-fuse-t.patch"
 GOCRYPTFS = "756cd453d7afe69fd2a00a7592fd2d9869a6f756"
 GO_FUSE = "2d50fff207d78c197869fa492eff3a79bc1d8408"
 HELPER = Path("/Library/Application Support/fuse-t/bin/go-nfsv4-1.2.9")

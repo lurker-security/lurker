@@ -63,8 +63,8 @@ class WorkspaceControls(unittest.TestCase):
             product = dict(commit="a" * 40, tree="b" * 40)
             def clone(bundle, path, expected, git_path, deadline):
                 self.assertEqual(deadline, "fixed")
-                path.mkdir()
-                (path / "Cargo.lock").write_bytes(b"changed")
+                (path / "lurker").mkdir(parents=True)
+                (path / "lurker/Cargo.lock").write_bytes(b"changed")
                 return dict(product, dirty=False)
             request = dict(operation="test", deadline="fixed", product=product, lockfile_sha256="c" * 64, bundle="fixture")
             with patch("lurker_lab.build.workspace.checkout_source", clone), self.assertRaisesRegex(ValueError, "checkout"):

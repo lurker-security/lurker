@@ -83,12 +83,12 @@ def source_payload(commit):
 def stages_for(suite):
     stages = [
         {"name": "backend-build", "skip": "not requested by this suite"},
-        {"name": "rust-check", "commands": [["cargo", "check", "-p", "lurker-core", "-p", "lurker-cli", "-p", "lurker-helper"]], "timeout": 1800},
-        {"name": "rust-tests", "commands": [["cargo", "test", "-p", "lurker-core", "-p", "lurker-cli", "-p", "lurker-helper", "--no-fail-fast"]], "timeout": 1800},
+        {"name": "rust-check", "commands": [["cargo", "check", "--manifest-path", "lurker/Cargo.toml", "-p", "lurker-core", "-p", "lurker-cli", "-p", "lurker-helper"]], "timeout": 1800},
+        {"name": "rust-tests", "commands": [["cargo", "test", "--manifest-path", "lurker/Cargo.toml", "-p", "lurker-core", "-p", "lurker-cli", "-p", "lurker-helper", "--no-fail-fast"]], "timeout": 1800},
     ]
     if suite == "workspace":
-        stages[1]["commands"] = [["cargo", "check", "--workspace"]]
-        stages[2]["commands"] = [["cargo", "test", "--workspace", "--no-fail-fast"]]
+        stages[1]["commands"] = [["cargo", "check", "--manifest-path", "lurker/Cargo.toml", "--workspace"]]
+        stages[2]["commands"] = [["cargo", "test", "--manifest-path", "lurker/Cargo.toml", "--workspace", "--no-fail-fast"]]
     stages += [{"name": "packaging", "skip": "not requested by build-only suite"},
                {"name": "installed-artifact-tests", "skip": "build-only suite does not qualify runtime encryption support"}]
     return stages

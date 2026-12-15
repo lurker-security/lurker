@@ -23,7 +23,7 @@ class BuildInputs(unittest.TestCase):
     @unittest.skipUnless(platform.system() == "NetBSD", "native isolated mount observer")
     def test_native_mount_observer_protocol_and_bounded_cancellation(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = BUILDER.ROOT / "native/netbsd/lkl"
+            root = BUILDER.ROOT / "lurker/native/netbsd/lkl"
             helper = Path(os.environ["LURKER_NETBSD_MOUNT_OBSERVER"]) if os.environ.get("LURKER_NETBSD_MOUNT_OBSERVER") else Path(tmp) / "observer"
             control = Path(tmp) / "control"
             sources = [("observer-control.c", control)]
@@ -41,7 +41,7 @@ class BuildInputs(unittest.TestCase):
     def test_observer_input_tampering_cannot_create_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            inputs = root / "native/netbsd/lkl"
+            inputs = root / "lurker/native/netbsd/lkl"
             inputs.mkdir(parents=True)
             for name in BUILDER.OBSERVER_INPUTS:
                 (inputs / name).write_text("unreviewed input")
@@ -54,7 +54,7 @@ class BuildInputs(unittest.TestCase):
     def test_global_mount_identity_survives_path_replacement(self):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "mount-control"
-            control = BUILDER.ROOT / "native/netbsd/lkl/mount-control.c"
+            control = BUILDER.ROOT / "lurker/native/netbsd/lkl/mount-control.c"
             subprocess.run(["/usr/bin/cc", "-std=gnu11", "-Wall", "-Wextra", "-Werror",
                             str(control), "-o", str(binary)], check=True, timeout=30)
             result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
@@ -65,7 +65,7 @@ class BuildInputs(unittest.TestCase):
     def test_shutdown_retains_resources_until_verified_absence_and_halt(self):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "shutdown-control"
-            control = BUILDER.ROOT / "native/netbsd/lkl/shutdown-control.c"
+            control = BUILDER.ROOT / "lurker/native/netbsd/lkl/shutdown-control.c"
             subprocess.run(["/usr/bin/cc", "-std=gnu11", "-Wall", "-Wextra", "-Werror",
                             str(control), "-o", str(binary)], check=True, timeout=30)
             result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
@@ -77,7 +77,7 @@ class BuildInputs(unittest.TestCase):
         source = Path(os.environ["LURKER_NETBSD_LKL_SOURCE"]).resolve(strict=True)
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "credential-control"
-            control = BUILDER.ROOT / "native/netbsd/lkl/credential-control.c"
+            control = BUILDER.ROOT / "lurker/native/netbsd/lkl/credential-control.c"
             subprocess.run(["/usr/bin/cc", "-O2", "-g",
                             "-I" + str(source / "tools/lkl/include"),
                             "-I" + str(source / "tools/lkl/include/lkl"), str(control),
@@ -93,7 +93,7 @@ class BuildInputs(unittest.TestCase):
         source = Path(os.environ["LURKER_NETBSD_LKL_SOURCE"]).resolve(strict=True)
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "disk-control"
-            control = BUILDER.ROOT / "native/netbsd/lkl/disk-control.c"
+            control = BUILDER.ROOT / "lurker/native/netbsd/lkl/disk-control.c"
             subprocess.run(["/usr/bin/cc", "-std=gnu11", "-Wall", "-Wextra", "-Werror",
                             "-isystem", str(source / "tools/lkl/include"),
                             "-isystem", str(source / "tools/lkl/include/lkl"),
@@ -121,7 +121,7 @@ class BuildInputs(unittest.TestCase):
         spec.loader.exec_module(base)
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "control"
-            control = BUILDER.ROOT / "native/netbsd/lkl/refuse-bridge-control.c"
+            control = BUILDER.ROOT / "lurker/native/netbsd/lkl/refuse-bridge-control.c"
             command = ["/usr/bin/cc", "-O2", "-g", "-D_KERNTYPES", "-D_REENTRANT",
                        "-I" + str(root), "-I" + str(root.parent / "libpuffs"),
                        '-DREFUSE_IMPLEMENTATION_PATH="' + str(root / "refuse.c") + '"', str(control)]
@@ -136,7 +136,7 @@ class BuildInputs(unittest.TestCase):
     def test_monotonic_timer_rearm_self_free_and_quiescence(self):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "timer-control"
-            source = BUILDER.ROOT / "native/netbsd/lkl/timer-control.c"
+            source = BUILDER.ROOT / "lurker/native/netbsd/lkl/timer-control.c"
             subprocess.run(["/usr/bin/gcc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-pthread",
                             "-o", str(binary), str(source)], check=True, timeout=30)
             result = subprocess.run([str(binary)], text=True, capture_output=True, timeout=15)

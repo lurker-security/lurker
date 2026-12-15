@@ -106,7 +106,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
               patch("lurker_lab.suites.fixtures.bundled_pdf", side_effect=OSError("missing bundled fixture")),
               patch("lurker_lab.common.transport.ssh.SSH.run", side_effect=AssertionError("planning must precede SSH"))):
             root = prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
-        lockfile_sha = sha256_file(self.source / "Cargo.lock")
+        lockfile_sha = sha256_file(self.source / "lurker/Cargo.lock")
         self.assertEqual([call.args[0] for call in admission.call_args_list], ["0" * 64, lockfile_sha])
         self.assertEqual(root.parent, self.site.output_root / "rounds")
         self.assertRegex(root.name, r"^round-\d{8}T\d{6}Z-[a-f0-9]{32}$")
@@ -495,13 +495,13 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(frozen["presentation"]["matrix"]["debian"], ["not selected"] * 10)
 
     def test_uncommitted_product_edits_are_preserved_and_cannot_become_expected_bytes(self):
-        original = (self.source / "Cargo.lock").read_bytes()
-        (self.source / "Cargo.lock").write_bytes(b"local developer edit\n")
+        original = (self.source / "lurker/Cargo.lock").read_bytes()
+        (self.source / "lurker/Cargo.lock").write_bytes(b"local developer edit\n")
         root = self.prepare()
         frozen = verify_archive(root)
         recipe = next(item for item in frozen["catalog"]["recipes"].values() if item["id"] == "B01")
         self.assertEqual(recipe["parameters"]["lockfile_sha256"], hashlib.sha256(original).hexdigest())
-        self.assertEqual((self.source / "Cargo.lock").read_bytes(), b"local developer edit\n")
+        self.assertEqual((self.source / "lurker/Cargo.lock").read_bytes(), b"local developer edit\n")
 
     def test_mac_packaging_assets_are_frozen_from_the_product_commit_before_ssh(self):
         operations = {"workspace-check", "workspace-tests", "script-tests", "release-build", "package-install", "package-cycle", "cli-smoke", "age-passphrase"}

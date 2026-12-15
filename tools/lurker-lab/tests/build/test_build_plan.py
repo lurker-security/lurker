@@ -23,17 +23,17 @@ class BuildPlanTests(unittest.TestCase):
             repo = root / "repo"
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             missing = "assets/macos/dmg-background.tiff"
-            for name in [*ASSETS, *MAC_ASSETS, "Cargo.lock"]:
+            for name in [*ASSETS, *MAC_ASSETS, "lurker/Cargo.lock"]:
                 if name == missing:
                     continue
                 path = repo / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b"committed")
-            (repo / "Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')
+            (repo / "lurker/Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')
             subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
             subprocess.run(["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@invalid",
                             "commit", "-qm", "local only"], check=True)
-            (repo / "Cargo.lock").write_text("dirty")
+            (repo / "lurker/Cargo.lock").write_text("dirty")
             site = replace(load_site(Path(__file__).resolve().parents[2] / "examples/site.toml"),
                            output_root=root / "results")
             source = read_plan(prepare(site, repo, "HEAD", None, version=tool_identity()))
@@ -64,8 +64,8 @@ class BuildPlanTests(unittest.TestCase):
                             "import sys;sys.path.insert(0,sys.argv[1]);import lurker_lab.build.worker",
                             str(operation / "tools.zip")], check=True, cwd=root)
             checkout_source(operation / "source.bundle", root / "private", plan["product"])
-            self.assertEqual((root / "private/Cargo.lock").read_text(), "committed")
-            self.assertEqual((repo / "Cargo.lock").read_text(), "dirty")
+            self.assertEqual((root / "private/lurker/Cargo.lock").read_text(), "committed")
+            self.assertEqual((repo / "lurker/Cargo.lock").read_text(), "dirty")
             with self.assertRaisesRegex(ValueError, "fresh"):
                 prepare(site, repo, "HEAD", output)
             (operation / "source.bundle").write_bytes(b"changed")

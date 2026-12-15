@@ -9,9 +9,9 @@ SOURCE = Path("/fixture/source")
 BINARY = "/fixture/target/debug/deps/lurker_core-native"
 
 
-def artifact(manifest="crates/lurker-core/Cargo.toml", test=False):
+def artifact(manifest="lurker/crates/lurker-core/Cargo.toml", test=False):
     return {"reason": "compiler-artifact", "manifest_path": str(SOURCE / manifest),
-            "package_id": "path+file:///fixture/source/crates/lurker-core#lurker-core@0.1.0",
+            "package_id": "path+file:///fixture/source/lurker/crates/lurker-core#lurker-core@0.1.0",
             "target": {"name": "lurker_core", "kind": ["lib"]}, "profile": {"test": test},
             "fresh": False, "executable": BINARY if test else None, "filenames": [BINARY]}
 

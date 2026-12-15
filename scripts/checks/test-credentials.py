@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Native CLI/helper credential checks on disposable LUKS headers; no root needed.
 
-Build first: cargo build -p lurker-cli -p lurker-helper
-Run: python scripts/checks/test-credentials.py target/debug
+Build first: cargo build --manifest-path lurker/Cargo.toml -p lurker-cli -p lurker-helper
+Run: python scripts/checks/test-credentials.py lurker/target/debug
 """
 import argparse
 import errno
@@ -78,7 +78,7 @@ def terminal(args, prompts, ok=True):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binaries", nargs="?", default="target/debug")
+    parser.add_argument("binaries", nargs="?", default="lurker/target/debug")
     parser.add_argument("--prompt-only", action="store_true", help="Check fast paste, empty input and cancellation without enrolling credentials")
     options = parser.parse_args()
     binaries = Path(options.binaries).resolve()

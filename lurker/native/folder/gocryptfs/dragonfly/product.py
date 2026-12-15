@@ -61,7 +61,7 @@ def worker_identity_matches(record, observed, expected_uid):
 def install_product():
     if os.geteuid() == 0 or os.getuid() != os.geteuid():
         raise RuntimeError('Run the product pilot as the login user')
-    checkout = Path(__file__).resolve().parents[4]
+    checkout = Path(__file__).resolve().parents[5]
     job = Path(os.environ['LURKER_TEST_JOB_DIR'])
     commit = os.environ['LURKER_TEST_SOURCE_COMMIT']
     build = Path(os.environ['LURKER_DFLY_GO_SHARED_OUTPUT'])
@@ -71,7 +71,7 @@ def install_product():
                'native/folder/gocryptfs/dragonfly/go-fuse.patch']
     tool = upstream['native_mount_adapter']
     if (upstream['target'] != {'GOOS': 'dragonfly', 'GOARCH': 'amd64'}
-            or upstream['patches'] != {name: sha(checkout / name) for name in patches}
+            or upstream['patches'] != {name: sha(checkout / 'lurker' / name) for name in patches}
             or tool['source_sha256'] != sha(Path(__file__).with_name('native.c'))):
         raise RuntimeError('Shared engine/native binding differs from the frozen source')
     inputs = {'bin/lurker': binaries / 'lurker', 'bin/lurker-helper': binaries / 'lurker-helper',
@@ -159,7 +159,7 @@ def main():
     options = parse_args()
     if os.geteuid() == 0 or os.getuid() != os.geteuid():
         raise RuntimeError('Run the product pilot as the login user')
-    checkout = Path(__file__).resolve().parents[4]
+    checkout = Path(__file__).resolve().parents[5]
     job = Path(os.environ['LURKER_TEST_JOB_DIR'])
     backend = options.backend
     helper_only = options.helper_only is not None

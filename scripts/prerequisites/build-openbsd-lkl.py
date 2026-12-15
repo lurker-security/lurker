@@ -23,7 +23,7 @@ REVISION = "d0f76a77e8c2ca68bd7d96190b8da09040eab072"
 SOURCE_SHA256 = "ef6e5b7cd66c023bc16193013fdacbc1285b9eb86df864b8c6cefe0ad4e0e168"
 SOURCE_URL = f"https://codeload.github.com/lkl/linux/tar.gz/{REVISION}"
 ROOT = Path(__file__).resolve().parents[2]
-HOST_PATCH = "native/openbsd/lkl/host.patch"
+HOST_PATCH = "lurker/native/openbsd/lkl/host.patch"
 HOST_PATCH_SHA256 = "8d418903144152e49276e2b2b52071d31170bd7f0b29bdee926ed1bbbba63be6"
 ELF_HEADER_URL = "https://raw.githubusercontent.com/bminor/glibc/glibc-2.42/elf/elf.h"
 ELF_HEADER_SHA256 = "fd6e7f3e3c74ee9d64b9f92ce3cc31b34413ca2622a167320ea053ce9a68110f"
@@ -178,7 +178,7 @@ def prepare(work, adapted=False):
         identity = {"source_sha256": SOURCE_SHA256, "host_patch_sha256": HOST_PATCH_SHA256,
                     "helper_sha256": HELPER_SHA256, "elf_header_sha256": ELF_HEADER_SHA256}
         for name, expected in HELPER_SHA256.items():
-            if digest(ROOT / "native/openbsd/lkl" / name) != expected:
+            if digest(ROOT / "lurker/native/openbsd/lkl" / name) != expected:
                 raise RuntimeError("Native helper hash mismatch")
         marker = source / ".openbsd-lkl-inputs.json"
         if marker.exists():
@@ -195,7 +195,7 @@ def prepare(work, adapted=False):
             for name in ("openbsd-timer.h", "openbsd-memory.h"):
                 path = source / "tools/lkl/lib" / name
                 with path.open("xb") as output:
-                    output.write((ROOT / "native/openbsd/lkl" / name).read_bytes())
+                    output.write((ROOT / "lurker/native/openbsd/lkl" / name).read_bytes())
             marker.write_text(json.dumps(identity, indent=2) + "\n")
         for name in ("openbsd-timer.h", "openbsd-memory.h"):
             if digest(source / "tools/lkl/lib" / name) != HELPER_SHA256[name]:
@@ -206,7 +206,7 @@ def prepare(work, adapted=False):
 def native_overlay(work):
     overlay = work / "openbsd-include"
     overlay.mkdir(exist_ok=True)
-    source = ROOT / "native/openbsd/lkl/byteswap.h"
+    source = ROOT / "lurker/native/openbsd/lkl/byteswap.h"
     if digest(source) != HELPER_SHA256[source.name]:
         raise RuntimeError("Native byteswap input hash mismatch")
     target = overlay / source.name

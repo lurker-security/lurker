@@ -24,11 +24,11 @@ REVISION = "d0f76a77e8c2ca68bd7d96190b8da09040eab072"
 SOURCE_SHA256 = "ef6e5b7cd66c023bc16193013fdacbc1285b9eb86df864b8c6cefe0ad4e0e168"
 SOURCE_URL = f"https://codeload.github.com/lkl/linux/tar.gz/{REVISION}"
 ROOT = Path(__file__).resolve().parents[2]
-HOST_PATCH = "native/netbsd/lkl/host.patch"
+HOST_PATCH = "lurker/native/netbsd/lkl/host.patch"
 HOST_PATCH_SHA256 = "8fd825c96c6fb0c16db834d3e406a367fcf5eaf1610696d1d39d8b392b333780"
-TIMER_HEADER = "native/netbsd/lkl/netbsd-timer.h"
+TIMER_HEADER = "lurker/native/netbsd/lkl/netbsd-timer.h"
 TIMER_HEADER_SHA256 = "8b302afe51ba85e2a83b9fd22df81257358b5731e725ace276a137a127355197"
-REFUSE_PATCH = "native/netbsd/lkl/refuse-bridge.patch"
+REFUSE_PATCH = "lurker/native/netbsd/lkl/refuse-bridge.patch"
 REFUSE_PATCH_SHA256 = "8ec94145ba752171460d9159b7c4bd7d2ce5c38fb290b3ad68d65916355bdedd"
 REFUSE_SOURCE_SHA256 = "2689a4647e2079b24bc0aacf6fa658b27e4d00e247a6d2fe72ef22fe0518ee07"
 PUFFS_PROVIDER_SHA256 = "8705ccd3ff268666b0973905b44648ef014efcca10051355677f02b0f5a64099"
@@ -37,7 +37,7 @@ OBSERVER_INPUTS = {
     "netbsd-observer.h": "2e92acbe41443ce85d3e6980def791a007535d83fd70b5bb0d7980559eec4c2f",
     "netbsd-mount.h": "7a4b40f832e6fe90c0bd1a7fe4aa2c43866947e12ec976c177d4b6b17da05ac0",
 }
-FLUSH_PATCH = "native/macos/lkl-darwin-flush.patch"
+FLUSH_PATCH = "lurker/native/macos/lkl-darwin-flush.patch"
 FLUSH_PATCH_SHA256 = "0dd2c89942ede5a2c373191601054dcd9b2e4e17c4e1b1c568d02a2bfc8fcf8b"
 ELF_HEADER_URL = "https://raw.githubusercontent.com/bminor/glibc/glibc-2.42/elf/elf.h"
 ELF_HEADER_SHA256 = "fd6e7f3e3c74ee9d64b9f92ce3cc31b34413ca2622a167320ea053ce9a68110f"
@@ -338,7 +338,7 @@ def build_mount_observer(output, timeout):
         raise RuntimeError("Observer output parent must be real, caller-owned and private")
     inputs = {}
     for name, expected in OBSERVER_INPUTS.items():
-        source = ROOT / "native/netbsd/lkl" / name
+        source = ROOT / "lurker/native/netbsd/lkl" / name
         if source.is_symlink():
             raise RuntimeError("Observer input must not be a symlink")
         data = source.read_bytes()

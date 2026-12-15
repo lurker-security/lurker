@@ -142,7 +142,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         request = self.packet(archive)
         with patch("lurker_lab.suites.worker.qualification_catalog", side_effect=control_catalog) as admission:
             self.check_blocked_preflight(request, 8)
-            admission.assert_called_once_with(sha256_file(self.fixture.source / "Cargo.lock"), mac_usb_assigned=False,
+            admission.assert_called_once_with(sha256_file(self.fixture.source / "lurker/Cargo.lock"), mac_usb_assigned=False,
                                               reboot_hosts=set())
 
     def test_storage_selection_reports_every_linux_case_when_preflight_blocks(self):

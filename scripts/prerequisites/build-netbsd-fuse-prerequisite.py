@@ -14,7 +14,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
 REVISION = "4299530ca04c23eff6e740a3d97d29bca16c22fe"
-PATCH = ROOT / "native/netbsd/fuse-access.patch"
+PATCH = ROOT / "lurker/native/netbsd/fuse-access.patch"
 PATCH_SHA256 = "4a4a17aded6be53dfac0776546bb01478d55100c284136b1272dde464ff5e6c2"
 SOURCE_SHA256 = {
     "lib/libperfuse/Makefile": "cde968417fd9aee9c7baaf05fe955f7829e213c10743242b59a632fdc39f7cee",

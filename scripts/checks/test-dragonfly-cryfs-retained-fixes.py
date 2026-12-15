@@ -69,8 +69,8 @@ def main():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
         run(["git", "apply", "--include=" + UNIT, "--include=" + HEADER,
-             ROOT / "native/folder/cryfs/fsyncdir.patch"])
-        patch = ROOT / "native/folder/cryfs/dragonfly-exclusive-create.patch"
+             ROOT / "lurker/native/folder/cryfs/fsyncdir.patch"])
+        patch = ROOT / "lurker/native/folder/cryfs/dragonfly-exclusive-create.patch"
         report["inputs"][str(patch.relative_to(ROOT))] = sha(patch)
         run(["git", "apply", patch])
         report["effective_blockstore_sha256"] = sha(work / UNIT)

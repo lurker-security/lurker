@@ -214,7 +214,7 @@ def unpack_lkl_stable_patch(cache, offline, destination):
 
 
 def prepare(name, cache, offline):
-    patch = ROOT / "native/linux/userspace/patches" / f"{name}.patch"
+    patch = ROOT / "lurker/native/linux/userspace/patches" / f"{name}.patch"
     if name == "lkl":
         if not offline:
             cache.mkdir(parents=True, exist_ok=True)
@@ -295,7 +295,7 @@ def publish_creator(source, output):
     (output / "creator-source.json").write_text(json.dumps({
         "source": SOURCES["veracrypt-create"],
         "source_archive_sha256": SOURCE_ARCHIVE_SHA256["veracrypt-create"],
-        "patch_sha256": hashlib.sha256((ROOT / "native/linux/userspace/patches/veracrypt-create.patch").read_bytes()).hexdigest(),
+        "patch_sha256": hashlib.sha256((ROOT / "lurker/native/linux/userspace/patches/veracrypt-create.patch").read_bytes()).hexdigest(),
         "binary_sha256": hashlib.sha256((output / "lurker-veracrypt-create").read_bytes()).hexdigest(),
     }, indent=2) + "\n")
 
@@ -360,7 +360,7 @@ def publish_crypto_manifest(output):
         "contract": "private-crypto-external-filesystem",
         "source": SOURCES["veracrypt"],
         "source_archive_sha256": SOURCE_ARCHIVE_SHA256["veracrypt"],
-        "patch_sha256": hashlib.sha256((ROOT / "native/linux/userspace/patches/veracrypt.patch").read_bytes()).hexdigest(),
+        "patch_sha256": hashlib.sha256((ROOT / "lurker/native/linux/userspace/patches/veracrypt.patch").read_bytes()).hexdigest(),
         "binary_sha256": hashlib.sha256((output / "lurker-veracrypt").read_bytes()).hexdigest(),
         "private_libraries_sha256": hashlib.sha256((output / "private-libraries.json").read_bytes()).hexdigest()}
     (output / "userspace-crypto-source.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
@@ -369,7 +369,7 @@ def publish_crypto_manifest(output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-dir", type=Path, default=ROOT / "target/userspace/src")
-    parser.add_argument("--output-dir", type=Path, default=ROOT / "target/release/userspace")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "lurker/target/release/userspace")
     parser.add_argument("--wx-cache-dir", type=Path, default=ROOT / "target/private-wx-linux")
     parser.add_argument("--tool-cache-dir", type=Path, default=ROOT / "target/private-elf-cache")
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 2))

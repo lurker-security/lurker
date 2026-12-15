@@ -7,7 +7,7 @@ if [[ $EUID == 0 ]]; then
 fi
 lurker_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$lurker_root"
-export LURKER_USERSPACE_DIR=${LURKER_USERSPACE_DIR:-$lurker_root/target/release/userspace}
+export LURKER_USERSPACE_DIR=${LURKER_USERSPACE_DIR:-$lurker_root/lurker/target/release/userspace}
 # An explicit legacy full SDK may still provide its own driver for development.
 if [[ -z ${LURKER_FILESYSTEM_HELPER:-} && -x $LURKER_USERSPACE_DIR/lurker-fs ]]; then
     export LURKER_FILESYSTEM_HELPER=$LURKER_USERSPACE_DIR/lurker-fs
@@ -19,5 +19,5 @@ if [[ ! -x $LURKER_USERSPACE_DIR/lurker-veracrypt || ! -x $LURKER_FILESYSTEM_HEL
     exit 1
 fi
 
-cargo test --locked --offline -p lurker-core --test userspace_workflows \
+cargo test --manifest-path lurker/Cargo.toml --locked --offline -p lurker-core --test userspace_workflows \
     -- --ignored --nocapture --test-threads=1 "$@"

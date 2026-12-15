@@ -15,7 +15,7 @@ def dragonfly_test_argv(case, inputs, cargo):
 
     directory = case.work / "native-test-backends"
     directory.mkdir(mode=0o700)
-    source = inputs.source / "native/folder/gocryptfs/dragonfly/native.c"
+    source = inputs.source / "lurker/native/folder/gocryptfs/dragonfly/native.c"
     binary = directory / "lurker-dragonfly-native"
 
     def check(result, ready):

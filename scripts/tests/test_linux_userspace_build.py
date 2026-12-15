@@ -24,7 +24,7 @@ class NativeSourcePreparation(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.builder.ROOT = self.root
         self.builder.SOURCES = {'example': ('example/upstream', 'fixed-revision')}
-        patches = self.root / 'native/linux/userspace/patches'
+        patches = self.root / 'lurker/native/linux/userspace/patches'
         patches.mkdir(parents=True)
         self.patch = patches / 'example.patch'
         self.patch.write_text('--- a/example.c\n+++ b/example.c\n@@ -1 +1 @@\n-upstream\n+patched\n')

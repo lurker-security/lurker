@@ -94,7 +94,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
     with tempfile.TemporaryDirectory(prefix=".round-inputs-", dir=root) as temporary:
         temporary = Path(temporary)
         source = bundle_source(repo, revision, temporary / "source.bundle")
-        lockfile = hashlib.sha256(source_bytes(repo, source["commit"], "Cargo.lock")).hexdigest()
+        lockfile = hashlib.sha256(source_bytes(repo, source["commit"], "lurker/Cargo.lock")).hexdigest()
         catalog, rows = select(lockfile)
         for host in hosts:
             execution_order([row for row in rows if row["host"] == host], catalog["recipes"])

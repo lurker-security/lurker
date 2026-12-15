@@ -53,6 +53,7 @@ class MacPipelineControls(unittest.TestCase):
         commands = dict(build_commands(self.request, self.root / 'references'))
         self.assertEqual(list(commands), ['veracrypt', 'folders', 'cryptomator', 'products', 'launcher', 'dmg'])
         self.assertEqual(commands['veracrypt'][-2:], ['--fuse-runtime', 'macfuse'])
+        self.assertEqual(commands['products'][2:4], ["--manifest-path", "lurker/Cargo.toml"])
         self.assertIn('aarch64-apple-darwin', commands['products'])
         self.assertEqual(commands['dmg'][-6:-4], ['--prebuilt-dir', str(self.root / 'references')])
         self.assertEqual(commands['dmg'][-4:], ['--folder-backends', 'gocryptfs', 'cryfs', 'cryptomator'])

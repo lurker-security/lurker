@@ -25,7 +25,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / 'native/folder/cryptomator'
+SOURCE = ROOT / 'lurker/native/folder/cryptomator'
 PORT = SOURCE / 'freebsd'
 
 

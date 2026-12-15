@@ -114,7 +114,7 @@ def main():
     if sys.platform != "darwin":
         raise SystemExit("Build the macOS DMG on macOS with Rust and Xcode command-line tools.")
     DSStore, Alias = layout_tools()
-    metadata = json.loads(run("cargo", "metadata", "--no-deps", "--format-version", "1", capture=True))
+    metadata = json.loads(run("cargo", "metadata", "--manifest-path", "lurker/Cargo.toml", "--no-deps", "--format-version", "1", capture=True))
     version = next(p["version"] for p in metadata["packages"] if p["name"] == "lurker-desktop")
     host = next(line.removeprefix("host: ") for line in run("rustc", "-vV", capture=True).splitlines() if line.startswith("host: "))
     architecture = {"aarch64-apple-darwin": "arm64", "x86_64-apple-darwin": "x86_64"}.get(host)
@@ -122,7 +122,7 @@ def main():
         raise SystemExit(f"Unsupported native macOS build target: {host}")
     binaries = options.prebuilt_dir
     if binaries is None:
-        run("cargo", "build", "--release", "--locked", "--target", host, "-p", "lurker-desktop", "-p", "lurker-helper", "-p", "lurker-cli")
+        run("cargo", "build", "--manifest-path", "lurker/Cargo.toml", "--release", "--locked", "--target", host, "-p", "lurker-desktop", "-p", "lurker-helper", "-p", "lurker-cli")
         binaries = Path(metadata["target_directory"]) / host / "release"
     backend_root = Path(metadata["target_directory"]) / "release/macos-backends"
     provenance_file = backend_root / "provenance.json"
@@ -199,7 +199,7 @@ def main():
                 else:
                     run("xcrun", "clang", "-arch", architecture, "-mmacosx-version-min=12.0",
                         "-Os", "-Wall", "-Wextra", "-Werror",
-                        ROOT / "native/macos/cryptomator-launcher.c", "-o", launcher)
+                        ROOT / "lurker/native/macos/cryptomator-launcher.c", "-o", launcher)
                 native_targets.append(launcher)
             else:
                 manifest = json.loads((folder_root / f"{backend}.json").read_text())

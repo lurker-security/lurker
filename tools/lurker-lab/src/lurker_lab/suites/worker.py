@@ -345,7 +345,7 @@ def prepare_workspace(host, profile, identity, roots, facts, job, checkout, sour
     if observed["ready"] and profile is not None:
         private_directory(checkout.parent)
         checkout_source(job / "inputs/source.bundle", checkout, source, git_path=observed["selected"]["git"])
-        if sha256_file(checkout / "Cargo.lock") != lockfile_sha256:
+        if sha256_file(checkout / "lurker/Cargo.lock") != lockfile_sha256:
             raise ValueError("native source lockfile differs from the predefined build input")
     return observed, temporary
 

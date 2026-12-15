@@ -109,7 +109,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
             return subprocess.check_output(["git", "--no-optional-locks", "-C", str(repo),
                                             "show", product["commit"] + ":" + name])
 
-        release = tomllib.loads(content("Cargo.toml").decode())["workspace"]["package"]["version"]
+        release = tomllib.loads(content("lurker/Cargo.toml").decode())["workspace"]["package"]["version"]
         if not isinstance(release, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", release):
             raise ValueError("invalid native package version")
         assets = {}
@@ -130,7 +130,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
         value = {"schema": 1, "operation": identifier, "created": utc_text(now),
                  "deadline": utc_text(now + limit), "product": product, "version": release,
                  "tools": tools | {"commit": version["commit"]}, "hosts": hosts, "assets": assets,
-                 "lockfile_sha256": hashlib.sha256(content("Cargo.lock")).hexdigest(),
+                 "lockfile_sha256": hashlib.sha256(content("lurker/Cargo.lock")).hexdigest(),
                  "controls": list(CONTROLS) if output is None else [],
                  "output": None if output is None else str(output.resolve())}
         if output is not None:

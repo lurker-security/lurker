@@ -89,7 +89,7 @@ def freebsd_script_inputs(case, inputs, environment):
     except (KeyError, OSError, TypeError, ValueError) as error:
         case.block('setup', {'capability': 'freebsd-guardian-source-tests', 'problem': str(error)})
     case.add_evidence('freebsd-guardian-source-inputs', {'installed': installation, 'files': files})
-    port = inputs.source / 'native/folder/cryptomator/freebsd'
+    port = inputs.source / 'lurker/native/folder/cryptomator/freebsd'
     lock = port / 'sources.json'
     cache, abi = case.work / 'cryptomator-source-test', case.work / 'cryptomator-native-abi'
     python = inputs.tools['python']

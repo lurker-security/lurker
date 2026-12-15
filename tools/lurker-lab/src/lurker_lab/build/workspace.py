@@ -124,7 +124,7 @@ def checkout(job, request, roots, selected, env):
     observed = checkout_source(request["bundle"], path, product, git_path=selected["git"],
                                deadline=None if request.get("controls") else request["deadline"])
     if (observed["dirty"] or observed["commit"] != product["commit"] or observed["tree"] != product["tree"]
-            or sha256_file(path / "Cargo.lock") != request["lockfile_sha256"]):
+            or sha256_file(path / "lurker/Cargo.lock") != request["lockfile_sha256"]):
         raise ValueError("checkout differs from frozen Build request")
     atomic_json(job / "checkout.json", observed)
     return BuildInputs(path, product, selected, env, request["host"]["build_jobs"],

@@ -29,7 +29,7 @@ class PackagingPolicy(unittest.TestCase):
         prefix = self.root / "prefix"
         source = mock.Mock()
         expected = {"DIRECTIVES/ENVIRONMENT_SETUP/native/freebsd/README.md": b"Explicit administrator setup.\n",
-                    "native/freebsd/lurker_shutdown": b"#!/bin/sh\n# Disabled by default.\n"}
+                    "lurker/native/freebsd/lurker_shutdown": b"#!/bin/sh\n# Disabled by default.\n"}
         source.read.side_effect = expected.__getitem__
         previous = os.umask(0o077)
         try:
@@ -296,7 +296,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         source.constant.side_effect = constant
         source.read.side_effect = lambda name: (stager.ROOT / name).read_bytes()
         paths = ["native/folder/gocryptfs/dragonfly/gocryptfs.patch", "native/folder/gocryptfs/dragonfly/go-fuse.patch"]
-        hashes = {name: stager.digest(stager.ROOT / name) for name in paths}
+        hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in paths}
         with mock.patch.object(stager.platform, "system", return_value="DragonFly"):
             self.assertEqual(stager.backend_entries("gocryptfs"), ["gocryptfs", "lurker-dragonfly-native"])
             stager.verify_folder_patches("gocryptfs", {"patches": hashes}, source)
@@ -310,7 +310,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         binary.write_bytes(b"native tool fixture")
         binding = "native/folder/gocryptfs/dragonfly/native.c"
         manifest = {"native_mount_adapter": {"name": binary.name, "source": binding,
-                    "source_sha256": stager.digest(stager.ROOT / binding), "sha256": stager.digest(binary)},
+                    "source_sha256": stager.digest(stager.ROOT / "lurker" / binding), "sha256": stager.digest(binary)},
                     "go_fuse_module": {"path": "github.com/hanwen/go-fuse/v2", "version": constant("scripts/backends/build-folder-backends.py", "DRAGONFLY_GO_FUSE_VERSION"), "sum": "h1:" + "a" * 43 + "="}}
         stager.verify_dragonfly_gocryptfs(self.root, manifest, source)
         for field in ["name", "source", "source_sha256", "sha256"]:
@@ -332,7 +332,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         source = mock.Mock()
         source.read.side_effect = lambda name: (stager.ROOT / name).read_bytes()
         manifest = {"native_mount_adapter": {"name": binary.name, "source": binding,
-                    "source_sha256": stager.digest(stager.ROOT / binding), "sha256": stager.digest(binary)},
+                    "source_sha256": stager.digest(stager.ROOT / "lurker" / binding), "sha256": stager.digest(binary)},
                     "runtime": {"privilege": "root", "source_kind": "directory", "allocator": "upstream"}}
         with mock.patch.object(stager.platform, "system", return_value="DragonFly"):
             self.assertEqual(stager.backend_entries("cryfs"), ["cryfs", "lurker-dragonfly-native"])
@@ -359,13 +359,13 @@ Version needs section '.gnu.version_r' contains 2 entries:
         common = "native/folder/cryfs/fsyncdir.patch"
         local = "native/folder/cryfs/linux-localstate.patch"
         publication = "native/folder/cryfs/linux-exclusive-publication.patch"
-        hashes = {name: stager.digest(stager.ROOT / name) for name in (common, local, publication)}
+        hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in (common, local, publication)}
         with mock.patch.object(stager.platform, "system", return_value="Linux"):
             stager.verify_folder_patches("cryfs", {"patches": hashes}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
                 stager.verify_folder_patches("cryfs", {"patches": {name: hashes[name] for name in (common, local)}}, source)
         mac = [common, "native/macos/cryfs-fuse-t.patch", "native/folder/cryfs/macos-exclusive-publication.patch"]
-        mac_hashes = {name: stager.digest(stager.ROOT / name) for name in mac}
+        mac_hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in mac}
         with mock.patch.object(stager.platform, "system", return_value="Darwin"):
             stager.verify_folder_patches("cryfs", {"patches": mac_hashes}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
@@ -377,13 +377,13 @@ Version needs section '.gnu.version_r' contains 2 entries:
             with self.assertRaisesRegex(ValueError, "patch provenance"):
                 stager.verify_folder_patches("cryfs", {"patches": hashes}, source)
         netbsd = [common, "native/folder/cryfs/netbsd-platform.patch"]
-        netbsd_hashes = {name: stager.digest(stager.ROOT / name) for name in netbsd}
+        netbsd_hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in netbsd}
         with mock.patch.object(stager.platform, "system", return_value="NetBSD"):
             stager.verify_folder_patches("cryfs", {"patches": netbsd_hashes}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
                 stager.verify_folder_patches("cryfs", {"patches": {common: hashes[common]}}, source)
         openbsd = [common, "native/folder/cryfs/openbsd-platform.patch"]
-        openbsd_hashes = {name: stager.digest(stager.ROOT / name) for name in openbsd}
+        openbsd_hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in openbsd}
         with mock.patch.object(stager.platform, "system", return_value="OpenBSD"):
             stager.verify_folder_patches("cryfs", {"patches": openbsd_hashes}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
@@ -392,7 +392,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
 
     def test_freebsd_gocryptfs_requires_its_platform_patch(self):
         name = "native/folder/gocryptfs/freebsd-futimes.patch"
-        patch = stager.ROOT / name
+        patch = stager.ROOT / "lurker" / name
         source = mock.Mock()
         source.constant.side_effect = lambda _, key: {"FreeBSD": {"gocryptfs": [name]}} if key == "PLATFORM_PATCHES" else {}
         source.read.return_value = patch.read_bytes()
@@ -413,7 +413,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         constants = {"COMMON_PATCH_SHA256": hashlib.sha256(patches["native/shared/veracrypt/utf8-console.patch"]).hexdigest(),
                      "PATCH_SHA256": hashlib.sha256(patches["native/shared/bsd-veracrypt/auxiliary-path.patch"]).hexdigest()}
         source = mock.Mock()
-        source.read.side_effect = lambda name: patches[name]
+        source.read.side_effect = lambda name: patches[name.removeprefix("lurker/")]
         source.constant.side_effect = lambda path, name: constants[name]
         manifest = {"patches": [{"path": name, "sha256": hashlib.sha256(data).hexdigest()} for name, data in patches.items()]}
         stager.verify_bsd_patches(manifest, source)
@@ -429,7 +429,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
 
     def test_bsd_patches_require_the_platform_specific_patches(self):
         source = mock.Mock()
-        source.read.side_effect = lambda name: name.encode()
+        source.read.side_effect = lambda name: name.removeprefix("lurker/").encode()
         entries = [
             ("native/shared/veracrypt/utf8-console.patch", "COMMON_PATCH_SHA256"),
             ("native/shared/bsd-veracrypt/auxiliary-path.patch", "PATCH_SHA256"),
@@ -790,7 +790,8 @@ Version needs section '.gnu.version_r' contains 2 entries:
     def test_rust_notices_follow_the_build_receipt_and_verify_registry_bytes(self):
         source = mock.Mock(root=self.root / "project", commit="a" * 40)
         source.root.mkdir()
-        product_manifest = source.root / "Cargo.toml"
+        product_manifest = source.root / "lurker/Cargo.toml"
+        product_manifest.parent.mkdir()
         product_manifest.touch()
         binary = self.root / "lurker"
         binary.touch()
@@ -817,6 +818,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         log.write_text("\n".join(map(json.dumps, events)))
         destination = self.root / "notices"
         receipt = stager.record_rust_notices(log, source, binary.parent, [binary.name], destination)
+        source.read.assert_called_once_with("lurker/Cargo.lock")
         catalog = json.loads((destination / "packages.json").read_text())
         self.assertEqual(catalog["packages"][0]["notices"], ["NOTICE", "terms.txt"])
         self.assertEqual(receipt["files"][crate + "/NOTICE"]["sha256"], stager.digest(directory / "NOTICE"))
@@ -934,8 +936,8 @@ Version needs section '.gnu.version_r' contains 2 entries:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(name.encode())
         source = mock.Mock()
-        source.files.return_value = ["native/folder/cryptomator/" + name for name in names if name.startswith("src/main/")]
-        source.read.side_effect = lambda name: name.removeprefix("native/folder/cryptomator/").encode()
+        source.files.return_value = ["lurker/native/folder/cryptomator/" + name for name in names if name.startswith("src/main/")]
+        source.read.side_effect = lambda name: name.removeprefix("lurker/native/folder/cryptomator/").encode()
         stager.verify_cryptomator_sources(self.root, source)
         for name in names:
             path = self.root / "source" / name
@@ -958,7 +960,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         source.root = self.root
         source.commit = "a" * 40
         source.manifest = None
-        prefix = "native/folder/cryptomator/src/main/"
+        prefix = "lurker/native/folder/cryptomator/src/main/"
         names = [prefix + "java/Main.java", prefix + "resources/storage.properties"]
         with mock.patch.object(stager.subprocess, "check_output", return_value=("\0".join(names) + "\0").encode()) as command:
             self.assertEqual(names, source.files(prefix))
@@ -1002,7 +1004,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
                   "jar_sha256": stager.digest(binary), "source_files": {name: stager.digest(unit)}}
         manifest = {"linux_patches": {"configuration_sha256": stager.hashlib.sha256(config).hexdigest(), "modules": [record], "runtime_verified": True}}
         lock = {"sha256": {base.name: stager.digest(base)}}
-        prefix = "native/folder/cryptomator/linux-patches/"
+        prefix = "lurker/native/folder/cryptomator/linux-patches/"
         inputs = {prefix + "manifest.json": config, prefix + "crypto.patch": patch}
         source = mock.Mock()
         source.files.return_value = list(inputs)
@@ -1044,7 +1046,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
             stager.verify_cryptomator_dependencies(self.root, lock)
 
     def test_freebsd_cryptomator_binds_native_sources_and_only_reviewed_module_derivations(self):
-        prefix = "native/folder/cryptomator/"
+        prefix = "lurker/native/folder/cryptomator/"
         source_bytes = {prefix + "freebsd/sources.json": json.dumps({"archives": {}}).encode(),
                         prefix + "src/main/java/Main.java": b"native helper",
                         "scripts/backends/build-freebsd-cryptomator.py": b"native builder",
@@ -1168,7 +1170,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         font_notices = {name: ("upstream font notice " + name).encode()
                         for name in ("InterTight-OFL.txt", "JetBrainsMono-OFL.txt", "README.md")}
         source.read.side_effect = lambda name: (font_notices[Path(name).name]
-            if name.startswith("crates/lurker-desktop/ui/fonts/") else b"package license")
+            if name.startswith("lurker/crates/lurker-desktop/ui/fonts/") else b"package license")
         args.desktop = True
         binary = args.binaries / "lurker-desktop"
         binary.write_bytes(b"\x7fELFfixture-never-executed")

@@ -12,7 +12,7 @@ import subprocess
 def main():
     if platform.system() != 'DragonFly' or not os.getuid() or os.getuid() != os.geteuid():
         raise RuntimeError('Native caller namespace test required')
-    root = Path(__file__).resolve().parents[4]
+    root = Path(__file__).resolve().parents[5]
     original = root / 'scripts/checks/test-mounted-namespace.py'
     spec = importlib.util.spec_from_file_location('namespace_workload', original)
     workload = importlib.util.module_from_spec(spec)
