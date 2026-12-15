@@ -7,7 +7,7 @@ Applications use the mounted filesystem for the duration of the session.
 
 ## Request routing
 
-[Core dispatch](../../crates/lurker-core/src/lib.rs) checks credentials and
+[Core dispatch](../../lurker/crates/lurker-core/src/lib.rs) checks credentials and
 platform support first. The shared directory workflow handles eligible folder
 requests before the OS dispatch. Native directory operations such as FreeBSD
 PEFS use the OS adapter. The remaining requests go to the macOS, Linux or BSD
@@ -24,7 +24,7 @@ implementation compiled for the target.
 
 Arch Linux, Debian, Fedora, Gentoo, openSUSE and Ubuntu share one Linux
 implementation. Dependency names, packaging and installed capabilities can
-differ. The [Linux tool resolver](../../crates/lurker-core/src/system.rs)
+differ. The [Linux tool resolver](../../lurker/crates/lurker-core/src/system.rs)
 requires cryptsetup on the kernel route. It selects the formatter, mount or
 unmount tool and the VeraCrypt creator according to the operation.
 
@@ -109,7 +109,7 @@ debugger access, memory dumps, swap or hibernation.
   require negotiation before use. Unsupported combinations remain unavailable.
   An additional backend and OS pair requires an explicit scope decision.
 - Packages use target-native builds. Unix layouts include `libexec/lurker/backends`.
-  The [Linux userspace resolver](../../crates/lurker-core/src/userspace.rs)
+  The [Linux userspace resolver](../../lurker/crates/lurker-core/src/userspace.rs)
   also recognizes the legacy `userspace` directory. The Mac bundle uses
   `Contents/Helpers`, `Contents/Frameworks` and `Contents/Resources`.
 - Private tools use resolved paths and argument lists without shell evaluation.
