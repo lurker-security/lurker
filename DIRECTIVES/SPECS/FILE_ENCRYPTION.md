@@ -1,8 +1,8 @@
 # Single-file encryption
 
 `lurker` reads one regular input file and produces one output file. The
-[CLI](../../crates/lurker-cli/src/file_cli.rs) calls the
-[file encryption module](../../crates/lurker-core/src/file_crypto/mod.rs)
+[CLI](../../lurker/crates/lurker-cli/src/file_cli.rs) calls the
+[file encryption module](../../lurker/crates/lurker-core/src/file_crypto/mod.rs)
 as the invoking user. The operation does not mount a volume, start the
 desktop helper or request elevation. An archive is an opaque byte stream.
 The file commands do not pack, unpack or compress archives.
@@ -37,20 +37,20 @@ LF or CRLF. age has no shared key file option.
 
 ## Backend behavior
 
-- [age](../../crates/lurker-core/src/file_crypto/age_backend.rs) streams data
+- [age](../../lurker/crates/lurker-core/src/file_crypto/age_backend.rs) streams data
   through the embedded Rust library. New recipient encryption accepts native
   and tagged post-quantum recipients. Decryption also accepts compatible
   legacy and SSH identities. Protected identities can prompt for a passphrase.
   The external `age` executable is unnecessary.
-- [GnuPG](../../crates/lurker-core/src/file_crypto/gpg.rs) uses the installed
+- [GnuPG](../../lurker/crates/lurker-core/src/file_crypto/gpg.rs) uses the installed
   `gpg`. The read-only key list shows encryption-capable keys and full
   fingerprints. Encryption additionally requires a recipient compatible
   with `--require-pqc-encryption`. Recipient files go directly to
   `--recipient-file` without import. Automatic key retrieval, implicit
   recipients from `gpg.conf` and output compression are disabled.
   GnuPG receives shared passphrases through a pipe.
-- [OpenSSL CMS](../../crates/lurker-core/src/file_crypto/cms.rs) uses
-  [libcrypto](../../crates/lurker-core/src/file_crypto/cms/library.rs) for
+- [OpenSSL CMS](../../lurker/crates/lurker-core/src/file_crypto/cms.rs) uses
+  [libcrypto](../../lurker/crates/lurker-core/src/file_crypto/cms/library.rs) for
   encryption and shared-credential decryption. The AES-256-GCM
   `AuthEnvelopedData` envelope has independent recipient entries. Password
   recipients use 1,400,000 PBKDF2 iterations. Certificate encryption accepts
