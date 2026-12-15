@@ -5,7 +5,7 @@ if len(sys.argv)==3 and sys.argv[1]=='child':
   fd=os.open(sys.argv[2],os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC);st=os.fstat(fd);r['opened']={'dev':st.st_dev,'ino':st.st_ino};fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB);r['claimed']=True;os.close(fd)
  except OSError as x:r.update(claimed=False,errno=x.errno,error=str(x))
  print(json.dumps(r));sys.exit(0)
-assert os.getuid()==os.geteuid()==1300
+assert os.getuid() == os.geteuid() != 0
 parser=argparse.ArgumentParser();parser.add_argument('--work',type=pathlib.Path,required=True);parser.add_argument('--receipt',type=pathlib.Path,required=True);args=parser.parse_args();d=pathlib.Path(tempfile.mkdtemp(prefix='source-claim-',dir=args.work));base=d/'source';fd=os.open(base,os.O_CREAT|os.O_EXCL|os.O_RDWR|os.O_CLOEXEC,0o600);os.ftruncate(fd,524288);hard=d/'hardlink';os.link(base,hard);alias=d/'symlink';alias.symlink_to(base);fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB);r={'status':'running','uid':os.getuid(),'euid':os.geteuid(),'started':time.time(),'scope':'native OS source-flock/O_NOFOLLOW primitive; final new client duplicate tests await review','harness_sha256':hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest(),'cases':[]}
 for p in [base,hard,alias]:
  z=subprocess.run([sys.executable,__file__,'child',str(p)],capture_output=True,text=True,timeout=10);assert z.returncode==0,z.stderr;row=json.loads(z.stdout);r['cases'].append(row);assert not row['claimed'];assert row['errno'] in ([errno.EWOULDBLOCK,errno.EAGAIN] if p!=alias else [errno.ELOOP,errno.EMLINK])
