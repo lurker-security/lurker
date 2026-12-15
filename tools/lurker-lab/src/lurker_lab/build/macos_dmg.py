@@ -51,7 +51,7 @@ def distribution_layout(mount, assets):
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_mode & 0o7022 or not 0 < info.st_size <= 16 * 1024**2:
             raise ValueError('Mac distribution layout resource is linked, special or oversized')
         files[name] = {'sha256': sha256_file(path), 'bytes': info.st_size}
-    if files['.background/background.tiff']['sha256'] != digest(assets['extras/macos/dmg-background.tiff']):
+    if files['.background/background.tiff']['sha256'] != digest(assets['assets/macos/dmg-background.tiff']):
         raise ValueError('Mac distribution background differs from the frozen source')
     (background / 'Install Lurker.txt').read_text(encoding='utf-8', errors='strict')
     # Record Finder metadata bytes. This check grants no semantic Finder-layout

@@ -244,7 +244,7 @@ def main():
             for scale in [1, 2]:
                 pixels = size * scale
                 suffix = "@2x" if scale == 2 else ""
-                run("sips", "-z", pixels, pixels, ROOT / "extras/macos/lurker-circle.png",
+                run("sips", "-z", pixels, pixels, ROOT / "assets/macos/lurker-circle.png",
                     "--out", iconset / f"icon_{size}x{size}{suffix}.png", capture=True)
         run("iconutil", "-c", "icns", iconset, "-o", resources / "Lurker.icns")
         info = {
@@ -295,7 +295,7 @@ def main():
         )
         background = image / ".background"
         background.mkdir()
-        shutil.copyfile(ROOT / "extras/macos/dmg-background.tiff", background / "background.tiff")
+        shutil.copyfile(ROOT / "assets/macos/dmg-background.tiff", background / "background.tiff")
         (background / "Install Lurker.txt").write_text(
             "Lurker\n\n"
             "Drag Lurker.app onto Applications, then eject this disk image.\n"

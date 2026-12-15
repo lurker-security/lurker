@@ -22,7 +22,7 @@ class BuildPlanTests(unittest.TestCase):
             root = Path(directory)
             repo = root / "repo"
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
-            missing = "extras/macos/dmg-background.tiff"
+            missing = "assets/macos/dmg-background.tiff"
             for name in [*ASSETS, *MAC_ASSETS, "Cargo.lock"]:
                 if name == missing:
                     continue

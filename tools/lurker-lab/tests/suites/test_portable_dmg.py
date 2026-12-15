@@ -131,7 +131,7 @@ class DistributionTests(unittest.TestCase):
         self.changed_uuid = False
         self.enterContext(patch.object(dmg, "check_host"))
         self.enterContext(patch.object(dmg, "command", self.command))
-        self.enterContext(patch.dict(profile.ASSETS, {"extras/macos/dmg-background.tiff": sha(b"picture")}))
+        self.enterContext(patch.dict(profile.ASSETS, {"assets/macos/dmg-background.tiff": sha(b"picture")}))
 
     def command(self, scratch, label, argv):
         self.calls[label] = argv

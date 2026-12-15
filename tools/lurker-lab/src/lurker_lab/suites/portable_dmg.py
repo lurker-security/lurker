@@ -126,7 +126,7 @@ def distribution_layout(mount):
                 or not 0 < info.st_size <= 16 * 1024**2):
             raise ValueError(f"unsafe DMG resource {name}")
         layout[name] = {"sha256": sha256_file(path), "bytes": info.st_size}
-    if layout[".background/background.tiff"]["sha256"] != ASSETS["extras/macos/dmg-background.tiff"]:
+    if layout[".background/background.tiff"]["sha256"] != ASSETS["assets/macos/dmg-background.tiff"]:
         raise ValueError("DMG background differs from the reviewed distribution")
     (mount / ".background/Install Lurker.txt").read_text(encoding="utf-8")
     return layout

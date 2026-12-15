@@ -10,7 +10,7 @@ from lurker_lab.common.macos_app import MACHO_MAGIC, resolve_member, tree_files
 from lurker_lab.common.validation import digest, evidence_path
 
 
-ASSETS = ('LICENSE', 'extras/macos/lurker-circle.png', 'extras/macos/dmg-background.tiff', 'native/macos/cryptomator-launcher.c')
+ASSETS = ('LICENSE', 'assets/macos/lurker-circle.png', 'assets/macos/dmg-background.tiff', 'native/macos/cryptomator-launcher.c')
 MOUNT = {'runtime': 'fuse-t', 'transport': 'fskit', 'minimum_os': '26.0'}
 
 
