@@ -10,30 +10,13 @@ Each command must finish unattended and publish its own report without an LLM or
 4. Run Setup only when you want to prepare or verify a host. A readiness report ends that operation.
 
 See [Setup acceptance](TOOL.md#setup-acceptance) for the checks on each host profile.
-See the [Test Suites criteria](../TEST_SUITES/ACCEPTANCE.md) for separate QA acceptance.
 Use the [setup tool procedure](TOOL.md) to install it, prepare the private site file, run setup, and recover an interrupted operation.
 
-## Build and packaging
-
-Use the [Build command](BUILD.md#outcome) with the
-[inventory](INVENTORY.md#site-file), a committed source revision and a
-new output directory. The command checks each host, builds once and
-publishes each [verified package](packaging/package-interface.md) as it
-arrives. It does not install Lurker, start Setup or invoke QA.
-
-Use `lurker-build collect` to recover an interrupted transfer. After you
-correct a failure, [retry unfinished targets](BUILD.md#continue-an-incomplete-qualification).
-Keep the original packages and operation records for verification.
-
-Test Suites can use those packages or compatible packages from another producer.
-See the [QA procedure](../TEST_SUITES/ROUND.md).
-
-| Target | Packaging |
-| --- | --- |
-| Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo | [Unix staging, DEB and release signing](packaging/unix-packaging.md) and [distribution packages](packaging/linux-native-packaging.md) |
-| FreeBSD, NetBSD, OpenBSD, DragonFly BSD | [Unix staging](packaging/unix-packaging.md) and [BSD native packages](packaging/bsd-packaging.md) |
-| macOS | [App bundle and DMG](packaging/macos-backends.md) |
-
-For Cryptomator builds see [private runtime packaging](packaging/cryptomator.md).
-
 Install the [single-file encryption tools](FILE_TOOLS.md) on each target.
+See the [Linux distribution profiles](LINUX.md) and the [optional session and shutdown hooks](SHUTDOWN.md).
+
+## Related commands
+
+[Build and packaging](../BUILD_AND_PACKAGING/README.md) produces native packages.
+[Test Suites](../TEST_SUITES/README.md) verifies and tests supplied packages.
+Both commands check the prepared hosts directly and run without a Setup receipt.

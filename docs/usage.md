@@ -1,6 +1,6 @@
 # Usage
 
-See the [product support tables](../README.md), [environment setup](../DIRECTIVES/ENVIRONMENT_SETUP/README.md), and [test suites](../DIRECTIVES/TEST_SUITES/README.md).
+See the [product support tables](../README.md), [environment setup](../DIRECTIVES/ENVIRONMENT_SETUP/README.md), [build and packaging](../DIRECTIVES/BUILD_AND_PACKAGING/README.md), and [test suites](../DIRECTIVES/TEST_SUITES/README.md).
 
 ## Repository Layout
 
@@ -123,7 +123,7 @@ It uses:
 - `lurker-helper` for desktop operations; native operations authorize when required, while portable directory engines run as the login user
 - Slint + winit + software renderer for the GUI shell
 
-See the [build and packaging guide](../DIRECTIVES/ENVIRONMENT_SETUP/README.md).
+See the [build and packaging guide](../DIRECTIVES/BUILD_AND_PACKAGING/README.md).
 
 ## Linux Without Administrator Prompts
 
@@ -161,7 +161,7 @@ Directory create takes no size, `--cipher` or replacement flag. Select `cryfs`,
 it. Packaged gocryptfs, CryFS and Cryptomator on macOS require separately
 installed FUSE-T with its File System Extensions entry enabled in System
 Settings. Install FUSE-T 1.2.9 for the full bundle, which uses its versioned
-gocryptfs helper. [macOS requirements](../DIRECTIVES/ENVIRONMENT_SETUP/packaging/macos-backends.md)
+gocryptfs helper. [macOS requirements](../DIRECTIVES/BUILD_AND_PACKAGING/packaging/macos-backends.md)
 
 FreeBSD can use privately packaged stable CryFS 1.0.3 with the host's FUSE
 facilities. It runs as the login user.
@@ -276,7 +276,7 @@ Open `dist/Lurker-0.1.0-macos-arm64.dmg` on Apple Silicon (or the `x86_64` DMG w
 
 The installer opens an 800-point-wide Finder window with an illustrated Retina background, fixed app/Applications icon positions, and hidden supporting files. Its saved Finder settings are authored directly, so building does not require Finder automation or changing system preferences.
 
-The script builds the architecture of the current Rust toolchain, derives the minimum macOS version from the binaries, verifies the bundle signature and disk-image checksum, and writes a `.sha256` checksum next to the DMG. Apple encryption uses built-in system tools. The private VeraCrypt backend is bundled; its matching FUSE runtime remains a separately installed prerequisite. Optional directory backends include their private runtimes; a system Java or Go installation is not required. See the [macOS packaging guide](../DIRECTIVES/ENVIRONMENT_SETUP/packaging/macos-backends.md).
+The script builds the architecture of the current Rust toolchain, derives the minimum macOS version from the binaries, verifies the bundle signature and disk-image checksum, and writes a `.sha256` checksum next to the DMG. Apple encryption uses built-in system tools. The private VeraCrypt backend is bundled; its matching FUSE runtime remains a separately installed prerequisite. Optional directory backends include their private runtimes; a system Java or Go installation is not required. See the [macOS packaging guide](../DIRECTIVES/BUILD_AND_PACKAGING/packaging/macos-backends.md).
 
 Local builds are ad-hoc signed and are not Apple-notarized. Distribution signing can use `CODESIGN_IDENTITY`, but notarization is a separate release step requiring a Developer ID distribution certificate and Apple credentials. See https://developer.apple.com/developer-id/.
 

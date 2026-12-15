@@ -22,7 +22,7 @@ For a normal vault case, create a vault, mount it, write data, close it, reopen 
 
 ## Candidate reuse across runs
 
-Use the [portable package directory](../ENVIRONMENT_SETUP/packaging/package-interface.md)
+Use the [portable package directory](../BUILD_AND_PACKAGING/packaging/package-interface.md)
 for all new runs. It defines the eleven target paths, optional manifest, file
 selection, validation and failure rules. Keep the [old archive format](EVIDENCE.md#evidence-for-a-saved-candidate)
 for historical runs.
@@ -140,7 +140,7 @@ Run retained FreeBSD Cryptomator ABI and source checks on FreeBSD only.
 Freeze their individual skip IDs for the other hosts. Give skipped checks no execution credit.
 Keep missing inputs and failed checks on their assigned host visible as failures or blocks.
 
-Use the [environment and package specifications](../ENVIRONMENT_SETUP/README.md) to produce the native artifact. Verify the two public programs, helper, desktop integration, private engines, private Java runtime where applicable, manifests, dependencies and permissions. On macOS run the copied app after detaching the DMG. Record signing status and signer identity. Use administrator-controlled paths for elevated operations and clear build-time overrides.
+Use the [build and packaging specifications](../BUILD_AND_PACKAGING/README.md) to produce the native artifact. Verify the two public programs, helper, desktop integration, private engines, private Java runtime where applicable, manifests, dependencies and permissions. On macOS run the copied app after detaching the DMG. Record signing status and signer identity. Use administrator-controlled paths for elevated operations and clear build-time overrides.
 
 ## Unix staging controls
 

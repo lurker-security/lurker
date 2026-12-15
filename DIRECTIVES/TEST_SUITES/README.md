@@ -2,7 +2,8 @@
 
 Follow the [independent tools decision](SCOPE.md#independent-tools). QA takes
 [existing packages](BUILD.md#candidate-reuse-across-runs) and checks the prepared
-hosts directly. Setup and Build have separate commands, outputs and reports.
+hosts directly. [Setup](../ENVIRONMENT_SETUP/README.md) and
+[Build](../BUILD_AND_PACKAGING/README.md) have separate commands, outputs and reports.
 See the [package qualification criteria](ACCEPTANCE.md).
 
 Open the [HTML test case inventory](TEST_CASES.html) to search procedures by host, inspect each variant’s checks, and find planned cases and separate campaigns.

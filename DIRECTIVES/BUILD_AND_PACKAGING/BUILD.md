@@ -37,8 +37,8 @@ indicates incomplete work. Exit 64 indicates invalid input.
 
 | Read | Use it for |
 | --- | --- |
-| [Independent tools](../TEST_SUITES/SCOPE.md#independent-tools) and [deterministic execution](COMMON.md#deterministic-execution) | Inputs, operation boundaries, unattended execution and replay. No model or agent may participate from command start through exit or recovery. |
-| [Coordinator requirements](COMMON.md#coordinator-requirements), [inventory](INVENTORY.md#site-file) and [host profiles](HOSTS.md) | SSH, passwordless sudo, native identity, host assignments and tools. Record additional coordinator requirements there. |
+| [Independent tools](../TEST_SUITES/SCOPE.md#independent-tools) and [deterministic execution](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution) | Inputs, operation boundaries, unattended execution and replay. No model or agent may participate from command start through exit or recovery. |
+| [Coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements), [inventory](../ENVIRONMENT_SETUP/INVENTORY.md#site-file) and [host profiles](../ENVIRONMENT_SETUP/HOSTS.md) | SSH, passwordless sudo, native identity, host assignments and tools. Record additional coordinator requirements there. |
 | [Package interface](packaging/package-interface.md) | The complete file exchange with QA. Implement one writer and one reader against these examples. |
 | [Procedure ownership](../TEST_SUITES/BUILD.md#what-needs-a-build) and [capacity and assertions](../TEST_SUITES/BUILD.md#build-stages-and-capacity) | Preserve the existing source, release and package checks. Separate them from installation. |
 | [Development policy](../SPECS/DEVELOPMENT.md) and [cross-platform policy](../SPECS/CROSS_PLATFORMS.md) | Approved native backends, platform boundaries and builder restrictions. |
@@ -268,7 +268,7 @@ targets built successfully. The command does not rebuild or replace files.
 ## Acceptance
 
 Verify all commands and worker assets with the wheel installed outside
-the checkout. Apply the [independent execution rules](COMMON.md#deterministic-execution).
+the checkout. Apply the [independent execution rules](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution).
 Require one verified native package per target across the original and retry
 operations. Verify that retries start no release commands on passing targets.
 Record the actual revision, package digest, native audit and command trace

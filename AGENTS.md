@@ -30,9 +30,13 @@ implementation, rewrite the completed behavior in its owning specification
 and update references. Keep unfinished work explicit. Remove the plan when
 no open items remain. Git retains its history.
 
-Keep current development and test host setup, configuration, prerequisites and packaging specs in `DIRECTIVES/ENVIRONMENT_SETUP/`. Keep current test cases, platform matrices, acceptance rules, test recipes and report templates in `DIRECTIVES/TEST_SUITES/`. Index modules from the respective README. Link to these specifications from other documentation. Keep historical run reports, failure logs and retired plans out of the tracked specifications. Use a plain filesystem for directory encryption cases and exercise disk encryption separately.
+Keep each tool's specifications with its command.
 
-For setup and packaging read [the environment specifications](DIRECTIVES/ENVIRONMENT_SETUP/README.md). For verification read [the test suite](DIRECTIVES/TEST_SUITES/README.md).
+- [Environment Setup](DIRECTIVES/ENVIRONMENT_SETUP/README.md) covers host preparation, configuration, shared prerequisites and inventory.
+- [Build and Packaging](DIRECTIVES/BUILD_AND_PACKAGING/README.md) covers source validation, compilation, package creation, native audits and the package interface.
+- [Test Suites](DIRECTIVES/TEST_SUITES/README.md) covers package installation and restoration, test cases, platform matrices, acceptance rules, recipes and report templates.
+
+Index modules from the respective README. Link to these specifications from other documentation. Keep historical run reports, failure logs and retired plans out of the tracked specifications. Use a plain filesystem for directory encryption cases and exercise disk encryption separately.
 
 ## Parallel host development
 

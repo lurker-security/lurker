@@ -392,6 +392,6 @@ Filesystem drivers and formatters are host prerequisites, separate from included
 
 ## Get started
 
-[Usage](docs/usage.md) · [Development environment and packaging](DIRECTIVES/ENVIRONMENT_SETUP/README.md) · [Test suites](DIRECTIVES/TEST_SUITES/README.md)
+[Usage](docs/usage.md) · [Environment setup](DIRECTIVES/ENVIRONMENT_SETUP/README.md) · [Build and packaging](DIRECTIVES/BUILD_AND_PACKAGING/README.md) · [Test suites](DIRECTIVES/TEST_SUITES/README.md)
 
 [GPL-3.0-only](LICENSE)

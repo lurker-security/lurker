@@ -95,7 +95,7 @@ install a distro font package or configure Fontconfig to expose an existing
 font. This requirement is recorded in `desktop_runtime.system_fonts` in
 `manifest.json` and applies only to the desktop.
 
-For FreeBSD mount authorization, FUSE and shutdown configuration see [host setup](../HOSTS.md).
+For FreeBSD mount authorization, FUSE and shutdown configuration see [host setup](../../ENVIRONMENT_SETUP/HOSTS.md).
 
 Build the Rust products in a clean checkout at one exact commit, then record their identities. Use the user's managed toolchains. `--source-commit` requires the full 40-character SHA. A deployed Git archive uses its verified `--source-manifest source-manifest.json` instead of Git metadata. Build outputs should be outside the immutable deployed source tree.
 
@@ -110,7 +110,7 @@ Record mode is a build-caller attestation linking hashes to the verified clean s
 
 Backend build entry points (no installation):
 
-- Linux VeraCrypt uses `scripts/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone. Install the [filesystem driver](../native/linux-userspace/HOST_FILESYSTEM.md) separately. Staging rejects bundled filesystem drivers.
+- Linux VeraCrypt uses `scripts/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone. Install the [filesystem driver](../../ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md) separately. Staging rejects bundled filesystem drivers.
 - gocryptfs and stable CryFS: `scripts/build-folder-backends.py`.
 - Cryptomator and reduced private JRE: `scripts/build-cryptomator.py`.
 - DragonFly VeraCrypt uses `scripts/build-dragonfly-tcplay.py` to supply `lurker-tcplay`.

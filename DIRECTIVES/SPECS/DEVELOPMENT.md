@@ -1,6 +1,6 @@
 # Development policy
 
-Use the [development environment and packaging index](../ENVIRONMENT_SETUP/README.md) and the [test suite and validation index](../TEST_SUITES/README.md). Edit on the coordinator, build on the target by default, and run tests on their native hosts. Commit coherent changes and identify the exact candidate used for qualification.
+Use the [environment setup](../ENVIRONMENT_SETUP/README.md), [build and packaging](../BUILD_AND_PACKAGING/README.md) and [test suite specifications](../TEST_SUITES/README.md). Edit on the coordinator, build on the target by default, and run tests on their native hosts. Commit coherent changes and identify the exact candidate used for qualification.
 
 ## First-release technique boundary
 

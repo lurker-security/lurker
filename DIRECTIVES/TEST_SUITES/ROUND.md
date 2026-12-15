@@ -11,7 +11,7 @@ Start with [prepared hosts](SCOPE.md). Use the site output directory for this ro
 ## Package console
 
 Use one site file with all eleven assignments. Supply a directory of
-[native packages](../ENVIRONMENT_SETUP/packaging/package-interface.md).
+[native packages](../BUILD_AND_PACKAGING/packaging/package-interface.md).
 The directory can contain a manifest. Keep the same packages for repeated runs.
 Set [host permissions](SCOPE.md#host-permissions) per host.
 Normal reboot procedures require `allow_reboot = true` on the assigned disposable guest.
@@ -26,7 +26,7 @@ lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
 Use `collect` after a coordinator interruption. Use `report` for offline replay.
 For a pilot, set the report root to `OUTPUT_ROOT/pilots`.
 Use the
-[Build command](../ENVIRONMENT_SETUP/BUILD.md#outcome)
+[Build command](../BUILD_AND_PACKAGING/BUILD.md#outcome)
 to produce a new package. QA does not run B01–B04, R05 or Y03.
 
 Use one installed QA wheel for different package revisions. See the

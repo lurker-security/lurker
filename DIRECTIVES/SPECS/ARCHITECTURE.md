@@ -38,7 +38,7 @@ Use one shared core and reusable backend integrations with small OS-specific ada
 
 Bundled third-party engines replace a separately installed VeraCrypt requirement as their native package is qualified. System facilities remain responsible for kernel crypto, filesystems and native Apple/BSD formats. Elevated code must execute only administrator-controlled backend paths; development backend overrides are unprivileged. macOS FUSE is installed separately.
 
-Use the [development policy](DEVELOPMENT.md), [environment setup](../ENVIRONMENT_SETUP/README.md) and [test suite](../TEST_SUITES/README.md) for native work.
+Use the [development policy](DEVELOPMENT.md), [environment setup](../ENVIRONMENT_SETUP/README.md), [build and packaging](../BUILD_AND_PACKAGING/README.md) and [test suite](../TEST_SUITES/README.md) for native work.
 
 ## Workspace Map
 

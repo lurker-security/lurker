@@ -25,4 +25,4 @@ Installed product commands use a separate environment without this override.
 Keep this site separate from the system Python and the application payload.
 
 For manual builds, use the uv environment procedure in
-[the common prerequisites](../COMMON.md).
+[the common prerequisites](../../ENVIRONMENT_SETUP/COMMON.md).

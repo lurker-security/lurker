@@ -47,7 +47,7 @@ credential and format rules. The packages for eligible targets supply
 gocryptfs, stable CryFS 1.x or a Cryptomator helper with CryptoFS and a
 private reduced Java runtime. On macOS, directory engines use local FUSE-T
 with FSKit. The gocryptfs helper requires FUSE-T 1.2.9. The user installs
-the required [macOS FUSE runtime](../ENVIRONMENT_SETUP/packaging/macos-backends.md)
+the required [macOS FUSE runtime](../BUILD_AND_PACKAGING/packaging/macos-backends.md)
 separately.
 
 Creation needs writable storage. The single mount action selects a writable
@@ -116,7 +116,7 @@ debugger access, memory dumps, swap or hibernation.
   Development overrides apply only to unprivileged execution. Elevated code
   requires administrator-controlled executables, libraries and search paths.
   Installation grants no blanket device access or passwordless sudo rule.
-- [Packaging](../ENVIRONMENT_SETUP/BUILD.md) requires verified source pins,
+- [Packaging](../BUILD_AND_PACKAGING/BUILD.md) requires verified source pins,
   archive and patch digests, target and build options, dependency inventory,
   ABI checks and licenses. Shared inputs apply where compatible. Target
   patches require a documented reason. Build caches stay outside tracked

@@ -3,7 +3,7 @@
 This is the file interface for `lurker-build all --output DIR`
 and `lurker-test all --packages DIR` commands. Build writes the files. QA can
 also read files from another producer. Neither command starts the other.
-Use the [target profiles](../INVENTORY.md#target-profiles) for target IDs
+Use the [target profiles](../../ENVIRONMENT_SETUP/INVENTORY.md#target-profiles) for target IDs
 and native identities. The [installation rules](../../TEST_SUITES/BUILD.md#candidate-reuse-across-runs)
 apply after file selection.
 
