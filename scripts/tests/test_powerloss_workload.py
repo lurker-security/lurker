@@ -1,9 +1,11 @@
 """Local workload controls. No power event or native storage operation."""
 
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
 import runpy
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -56,3 +58,30 @@ with patch("os.path.ismount", return_value=True):
             (Path(root) / "profile.sqlite").symlink_to(SCRIPT)
             with self.assertRaises(OSError):
                 WORKLOAD["preserve_database"](Path(root), Path(root) / "saved")
+
+    def test_power_cut_records_database_recovery_even_when_the_file_is_lost(self):
+        with tempfile.TemporaryDirectory() as directory:
+            mountpoint = Path(directory)
+            payload = b"acknowledged payload"
+            digest = hashlib.sha256(payload).hexdigest()
+            with closing(sqlite3.connect(mountpoint / "profile.sqlite")) as connection:
+                connection.execute("CREATE TABLE committed (id INTEGER PRIMARY KEY, value BLOB)")
+                connection.execute("INSERT INTO committed VALUES (1, ?)", (payload,))
+                connection.commit()
+            recovered = WORKLOAD["application_recovery"](mountpoint, digest)
+            self.assertEqual(recovered["file"]["status"], "failed")
+            self.assertEqual(recovered["sqlite"]["status"], "passed")
+            self.assertEqual(recovered["sqlite"]["row_sha256"], digest)
+            self.assertEqual(recovered["sqlite"]["row_ids"], [1])
+
+    def test_power_cut_records_a_recovered_file_and_a_missing_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            mountpoint = Path(directory)
+            payload = b"acknowledged payload"
+            (mountpoint / "durable record").write_bytes(payload)
+            digest = hashlib.sha256(payload).hexdigest()
+            recovered = WORKLOAD["application_recovery"](mountpoint, digest)
+            self.assertEqual(recovered["file"], {"status": "passed", "sha256": digest})
+            self.assertEqual(recovered["sqlite"]["status"], "failed")
+            self.assertIn("missing", recovered["sqlite"]["error"])
+            self.assertFalse((mountpoint / "profile.sqlite").exists())
