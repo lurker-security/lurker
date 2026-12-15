@@ -53,11 +53,11 @@ operation applicable to each actual provider and OS version.
 
 Lurker references:
 
-- `native/macos/lkl-guardian.h::lg_barrier` requests host fsync/full synchronization.
-- `native/macos/lklfuse-darwin.patch` handles filesystem drain, backing barriers
+- `lurker/native/macos/lkl-guardian.h::lg_barrier` requests host fsync/full synchronization.
+- `lurker/native/macos/lklfuse-darwin.patch` handles filesystem drain, backing barriers
   and sticky errors in the external userspace driver.
-- `native/macos/lkl-guardian-worker.h` reports progress and actual completion.
-- `crates/lurker-core/src/macos/filesystems/guardian.rs::close` keeps crypto
+- `lurker/native/macos/lkl-guardian-worker.h` reports progress and actual completion.
+- `lurker/crates/lurker-core/src/macos/filesystems/guardian.rs::close` keeps crypto
   until authenticated live release, then retires the service.
 
 No new kernel mechanism is proposed. Existing published interfaces and ordinary
