@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.netbsd.netbsd_state import installed_state
-import test_netbsd_database as fixtures
+from netbsd import test_netbsd_database as fixtures
 
 
 class NetbsdInstalledStateControls(unittest.TestCase):

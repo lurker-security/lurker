@@ -8,7 +8,7 @@ from unittest.mock import patch
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.packages import portable_openbsd as reader
 from test_elf_libraries import elf_fixture
-import test_openbsd_package as archives
+from openbsd import test_openbsd_package as archives
 
 
 COMMIT = 'c' * 40

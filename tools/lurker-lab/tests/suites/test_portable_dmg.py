@@ -11,7 +11,7 @@ from lurker_lab.suites.packages import portable_dmg as dmg
 from lurker_lab.suites.packages import portable_dmg_profile as profile
 from lurker_lab.suites.macos.macos_copy import copy_app_files
 from test_mach_o import image, linkage
-import test_macos_app
+from macos import test_macos_app
 
 
 def sha(data):

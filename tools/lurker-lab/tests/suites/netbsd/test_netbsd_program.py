@@ -7,7 +7,7 @@ import unittest
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.suites.netbsd.netbsd_guard import administrator_python
 from lurker_lab.suites.netbsd.netbsd_program import AUDITOR_SOURCE
-import test_netbsd_package as fixtures
+from netbsd import test_netbsd_package as fixtures
 
 
 class NetbsdFixedProgramControls(unittest.TestCase):

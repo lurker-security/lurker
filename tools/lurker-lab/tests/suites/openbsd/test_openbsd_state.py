@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.openbsd.openbsd_state import installed_state
-import test_openbsd_database as fixtures
+from openbsd import test_openbsd_database as fixtures
 
 
 class OpenbsdInstalledStateControls(unittest.TestCase):

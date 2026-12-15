@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 from lurker_lab.suites.storage import storage_payload_worker as worker
 from lurker_lab.suites.netbsd.netbsd_cgd_parameters import cgd_parameters
-from test_netbsd_cgd_parameters import SIDE_CAR
+from netbsd.test_netbsd_cgd_parameters import SIDE_CAR
 
 
 @unittest.skipIf(os.getuid() == 0, "requires an ordinary login account")

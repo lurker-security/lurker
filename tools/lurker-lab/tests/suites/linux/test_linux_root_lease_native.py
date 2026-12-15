@@ -27,7 +27,7 @@ from lurker_lab.suites.linux.linux_process_ancestry import linux_original_ancest
 from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
 from lurker_lab.suites.linux.linux_observer_handles import linux_root_observer_witness
 from lurker_lab.common.checks.native_probe import native_query
-from test_linux_lease_native import native_lease_holder_source,native_lease_retirement_source
+from linux.test_linux_lease_native import native_lease_holder_source,native_lease_retirement_source
 
 
 def native_root_workflow_source():

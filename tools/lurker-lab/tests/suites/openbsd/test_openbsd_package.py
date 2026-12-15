@@ -10,7 +10,7 @@ import unittest
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.formats.openbsd_metadata import inspect_plist
 from lurker_lab.common.formats.openbsd_package import archive_inventory, inspect_openbsd
-import test_openbsd_metadata as fixtures
+from openbsd import test_openbsd_metadata as fixtures
 
 
 class OpenbsdArchiveControls(unittest.TestCase):

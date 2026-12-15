@@ -6,7 +6,7 @@ import unittest
 
 import lurker_lab.suites.macos.macos_copy as copying
 from lurker_lab.suites.macos.macos_tree import observe_app_files
-import test_macos_tree as fixtures
+from macos import test_macos_tree as fixtures
 
 
 class ProtectedMacCopyControls(unittest.TestCase):

@@ -26,7 +26,7 @@ class DragonFlyABITests(unittest.TestCase):
         self.case.block.side_effect = CaseBlocked('setup')
 
     def test_recipe_requires_every_exact_named_test(self):
-        source = Path(__file__).resolve().parents[4] / 'native/folder/gocryptfs/dragonfly/adapter_test.go'
+        source = Path(__file__).resolve().parents[5] / 'native/folder/gocryptfs/dragonfly/adapter_test.go'
         names = re.findall(r'^func (Test\w+)\(t \*testing\.T\)', source.read_text(), re.M)
         recipe = abi.dragonfly_abi_recipe('a' * 64)
         self.assertEqual(case_key(recipe['key'])[:2], ['dragonflybsd', 'Y03'])

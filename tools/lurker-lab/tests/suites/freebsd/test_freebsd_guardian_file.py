@@ -25,8 +25,8 @@ from lurker_lab.suites.planning.qualification_requirements import other_qualific
 from lurker_lab.suites.planning.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
 from lurker_lab.suites.storage.veracrypt_listing import PROFILE_FIELDS, expected_veracrypt_profile
-from test_freebsd_geli_identity import LISTING as GELI_LISTING
-from test_freebsd_ufs2_identity import LISTING as UFS_LISTING
+from freebsd.test_freebsd_geli_identity import LISTING as GELI_LISTING
+from freebsd.test_freebsd_ufs2_identity import LISTING as UFS_LISTING
 
 
 class FreeBSDGuardianFileTests(unittest.TestCase):

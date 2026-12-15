@@ -2,7 +2,7 @@ import hashlib
 import unittest
 
 from lurker_lab.suites.netbsd.netbsd_database import inspect_database
-import test_netbsd_package as fixtures
+from netbsd import test_netbsd_package as fixtures
 
 
 class NetbsdDatabaseControls(unittest.TestCase):

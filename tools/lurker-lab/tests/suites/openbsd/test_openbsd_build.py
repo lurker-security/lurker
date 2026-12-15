@@ -10,7 +10,7 @@ from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
 from lurker_lab.build.openbsd_build import build_openbsd
 from lurker_lab.build.pkg_build import build_pkg, payload_expectations
-import test_openbsd_metadata as native_fixtures
+from openbsd import test_openbsd_metadata as native_fixtures
 import test_workspace as fixtures
 from test_unix_stage import payload
 
