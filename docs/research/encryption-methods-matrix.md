@@ -31,12 +31,10 @@ This inventory covers major general-purpose data-at-rest methods, plus encrypted
 
 ### DragonFly LUKS1 release provenance
 
-The DragonFly KVM guest reports `v6.4.2-RELEASE` and base
-`/sbin/cryptsetup` reports `1.1.2`. The binary SHA-256 is
-`93c3c006d15f2ed8ec446f303e1c3908c87c65ca07425f59755e24811b101f45`.
-Lurker invokes that base tool over a file-backed vnode disk and formats UFS
-inside the mapping. The approved AES, Serpent and Twofish profiles use
-XTS/plain64, 512-bit combined keys and PBKDF2/SHA-256. See the
+On DragonFly 6.4.2, Lurker invokes the base `/sbin/cryptsetup` over a
+file-backed vnode disk and formats UFS inside the mapping. The approved
+AES, Serpent and Twofish profiles use XTS/plain64, 512-bit combined keys
+and PBKDF2/SHA-256. See the
 [encryption specification](../../DIRECTIVES/SPECS/ENCRYPTION.md) for the complete profiles.
 
 The upstream release tree records a 1.1.2 import and local changes for libdm,
@@ -58,9 +56,7 @@ On 2026-11-20 the vendor mirror resolved tag `v6.4.2` to
 `DragonFly_RELEASE_6_4` branch to
 `fa3b19cbc1d785319e3359e67e3f806e59af267e`. The reviewed cryptsetup
 setup and LUKS1 parser sources, vnode code, device-mapper crypt target and
-software crypto source were byte-identical at those two revisions. The
-installed `dm_target_crypt.ko` SHA-256 was
-`056672e4c5865edb45e87012d0b00c5c869dc13cf4eaea69979377c3dd0d99b3`.
+software crypto source were byte-identical at those two revisions.
 The base cryptsetup build compiles the vendor parser with libdm and private
 LibreSSL crypto. The vendor's development branch has a newer default crypt
 target. The 6.4 release and qualification evidence concern the stable target.
@@ -99,9 +95,6 @@ parser. Native compatibility evidence covers the approved AES, Serpent and
 Twofish XTS/plain64 profiles with PBKDF2/SHA-256 and 512-bit combined keys,
 using passwords and binary keyfiles. Broader imported-volume compatibility
 and kernel or crypto-library security assurance require separate evidence.
-Source receipts and installed hashes are under
-`target/dragonfly-native-review/`. The stock-guest header receipts are in
-`target/dragonfly-stock-ca3c845/headers.json`.
 
 #### DragonFly private metadata mapping feasibility
 
@@ -111,22 +104,10 @@ header backup option. Activation still reads the header from the attached
 device. A vnode identity check or an advisory file lock does not freeze
 the header of a login-user-owned source.
 
-An isolated DragonFly 6.4.2 KVM guest verified a native alternative on an
-ordinary AES vault created with the `ca3c845` package. The base `dm-linear`
-target mapped a root-private copy of the 4,040-sector metadata prefix and
-the original payload tail at their existing sector addresses. The stock
-cryptsetup unlocked the composite device. The test confirmed both native
-dependencies, wrote and synced 128 KiB, and recovered the exact bytes
-through the composite device and an ordinary Lurker reopen. The original
-header bytes, inode, ownership and mode matched. Reverse teardown restored
-the initial mount, mapper, vnode and module state.
-
-The prototype establishes that the stock kernel can supply a stable
-metadata copy to the base parser. Release qualification still requires
-structural validation of that copy and a reviewed adapter that records
-and safely tears down the added devices. The test covered one AES fixture.
-Artifacts and the guest transcript are in
-`target/dragonfly-linear-feasibility/`.
+The stock `dm-linear` target can present a private metadata copy and the
+original ciphertext payload at their existing sector addresses. Release
+qualification requires structural validation of the copy and review of
+the adapter that records and removes the added devices.
 
 https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/54d7118100cb99b741fe92cfd8d542c623b6f8d0/sys/dev/disk/dm/linear/dm_target_linear.c
 
