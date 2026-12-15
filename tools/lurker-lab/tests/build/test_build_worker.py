@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 import sys
 import tempfile
@@ -131,6 +132,21 @@ class BuildWorkerControls(unittest.TestCase):
         self.assertEqual(result["problem"], "native-build-exit")
         self.assertTrue(result["lock_retained"])
         self.lock.release.assert_not_called()
+
+    def test_native_package_layout_matches_collected_release_and_preserves_evidence(self):
+        packages = self.job / "packages"
+        packages.mkdir(mode=0o700)
+        self.host.roots["package_root"] = str(packages)
+        candidate = self.job / "output/evidence/b05-candidate.deb"
+        candidate.parent.mkdir(parents=True)
+        candidate.write_bytes(b"native release")
+        package = {"path": "debian/lurker.deb", "sha256": hashlib.sha256(candidate.read_bytes()).hexdigest()}
+        self.produce.return_value = candidate, package
+        result = worker.execute(self.request, self.job)
+        self.assertEqual(result["status"], "PASS")
+        root = packages / self.request["operation"]
+        self.assertEqual(worker.read_json(root / "manifest.json")["packages"], {"debian": package})
+        self.assertEqual((root / package["path"]).read_bytes(), candidate.read_bytes())
 
     def test_successful_release_is_returned_once(self):
         self.produce.return_value = self.job / "output/evidence/package.deb", {"sha256": "b" * 64}
