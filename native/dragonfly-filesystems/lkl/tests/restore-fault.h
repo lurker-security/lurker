@@ -22,7 +22,7 @@ static long df_test_setresuid(lkl_uid_t real, lkl_uid_t effective, lkl_uid_t sav
 {
     if (df_test_restore_fault && real == 0 && effective == 0 && saved == 0 &&
         lkl_sys_geteuid() != 0) {
-        /* UID65534 is neither current UID1300 nor saved UID0. The real Linux
+        /* Choose an ID outside the real, effective and saved IDs. The real Linux
          * syscall rejects this invalid restoration target with EPERM. */
         lkl_uid_t r, e, s;
         assert(lkl_sys_getresuid(&r, &e, &s) == 0);
