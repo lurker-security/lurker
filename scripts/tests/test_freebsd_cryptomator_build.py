@@ -18,7 +18,7 @@ sys.path.insert(0, str(PORT))
 import generate
 import prepare
 
-spec = importlib.util.spec_from_file_location('freebsd_cryptomator_builder', ROOT / 'scripts/build-freebsd-cryptomator.py')
+spec = importlib.util.spec_from_file_location('freebsd_cryptomator_builder', ROOT / 'scripts/backends/build-freebsd-cryptomator.py')
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
 

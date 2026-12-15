@@ -60,7 +60,7 @@ records both SHA-256 digests, and Unix staging requires both entries.
 DragonFly VeraCrypt candidate packages use `--select veracrypt` explicitly
 with `scripts/build-unix.py`. Add `--select luks1` to include both native routes.
 The corresponding artifact kind is `veracrypt-dragonfly`. Use
-`scripts/build-dragonfly-tcplay.py --source-dir CACHE --output-dir OUTPUT` to
+`scripts/backends/build-dragonfly-tcplay.py --source-dir CACHE --output-dir OUTPUT` to
 build it separately. Add `--offline` after populating the source cache. When
 refreshing the DragonFly source pin, review `native/dragonflybsd/tcplay/lurker.patch`
 and verify every source hash in `native/dragonflybsd/tcplay/sources.json` before rerunning

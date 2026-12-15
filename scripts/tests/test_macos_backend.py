@@ -68,7 +68,7 @@ class MacBackendTests(unittest.TestCase):
     def test_folder_package_binds_darwin_patches_private_libraries_and_notices(self):
         import copy
         project = Path(__file__).parents[2]
-        recipe = "scripts/build-folder-backends.py"
+        recipe = "scripts/backends/build-folder-backends.py"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             for relative in ["cryfs", "cryfs-libs/libomp.dylib", "licenses/cryfs/LICENSE.txt", "licenses/cryfs/native/llvm-openmp/LICENSE.TXT"]:

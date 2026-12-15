@@ -94,7 +94,7 @@ def freebsd_script_inputs(case, inputs, environment):
     cache, abi = case.work / 'cryptomator-source-test', case.work / 'cryptomator-native-abi'
     python = inputs.tools['python']
     input_stage(case, inputs, environment, 'freebsd-cryptomator-source-archives',
-                [python, '-B', '-c', DOWNLOAD_ARCHIVES, str(inputs.source / 'scripts/build-freebsd-cryptomator.py'),
+                [python, '-B', '-c', DOWNLOAD_ARCHIVES, str(inputs.source / 'scripts/backends/build-freebsd-cryptomator.py'),
                  str(lock), str(cache), *CRYPTOMATOR_ARCHIVES])
     input_stage(case, inputs, environment, 'freebsd-cryptomator-native-abi',
                 [python, '-B', str(port / 'probe.py'), '--cc', inputs.tools['cc'], '--output', str(abi)])

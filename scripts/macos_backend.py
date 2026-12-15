@@ -226,7 +226,7 @@ def source_constant(project_root, filename, name):
 
 
 def verify_folder_manifest(root, backend, manifest, project_root, architecture):
-    recipe = "scripts/build-folder-backends.py"
+    recipe = "scripts/backends/build-folder-backends.py"
     url, revision, _ = source_constant(project_root, recipe, "PINS")[backend]
     patches = source_constant(project_root, recipe, "PATCHES").get(backend, [])
     patches += source_constant(project_root, recipe, "PLATFORM_PATCHES").get("Darwin", {}).get(backend, [])

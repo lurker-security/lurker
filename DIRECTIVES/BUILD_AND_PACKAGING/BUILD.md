@@ -88,7 +88,7 @@ collection, verification and any subsequent retry.
 | Target | Requirement | Check |
 | --- | --- | --- |
 | Physical Mac | In `build/workspace.py` and `build/prerequisites.py`, honor explicit tool paths. Include Homebrew's Rustup bin directory in discovery. Use the same Cargo and Rust compiler for the checks and the build. | With a minimal SSH PATH, find both tools under `/opt/homebrew/opt/rustup/bin`. A missing tool must block only this target. Show the paths checked. |
-| Fedora | In `scripts/linux_private_elf.py`, identify the `zlib-ng-compat` RPM that owns the bundled library. Match its architecture and verify the `zlib-ng` notice against its source and version. Do not assume a package name returns one row. | Accept a valid x86_64 library with both x86_64 and i686 packages installed. Reject an unrelated or absent notice. |
+| Fedora | In `scripts/backends/linux_private_elf.py`, identify the `zlib-ng-compat` RPM that owns the bundled library. Match its architecture and verify the `zlib-ng` notice against its source and version. Do not assume a package name returns one row. | Accept a valid x86_64 library with both x86_64 and i686 packages installed. Reject an unrelated or absent notice. |
 | NetBSD | In `scripts/build-bsd-package.py`, set the public build information file to mode `0644` before `pkg_create`. Keep the worker’s private `077` umask. | Verify that `+BUILD_INFO` has mode `0644` in the package. The audit must still reject `0600`. Keep private logs private. |
 
 For Fedora, also check the Go runtime notices if the compiler RPM omits

@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-SCRIPT = Path(__file__).resolve().parents[1] / "build-bsd-backends.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "backends/build-bsd-backends.py"
 spec = importlib.util.spec_from_file_location("bsd_builder", SCRIPT)
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)

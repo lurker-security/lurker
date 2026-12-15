@@ -99,7 +99,7 @@ def verify_veracrypt(source, root, architecture, inventory):
 
 def verify_folder(source, root, backend, architecture, inventory):
     manifest = metadata(root, backend + '.json')
-    recipe = Path(source) / 'scripts/build-folder-backends.py'
+    recipe = Path(source) / 'scripts/backends/build-folder-backends.py'
     url, revision, _ = constant(recipe, 'PINS')[backend]
     patches = constant(recipe, 'PATCHES').get(backend, []) + constant(recipe, 'PLATFORM_PATCHES')['Darwin'].get(backend, [])
     if backend == 'gocryptfs':

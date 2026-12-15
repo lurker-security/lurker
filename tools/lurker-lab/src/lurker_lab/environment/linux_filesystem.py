@@ -15,7 +15,7 @@ from .sdk_steps import command
 
 ROLE = "linux-filesystem"
 RESERVE = 10 * 1024**3
-RECIPES = ["native/linux/userspace", "scripts/build-linux-userspace.py"]
+RECIPES = ["native/linux/userspace", "scripts/backends/build-linux-userspace.py"]
 
 
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):

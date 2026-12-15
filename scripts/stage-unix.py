@@ -272,7 +272,7 @@ def verify_bsd_patches(manifest, source):
     expected = []
     for name, constant in patches:
         actual = hashlib.sha256(source.read(name)).hexdigest()
-        if source.constant("scripts/build-bsd-backends.py", constant) != actual:
+        if source.constant("scripts/backends/build-bsd-backends.py", constant) != actual:
             fail("BSD VeraCrypt source patch differs from its reviewed digest: " + name)
         expected.append({"path": name, "sha256": actual})
     if manifest.get("patches") != expected:
@@ -338,11 +338,11 @@ def verify_bsd_host_fuse(root, manifest, binary_name="lurker-veracrypt-bsd"):
 
 
 def verify_folder_patches(kind, manifest, source):
-    paths = source.constant("scripts/build-folder-backends.py", "PATCHES").get(kind, [])
-    platform_patches = source.constant("scripts/build-folder-backends.py", "PLATFORM_PATCHES")
+    paths = source.constant("scripts/backends/build-folder-backends.py", "PATCHES").get(kind, [])
+    platform_patches = source.constant("scripts/backends/build-folder-backends.py", "PLATFORM_PATCHES")
     paths = paths + platform_patches.get(platform.system(), {}).get(kind, [])
     if platform.system() == "DragonFly" and kind == "gocryptfs":
-        paths = paths + [source.constant("scripts/build-folder-backends.py", "DRAGONFLY_GO_FUSE_PATCH")]
+        paths = paths + [source.constant("scripts/backends/build-folder-backends.py", "DRAGONFLY_GO_FUSE_PATCH")]
     expected = {name: hashlib.sha256(source.read(name)).hexdigest() for name in paths}
     if manifest.get("patches", {}) != expected:
         fail("folder artifact patch provenance differs from exact source: " + kind)
@@ -367,7 +367,7 @@ def verify_dragonfly_gocryptfs(root, manifest, source):
     verify_dragonfly_folder_tool(root, manifest, source)
     module = manifest.get("go_fuse_module", {})
     if (module.get("path") != "github.com/hanwen/go-fuse/v2"
-            or module.get("version") != source.constant("scripts/build-folder-backends.py", "DRAGONFLY_GO_FUSE_VERSION")
+            or module.get("version") != source.constant("scripts/backends/build-folder-backends.py", "DRAGONFLY_GO_FUSE_VERSION")
             or not re.fullmatch(r"h1:[A-Za-z0-9+/]{43}=", module.get("sum", ""))):
         fail("DragonFly Go-FUSE module provenance is missing or stale")
 
@@ -443,7 +443,7 @@ def verify_dragonfly_cryptomator(root, manifest, source, lock):
     jars = {"jfuse-api-0.7.3.jar", "jfuse-dragonfly-0.7.3.jar", "fuse-nio-adapter-5.1.0.jar", "lurker-cryptomator-1.0.0.jar"}
     if not isinstance(proof, dict) or not isinstance(proof.get("jars"), dict) or set(proof["jars"]) != jars:
         fail("DragonFly Cryptomator derived module inventory differs")
-    if manifest.get("mount") != source.constant("scripts/build-cryptomator.py", "MOUNT_PROFILES")["DragonFly"] or not proof.get("jextract"):
+    if manifest.get("mount") != source.constant("scripts/backends/build-cryptomator.py", "MOUNT_PROFILES")["DragonFly"] or not proof.get("jextract"):
         fail("DragonFly Cryptomator native provider/generator provenance is missing")
     for name, expected in proof["jars"].items():
         if digest(root / "mods" / name) != expected:
@@ -497,7 +497,7 @@ def verify_freebsd_cryptomator(root, manifest, source, lock):
             or manifest.get("crypto_algorithms_changed") is not False):
         fail("FreeBSD Cryptomator requires the native managed-close contract")
     prefix = "native/folder/cryptomator/"
-    names = source.files(prefix) + ["scripts/build-freebsd-cryptomator.py", "scripts/build-cryptomator.py"]
+    names = source.files(prefix) + ["scripts/backends/build-freebsd-cryptomator.py", "scripts/backends/build-cryptomator.py"]
     inputs = {name: hashlib.sha256(source.read(name)).hexdigest() for name in names}
     if manifest.get("source_files") != inputs or manifest.get("complete_build_source_kit") != inputs:
         fail("FreeBSD Cryptomator build inputs differ from selected source")
@@ -552,7 +552,7 @@ def verify_cryptomator_patches(root, manifest, source, lock):
         return
     configuration = source.read(prefix + "manifest.json")
     expected = json.loads(configuration)
-    allowed = source.constant("scripts/build-cryptomator.py", "LINUX_PATCH_MODULES")
+    allowed = source.constant("scripts/backends/build-cryptomator.py", "LINUX_PATCH_MODULES")
     if expected.get("schema") != 1 or not expected.get("modules") or not isinstance(proof, dict):
         fail("Cryptomator Linux patch provenance is missing")
     if proof.get("configuration_sha256") != hashlib.sha256(configuration).hexdigest():
@@ -632,7 +632,7 @@ def verify_linux_static_wx(root, manifest, source):
     verify_files(root, {name: manifest["files"][name]})
     receipt = json_file(root / name)
     inputs = receipt.get("inputs", {})
-    constants = {key: source.constant("scripts/linux_wx.py", key) for key in
+    constants = {key: source.constant("scripts/backends/linux_wx.py", key) for key in
                  ("VERSION", "URL", "SHA256", "FLAGS", "LICENSES", "ENV_FLAGS")}
     if receipt.get("schema") != 1 or any(inputs.get(key) != constants[constant] for key, constant in
             (("version", "VERSION"), ("url", "URL"), ("archive_sha256", "SHA256"))):
@@ -820,7 +820,7 @@ def validate_backend(kind, directory, source):
     if kind in {"gocryptfs", "cryfs"}:
         manifest = json_file(root / (kind + ".json"))
         verify_platform(manifest)
-        pin = source.constant("scripts/build-folder-backends.py", "PINS")[kind]
+        pin = source.constant("scripts/backends/build-folder-backends.py", "PINS")[kind]
         if manifest.get("revision") != pin[1] or manifest.get("source") != pin[0] or digest(root / kind) != manifest.get("sha256"):
             fail("folder artifact source/binary differs from its pinned build manifest")
         verify_folder_patches(kind, manifest, source)
@@ -885,11 +885,11 @@ def validate_backend(kind, directory, source):
             fail("DragonFly tcplay must use only base libraries and the base compiler search path")
     elif kind in {"veracrypt-create", "veracrypt-userspace"}:
         manifest = json_file(root / "creator-source.json")
-        pin = source.constant("scripts/build-linux-userspace.py", "SOURCES")
+        pin = source.constant("scripts/backends/build-linux-userspace.py", "SOURCES")
         patch = source.read("native/linux/userspace/patches/veracrypt-create.patch")
         if tuple(manifest.get("source", [])) != tuple(pin["veracrypt-create"]) or manifest.get("patch_sha256") != hashlib.sha256(patch).hexdigest():
             fail("VeraCrypt creator source/patch provenance differs")
-        archives = source.constant("scripts/build-linux-userspace.py", "SOURCE_ARCHIVE_SHA256")
+        archives = source.constant("scripts/backends/build-linux-userspace.py", "SOURCE_ARCHIVE_SHA256")
         if manifest.get("source_archive_sha256") != archives["veracrypt-create"]:
             fail("VeraCrypt creator source archive checksum differs")
         if manifest.get("binary_sha256") != digest(root / "lurker-veracrypt-create"):
@@ -905,7 +905,7 @@ def validate_backend(kind, directory, source):
         verify_platform(manifest)
         verify_bsd_patches(manifest, source)
         verify_bsd_host_fuse(root, manifest)
-        pins = source.constant("scripts/build-bsd-backends.py", "PINS")
+        pins = source.constant("scripts/backends/build-bsd-backends.py", "PINS")
         actual_pins = manifest.get("sources", {})
         expected_pins = {key: value for key, value in pins.items() if key != "libiconv" or platform.system() == "FreeBSD"}
         if actual_pins != expected_pins or manifest.get("binary") != "lurker-veracrypt-bsd":
@@ -918,7 +918,7 @@ def validate_backend(kind, directory, source):
                 fail("BSD VeraCrypt private library checksum differs")
         if not manifest.get("files"):
             fail("BSD VeraCrypt complete runtime file inventory is missing")
-        notices = source.constant("scripts/build-bsd-backends.py", "WX_NOTICES")
+        notices = source.constant("scripts/backends/build-bsd-backends.py", "WX_NOTICES")
         if not {f"licenses/{name}" for name in notices.values()} <= manifest["files"].keys():
             fail("BSD VeraCrypt wxWidgets license texts are missing from its manifest")
         verify_files(root, manifest["files"])

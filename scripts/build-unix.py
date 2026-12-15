@@ -86,11 +86,11 @@ def supplied_artifacts(values, selected, system, module):
 
 def veracrypt_inputs(system):
     if system == "Linux":
-        return ["scripts/build-linux-userspace.py", "scripts/linux_wx.py",
-                "scripts/linux_private_elf.py", "native/linux/userspace", "native/shared/veracrypt"]
+        return ["scripts/backends/build-linux-userspace.py", "scripts/backends/linux_wx.py",
+                "scripts/backends/linux_private_elf.py", "native/linux/userspace", "native/shared/veracrypt"]
     if system == "DragonFly":
-        return ["scripts/build-dragonfly-tcplay.py", "native/dragonflybsd/tcplay"]
-    return ["scripts/build-bsd-backends.py", "native/shared/bsd-veracrypt", "native/shared/veracrypt"]
+        return ["scripts/backends/build-dragonfly-tcplay.py", "native/dragonflybsd/tcplay"]
+    return ["scripts/backends/build-bsd-backends.py", "native/shared/bsd-veracrypt", "native/shared/veracrypt"]
 
 
 def native_key(source, system, prefixes, java_home=None):
@@ -159,7 +159,7 @@ def recipe(args, system, selected, artifacts, cache, work, module):
                 stages.insert(0, ("userspace-cache-verification", [python, str(Path(__file__).resolve()),
                                   "--verify-userspace-cache", str(directory)]))
             native("veracrypt-userspace", directory, "userspace-crypto-source.json",
-                   [python, str(scripts / "build-linux-userspace.py"), "--crypto-only", "--source-dir", str(directory.parent / "src"),
+                   [python, str(scripts / "backends/build-linux-userspace.py"), "--crypto-only", "--source-dir", str(directory.parent / "src"),
                     "--output-dir", str(directory), "--jobs", str(args.jobs)])
             envelope = directory / "artifact-manifest.json"
             stages.append(("userspace-provenance", [python, str(scripts / "stage-unix.py"), "record", *source_args,
@@ -169,23 +169,23 @@ def recipe(args, system, selected, artifacts, cache, work, module):
                            str(work / "userspace-artifact-manifest.json"), str(envelope)]))
         elif system == "DragonFly":
             native("veracrypt-dragonfly", directory, "dragonfly-tcplay-source.json",
-                   [python, str(scripts / "build-dragonfly-tcplay.py"), "--source-dir", str(directory.parent / "src"),
+                   [python, str(scripts / "backends/build-dragonfly-tcplay.py"), "--source-dir", str(directory.parent / "src"),
                     "--output-dir", str(directory)])
         else:
             native("veracrypt-bsd", directory, "bsd-veracrypt-source.json",
-                   [python, str(scripts / "build-bsd-backends.py"), "--source-dir", str(directory.parent / "src"),
+                   [python, str(scripts / "backends/build-bsd-backends.py"), "--source-dir", str(directory.parent / "src"),
                     "--output-dir", str(directory), "--jobs", str(args.jobs)])
     folders = [name for name in ("gocryptfs", "cryfs") if name in selected and name not in artifacts]
     for name in folders:
         directory = cache / ("folders-" + args.native_keys["folders"]) / "output"
         native(name, directory, name + ".json",
-               [python, str(scripts / "build-folder-backends.py"), name, "--cache", str(directory.parent / "src"),
+               [python, str(scripts / "backends/build-folder-backends.py"), name, "--cache", str(directory.parent / "src"),
                 "--output", str(directory), "--jobs", str(args.jobs)])
     if "cryptomator" in selected and "cryptomator" not in artifacts:
         directory = cache / ("cryptomator-" + args.native_keys["cryptomator"]) / "output"
         if not (directory / "manifest.json").is_file() and not args.java_home:
             raise ValueError("--java-home (or JAVA_HOME) is required to build the private Cryptomator runtime")
-        command = [python, str(scripts / "build-cryptomator.py"), "--java-home", str(args.java_home),
+        command = [python, str(scripts / "backends/build-cryptomator.py"), "--java-home", str(args.java_home),
                    "--maven", args.maven, "--output", str(directory)]
         if system == "FreeBSD":
             command += ["--source-cache", str(directory.parent / "sources")]
@@ -371,9 +371,9 @@ def main():
         artifacts = supplied_artifacts(args.backend, selected, system, module)
         args.native_keys = {
             "veracrypt": native_key(source, system, veracrypt_inputs(system)),
-            "folders": native_key(source, system, ["scripts/build-folder-backends.py", "native/folder/cryfs"]),
-            "cryptomator": native_key(source, system, ["scripts/build-cryptomator.py", "native/folder/cryptomator"]
-                                     + (["scripts/build-freebsd-cryptomator.py"] if system == "FreeBSD" else []), args.java_home),
+            "folders": native_key(source, system, ["scripts/backends/build-folder-backends.py", "native/folder/cryfs"]),
+            "cryptomator": native_key(source, system, ["scripts/backends/build-cryptomator.py", "native/folder/cryptomator"]
+                                     + (["scripts/backends/build-freebsd-cryptomator.py"] if system == "FreeBSD" else []), args.java_home),
         }
         cache = args.cache_root.expanduser().absolute() / (system + "-" + platform.machine())
         cache.mkdir(mode=0o700, parents=True, exist_ok=True)

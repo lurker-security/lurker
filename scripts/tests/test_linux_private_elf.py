@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-SPEC = importlib.util.spec_from_file_location("linux_private_elf", Path(__file__).parents[1] / "linux_private_elf.py")
+SPEC = importlib.util.spec_from_file_location("linux_private_elf", Path(__file__).parents[1] / "backends/linux_private_elf.py")
 elf = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(elf)
 

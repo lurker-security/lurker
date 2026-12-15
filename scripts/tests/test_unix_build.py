@@ -127,17 +127,17 @@ class UnixBuild(unittest.TestCase):
         self.assertNotEqual(linux, freebsd)
 
     def test_imported_linux_native_recipes_invalidate_cached_payload(self):
-        files = {"scripts/build-linux-userspace.py": b"builder",
-                 "scripts/linux_wx.py": b"wx pins/flags",
-                 "scripts/linux_private_elf.py": b"ELF closure rules",
-                 "scripts/build-bsd-backends.py": b"BSD builder"}
+        files = {"scripts/backends/build-linux-userspace.py": b"builder",
+                 "scripts/backends/linux_wx.py": b"wx pins/flags",
+                 "scripts/backends/linux_private_elf.py": b"ELF closure rules",
+                 "scripts/backends/build-bsd-backends.py": b"BSD builder"}
         source = mock.Mock(manifest={"files": {name: {} for name in files}}, commit="a" * 40)
         source.read.side_effect = lambda name: files[name]
         version = mock.Mock(returncode=0, stdout="same compiler", stderr="")
         with mock.patch.object(builder.subprocess, "run", return_value=version):
             baseline = builder.native_key(source, "Linux", builder.veracrypt_inputs("Linux"))
             bsd = builder.native_key(source, "FreeBSD", builder.veracrypt_inputs("FreeBSD"))
-            for name in ("scripts/linux_wx.py", "scripts/linux_private_elf.py"):
+            for name in ("scripts/backends/linux_wx.py", "scripts/backends/linux_private_elf.py"):
                 original = files[name]
                 files[name] += b" changed"
                 self.assertNotEqual(baseline, builder.native_key(source, "Linux", builder.veracrypt_inputs("Linux")))

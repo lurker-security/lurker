@@ -1,6 +1,6 @@
 # Private BSD VeraCrypt build
 
-`python scripts/build-bsd-backends.py` runs natively as a normal user on amd64
+`python scripts/backends/build-bsd-backends.py` runs natively as a normal user on amd64
 FreeBSD 14+ or OpenBSD 7.8+. It builds pinned upstream VeraCrypt and a static
 wxWidgets **base** library, then stages `lurker-veracrypt-bsd`, private shared
 libraries, notices and `bsd-veracrypt-source.json` in `target/release/backends`.

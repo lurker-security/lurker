@@ -64,7 +64,7 @@ pub(super) fn backend() -> AppResult<PathBuf> {
         Err(_) => {}
     }
     let Some(path) = paths.into_iter().find(|path| path.is_file()) else {
-        return Err(AppError::new("Private BSD VeraCrypt backend is missing; build scripts/build-bsd-backends.py and install the complete administrator-owned Lurker package."));
+        return Err(AppError::new("Private BSD VeraCrypt backend is missing; build scripts/backends/build-bsd-backends.py and install the complete administrator-owned Lurker package."));
     };
     let path = crate::trusted_privileged_executable(&path)?;
     if path.file_name().is_none_or(|name| name != NAME) {

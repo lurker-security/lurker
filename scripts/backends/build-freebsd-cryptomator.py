@@ -24,7 +24,7 @@ import traceback
 import urllib.request
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'native/folder/cryptomator'
 PORT = SOURCE / 'freebsd'
 
@@ -155,8 +155,8 @@ def main():
                        for p in SOURCE.rglob('*') if p.is_file()
                        and 'target' not in p.relative_to(SOURCE).parts
                        and '__pycache__' not in p.parts}
-    source_manifest['scripts/build-freebsd-cryptomator.py'] = digest(__file__)
-    source_manifest['scripts/build-cryptomator.py'] = digest(ROOT / 'scripts/build-cryptomator.py')
+    source_manifest['scripts/backends/build-freebsd-cryptomator.py'] = digest(__file__)
+    source_manifest['scripts/backends/build-cryptomator.py'] = digest(ROOT / 'scripts/backends/build-cryptomator.py')
     report = {'schema': 1, 'role': 'FreeBSD Cryptomator source candidate only',
               'status': 'running', 'uid': os.getuid(), 'euid': os.geteuid(),
               'pid': os.getpid(), 'uname': list(platform.uname()),
@@ -222,7 +222,7 @@ def main():
         report['abi'] = json.loads((output / 'abi/probe-result.json').read_text())
         if report['abi']['status'] != 'passed-native-header-and-ffm':
             raise RuntimeError('Native ABI gate incomplete')
-        shared = load_module('cryptomator_shared_builder', ROOT / 'scripts/build-cryptomator.py')
+        shared = load_module('cryptomator_shared_builder', ROOT / 'scripts/backends/build-cryptomator.py')
         sys.path.insert(0, str(PORT))
         import prepare
         import generate

@@ -65,8 +65,8 @@ def build_commands(request, references):
 
     return [
         ('veracrypt', script('build-macos-backends.py', ['--cache-dir', str(cache / 'veracrypt'), '--output-dir', str(target / 'release/macos-backends'), '--jobs', jobs, '--fuse-runtime', 'macfuse'])),
-        ('folders', script('build-folder-backends.py', ['gocryptfs', 'cryfs', '--cache', str(cache / 'folders'), '--output', str(target / 'release/backends'), '--jobs', jobs])),
-        ('cryptomator', script('build-cryptomator.py', ['--java-home', request['environment']['JAVA_HOME'], '--maven', tools['maven'], '--output', str(target / 'release/backends/cryptomator')])),
+        ('folders', script('backends/build-folder-backends.py', ['gocryptfs', 'cryfs', '--cache', str(cache / 'folders'), '--output', str(target / 'release/backends'), '--jobs', jobs])),
+        ('cryptomator', script('backends/build-cryptomator.py', ['--java-home', request['environment']['JAVA_HOME'], '--maven', tools['maven'], '--output', str(target / 'release/backends/cryptomator')])),
         ('products', [tools['cargo'], 'build', '--release', '--locked', '--target', triple, '--jobs', jobs, '-p', 'lurker-desktop', '-p', 'lurker-helper', '-p', 'lurker-cli']),
         ('launcher', ['/usr/bin/xcrun', 'clang', '-arch', architecture, '-mmacosx-version-min=12.0', '-Os', '-Wall', '-Wextra', '-Werror', str(source / 'native/macos/cryptomator-launcher.c'), '-o', str(Path(references) / 'lurker-cryptomator')]),
         ('dmg', script('build-macos-dmg.py', ['--prebuilt-dir', str(references), '--folder-backends', 'gocryptfs', 'cryfs', 'cryptomator'])),

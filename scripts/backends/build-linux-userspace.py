@@ -19,7 +19,7 @@ import tarfile
 import tempfile
 import urllib.request
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 SOURCES = {
     "veracrypt": ("veracrypt/VeraCrypt", "7afc449f2bc69366e8b67b82ad66201325d318c3"),
     "veracrypt-create": ("veracrypt/VeraCrypt", "7afc449f2bc69366e8b67b82ad66201325d318c3"),

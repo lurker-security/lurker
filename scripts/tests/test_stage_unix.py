@@ -311,7 +311,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         binding = "native/folder/gocryptfs/dragonfly/native.c"
         manifest = {"native_mount_adapter": {"name": binary.name, "source": binding,
                     "source_sha256": stager.digest(stager.ROOT / binding), "sha256": stager.digest(binary)},
-                    "go_fuse_module": {"path": "github.com/hanwen/go-fuse/v2", "version": constant("scripts/build-folder-backends.py", "DRAGONFLY_GO_FUSE_VERSION"), "sum": "h1:" + "a" * 43 + "="}}
+                    "go_fuse_module": {"path": "github.com/hanwen/go-fuse/v2", "version": constant("scripts/backends/build-folder-backends.py", "DRAGONFLY_GO_FUSE_VERSION"), "sum": "h1:" + "a" * 43 + "="}}
         stager.verify_dragonfly_gocryptfs(self.root, manifest, source)
         for field in ["name", "source", "source_sha256", "sha256"]:
             changed = json.loads(json.dumps(manifest)); changed["native_mount_adapter"][field] = "stale"
@@ -1047,8 +1047,8 @@ Version needs section '.gnu.version_r' contains 2 entries:
         prefix = "native/folder/cryptomator/"
         source_bytes = {prefix + "freebsd/sources.json": json.dumps({"archives": {}}).encode(),
                         prefix + "src/main/java/Main.java": b"native helper",
-                        "scripts/build-freebsd-cryptomator.py": b"native builder",
-                        "scripts/build-cryptomator.py": b"shared builder"}
+                        "scripts/backends/build-freebsd-cryptomator.py": b"native builder",
+                        "scripts/backends/build-cryptomator.py": b"shared builder"}
         source = mock.Mock()
         source.files.return_value = [name for name in source_bytes if name.startswith(prefix)]
         source.read.side_effect = source_bytes.__getitem__

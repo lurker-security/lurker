@@ -61,7 +61,7 @@ class MacBuildInputTests(unittest.TestCase):
             verify_veracrypt(self.source, self.output, 'arm64', tree_files(self.output))
 
     def test_folder_pin_patch_transport_and_license_inventory_are_bound(self):
-        self.put(self.source, 'scripts/build-folder-backends.py', b"PINS = {'gocryptfs': ('https://example.invalid/gocryptfs', 'fixed', 'v1')}\nPATCHES = {}\nPLATFORM_PATCHES = {'Darwin': {}}\nDARWIN_GO_FUSE_PATCH = 'native.patch'\nDARWIN_GO_FUSE = ('https://example.invalid/go-fuse', 'go-fixed')\n")
+        self.put(self.source, 'scripts/backends/build-folder-backends.py', b"PINS = {'gocryptfs': ('https://example.invalid/gocryptfs', 'fixed', 'v1')}\nPATCHES = {}\nPLATFORM_PATCHES = {'Darwin': {}}\nDARWIN_GO_FUSE_PATCH = 'native.patch'\nDARWIN_GO_FUSE = ('https://example.invalid/go-fuse', 'go-fixed')\n")
         self.put(self.source, 'native.patch', b'fixed patch')
         self.put(self.output, 'gocryptfs', b'engine')
         self.put(self.output, 'licenses/gocryptfs/LICENSE', b'notice')

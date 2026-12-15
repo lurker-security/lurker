@@ -4,7 +4,7 @@ Build with JDK 25 or later and Maven (build prerequisites only). The JDK needs
 `jmods` or JEP 493 runtime-image linking support; an IDE runtime may lack both:
 
 ```sh
-python scripts/build-cryptomator.py --java-home /path/to/jdk25 --maven /path/to/mvn
+python scripts/backends/build-cryptomator.py --java-home /path/to/jdk25 --maven /path/to/mvn
 ```
 
 On FreeBSD supply `--source-cache` with the verified native provider sources.

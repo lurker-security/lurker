@@ -110,11 +110,11 @@ Record mode is a build-caller attestation linking hashes to the verified clean s
 
 Backend build entry points (no installation):
 
-- Linux VeraCrypt uses `scripts/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone. Install the [filesystem driver](../../ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md) separately. Staging rejects bundled filesystem drivers.
-- gocryptfs and stable CryFS: `scripts/build-folder-backends.py`.
-- Cryptomator and reduced private JRE: `scripts/build-cryptomator.py`.
-- DragonFly VeraCrypt uses `scripts/build-dragonfly-tcplay.py` to supply `lurker-tcplay`.
-- FreeBSD and OpenBSD VeraCrypt: `scripts/build-bsd-backends.py` produces `lurker-veracrypt-bsd`, private `lib/`, notices and `bsd-veracrypt-source.json`.
+- Linux VeraCrypt uses `scripts/backends/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone. Install the [filesystem driver](../../ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md) separately. Staging rejects bundled filesystem drivers.
+- gocryptfs and stable CryFS: `scripts/backends/build-folder-backends.py`.
+- Cryptomator and reduced private JRE: `scripts/backends/build-cryptomator.py`.
+- DragonFly VeraCrypt uses `scripts/backends/build-dragonfly-tcplay.py` to supply `lurker-tcplay`.
+- FreeBSD and OpenBSD VeraCrypt: `scripts/backends/build-bsd-backends.py` produces `lurker-veracrypt-bsd`, private `lib/`, notices and `bsd-veracrypt-source.json`.
 
 The Linux Cryptomator build uses `patch` and the JDK's `javac` and `jar` tools
 to compile the private CryptoFS and FUSE adapter patches from pinned Maven
@@ -177,9 +177,9 @@ before wrapping the staged archive.
 
 Use the installed package's `share/lurker/manifest.json` and neighboring
 license and provenance files to identify the shipped dependencies. The builder
-pins VeraCrypt, LKL and wxWidgets in `scripts/build-linux-userspace.py` and
-`scripts/build-bsd-backends.py`, and gocryptfs and CryFS in
-`scripts/build-folder-backends.py`. The Cryptomator dependencies are in
+pins VeraCrypt, LKL and wxWidgets in `scripts/backends/build-linux-userspace.py` and
+`scripts/backends/build-bsd-backends.py`, and gocryptfs and CryFS in
+`scripts/backends/build-folder-backends.py`. The Cryptomator dependencies are in
 `native/folder/cryptomator/dependencies.lock.json`. Record the build JDK
 distribution and version as well as the private runtime manifest.
 
