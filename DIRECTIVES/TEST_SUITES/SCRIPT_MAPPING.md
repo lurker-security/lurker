@@ -1,6 +1,6 @@
 # Existing test scripts
 
-Use this map when you select assertions for a recipe. Use `scripts/checks/` for the table below, except for `scripts/lab/test-vm-powerloss.py`.
+Use this map when you select assertions for a recipe. Use `scripts/checks/` for the table below.
 Add the prefix `test-` to each name. Add `.py` unless the name ends in `.sh`.
 The destination identifies the required evidence class. Review each assertion before reuse.
 
@@ -20,7 +20,9 @@ The destination identifies the required evidence class. Review each assertion be
 | bsd-veracrypt, freebsd-filesystem-imports, openbsd-filesystem-imports, openbsd-raid1c | BSD V01 and V03, O01–O05. Use ordinary mount for current reader cases. |
 | dragonfly-cryfs-retained-fixes, dragonfly-filesystem-imports | Y01–Y08. Use admitted native routes and the active patches. Research imports give no writable credit. |
 | build-netbsd-lkl | Component control only. No NetBSD Btrfs/XFS product admission follows from a driver build. |
-| folder-fault, vm-powerloss | Separate bounded fault and guest-copy power-loss campaigns. Never run them implicitly on an assigned build host. |
+| folder-fault | Separate bounded fault campaign. Run only on an assigned disposable target. |
+
+[C06](CAMPAIGNS.md#abrupt-power-loss) uses `powerloss_case.py` and `powerloss_workload.py` in `scripts/checks/`. The operator supplies the external power controller.
 
 Use `scripts/checks/macos_cli.py` for native terminal controls. Use Rust workspace tests for parser, profile, recovery and Slint checks.
 Bind each applicable ignored native Rust test to a named recipe, its environment and its privilege.
