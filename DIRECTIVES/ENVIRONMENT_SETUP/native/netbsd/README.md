@@ -4,7 +4,7 @@ These are host libraries, installed separately from Lurker. Never place them in
 Lurker's private backend directory or include them in its packages. The pinned
 NetBSD 11 source and correction were natively qualified on NetBSD 11.1 amd64.
 
-`native/netbsd/fuse-access.patch` corrects the userland access boundary without changing the
+`lurker/native/netbsd/fuse-access.patch` corrects the userland access boundary without changing the
 kernel, cache flags, flush behavior or encryption profiles. It accepts native and
 legacy basic access bits, keeps libperfuse attributes current, and applies FUSE
 mounting-user admission across credential-bearing ReFUSE operations. Standard
