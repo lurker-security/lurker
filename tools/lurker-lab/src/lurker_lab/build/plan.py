@@ -18,18 +18,12 @@ from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
-from lurker_lab.common.source import bundle_source, package_tools, private_directory
+from lurker_lab.common.source import bundle_source, package_tools, private_directory, worker_tools
 from lurker_lab.common.version import tools_identity
 from .verify import verify
 from .validation import CONTROLS
 from .stage import RELEASE_SECONDS
 from .deb_build import ASSETS as LINUX_ASSETS
-
-
-def build_tools(identity):
-    selected = {name: stamp for name, stamp in identity["files"].items()
-                if name == "__init__.py" or name.startswith(("build/", "common/"))}
-    return identity | {"files": selected}
 
 
 def reuse_packages(previous, work, output, version):
@@ -98,7 +92,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
         if site.output_root.resolve().is_relative_to(output.resolve()) or output.resolve().is_relative_to(
                 build_base(site).resolve()):
             raise ValueError("package output would overlap Build records")
-    version = build_tools(version or tools_identity())
+    version = worker_tools(version or tools_identity(), "build")
     prepare_layout(site.roots)
     root = private_directory(build_base(site))
     with tempfile.TemporaryDirectory(dir=root, prefix=".prepare-") as folder:

@@ -19,7 +19,7 @@ from lurker_lab.common.inventory import load_site
 from lurker_lab.common.transport.jobs import remote_job
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
-from lurker_lab.common.source import bundle_source, package_tools, private_directory, transfer_file
+from lurker_lab.common.source import bundle_source, package_tools, private_directory, transfer_file, worker_tools
 from lurker_lab.common.transport.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.version import tools_identity
 from . import homebrew_bootstrap, xcode_bootstrap
@@ -34,7 +34,7 @@ def operation_id():
 
 
 def inspect(site, selected, identities, errors, *, command="inspect", as_json=True):
-    version = tools_identity()
+    version = worker_tools(tools_identity(), "environment")
     scratch = site.roots.get("temp_root")
     if scratch and not scratch.exists():
         scratch = None
@@ -211,7 +211,7 @@ def run(args, site, selected, identities, errors):
         if manifest["inventory_sha256"] != site.sha256 or manifest["action"] != args.action or manifest["hosts"] != [host.id for host in selected]:
             raise ValueError("resume inputs differ from the original setup operation")
     else:
-        version = tools_identity()
+        version = worker_tools(tools_identity(), "environment")
         identifier = operation_id()
         directory = setup_base(site) / identifier
         private_directory(directory.parent)

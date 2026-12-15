@@ -82,7 +82,7 @@ class DoctorCommandTests(unittest.TestCase):
         output = StringIO()
         with patch("lurker_lab.environment.cli.inspect_hosts", side_effect=identities) as identify, \
              patch("lurker_lab.environment.cli.ssh_options"), \
-             patch("lurker_lab.environment.cli.tools_identity", return_value={"commit": "test"}), \
+             patch("lurker_lab.environment.cli.tools_identity", return_value={"commit": "test", "files": {"environment/worker.py": "fixture"}}), \
              patch("lurker_lab.environment.cli.package_tools", side_effect=lambda path, version: path.write_bytes(b"zip")), \
              patch("lurker_lab.environment.cli.homebrew_bootstrap.inspect", return_value=homebrew) as probe, \
              patch("lurker_lab.environment.cli.xcode_bootstrap.inspect", return_value=developer), \

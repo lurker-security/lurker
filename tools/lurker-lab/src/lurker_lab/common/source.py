@@ -36,6 +36,13 @@ def bundle_source(repo, revision, destination):
             "sha256": sha256_file(destination), "bytes": destination.stat().st_size}
 
 
+def worker_tools(identity, component):
+    """Setup and build workers need only their own modules and shared code."""
+    selected = {name: stamp for name, stamp in identity["files"].items()
+                if name == "__init__.py" or name.startswith((component + "/", "common/"))}
+    return identity | {"files": selected}
+
+
 def package_tools(destination, identity=None):
     """Create a deterministic importable ZIP with only package sources and data."""
     package = Path(__file__).resolve().parents[1]

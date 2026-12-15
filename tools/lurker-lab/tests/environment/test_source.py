@@ -7,7 +7,7 @@ import unittest
 import zipfile
 
 from lurker_lab.common.records import atomic_json, read_json
-from lurker_lab.common.source import bundle_source, checkout_source, observe_checkout, package_tools, private_directory
+from lurker_lab.common.source import bundle_source, checkout_source, observe_checkout, package_tools, private_directory, worker_tools
 
 
 class SourceTests(unittest.TestCase):
@@ -78,6 +78,15 @@ class SourceTests(unittest.TestCase):
             identity["files"]["__init__.py"] = "0" * 64
             with self.assertRaisesRegex(ValueError, "source changed"):
                 package_tools(output, identity)
+
+    def test_setup_and_build_exclude_each_other_and_qa_payloads(self):
+        common = {"__init__.py", "common/source.py"}
+        names = common | {"environment/worker.py", "build/worker.py", "suites/worker.py",
+                          "_assets/reader-seeds.json", "suites/payloads/example.pdf"}
+        identity = {"files": {name: "hash" for name in names}}
+        for component in ("environment", "build"):
+            selected = worker_tools(identity, component)
+            self.assertEqual(set(selected["files"]), common | {component + "/worker.py"})
 
     def test_private_root_and_strict_records(self):
         with tempfile.TemporaryDirectory() as directory:
