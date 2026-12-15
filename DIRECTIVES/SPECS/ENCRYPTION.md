@@ -40,30 +40,12 @@ prerequisites alone do not lower a cell. Follow `ARCHITECTURE.md`.
 - Prefer LUKS2 for new Linux volumes; LUKS1 adds compatibility and the DragonFly native path. Do not apply LUKS2/Argon2id format arguments to LUKS1. Qualify DragonFly cryptsetup versions, patches, profiles and disk/file-container behavior before release; selection is not security approval. PEFS needs a matching FreeBSD kernel module. Cryptomator requires create/mount/credential API and application-filesystem validation.
 - Existing profiles below remain authoritative. Select and document profiles for new backends during implementation; do not apply LUKS/VeraCrypt cipher options to folder backends automatically.
 
+The [integration plan](../PLAN/BACKEND_INTEGRATIONS.md) lists outstanding
+targets and the Windows and BitLocker scope.
+
 ## Single-file CLI encryption
 
 Age, GnuPG OpenPGP, and OpenSSL CMS are approved for one-file encryption and decryption in the CLI. Age uses the bundled Rust library and its standard payload and passphrase profiles. New recipient encryption requires hybrid post-quantum native or tagged age keys. GnuPG uses installed tooling and the user's existing keyring. Recipient encryption requires `--require-pqc-encryption`. Passphrase encryption uses AES-256 and iterated, salted SHA-512 S2K with a count of 65011712. OpenSSL CMS uses installed OpenSSL and creates AES-256-GCM recipient envelopes. Certificate encryption accepts ML-KEM-768 and ML-KEM-1024 recipient keys. The file commands run without elevation. The [file encryption specification](FILE_ENCRYPTION.md) records the supported credentials and native validation scope.
-
-## Planned integration batches
-
-The [OS/encryption effort assessment](../../docs/os-encryption-effort.md) records
-numerical feasibility scores, reusable engines, missing native adapters and
-code/testing burdens. It is research, not a change to qualification or profiles.
-
-- **Batch 1** — securefs on Linux, macOS and FreeBSD.
-- **Batch 2** — VeraCrypt on NetBSD.
-- **Batch 3**
-  - LUKS1 and LUKS2 on macOS, FreeBSD, OpenBSD, and NetBSD, plus LUKS2 on DragonFly BSD. Start with file-backed AES profiles. Qualify Btrfs access separately for existing Linux Lurker vaults.
-    The [native LUKS research note](../../docs/native-luks-feasibility.md) recommends
-    investigating LUKS1 on FreeBSD first, then assessing NetBSD, before LUKS2
-    integration. Its QEMU/local-FUSE and CGD proposals are untested candidates,
-    not completed support or changes to the Linux LUKS2 default.
-  - gocryptfs and securefs on OpenBSD and NetBSD.
-  - Cryptomator on OpenBSD and NetBSD.
-
-### Windows roadmap
-
-Windows packaging and native qualification are planned. Use `cppcryptfs` for the gocryptfs format on Windows. Windows BitLocker (including BitLocker To Go) and EFS are planned. Linux, macOS, and FreeBSD are planned for opening existing BitLocker volumes, with writable access subject to qualification for each inner filesystem.
 
 ## Physical-device setup scope
 
