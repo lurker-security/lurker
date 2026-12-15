@@ -6,8 +6,7 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 
 | Directory | Contents |
 | --- | --- |
-| `apps/lurker-desktop/` | Desktop application, Slint theme, fonts and interface icons |
-| `crates/` | Shared Rust core, CLI and desktop helper |
+| `crates/` | Shared Rust core, CLI, desktop helper and desktop application. `crates/lurker-desktop/ui/` contains the Slint theme, fonts and icons. |
 | [assets/](../assets/) | Master artwork in `branding/`, design references in `design/`, README images in `readme/` and installer artwork in `linux/` and `macos/` |
 | [native/](../native/) | OS-specific adapters, shared patches and headers in `shared/`, directory engines in `folder/` |
 | [scripts/](../scripts/) | Builders in `packaging/`, `backends/` and `prerequisites/`. Standalone checks in `checks/` and unit tests in `tests/` |
