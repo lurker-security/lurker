@@ -1,7 +1,7 @@
 # Rationale, mechanisms and future review questions
 
 All paths below refer to the original paths under `source/`, with `.sample`
-appended. These are descriptions of the withdrawn experiment, not recommendations.
+appended. The sections describe the design and the limits of each approach.
 
 ## CryFS prelocked-key arena and credential bootstrap
 
@@ -28,8 +28,8 @@ Sample implementation:
 - `native/folder/cryfs/dragonfly/managed.c`, `.h`, `managed.patch`
 - `arena-control.*`, `encryption-key-control.*`, `build-managed.py`
 
-**Why withdrawn:** this is a new Lurker security-sensitive allocator/bootstrap,
-not an upstream facility proven suitable for this application. Keeping crypto
+**Design limits.** Lurker introduced a custom allocator and bootstrap for
+sensitive keys. The samples alone cannot establish their safety. Keeping crypto
 algorithms unchanged and observing locked pages are insufficient guarantees.
 Review would need to cover loader/static-initializer privilege, every key-owner
 allocation/lifetime, concurrency, fork behavior, pool limits, failure/interrupt
@@ -72,7 +72,7 @@ Sample implementation:
 - `native/folder/cryptomator/dragonfly/managed.c` and close controls
 - `crates/lurker-core/src/folder/dragonfly_broker.rs`
 
-**Why withdrawn:** this is a substantial custom authority/lifecycle design even
+**Design limits.** This is a substantial custom authority/lifecycle design even
 though its syscalls are public native APIs. Retained failures exposed uncertain
 wait/unmount states. The newest durable terminal-receipt/core work was not fully
 compiled or qualified. Future review must justify the complete design and its
@@ -96,7 +96,7 @@ Sample implementation:
 - `adapter_test.go`, `write-regression.py`, native ABI/process/mount controls
 - builder/stager/pilot samples in the same source directory
 
-**Why archived with the invention:** the local platform port and custom broker
+**Integration limits.** The local platform port and custom broker
 were not a released, independently established integration and had no installed
 Lurker frontend/package qualification. The first release will not depend on this
 local experimental port. Potentially useful ordinary fixes can be reconsidered
@@ -125,13 +125,13 @@ Sample implementation:
 - `DragonFlyDirectorySync.java`, `DragonFlyDeferredAdapter.java`
 - `qualified-abi.json`, controls and `build-platform.py`
 
-**Why withdrawn:** the locally written platform/provider/bridge and custom disposal
+**Integration limits.** The locally written platform/provider/bridge and custom disposal
 contract were not a proven released upstream product route. Real pilot success
 was useful evidence, but private runtime/dependency/notices and full installed
 frontend qualification remained unfinished. The newest generalized builder and
 bridge changes were not requalified.
 
-## Unfinished shared-core integration
+## Shared-core integration
 
 **Attempt:** native process birth/boot observation; journal schema/owner/FSID leases;
 a root broker client; bounded caller-only O_EXCL/config-last ciphertext publication;

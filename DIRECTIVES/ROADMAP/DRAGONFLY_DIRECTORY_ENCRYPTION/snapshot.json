@@ -1,6 +1,5 @@
 {
   "schema": 1,
-  "status": "dormant-reference-only",
   "source_branch": "host-finish-20261128-dragonflybsd",
   "source_commit": "6282aecd2ee84f1657249a167e710ba3959783f7",
   "baseline_commit": "c8148ab2010aad831da7984e3ccf965fa08d32ae",
@@ -444,5 +443,5 @@
     "integration.patch.sample": "92e848a53506196f522dc7a8f9a6bb388c71946561b2230c72bdb91dfcfac8c5",
     "withdrawal-draft.patch.sample": "f9de39c69667fc80457ca69982dfedebb511565946155f5d9a449b6bf1259b02"
   },
-  "note": "Source and patch excerpts preserve dormant implementation research. Qualification recipes and campaign documentation are excluded."
+  "note": "Source and patch excerpts preserve implementation research. Qualification recipes and campaign documentation are excluded."
 }

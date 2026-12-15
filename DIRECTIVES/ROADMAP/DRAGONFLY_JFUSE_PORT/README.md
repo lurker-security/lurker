@@ -1,14 +1,13 @@
-# DragonFly jFUSE header-port experiment — dormant
+# DragonFly jFUSE header port
 
-Status: **REFERENCE ONLY / NOT A PRODUCT ROUTE**. This separate 2026-11-29
-experiment is preserved for future review under the first-release policy in
-`../README.md`. It was never connected to Lurker's source, builder, dependency
-lock, staging, installed package or normal test discovery. No active product
-code needs reverting. Do not activate or resume it without a future user decision.
+The 2026-11-29 experiment used an isolated module. Keep these samples out
+of Lurker's source, builder, dependency lock, staging, installed package
+and normal test discovery. Follow the [first-release policy](../README.md#source-and-patch-samples)
+before considering reuse.
 
 ## Purpose and method
 
-The remaining Cryptomator assignment needs a native JVM/FUSE provider. Upstream
+Cryptomator needs a native JVM/FUSE provider. Upstream
 jFUSE documents adding a platform by copying a module and regenerating bindings
 against that platform's headers. This experiment assessed that ordinary porting
 procedure, using released jFUSE **0.8.0**, commit

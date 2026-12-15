@@ -1,11 +1,10 @@
-# DragonFly directory-engine inventions — withdrawn for the first release
+# DragonFly directory encryption
 
-Status: **DORMANT / NOT A PRODUCT ROUTE**. Archived at the user's instruction on
-2026-11-28. The user requested preservation of the rationale, implementation and
-sample code for potential future value, followed by reversion of active product
-logic and workflows. Unproven Lurker inventions must not affect the first release.
+The 2026-11-28 samples cover key storage, the FUSE broker, the Go-FUSE port,
+the Cryptomator provider, the builder and the shared core adapter.
 
-This archive deliberately includes the connected experiment, rather than leaving
-its broker, provider, builder or unfinished core pieces active elsewhere.
+- [Design and technical limits](DESIGN.md)
+- [First-release restrictions](WITHDRAWAL.md)
+- [Original paths and file hashes](snapshot.json)
 
-The dormant source samples, patch samples, original path and hash inventory (`snapshot.json`), design and withdrawal rationale are retained here. They are excluded from active setup, builds and qualification.
+Keep the source and patch samples out of setup, builds and qualification.
