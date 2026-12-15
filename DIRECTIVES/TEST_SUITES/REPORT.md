@@ -3,7 +3,7 @@
 Apply the [deterministic execution rules](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution).
 Only scripts may classify results and generate the report. Never use an LLM,
 agent, manual result or Build verdict to fill a QA row. Apply the [QA catalog](PLAN.md)
-to new reports. Retain original scopes and outcomes for older snapshots.
+to new reports.
 
 Produce one report per round snapshot. Use two offline HTML views, `index.html` and `detail.html`.
 Produce the same two views on each host for its own cases. Set the scope to the host ID or `round`.
@@ -16,9 +16,9 @@ Use [full-report.html.j2](full-report.html.j2) for the complete catalog. The ins
 1. Start with all eleven host profiles. Expand the registered cases from the suite catalog. Show each exact case key once. Keep the same host order and sort the keys within each host.
 2. Show all six [case statuses](#classify-each-planned-key) for the catalog, each host and each suite. Count PASS and FAIL as executed.
 3. Show NOT RUN for an untested catalog key. A plan alone proves neither launch nor completion. An empty report has no test verdict.
-4. Show planned, optional and pilot-only keys separately. Keep keys from older catalogs in the history section for cases outside the catalog. Exclude these groups from registered totals. For a published qualification, count only the registered keys in its frozen plan. List other registered keys under Other catalog entries. Mark their scope EXCLUDED. This label gives no test credit and does not change the case status or its history. Keep the full inventory for the empty template and pilot previews.
+4. Show planned, optional and pilot-only keys separately. Show keys from older catalogs in the history section for cases outside the catalog. Exclude these groups from registered totals. For a published qualification, count only the registered keys in its frozen plan. List other registered keys under Other catalog entries. Mark their scope EXCLUDED. This label gives no test credit and does not change the case status or its history. Keep the full inventory for the empty template and pilot previews.
 5. Use one snapshot for all keys. Select the latest numeric revision of the most recently started published qualification. If none exists, select the latest published pilot. Show NOT RUN for keys outside this snapshot. Compare the frozen creation times in UTC. For equal times, use the greater round ID in text order. A later plan without a snapshot cannot replace a published result.
-6. Retain every revision and earlier failure. Show the package digests, product revision when known, suite revision, run type, cutoff and verdict. Compare recipe and package digests before comparing attempts. Results from different products or pilots cannot establish a release verdict.
+6. Show the package digests, product revision when known, suite revision, run type, cutoff and verdict. Compare recipe and package digests before comparing attempts. Results from different products or pilots cannot establish a release verdict.
 
 Read the plan and the presentation from the frozen input lock. Check the round and host results against the snapshot. Verify the cited host receipts and coordinator records for each decision. Use `lurker-test report` to replay a single snapshot with the complete evidence checks and its original template.
 
@@ -31,20 +31,20 @@ Use one copy of each identical input. Reject conflicting copies, unknown round I
 Use the [campaign commands](CAMPAIGNS.md) and the coordinator control runner.
 The scripts must save the evidence and generate the report. Do not create status files by hand.
 
-For a package campaign, keep each plan and its immutable report revisions in
+Write the package campaign plan and reports to
 `OUTPUT_ROOT/campaigns/<round-id>/`. Show these results separately from the ordinary cases.
 For a standalone control, the runner writes `OUTPUT_ROOT/supplemental/CHECK/HOST/RUN.json`.
 Use a check ID from [report-labels.json](report-labels.json) and a unique run ID.
 Verify the referenced evidence before the report uses the result.
 
 Show old status files without a verified evidence format as historical observations only.
-Keep their original labels, steps, source names and SHA-256 digests.
+Show their original labels, steps, source names and SHA-256 digests.
 Reject unknown evidence formats. Exclude secrets and raw logs from display fields.
 A separate observation cannot supply or replace a native case result.
 
 ## Classify each planned key
 
-Use these statuses for [package rounds](EVIDENCE.md#package-only-round). Retain original statuses in historical archives.
+Use these statuses for [package rounds](EVIDENCE.md#package-only-round).
 Use exactly one status per key at each snapshot. Only NOT RUN and RUNNING are temporary for a selected key.
 
 | Status | Meaning | Required evidence |
@@ -65,7 +65,7 @@ Use exactly one status per key at each snapshot. Only NOT RUN and RUNNING are te
   Reject a PASS with missing assertions. Reject an unverified bundle as a whole. Limit a bad receipt in a verified bundle to that key.
 - At the collection deadline, give every unresolved selected key an ERROR with the recorded cause, such as `SSH_UNREACHABLE` or `COLLECTION_TIMEOUT`.
   Show the last successful contact if known, number of attempts and deadline. State that the product outcome is unknown.
-  Keep unselected catalog keys outside round totals. Publish late verified results in a new revision. Preserve the earlier revision.
+  Keep unselected catalog keys outside round totals. Publish late verified results in a new revision.
 - Require a reason code and a clear explanation for every FAIL, BLOCKED and ERROR. Link available evidence.
   A worker crash or script exception is ERROR. A verified violation of a product time limit is FAIL. A monitor timeout alone is ERROR.
 - Preserve the measured prefix of an interrupted test. A BLOCKED case can have zero steps.
@@ -87,7 +87,7 @@ counts and exit code. Never give credit for an installer that did not run.
 An offline report command returns the verdict of its selected snapshot.
 
 Replay archived reports with their original schema and template. In a new consolidated view, map legacy MISSING and INVALID to ERROR.
-Show the original label, source and reason. Do not infer a cause that the archive does not record. Preserve every recorded FAIL.
+Show the original label, source and reason. Do not infer a cause that the archive does not record. Never change a recorded FAIL.
 Keep publication and transfer metadata separate from the six case statuses.
 
 ## Summary view
@@ -99,8 +99,8 @@ Do not require the producing run, a setup receipt or a build report.
 Distinguish verification of an existing installation from installation of the
 supplied package. Count only the current QA plan. Show an unmet prerequisite
 as BLOCKED for affected cases. Record a failed product installation assertion
-as FAIL. Record an automation fault as ERROR. Preserve earlier verified failures.
-For a retry, keep the earlier report and publish the new attempt under its own round ID. Show whether the compared attempts used the same package digest.
+as FAIL. Record an automation fault as ERROR.
+Publish each retry under its own round ID. Show whether the compared attempts used the same package digest.
 For an absent host, show its ID, expected OS and planned count. Use an em dash for unavailable observations.
 Show the planned total and all six status counts on each host row. Count each key once. Use a labeled bar for executed cases.
 The numerator is PASS plus FAIL. The denominator is all planned keys. Label the bar “Cases executed”.
