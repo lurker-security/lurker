@@ -11,6 +11,21 @@ from lurker_lab.common.capacity import GIB, RESERVE
 
 
 class WorkspaceControls(unittest.TestCase):
+    def test_build_can_find_alternate_native_sdks_without_a_setup_receipt(self):
+        from types import SimpleNamespace
+        from lurker_lab.build.workspace import observe
+
+        for target, system, path in (("dragonflybsd", "DragonFly", "/usr/local/go127/bin"),
+                                     ("freebsd", "FreeBSD", "/usr/local/go127/bin"),
+                                     ("archlinux", "Linux", "/usr/lib/jvm/java-25-openjdk/bin"),
+                                     ("gentoo", "Linux", "/opt/openjdk-bin-25/bin")):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as directory, \
+                 patch("lurker_lab.build.workspace.check", return_value=[]):
+                host = SimpleNamespace(id=target, tools={})
+                identity = SimpleNamespace(system=system, home=directory)
+                _, env, _ = observe(Path(directory), host, identity, {"cache_root": directory}, "/bin/python", directory, {})
+                self.assertIn(path, env["PATH"].split(":"))
+
     def test_capacity_groups_all_release_consumers_and_reports_shortage(self):
         report = {}
         volume = {"filesystem_device": 5, "free_bytes": 13 * GIB}

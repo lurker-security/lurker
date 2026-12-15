@@ -53,6 +53,12 @@ def observe(job, host, identity, roots, python, temporary, report, *, source=Fal
                    "/opt/homebrew/opt/openjdk/bin"])
     if identity.system == "Darwin":
         search.append("/opt/homebrew/opt/llvm@19/bin")
+    if identity.system in {"DragonFly", "FreeBSD"}:
+        search.append("/usr/local/go127/bin")
+    if host.id == "archlinux":
+        search.append("/usr/lib/jvm/java-25-openjdk/bin")
+    if host.id == "gentoo":
+        search.append("/opt/openjdk-bin-25/bin")
     search.extend(["/usr/local/go126/bin", "/usr/local/openjdk25/bin",
                    "/etc/java-config-2/current-system-vm/bin", "/usr/local/bin", "/usr/local/sbin",
                    "/usr/pkg/bin", "/usr/pkg/sbin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
