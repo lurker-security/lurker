@@ -13,6 +13,20 @@ from lurker_lab.environment.bootstrap import INSTALL, bootstrap, resolve
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_all_profiles_request_only_missing_bootstrap_tools(self):
+        from lurker_lab.environment.bootstrap import missing_packages
+        from lurker_lab.environment.profiles import HOST_IDS, load_profile
+        for name in HOST_IDS:
+            with self.subTest(name=name):
+                profile = load_profile(name)
+                git, python, *support = profile["bootstrap"]
+                self.assertIn("git", git)
+                self.assertIn("python", python)
+                self.assertTrue(set(support) <= set(profile["packages"]))
+                self.assertEqual(missing_packages(profile, {"git": "", "python": "/opt/python"}), [git])
+                self.assertEqual(missing_packages(profile, {"git": "/opt/git", "python": ""}), [python])
+                self.assertEqual(missing_packages(profile, {"git": "/opt/git", "python": "/opt/python"}), [])
+
     def test_stock_netbsd_bootstraps_pkgin_and_refreshes_before_initial_packages(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)/'native tools'

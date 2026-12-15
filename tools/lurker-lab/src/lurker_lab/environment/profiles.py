@@ -20,6 +20,8 @@ def load_profile(host_id):
     for name in profile["bootstrap"] + profile["packages"]:
         if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_+./:@%-]*", name):
             raise ValueError("invalid profile package name")
+    # Git and Python start the worker. Check support packages in the native inventory.
+    profile["packages"] = list(dict.fromkeys(profile["packages"] + profile["bootstrap"][2:]))
     pins = profile.get("package_pins", {})
     if (not isinstance(pins, dict) or not pins.keys() <= set(profile["packages"])
             or any(not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_+.:,%~-]*", value)

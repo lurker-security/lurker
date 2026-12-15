@@ -74,13 +74,17 @@ def observe_failure(transport, host, identity, manifest, directory):
                                   literal(archive, "homebrew_bootstrap", "INSTALL"), arguments))
         bootstrap = local / "bootstrap.json"
         if bootstrap.exists():
+            from .bootstrap import missing_packages
             saved = read_json(bootstrap)
+            packages = profile["bootstrap"]
+            if "before" in saved and saved["inputs"]["packages"] != packages:
+                packages = missing_packages(profile, saved["before"])
             expected = {"owner": identity.uid, "machine": identity.machine, "boot": identity.boot,
-                        "root": str(prefix), "manager": profile["manager"], "packages": profile["bootstrap"]}
+                        "root": str(prefix), "manager": profile["manager"], "packages": packages}
             if saved["inputs"] != expected:
                 raise ValueError("native bootstrap recovery inputs changed")
             states.append(observe(transport, str(prefix), token, literal(archive, "bootstrap", "INSTALL"),
-                                  [identity.sudo, profile["manager"], *profile["bootstrap"]]))
+                                  [identity.sudo, profile["manager"], *packages]))
         if (states and all(state["status"] == "terminal" and state["exit"] == 0 for state in states)
                 and bootstrap.exists() and saved.get("status") == "started"
                 and result.get("reason") == "bootstrap completed without a supported Python and Git"):

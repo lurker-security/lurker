@@ -58,7 +58,7 @@ shift 2
 case "$manager" in
 apt)
     "$sudo" -n /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get update
-    "$sudo" -n /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends "$@"
+    "$sudo" -n /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-remove --no-install-recommends "$@"
     ;;
 pacman)
     printf 'LURKER_LAB_PACMAN_BEFORE\n'
@@ -143,6 +143,11 @@ def resolve(transport):
     return values
 
 
+def missing_packages(profile, tools):
+    """Bootstrap only the tools needed to run the native worker."""
+    return [package for tool, package in zip(("git", "python"), profile["bootstrap"]) if not tools[tool]]
+
+
 def bootstrap(transport, identity, profile, *, root=None, token=None, journal=None):
     journal = Path(journal) if journal else None
     native_changes = []
@@ -160,15 +165,16 @@ def bootstrap(transport, identity, profile, *, root=None, token=None, journal=No
         before = record["before"]
     if not root or not token or journal is None:
         raise ValueError("missing bootstrap requires a persistent job, lock token, and journal")
+    packages = missing_packages(profile, before)
     inputs = {"owner": identity.uid, "machine": identity.machine, "boot": identity.boot,
-              "root": str(root), "manager": profile["manager"], "packages": profile["bootstrap"]}
+              "root": str(root), "manager": profile["manager"], "packages": packages}
     if record is not None and record["inputs"] != inputs:
         raise ValueError("bootstrap resume inputs differ from the original operation")
     if record is None:
         record = {"schema": 1, "before": before, "inputs": inputs, "status": "started"}
         atomic_json(journal, record)
     state = bootstrap_jobs.run(transport, root, token, INSTALL,
-                               [identity.sudo, profile["manager"], *profile["bootstrap"]])
+                               [identity.sudo, profile["manager"], *packages])
     after = resolve(transport)
     if not after["python"] or not after["git"]:
         raise RemoteError("bootstrap completed without a supported Python and Git")
