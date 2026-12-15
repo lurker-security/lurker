@@ -7,7 +7,7 @@ extern void platform_flush_device(int, dev_t);
 
 int main(int argc, char **argv)
 {
-    assert(argc == 2 && getuid() == 1300 && geteuid() == 1300);
+    assert(argc == 2 && getuid() != 0 && geteuid() == getuid());
     int fd = open(argv[1], O_CREAT | O_EXCL | O_RDWR, 0600);
     assert(fd >= 0);
     assert(ftruncate(fd, 512LL * 1024 * 1024) == 0);
