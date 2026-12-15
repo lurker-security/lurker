@@ -103,7 +103,7 @@ Use the native Apple Python from an administrator-controlled path for privileged
 Do not run the user SDK interpreter or product code as root.
 
 Install the candidate under `/usr/local/share/lurker-lab/macos-apps/TRANSACTION/Lurker.app`.
-Keep the reference under the protected `macos-app-inputs/TRANSACTION/` directory.
+Use the protected copy in `macos-app-inputs/TRANSACTION/` for installation and reinstallation.
 Preserve existing app bundles and global CLI paths. Record their complete state before the first copy.
 Verify all installed bytes, links, owners, modes, and signatures before publication.
 Before each installed case, verify the complete app again and bind its CLI path to the active transaction.
@@ -161,7 +161,6 @@ Use the system package database. Check installed dependencies before installatio
 Before removal, compare the local registration and complete native file list with the audited archive.
 Reject unexpected install scripts, backup actions, or removal paths.
 Check executable paths, process maps, and open descriptors before each change.
-Preserve every action intent, child identity, terminal result, and replay record.
 Restore the initial namespace absence before releasing the lock.
 
 ## Gentoo package controls
@@ -192,7 +191,7 @@ Reinstall the same artifact and restore the initial namespace before releasing t
 Use `gentoo_reconcile.py` only for a pending installation with a successful saved native result.
 Prove that its original administrator process and native installer are absent.
 Verify the original command, output digests, protected candidate, selected package lists, and complete installed registration.
-Record the proven completion without repeating the installer. Preserve the original observer failure and its evidence.
+Record the proven completion without repeating the installer. Report the original observer failure.
 Retain ownership if any required proof is missing. These inert controls give no product qualification credit.
 
 ## NetBSD package controls
@@ -228,7 +227,7 @@ Restore the initial namespace before releasing the machine lock.
 Use `netbsd_storage.py` for the S01 storage comparison.
 Observe native mounts, disk names, modules, vnode disks, and CGD devices.
 Inspect each device node separately. Preserve nested native-child ownership after a timeout.
-Compare module configuration without live reference counters. Retain those counters in the raw journal.
+Compare module configuration without live reference counters.
 These controls do not complete the filesystem, device, desktop, or recovery qualification cases.
 
 ## OpenBSD package controls
