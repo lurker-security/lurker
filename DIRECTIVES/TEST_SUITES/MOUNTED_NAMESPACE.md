@@ -87,7 +87,6 @@ Do not publish payload bytes from the access attempt.
 
 Reap the original child. Check its successful exit and original process absence.
 Recheck the mount and target metadata after the child exits.
-Keep the protected intent, gate proof, terminal proof, and result under the original root-owned transaction.
 Return the predefined `native-memory-fixture-privacy-control` receipt.
 A repeated request reads the first completed result. It must not restart an uncertain child.
 Keep the original fixture and lock while child or inspection completion is uncertain.
