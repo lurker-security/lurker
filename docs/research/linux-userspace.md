@@ -41,9 +41,9 @@ Lurker’s Unprivileged route reuses VeraCrypt’s crypto/FUSE implementation, b
 
 Both creation routes use the same normal-volume AES/Serpent/Twofish, SHA-512, PIM 0 and password-or-keyfile authentication profiles, and create Btrfs with zstd mounting. Choosing Unprivileged does not select weaker encryption defaults.
 
-The container format can be used through either route after a normal close, subject to filesystem support and permissions. The Arch KVM cross-mode tests below verified read and write access in both directions with passwords and binary keyfiles. Never open the same container concurrently through the two routes.
+The container format can be used through either route after a normal close, subject to filesystem support and permissions. Never open the same container concurrently through the two routes.
 
-The userspace route adds two FUSE layers and a 192 MiB LKL memory arena per mounted filesystem, plus VeraCrypt buffers. The Arch KVM comparison below measures three write workloads through both routes.
+The userspace route adds two FUSE layers and a 192 MiB LKL memory arena per mounted filesystem, plus VeraCrypt buffers.
 
 Interactive LUKS creation retains two passphrase entries. Lurker validates staged-file publication and explicit destructive `--force` itself, then uses native batch mode with explicit passphrase verification to avoid a second cryptsetup `YES` confirmation.
 
