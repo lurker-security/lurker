@@ -45,7 +45,7 @@ Require equal native inventories and the same empty private home and temporary-d
 Do not follow a replacement link or remove unexpected private state.
 A changed or unavailable final inventory retains the case and its machine lock.
 A live or timed-out command retains its original process and lock. Do not start another command or cleanup observation.
-Keep the original command journals and immutable receipt. Do not replace a failed receipt with a later success.
+Do not replace a failed receipt with a later success.
 
 ## Tool controls and implementation state
 
@@ -55,7 +55,7 @@ Run `test_helper_smoke_native.py` only on an assigned VM with noninteractive sud
 Set `LURKER_LAB_ISOLATION_HOST` to an absolute JSON file with the current identity from the read-only SSH identity probe.
 The native control acquires the shared host lock. It uses real storage observers and an inert helper fixture.
 Require a passing fixture, rejection of wrong-OS capabilities, and rejection of an accepted invalid request.
-Require clean final inventories before lock release. Keep the journals after completion.
+Require clean final inventories before lock release.
 This fixture supplies harness evidence. It supplies no B05 or installed Lurker qualification evidence.
 
 Use the `frontend` selection and require the installed S02 receipt for native acceptance.
