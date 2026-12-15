@@ -62,12 +62,10 @@ before it continues. It preserves the original changes and does not repeat insta
 
 `inspect` prints JSON. `recover` and `reboot` report their own results.
 `apply` and `verify` print `setup_operation=OPERATION_ID` before dispatch.
-Keep this ID. The coordinator saves the manifest, transferred inputs, receipts,
-and results under `output_root/setup/OPERATION_ID/`.
+The coordinator writes results to `output_root/setup/OPERATION_ID/`.
 
-Keep the receipt for setup verification and recovery. Build and QA do
-their own checks and can use separate output directories. Neither requires
-an Apply receipt. Follow the [unattended execution rules](COMMON.md#deterministic-execution).
+Build and QA do their own checks and can use separate output directories.
+Neither requires an Apply receipt. Follow the [unattended execution rules](COMMON.md#deterministic-execution).
 If the host needs an approval, the script reports the block and exits.
 Supply the approval outside the operation before requesting a resume.
 
@@ -225,5 +223,5 @@ macOS product test results.
 - Interrupt SSH during installation. Verify a single completed installation
   after recovery. Verify lock ownership across an authorized guest reboot.
   Check that low space stops affected work and identifies the filesystem.
-- Retain the image identity, both setup runs, verification and receipts
-  outside Git. A stock installation test places no condition on package QA.
+
+A stock installation test places no condition on package QA.
