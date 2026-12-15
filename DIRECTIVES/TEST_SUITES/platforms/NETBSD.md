@@ -95,6 +95,17 @@ the V02 plain NTFS case. Record the first failed close even if cleanup succeeds.
 
 Use `--suite bsd-directory-storage` for CryFS on ext4. The suite formats a new 512 MiB image with the features supported by the native `fuse-ext2` driver. It checks the ext4 UUID, the original vnode, and the writable PUFFS mount. The login owns the private ciphertext directory.
 
+## V02 module checks for HAMMER2 and ZFS
+
+Under the host lock, the worker checks the filesystem module and loads it
+if necessary. If the module cannot load, the worker marks the case
+`BLOCKED` and stops before it creates the image.
+
+Once the module is available, the worker records the initial storage
+inventory, including the module and its dependencies. It checks the module
+again before attaching the image. After cleanup, the full storage inventory
+must match the initial inventory.
+
 ## V02 plain HAMMER2 backing
 
 Use `--suite bsd-directory-storage` for the CryFS case on plain HAMMER2. Supply the writable NetBSD HAMMER2 driver and its native tools. The script checks for 1 GiB of free space before it creates an image. It formats only the vnode that holds that image. It checks the `DATA` filesystem and cluster UUIDs from the formatter against the mounted filesystem. The login owns the private ciphertext directory.
