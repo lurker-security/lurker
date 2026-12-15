@@ -124,32 +124,6 @@ reboot request. An unexpected kernel or uncertain owner retains the lock.
 Run `apply` again after the verified reboot to record the new kernel cohort.
 The tool refuses a reboot on macOS.
 
-## Prepare disposable cloud guests
-
-The optional helper `tools/lurker-lab/tests/environment/stock_debian.py` can
-prepare a Linux or FreeBSD cloud-image guest on a libvirt coordinator.
-Use `--profile archlinux`, `debian`, `ubuntu`, `fedora`, `opensuse`, `gentoo`, or
-`freebsd` with its `create` command. Use the specified cloud image for that profile.
-Use a new fixture directory and an unused, reserved DHCP address and MAC.
-The helper records the image digest and creates separate client and server keys.
-It does not clone or change an existing development VM.
-The Gentoo profile selects UEFI. Use `--boot-firmware bios` or
-`--boot-firmware uefi` if another image requires a different setting.
-Gentoo uses a read-only VirtIO seed disk and DHCP matched to its assigned MAC.
-If the lab DHCP resolver cannot supply usable DNS answers, specify `--dns IP_ADDRESS`.
-Repeat this option for more servers. This option applies only to Gentoo fixtures.
-It replaces DHCP DNS servers and keeps DHCP addressing and the OS DNSSEC setting.
-Record the selected servers in the fixture receipt. Do not disable package signature checks.
-The network configuration follows the cloud-init version 2 format:
-https://docs.cloud-init.io/en/latest/reference/network-config-format-v2.html
-
-Run its `status` command until the guest is ready. Keep the first baseline.
-FreeBSD uses native `nuageinit` account allocation and installs sudo as a fixture
-prerequisite. The stock image can update packages and restart during its first
-boot. Wait for that work to finish before you start setup.
-The helper does not supply a clean Mac or cloud fixtures for NetBSD, OpenBSD,
-and DragonFly BSD.
-
 ## Host administration boundary
 
 The administrator supplies eleven running hosts with verified SSH and passwordless sudo.
