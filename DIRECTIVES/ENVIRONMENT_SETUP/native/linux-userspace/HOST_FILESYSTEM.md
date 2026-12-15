@@ -14,7 +14,7 @@ Build the host prerequisite as an ordinary user with native FUSE3 development
 files and the build tools named by the recipe:
 
 ```sh
-python lurker/native/linux/userspace/build-host-filesystem.py \
+python tools/lurker-lab/scripts/prerequisites/build-host-filesystem.py \
   --source-dir /path/to/host-filesystem-source-cache \
   --output-dir /path/to/new-host-filesystem-output --jobs 2
 ```
@@ -28,14 +28,14 @@ build process group if the floor is crossed, and preserves the source checkpoint
 A retained output can be verified without executing or rebuilding it:
 
 ```sh
-python lurker/native/linux/userspace/build-host-filesystem.py --verify-output /path/to/host-output
+python tools/lurker-lab/scripts/prerequisites/build-host-filesystem.py --verify-output /path/to/host-output
 ```
 
 This checks the recorded executable, configuration and source-input identities;
 it does not relabel an earlier build as an execution of a newer recipe. Keep the
 original executed recipe/log and any later verifier revision separately. The profile retains the existing filesystem selections; it
 does not enable a new UFS1 driver. The LKL source and stable patch pins are in
-`scripts/backends/build-linux-userspace.py`. Upstream source:
+`tools/lurker-lab/scripts/backends/build-linux-userspace.py`. Upstream source:
 https://github.com/lkl/linux
 
 The integration's kernel configuration changes select existing upstream
@@ -98,7 +98,7 @@ package or administrator-controlled host prerequisite.
 Build application crypto separately:
 
 ```sh
-python scripts/backends/build-linux-userspace.py --crypto-only \
+python tools/lurker-lab/scripts/backends/build-linux-userspace.py --crypto-only \
   --output-dir /path/to/new-private-crypto-output
 ```
 
