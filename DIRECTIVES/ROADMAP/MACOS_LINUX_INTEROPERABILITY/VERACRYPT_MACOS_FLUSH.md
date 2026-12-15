@@ -109,7 +109,7 @@ Keep ad-hoc qualification and public signing separate.
 ## Stop conditions and reporting
 
 Stop a repair that requires new kernel behavior or a speculative storage
-protocol. Preserve its evidence and report the limit. Do not replace a failed
+protocol. Report the limit. Do not replace a failed
 checked operation with unconditional success, a delay, global `sync()` alone,
 forced unmount or a broad service kill.
 
