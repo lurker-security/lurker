@@ -50,8 +50,8 @@ default solution to a source-type integration restriction.
 | `filesystems.rs::identified_image` | Correlates VeraCrypt inventory, native image attachment and private login-user `volume.dmg` | Prove the same correlation and attributes with an encrypted partition |
 | `filesystems/guardian.rs` | Owns real native startup, worker completion, crypto close and retirement | Extend encrypted-source ownership records while retaining the existing regular decrypted provider where possible |
 
-Paths above are beneath `crates/lurker-core/src/`. See also
-`native/macos/veracrypt-partitions.md`, `guardian-service.md`,
+Paths above are beneath `lurker/crates/lurker-core/src/`. See also
+`lurker/native/macos/veracrypt-partitions.md`, `guardian-service.md`,
 `lkl-guardian-launch.h` and `lkl-guardian.h`.
 
 ## Integration work if the provider pilot succeeds
