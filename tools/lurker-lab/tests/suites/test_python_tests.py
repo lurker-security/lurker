@@ -14,11 +14,11 @@ class NativePythonObservationTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        (self.root / "product/scripts/tests").mkdir(parents=True)
+        (self.root / "product/tools/lurker-lab/scripts/tests").mkdir(parents=True)
 
     def run_fixture(self, body, allowed=()):
         if body:
-            (self.root / "product/scripts/tests/test_fixture.py").write_text(body)
+            (self.root / "product/tools/lurker-lab/scripts/tests/test_fixture.py").write_text(body)
         atomic_json(self.root / "skips.json", list(allowed))
         source = Path(__file__).resolve().parents[2] / "src"
         code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.build.python_tests import main;raise SystemExit(main())"
@@ -26,6 +26,15 @@ class NativePythonObservationTests(unittest.TestCase):
                                  "--output", str(self.root / "result.json"), "--skip-file", str(self.root / "skips.json")],
                                 capture_output=True, timeout=30, env=os.environ | {"PYTHONDONTWRITEBYTECODE": "1"})
         return result, read_json(self.root / "result.json")
+
+    def test_pre_move_revision_uses_its_own_scripts(self):
+        checkout = self.root / "product"
+        (checkout / "tools/lurker-lab/scripts").rename(checkout / "scripts")
+        (checkout / "scripts/tests/test_previous.py").write_text(
+            "import unittest\nclass Earlier(unittest.TestCase):\n    def test_old_recipe(self): pass\n")
+        process, result = self.run_fixture("")
+        self.assertEqual(process.returncode, 0, process.stderr.decode())
+        self.assertEqual([row["id"] for row in result["tests"]], ["test_previous.Earlier.test_old_recipe"])
 
     def test_each_native_test_has_an_outcome_and_allowed_skips_are_explicit(self):
         body = '''import unittest

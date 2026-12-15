@@ -7,6 +7,7 @@ import re
 import time
 import unittest
 
+from lurker_lab.common.recipes import checkout_scripts
 from lurker_lab.common.records import atomic_json, read_json
 
 
@@ -128,7 +129,7 @@ def run(source, output, allowed_skips):
     previous = Path.cwd()
     os.chdir(source)
     try:
-        suite = unittest.TestLoader().discover(str(source / "scripts/tests"), pattern="test*.py")
+        suite = unittest.TestLoader().discover(str(checkout_scripts(source) / "tests"), pattern="test*.py")
         planned = list(flatten(suite))
         def factory(*args, **kwargs):
             return RecordingResult(*args, output=output, planned=planned, allowed=allowed_skips, **kwargs)
