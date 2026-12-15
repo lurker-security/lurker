@@ -38,7 +38,7 @@ setup. Core admission remains separate from the external driver implementation.
 
 Run the pure codec check natively on each target:
 
-See the [native guardian controls](../../../DIRECTIVES/TEST_SUITES/GUARDIAN.md).
+See the [native guardian controls](../../../../DIRECTIVES/TEST_SUITES/GUARDIAN.md).
 
 This check exercises byte portability, rejected lengths/reserved values/ranges,
 startup incompleteness and structural error states. It does not test live peer
@@ -134,4 +134,4 @@ outcomes and birth values are explicit control inputs, not real mount proof.
 The test links native system libraries only; it executes no embedded kernel,
 FUSE, filesystem mount or device operation. Run in a new owned 0700 directory:
 
-See the [native guardian controls](../../../DIRECTIVES/TEST_SUITES/GUARDIAN.md).
+See the [native guardian controls](../../../../DIRECTIVES/TEST_SUITES/GUARDIAN.md).
