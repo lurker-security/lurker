@@ -1,6 +1,7 @@
 from dataclasses import replace
 from datetime import datetime, timedelta
 import hashlib
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -74,12 +75,18 @@ class BuildPlanTests(unittest.TestCase):
             job.mkdir(mode=0o700)
             request = plan | {"host": plan["hosts"]["debian"], "bundle": operation / "source.bundle",
                               "tools_path": operation / "tools.zip", "tools_sha256": plan["tools"]["sha256"]}
-            inputs = checkout(job, request, roots, {"git": "git"}, {})
+            # Direct checkout bypasses the private umask set by build.worker.main.
+            previous = os.umask(0o077)
+            try:
+                inputs = checkout(job, request, roots, {"git": "git"}, {})
+            finally:
+                os.umask(previous)
             self.assertEqual(inputs.source, worker_root / "source" / operation.name)
             self.assertTrue(inputs.source.name.startswith("build-"))
             self.assertEqual((inputs.source / "lurker/Cargo.lock").read_text(), "committed")
             self.assertFalse((site.output_root / "source").exists())
             info = inputs.source.stat()
+            self.assertEqual(info.st_mode & 0o077, 0)
             subprocess.run([sys.executable, "-IB", "-c", RETIRE, roots["source_root"], operation.name,
                             str(info.st_dev), str(info.st_ino), plan["product"]["commit"], "", ""], check=True)
             self.assertFalse(inputs.source.exists())
