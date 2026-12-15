@@ -37,7 +37,7 @@ If the site supplies no test disk, the suite makes a private disk for each of th
 
 The suite checks free space and uses `mkimg` to put a GPT in a new administrator-owned file. The partition starts at 1 MiB and has 512-byte sectors. It holds 4 GiB for Btrfs and 512 MiB for each other filesystem. The disk requires 2 MiB more than the partition. The CTL block backend uses only this file. The suite can load the installed `ctl.ko` for the current boot. It starts no service and uses no network port. A missing prerequisite, configured target, existing LUN, active CAM SIM port, external port or cluster blocks this fixture.
 
-Keep the file identity, CTL port and LUN identity, disk serial, GPT UUID, partition geometry and device nodes with the case. The observer checks the machine lock and the original disk before create and before each mount. After close, the suite verifies release of all users and checks the disk again. It takes the local port offline and verifies that the providers are gone. It then removes the original LUN and file and checks the storage inventory. If ownership is uncertain, retain the fixture and the evidence.
+Record the file identity, CTL port and LUN identity, disk serial, GPT UUID, partition geometry and device nodes for the case. The observer checks the machine lock and the original disk before create and before each mount. After close, the suite verifies release of all users and checks the disk again. It takes the local port offline and verifies that the providers are gone. It then removes the original LUN and file and checks the storage inventory. If ownership is uncertain, retain the fixture and the evidence.
 
 To test a specific disposable disk, supply its kind, serial, byte length, transport and GPT partition UUID in the private site file. Use one idle GPT data partition with 512-byte sectors and at least the capacity above. If no supplied partition passes the checks, the suite blocks the partition case. It does not substitute a private disk.
 
@@ -126,7 +126,7 @@ python3 /absolute/path/to/test-filesystem-cli.py \
   --freebsd-guardian-close /absolute/path/to/test-freebsd-guardian-close.py
 ```
 
-Run GELI and VeraCrypt separately for each filesystem. Use `0.5` for XFS and `4` for Btrfs. For each close, the observer checks the live marker-5 guardian and its mapped provider. It holds the original status file open while the installed CLI closes the vault. It checks terminal state, worker exit zero, provider release, and session removal. Keep all three close results and the reopened payload hashes.
+Run GELI and VeraCrypt separately for each filesystem. Use `0.5` for XFS and `4` for Btrfs. For each close, the observer checks the live marker-5 guardian and its mapped provider. It holds the original status file open while the installed CLI closes the vault. It checks terminal state, worker exit zero, provider release, and session removal.
 
 For a separate F02 check on an assigned disk, use a stable serial and an idle GPT data partition. Put its `kind`, `serial`, `bytes`, `transport`, and `partition_uuid` from the site file in a JSON object. Use an administrator-owned copy of `scripts/test-freebsd-partition-identity.py` to check the assignment before a partition test.
 
@@ -135,7 +135,7 @@ sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-partition
   --filesystem "$filesystem" < assigned-partition.json
 ```
 
-Keep the returned disk, partition, and geometry record. If the observer refuses the assignment, stop the partition test. Ask the host administrator for an eligible disposable disk.
+If the observer refuses the assignment, stop the partition test. Ask the host administrator for an eligible disposable disk.
 
 For the independent V03 reader, use an assigned FreeBSD guest with the verified native package and FUSE access. Put an administrator-owned copy of the import script beside its support scripts. Supply the raw APFS image and its receipt from the native formatter. Use a private scratch directory on the assigned host.
 
@@ -145,7 +145,7 @@ sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-filesyste
   --backends veracrypt --filesystems apfs --apfs-seed "$apfs_image" --apfs-receipt "$apfs_receipt"
 ```
 
-The script checks the image extent and hash before it writes the seed to the test container. It checks the hashes of `bitcoin.pdf` and `page.txt` through the installed reader. It requires a read-only mount and a refused file creation. It compares the native mounts and memory disks after close. Keep the result and command logs with the package and restore records.
+The script checks the image extent and hash before it writes the seed to the test container. It checks the hashes of `bitcoin.pdf` and `page.txt` through the installed reader. It requires a read-only mount and a refused file creation. It compares the native mounts and memory disks after close.
 
 For F04, use the verified native package and an administrator-owned copy of `scripts/test-freebsd-ufs2-pefs.py` beside `test-filesystem-cli.py` and its support scripts. Use a protected scratch directory that the assigned SSH login can traverse.
 
@@ -154,7 +154,7 @@ sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-ufs2-pefs
   --root /absolute/path/to/scratch --login "$login" --commit "$product_commit" --pdf "$bitcoin_pdf"
 ```
 
-The script gives one private UFS2 memory disk to the assigned login. It runs the password and binary keyfile cases separately. It checks the package's PEFS kernel version, the payload hashes, and the two PEFS metadata files. It closes the original UFS2 backing and checks the native inventory. Keep the credential results and the cleanup receipt.
+The script gives one private UFS2 memory disk to the assigned login. It runs the password and binary keyfile cases separately. It checks the package's PEFS kernel version, the payload hashes, and the two PEFS metadata files. It closes the original UFS2 backing and checks the native inventory.
 
 For F03, put `scripts/test-freebsd-cryfs-backing.py` beside the F04 script and its support scripts. Use the same scratch directory, test login, product revision, and fixed PDF. Install the native NTFS and exFAT tools before you start.
 
@@ -163,7 +163,7 @@ sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-cryfs-bac
   --root /absolute/path/to/scratch --login "$login" --commit "$product_commit" --pdf "$bitcoin_pdf"
 ```
 
-The script checks that the installed FreeBSD CryFS patch list is empty. It formats and mounts each plain backing in a separate memory disk. It runs installed CryFS as the test login. It retires the first native backing before it starts the second one. Keep the package provenance, payload results, and native cleanup evidence.
+The script checks that the installed FreeBSD CryFS patch list is empty. It formats and mounts each plain backing in a separate memory disk. It runs installed CryFS as the test login. It retires the first native backing before it starts the second one.
 
 For F05, run `scripts/test-freebsd-cryptomator-busy.py` as the assigned login with the verified native package. Put `mount-probe.c` from `tools/lurker-lab/src/lurker_lab/_assets/` beside the script and its support scripts. Use a private scratch directory and the fixed PDF.
 
@@ -172,7 +172,7 @@ python3 /absolute/path/to/test-freebsd-cryptomator-busy.py \
   --root /absolute/path/to/scratch --commit "$product_commit" --pdf "$bitcoin_pdf"
 ```
 
-The script holds an open PDF in the mounted vault. It verifies the busy refusal, the native FSID, both process identities, and the payload digest. It closes the file, then requires a successful managed close, the original unmounted directory, and natural exit of the JVM and supervisor. Keep the runtime result and the cleanup proof.
+The script holds an open PDF in the mounted vault. It verifies the busy refusal, the native FSID, both process identities, and the payload digest. It closes the file, then requires a successful managed close, the original unmounted directory, and natural exit of the JVM and supervisor.
 
 ## F06 console run
 
@@ -205,7 +205,7 @@ The `lurker_lab.suites.freebsd_shutdown_cli` module runs the installed `create`,
 
 With the assigned writable GELI/XFS file mounted, add `--measure --source "$image"` to the command. Use a 512 MiB private image below the same fixture directory. The script verifies that the mounted memory disk uses the assigned image. It runs the normal service stop and checks that the mount and its memory disk are released. Save the output in an administrator-owned file. Before a reboot, reopen the same image. Use `--rehearsal "$receipt" --source "$image"` to check the boot, cohort, and backing file against the saved result. Check that the remaining watchdog time also covers other shutdown services. If the measured close fails, preserve the fixture and stop. Complete F06 only after a normal reboot, a new boot identity, and a reopen with all five matching hashes.
 
-Save the output of `--rehearsal` in a second administrator-owned file. After the assigned reboot and before you reopen the image, use `--after-reboot "$ready_receipt" --source "$image"`. The check requires a new boot on the original guest with the same kernel and installed Lurker CLI. It checks the original image and requires the mountpoint to be empty and unmounted. Keep this result with the five payload hashes and cleanup evidence.
+Save the output of `--rehearsal` in a second administrator-owned file. After the assigned reboot and before you reopen the image, use `--after-reboot "$ready_receipt" --source "$image"`. The check requires a new boot on the original guest with the same kernel and installed Lurker CLI. It checks the original image and requires the mountpoint to be empty and unmounted.
 
 Use the four fixed files from [the storage fixture specification](../FIXTURES.md). After each mount, run the cohort script with `--observe-mount --source "$image"` to record the native GELI provider. Use the installed suite's Python as the assigned login. Give each phase a new private work directory outside the mounted fixture.
 
@@ -219,4 +219,4 @@ Use the four fixed files from [the storage fixture specification](../FIXTURES.md
   < "$reopened_mount_receipt" > "$verify_result"
 ```
 
-Close normally after the write phase. Reopen before append. Use the service rehearsal and reopen before the assigned reboot. After the reboot check, mount the same image normally and run the verify phase. Require the five fixed lengths and hashes before and after reboot. After the final normal close, run the cohort script with `--closed --source "$image"`. It requires an empty underlay, no memory disk attached to the image, and no Lurker session for the image. Save the release record with the payload results.
+Close normally after the write phase. Reopen before append. Use the service rehearsal and reopen before the assigned reboot. After the reboot check, mount the same image normally and run the verify phase. Require the five fixed lengths and hashes before and after reboot. After the final normal close, run the cohort script with `--closed --source "$image"`. It requires an empty underlay, no memory disk attached to the image, and no Lurker session for the image.
