@@ -15,7 +15,7 @@ from .sdk_steps import command
 
 ROLE = "linux-filesystem"
 RESERVE = 10 * 1024**3
-RECIPES = ["native/linux-userspace", "scripts/build-linux-userspace.py"]
+RECIPES = ["native/linux/userspace", "scripts/build-linux-userspace.py"]
 
 
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):
@@ -51,7 +51,7 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
         directory = private_directory(Path(roots["cache_root"]) / "prerequisites" / ROLE / key)
         cache = private_directory(directory / "sources")
         output = directory / "output"
-        builder = Path(source) / "native/linux-userspace/build-host-filesystem.py"
+        builder = Path(source) / "native/linux/userspace/build-host-filesystem.py"
         python = host.tools["python"]
         proof = {"fingerprint": key, "inputs": inputs, "source": source_record, "operation": lock["operation"]}
         state = directory / "build.json"

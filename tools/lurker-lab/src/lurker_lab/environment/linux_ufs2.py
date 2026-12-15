@@ -15,7 +15,7 @@ from .sdk_steps import command
 
 
 ROLE = "linux-ufs2"
-PATCHES = ["native/linux-ufs2/retained-prerequisites.patch", "native/linux-ufs2/fragment-boundary.patch"]
+PATCHES = ["native/linux/ufs2/retained-prerequisites.patch", "native/linux/ufs2/fragment-boundary.patch"]
 RESERVE = 4 * 1024**3
 
 
@@ -44,7 +44,7 @@ def build(host, roots, source, directory, proof, environment, journal, lock):
     output = private_directory(directory / "output")
     shutil.copyfile(directory / "target/release/fuse-ufs", output / "fuse-ufs")
     (output / "fuse-ufs").chmod(0o755)
-    shutil.copyfile(Path(source) / "native/linux-ufs2/LICENSE.fuse-ufs", output / "LICENSE.fuse-ufs")
+    shutil.copyfile(Path(source) / "native/linux/ufs2/LICENSE.fuse-ufs", output / "LICENSE.fuse-ufs")
     shutil.copyfile(tree / "Cargo.lock", output / "Cargo.lock")
     for name in PATCHES:
         shutil.copyfile(Path(source) / name, output / Path(name).name)
@@ -67,7 +67,7 @@ def verify_output(output, key):
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):
     if identity.system != "Linux":
         raise ValueError("the Linux UFS2 prerequisite requires a native Linux host")
-    key, inputs = fingerprint(source, ["native/linux-ufs2"], context | {"upstream": SOURCE}) if apply else (
+    key, inputs = fingerprint(source, ["native/linux/ufs2"], context | {"upstream": SOURCE}) if apply else (
         (expected.get("fingerprint"), expected.get("inputs")) if expected else (None, None))
     installed = observe_installation(ROLE, "fuse-ufs")
     saved = read_json(Path(installed["manifest"]).parent / "lab-inputs.json") if installed else None

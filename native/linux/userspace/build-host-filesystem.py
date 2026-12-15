@@ -17,7 +17,7 @@ import time
 import tempfile
 import subprocess
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def source_builder():
@@ -28,8 +28,8 @@ def source_builder():
 
 
 def prepare_host_source(builder, cache, offline, kernel_provenance):
-    base_patch = ROOT / 'native/linux-userspace/patches/lkl.patch'
-    safety_patch = ROOT / 'native/linux-userspace/patches/host-io-error.patch'
+    base_patch = ROOT / 'native/linux/userspace/patches/lkl.patch'
+    safety_patch = ROOT / 'native/linux/userspace/patches/host-io-error.patch'
     # A cache upgrade is host-only: the proven kernel object/config remain exact.
     allowed = {'tools/lkl/include/lkl.h', 'tools/lkl/lib/virtio_blk.c', 'tools/lkl/lklfuse.c'}
     changed = {line[6:].split('\t')[0] for line in safety_patch.read_text().splitlines()
@@ -70,7 +70,7 @@ def verify_output(output):
     """Check retained output/input records without rebuilding or executing it."""
     builder = source_builder()
     manifest = json.loads((output / 'host-filesystem-source.json').read_text())
-    patch = hashlib.sha256((ROOT / 'native/linux-userspace/patches/lkl.patch').read_bytes()).hexdigest()
+    patch = hashlib.sha256((ROOT / 'native/linux/userspace/patches/lkl.patch').read_bytes()).hexdigest()
     if (manifest.get('schema') != 1 or manifest.get('role') != 'external-host-filesystem-prerequisite'
             or manifest.get('protocol') != 5 or manifest.get('os') != platform.system()
             or manifest.get('architecture') != platform.machine()
@@ -78,7 +78,7 @@ def verify_output(output):
             or manifest.get('source_archive_sha256') != builder.SOURCE_ARCHIVE_SHA256['lkl']
             or manifest.get('stable_patch') != builder.LKL_STABLE_PATCH
             or manifest.get('integration_patch_sha256') != patch
-            or manifest.get('host_io_error_patch_sha256') != hashlib.sha256((ROOT / 'native/linux-userspace/patches/host-io-error.patch').read_bytes()).hexdigest()
+            or manifest.get('host_io_error_patch_sha256') != hashlib.sha256((ROOT / 'native/linux/userspace/patches/host-io-error.patch').read_bytes()).hexdigest()
             or manifest.get('sticky_io_errors') is not True):
         raise RuntimeError('Retained host filesystem source/protocol identity differs')
     for name, record in manifest['files'].items():
@@ -175,13 +175,13 @@ def main():
     licenses.mkdir()
     shutil.copyfile(source / 'COPYING', licenses / 'Linux.txt')
     shutil.copytree(source / 'LICENSES', licenses / 'Linux')
-    patch = ROOT / 'native/linux-userspace/patches/lkl.patch'
+    patch = ROOT / 'native/linux/userspace/patches/lkl.patch'
     manifest = {'schema': 1, 'role': 'external-host-filesystem-prerequisite',
         'protocol': 5, 'os': platform.system(), 'architecture': platform.machine(),
         'source': builder.SOURCES['lkl'], 'source_archive_sha256': builder.SOURCE_ARCHIVE_SHA256['lkl'],
         'stable_patch': builder.LKL_STABLE_PATCH,
         'integration_patch_sha256': hashlib.sha256(patch.read_bytes()).hexdigest(),
-        'host_io_error_patch_sha256': hashlib.sha256((ROOT / 'native/linux-userspace/patches/host-io-error.patch').read_bytes()).hexdigest(),
+        'host_io_error_patch_sha256': hashlib.sha256((ROOT / 'native/linux/userspace/patches/host-io-error.patch').read_bytes()).hexdigest(),
         'sticky_io_errors': True,
         'config_sha256': hashlib.sha256((source / '.config').read_bytes()).hexdigest(),
         'source_inputs': json.loads((source / '.lurker-source-inputs.json').read_text()),

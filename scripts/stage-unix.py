@@ -798,7 +798,7 @@ def verify_linux_crypto_contract(root, source, pin, archives):
         "contract": "private-crypto-external-filesystem",
         "source": list(pin["veracrypt"]),
         "source_archive_sha256": archives["veracrypt"],
-        "patch_sha256": hashlib.sha256(source.read("native/linux-userspace/patches/veracrypt.patch")).hexdigest(),
+        "patch_sha256": hashlib.sha256(source.read("native/linux/userspace/patches/veracrypt.patch")).hexdigest(),
         "binary_sha256": digest(root / "lurker-veracrypt"),
         "private_libraries_sha256": digest(root / "private-libraries.json")}
     if crypto != expected:
@@ -886,7 +886,7 @@ def validate_backend(kind, directory, source):
     elif kind in {"veracrypt-create", "veracrypt-userspace"}:
         manifest = json_file(root / "creator-source.json")
         pin = source.constant("scripts/build-linux-userspace.py", "SOURCES")
-        patch = source.read("native/linux-userspace/patches/veracrypt-create.patch")
+        patch = source.read("native/linux/userspace/patches/veracrypt-create.patch")
         if tuple(manifest.get("source", [])) != tuple(pin["veracrypt-create"]) or manifest.get("patch_sha256") != hashlib.sha256(patch).hexdigest():
             fail("VeraCrypt creator source/patch provenance differs")
         archives = source.constant("scripts/build-linux-userspace.py", "SOURCE_ARCHIVE_SHA256")

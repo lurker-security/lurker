@@ -21,8 +21,8 @@ Reproducible source build, using existing Rust and FUSE3 development prerequisit
 
 ```sh
 git checkout ee5c4a447da98220a11edb69a225d51379afc4fb
-patch --batch --fuzz=0 -p1 < /path/to/lurker/native/linux-ufs2/retained-prerequisites.patch
-patch --batch --fuzz=0 -p1 < /path/to/lurker/native/linux-ufs2/fragment-boundary.patch
+patch --batch --fuzz=0 -p1 < /path/to/lurker/native/linux/ufs2/retained-prerequisites.patch
+patch --batch --fuzz=0 -p1 < /path/to/lurker/native/linux/ufs2/fragment-boundary.patch
 cargo check -p rufs -p fuse-ufs --no-default-features -F Linux --locked --offline
 cargo test -p rufs --lib --locked --offline
 cargo build --release -p fuse-ufs --no-default-features -F Linux --locked --offline
