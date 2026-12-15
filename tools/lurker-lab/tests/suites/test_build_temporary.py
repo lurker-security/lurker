@@ -24,6 +24,22 @@ class NativeTemporaryTests(unittest.TestCase):
         self.assertEqual((info.st_uid, info.st_mode & 0o777), (os.getuid(), 0o700))
         self.assertEqual((first["device"], first["inode"]), (info.st_dev, info.st_ino))
 
+    def test_configured_scratch_is_bound_to_the_original_private_parent(self):
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        scratch = base / "scratch"
+        scratch.mkdir(mode=0o700)
+        record = prepare_temporary(scratch)
+        self.assertEqual(Path(record["path"]).parent, scratch)
+        self.assertFalse(retire_temporary(record, eligible=True)["clean"])
+        self.assertFalse(retire_temporary(record, eligible=True, temp_root=base)["clean"])
+        self.assertTrue(Path(record["path"]).is_dir())
+        self.assertTrue(retire_temporary(record, eligible=True, temp_root=scratch)["clean"])
+        self.assertFalse(Path(record["path"]).exists())
+        alias = base / "alias"
+        alias.symlink_to(scratch)
+        with self.assertRaises(ValueError):
+            prepare_temporary(alias)
+
     def test_a_long_round_path_does_not_overflow_a_source_test_unix_socket(self):
         parent = tempfile.TemporaryDirectory(prefix="native-round-")
         self.addCleanup(parent.cleanup)
