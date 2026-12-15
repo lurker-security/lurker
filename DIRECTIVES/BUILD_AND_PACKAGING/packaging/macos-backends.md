@@ -6,7 +6,7 @@ and [DMG Python dependencies](../../ENVIRONMENT_SETUP/HOSTS.md#python-tools-for-
 Add the verified Python site only to the build subprocess. Keep it separate
 from the system Python, the application payload and installed product commands.
 
-Build VeraCrypt with `python scripts/build-macos-backends.py --fuse-runtime macfuse`. Stage gocryptfs and CryFS with `scripts/backends/build-folder-backends.py` and the private Java runtime with `scripts/backends/build-cryptomator.py`. From the same checkout build the full artifact with `python scripts/build-macos-dmg.py --folder-backends gocryptfs cryfs cryptomator`. Use the native tools and deployment target recorded in the builder manifests.
+Build VeraCrypt with `python scripts/packaging/build-macos-backends.py --fuse-runtime macfuse`. Stage gocryptfs and CryFS with `scripts/backends/build-folder-backends.py` and the private Java runtime with `scripts/backends/build-cryptomator.py`. From the same checkout build the full artifact with `python scripts/packaging/build-macos-dmg.py --folder-backends gocryptfs cryfs cryptomator`. Use the native tools and deployment target recorded in the builder manifests.
 
 Before signing, set the app directories to `0755` and the non-executable files to `0644`.
 Keep the executable modes and the runtime links. Apply these changes only to the staged copy.

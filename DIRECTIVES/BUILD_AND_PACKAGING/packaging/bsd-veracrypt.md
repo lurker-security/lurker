@@ -71,7 +71,7 @@ unlisted loader files fail closed. Development installations must retain the
 complete producer layout, including `bsd-veracrypt-source.json` and `licenses`;
 copying only the executable and `lib` is insufficient. Installed packages use
 `share/lurker/provenance/veracrypt-bsd/bsd-veracrypt-source.json` and
-`share/lurker/licenses/veracrypt-bsd`, as emitted by `scripts/stage-unix.py`.
+`share/lurker/licenses/veracrypt-bsd`, as emitted by `scripts/packaging/stage-unix.py`.
 No separately installed VeraCrypt is required. Native FUSE/kernel availability
 and authorization remain host prerequisites. Smartcard/PKCS#11 integration is
 outside Lurker's selected credential interface.

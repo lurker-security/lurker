@@ -95,7 +95,7 @@ For manual setup, install the dependencies in a private environment.
 
 ```sh
 uv venv build/macos-dmg-tools
-uv pip install --python build/macos-dmg-tools/bin/python -r scripts/requirements-macos-dmg.txt
+uv pip install --python build/macos-dmg-tools/bin/python -r scripts/packaging/requirements-macos-dmg.txt
 ```
 
 See [macOS app and DMG packaging](../BUILD_AND_PACKAGING/packaging/macos-backends.md)

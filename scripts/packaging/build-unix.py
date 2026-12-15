@@ -17,15 +17,15 @@ import subprocess
 import sys
 import time
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def stager():
-    spec = importlib.util.spec_from_file_location("lurker_unix_stager", ROOT / "scripts/stage-unix.py")
+    spec = importlib.util.spec_from_file_location("lurker_unix_stager", ROOT / "scripts/packaging/stage-unix.py")
     module = importlib.util.module_from_spec(spec)
     # Execute the reviewed source directly; loading a generated pyc would also
     # mutate an otherwise immutable deployed snapshot before verification.
-    exec(compile((ROOT / "scripts/stage-unix.py").read_bytes(), str(ROOT / "scripts/stage-unix.py"), "exec"), module.__dict__)
+    exec(compile((ROOT / "scripts/packaging/stage-unix.py").read_bytes(), str(ROOT / "scripts/packaging/stage-unix.py"), "exec"), module.__dict__)
     return module
 
 
@@ -140,7 +140,7 @@ def recipe(args, system, selected, artifacts, cache, work, module):
         build += ["-p", "lurker-desktop"]
     stages.append(("rust-build", build))
     binary_record = work / "rust-binaries.json"
-    record = [python, str(scripts / "stage-unix.py"), "record", *source_args, "--kind", "binaries",
+    record = [python, str(scripts / "packaging/stage-unix.py"), "record", *source_args, "--kind", "binaries",
               "--directory", str(binaries), "--output", str(binary_record),
               "--cargo-log", str(work / "rust-build.log")]
     if not args.cli_only:
@@ -162,7 +162,7 @@ def recipe(args, system, selected, artifacts, cache, work, module):
                    [python, str(scripts / "backends/build-linux-userspace.py"), "--crypto-only", "--source-dir", str(directory.parent / "src"),
                     "--output-dir", str(directory), "--jobs", str(args.jobs)])
             envelope = directory / "artifact-manifest.json"
-            stages.append(("userspace-provenance", [python, str(scripts / "stage-unix.py"), "record", *source_args,
+            stages.append(("userspace-provenance", [python, str(scripts / "packaging/stage-unix.py"), "record", *source_args,
                            "--kind", "veracrypt-userspace", "--directory", str(directory),
                            "--output", str(work / "userspace-artifact-manifest.json")]))
             stages.append(("userspace-envelope", [python, str(Path(__file__).resolve()), "--copy-envelope",
@@ -190,7 +190,7 @@ def recipe(args, system, selected, artifacts, cache, work, module):
         if system == "FreeBSD":
             command += ["--source-cache", str(directory.parent / "sources")]
         native("cryptomator", directory, "manifest.json", command)
-    stage = [python, str(scripts / "stage-unix.py"), "stage", *source_args, "--binaries", str(binaries),
+    stage = [python, str(scripts / "packaging/stage-unix.py"), "stage", *source_args, "--binaries", str(binaries),
              "--binary-manifest", str(binary_record), "--output", str(args.output)]
     if not args.cli_only:
         stage.append("--desktop")

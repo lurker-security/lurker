@@ -79,7 +79,7 @@ def build_unix(case, inputs, identity, cache_root, state):
     cache = private_directory(cache_root)
     output = case.work / "staged"
     seconds = case.seconds_left() if isinstance(case, Stage) else RELEASE_SECONDS
-    argv = [inputs.tools["python"], str(inputs.source / "scripts/build-unix.py"),
+    argv = [inputs.tools["python"], str(inputs.source / "scripts/packaging/build-unix.py"),
             "--source-commit", inputs.product["commit"], "--output", str(output), "--cache-root", str(cache),
             "--jobs", str(inputs.jobs), "--stage-timeout", str(seconds), "--minimum-free-mib", "2048"]
     for backend in case.recipe["parameters"]["backends"]:

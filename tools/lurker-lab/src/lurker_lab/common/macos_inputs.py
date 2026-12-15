@@ -77,7 +77,7 @@ def verify_hashes(inventory, declared, *, resolve_links=False):
 
 def verify_veracrypt(source, root, architecture, inventory):
     manifest = metadata(root, 'provenance.json')
-    recipe = Path(source) / 'scripts/macos_backend.py'
+    recipe = Path(source) / 'scripts/packaging/macos_backend.py'
     pins = {name: {'url': value[0], 'sha256': value[1]} for name, value in constant(recipe, 'SOURCES').items()}
     patches = {name: sha256_file(Path(source) / evidence_path(name)) for name in constant(recipe, 'VERACRYPT_PATCHES')}
     if (manifest.get('veracrypt_revision') != constant(recipe, 'VC_REVISION') or manifest.get('source_archives') != pins

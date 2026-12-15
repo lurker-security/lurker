@@ -44,7 +44,7 @@ class MacBuildInputTests(unittest.TestCase):
                 constant(recipe, 'X')
 
     def test_veracrypt_bytes_source_and_native_transport_are_bound(self):
-        self.put(self.source, 'scripts/macos_backend.py', b"VC_REVISION = 'fixed'\nVERACRYPT_PATCHES = ('native.patch',)\nSOURCES = {'engine': (f'https://example.invalid/{VC_REVISION}', 'abc')}\n")
+        self.put(self.source, 'scripts/packaging/macos_backend.py', b"VC_REVISION = 'fixed'\nVERACRYPT_PATCHES = ('native.patch',)\nSOURCES = {'engine': (f'https://example.invalid/{VC_REVISION}', 'abc')}\n")
         self.put(self.source, 'native.patch', b'fixed patch')
         self.put(self.output, 'lurker-veracrypt', b'fixed native engine')
         for name in ('VeraCrypt-LICENSE.txt', 'wxWidgets-LICENSE.txt'):

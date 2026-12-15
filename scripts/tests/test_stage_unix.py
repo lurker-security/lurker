@@ -13,7 +13,7 @@ import unittest
 import zipfile
 from unittest import mock
 
-SCRIPT = Path(__file__).resolve().parents[1] / "stage-unix.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "packaging/stage-unix.py"
 spec = importlib.util.spec_from_file_location("unix_stager", SCRIPT)
 stager = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stager)

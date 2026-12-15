@@ -11,8 +11,8 @@ from unittest.mock import patch
 
 
 SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
-SPEC = importlib.util.spec_from_file_location("build_bsd_package", SCRIPTS / "build-bsd-package.py")
+sys.path.insert(0, str(SCRIPTS / "packaging"))
+SPEC = importlib.util.spec_from_file_location("build_bsd_package", SCRIPTS / "packaging/build-bsd-package.py")
 BSD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BSD)
 

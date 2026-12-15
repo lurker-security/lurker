@@ -27,7 +27,7 @@ def build_linux(case, inputs, identity, state, assets, kind):
             raise ValueError('Linux integration asset differs from the frozen product source')
     version = case.recipe['parameters']['version']
     package = case.work / ('candidate' + selected['suffix'])
-    argv = [inputs.tools['python'], '-B', str(inputs.source / 'scripts/build-linux-package.py'), '--archive', str(staged['archive']),
+    argv = [inputs.tools['python'], '-B', str(inputs.source / 'scripts/packaging/build-linux-package.py'), '--archive', str(staged['archive']),
             '--sha256', staged['sha256'], '--source-commit', inputs.product['commit'], '--version', version, '--output', str(package)]
     environment = inputs.environment | {'PYTHONDONTWRITEBYTECODE': '1'}
     case.command('native-package-exit', argv, inputs.source, environment)

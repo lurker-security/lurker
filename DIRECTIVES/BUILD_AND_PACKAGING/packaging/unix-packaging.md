@@ -1,10 +1,10 @@
 # Unix staging and package inputs
 
-From a clean checkout at an exact commit, `scripts/build-unix.py` builds both
+From a clean checkout at an exact commit, `scripts/packaging/build-unix.py` builds both
 products, builds missing private engines, and stages the applicable locked scope:
 
 ```bash
-python scripts/build-unix.py --source-commit "$(git rev-parse HEAD)" \
+python scripts/packaging/build-unix.py --source-commit "$(git rev-parse HEAD)" \
   --java-home "$JAVA_HOME" --output target/packages/lurker-native
 ```
 
@@ -45,7 +45,7 @@ Then run the native wrapper as the login user, supplying the archive checksum
 from the build receipt:
 
 ```bash
-python scripts/build-linux-package.py \
+python scripts/packaging/build-linux-package.py \
   --archive target/packages/lurker-native/package.tar.gz \
   --sha256 FULL_ARCHIVE_SHA256 --source-commit FULL_SOURCE_SHA \
   --version 0.1.0 --output target/packages/lurker_0.1.0_amd64.deb
@@ -66,7 +66,7 @@ passwordless elevation nor loads kernel modules.
 
 ## Portable Unix archives
 
-`scripts/stage-unix.py` stages Linux, FreeBSD, DragonFly BSD, NetBSD and OpenBSD artifacts. It does not build, install, elevate, run a payload, qualify encryption operations or change host permissions. macOS uses `scripts/build-macos-dmg.py` instead.
+`scripts/packaging/stage-unix.py` stages Linux, FreeBSD, DragonFly BSD, NetBSD and OpenBSD artifacts. It does not build, install, elevate, run a payload, qualify encryption operations or change host permissions. macOS uses `scripts/packaging/build-macos-dmg.py` instead.
 
 The package layout is:
 
@@ -101,7 +101,7 @@ Build the Rust products in a clean checkout at one exact commit, then record the
 
 ```bash
 cargo build --release -p lurker-cli -p lurker-helper
-python scripts/stage-unix.py record --kind binaries \
+python scripts/packaging/stage-unix.py record --kind binaries \
   --directory target/release --source-commit "$COMMIT" \
   --output target/rust-binaries.json
 ```
@@ -128,7 +128,7 @@ Artifact arguments are repeated `--backend KIND=DIRECTORY`. Supported kinds are 
 The creator's `creator-source.json` binds its binary, pinned revision and current source patch. Folder builder `gocryptfs.json` / `cryfs.json` bind revision, platform and executable checksum. Required folder patches also bind to exact selected source bytes through the builder's `PATCHES` and `PLATFORM_PATCHES` inventories. FreeBSD CryFS now requires unmodified upstream source and an empty patch inventory; older patched artifacts are rejected against this policy. Other platforms retain their exact existing patch sets. Manifests for unpatched engines may omit an empty patch map. Cryptomator's `manifest.json` binds the complete runtime/module tree to its dependency lock. The stager also compares its packaged `Main.java`, module descriptor and Maven project against the exact selected Lurker commit; a new helper cannot silently reuse an older private image. README-only changes do not require rebuilding Java. Linux userspace crypto payloads additionally require a file envelope because the older `sources.json` lists source pins without output hashes:
 
 ```bash
-python scripts/stage-unix.py record --kind veracrypt-userspace \
+python scripts/packaging/stage-unix.py record --kind veracrypt-userspace \
   --directory target/release/userspace --source-commit "$COMMIT" \
   --output target/release/userspace/artifact-manifest.json
 ```
@@ -139,7 +139,7 @@ A Linux example stages the privileged VeraCrypt route and native LUKS support:
 
 ```bash
 mkdir -m 700 target/packages
-python scripts/stage-unix.py stage --binaries target/release \
+python scripts/packaging/stage-unix.py stage --binaries target/release \
   --binary-manifest target/rust-binaries.json --source-commit "$COMMIT" \
   --select luks --select veracrypt \
   --backend veracrypt-create=target/release/userspace \

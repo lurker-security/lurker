@@ -23,8 +23,8 @@ class NativeReleaseTests(unittest.TestCase):
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
         self.root, self.source, self.git = self.fixture.root, self.fixture.source, self.fixture.git
-        script = self.source / "scripts/build-unix.py"
-        script.parent.mkdir()
+        script = self.source / "scripts/packaging/build-unix.py"
+        script.parent.mkdir(parents=True)
         self.seed = self.root / "input-stage.tar.gz"
         script.write_text('''import argparse,hashlib,pathlib,shutil
 p=argparse.ArgumentParser();p.add_argument("--output");a,_=p.parse_known_args()

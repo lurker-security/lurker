@@ -23,7 +23,7 @@ def build_bsd(case, inputs, identity, state, observe_inputs):
         raise ValueError('verified BSD staging changed before native packaging')
     version = case.recipe['parameters']['version']
     package = case.work/('lurker-'+version+'.tgz')
-    argv = [inputs.tools['python'], '-B', str(inputs.source/'scripts/build-bsd-package.py'), '--archive', str(staged['archive']),
+    argv = [inputs.tools['python'], '-B', str(inputs.source/'scripts/packaging/build-bsd-package.py'), '--archive', str(staged['archive']),
             '--sha256', staged['sha256'], '--commit', inputs.product['commit'], '--version', version, '--output', str(package)]
     environment = inputs.environment | {'PYTHONDONTWRITEBYTECODE': '1'}
     case.command('native-package-exit', argv, inputs.source, environment)

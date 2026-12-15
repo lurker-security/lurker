@@ -38,7 +38,7 @@ def build_pkg(case, inputs, identity, state):
         raise ValueError("verified native staging archive changed before packaging")
     version = case.recipe["parameters"]["version"]
     package = case.work / ("lurker-" + version + ".pkg")
-    argv = [inputs.tools["python"], str(inputs.source / "scripts/build-bsd-package.py"), "--archive", str(staged["archive"]),
+    argv = [inputs.tools["python"], str(inputs.source / "scripts/packaging/build-bsd-package.py"), "--archive", str(staged["archive"]),
             "--sha256", staged["sha256"], "--commit", inputs.product["commit"], "--version", version, "--output", str(package)]
     environment = inputs.environment | {"PYTHONDONTWRITEBYTECODE": "1"}
     case.command("native-package-exit", argv, inputs.source, environment)

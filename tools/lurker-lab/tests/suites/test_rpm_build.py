@@ -52,8 +52,8 @@ class NativeRpmBuilderControls(unittest.TestCase):
                 data = (self.source/source).read_bytes()
             self.contents[name] = data
         self.seed = self.root/'seed.rpm'
-        script = self.source/'scripts/build-linux-package.py'
-        script.parent.mkdir()
+        script = self.source/'scripts/packaging/build-linux-package.py'
+        script.parent.mkdir(parents=True)
         script.write_text('import pathlib,shutil,sys\nshutil.copyfile(' + repr(str(self.seed)) + ',pathlib.Path(sys.argv[sys.argv.index("--output")+1]))\n')
         archive = self.root/'tools.zip'
         packed = package_tools(archive)
@@ -90,7 +90,7 @@ class NativeRpmBuilderControls(unittest.TestCase):
         self.assertNotIn('candidate', state)
 
     def test_successful_wrapper_with_no_rpm_is_a_fixed_failed_assertion(self):
-        (self.source/'scripts/build-linux-package.py').write_text('raise SystemExit(0)\n')
+        (self.source/'scripts/packaging/build-linux-package.py').write_text('raise SystemExit(0)\n')
         state = {'staged': self.stage}
         result = self.case().run(lambda case: build_linux(case, self.inputs, self.identity, state, self.assets, "rpm"))
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'native-package-valid'))

@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-SCRIPT = Path(__file__).resolve().parents[1] / "build-unix.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "packaging/build-unix.py"
 spec = importlib.util.spec_from_file_location("unix_builder", SCRIPT)
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)

@@ -10,7 +10,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-SPEC = importlib.util.spec_from_file_location("macos_backend", Path(__file__).parents[1] / "macos_backend.py")
+SPEC = importlib.util.spec_from_file_location("macos_backend", Path(__file__).parents[1] / "packaging/macos_backend.py")
 backend = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(backend)
 
@@ -125,7 +125,7 @@ class MacBackendTests(unittest.TestCase):
                 backend.verify_cryptomator_manifest(root, manifest, project, "arm64")
 
     def dmg_builder(self):
-        spec = importlib.util.spec_from_file_location("macos_dmg", Path(__file__).parents[1] / "build-macos-dmg.py")
+        spec = importlib.util.spec_from_file_location("macos_dmg", Path(__file__).parents[1] / "packaging/build-macos-dmg.py")
         dmg = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {"macos_backend": backend}):
             spec.loader.exec_module(dmg)
@@ -230,7 +230,7 @@ class MacBackendTests(unittest.TestCase):
                     backend.source("fixture", cache, offline=True, patches=(approved_patch,))
 
     def test_backend_cache_isolates_compilers_and_sdks_without_removing_compatible_objects(self):
-        spec = importlib.util.spec_from_file_location("macos_build", Path(__file__).parents[1] / "build-macos-backends.py")
+        spec = importlib.util.spec_from_file_location("macos_build", Path(__file__).parents[1] / "packaging/build-macos-backends.py")
         builder = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {"macos_backend": backend}):
             spec.loader.exec_module(builder)
