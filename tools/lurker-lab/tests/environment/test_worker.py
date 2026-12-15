@@ -141,6 +141,8 @@ class WorkerTests(unittest.TestCase):
             stack.enter_context(patch.dict(os.environ, dict(os.environ)))
             stack.enter_context(patch("lurker_lab.environment.worker.HostLock"))
             stack.enter_context(patch("lurker_lab.common.macos.capabilities", return_value=[]))
+            brew = {"state": "ready", "version": "Homebrew 5.0", "path": "/opt/homebrew/bin/brew"}
+            stack.enter_context(patch("lurker_lab.environment.homebrew_bootstrap.inspect", return_value=brew))
             replacements = {
                 "parse_identity": identity,
                 "measure_resources": ({}, []),
@@ -158,6 +160,9 @@ class WorkerTests(unittest.TestCase):
             ]))
             activation = stack.enter_context(patch("lurker_lab.environment.worker.activation.prepare", return_value=([], {"id": "development.activation", "status": "ready"})))
             result = execute(request, root)
+            observed = {c["id"]: c for c in result["receipt"]["capabilities"]}
+            self.assertEqual(observed["macos.homebrew"]["observed"], brew)
+            self.assertEqual(observed["macos.homebrew"]["status"], "ready")
             environment = activation.call_args.args[1]
             self.assertEqual(environment["PYTHONPATH"], "/private/dmg-site")
             self.assertEqual(environment["PYTHONDONTWRITEBYTECODE"], "1")

@@ -303,6 +303,11 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
                                            settings[name] == expected, "Apply the managed FreeBSD setup settings."))
     if host.id == "macos":
         from lurker_lab.common import macos
+        if request["action"] != "doctor":
+            from . import homebrew_bootstrap
+            brew = homebrew_bootstrap.inspect()
+            capabilities.append(capability("macos.homebrew", {"prefix": "/opt/homebrew"}, brew,
+                                           brew["state"] == "ready", "Check the native Homebrew installation."))
         python = toolchains.get('tools', {}).get('python')
         if not python:
             python = next((item['observed'].get('path') for item in capabilities if item['id'] == 'tool.python'), None)

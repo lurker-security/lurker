@@ -72,6 +72,9 @@ def checklist(profile, identity, bootstrap, native):
         return rows
     for check in native["capabilities"]:
         name = check["id"]
+        if name == "macos.homebrew":
+            add("Host", "Homebrew", "arm64", describe(check["observed"]), check["status"], check["action"])
+            continue
         expected = check.get("expected", {})
         minimum = None
         if isinstance(expected, dict):

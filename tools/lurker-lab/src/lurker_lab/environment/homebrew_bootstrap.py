@@ -1,6 +1,7 @@
 """Install a missing native Homebrew with the pinned official installer."""
 
 import base64
+import subprocess
 from pathlib import Path
 
 from lurker_lab.common.downloads import fetch_pinned
@@ -53,8 +54,11 @@ test "$(/usr/bin/wc -c < "$installer" | /usr/bin/tr -d ' ')" = "$3"
 '''
 
 
-def inspect(transport):
-    result = transport.shell(PROBE)
+def inspect(transport=None):
+    if transport is None:
+        result = subprocess.run(["/bin/sh", "-c", PROBE], capture_output=True, timeout=60, check=True)
+    else:
+        result = transport.shell(PROBE)
     state, separator, version = result.stdout.decode().rstrip("\n").partition("\t")
     if (not separator or state not in ("absent", "ready", "broken")
             or (state == "ready") != bool(version) or any(c in version for c in "\n\t\r")):
