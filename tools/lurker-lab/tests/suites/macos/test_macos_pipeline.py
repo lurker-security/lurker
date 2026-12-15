@@ -67,8 +67,8 @@ class MacPipelineControls(unittest.TestCase):
         site = self.root / 'private-site'
         site.mkdir()
         (site / 'inert_sdk_probe.py').write_text('value = "selected-private-sdk"\n')
-        scripts = self.source / 'scripts'
-        scripts.mkdir()
+        scripts = self.source / 'tools/lurker-lab/scripts'
+        scripts.mkdir(parents=True)
         builder = scripts / 'probe.py'
         builder.write_text('import inert_sdk_probe,json,os,sys;print(json.dumps({"sdk":inert_sdk_probe.value,"jobs":os.environ["CARGO_BUILD_JOBS"],"argv":sys.argv,"mask":os.umask(0o022)}))')
         result = subprocess.run([sys.executable, '-I', '-B', '-c', SCRIPT, str(site), '2', str(builder), '--probe'], capture_output=True, text=True, check=True)
