@@ -61,19 +61,16 @@ Keep site data, notes and output outside Git. Scripts alone run the operation.
 
 ### Continue an incomplete qualification
 
-Keep every verified PASS. Check the saved receipt, target, revision, size
+For each PASS, check the saved receipt, target, revision, size
 and SHA-256 against the package. Reuse the original bytes. Recover a missing
 manifest from verified records. Never rebuild a passing target to complete
 a report, repeat QA or retry another target.
 
 Collect outstanding results first. Retry only failed, blocked or interrupted
 targets that still need a package. Confirm that prior work has stopped.
-Reuse a verified completed stage when possible. Preserve all original
-results and record the actual revision for each package.
+Reuse a verified completed stage when possible. Record the actual revision for each package.
 
-After collection, keep the operation directory and its package directory
-in place. Fix the reported cause. Run the following command with the latest
-operation ID and a fresh destination.
+Fix the reported cause. Run this command with the latest operation ID and a fresh destination.
 
 ```sh
 lurker-build retry --config site.toml --operation OPERATION_ID --repo ./lurker --commit PRODUCT_COMMIT --output ./retry-packages
@@ -83,7 +80,7 @@ Use the same package version. The command checks the earlier receipts,
 logs and package bytes. It copies verified packages to the new destination
 and records their original operation IDs and revisions. Only unfinished
 targets get a new worker. If a passing package fails verification, recover
-the original evidence before retrying. Keep the new operation ID for
+the original evidence before retrying. Use the new operation ID for
 collection, verification and any subsequent retry.
 
 ### Platform requirements
@@ -151,7 +148,7 @@ of unrelated processes. Check that other hosts finish independently.
 - In `build/verify.py`, keep the original build result intact. Show a
   separate unsuccessful verification verdict and reason if the package,
   receipt or log fails verification. Never present that verification as PASS.
-- Keep `results.json`, `report.html` and per-target logs under the operation
+- Write `results.json`, `report.html` and per-target logs under the operation
   directory. Print their paths and the package directory. For each target
   show the source and tool revisions, identity, stages, durations, first
   problem, log links, package path, size, SHA-256, cleanup and retained
@@ -195,10 +192,9 @@ twice offline and compare the HTML bytes.
   does not require `emerge`. On openSUSE, use the selected Go installation
   and package metadata to locate its license.
 - Validate each native package format independently.
-- Transfer redacted logs together per host. Keep individual log names,
-  digests and report links. After verified collection, remove only owned
-  temporary checkouts and redundant copies. Preserve required archives,
-  logs, failure evidence, shared caches and files needed for recovery.
+- Transfer redacted logs together per host with their names, digests and
+  report links. After verified collection, remove only owned temporary
+  checkouts and redundant copies.
 
 **Check.** Exercise missing tools, a missing platform asset, low space,
 duplicate hosts and a changed source bundle separately. Verify that unrelated
@@ -216,7 +212,7 @@ duration and log digest. Leave installation, B06 and product tests to QA.
 
 | Targets | Current files in `build/` or `common/` | Native procedure and checks |
 | --- | --- | --- |
-| All Unix targets | `release.py`, `unix_stage.py`, `staging_cleanup.py` | [Unix staging](packaging/unix-packaging.md) and [staging controls](CHECKS.md#unix-staging-controls). Preserve the verified archive and clean only owned duplicate output. |
+| All Unix targets | `release.py`, `unix_stage.py`, `staging_cleanup.py` | [Unix staging](packaging/unix-packaging.md) and [staging controls](CHECKS.md#unix-staging-controls). Remove only owned duplicate output. |
 | Debian, Ubuntu | `deb_build.py`, `deb_package.py` | [DEB](packaging/unix-packaging.md#debian-and-ubuntu-packages). Verify payload, control data and desktop integration. |
 | Arch Linux, Fedora, openSUSE Leap | `linux_build.py`, `arch_package.py`, `rpm_package.py` | [Linux packages](packaging/linux-native-packaging.md), [Arch checks](CHECKS.md#arch-package-controls) and [RPM checks](CHECKS.md#linux-rpm-controls). |
 | Gentoo | `linux_build.py`, `gentoo_package.py` | [Portage](packaging/linux-native-packaging.md#gentoo-portage) and [bundle audit](CHECKS.md#gentoo-package-controls). Publish the verified local repository and prebuilt payload together. |
@@ -243,7 +239,7 @@ all targets. It runs R05 on Linux and BSD. It runs Y03 only on DragonFly
 BSD. Use the [source check requirements](CHECKS.md#source-validation) for
 native tools and pinned inputs.
 
-Keep the operation ID. The command prints the paths to the JSON and HTML
+The command prints the paths to the JSON and HTML
 reports. Use `lurker-build collect --config site.toml --operation OPERATION_ID`
 to resume collection. These checks can compile test binaries. They do not
 create a release or a package manifest. Neither the release command nor
@@ -251,9 +247,8 @@ Test Suites runs these source checks.
 
 ## Verify a closed operation offline
 
-Keep the original operation directory. Copy the entire output directory,
-including `manifest.json`, to a new location. Keep the relative paths.
-Run this check before you give the packages to QA.
+Before QA, verify the packages against the build operation directory.
+If you move the packages, include `manifest.json` and use the same relative paths.
 
 ```sh
 lurker-build verify --operation-dir OUTPUT_ROOT/builds/OPERATION_ID --packages ./relocated-packages > verification.json
