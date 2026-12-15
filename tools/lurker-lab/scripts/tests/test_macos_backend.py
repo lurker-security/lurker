@@ -43,7 +43,7 @@ class MacBackendTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "lurker-veracrypt").write_bytes(b"private")
-            project_root = Path(__file__).parents[2]
+            project_root = Path(__file__).parents[4]
             manifest = {"fuse_runtime": {"implementation": "macfuse", "version": "2.9.9"},
                         "veracrypt_revision": backend.VC_REVISION,
                         "source_archives": {n: {"url": s[0], "sha256": s[1]} for n, s in backend.SOURCES.items()},
@@ -67,8 +67,8 @@ class MacBackendTests(unittest.TestCase):
 
     def test_folder_package_binds_darwin_patches_private_libraries_and_notices(self):
         import copy
-        project = Path(__file__).parents[2]
-        recipe = "scripts/backends/build-folder-backends.py"
+        project = Path(__file__).parents[4]
+        recipe = "tools/lurker-lab/scripts/backends/build-folder-backends.py"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             for relative in ["cryfs", "cryfs-libs/libomp.dylib", "licenses/cryfs/LICENSE.txt", "licenses/cryfs/native/llvm-openmp/LICENSE.TXT"]:
@@ -103,7 +103,7 @@ class MacBackendTests(unittest.TestCase):
 
     def test_cryptomator_package_rejects_old_helper_even_with_current_dependency_lock(self):
         import json
-        project = Path(__file__).parents[2]
+        project = Path(__file__).parents[4]
         source = project / "lurker/native/folder/cryptomator"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary); files = {}

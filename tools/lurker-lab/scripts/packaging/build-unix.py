@@ -17,15 +17,16 @@ import subprocess
 import sys
 import time
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 
 
 def stager():
-    spec = importlib.util.spec_from_file_location("lurker_unix_stager", ROOT / "scripts/packaging/stage-unix.py")
+    script = Path(__file__).with_name("stage-unix.py")
+    spec = importlib.util.spec_from_file_location("lurker_unix_stager", script)
     module = importlib.util.module_from_spec(spec)
     # Execute the reviewed source directly; loading a generated pyc would also
     # mutate an otherwise immutable deployed snapshot before verification.
-    exec(compile((ROOT / "scripts/packaging/stage-unix.py").read_bytes(), str(ROOT / "scripts/packaging/stage-unix.py"), "exec"), module.__dict__)
+    exec(compile(script.read_bytes(), str(script), "exec"), module.__dict__)
     return module
 
 
@@ -86,11 +87,11 @@ def supplied_artifacts(values, selected, system, module):
 
 def veracrypt_inputs(system):
     if system == "Linux":
-        return ["scripts/backends/build-linux-userspace.py", "scripts/backends/linux_wx.py",
-                "scripts/backends/linux_private_elf.py", "lurker/native/linux/userspace", "lurker/native/shared/veracrypt"]
+        return ["tools/lurker-lab/scripts/backends/build-linux-userspace.py", "tools/lurker-lab/scripts/backends/linux_wx.py",
+                "tools/lurker-lab/scripts/backends/linux_private_elf.py", "lurker/native/linux/userspace", "lurker/native/shared/veracrypt"]
     if system == "DragonFly":
-        return ["scripts/backends/build-dragonfly-tcplay.py", "lurker/native/dragonflybsd/tcplay"]
-    return ["scripts/backends/build-bsd-backends.py", "lurker/native/shared/bsd-veracrypt", "lurker/native/shared/veracrypt"]
+        return ["tools/lurker-lab/scripts/backends/build-dragonfly-tcplay.py", "lurker/native/dragonflybsd/tcplay"]
+    return ["tools/lurker-lab/scripts/backends/build-bsd-backends.py", "lurker/native/shared/bsd-veracrypt", "lurker/native/shared/veracrypt"]
 
 
 def native_key(source, system, prefixes, java_home=None):
@@ -126,7 +127,7 @@ def native_key(source, system, prefixes, java_home=None):
 def recipe(args, system, selected, artifacts, cache, work, module):
     """Return argv stages; never invoke a shell or execute a storage payload."""
     python = sys.executable
-    scripts = ROOT / "scripts"
+    scripts = Path(__file__).resolve().parents[1]
     source_args = ["--source-root", str(ROOT), "--source-commit", args.source_commit]
     if args.source_manifest:
         source_args += ["--source-manifest", str(args.source_manifest)]
@@ -371,9 +372,9 @@ def main():
         artifacts = supplied_artifacts(args.backend, selected, system, module)
         args.native_keys = {
             "veracrypt": native_key(source, system, veracrypt_inputs(system)),
-            "folders": native_key(source, system, ["scripts/backends/build-folder-backends.py", "lurker/native/folder/cryfs"]),
-            "cryptomator": native_key(source, system, ["scripts/backends/build-cryptomator.py", "lurker/native/folder/cryptomator"]
-                                     + (["scripts/backends/build-freebsd-cryptomator.py"] if system == "FreeBSD" else []), args.java_home),
+            "folders": native_key(source, system, ["tools/lurker-lab/scripts/backends/build-folder-backends.py", "lurker/native/folder/cryfs"]),
+            "cryptomator": native_key(source, system, ["tools/lurker-lab/scripts/backends/build-cryptomator.py", "lurker/native/folder/cryptomator"]
+                                     + (["tools/lurker-lab/scripts/backends/build-freebsd-cryptomator.py"] if system == "FreeBSD" else []), args.java_home),
         }
         cache = args.cache_root.expanduser().absolute() / (system + "-" + platform.machine())
         cache.mkdir(mode=0o700, parents=True, exist_ok=True)

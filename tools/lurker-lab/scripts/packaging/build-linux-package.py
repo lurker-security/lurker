@@ -52,7 +52,7 @@ def copy_layout(prefix, image):
         launcher = image / "usr/bin" / product
         launcher.parent.mkdir(parents=True, exist_ok=True)
         launcher.symlink_to("../lib/lurker/bin/" + product)
-    artwork = SCRIPTS.parents[1] / "assets"
+    artwork = SCRIPTS.parents[3] / "assets"
     assets = {
         "usr/share/applications/io.lurker.desktop.desktop":
             artwork / "linux/io.lurker.desktop.desktop",

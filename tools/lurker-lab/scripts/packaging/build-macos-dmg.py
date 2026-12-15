@@ -18,7 +18,7 @@ from macos_backend import (
     verify_cryptomator_manifest, verify_folder_manifest, verify_gocryptfs_fuse_helper, verify_veracrypt_manifest,
 )
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 
 
 def run(*arguments, capture=False, umask=-1):
@@ -71,7 +71,7 @@ def layout_tools():
         raise SystemExit(
             "Install DMG build dependencies first:\n"
             "uv venv build/macos-dmg-tools\n"
-            "uv pip install --python build/macos-dmg-tools/bin/python -r scripts/packaging/requirements-macos-dmg.txt"
+            "uv pip install --python build/macos-dmg-tools/bin/python -r tools/lurker-lab/scripts/packaging/requirements-macos-dmg.txt"
         )
 
 
@@ -127,7 +127,7 @@ def main():
     backend_root = Path(metadata["target_directory"]) / "release/macos-backends"
     provenance_file = backend_root / "provenance.json"
     if not provenance_file.is_file():
-        raise SystemExit("Build the private backend first: python scripts/packaging/build-macos-backends.py")
+        raise SystemExit("Build the private backend first: python tools/lurker-lab/scripts/packaging/build-macos-backends.py")
     provenance = json.loads(provenance_file.read_text())
     selected_fuse = verify_veracrypt_manifest(backend_root, provenance, ROOT)
     output = ROOT / "dist"
