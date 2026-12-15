@@ -8,16 +8,16 @@ Record the exit, ordered event trace, case counts and digest of each output.
 | --- | --- | --- |
 | T01 | Parse the inventory example. Change every SSH alias and all four Mac tool paths. | Produce eleven host plans with the same case keys. Dispatch to the new aliases. Invoke the configured tool paths. |
 | T02 | Remove one host, repeat an alias, overlap two roots or give an unknown key. Test each separately. | Exit 64 before SSH. Report the invalid field. No host changes. |
-| T03 | Resolve two aliases to one native host identity. Then supply a Linux host with the wrong distribution. | Refuse work on the conflicting hosts before installation. Preserve the other hosts' evidence. |
+| T03 | Resolve two aliases to one native host identity. Then supply a Linux host with the wrong distribution. | Refuse work on the conflicting hosts before installation. Verify that other hosts' results are unchanged. |
 | T04-preflight | Check the supplied package on prepared development hosts. Leave existing checkouts and build tools in place. Simulate missing worker Python and a missing case-specific tool separately. | With the supplied package and required runtime tools, run product cases. When Python is absent, report BLOCKED with the cause for that host even without a worker receipt. A missing case tool blocks only its cases. Never install prerequisites. Continue other hosts. |
 | T05 | Disconnect after the host accepts a launch token but before the coordinator reads the reply. | Reconnect automatically in the original command. Collect 11 PASS. Count one launch per host, zero builds and one terminal receipt per case key. |
 | T06 | Withhold one host at the collection deadline. Give the other ten one passing case each. | Show all eleven rows. Count 10 PASS and 1 ERROR. Show the collection deadline and cause. Return INCOMPLETE and exit 2. |
-| T07 | Deliver the eleventh passing receipt later. Repeat the same transfer twice. | The new snapshot has 11 PASS and exit 0. Preserve the first snapshot. Count the new case once. |
+| T07 | Deliver the eleventh passing receipt later. Repeat the same transfer twice. | The new snapshot has 11 PASS and exit 0. Count the new case once. |
 | T08 | Change one evidence byte, swap host IDs, supply a duplicate JSON key or change the product revision. | Reject the affected input. Record ERROR with RESULT_INTEGRITY_ERROR. Preserve unrelated results. |
 | T09 | Mark a partial assertion list PASS. Then use a valid FAIL prefix in a separate round. | The incomplete PASS gives ERROR with RESULT_INTEGRITY_ERROR. The second case is FAIL with its first failed assertion. |
 | T10 | Block a required driver. Fail an independent product assertion on another host. | Keep both causes. Return FAIL and exit 1. Continue unrelated cases. |
 | T11 | Exceed the storage action deadline while its native worker is still live. | For a verified product timeout, record FAIL. For loss of observation alone, record ERROR at the collection deadline. Retain the resource and lock. Never start a replacement worker. |
-| T12 | Change a verified case receipt after terminal publication. Replay the earlier snapshot. | Detect the conflict. Preserve the original verified bytes. Rendering the original snapshot produces identical HTML. |
+| T12 | Change a verified case receipt after terminal publication. Replay the earlier snapshot. | Detect the conflict. Replay the verified input and require identical HTML. |
 | T13 | Supply markup, Unicode, a long case key and a redacted multiline log larger than 4096 bytes. | Display literal text. End the excerpt on a complete character. Verify the full log length and link. |
 | T14 | Supply a traversal path, absolute path, symbolic link or external URL in an evidence manifest. | Reject the bundle before copying or linking its contents. No reference leaves the evidence root. |
 | T15 | Render 101 cases on each of eleven hosts. Assign three hosts PASS and two each FAIL, BLOCKED, MISSING and INVALID. | In the new view, count 303 PASS, 202 FAIL, 202 BLOCKED and 404 ERROR from the legacy inputs. Show 20 exceptions and 788 additional exceptions. Preserve 1111 detail rows. |
@@ -28,7 +28,7 @@ Record the exit, ordered event trace, case counts and digest of each output.
 
 T01, T03, T05–T10 and T19 use a reduced planner fixture with one required case per host.
 T15 uses synthetic legacy inputs to test counting and compatibility. Also verify progress in the [six-status report](REPORT.md#classify-each-planned-key).
-Give one key each status. Count six keys, two executed cases and three exceptions. Preserve the original archive on replay.
+Give one key each status. Count six keys, two executed cases and three exceptions. Replay must not modify its input.
 For each template test, render the host summary, host detail, round summary and round detail.
 Open the output with the network disabled. Check local links and fragment targets.
 Check a 375-pixel viewport and a desktop viewport. Keep wide tables inside their scroll area.
@@ -78,8 +78,8 @@ PYTHONPATH=tools/lurker-lab/src python -B tools/lurker-lab/tests/suites/run_cont
 The [selection](../../tools/lurker-lab/src/lurker_lab/suites/control_evidence.py)
 maps each ID to specific checks. The command runs each unique check once.
 It records the test source digest, counts and output under `control-evidence`.
-Keep this directory with `supplemental`. The report reader checks the trace
-digests and derives the outcomes. An earlier record without this evidence
+The report reader checks the trace digests in `control-evidence` beside
+`supplemental` and derives the outcomes. An earlier record without this evidence
 is a historical observation. The command writes `full-report/index.html`,
 renders it a second time and compares the bytes.
 
