@@ -17,7 +17,7 @@ static void wait_calls(struct context *c,int n) { struct timespec end; assert(!c
 static void finish(struct context *c) { assert(!pthread_cond_destroy(&c->changed)); assert(!pthread_mutex_destroy(&c->lock)); }
 static void *release_callback(void *opaque) { struct context *c=opaque; pause_ms(30); assert(!pthread_mutex_lock(&c->lock)); c->released=1; assert(!pthread_cond_broadcast(&c->changed)); assert(!pthread_mutex_unlock(&c->lock)); return NULL; }
 int main(void) {
- assert(getuid()==1300 && geteuid()==1300); struct context c;
+ assert(getuid() != 0 && geteuid() == getuid()); struct context c;
  init(&c,0); df_timer_free(c.timer); df_timers_quiesce(); assert(c.calls==0); finish(&c);
  init(&c,0); assert(!df_timer_set_oneshot(c.timer,120000000)); assert(!df_timer_set_oneshot(c.timer,5000000)); wait_calls(&c,1); pause_ms(150); df_timer_free(c.timer); df_timers_quiesce(); assert(c.calls==1); finish(&c);
  init(&c,1); assert(!df_timer_set_oneshot(c.timer,1000000)); wait_calls(&c,5); df_timer_free(c.timer); df_timers_quiesce(); assert(c.calls==5); finish(&c);
