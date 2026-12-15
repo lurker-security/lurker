@@ -54,7 +54,7 @@ class DoctorTests(unittest.TestCase):
 
 
 class DoctorCommandTests(unittest.TestCase):
-    def invoke(self, *options, offline=None, no_python=False):
+    def invoke(self, *options, offline=None, no_python=False, inventory_error=False):
         from contextlib import redirect_stdout
         from io import StringIO
         from lurker_lab.environment.cli import main
@@ -69,6 +69,8 @@ class DoctorCommandTests(unittest.TestCase):
             return results, {offline: "offline"} if offline else {}
 
         def native(transport, python, host, identity, profile, archive, *, bootstrap):
+            if inventory_error:
+                raise RuntimeError("package manager unavailable")
             installed = dict.fromkeys(profile["packages"], "1.0")
             installed.update(profile.get("package_minimums", {}))
             return {"installed": installed, "proposed": [], "providers": {}, "capabilities": [
@@ -98,6 +100,14 @@ class DoctorCommandTests(unittest.TestCase):
         self.assertEqual(list(hosts), list(load_site(EXAMPLE).hosts))
         self.assertEqual(hosts["debian"]["reason"], "offline")
         self.assertEqual(sum(item["status"] == "ready" for item in hosts.values()), 10)
+
+    def test_unavailable_package_manager_does_not_propose_reinstalling_everything(self):
+        code, output = self.invoke("--host", "macos", inventory_error=True)
+        self.assertEqual(code, 2)
+        self.assertIn("package manager unavailable", output)
+        self.assertIn("[x] python", output)
+        self.assertIn("[?] maven", output)
+        self.assertNotIn("Run apply to request", output)
 
     def test_terminal_checklist_reports_versions_and_blocked_bootstrap(self):
         code, output = self.invoke("--host", "openbsd")

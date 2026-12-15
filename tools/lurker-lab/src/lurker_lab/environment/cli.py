@@ -44,6 +44,7 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
         profile = load_profile(host.id)
         identity = identities[host.id]
         transport = SSH(host)
+        tools = None
         try:
             tools = resolve(transport)
             native = None
@@ -60,7 +61,8 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
                     "proposed_bootstrap": [] if invalid else missing_packages(profile, tools),
                     "dependency_packages": profile["packages"], "native_packages": native, "checks": checks}
         except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
-            return {"status": "blocked", "reason": str(error)}
+            return {"status": "blocked", "reason": str(error),
+                    "checks": checklist(profile, identity.record(), tools, None)}
 
     with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
         records = {host.id: result for host, result in zip(selected, pool.map(diagnose, selected))}

@@ -44,14 +44,14 @@ def checklist(profile, identity, bootstrap, native):
         version = native["installed"].get(name)
         alternative = native.get("providers", {}).get(name)
         if alternative:
-            add("Packages", name, needed, describe(alternative))
+            add("Packages", name, "provided by", describe(alternative))
         elif satisfies(profile, name, version):
             add("Packages", name, needed, version)
         else:
             add("Packages", name, needed, version or "missing", "incompatible" if version else "missing",
                 "Run apply to request a compatible package.")
     if native is None:
-        add("Environment", "native checks", "Python >= 3.11", "unchecked", "unchecked")
+        add("Environment", "native checks", "working inspection", "unchecked", "unchecked")
         return rows
     for check in native["capabilities"]:
         name = check["id"]
