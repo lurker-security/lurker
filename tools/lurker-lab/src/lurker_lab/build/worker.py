@@ -96,7 +96,7 @@ def execute(request, job):
         if identity.system == "OpenBSD":
             report["compiler_data_limit"] = compiler_data_limit()
         prepare_layout(roots)
-        temporary = prepare_temporary()
+        temporary = prepare_temporary(roots.get("temp_root"))
         atomic_json(job / "temporary.json", temporary)
         source = bool(request.get("controls"))
         names = MAC_ASSETS if host.id == "macos" else LINUX_ASSETS if identity.system == "Linux" else ()
@@ -127,7 +127,7 @@ def execute(request, job):
         report["problem"] = redact(f"{type(error).__name__}: {error}")
     if lock is not None:
         cleanup = {"target": retire_build_target(job, eligible=not report["retained"]),
-                   "temporary": retire_temporary(temporary, eligible=not report["retained"])}
+                   "temporary": retire_temporary(temporary, eligible=not report["retained"], temp_root=roots.get("temp_root"))}
         report["cleanup"] = cleanup
         if not report["retained"] and all(item["clean"] for item in cleanup.values()):
             try:

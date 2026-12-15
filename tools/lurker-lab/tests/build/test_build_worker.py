@@ -24,12 +24,20 @@ class BuildWorkerControls(unittest.TestCase):
                             assets=dict.fromkeys(worker.LINUX_ASSETS, "a" * 64))
         self.lock = self.enterContext(patch.object(worker, "HostLock")).return_value
         self.enterContext(patch.object(worker, "validate", return_value=(self.host, identity, roots)))
-        self.enterContext(patch.object(worker, "prepare_temporary", return_value={"path": str(self.job)}))
+        self.temporary = self.enterContext(patch.object(worker, "prepare_temporary", return_value={"path": str(self.job)}))
         self.retire = self.enterContext(patch.object(worker, "retire_temporary", return_value={"clean": True}))
         self.observe = self.enterContext(patch.object(worker, "observe", return_value=({}, {}, {})))
         self.space = self.enterContext(patch.object(worker, "check_space"))
         self.checkout = self.enterContext(patch.object(worker, "checkout"))
         self.produce = self.enterContext(patch.object(worker, "produce"))
+
+    def test_blocked_build_retires_scratch_under_its_assigned_parent(self):
+        self.host.roots["temp_root"] = str(self.job / "scratch")
+        self.observe.side_effect = BuildStopped("BLOCKED", "offline")
+        result = worker.execute(self.request, self.job)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.temporary.assert_called_once_with(self.host.roots["temp_root"])
+        self.assertEqual(self.retire.call_args.kwargs["temp_root"], self.host.roots["temp_root"])
 
     def test_openbsd_compiler_limit_respects_login_policy(self):
         import resource

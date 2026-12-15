@@ -335,7 +335,7 @@ def prepare_workspace(host, profile, identity, roots, facts, job, checkout, sour
     temporary = None
     if observed["ready"]:
         try:
-            temporary = prepare_temporary()
+            temporary = prepare_temporary(roots.get("temp_root"))
             atomic_json(job / "temporary.json", temporary)
         except (OSError, ValueError):
             observed["ready"] = False
@@ -695,7 +695,8 @@ def execute(request, job, *, resume=None, source_profile=None):
         atomic_json(facts / "evidence/build-target-retirement.json", retirement)
         if not retirement["clean"] and not retained:
             retained.append("build-target")
-    temporary_retirement = retire_temporary(temporary, eligible=not retained, confirmed_reboot=len(boot_ids) > 1)
+    temporary_retirement = retire_temporary(temporary, eligible=not retained, confirmed_reboot=len(boot_ids) > 1,
+                                            temp_root=roots.get("temp_root"))
     atomic_json(facts / "evidence/build-temporary-retirement.json", temporary_retirement)
     if not temporary_retirement["clean"] and not retained:
         retained.append("build-temporary")

@@ -41,8 +41,8 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.job = self.root / "worker-job"
         self.job.mkdir(mode=0o700)
         self.request = self.packet(self.archive)
-        def tracked_temporary():
-            value = prepare_temporary()
+        def tracked_temporary(temp_root):
+            value = prepare_temporary(temp_root)
             self.addCleanup(shutil.rmtree, value["path"], ignore_errors=True)
             return value
         temporary = patch("lurker_lab.suites.worker.prepare_temporary", side_effect=tracked_temporary)
