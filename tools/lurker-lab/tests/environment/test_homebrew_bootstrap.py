@@ -1,6 +1,7 @@
 import base64
 import hashlib
 from pathlib import Path
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -8,7 +9,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import read_json
 from lurker_lab.common.transport.ssh import RemoteCommandError
-from lurker_lab.environment.homebrew_bootstrap import INSTALL, prepare
+from lurker_lab.environment.homebrew_bootstrap import INSTALL, inspect, prepare
 
 
 MAC = SimpleNamespace(system="Darwin", arch="arm64", machine="mac", boot="boot", uid=501)
@@ -17,6 +18,28 @@ READY = ABSENT | {"state": "ready"}
 
 
 class HomebrewBootstrapTests(unittest.TestCase):
+    def test_probe_reports_absent_partial_wrong_prefix_and_working_brew(self):
+        with tempfile.TemporaryDirectory() as directory:
+            prefix = Path(directory)
+            brew = prefix / "bin/brew"
+
+            def shell(script):
+                return subprocess.run(["/bin/sh", "-c", script.replace("/opt/homebrew", directory)],
+                                      check=True, capture_output=True)
+
+            transport = SimpleNamespace(shell=shell)
+            self.assertEqual(inspect(transport)["state"], "absent")
+            (prefix / "Library/Homebrew").mkdir(parents=True)
+            self.assertEqual(inspect(transport)["state"], "broken")
+            brew.parent.mkdir()
+            brew.write_text("#!/bin/sh\necho /usr/local\n")
+            brew.chmod(0o700)
+            self.assertEqual(inspect(transport)["state"], "broken")
+            brew.write_text('#!/bin/sh\nset -eu\ntest "$HOMEBREW_NO_AUTO_UPDATE" = 1\n'
+                            'case "$1" in\n--prefix) echo ' + directory + ';;\n'
+                            '--version) echo "Homebrew 5.0"; echo "detail";;\n*) exit 1;;\nesac\n')
+            self.assertEqual(inspect(transport), READY | {"version": "Homebrew 5.0"})
+
     def test_existing_prefix_does_not_download_or_install(self):
         with patch("lurker_lab.environment.homebrew_bootstrap.inspect", return_value=READY), \
              patch("lurker_lab.environment.homebrew_bootstrap.fetch_pinned") as fetch, \
@@ -25,7 +48,7 @@ class HomebrewBootstrapTests(unittest.TestCase):
             fetch.assert_not_called()
             run.assert_not_called()
 
-    def test_missing_prefix_uses_frozen_installer_and_collects_same_job_on_resume(self):
+    def test_missing_prefix_installs_once_and_reuses_a_completed_job_on_resume(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             archive = root / "installer"
@@ -43,14 +66,16 @@ class HomebrewBootstrapTests(unittest.TestCase):
                 self.assertEqual(arguments[1:], [pin["sha256"], str(pin["bytes"])])
                 return state
 
-            with patch("lurker_lab.environment.homebrew_bootstrap.inspect", side_effect=[ABSENT, READY, READY, READY]), \
+            with patch("lurker_lab.environment.homebrew_bootstrap.inspect", side_effect=[ABSENT, READY, READY, ABSENT]), \
                  patch("lurker_lab.environment.homebrew_bootstrap.INSTALLER", pin), \
                  patch("lurker_lab.environment.homebrew_bootstrap.fetch_pinned", return_value=archive), \
                  patch("lurker_lab.environment.homebrew_bootstrap.bootstrap_jobs.run", side_effect=install) as run:
                 first = prepare(Mock(), MAC, root="/work/bootstrap/op-homebrew", token="a" * 32, journal=journal)
                 second = prepare(Mock(), MAC, root="/work/bootstrap/op-homebrew", token="a" * 32, journal=journal)
+                with self.assertRaisesRegex(RemoteCommandError, "Restore the completed"):
+                    prepare(Mock(), MAC, root="/work/bootstrap/op-homebrew", token="a" * 32, journal=journal)
             self.assertEqual(first, second)
-            self.assertEqual(run.call_count, 2)
+            run.assert_called_once()
             self.assertEqual(first[0]["owner"], 501)
             self.assertEqual(read_json(journal)["status"], "ready")
 

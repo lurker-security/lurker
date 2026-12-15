@@ -16,16 +16,19 @@ INSTALLER = {"commit": "1ab2a262b99a9ad41ad610719358647902ede66a",
 PROBE = r'''
 set -eu
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
-export PATH LC_ALL=C
+export PATH LC_ALL=C HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 HOMEBREW_NO_ENV_HINTS=1
 brew=/opt/homebrew/bin/brew
 state=absent
-if [ -e "$brew" ] || [ -L "$brew" ]; then
+version=
+if [ -e "$brew" ] || [ -L "$brew" ] || [ -d /opt/homebrew/Library/Homebrew ]; then
     state=broken
-    if [ -x "$brew" ] && [ "$("$brew" --prefix 2>/dev/null)" = /opt/homebrew ] && "$brew" --version >/dev/null 2>&1; then
+    if [ -x "$brew" ] && [ "$("$brew" --prefix 2>/dev/null)" = /opt/homebrew ] &&
+       output=$("$brew" --version 2>/dev/null) && [ -n "$output" ]; then
+        version=$(printf '%s\n' "$output" | /usr/bin/head -n 1)
         state=ready
     fi
 fi
-printf '%s\n' "$state"
+printf '%s\t%s\n' "$state" "$version"
 '''
 
 INSTALL = r'''
@@ -33,7 +36,12 @@ set -eu
 umask 077
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH LC_ALL=C
-test "$(uname -s)" = Darwin && test "$(uname -m)" = arm64 && test "$(id -u)" -ne 0
+test "$(uname -s)" = Darwin
+test "$(uname -m)" = arm64
+test "$(id -u)" -ne 0
+test ! -e /opt/homebrew/bin/brew
+test ! -L /opt/homebrew/bin/brew
+test ! -d /opt/homebrew/Library/Homebrew
 directory=$(mktemp -d /tmp/lurker-brew.XXXXXXXX)
 installer=$directory/install.sh
 trap 'rm -f "$installer"; rmdir "$directory"' EXIT
@@ -47,10 +55,11 @@ test "$(/usr/bin/wc -c < "$installer" | /usr/bin/tr -d ' ')" = "$3"
 
 def inspect(transport):
     result = transport.shell(PROBE)
-    state = result.stdout.decode().strip()
-    if state not in ("absent", "ready", "broken"):
+    state, separator, version = result.stdout.decode().rstrip("\n").partition("\t")
+    if (not separator or state not in ("absent", "ready", "broken")
+            or (state == "ready") != bool(version) or any(c in version for c in "\n\t\r")):
         raise RemoteError("malformed native Homebrew observation")
-    return {"path": "/opt/homebrew/bin/brew", "state": state}
+    return {"path": "/opt/homebrew/bin/brew", "state": state, "version": version}
 
 
 def prepare(transport, identity, *, root, token, journal):
@@ -68,6 +77,11 @@ def prepare(transport, identity, *, root, token, journal):
     owner = {"machine": identity.machine, "boot": identity.boot, "uid": identity.uid}
     if saved is not None and (saved["owner"] != owner or saved["installer"] != INSTALLER):
         raise ValueError("Homebrew bootstrap resume differs from its original owner or installer")
+    if saved is not None and saved["status"] == "ready":
+        if before["state"] != "ready":
+            raise RemoteCommandError("Restore the completed Homebrew installation before resuming setup.", 69)
+        return [{"id": "bootstrap.homebrew", "owner": identity.uid, "before": saved["before"], "after": before,
+                 "installer": INSTALLER, "job": saved["job"]}]
     if saved is None:
         saved = {"schema": 1, "owner": owner, "before": before, "installer": INSTALLER, "status": "started"}
         atomic_json(journal, saved)
