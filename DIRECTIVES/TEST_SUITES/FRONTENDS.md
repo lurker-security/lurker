@@ -33,7 +33,7 @@ Never count a helper response or a window launch as a completed desktop storage 
 Use a private X11 display on Unix hosts with X11. Use a native window session on the Mac.
 If the display or its automation permission is absent, mark the affected case blocked.
 
-Use `crates/lurker-cli/src/main.rs`, `crates/lurker-helper/src/main.rs` and `apps/lurker-desktop/src/` for the entry points.
+Use `crates/lurker-cli/src/main.rs`, `crates/lurker-helper/src/main.rs` and `crates/lurker-desktop/src/` for the entry points.
 For a separate X11 window check, run `scripts/checks/test-desktop-window.py` from the source checkout.
 It uses the same native observer as S05. Provide the C compiler, X11 development files, Xvfb, xauth and xdpyinfo.
 Require the original window's protocol reply and exit zero after ordinary close.
