@@ -40,7 +40,7 @@ static void reset(void)
 }
 int main(void)
 {
-    assert(getuid()==1300 && geteuid()==1300);
+    assert(getuid() != 0 && geteuid() == getuid());
     df_native_target="/owned-target";df_native_alias="/owned-alias";
     df_native_context_fd=open("/",O_RDONLY|O_DIRECTORY|O_CLOEXEC);
     assert(df_native_context_fd>=0 && fstat(df_native_context_fd,&df_native_root)==0);
