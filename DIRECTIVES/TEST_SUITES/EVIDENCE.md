@@ -9,7 +9,7 @@ Use relative POSIX paths for evidence. Reject absolute paths, traversal, links a
 
 Use schema 3 of the round record for [independent QA](SCOPE.md#independent-tools).
 Keep all existing integrity, host, assertion and log checks. Bind the plan to
-the suite revision and to the [package inputs](BUILD.md#candidate-reuse-across-runs)
+the suite revision and to the [package inputs](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs)
 for each host. Record the native file name, target, length and SHA-256, or the
 explicit reason a required package is unavailable. Record installation mode
 and installed file observations separately. Allow an unknown product commit
@@ -37,7 +37,7 @@ Use JSON strings unless a field has an explicit type. `id` in a plan row names i
 | File or type | Fields |
 | --- | --- |
 | `round.json` | `schema` (integer 1 for a build round or 2 for a saved-candidate round), `round`, `created`, `deadline`, `product_commit`, `product_tree`, `suite_commit`, `inventory_sha256`, `fixtures_sha256`, `hosts` [host ID], `plan` [Plan], `candidate_sha256` (required for schema 2) |
-| Plan | `key`, `id`, `host`, `suite`, `recipe_sha256`, `requires` [case key], `assertions` [step ID]. The key contains the dimensions in PLAN.md. |
+| Plan | `key`, `id`, `host`, `suite`, `recipe_sha256`, `requires` [case key], `assertions` [step ID]. The key contains the dimensions in CASE_SELECTION.md. |
 | `host.json` | `schema`, `round`, `host`, `plan_sha256`, `os`, `release`, `arch`, `kernel`, `boot_ids` [ID], `login_uid` (integer), `started`, `ended`, `profile_sha256`, `setup_sha256`, `product_commit`, `suite_commit`, `tools` [Tool], `packages` [Artifact], `cleanup`, `retained` [resource ID] |
 | Tool | `name`, `path`, `version`, `sha256`. Include external drivers and the running kernel in the host inventory. |
 | Artifact | `name`, `kind`, `sha256`, `bytes` (integer). Use kinds `package`, `installed`, `staged`, `test` or `source`. |

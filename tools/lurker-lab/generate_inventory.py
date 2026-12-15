@@ -27,7 +27,7 @@ from lurker_lab.suites.report_scope import report_labels, report_scope
 
 FILES = {
     "V": "STORAGE", "R": "REGRESSION", "S": "FRONTENDS", "E": "FILE_CRYPTO",
-    "B": "BUILD", "L": "platforms/LINUX", "D": "platforms/LINUX",
+    "B": "PACKAGE_INSTALLATION", "L": "platforms/LINUX", "D": "platforms/LINUX",
     "F": "platforms/FREEBSD", "N": "platforms/NETBSD", "O": "platforms/OPENBSD",
     "Y": "platforms/DRAGONFLYBSD", "M": "platforms/MACOS",
 }

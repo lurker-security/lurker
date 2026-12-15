@@ -5,7 +5,7 @@ Never derive an expectation from the candidate, a tool probe, a previous pass or
 
 ## Selection rules
 
-1. For full QA, include the B05 installation checks, B06 lifecycle, S01–S08 and E01–E11 for each applicable host. Apply the [ownership rules](BUILD.md#what-needs-a-build).
+1. For full QA, include the B05 installation checks, B06 lifecycle, S01–S08 and E01–E11 for each applicable host. Apply the [ownership rules](PACKAGE_INSTALLATION.md#what-needs-a-build).
 2. Add V01 and V02 from every row in that host's storage table.
 3. Expand each listed backend, source kind and filesystem. Keep one case per resulting tuple.
 4. Add V03 only for the four reader tuples in the FreeBSD and OpenBSD profiles.
@@ -85,7 +85,7 @@ explicit selection. Never add them to the ordinary round.
 
 ## Dependencies and limits
 
-Verify the [supplied package](BUILD.md#candidate-reuse-across-runs) once per host.
+Verify the [supplied package](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs) once per host.
 Use the verified installation for all dependent cases. Resolve an old B05
 dependency to this check. Keep the installation assertions and their evidence.
 A matching installation permits product tests. An in-place check cannot prove
@@ -170,5 +170,5 @@ Test the V02 guard with synthetic topology records. The guard test requires no s
 15. Publish the host manifest by atomic rename. Collect the verified bundle. Release the lock after verified cleanup.
 
 Use the six [native OS adapters](ADAPTERS.md) to inspect resources. Select the native package format from the assigned host profile.
-Apply the deadlines in the [case plan](PLAN.md). If a storage operation times out, record the timeout and retain its lock.
+Apply the deadlines in the [case plan](CASE_SELECTION.md). If a storage operation times out, record the timeout and retain its lock.
 If ownership is uncertain, preserve the worker and its fixture. Continue work on independent hosts.

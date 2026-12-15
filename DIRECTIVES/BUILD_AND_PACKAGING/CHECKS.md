@@ -4,7 +4,7 @@ Use [Build](BUILD.md) for the checks below. Run source validation only
 with `lurker-build validate`. A release uses `lurker-build all` or
 `lurker-build retry` and ends with a verified
 [package](packaging/package-interface.md). Test Suites owns
-[installation and restoration](../TEST_SUITES/BUILD.md#what-needs-a-build).
+[installation and restoration](../TEST_SUITES/PACKAGE_INSTALLATION.md#what-needs-a-build).
 
 ## Source validation
 

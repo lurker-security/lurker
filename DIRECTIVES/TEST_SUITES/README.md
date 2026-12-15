@@ -1,7 +1,7 @@
 # Lurker test suites
 
 Follow the [independent tools decision](SCOPE.md#independent-tools). QA takes
-[existing packages](BUILD.md#candidate-reuse-across-runs) and checks the prepared
+[existing packages](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs) and checks the prepared
 hosts directly. [Setup](../ENVIRONMENT_SETUP/README.md) and
 [Build](../BUILD_AND_PACKAGING/README.md) have separate commands, outputs and reports.
 See the [package qualification criteria](ACCEPTANCE.md).
@@ -37,7 +37,7 @@ Use the [round procedure](ROUND.md) for dispatch and collection. A full QA
 pass requires verified results for all applicable cases and cleanup on eleven hosts.
 The two report views summarize the round and show individual assertions.
 
-Check the [QA catalog](PLAN.md) before full dispatch.
+Check the [QA catalog](CASE_SELECTION.md) before full dispatch.
 
 ## Coordinator specifications
 
@@ -49,7 +49,7 @@ Check the [QA catalog](PLAN.md) before full dispatch.
 | [Round procedure](ROUND.md) | Test supplied packages, resume collection or replay reports. |
 | [Test recipes](RECIPES.md) | Define prerequisite checks, commands, comparisons and native package dispatch. |
 | [OS test scripts](ADAPTERS.md) | Select the worker adapter and native observers for each OS. |
-| [Case plan](PLAN.md) | Expand case keys, dependencies, scope and deadlines before dispatch. |
+| [Case plan](CASE_SELECTION.md) | Expand case keys, dependencies, scope and deadlines before dispatch. |
 
 ## Support matrices
 
@@ -61,7 +61,7 @@ Check the [QA catalog](PLAN.md) before full dispatch.
 | Specification | Cases |
 | --- | --- |
 | [Targeted workspace checks](WORKSPACE.md) | Run native developer checks for the affected component. |
-| [Package installation](BUILD.md) | B05 and B06. Verify the supplied package, reuse or install it, then restore the host. See [Build checks](../BUILD_AND_PACKAGING/CHECKS.md) for separate source and release checks. |
+| [Package installation](PACKAGE_INSTALLATION.md) | B05 and B06. Verify the supplied package, reuse or install it, then restore the host. See [Build checks](../BUILD_AND_PACKAGING/CHECKS.md) for separate source and release checks. |
 | [Frontend smoke tests](FRONTENDS.md) | S01–S08. Check the installed CLI, helper, desktop and credential generators. |
 | [Installed helper contract](HELPER_SMOKE.md) | S02 native protocol fields, invalid-request refusal, inventory and Mac safeguards. |
 | [Installed desktop window](DESKTOP_WINDOW.md) | S05 window identity, software renderer, native response, normal close, and cleanup. |
@@ -100,5 +100,5 @@ Check the [QA catalog](PLAN.md) before full dispatch.
 | [All-host template](full-report.html.j2) and [labels](report-labels.json) | Show the full catalog, campaign records, controls and run history. |
 | [Round template](report.html.j2) | Render the summary and detail views for each frozen snapshot. |
 | [Coordinator acceptance](CONTROL_TESTS.md) | Check restart, duplicate dispatch, bad evidence, scale and operation without a model. |
-| [Existing harness map](HARNESS_MAP.md) | Reuse assertions from the existing scripts with the correct evidence class. |
+| [Script mapping](SCRIPT_MAPPING.md) | Reuse assertions from the existing scripts with the correct evidence class. |
 | [Separate campaigns](CAMPAIGNS.md) | Select application, fault, release and platform recovery checks. |

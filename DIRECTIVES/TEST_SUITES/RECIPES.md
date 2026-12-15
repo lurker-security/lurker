@@ -50,5 +50,5 @@ Replace historical usernames, absolute lab paths, debug binary defaults and cach
 A harness-wide exit zero is insufficient when it skipped a required case. Import its individual observations.
 Use a fixed reason code for every terminal action. A failed probe must name the affected capability.
 
-The coordinator accepts the site inventory and [native packages](BUILD.md#candidate-reuse-across-runs). Ship the recipes, fixtures, observations and report templates with the suite.
+The coordinator accepts the site inventory and [native packages](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs). Ship the recipes, fixtures, observations and report templates with the suite.
 Reject an incomplete catalog before launch. No stage can call an LLM, invoke an AI agent or wait for a prose decision.

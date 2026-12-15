@@ -1,6 +1,6 @@
 # Targeted developer verification
 
-Run these checks on the corresponding native host with disposable fixtures. See [Build checks](../BUILD_AND_PACKAGING/CHECKS.md) for full workspace validation and [package QA](BUILD.md) for installation checks.
+Run these checks on the corresponding native host with disposable fixtures. See [Build checks](../BUILD_AND_PACKAGING/CHECKS.md) for full workspace validation and [package QA](PACKAGE_INSTALLATION.md) for installation checks.
 
 ```sh
 cargo check --workspace --locked

@@ -328,7 +328,7 @@ Never use unstarted or startup retirement to remove this changed tree.
 ## Installed worker adapter
 
 `file_dependencies.py` implements both E11 variants through the native worker.
-Verify the installation before freezing its CLI runtime. Apply the [installed-case prerequisite](PLAN.md#dependencies-and-limits) for the selected run.
+Verify the installation before freezing its CLI runtime. Apply the [installed-case prerequisite](CASE_SELECTION.md#dependencies-and-limits) for the selected run.
 Match the canonical CLI source digest to an executable file in that admitted inventory.
 Require administrator ownership. Recheck the installed inventory after the case.
 An inert fixture or a source build cannot supply installed-product acceptance.

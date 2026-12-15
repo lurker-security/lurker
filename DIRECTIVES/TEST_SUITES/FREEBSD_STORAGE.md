@@ -130,7 +130,7 @@ Require a separate actual installed-product run before qualification.
 
 Use `lurker-test pilot --config site.toml --packages ./packages --host freebsd --suite storage`.
 Use the frozen GELI/UFS2 recipes and all four pinned storage inputs.
-Both cases use the installation verified by B05. After native fixture release, verify restoration under the [B06 rules](BUILD.md#candidate-reuse-across-runs).
+Both cases use the installation verified by B05. After native fixture release, verify restoration under the [B06 rules](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
 
 A profile result does not authorize attach, detach, unmount, or removal.
 Require original resource ownership and native release before fixture retirement.

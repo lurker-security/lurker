@@ -4,7 +4,7 @@
 
 Use this contract for S02 in FRONTENDS.md.
 Use `helper_smoke_recipe()` to freeze the host key, native OS, protocol fields, policy, and ordered assertions.
-Use the helper from the verified installation as the assigned login user. Apply the [installed-case prerequisite](PLAN.md#dependencies-and-limits).
+Use the helper from the verified installation as the assigned login user. Apply the [installed-case prerequisite](CASE_SELECTION.md#dependencies-and-limits).
 Use a new private home and temporary directory. Remove build and development overrides from the environment.
 Resolve the helper beside the CLI in the verified package layout. Do not search PATH.
 Require an executable regular-file entry and its digest in the admitted package inventory.

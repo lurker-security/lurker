@@ -24,7 +24,7 @@ file transfer and read-only probes. They must work with separate output roots.
 No tool may require another tool's report, setup receipt or run archive.
 
 The operator can use an existing OS and install prerequisites independently.
-Build can use any suitable source checkout. Tests must accept [native packages](BUILD.md#candidate-reuse-across-runs)
+Build can use any suitable source checkout. Tests must accept [native packages](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs)
 from Build or another producer. Record the package SHA-256 and suite revision
 separately. Record an unknown product revision when the producer did not supply one.
 
@@ -70,7 +70,7 @@ A test result applies only to the machine and release recorded for that run.
 Record the observed OS, architecture, kernel release and Linux distribution
 version when available. Do not reject a host because its release differs
 from this table or the installer profile. Verify the assigned platform and
-the capabilities each case needs. For a [saved package](BUILD.md#candidate-reuse-across-runs),
+the capabilities each case needs. For a [saved package](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs),
 check compatibility on the current host. Within a reboot case, still check
 that the expected machine and kernel returned.
 
@@ -173,7 +173,7 @@ product failure. Leave prerequisite installation to Setup or the administrator.
 
 ## Execute and report
 
-- Use the central [case plan](PLAN.md). Share procedures across hosts and OS
+- Use the central [case plan](CASE_SELECTION.md). Share procedures across hosts and OS
   families. Select specific variants by platform, encryption method,
   filesystem and assigned resource.
 - Verify the supplied package. Reuse a matching installation or install

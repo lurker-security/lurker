@@ -291,7 +291,7 @@ The CMS structure and native API references are:
 
 `file_catalog.py` defines E06. `cms_shared.py` executes it against the admitted installed CLI.
 Require the selected Python and OpenSSL executables and a ready `file.cms-shared` capability.
-A missing provider blocks only its dependent cases. Obtain the CLI from the verified installation under the [installed-case prerequisite](PLAN.md#dependencies-and-limits).
+A missing provider blocks only its dependent cases. Obtain the CLI from the verified installation under the [installed-case prerequisite](CASE_SELECTION.md#dependencies-and-limits).
 
 Verify the native executable version and the selected reference library digest before credential generation.
 Bind each product OpenSSL query to the selected executable and reference library digests.

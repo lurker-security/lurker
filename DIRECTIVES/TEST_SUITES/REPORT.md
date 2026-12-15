@@ -2,7 +2,7 @@
 
 Apply the [deterministic execution rules](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution).
 Only scripts may classify results and generate the report. Never use an LLM,
-agent, manual result or Build verdict to fill a QA row. Apply the [QA catalog](PLAN.md)
+agent, manual result or Build verdict to fill a QA row. Apply the [QA catalog](CASE_SELECTION.md)
 to new reports.
 
 Produce one report per round snapshot. Use two offline HTML views, `index.html` and `detail.html`.

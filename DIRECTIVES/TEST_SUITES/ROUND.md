@@ -3,7 +3,7 @@
 Use the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements).
 The [approved interface](SCOPE.md#independent-tools) is
 `lurker-test all --config site.toml --packages ./packages`.
-It accepts [portable native packages](BUILD.md#candidate-reuse-across-runs).
+It accepts [portable native packages](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
 For another run, repeat the command. For interrupted collection, use the original round ID.
 
 Start with [prepared hosts](SCOPE.md). Use the site output directory for this round. The runner checks the assigned hosts directly. It never installs missing prerequisites or requires a previous installer run.
@@ -562,7 +562,7 @@ Use the same round ID to collect late evidence and publish a new snapshot.
 ### Collection safeguards
 
 1. Budget connection, observation and transfer time against the
-   [operation limits](PLAN.md#dependencies-and-limits) and the remaining
+   [operation limits](CASE_SELECTION.md#dependencies-and-limits) and the remaining
    round time. Persist the last contact, attempt count, original deadline,
    launch token and last confirmed progress for each host.
 2. Recover initial contact, a lost launch reply, a failed status request
