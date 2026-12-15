@@ -160,6 +160,24 @@ class ReleasePrerequisitesTests(unittest.TestCase):
         self.assertNotIn("tool.yasm", rows)
         self.assertEqual(rows["bsd-build-libraries"]["observed"]["argv"][1:], ["--exists", "fuse"])
 
+    def test_packagers_do_not_depend_on_installer_package_inventory(self):
+        with (patch("lurker_lab.environment.packages.package_adapter", side_effect=AssertionError("no package pins")),
+              patch("lurker_lab.environment.arch_packages.inventory", side_effect=AssertionError("no global lock"))):
+            for target in ("archlinux", "openbsd"):
+                with self.subTest(target=target):
+                    rows = self.observe(target)
+                    self.assertEqual(rows["build.packager"]["status"], "ready")
+                    self.assertNotIn("tool.openssl", rows)
+
+    def test_netbsd_build_checks_bash_major_instead_of_installer_package(self):
+        for version, expected in [("4.4", "blocked"), ("", "blocked"), ("5.0", "ready"),
+                                  ("5.3.21", "ready"), ("6.0", "ready")]:
+            with self.subTest(version=version):
+                self.install("bash", f"echo '{version}'")
+                check = self.observe("netbsd")["tool.bash"]
+                self.assertEqual(check["status"], expected)
+                self.assertEqual(check["observed"]["version"], version)
+
     def test_netbsd_only_needs_cryfs_and_bash_five(self):
         self.install("bash", "echo 4.4")
         rows = self.observe("netbsd")
