@@ -11,7 +11,7 @@ from lurker_lab.common.checks.filesystem_probes import GUARDIAN_PROTOCOL, guardi
 from lurker_lab.common.transport.jobs import live_identity
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from .build_inputs import compatible_retained_inputs, fingerprint
+from .build_inputs import compatible_retained_inputs, fingerprint, script_input
 from .probes import capability
 from .protected_install import artifact_inventory, install, observe_installation
 from .sdk_steps import command
@@ -23,7 +23,8 @@ GUARDIAN_INPUTS = ("native/shared/lkl/guardian-protocol.h", "native/shared/lkl/g
                    "native/freebsd/lkl/guardian-platform.h", "native/freebsd/lkl/guardian-service.h",
                    "native/freebsd/lkl/guardian-native.h", "native/freebsd/lkl/guardian-worker.h",
                    "native/freebsd/lkl/guardian-launch.h")
-RECIPES = ["scripts/prerequisites/build-freebsd-lkl.py", "lurker/native/freebsd/lkl/host-io.patch",
+BUILDER = "prerequisites/build-freebsd-lkl.py"
+RECIPES = ["lurker/native/freebsd/lkl/host-io.patch",
            "lurker/native/freebsd/lkl/guardian-io.patch", *("lurker/" + name for name in GUARDIAN_INPUTS)]
 PINS = {"source_revision": "86dd3afb590eccc1903611bdaa8bac87757eb80d",
         "source_sha256": "d63cccf64ab8938389b0054e3e68ee467100bfc98475b1864ab7dac542d51317",
@@ -121,8 +122,11 @@ def recover_completed_output(directory, roots, key, inputs, environment):
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):
     if identity.system != "FreeBSD":
         raise ValueError("the FreeBSD guardian recipe requires a native FreeBSD host")
-    key, inputs = fingerprint(source, RECIPES, context | {"approved_pins": PINS}) if apply else (
-        (expected.get("fingerprint"), expected.get("inputs")) if expected else (None, None))
+    if apply:
+        builder = script_input(source, BUILDER)
+        key, inputs = fingerprint(source, [builder, *RECIPES], context | {"approved_pins": PINS})
+    else:
+        key, inputs = (expected.get("fingerprint"), expected.get("inputs")) if expected else (None, None)
     installed = observe_installation(ROLE, "lklfuse")
     saved = read_json(Path(installed["manifest"]).parent / "lab-inputs.json") if installed else None
     accepted = bool(saved) and key is not None and (saved["fingerprint"] == key
@@ -171,14 +175,14 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
             output = parent / operation
             proof = {"schema": 1, "fingerprint": key, "inputs": inputs, "source": source_record, "operation": operation}
             atomic_json(Path(journal) / "freebsd-guardian-inputs.json", proof)
-            step = command("build-freebsd-guardian", [host.tools["python"], str(Path(source) / "scripts/prerequisites/build-freebsd-lkl.py"),
+            step = command("build-freebsd-guardian", [host.tools["python"], str(Path(source) / builder),
                            "--guardian", "--cc", "/usr/local/bin/gcc14", "--work-dir", str(work), "--output", str(output)],
                            environment, journal, source=proof)
             proof = proof | {"build": step}
             verify_output(output, proof, environment)
             kernel_parent = private_directory(directory / "kernels")
             kernel_cache = kernel_parent / operation
-            command("audit-freebsd-guardian-kernel", [host.tools["python"], str(Path(source) / "scripts/prerequisites/build-freebsd-lkl.py"),
+            command("audit-freebsd-guardian-kernel", [host.tools["python"], str(Path(source) / builder),
                     "--work-dir", str(work), "--cc", "/usr/local/bin/gcc14", "--capture-kernel-from", str(output),
                     "--output", str(kernel_cache)], environment, journal, source={"fingerprint": key})
             receipt_path = kernel_cache / "kernel-inputs.json"

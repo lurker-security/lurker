@@ -44,6 +44,8 @@ class BuildInputTests(unittest.TestCase):
             self.assertEqual(set(record["files"]), {"builder.py"})
             with self.assertRaisesRegex(ValueError, "empty"):
                 fingerprint(root, ["absent"], {})
+            with self.assertRaisesRegex(ValueError, "missing tracked prerequisite input: moved.py"):
+                fingerprint(root, ["builder.py", "moved.py"], {})
 
 
 if __name__ == "__main__":

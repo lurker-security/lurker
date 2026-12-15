@@ -6,8 +6,8 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from lurker_lab.environment.build_inputs import fingerprint
-from lurker_lab.environment.freebsd_guardian import PINS, RECIPES, prepare, verify_output
+from lurker_lab.environment.build_inputs import fingerprint, script_input
+from lurker_lab.environment.freebsd_guardian import BUILDER, PINS, RECIPES, prepare, verify_output
 
 
 class FreeBSDGuardianTests(unittest.TestCase):
@@ -90,9 +90,10 @@ class FreeBSDGuardianTests(unittest.TestCase):
             root = Path(directory)
             (root / "lklfuse").write_bytes(b"native ELF fixture")
             checkout = Path(__file__).resolve().parents[4]
-            _, inputs = fingerprint(checkout, RECIPES, {})
-            self.assertEqual(set(inputs["files"]), set(RECIPES))
-            builder = runpy.run_path(str(checkout / RECIPES[0]))
+            recipe = script_input(checkout, BUILDER)
+            _, inputs = fingerprint(checkout, [recipe, *RECIPES], {})
+            self.assertEqual(set(inputs["files"]), {recipe, *RECIPES})
+            builder = runpy.run_path(str(checkout / recipe))
             source = builder["guardian_inputs"]()
             manifest = PINS | {"guardian_inputs": source, "binary_sha256": sha256_file(root / "lklfuse")}
             atomic_json(root / "host-tool.json", manifest)

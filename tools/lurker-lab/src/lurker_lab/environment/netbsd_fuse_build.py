@@ -8,7 +8,7 @@ import subprocess
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from .build_inputs import fingerprint
+from .build_inputs import fingerprint, script_input
 from lurker_lab.common.checks.netbsd_fuse_probe import LIBRARIES
 from .protected_install import artifact_inventory
 from .sdk_steps import command
@@ -17,7 +17,7 @@ from .sdk_steps import command
 ROLE = "netbsd-fuse"
 REVISION = "4299530ca04c23eff6e740a3d97d29bca16c22fe"
 PATCH_SHA256 = "4a4a17aded6be53dfac0776546bb01478d55100c284136b1272dde464ff5e6c2"
-RECIPES = ["scripts/prerequisites/build-netbsd-fuse-prerequisite.py", "lurker/native/netbsd/fuse-access.patch"]
+BUILDER = "prerequisites/build-netbsd-fuse-prerequisite.py"
 HEADERS = ["/usr/include/puffs.h", "/usr/include/fs/puffs/puffs_msgif.h", "/usr/include/sys/vnode.h", "/usr/include/sys/stat.h"]
 PATCHED = {"lib/libperfuse/ops.c": "14c9420fdec410c1aa75708a7ed1da289afc71c4557b7d316edd804441dfa57d",
            "lib/libpuffs/dispatcher.c": "48258182f3afe0f02c5f95afc638bc62b4f981acb889088e7a020d35e5f890df",
@@ -54,7 +54,7 @@ def verify_output(output, identity, inputs):
 def recipe_inputs(source, context):
     context = context | {"sdk_headers": {name: sha256_file(name) for name in HEADERS},
                          "approved_source": REVISION, "approved_patch": PATCH_SHA256}
-    return fingerprint(source, RECIPES, context)
+    return fingerprint(source, [script_input(source, BUILDER), "lurker/native/netbsd/fuse-access.patch"], context)
 
 
 def build(host, identity, roots, source, source_record, context, environment, lock, journal):
@@ -82,7 +82,7 @@ def build(host, identity, roots, source, source_record, context, environment, lo
         cache = private_directory(directory / "sources")
         proof = {"schema": 1, "fingerprint": key, "inputs": inputs, "source": source_record, "operation": operation}
         atomic_json(Path(journal) / "netbsd-fuse-inputs.json", proof)
-        step = command("build-netbsd-fuse", [host.tools["python"], str(Path(source) / RECIPES[0]),
+        step = command("build-netbsd-fuse", [host.tools["python"], str(Path(source) / script_input(source, BUILDER)),
                        "--cache", str(cache), "--output", str(output)], environment, journal, source=proof)
         proof = proof | {"build": step}
         verify_output(output, identity, inputs)
