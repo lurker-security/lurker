@@ -33,7 +33,11 @@ def build_directory(roots, operation):
     return Path(roots["work_root"]) / "builds" / operation
 
 
-def test_directory(roots, identifier):
+def qa_base(site):
+    return getattr(site, "roots", {}).get("test_root", site.output_root)
+
+
+def qa_directory(roots, identifier):
     if "test_root" in roots:
         kind = identifier.partition("-")[0]
         if kind not in {"round", "pilot", "campaign"} or Path(identifier).name != identifier:

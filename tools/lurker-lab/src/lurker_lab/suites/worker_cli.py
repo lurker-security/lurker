@@ -7,6 +7,7 @@ import sys
 import time
 import uuid
 
+from lurker_lab.common.layout import prepare_layout, qa_directory
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.transport.jobs import launch_job, observe_job
 from lurker_lab.common.lock import HostLock
@@ -57,7 +58,8 @@ def local_job(plan_path, host_id, result_dir, *, allowed_hosts=None):
     expected_result = Path(roots["result_root"]) / round_id / host_id
     if Path(result_dir).absolute() != expected_result:
         raise ValueError("--result-dir must equal the frozen host result root: " + str(expected_result))
-    job = Path(roots["work_root"]) / "qualification" / round_id
+    prepare_layout(roots)
+    job = qa_directory(roots, round_id)
     preparation = Path(roots["work_root"]) / "qualification-inputs" / round_id
     with collection_lock(preparation):
         if job.exists() or job.is_symlink():

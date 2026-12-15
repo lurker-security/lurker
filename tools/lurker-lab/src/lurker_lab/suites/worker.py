@@ -8,6 +8,7 @@ import subprocess
 import sys
 import traceback
 
+from lurker_lab.common.layout import prepare_layout
 from lurker_lab.common.inventory import HOST_IDS, Host
 from lurker_lab.common.transport.jobs import start_worker
 from lurker_lab.common.lock import HostLock
@@ -484,6 +485,7 @@ def execute(request, job, *, resume=None, source_profile=None):
     rows = execution_order([row for row in plan["plan"] if row["host"] == host.id], frozen["catalog"]["recipes"])
     planned_count = len(rows)
     roots = host.resolved_roots(identity.home)
+    prepare_layout(roots)
     facts = Path(roots["result_root"]) / plan["round"] / host.id / "facts"
     if qa:
         assignment = load_json(frozen["files"]["packages.json"])[host.id]

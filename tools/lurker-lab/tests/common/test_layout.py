@@ -3,7 +3,7 @@ import tempfile
 import unittest
 
 from lurker_lab.common.inventory import HOST_IDS, LAYOUT, load_site
-from lurker_lab.common.layout import build_directory, prepare_layout, setup_directory, test_directory as qa_directory
+from lurker_lab.common.layout import build_directory, prepare_layout, setup_directory, qa_directory
 
 
 class LayoutTests(unittest.TestCase):

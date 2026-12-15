@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 
+from lurker_lab.common.layout import prepare_layout, qa_base
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.inventory import load_site
 from lurker_lab.suites.packages.candidates import publish_candidates
@@ -44,7 +45,7 @@ def main(argv=None):
     report.add_argument("--host")
     full = commands.add_parser("full-report", help="render every host and case offline, including untested cases")
     full.add_argument("--output-root", type=Path, action="append", default=[],
-                      help="site output directory containing pilots and rounds (repeatable)")
+                      help="test directory containing pilots and rounds (repeatable)")
     full.add_argument("--round", action="append", default=[], help="include only these round IDs (repeatable)")
     full.add_argument("--destination", type=Path,
                       help="private report directory, required for an empty, combined or filtered report")
@@ -129,11 +130,13 @@ def main(argv=None):
                 else load_site(args.config))
         if args.action == "signatures":
             from lurker_lab.suites.campaigns.signature_campaign import run_signatures
-            result = run_signatures(site.output_root, args.packages, args.host)
-            page = publish_full_report([site.output_root])
+            prepare_layout(site.roots)
+            result = run_signatures(qa_base(site), args.packages, args.host)
+            page = publish_full_report([qa_base(site)])
             sys.stdout.write(json_bytes(result | {"full_report": str(page)}).decode())
             return {"PASS": 0, "FAIL": 1, "BLOCKED": 2, "ERROR": 2}[result["status"]]
         if args.action == "prepare-reader-seeds":
+            prepare_layout(site.roots)
             sys.stdout.write(json_bytes(prepare_reader_seeds(args.bundle, site.fixture_cache)).decode())
             return 0
         if args.action == "freebsd-shutdown":
@@ -156,7 +159,7 @@ def main(argv=None):
             result = run_pilot(site, args.packages, args.host, suites=args.suite or ["smoke"], cases=args.case_keys)
         else:
             identifier = round_id(args.round)
-            roots = [site.output_root / name / identifier for name in ("pilots", "rounds", "campaigns")]
+            roots = [qa_base(site) / name / identifier for name in ("pilots", "rounds", "campaigns")]
             available = [path for path in roots if path.is_dir() and not path.is_symlink()]
             if len(available) != 1:
                 raise ValueError("round archive is missing or ambiguous")

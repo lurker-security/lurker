@@ -7,7 +7,7 @@ import zipfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.inventory import HOST_IDS, load_site
+from lurker_lab.common.inventory import HOST_IDS, LAYOUT, load_site
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.suites.inputs_transfer import pack_inputs, unpack_inputs
 from lurker_lab.suites.qa_planner import prepare_qa
@@ -19,7 +19,7 @@ class PackagePlannerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             site = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml")
-            site = replace(site, output_root=root / "output", fixture_cache=root / "cache")
+            site = replace(site, output_root=root / "output", paths=LAYOUT, fixture_cache=root / "output/fixtures")
             # Development tools may be configured. QA must not invoke them to rebuild a package.
             debian = site.hosts["debian"]
             self.assertIn("source_root", debian.roots)
@@ -31,6 +31,10 @@ class PackagePlannerTests(unittest.TestCase):
             with patch("subprocess.Popen", side_effect=AssertionError("unexpected subprocess")), \
                  patch("lurker_lab.common.transport.ssh.SSH.run", side_effect=AssertionError("unexpected SSH")):
                 archive = prepare_qa(site, root / "input", version=version)
+            self.assertEqual(archive.parent, site.output_root / "test/rounds")
+            self.assertEqual(set(site.output_root.iterdir()), set(site.roots.values()))
+            for entry in read_json(archive / "inventory.json")["hosts"].values():
+                self.assertNotIn("source_root", entry["roots"])
             package.unlink()
             with zipfile.ZipFile(archive / "tools.zip") as tools:
                 self.assertFalse(any(name.endswith("/reader-seeds-v1.tar.gz") for name in tools.namelist()))

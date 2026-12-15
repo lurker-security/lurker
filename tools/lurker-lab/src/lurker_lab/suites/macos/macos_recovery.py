@@ -4,6 +4,7 @@ from dataclasses import asdict
 import hashlib
 from pathlib import Path, PurePosixPath
 
+from lurker_lab.common.layout import qa_directory
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes
 from lurker_lab.common.source import private_directory
@@ -87,7 +88,7 @@ def _recover_macos(root, site):
     roots = host.resolved_roots(identity.home)
     source, results = (str(PurePosixPath(roots[name]) / round_id) for name in ('source_root', 'result_root'))
     if (identity.record() != request['identity'] or inventory['boot_ids'] != [identity.boot]
-            or inventory['login_uid'] != identity.uid or job != PurePosixPath(roots['work_root']) / 'qualification' / round_id
+            or inventory['login_uid'] != identity.uid or job != qa_directory(roots, round_id)
             or terminal['bundle'] != results + '/macos/bundle'):
         raise ValueError('original Mac host, boot or qualification paths changed')
     owner = {'schema': 1, 'token': request['token'], 'operation': round_id, 'machine': identity.machine,

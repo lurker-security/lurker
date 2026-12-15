@@ -8,6 +8,7 @@ import secrets
 import uuid
 from zipfile import ZipFile
 
+from lurker_lab.common.layout import prepare_layout, qa_base
 from lurker_lab.common.inventory import remote_path
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, sha256_file
@@ -215,7 +216,7 @@ def resume_shutdown(site, operation):
     require_reboot_assignment(host)
     if re.fullmatch(r'[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}', operation) is None:
         raise ValueError('Give the original FreeBSD shutdown operation ID')
-    local = site.output_root / 'freebsd-shutdown' / operation
+    local = qa_base(site) / 'freebsd-shutdown' / operation
     manifest_bytes = regular_bytes(local, 'manifest.json')
     manifest = load_json(manifest_bytes)
     if manifest['operation'] != operation:
@@ -286,7 +287,8 @@ def run_shutdown(site, target, candidate, product_commit, shutdown_reserve, *, c
     if type(shutdown_reserve) is not int or shutdown_reserve < 0:
         raise ValueError('Give the required time for other shutdown services in seconds')
     operation = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8]
-    local = private_directory(site.output_root / 'freebsd-shutdown' / operation)
+    prepare_layout(getattr(site, "roots", {}))
+    local = private_directory(qa_base(site) / 'freebsd-shutdown' / operation)
     print('freebsd_shutdown=' + str(local), flush=True)
     with collection_lock(local):
         return _run_shutdown(host, target, candidate, product_commit, shutdown_reserve, case_id, operation, local)
@@ -310,7 +312,8 @@ def _run_shutdown(host, target, candidate, product_commit, shutdown_reserve, cas
             atomic_bytes(inputs / name, payloads[item['path']])
         ssh = SSH(host)
         before = identify(ssh)
-        work_root = host.resolved_roots(before.home)['work_root']
+        roots = host.resolved_roots(before.home)
+        work_root = roots.get('test_root', roots['work_root'])
         work = Path(work_root) / 'freebsd-shutdown' / operation
         token = uuid.uuid4().hex
         guard = HostLock(ssh, before, token, operation)

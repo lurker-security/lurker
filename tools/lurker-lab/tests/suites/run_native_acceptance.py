@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 
+from lurker_lab.common.layout import prepare_layout, qa_base
 from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.packages import freeze_packages
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
@@ -32,7 +33,8 @@ def run(config, packages):
     if not files("lurker_lab").joinpath("_build.json").is_file():
         raise ValueError("use the installed wheel outside the checkout")
     site = load_site(config, package_qa=True)
-    root = private_directory(site.output_root)
+    prepare_layout(site.roots)
+    root = private_directory(qa_base(site))
     if any(root.iterdir()):
         raise ValueError("native acceptance requires a fresh output root")
     folder = root / "acceptance"

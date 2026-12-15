@@ -15,6 +15,7 @@ import time
 from threading import Lock
 import uuid
 
+from lurker_lab.common.layout import qa_base, qa_directory
 from lurker_lab.common.transport.contact import contacts
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.transport.jobs import remote_job
@@ -302,7 +303,7 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
                 prepare(transfer_package, transport, bootstrap, root / "packages", roots["work_root"], assignment)
             remote_request = prepare(transfer_file, transport, bootstrap, request_path, roots["work_root"])
             envelope = {"schema": 1, "bootstrap": bootstrap, "remote_request": remote_request,
-                        "request_sha256": sha256_file(request_path), "job_root": str(Path(roots["work_root"]) / "qualification" / plan["round"])}
+                        "request_sha256": sha256_file(request_path), "job_root": str(qa_directory(roots, plan["round"]))}
             atomic_json(envelope_path, envelope)
         state = prepare(observe_original, transport, request, envelope, plan)
         if observe_only:
@@ -546,7 +547,7 @@ def collect_round(root, site, *, wait, resume_only=False):
         candidate = None if (Path(root) / "packages.json").exists() else publish_candidates(root, result["revision"])
         if candidate is not None:
             print("qualification_candidates=" + str(candidate), flush=True)
-        page = publish_full_report([site.output_root])
+        page = publish_full_report([qa_base(site)])
         print("full_report=" + str(page), flush=True)
         return result
 

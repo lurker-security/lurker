@@ -7,6 +7,7 @@ from pathlib import Path
 import secrets
 import tempfile
 
+from lurker_lab.common.layout import prepare_layout, qa_base
 from lurker_lab.common.assets import source_path
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.packages import freeze_packages
@@ -43,6 +44,9 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
         hosts = [pilot]
     host_records = {name: asdict(site.hosts[name]) | {"devices": site.hosts[name].test_devices}
                     for name in hosts}
+    if site.paths:
+        for record in host_records.values():
+            record["roots"].pop("source_root", None)
     inventory = {"schema": 1, "site_sha256": site.sha256, "hosts": host_records}
     kind = "pilot" if pilot is not None else "qualification"
     if pilot is not None:
@@ -54,7 +58,8 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
         kind = "campaign"
     catalog, rows = assigned_catalog(host_records, inventory.get("selection", {}))
     version = qa_tools(version or tools_identity())
-    root = private_directory(site.output_root)
+    prepare_layout(site.roots)
+    root = private_directory(qa_base(site))
     with tempfile.TemporaryDirectory(prefix=".qa-inputs-", dir=root) as temporary:
         work = Path(temporary)
         assignments = freeze_packages(packages, work / "packages", hosts)
