@@ -17,7 +17,7 @@ class MacBuildInputTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.source = self.root / 'source'
         self.output = self.root / 'output'
-        (self.source / 'scripts').mkdir(parents=True)
+        (self.source / 'tools/lurker-lab/scripts').mkdir(parents=True)
         self.output.mkdir(mode=0o755)
 
     def put(self, root, name, data):
@@ -33,7 +33,7 @@ class MacBuildInputTests(unittest.TestCase):
 
     def test_literal_reader_resolves_pins_without_executing_the_module(self):
         marker = self.root / 'must-not-exist'
-        recipe = self.put(self.source, 'scripts/recipe.py', (
+        recipe = self.put(self.source, 'tools/lurker-lab/scripts/recipe.py', (
             "REVISION = 'fixed-revision'\nSOURCES = {'engine': (f'https://example.invalid/{REVISION}', 'digest')}\n"
             "raise RuntimeError('candidate module must never be imported')\n").encode())
         self.assertEqual(constant(recipe, 'SOURCES'), {'engine': ('https://example.invalid/fixed-revision', 'digest')})
@@ -44,7 +44,7 @@ class MacBuildInputTests(unittest.TestCase):
                 constant(recipe, 'X')
 
     def test_veracrypt_bytes_source_and_native_transport_are_bound(self):
-        self.put(self.source, 'scripts/packaging/macos_backend.py', b"VC_REVISION = 'fixed'\nVERACRYPT_PATCHES = ('native.patch',)\nSOURCES = {'engine': (f'https://example.invalid/{VC_REVISION}', 'abc')}\n")
+        self.put(self.source, 'tools/lurker-lab/scripts/packaging/macos_backend.py', b"VC_REVISION = 'fixed'\nVERACRYPT_PATCHES = ('native.patch',)\nSOURCES = {'engine': (f'https://example.invalid/{VC_REVISION}', 'abc')}\n")
         self.put(self.source, 'lurker/native.patch', b'fixed patch')
         self.put(self.output, 'lurker-veracrypt', b'fixed native engine')
         for name in ('VeraCrypt-LICENSE.txt', 'wxWidgets-LICENSE.txt'):
@@ -61,7 +61,7 @@ class MacBuildInputTests(unittest.TestCase):
             verify_veracrypt(self.source, self.output, 'arm64', tree_files(self.output))
 
     def test_folder_pin_patch_transport_and_license_inventory_are_bound(self):
-        self.put(self.source, 'scripts/backends/build-folder-backends.py', b"PINS = {'gocryptfs': ('https://example.invalid/gocryptfs', 'fixed', 'v1')}\nPATCHES = {}\nPLATFORM_PATCHES = {'Darwin': {}}\nDARWIN_GO_FUSE_PATCH = 'native.patch'\nDARWIN_GO_FUSE = ('https://example.invalid/go-fuse', 'go-fixed')\n")
+        self.put(self.source, 'tools/lurker-lab/scripts/backends/build-folder-backends.py', b"PINS = {'gocryptfs': ('https://example.invalid/gocryptfs', 'fixed', 'v1')}\nPATCHES = {}\nPLATFORM_PATCHES = {'Darwin': {}}\nDARWIN_GO_FUSE_PATCH = 'native.patch'\nDARWIN_GO_FUSE = ('https://example.invalid/go-fuse', 'go-fixed')\n")
         self.put(self.source, 'lurker/native.patch', b'fixed patch')
         self.put(self.output, 'gocryptfs', b'engine')
         self.put(self.output, 'licenses/gocryptfs/LICENSE', b'notice')
