@@ -120,9 +120,17 @@ class JobTests(unittest.TestCase):
             config.write_text(example.read_text().replace("/srv/build/lurker", str(root / "lab")))
             site_data = load_site(config, package_qa=True)
             host = site_data.hosts["debian"]
-            atomic_json(request, {"token": "a" * 32, "python": sys.executable, "report_runtime": runtime,
-                                  "host": asdict(host), "identity": {"home": str(root)}})
-            worker = "import json,os,pathlib,sys,native_report_fixture\ndef main():\n pathlib.Path(sys.argv[2],'terminal.json').write_text(json.dumps({'status':native_report_fixture.VALUE,'tmp':os.environ['TMPDIR'],'uv':os.environ['UV_CACHE_DIR']}))\n return 0\n"
+            payload = {"token": "a" * 32, "python": sys.executable, "report_runtime": runtime,
+                       "host": asdict(host), "identity": {"home": str(root)}}
+            atomic_json(request, payload)
+            worker = """\
+import json, os, pathlib, sys, native_report_fixture
+
+def main():
+    result = {"status": native_report_fixture.VALUE, "tmp": os.environ["TMPDIR"], "uv": os.environ["UV_CACHE_DIR"]}
+    pathlib.Path(sys.argv[2], "terminal.json").write_text(json.dumps(result))
+    return 0
+"""
             with zipfile.ZipFile(tools, "w") as archive:
                 archive.writestr("lurker_lab/__init__.py", "")
                 archive.writestr("lurker_lab/suites/__init__.py", "")
@@ -140,13 +148,7 @@ class JobTests(unittest.TestCase):
             self.assertEqual(sha256_file(job / "request.json"), sha256_file(request))
             atomic_json(request, {"token": "b" * 32})
             self.assertNotEqual((job / "request.json").read_bytes(), request.read_bytes())
-            config = root / "site.toml"
-            example = Path(__file__).resolve().parents[2] / "examples/site.toml"
-            config.write_text(example.read_text().replace("/srv/build/lurker", str(root / "lab")))
-            site_data = load_site(config, package_qa=True)
-            host = site_data.hosts["debian"]
-            atomic_json(request, {"token": "a" * 32, "python": sys.executable, "report_runtime": runtime,
-                                  "host": asdict(host), "identity": {"home": str(root)}})
+            atomic_json(request, payload)
             (site / "native_report_fixture.py").write_text("VALUE='changed runtime'\n")
             with patch("subprocess.Popen") as popen:
                 with self.assertRaisesRegex(ValueError, "differs from its setup"):
