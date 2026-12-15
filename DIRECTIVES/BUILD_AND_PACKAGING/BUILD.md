@@ -175,7 +175,7 @@ twice offline and compare the HTML bytes.
 ### Inputs and resource ownership
 
 - Resolve the source revision once. Freeze the commit, tree, bundle,
-  `Cargo.lock` digest, tool version, selected controls, packaging inputs and
+  `lurker/Cargo.lock` digest, tool version, selected controls, packaging inputs and
   target list. Permit a local commit. Exclude uncommitted edits. Reject
   invalid global input or a nonempty destination before dispatch. In
   `build/plan.py`, isolate missing platform assets to the targets that use
