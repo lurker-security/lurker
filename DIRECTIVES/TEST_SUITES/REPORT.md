@@ -32,8 +32,8 @@ Use the [campaign commands](CAMPAIGNS.md) and the coordinator control runner.
 The scripts must save the evidence and generate the report. Do not create status files by hand.
 
 Write the package campaign plan and reports to
-`OUTPUT_ROOT/campaigns/<round-id>/`. Show these results separately from the ordinary cases.
-For a standalone control, the runner writes `OUTPUT_ROOT/supplemental/CHECK/HOST/RUN.json`.
+`OUTPUT_ROOT/test/campaigns/<round-id>/`. Show these results separately from the ordinary cases.
+For a standalone control, the runner writes `OUTPUT_ROOT/test/supplemental/CHECK/HOST/RUN.json`.
 Use a check ID from [report-labels.json](report-labels.json) and a unique run ID.
 Verify the referenced evidence before the report uses the result.
 

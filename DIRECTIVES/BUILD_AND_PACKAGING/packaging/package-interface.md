@@ -1,7 +1,9 @@
 # Portable package directory
 
-This is the file interface for `lurker-build all --output DIR`
-and `lurker-test all --packages DIR` commands. Build writes the files. QA can
+With the version 2 site defaults, `lurker-build all` publishes
+`DIR=/srv/build/lurker/packages/OPERATION_ID`. Pass this directory to
+`lurker-test all --packages "$DIR"`. See [Build](../BUILD.md#outcome)
+for the optional `--output` setting. Build writes the files. QA can
 also read files from another producer. Neither command starts the other.
 Use the [target profiles](../../ENVIRONMENT_SETUP/INVENTORY.md#target-profiles) for target IDs
 and native identities. The [installation rules](../../TEST_SUITES/PACKAGE_INSTALLATION.md#candidate-reuse-across-runs)

@@ -98,7 +98,8 @@ host with a previous Apply receipt. This additional comparison checks the
 recorded package versions and toolchains. It does not install prerequisites.
 
 `apply` and `verify` print `setup_operation=OPERATION_ID` before dispatch.
-The coordinator writes results to `output_root/setup/OPERATION_ID/`.
+The coordinator writes results to `output_root/environment/OPERATION_ID/` with the
+[version 2 defaults](INVENTORY.md#directory-layout). Version 1 retains `output_root/setup/OPERATION_ID/`.
 `recover` and `reboot` report their own results.
 
 Build and QA do their own checks and can use separate output directories.

@@ -6,7 +6,10 @@ The [approved interface](SCOPE.md#independent-tools) is
 It accepts [portable native packages](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
 For another run, repeat the command. For interrupted collection, use the original round ID.
 
-Start with [prepared hosts](SCOPE.md). Use the site output directory for this round. The runner checks the assigned hosts directly. It never installs missing prerequisites or requires a previous installer run.
+Start with [prepared hosts](SCOPE.md). In this guide, `TEST_ROOT` means the test directory,
+`/srv/build/lurker/test` with the [version 2 defaults](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout).
+For a collected release, replace `./packages` with `/srv/build/lurker/packages/OPERATION_ID`.
+The runner checks the assigned hosts directly. It never installs missing prerequisites or requires a previous installer run.
 
 ## Package console
 
@@ -20,11 +23,11 @@ Each new test run creates a new round ID. Record this ID before you close the co
 ```sh
 lurker-test all --config site.toml --packages ./packages
 lurker-test collect --config site.toml --round ROUND_ID
-lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
+lurker-test report --round ROUND_ID --output-root TEST_ROOT/rounds
 ```
 
 Use `collect` after a coordinator interruption. Use `report` for offline replay.
-For a pilot, set the report root to `OUTPUT_ROOT/pilots`.
+For a pilot, set the report root to `TEST_ROOT/pilots`.
 Use the
 [Build command](../BUILD_AND_PACKAGING/BUILD.md#outcome)
 to produce a new package. QA does not run B01–B04, R05 or Y03.
@@ -49,7 +52,7 @@ once with the supplied directory. The script checks the digests, audits the
 recorded commands and replays the reports without running another case.
 It compares the full HTML report byte for byte.
 
-Read `OUTPUT_ROOT/acceptance/result.json` for the verdict, audit and report
+Read `TEST_ROOT/acceptance/result.json` for the verdict, audit and report
 digest. Use the original round ID to resume an interrupted collection.
 Run fault campaigns separately on assigned resources.
 
@@ -63,7 +66,7 @@ Run the same `all` command three times. Keep the same hosts, packages, test
 code and fixtures. Supply the three round directories in time order.
 
 ```sh
-lurker-test compare OUTPUT_ROOT/rounds/ID_1 OUTPUT_ROOT/rounds/ID_2 OUTPUT_ROOT/rounds/ID_3 > comparison.json
+lurker-test compare TEST_ROOT/rounds/ID_1 TEST_ROOT/rounds/ID_2 TEST_ROOT/rounds/ID_3 > comparison.json
 ```
 
 The command replays the reports offline. It compares each later round with
@@ -84,7 +87,7 @@ Use it with the verified package inventory and the frozen QA catalog.
 
 ## Read the all-host report
 
-After collection, open `OUTPUT_ROOT/full-report/index.html`. The coordinator prints the path as `full_report`. The page includes each registered case, even if the run selected only one host. See the [count and selection rules](REPORT.md#all-host-report).
+After collection, open `TEST_ROOT/full-report/index.html`. The coordinator prints the path as `full_report`. The page includes each registered case, even if the run selected only one host. See the [count and selection rules](REPORT.md#all-host-report).
 
 In the private site report, expand **History and evidence** on a case.
 Select **Full log** for the step you need. Keep the page beside the
@@ -99,9 +102,9 @@ Use the following commands to make an empty page, refresh the site report, combi
 
 ```sh
 lurker-test full-report --destination ./empty-report
-lurker-test full-report --output-root OUTPUT_ROOT
+lurker-test full-report --output-root TEST_ROOT
 lurker-test full-report --output-root SITE_A --output-root SITE_B --destination ./combined
-lurker-test full-report --output-root OUTPUT_ROOT --round ROUND_ID --destination ./selected
+lurker-test full-report --output-root TEST_ROOT --round ROUND_ID --destination ./selected
 ```
 
 Repeat `--round` to select more runs. This selection excludes standalone records because they have no round ID. Without a selection, the tool reads [campaign and control results](REPORT.md#separate-campaigns-and-controls) from each site.
@@ -141,7 +144,7 @@ Use this command only for historical build archives.
 New QA rounds use the package directory directly.
 
 ```sh
-lurker-test candidates --output-root OUTPUT_ROOT/pilots --round PRODUCING_ROUND
+lurker-test candidates --output-root TEST_ROOT/pilots --round PRODUCING_ROUND
 ```
 
 ## Development runs
@@ -286,7 +289,7 @@ The report remains a development report. The complete qualification catalog is s
 Read `qualification_round` and `qualification_report` from the console output.
 The exit codes are 0 for PASS, 1 for FAIL, 2 for INCOMPLETE, and 64 for invalid input.
 Use the recorded round ID with `lurker-test collect` after a coordinator interruption.
-Use `lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/pilots` to reproduce a development report offline.
+Use `lurker-test report --round ROUND_ID --output-root TEST_ROOT/pilots` to reproduce a development report offline.
 
 Use a UTC timestamp and a random 128-bit suffix for the round ID.
 Generate the suffix once. Reuse the recorded ID for collect and report.

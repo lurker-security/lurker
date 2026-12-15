@@ -3,31 +3,35 @@
 ## Outcome
 
 Install [lurker-lab](../../tools/lurker-lab/) on the coordinator.
-Use a new or empty package directory. This command starts a fresh build on all eleven targets.
+With the [version 2 site](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout), this command starts a fresh build on all eleven targets.
 
 ```sh
-lurker-build all --config site.toml --repo ./lurker --commit PRODUCT_COMMIT --output ./packages
+lurker-build all --config site.toml --repo ./lurker --commit PRODUCT_COMMIT
 ```
 
-The operator supplies the inventory, prepared hosts, source repository,
-revision and output path. Start one worker per target. Build one release
+Supply the inventory, prepared hosts, source repository and revision. Start one worker per target. Build one release
 per target. Return verified native package files, a manifest, results and
 logs. Finish without installation of Lurker, product tests or an operator
 decision. Never call Setup or Test Suites. A package can go to any compatible
 QA installation. A Build result gives no QA credit.
 
 The coordinator prints the operation ID before dispatch. It writes the
-results and logs under `OUTPUT_ROOT/builds/OPERATION_ID`. Save that directory.
+results and logs under `OUTPUT_ROOT/build/OPERATION_ID`. Save that directory.
 If the coordinator stops, collect the original operation by ID. To reproduce its
 HTML offline, use the saved results file.
 
 ```sh
 lurker-build collect --config site.toml --operation OPERATION_ID
-lurker-build report --results OUTPUT_ROOT/builds/OPERATION_ID/results.json
+lurker-build report --results OUTPUT_ROOT/build/OPERATION_ID/results.json
 ```
 
-Use a new `--output` directory for `all` and `retry`. Collection uses the
-original destination. It does not launch a replacement release. Each target
+With version 2, `all` and `retry` create `OUTPUT_ROOT/packages/OPERATION_ID/`.
+Use that directory as the input to `lurker-test all --packages`. Each worker
+publishes its own manifest and installer there and retains its verified
+staging evidence under `build/`. An explicit `--output` selects a new or
+empty private directory directly under the mother's configured package
+root. Version 1 requires `--output` and retains `OUTPUT_ROOT/builds/`.
+Collection uses the original destination. It does not launch a replacement release. Each target
 has 45 minutes from dispatch. The queue does not use that time. An explicit
 collection can retrieve completed output for up to five minutes per target.
 Replay returns the recorded verdict. Exit 1 indicates a failure. Exit 2
@@ -70,10 +74,10 @@ Collect outstanding results first. Retry only failed, blocked or interrupted
 targets that still need a package. Confirm that prior work has stopped.
 Reuse a verified completed stage when possible. Record the actual revision for each package.
 
-Fix the reported cause. Run this command with the latest operation ID and a fresh destination.
+Fix the reported cause. Run this command with the latest operation ID. Retry assigns a fresh destination.
 
 ```sh
-lurker-build retry --config site.toml --operation OPERATION_ID --repo ./lurker --commit PRODUCT_COMMIT --output ./retry-packages
+lurker-build retry --config site.toml --operation OPERATION_ID --repo ./lurker --commit PRODUCT_COMMIT
 ```
 
 Use the same package version. The command checks the earlier receipts,
@@ -251,7 +255,7 @@ Before QA, verify the packages against the build operation directory.
 If you move the packages, include `manifest.json` and use the same relative paths.
 
 ```sh
-lurker-build verify --operation-dir OUTPUT_ROOT/builds/OPERATION_ID --packages ./relocated-packages > verification.json
+lurker-build verify --operation-dir OUTPUT_ROOT/build/OPERATION_ID --packages ./relocated-packages > verification.json
 ```
 
 The verifier compares the saved HTML with a new render in memory. It checks

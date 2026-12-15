@@ -8,64 +8,70 @@ The host ID selects the test cases. An alias can change without a change to the 
 
 Use one private copy of the [site template](../../tools/lurker-lab/examples/site.toml)
 for `lurker-env`, `lurker-build` and `lurker-test`. Pass its path with `--config`.
-Normal QA rounds and separate campaigns use `rounds/` and `campaigns/` under
-`output_root`. Set reboot and hardware permissions in each host table.
-The same file works for campaigns and reboot cases.
+The version 2 template sets the mother host and each of the eleven SSH
+hosts to `/srv/build/lurker`. Each machine owns its local directory. The
+mother collects verified packages, reports and evidence over SSH.
+Keep the root outside the product checkout. Use a login-owned private
+directory (mode `0700`). If the login cannot create it, provision it before
+running the tools. On a host with a read-only system volume, provide a
+writable location for that host through its `output_root` setting.
 
-This example selects all eleven hosts. The aliases are examples.
-The operator can use different paths on each host.
+The template lists all eleven SSH aliases. Change the aliases to match
+your SSH configuration. Set one `output_root` per host or put the common
+value in `[defaults]`. A host setting takes precedence. Keep the same
+`[paths]` table for everyone.
 
-```toml
-version = 1
-output_root = "./target/test-rounds"
-parallel_hosts = 2
+### Directory layout
 
-[defaults]
-source_root = "~/lurker-test/source"
-cache_root = "~/lurker-test/cache"
-work_root = "~/lurker-test/work"
-result_root = "~/lurker-test/results"
-build_jobs = 2
+The table uses the supplied names. Each entry in `[paths]` is a distinct
+directory name directly under the machine's root. Use short paths for
+native sockets. The tools create private directories on demand. A directory
+can remain empty when that machine has no files of that kind.
 
-[hosts.archlinux]
-ssh = "qa-arch"
-[hosts.debian]
-ssh = "qa-debian"
-[hosts.ubuntu]
-ssh = "qa-ubuntu"
-[hosts.fedora]
-ssh = "qa-fedora"
-[hosts.opensuse]
-ssh = "qa-suse"
-[hosts.gentoo]
-ssh = "qa-gentoo"
-[hosts.freebsd]
-ssh = "qa-freebsd"
-[hosts.netbsd]
-ssh = "qa-netbsd"
-[hosts.openbsd]
-ssh = "qa-openbsd"
-[hosts.dragonflybsd]
-ssh = "qa-dragonfly"
-[hosts.macos]
-ssh = "qa-mac"
-source_root = "~/Developer/lurker-test/source"
+| Setting | Relative path | Contents |
+| --- | --- | --- |
+| `setup_root` | `environment/OPERATION_ID/` | Setup plan, inputs, worker log, receipts and recovery records. Reboots use `environment/reboot/`. |
+| `build_root` | `build/build-…/` | Build plan, source bundle, tools, worker files, staging, checks, logs and report. |
+| `package_root` | `packages/build-…/` | Finished installers under the host IDs and a manifest. Each worker publishes its own package. The mother collects the verified set. |
+| `test_root` | `test/` | `rounds/`, `pilots/`, `campaigns/`, and the mother's `full-report/`. Each run keeps its frozen inputs and evidence. |
+| `cache_root` | `cache/` | Downloads, SDKs, managed Rust and Python installations, Cargo, Go, uv and XDG caches. |
+| `fixture_cache` | `fixtures/` | Verified reusable test inputs. |
+| `work_root` | `work/` | Transfers, bootstrap jobs and staging for collection. |
+| `result_root` | `results/` | Worker setup receipts, host facts and test bundles for collection. |
+| `temp_root` | `tmp/` | Short private scratch directories. Uncertain cleanup retains the original evidence. |
+| `source_root` | `source/` | Build hosts only. The mother reads the existing repository supplied with `--repo`. |
 
-[hosts.macos.tools]
-uv = "/opt/homebrew/bin/uv"
-cargo = "/opt/homebrew/opt/rustup/bin/cargo"
-rustc = "/opt/homebrew/opt/rustup/bin/rustc"
-go = "/opt/homebrew/bin/go"
-```
+Setup Apply creates `source/development/` when absent and preserves an
+existing clone. Prerequisites that need pinned code use
+`source/setup-inputs/COMMIT/`. Each new Build freezes the requested commit
+in its own `source/build-…/` checkout. After successful release collection
+the worker removes that checkout following identity checks. Package QA uses
+the supplied installers and creates no source tree.
+
+The root covers lab files. System packages and their databases, protected
+locks and privileged receipts under `/var/db/lurker-lab`, native installation
+prefixes, device changes, system logs, and OS or product socket locations
+remain machine state. Some native mounts and privileged fixtures require
+specific `/tmp` or `/var/tmp` paths. Before the configured scratch directory
+exists, read-only inspection uses a temporary system directory. Deleting
+the output root cannot undo installation or recover a retained lock.
+
+### Configuration fields
+
+Version 1 files keep their original paths and require explicit Build
+output. To migrate, finish any outstanding collection using the original
+inventory. Start a private copy of the version 2 template and transfer
+your aliases, tool paths, permissions and device assignments. Existing
+artifacts and checkouts stay in place.
 
 | Field | Rule |
 | --- | --- |
-| `version`, `output_root`, `parallel_hosts` | Require version 1. Resolve the local output path from the site file. Accept 1 to 11 concurrent hosts. |
-| `source_root`, `cache_root`, `work_root`, `result_root` | Use disjoint roots. Package QA does not require `source_root`. Expand only a leading `~/` for the SSH account. Otherwise require absolute remote paths. |
+| `version`, `output_root`, `parallel_hosts` | Use inventory version 2. Resolve the local output path from the site file. Accept 1 to 11 concurrent hosts. |
+| `hosts.ID.output_root` | Use an absolute remote path or a path beginning with `~/` for the SSH account. |
 | `build_jobs` | Require a positive integer. Use this limit for each native build. Package QA ignores this field and permits its omission. |
 | `hosts.ID.ssh` | Require one SSH alias for each ID in the example. Reject options, whitespace, and duplicate aliases. |
 | `tools` | Accept absolute paths for `git`, `python`, `uv`, `rustup`, `cargo`, `rustc`, `go`, `java`, `maven`, `cmake`, `gpg` and `openssl`. Verify each configured path. |
-| `fixture_cache` | Optional local directory. Resolve from the site file. Load inputs by their frozen digest. The default is `output_root/fixtures`. |
+| `paths` | Use the names above or override individual names. Reject traversal, nested names and case-insensitive collisions. |
 | `baseline_snapshot` | Optional path to `reports/REVISION/snapshot.json` in a previous verified round. Resolve from the site file. Keep that round available when planning. The new round saves the comparison inputs for offline replay. |
 | `hosts.ID.devices` | Optional array of assigned disposable devices. Omit to use only new image-backed devices. Use the identity fields below. |
 | `allow_hardware_stress_tests` | Optional Boolean for each host. Default to false. See [Test Suites scope](../TEST_SUITES/SCOPE.md). This setting grants no Setup or Build permission. |
@@ -89,7 +95,7 @@ Never accept commands, credentials, test expectations, or case exclusions from t
 
 ## Assigned resources
 
-Put `fixture_cache` and `baseline_snapshot` at the top level.
+Put `baseline_snapshot` at the top level and `fixture_cache` under `[paths]`.
 Put `allow_reboot` in the host table. Use the assignment below only for an expendable test device.
 
 ```toml

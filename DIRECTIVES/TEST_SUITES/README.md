@@ -17,7 +17,7 @@ contact the hosts or read test results. The page shows the selected tests before
 runtime checks. Build checks, duplicate names and unavailable variants have
 separate filters.
 
-Open `OUTPUT_ROOT/full-report/index.html` for the [all-host report](ROUND.md#read-the-all-host-report). The coordinator updates it after collection. Before the first run, use `lurker-test full-report --destination ./preview` and open `preview/index.html`. The same template shows every case in both reports.
+Open `OUTPUT_ROOT/test/full-report/index.html` for the [all-host report](ROUND.md#read-the-all-host-report). The coordinator updates it after collection. Before the first run, use `lurker-test full-report --destination ./preview` and open `preview/index.html`. The same template shows every case in both reports.
 
 Use the [package console](ROUND.md#package-console) for full runs and
 [selected pilots](ROUND.md#test-an-existing-candidate) for development.
