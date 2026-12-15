@@ -10,9 +10,9 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 | [lurker/crates/](../lurker/crates/) | Shared Rust core, CLI, desktop helper and desktop application. `lurker/crates/lurker-desktop/ui/` contains the Slint theme, fonts and icons. |
 | [assets/](../assets/) | Master artwork in `branding/`, design references in `design/`, README images in `readme/` and installer artwork in `linux/` and `macos/` |
 | [lurker/native/](../lurker/native/) | OS-specific adapters, shared patches and headers in `shared/`, directory engines in `folder/` |
-| [scripts/](../scripts/) | Builders in `packaging/`, `backends/` and `prerequisites/`. Standalone checks in `checks/` and unit tests in `tests/` |
-| [scripts/legacy/](../scripts/legacy/) | [Remote jobs](../DIRECTIVES/TEST_SUITES/REMOTE.md) for source and native component checks |
 | [tools/lurker-lab/](../tools/lurker-lab/) | `lurker-env`, `lurker-build` and `lurker-test` share one private [site configuration](../tools/lurker-lab/examples/site.toml) |
+| [tools/lurker-lab/scripts/](../tools/lurker-lab/scripts/) | Builders in `packaging/`, `backends/` and `prerequisites/`. Standalone checks in `checks/` and unit tests in `tests/` |
+| [tools/lurker-lab/scripts/legacy/](../tools/lurker-lab/scripts/legacy/) | [Remote jobs](../DIRECTIVES/TEST_SUITES/REMOTE.md) for source and native component checks |
 | `DIRECTIVES/` | Current specifications, open plans and roadmap |
 | `docs/research/` | Dated engineering studies and assessments |
 
@@ -290,7 +290,7 @@ The macOS backend implementations are:
 - **APFS (Encrypted)** (`--type apfs`): a plain disk image containing a natively encrypted APFS volume, or an unmounted external data partition initialized with `--force`. Password only. APFS unlock/lock uses `diskutil`; physical disks remain unqualified.
 - **VeraCrypt**: a normal file container with AES, Serpent, or Twofish, SHA-512, and an exFAT filesystem inside.
 
-Apple encryption uses the built-in `/usr/bin/hdiutil`. VeraCrypt unmount uses `/usr/sbin/diskutil` to reject busy filesystems. The packaged private VeraCrypt backend uses separately installed macFUSE with its kernel extension approved. Directory vaults use local FUSE-T/FSKit. For a source build, stage the private backend with `scripts/packaging/build-macos-backends.py`.
+Apple encryption uses the built-in `/usr/bin/hdiutil`. VeraCrypt unmount uses `/usr/sbin/diskutil` to reject busy filesystems. The packaged private VeraCrypt backend uses separately installed macFUSE with its kernel extension approved. Directory vaults use local FUSE-T/FSKit. For a source build, stage the private backend with `tools/lurker-lab/scripts/packaging/build-macos-backends.py`.
 
 Build and install the same binaries as above. Keep `lurker-helper` next to `lurker-desktop`. On macOS the helper runs in the login user session; Linux pkexec/sudo escalation is not used.
 
