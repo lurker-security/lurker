@@ -1,5 +1,5 @@
 // Input primitives: text inputs, passphrase, key-file picker, select, buttons.
-// Maps to Lurker.html .inp / .inp-wrap / .drop / .sel / .btn sections.
+// Maps to desktop.html .inp / .inp-wrap / .drop / .sel / .btn sections.
 
 import { UiTheme } from "../theme.slint";
 import { IconAction, Segmented, SegmentOption, Field } from "primitives.slint";
@@ -270,7 +270,7 @@ export struct DeviceInfo {
     kind: string,     // "usb" | "ssd" | "map"
 }
 
-// ── DevicePicker ── (Lurker.html:287-332) dropdown for selecting a block
+// ── DevicePicker ── (desktop.html:287-332) dropdown for selecting a block
 // device. Replaces the freeform partition text input. Inline expansion
 // style (like SelectField) — clicking the trigger expands the menu below
 // it inside the same Rectangle. No PopupWindow, so no outside-click-close;

@@ -1,5 +1,5 @@
 // Visual primitives: dividers, pills, icons, toggles, segments, cards, toasts.
-// Maps 1:1 to CSS classes in themes/Lurker.html (sections labeled below).
+// Maps 1:1 to CSS classes in assets/design/desktop.html (sections labeled below).
 
 import { UiTheme } from "../theme.slint";
 
@@ -9,7 +9,7 @@ export component Divider inherits Rectangle {
     background: UiTheme.line;
 }
 
-// ── Glow ── (Lurker.html:411-413) radial decorative glow pinned top-left of
+// ── Glow ── (desktop.html:411-413) radial decorative glow pinned top-left of
 // the main scroll area. Not a drop shadow — an absolutely-positioned radial
 // gradient on a big offset rectangle.
 export component Glow inherits Rectangle {
@@ -124,7 +124,7 @@ export component IconAction inherits Rectangle {
     }
 }
 
-// ── Toggle ── iOS-style switch (views.jsx:29-52). 32×18 track, 13 thumb.
+// ── Toggle ── iOS-style switch (embedded views.jsx:29-52). 32×18 track, 13 thumb.
 export component Toggle inherits Rectangle {
     in-out property <bool> checked: false;
     in property <bool> enabled: true;
@@ -203,7 +203,7 @@ export struct SegmentOption {
     label: string,
 }
 
-// ── Segmented ── (views.jsx:19-27 + Lurker.html:254-264)
+// ── Segmented ── (embedded views.jsx:19-27 + desktop.html:254-264)
 export component Segmented inherits Rectangle {
     in property <[SegmentOption]> options;
     in-out property <string> value;
@@ -311,7 +311,7 @@ export component Field {
     }
 }
 
-// ── Card ── (Lurker.html:194-198) rounded bg-1 container.
+// ── Card ── (desktop.html:194-198) rounded bg-1 container.
 // Background is drawn by the first CardSection and the overall rounded
 // border comes from the outer Rectangle that wraps the Card at the use
 // site (see views). This keeps Card purely a vertical stacker.
@@ -319,7 +319,7 @@ export component Card inherits VerticalLayout {
     @children
 }
 
-// ── CardSection ── (Lurker.html:199-203) padded row, top-divider when not first
+// ── CardSection ── (desktop.html:199-203) padded row, top-divider when not first
 export component CardSection inherits VerticalLayout {
     in property <bool> top-divider: true;
 
@@ -337,7 +337,7 @@ export component CardSection inherits VerticalLayout {
     @children
 }
 
-// ── CardFoot ── (Lurker.html:310-316) bottom strip: bg-0, top-border, flex-between
+// ── CardFoot ── (desktop.html:310-316) bottom strip: bg-0, top-border, flex-between
 export component CardFoot inherits HorizontalLayout {
     // Top border drawn as a thin Rectangle child occupying 0 width (sibling strip)
     // not feasible inside HorizontalLayout, so callers get a divider via the
@@ -394,7 +394,7 @@ export struct ToastData {
     opacity: float,   // 0..1, animated by Rust-driven single-shot timers
 }
 
-// ── ZoomPill ── (Lurker.html:164-186) Telegram-style zoom stepper.
+// ── ZoomPill ── (desktop.html:164-186) Telegram-style zoom stepper.
 // Discrete preset list: 0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3.
 // Minus disabled at step 0; plus disabled at step 10. Middle %‑label shows
 // accent color and "click to reset" behavior whenever scale != 1.0.
@@ -514,7 +514,7 @@ export component ZoomPill inherits Rectangle {
     }
 }
 
-// ── Toast ── (Lurker.html:368-383)
+// ── Toast ── (desktop.html:368-383)
 export component Toast inherits Rectangle {
     in property <ToastData> data;
 

@@ -1,10 +1,10 @@
 // Window chrome: sidebar + nav + main header + brand glyph.
-// Maps to Lurker.html .side / .brand / .nav / .main-hd / .side-foot sections.
+// Maps to desktop.html .side / .brand / .nav / .main-hd / .side-foot sections.
 
 import { UiTheme } from "../theme.slint";
 import { Divider, PillSurface, IconAction } from "primitives.slint";
 
-// ── BrandGlyph ── (Lurker.html:124-130) 28×28 radial-gradient accent tile
+// ── BrandGlyph ── (desktop.html:124-130) 28×28 radial-gradient accent tile
 // with inset 0.5px highlight + shield icon centered.
 export component BrandGlyph inherits Rectangle {
     in property <length> tile-size: 28px * UiTheme.scale;
@@ -38,7 +38,7 @@ export component BrandGlyph inherits Rectangle {
     }
 }
 
-// ── NavItem ── (Lurker.html:138-155) sidebar navigation row
+// ── NavItem ── (desktop.html:138-155) sidebar navigation row
 export component NavItem inherits Rectangle {
     in property <string> label;
     in property <image> icon;
@@ -181,7 +181,7 @@ export component Sidebar inherits Rectangle {
     }
 }
 
-// ── NavLabel ── (Lurker.html:137) uppercase section header in sidebar.
+// ── NavLabel ── (desktop.html:137) uppercase section header in sidebar.
 export component NavLabel inherits Rectangle {
     in property <string> text;
     min-height: 24px * UiTheme.scale;
@@ -202,7 +202,7 @@ export component NavLabel inherits Rectangle {
     }
 }
 
-// ── SideFoot ── (Lurker.html:157-159)
+// ── SideFoot ── (desktop.html:157-159)
 export component SideFoot inherits Rectangle {
     in property <int> mounted-count: 0;
     in property <string> backend: "LINUX";
@@ -262,7 +262,7 @@ export component SideFoot inherits Rectangle {
     }
 }
 
-// ── MainHeader ── (Lurker.html:163-173) title + subtitle + actions slot.
+// ── MainHeader ── (desktop.html:163-173) title + subtitle + actions slot.
 // New design centers the content at max-width 720px via .work-wrap so the
 // header aligns with the form cards below it. Caller passes action icons
 // via @children.
