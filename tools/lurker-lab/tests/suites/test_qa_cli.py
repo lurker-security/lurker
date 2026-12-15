@@ -22,7 +22,7 @@ class PackageCommandTests(unittest.TestCase):
             packages.mkdir()
             config = root / "site.toml"
             example = Path(__file__).resolve().parents[2] / "examples/site.toml"
-            config.write_text("".join(line for line in example.read_text().splitlines(True)
+            config.write_text("".join(line for line in example.read_text().replace("/srv/build/lurker", str(root / "lab")).splitlines(True)
                                       if not line.startswith(("source_root", "build_jobs"))))
             from lurker_lab.common.transport.ssh import RemoteError
             with (patch("lurker_lab.suites.qa_planner.tools_identity", return_value=tool_identity()),
@@ -34,7 +34,7 @@ class PackageCommandTests(unittest.TestCase):
                 self.assertEqual(main(["all", "--config", str(config), "--packages", str(packages)]), 2)
             self.assertEqual(ssh.call_count, len(HOST_IDS))
             self.assertEqual(retries.call_count, len(HOST_IDS))
-            archive, = (root / "results/rounds").iterdir()
+            archive, = (root / "lab/test/rounds").iterdir()
             plan = read_json(archive / "round.json")
             self.assertEqual(datetime.fromisoformat(plan["deadline"]) - datetime.fromisoformat(plan["created"]), timedelta(hours=12))
             result = read_json(archive / "reports/1/results.json")
@@ -46,7 +46,7 @@ class PackageCommandTests(unittest.TestCase):
             self.assertEqual(result["counts"]["PASS"], 0)
             self.assertEqual(result["counts"]["ERROR"], 1886 - 56 - 32)
             self.assertEqual({case["reason"] for case in result["cases"]}, {"SSH_UNREACHABLE"})
-            self.assertTrue((root / "results/full-report/index.html").is_file())
+            self.assertTrue((root / "lab/test/full-report/index.html").is_file())
 
             from lurker_lab.suites.coordinator import collect_host
             from lurker_lab.suites.frozen import verify_archive
@@ -83,7 +83,7 @@ class PackageCommandTests(unittest.TestCase):
             packages.mkdir()
             config = root / "site.toml"
             example = Path(__file__).resolve().parents[2] / "examples/site.toml"
-            config.write_text(example.read_text())
+            config.write_text(example.read_text().replace("/srv/build/lurker", str(root / "lab")))
             with (patch("lurker_lab.suites.qa_planner.tools_identity", return_value=tool_identity()),
                   patch("lurker_lab.suites.coordinator.SSH", side_effect=RemoteError("offline")),
                   patch("lurker_lab.common.transport.contact.poll", side_effect=TimeoutError("deadline")),
@@ -91,7 +91,7 @@ class PackageCommandTests(unittest.TestCase):
                   redirect_stdout(StringIO())):
                 self.assertEqual(main(["campaign", "--config", str(config), "--packages", str(packages),
                                        "--host", "debian", "--campaign", "io-error", "--disposable"]), 2)
-            output = root / "results"
+            output = root / "lab/test"
             archive, = (output / "campaigns").iterdir()
             result = replay_snapshot(archive, 1)
             self.assertEqual(result["counts"]["ERROR"], 5)

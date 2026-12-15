@@ -46,7 +46,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         return str(Path(remote_root) / (sha256_file(path) + Path(path).suffix))
 
     def test_invalid_site_exits_before_dispatch_or_preparation(self):
-        example = Path(__file__).resolve().parents[2] / 'examples/site.toml'
+        example = Path(__file__).resolve().parents[2] / 'tests/fixtures/site-v1.toml'
         original = example.read_text()
         path = self.fixture.root / 'invalid-site.toml'
         cases = (

@@ -19,6 +19,19 @@ class LayoutTests(unittest.TestCase):
         self.path.write_text(text)
         return load_site(self.path, **options)
 
+    def test_shipped_site_sets_every_host_root_and_keeps_source_remote(self):
+        example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+        site = load_site(example)
+        base = Path("/srv/build/lurker")
+        self.assertEqual(site.output_root, base)
+        self.assertEqual(site.paths, LAYOUT)
+        self.assertEqual(set(site.hosts), set(HOST_IDS))
+        self.assertNotIn("source_root", site.roots)
+        for host in site.selected():
+            paths = host.resolved_roots("/different/login")
+            self.assertEqual(Path(paths.pop("source_root")) / "build-1", base / "source/build-1")
+            self.assertEqual({key: Path(value) for key, value in paths.items()}, site.roots)
+
     def test_only_workers_have_source_and_all_stages_share_the_layout(self):
         site = self.load(self.text)
         self.assertEqual(site.output_root, self.base / "mother")

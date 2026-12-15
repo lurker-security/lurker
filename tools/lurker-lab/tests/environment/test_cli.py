@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 
-from lurker_lab.common.inventory import LAYOUT, load_site
+from lurker_lab.common.inventory import load_site
 from lurker_lab.environment.cli import main, run
 
 
@@ -44,7 +44,7 @@ class CLITests(unittest.TestCase):
     def test_new_setup_outputs_are_private_before_qualification_uses_them(self):
         example = Path(__file__).resolve().parents[2] / "examples/site.toml"
         with tempfile.TemporaryDirectory() as temporary:
-            site = replace(load_site(example), output_root=Path(temporary) / "new-private-output", paths=LAYOUT)
+            site = replace(load_site(example), output_root=Path(temporary) / "new-private-output")
             args = SimpleNamespace(resume=None, action="verify")
             with patch("lurker_lab.environment.cli.tools_identity", return_value={"commit": "a" * 40}), \
                  patch("lurker_lab.environment.cli.package_tools", return_value={"sha256": "b" * 64, "bytes": 1}), \

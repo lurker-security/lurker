@@ -10,7 +10,7 @@ import zipfile
 
 from lurker_lab.build.deb_build import ASSETS
 from lurker_lab.build.plan import prepare, read_plan
-from lurker_lab.common.inventory import LAYOUT, load_site
+from lurker_lab.common.inventory import load_site
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_lab.common.source import checkout_source
 from test_planner import tool_identity
@@ -35,7 +35,7 @@ class BuildPlanTests(unittest.TestCase):
                             "commit", "-qm", "local only"], check=True)
             (repo / "Cargo.lock").write_text("dirty")
             site = replace(load_site(Path(__file__).resolve().parents[2] / "examples/site.toml"),
-                           output_root=root / "results", paths=LAYOUT)
+                           output_root=root / "results")
             source = read_plan(prepare(site, repo, "HEAD", None, version=tool_identity()))
             self.assertIsNone(source["output"])
             self.assertEqual(source["assets"], {})

@@ -282,7 +282,7 @@ class ConsoleCollectionControls(unittest.TestCase):
 
         def configure(site):
             file = site.output_root.parent / 'alternate.toml'
-            example = Path(__file__).resolve().parents[2] / 'examples/site.toml'
+            example = Path(__file__).resolve().parents[2] / 'tests/fixtures/site-v1.toml'
             text = example.read_text().replace('qa-', 'alternate-').split('[hosts.macos.tools]')[0]
             bin_dir = file.parent / 'custom-tools'
             bin_dir.mkdir(mode=0o700)

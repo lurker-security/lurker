@@ -7,7 +7,7 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS, load_site
 
 
-EXAMPLE = Path(__file__).resolve().parents[2] / "examples/site.toml"
+EXAMPLE = Path(__file__).resolve().parents[2] / "tests/fixtures/site-v1.toml"
 
 
 class InventoryTests(unittest.TestCase):

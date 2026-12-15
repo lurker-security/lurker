@@ -7,7 +7,7 @@ import zipfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.inventory import HOST_IDS, LAYOUT, load_site
+from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.suites.inputs_transfer import pack_inputs, unpack_inputs
 from lurker_lab.suites.qa_planner import prepare_qa
@@ -19,7 +19,7 @@ class PackagePlannerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             site = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml")
-            site = replace(site, output_root=root / "output", paths=LAYOUT, fixture_cache=root / "output/fixtures")
+            site = replace(site, output_root=root / "output", fixture_cache=root / "output/fixtures")
             # Development tools may be configured. QA must not invoke them to rebuild a package.
             debian = site.hosts["debian"]
             self.assertIn("source_root", debian.roots)
@@ -88,7 +88,7 @@ class PackagePlannerTests(unittest.TestCase):
                 prepare_qa(site, root / "input", pilot="debian", campaign="power-loss")
             self.assertFalse(site.output_root.exists())
             archive = prepare_qa(site, root / "input", version=tool_identity(), pilot="debian", campaign="full-storage")
-            self.assertEqual(archive.parent, site.output_root / "campaigns")
+            self.assertEqual(archive.parent, site.output_root / "test/campaigns")
             frozen = verify_archive(archive)
             self.assertEqual(frozen["presentation"]["kind"], "campaign")
             self.assertEqual(read_json(archive / "inventory.json")["selection"], {"campaign": "full-storage", "disposable": True})
