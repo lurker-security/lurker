@@ -30,13 +30,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prefix", type=Path, required=True)
     parser.add_argument("--result", type=Path, required=True)
+    parser.add_argument("--user", default=os.environ.get("SUDO_USER"), help="Unprivileged fixture owner")
     args = parser.parse_args()
     if os.geteuid() != 0 or os.uname().nodename.split(".")[0] == "endeavour":
         parser.error("Run as root in the disposable Linux test VM")
     cli = trusted(args.prefix / "bin/lurker")
     runuser = trusted(shutil.which("runuser"))
     python = trusted(sys.executable)
-    user = pwd.getpwnam("adjutant")
+    if not args.user:
+        parser.error("Supply --user or invoke through sudo")
+    user = pwd.getpwnam(args.user)
+    if user.pw_uid == 0:
+        parser.error("The fixture owner must be unprivileged")
     root = Path(tempfile.mkdtemp(prefix="lurker-force-package-", dir="/tmp")); root.chmod(0o755)
     manifest = args.prefix / "share/lurker/manifest.json"
     report = {"schema": 1, "status": "running", "root": str(root), "cases": [], "started": time.time(),
@@ -74,7 +79,7 @@ elif phase=='reopen':
             source = directory / "volume image.hc"
             if unprivileged:
                 for path in [directory, key, point]: os.chown(path, user.pw_uid, user.pw_gid)
-            owner = [runuser, "-u", "adjutant", "--"] if unprivileged else []
+            owner = [runuser, "-u", user.pw_name, "--"] if unprivileged else []
             base = owner + [cli, "--color=never"]
             count = 0
             def call(command, success=True):
