@@ -86,6 +86,51 @@ def execute(request, job):
     lockfile, changes, missing = prepare_package_stage(
         request, profile | {"probe_host": host}, identity.sudo, job, package_prepare=prepare_packages)
     changes.extend(native_configuration_changes)
+    capabilities = resource_capabilities + native_configuration_capabilities
+    details = evaluate(host, identity, profile, request, job, lockfile, previous, changes, capabilities,
+                       lock=lock, lock_owner=lock_owner)
+    if request["action"] == "verify":
+        matching = previous is not None and previous["identity"] == identity.record() and previous["profile_sha256"] == profile["sha256"]
+        capabilities.append(capability("receipt.identity", {"matching": True}, {"matching": matching}, matching,
+                                       "Apply setup for the current host identity and profile."))
+        if matching:
+            expected = previous["dependency_lock"]["packages"]
+            observed = lockfile.get("observed_before", lockfile["packages"])
+            capabilities.append(capability("packages.lock", expected, observed, expected == observed,
+                                           "Reconcile changed native packages and apply setup again."))
+            if lockfile.get("manager") == "pacman":
+                expected_cohort = previous["dependency_lock"].get("cohort", {}).get("accepted")
+                observed_cohort = lockfile["cohort"]["accepted"]
+                capabilities.append(capability("packages.native-cohort", expected_cohort, observed_cohort,
+                                               expected_cohort is not None and expected_cohort == observed_cohort,
+                                               "Apply setup to accept the current complete native Arch package cohort."))
+            expected_tools = previous.get("toolchains")
+            capabilities.append(capability("toolchains.lock", expected_tools, details["toolchains"],
+                                           expected_tools == details["toolchains"],
+                                           "Reconcile changed user SDKs and apply setup again."))
+    blocked = [record["id"] for record in capabilities if record["status"] == "blocked"]
+    receipt = receipt_identity | {
+        "dependency_lock_sha256": sha256_file(job / "dependency-lock.json"),
+        "dependency_lock": lockfile, **details, "changes": request["bootstrap_changes"] + changes,
+        "capacity": capacity, "capabilities": capabilities,
+        "missing_packages": missing if request["action"] != "apply" else [],
+        "status": "blocked" if blocked or (missing and request["action"] != "apply") else "ready",
+    }
+    if previous:
+        receipt["previous_sha256"] = sha256_file(previous_path)
+        receipt.update(compare_capabilities(previous.get("capabilities", []), capabilities))
+    atomic_json(job / "receipt.json", receipt)
+    output = private_directory(Path(roots["result_root"]) / "setup" / request["operation"])
+    atomic_json(output / "receipt.json", receipt)
+    if request["action"] == "apply":
+        atomic_json(previous_path, receipt)
+    lock.release()
+    return {"status": receipt["status"], "receipt": receipt, "receipt_sha256": sha256_file(job / "receipt.json")}
+
+
+def evaluate(host, identity, profile, request, job, lockfile, previous, changes, capabilities, *, lock, lock_owner):
+    """Evaluate native requirements after the package inventory or installation."""
+    roots = host.resolved_roots(identity.home)
     host = replace(host, tools=select_tools(profile, request['host']['tools']) |
                    {'python': request['python'], 'git': request['git']})
     host, sdk_changes, sdk_capabilities, toolchains = sdks.prepare(
@@ -97,6 +142,10 @@ def execute(request, job):
     changes.extend(alias_changes)
     environment = tool_environment(host, profile, alias_directory)
     os.environ["PATH"] = environment["PATH"]
+    capabilities.extend(probe_capabilities(host, identity, profile, alias_directory))
+    capabilities.extend(sdk_capabilities)
+    capabilities.append(alias_capability)
+    capabilities.extend(linux_kernel.probe(identity, job))
     settings = {}
     if host.id == "freebsd":
         from . import freebsd
@@ -108,12 +157,12 @@ def execute(request, job):
         changes.extend(native_changes)
         mapper_changes, mapper = dragonfly_mapper.prepare(identity, job, apply=request['action'] == 'apply')
         changes.extend(mapper_changes)
-        native_configuration_capabilities.append(capability(
+        capabilities.append(capability(
             'setting.dragonfly.device-mapper', dragonfly_mapper.EXPECTED, mapper, mapper == dragonfly_mapper.EXPECTED,
             'Supply the stock DragonFly device mapper and its crypt and linear kernel targets.'))
         x11_changes, x11_settings = x11_directory.prepare(identity, job, apply=request['action'] == 'apply')
         changes.extend(x11_changes)
-        native_configuration_capabilities.append(capability(
+        capabilities.append(capability(
             'setting.dragonfly.x11-directory', x11_directory.EXPECTED, x11_settings,
             x11_settings == x11_directory.EXPECTED, 'Apply the standard root-owned DragonFly X11 socket directory.'))
     if host.id == "netbsd":
@@ -122,7 +171,7 @@ def execute(request, job):
         changes.extend(native_changes)
         x11_changes, x11_settings = x11_directory.prepare(identity, job, apply=request['action'] == 'apply')
         changes.extend(x11_changes)
-        native_configuration_capabilities.append(capability(
+        capabilities.append(capability(
             'setting.netbsd.x11-directory', x11_directory.EXPECTED, x11_settings,
             x11_settings == x11_directory.EXPECTED, 'Apply the standard root-owned NetBSD X11 socket directory.'))
     if host.id == "openbsd":
@@ -151,16 +200,10 @@ def execute(request, job):
             expected=(previous or {}).get('settings', {}).get('kernel_headers'))
         changes.extend(native_changes)
         header_settings = settings['kernel_headers']
-        native_configuration_capabilities.append(capability(
+        capabilities.append(capability(
             'kernel.header-packages', {'managed_packages': 'unchanged'},
             {'packages': header_settings['package_state'], 'cohort': header_settings.get('observed_cohort', header_settings.get('cohort'))},
             header_settings['packages_ready'], 'Restore the frozen native kernel development packages.'))
-    capabilities = probe_capabilities(host, identity, profile, alias_directory)
-    capabilities.extend(native_configuration_capabilities)
-    capabilities.extend(resource_capabilities)
-    capabilities.extend(linux_kernel.probe(identity, job))
-    capabilities.extend(sdk_capabilities)
-    capabilities.append(alias_capability)
     exported = {"PATH": environment["PATH"]}
     if host.id == "gentoo" and environment.get("LURKER_GO_LICENSE_DIR"):
         exported["LURKER_GO_LICENSE_DIR"] = environment["LURKER_GO_LICENSE_DIR"]
@@ -268,44 +311,8 @@ def execute(request, job):
         capabilities.append(capability("setting.openbsd.memory-maps", {"allowkmem": "1", "at_boot": "1"}, settings,
                                        settings["allowkmem"] == "1" and settings["at_boot"] == "1",
                                        "Apply the native map inspection setting, reboot the assigned VM, then verify setup."))
-    if request["action"] == "verify":
-        matching = previous is not None and previous["identity"] == identity.record() and previous["profile_sha256"] == profile["sha256"]
-        capabilities.append(capability("receipt.identity", {"matching": True}, {"matching": matching}, matching,
-                                       "Apply setup for the current host identity and profile."))
-        if matching:
-            expected = previous["dependency_lock"]["packages"]
-            observed = lockfile.get("observed_before", lockfile["packages"])
-            capabilities.append(capability("packages.lock", expected, observed, expected == observed,
-                                           "Reconcile changed native packages and apply setup again."))
-            if lockfile.get("manager") == "pacman":
-                expected_cohort = previous["dependency_lock"].get("cohort", {}).get("accepted")
-                observed_cohort = lockfile["cohort"]["accepted"]
-                capabilities.append(capability("packages.native-cohort", expected_cohort, observed_cohort,
-                                               expected_cohort is not None and expected_cohort == observed_cohort,
-                                               "Apply setup to accept the current complete native Arch package cohort."))
-            expected_tools = previous.get("toolchains")
-            capabilities.append(capability("toolchains.lock", expected_tools, toolchains,
-                                           expected_tools == toolchains,
-                                           "Reconcile changed user SDKs and apply setup again."))
-    blocked = [record["id"] for record in capabilities if record["status"] == "blocked"]
-    receipt = receipt_identity | {
-        "dependency_lock_sha256": sha256_file(job / "dependency-lock.json"),
-        "dependency_lock": lockfile, "toolchains": toolchains, "checkout": checkout, "changes": request["bootstrap_changes"] + changes,
-        "capacity": capacity, "settings": settings, "environment": exported, "capabilities": capabilities,
-        "prerequisites": prerequisites,
-        "missing_packages": missing if request["action"] != "apply" else [],
-        "status": "blocked" if blocked or (missing and request["action"] != "apply") else "ready",
-    }
-    if previous:
-        receipt["previous_sha256"] = sha256_file(previous_path)
-        receipt.update(compare_capabilities(previous.get("capabilities", []), capabilities))
-    atomic_json(job / "receipt.json", receipt)
-    output = private_directory(Path(roots["result_root"]) / "setup" / request["operation"])
-    atomic_json(output / "receipt.json", receipt)
-    if request["action"] == "apply":
-        atomic_json(previous_path, receipt)
-    lock.release()
-    return {"status": receipt["status"], "receipt": receipt, "receipt_sha256": sha256_file(job / "receipt.json")}
+    return {"toolchains": toolchains, "checkout": checkout, "settings": settings, "environment": exported,
+            "prerequisites": prerequisites}
 
 
 def main():
