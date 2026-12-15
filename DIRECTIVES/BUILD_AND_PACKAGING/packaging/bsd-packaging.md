@@ -1,13 +1,13 @@
 # Native BSD packages
 
 Build and stage the exact product commit on the target BSD using
-`scripts/packaging/build-unix.py` or the verified remote runner. Then wrap that archive
+`tools/lurker-lab/scripts/packaging/build-unix.py` or the verified remote runner. Then wrap that archive
 on the same guest, as the build user. The wrapper verifies the archive digest,
 source commit, native audit, packaged payload bytes, links and file ownership.
 It preserves the original staged manifest inside the native package.
 
 ```sh
-python scripts/packaging/build-bsd-package.py \
+python tools/lurker-lab/scripts/packaging/build-bsd-package.py \
   --archive /absolute/stage/package.tar.gz \
   --sha256 FULL_STAGED_ARCHIVE_SHA256 --commit FULL_SOURCE_COMMIT \
   --version 0.1.0 --output /absolute/output/lurker-0.1.0.pkg
@@ -58,9 +58,9 @@ Library GPL text from the pinned wxWidgets archive. The backend manifest
 records both SHA-256 digests, and Unix staging requires both entries.
 
 DragonFly VeraCrypt candidate packages use `--select veracrypt` explicitly
-with `scripts/packaging/build-unix.py`. Add `--select luks1` to include both native routes.
+with `tools/lurker-lab/scripts/packaging/build-unix.py`. Add `--select luks1` to include both native routes.
 The corresponding artifact kind is `veracrypt-dragonfly`. Use
-`scripts/backends/build-dragonfly-tcplay.py --source-dir CACHE --output-dir OUTPUT` to
+`tools/lurker-lab/scripts/backends/build-dragonfly-tcplay.py --source-dir CACHE --output-dir OUTPUT` to
 build it separately. Add `--offline` after populating the source cache. When
 refreshing the DragonFly source pin, review `lurker/native/dragonflybsd/tcplay/lurker.patch`
 and verify every source hash in `lurker/native/dragonflybsd/tcplay/sources.json` before rerunning
