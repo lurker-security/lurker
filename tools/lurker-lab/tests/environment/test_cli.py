@@ -46,11 +46,13 @@ class CLITests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             site = replace(load_site(example), output_root=Path(temporary) / "new-private-output")
             args = SimpleNamespace(resume=None, action="verify")
-            with patch("lurker_lab.environment.cli.tools_identity", return_value={"commit": "a" * 40}), \
-                 patch("lurker_lab.environment.cli.package_tools", return_value={"sha256": "b" * 64, "bytes": 1}), \
+            identity = {"commit": "a" * 40, "files": {"environment/worker.py": "setup", "suites/worker.py": "qa"}}
+            with patch("lurker_lab.environment.cli.tools_identity", return_value=identity), \
+                 patch("lurker_lab.environment.cli.package_tools", return_value={"sha256": "b" * 64, "bytes": 1}) as package, \
                  patch("lurker_lab.environment.cli.operation_id", return_value="private-output-control"), \
                  contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(run(args, site, [site.hosts["debian"]], {}, {"debian": "offline control"}), 2)
+            self.assertEqual(package.call_args.args[1]["files"], {"environment/worker.py": "setup"})
             operation = site.roots["setup_root"] / "private-output-control"
             self.assertTrue((operation / "results.json").is_file())
             self.assertEqual(set(site.output_root.iterdir()), set(site.roots.values()))
