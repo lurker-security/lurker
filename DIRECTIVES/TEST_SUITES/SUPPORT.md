@@ -65,8 +65,7 @@ pinned upstream workflow under equivalent conditions before assigning cause.
 
 A qualification result must identify the source/artifact, host, prerequisite,
 filesystem/backend/source-kind roles, expected/observed outcome, commands/raw
-logs, payload hashes and cleanup. Retain failed and partial attempts concisely;
-use the suite evidence contract.
+logs, payload hashes and cleanup. Use the suite evidence contract for all outcomes.
 
 | Availability | Meaning |
 | --- | --- |
