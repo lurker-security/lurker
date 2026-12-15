@@ -25,7 +25,7 @@ The fixed AES-256 profile is unchanged. Filesystem tools and drivers are separat
 host prerequisites, discovered through administrator-installed host locations;
 they are never bundled or elevated from a private Lurker package.
 
-See the [native filesystem prerequisites](../../DIRECTIVES/ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
+See the [native filesystem prerequisites](../../../DIRECTIVES/ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
 
 Creation reserves a private zero-only raw file, attaches that exact file as a
 native virtual disk, and asks hdiutil to create an AES-256 UDRW image from it.
