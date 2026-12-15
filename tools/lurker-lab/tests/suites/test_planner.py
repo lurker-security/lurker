@@ -36,7 +36,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
         self.source = self.fixture.source
-        for name in ("extras/linux/io.lurker.desktop.desktop", "extras/assets/lurker.png", *MACOS_ASSETS):
+        for name in ("assets/linux/io.lurker.desktop.desktop", "assets/linux/lurker.png", *MACOS_ASSETS):
             path = self.source / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(("fixed native integration " + name).encode())
@@ -491,7 +491,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertFalse(read_json(root / "fixtures.json")["payloads"]["bitcoin.pdf"]["available"])
         assets = read_json(root / "source-assets.json")
         self.assertEqual(assets["commit"], frozen["plan"]["product_commit"])
-        self.assertEqual(assets["files"]["extras/assets/lurker.png"], sha256_file(self.source / "extras/assets/lurker.png"))
+        self.assertEqual(assets["files"]["assets/linux/lurker.png"], sha256_file(self.source / "assets/linux/lurker.png"))
         self.assertEqual(frozen["presentation"]["matrix"]["debian"], ["not selected"] * 10)
 
     def test_uncommitted_product_edits_are_preserved_and_cannot_become_expected_bytes(self):

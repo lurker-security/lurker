@@ -195,7 +195,7 @@ def _dependencies(records, members, files, binaries):
 # reviewed bytes so an independent package cannot replace the desktop command.
 _ASSETS = {
     "usr/share/applications/io.lurker.desktop.desktop": "5bb1c0149fe51773061c5149b5a4a2aa37131cfcba728f77ffd05585ae317cbf",
-    "usr/share/pixmaps/lurker.png": "56fa0ba44db31eedc813d122fe0247599a18ffad5482763ed1be8de3d10b5edd",
+    "usr/share/pixmaps/lurker.png": "c1b8caa164354b5472359a30b73c4a05b12d247ebfb2d8d4d0d8d2952f167c64",
 }
 _PRIVATE = "usr/lib/lurker/"
 _ENGINE = "libexec/lurker/backends/"
