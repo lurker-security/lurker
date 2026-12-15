@@ -42,6 +42,9 @@ def alternatives(profile, installed):
         if tool == "go" and not go_sdk.suitable(observed):
             continue
         if tool == "python":
+            # These native settings helpers use a protected system interpreter.
+            if host.id in ("netbsd", "openbsd"):
+                continue
             version = re.match(r"Python 3[.](\d+)", observed["version"])
             if not version or int(version[1]) < 11:
                 continue

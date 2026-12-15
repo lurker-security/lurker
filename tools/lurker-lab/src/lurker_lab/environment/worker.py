@@ -132,7 +132,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     """Evaluate native requirements after the package inventory or installation."""
     roots = host.resolved_roots(identity.home)
     host = replace(host, tools=select_tools(profile, request['host']['tools']) |
-                   {'python': request['python'], 'git': request['git']})
+                   {name: request[name] for name in ('python', 'git') if request[name]})
     host, sdk_changes, sdk_capabilities, toolchains = sdks.prepare(
         host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply",
         select_python="python" not in request["host"]["tools"])
@@ -174,7 +174,13 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         capabilities.append(capability(
             'setting.netbsd.x11-directory', x11_directory.EXPECTED, x11_settings,
             x11_settings == x11_directory.EXPECTED, 'Apply the standard root-owned NetBSD X11 socket directory.'))
-    if host.id == "openbsd":
+    if host.id == "openbsd" and request["action"] == "doctor":
+        from lurker_lab.common.openbsd_configuration import memory_configuration
+        path = Path("/etc/sysctl.conf")
+        at_boot, _ = memory_configuration(path.read_bytes() if path.is_file() else b"")
+        live = subprocess.check_output(["/sbin/sysctl", "-n", "kern.allowkmem"], text=True, timeout=30)
+        settings = {"at_boot": at_boot, "allowkmem": live.strip()}
+    elif host.id == "openbsd":
         from . import openbsd
         native_changes, settings = openbsd.prepare(identity, job, apply=request["action"] == "apply", owner=lock_owner)
         changes.extend(native_changes)
@@ -187,7 +193,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         if not existed:
             changes.append({"id": "development-checkout", "owner": identity.uid, "before": None,
                             "observed": checkout, "status": "ready"})
-    else:
+    elif request["git"]:
         requested = (previous.get("checkout") or {}).get("requested_commit") if previous else None
         checkout = observe_checkout(destination, requested, request["git"])
     if host.id == "fedora":
@@ -279,7 +285,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     capabilities.extend(gnupg_probe.probe(host, environment, job))
     capabilities.extend(cms_probe.probe(host, environment, job))
     destination = Path(roots["source_root"]) / "development"
-    if destination.is_dir():
+    if destination.is_dir() and request["git"]:
         development_environment = dict(exported)
         if identity.system == "Darwin" and packaging and packaging_capability["status"] == "ready":
             development_environment["PYTHONPATH"] = packaging["site"]

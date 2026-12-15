@@ -13,7 +13,7 @@ class ProviderTests(unittest.TestCase):
     def test_alternative_tools_skip_native_transaction_on_both_runs(self):
         profile = load_profile("dragonflybsd") | {
             "packages": ["python312", "py312-sqlite3", "go126", "maven", "boost-libs"],
-            "probe_host": SimpleNamespace(tools={}),
+            "probe_host": SimpleNamespace(id="dragonflybsd", tools={}),
         }
         def probe(name, host, env, args, **kwargs):
             self.assertIn("/usr/local/go127/bin", env["PATH"])
@@ -34,7 +34,7 @@ class ProviderTests(unittest.TestCase):
             adapter.return_value.candidate.assert_not_called()
 
     def test_incomplete_jdk_and_old_go_are_not_alternatives(self):
-        profile = load_profile("archlinux") | {"probe_host": SimpleNamespace(tools={})}
+        profile = load_profile("archlinux") | {"probe_host": SimpleNamespace(id="archlinux", tools={})}
         installed = {"go": None, "jdk-openjdk": None, "fuse3": None}
         with tempfile.TemporaryDirectory() as home, patch("lurker_lab.environment.providers.tool_probe") as probe:
             probe.return_value = {"status": "ready", "observed": {
