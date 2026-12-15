@@ -18,7 +18,7 @@ class FreeBSDStoragePayloadCaseControls(unittest.TestCase):
     def setUp(self):
         # Share the deterministic receipt producer used by the Linux protocol
         # controls. Neither set of controls supplies product qualification.
-        from test_storage_payload_case import StoragePayloadCaseControls
+        from storage.test_storage_payload_case import StoragePayloadCaseControls
         StoragePayloadCaseControls.setUp(self)
         recipe = storage_smoke_recipe('freebsd', 'S03')
         planned = {'key': recipe['key'], 'recipe_sha256': hashlib.sha256(json_bytes(recipe)).hexdigest(),
@@ -37,11 +37,11 @@ class FreeBSDStoragePayloadCaseControls(unittest.TestCase):
         self.case.operation = Mock(side_effect=self.execute)
 
     def ready(self, phase='write'):
-        from test_storage_payload_case import StoragePayloadCaseControls
+        from storage.test_storage_payload_case import StoragePayloadCaseControls
         return StoragePayloadCaseControls.ready(self, phase)
 
     def execute(self, *args, **kwargs):
-        from test_storage_payload_case import StoragePayloadCaseControls
+        from storage.test_storage_payload_case import StoragePayloadCaseControls
         operation = StoragePayloadCaseControls.execute(self, *args, **kwargs)
         path = Path(operation['log'])
         value = json.loads(path.read_bytes())

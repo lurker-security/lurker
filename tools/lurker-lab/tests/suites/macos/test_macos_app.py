@@ -6,7 +6,7 @@ import unittest
 
 from lurker_lab.common.formats.mach_o import inspect_macho
 from lurker_lab.common.formats.macos_app import inspect_app, linkage_targets, tree_files
-from test_mach_o import image, linkage
+from packages.test_mach_o import image, linkage
 
 
 class MacAppAuditTests(unittest.TestCase):

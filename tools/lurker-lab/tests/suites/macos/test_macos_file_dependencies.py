@@ -11,8 +11,8 @@ from lurker_lab.common.records import sha256_file
 from lurker_lab.suites.file_crypto.file_dependencies import file_dependencies
 from lurker_lab.suites.file_crypto.file_dependencies_recipe import file_dependencies_recipe
 from lurker_lab.suites.file_crypto.isolation_commands import DEPENDENCY_DIAGNOSTICS
-from test_file_output import PASSWORD
-from test_file_truncated import TruncatedControl
+from file_crypto.test_file_output import PASSWORD
+from file_crypto.test_file_truncated import TruncatedControl
 
 
 class MacDependencyControl(TruncatedControl):

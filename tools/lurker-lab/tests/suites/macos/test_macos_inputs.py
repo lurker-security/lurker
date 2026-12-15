@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.formats.macos_app import tree_files
 from lurker_lab.common.recipes.macos_inputs import ASSETS, constant, snapshot_inputs, verify_veracrypt, verify_folder, verify_cryptomator
-from test_mach_o import image
+from packages.test_mach_o import image
 
 
 class MacBuildInputTests(unittest.TestCase):

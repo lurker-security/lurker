@@ -12,7 +12,7 @@ from lurker_lab.build.openbsd_build import build_openbsd
 from lurker_lab.build.pkg_build import build_pkg, payload_expectations
 from openbsd import test_openbsd_metadata as native_fixtures
 import test_workspace as fixtures
-from test_unix_stage import payload
+from packages.test_unix_stage import payload
 
 
 class OpenbsdPayloadExpectationControls(unittest.TestCase):

@@ -12,7 +12,7 @@ from lurker_lab.build.netbsd_build import build_netbsd
 from lurker_lab.build.pkg_build import build_pkg, payload_expectations
 from netbsd import test_netbsd_package as native_fixtures
 import test_workspace as fixtures
-from test_unix_stage import payload
+from packages.test_unix_stage import payload
 
 
 class BsdPayloadExpectationControls(unittest.TestCase):

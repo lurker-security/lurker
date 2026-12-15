@@ -14,7 +14,7 @@ from lurker_lab.common.source import package_tools
 from lurker_lab.build.release import build_unix, failed_build_stage
 from lurker_lab.build.stage import BuildStopped
 import test_workspace as fixtures
-from test_unix_stage import MANIFEST, payload
+from packages.test_unix_stage import MANIFEST, payload
 
 
 class NativeReleaseTests(unittest.TestCase):

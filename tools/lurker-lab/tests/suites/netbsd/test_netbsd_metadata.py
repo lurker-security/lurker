@@ -2,7 +2,7 @@ import hashlib
 import unittest
 
 from lurker_lab.common.formats.netbsd_metadata import inspect_build_info, inspect_plist, validate_dependencies
-from test_pkg_package import expected_payload
+from packages.test_pkg_package import expected_payload
 
 
 def metadata():

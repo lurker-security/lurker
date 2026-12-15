@@ -2,7 +2,7 @@ from copy import deepcopy
 import unittest
 
 from lurker_lab.common.formats.bsd_payload import validate_bsd_files
-from test_pkg_package import expected_payload
+from packages.test_pkg_package import expected_payload
 
 
 class BsdPayloadControls(unittest.TestCase):

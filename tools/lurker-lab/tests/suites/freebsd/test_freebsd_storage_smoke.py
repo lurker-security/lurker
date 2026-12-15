@@ -10,7 +10,7 @@ from lurker_lab.suites.freebsd.freebsd_storage_smoke import freebsd_backend_matc
 
 class FreeBSDStorageSmokeControls(unittest.TestCase):
     def base(self, method, *args, **kwargs):
-        from test_storage_smoke import StorageSmokeOrchestrationControls
+        from storage.test_storage_smoke import StorageSmokeOrchestrationControls
         return getattr(StorageSmokeOrchestrationControls, method)(self, *args, **kwargs)
 
     def setUp(self):
