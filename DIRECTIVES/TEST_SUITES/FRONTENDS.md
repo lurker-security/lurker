@@ -34,10 +34,10 @@ Use a private X11 display on Unix hosts with X11. Use a native window session on
 If the display or its automation permission is absent, mark the affected case blocked.
 
 Use `lurker/crates/lurker-cli/src/main.rs`, `lurker/crates/lurker-helper/src/main.rs` and `lurker/crates/lurker-desktop/src/` for the entry points.
-For a separate X11 window check, run `scripts/checks/test-desktop-window.py` from the source checkout.
+For a separate X11 window check, run `tools/lurker-lab/scripts/checks/test-desktop-window.py` from the source checkout.
 It uses the same native observer as S05. Provide the C compiler, X11 development files, Xvfb, xauth and xdpyinfo.
 Require the original window's protocol reply and exit zero after ordinary close.
-Use `scripts/checks/test-desktop-wayland.py` for an additional Linux Wayland window check on each distribution.
+Use `tools/lurker-lab/scripts/checks/test-desktop-wayland.py` for an additional Linux Wayland window check on each distribution.
 For L07, verify a shared-memory buffer attachment and commit on the same application surface.
 Check the complete Tab press and release against the virtual keyboard trace.
 Require one normal close on that toplevel, exit zero, and release of the private compositor.
