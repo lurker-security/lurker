@@ -27,6 +27,10 @@ def load_profile(host_id):
             or any(not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_+.:,%~-]*", value)
                    for value in pins.values())):
         raise ValueError("invalid profile package version pin")
+    minimums = profile.get("package_minimums", {})
+    if (not isinstance(minimums, dict) or not minimums.keys() <= set(profile["packages"]) - pins.keys()
+            or any(not isinstance(v, str) or not re.fullmatch(r"[0-9]+(?:[.][0-9]+)*", v) for v in minimums.values())):
+        raise ValueError("invalid profile package minimum")
     tool_candidates(profile)
     profile["sha256"] = hashlib.sha256(raw).hexdigest()
     return profile

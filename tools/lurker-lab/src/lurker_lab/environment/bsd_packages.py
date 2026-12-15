@@ -43,10 +43,26 @@ def one_version(names, name, *, required):
     return versions.pop()
 
 
+def openssl_branch(versions):
+    # Compare the upstream release only, never order native package revisions.
+    releases = {}
+    for version in versions:
+        match = re.fullmatch(r"([0-9]+[.][0-9]+[.][0-9]+)(?:p[0-9]+)?(?:v[0-9]+)?", version)
+        if not match:
+            raise ValueError("unknown OpenBSD OpenSSL release " + version)
+        releases.setdefault(tuple(map(int, match[1].split("."))), []).append(version)
+    selected = releases[max(releases)]
+    if len(selected) != 1:
+        raise ValueError("ambiguous OpenBSD OpenSSL package revision")
+    return selected[0]
+
+
 def installed(manager, name, version=None):
     argv = [NETBSD_INFO, "-e", "*"] if manager == "pkgin" else [OPENBSD_INFO, "-q"]
     names = query(argv)
     versions = package_versions(names, name)
+    if manager == "pkg_add" and name == "openssl" and version is None and len(versions) > 1:
+        return openssl_branch(versions)
     if manager == 'pkg_add' and len(versions) > 1 and version in versions:
         # OpenBSD permits nonconflicting package branches side by side. Accept
         # only the branch frozen by the profile or the applied dependency lock.
@@ -69,6 +85,8 @@ def candidate(manager, name, sudo):
         # An unrelated stable package (xwayland) can hide the base one (wayland).
         names = query([OPENBSD_INFO, '-a', '-Q', name])
         available = package_versions(names, name)
+    if manager == "pkg_add" and name == "openssl" and len(available) > 1:
+        return openssl_branch(available)
     if manager == 'pkgin' and len(available) > 1:
         # pkgin applies its native version ordering and preferred.conf policy.
         # -n refuses installation and emits the selected plan one package per line.

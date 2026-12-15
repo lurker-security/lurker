@@ -128,6 +128,17 @@ def package_adapter(manager, sudo, versions=None):
     raise ValueError(f"native package adapter is unavailable: {manager}")
 
 
+def satisfies(profile, name, version):
+    if not version:
+        return False
+    minimum = profile.get("package_minimums", {}).get(name)
+    if minimum:
+        # Only profiles with numeric upstream release components use this rule.
+        match = re.fullmatch(r"([0-9]+(?:[.][0-9]+)*)(?:p[0-9]+)?(?:v[0-9]+)?", version)
+        return bool(match) and tuple(map(int, match[1].split("."))) >= tuple(map(int, minimum.split(".")))
+    return profile.get("package_pins", {}).get(name, version) == version
+
+
 def prepare_packages(profile, sudo, journal, *, apply):
     """Save the selected versions and original state before the first install."""
     if profile["manager"] == "pacman":
@@ -137,12 +148,15 @@ def prepare_packages(profile, sudo, journal, *, apply):
     adapter = package_adapter(profile["manager"], sudo, pins)
     journal = Path(journal)
     before = {name: adapter.installed(name) for name in profile["packages"]}
-    missing = [name for name, version in before.items() if version is None or (name in pins and version != pins[name])]
+    missing = [name for name, version in before.items() if not satisfies(profile, name, version)]
     if missing and apply and adapter.refresh:
         update = command(adapter.refresh, timeout=600)
         (journal / (adapter.manager + "-update.log")).write_text(update.stdout + update.stderr)
-    selected = {name: pins.get(name) or version or adapter.candidate(name)
+    selected = {name: (pins.get(name) or adapter.candidate(name)) if name in missing else version
                 for name, version in before.items()}
+    for name in missing:
+        if not satisfies(profile, name, selected[name]):
+            raise ValueError(f"{name} candidate {selected[name]} does not meet the profile requirement")
     lock = {"schema": 1, "profile_sha256": profile["sha256"], "manager": adapter.manager,
             "packages": selected, "observed_before": before, "repository": adapter.repository_state()}
     atomic_json(journal / "dependency-lock.json", lock)
@@ -160,7 +174,7 @@ def prepare_packages(profile, sudo, journal, *, apply):
         # Restart against the actual completed set, without requesting those changes.
         for name in before.keys() - observed.keys():
             actual = adapter.installed(name)
-            if not actual or (name in pins and pins[name] != actual):
+            if not satisfies(profile, name, actual):
                 raise RuntimeError(f"native transaction lost a prerequisite: {name}")
             selected[name] = actual
         atomic_json(journal / "dependency-lock.json", lock)

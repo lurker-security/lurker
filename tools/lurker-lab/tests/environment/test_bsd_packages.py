@@ -8,15 +8,26 @@ from lurker_lab.environment.packages import package_adapter
 
 
 class BSDPackageTests(unittest.TestCase):
-    def test_coinstalled_openbsd_branches_require_the_exact_frozen_version(self):
+    def test_profile_requires_cms_support_without_pinning_a_patch_release(self):
+        from lurker_lab.environment.profiles import load_profile
+        from lurker_lab.environment.packages import satisfies
+        profile = load_profile("openbsd")
+        for value in ("3.6.0v0", "3.10.0p1v0", "4.0.5v0"):
+            self.assertTrue(satisfies(profile, "openssl", value))
+        for value in (None, "3.5.10v0", "unknown", "4.0.0-beta"):
+            self.assertFalse(satisfies(profile, "openssl", value))
+        self.assertTrue(satisfies(load_profile("netbsd"), "bash", "5.3.22nb1"))
+
+    def test_coinstalled_openbsd_branches_prefer_latest_release_unless_locked(self):
         catalog = 'openssl-3.5.10v0\nopenssl-4.0.3v0\n'
         with patch('lurker_lab.environment.bsd_packages.query', return_value=catalog):
             for version in ('3.5.10v0', '4.0.3v0'):
                 self.assertEqual(installed('pkg_add', 'openssl', version), version)
                 self.assertEqual(package_adapter('pkg_add', '/usr/local/bin/sudo', {'openssl': version}).installed('openssl'), version)
-            for version in (None, '4.1.0v0'):
-                with self.subTest(version=version), self.assertRaises(ValueError):
-                    installed('pkg_add', 'openssl', version)
+            self.assertEqual(installed('pkg_add', 'openssl'), '4.0.3v0')
+            self.assertEqual(candidate('pkg_add', 'openssl', '/usr/bin/sudo'), '4.0.3v0')
+            with self.assertRaises(ValueError):
+                installed('pkg_add', 'openssl', '4.1.0v0')
             with self.assertRaises(ValueError):
                 installed('pkgin', 'openssl', '4.0.3v0')
         with patch('lurker_lab.environment.bsd_packages.query', return_value='openssl-3.5.10v0\n'):
