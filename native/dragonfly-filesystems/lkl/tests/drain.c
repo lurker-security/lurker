@@ -18,7 +18,7 @@ static int measured_request(struct lkl_disk disk, struct lkl_blk_req *req)
 }
 int main(int argc, char **argv)
 {
-    assert(argc == 3 && getuid() == 1300 && geteuid() == 1300);
+    assert(argc == 3 && getuid() != 0 && geteuid() == getuid());
     int failing = !strcmp(argv[2], "fault");
     assert(failing || !strcmp(argv[2], "normal"));
     lklfuse.disk.fd = open(argv[1], O_RDWR);
