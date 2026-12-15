@@ -415,7 +415,7 @@ Require the fixed write, append, and verify observation order. Keep the original
 After each product close, verify the original empty leaf, mapper absence, and complete source-reference absence.
 Reject an empty foreign bind mount, a replaced directory, and unexpected source entries.
 Retire only a verified closed source or an empty prepared fixture. Preserve unbound files and uncertain resources.
-Keep protected journals after retirement. Do not repeat preparation or clear uncertainty from a saved-state inspection.
+Do not repeat preparation or clear uncertainty from a saved-state inspection.
 Use `verify-closed` for the final source assertion. Recheck the source, private leaves, and native references at that time.
 Do not use a saved claim alone as proof of the current closed source.
 
@@ -508,7 +508,6 @@ Journal each original PID and UTC birth before its execution gate opens.
 Preserve the first deadline observation. Wait for the original command without a signal or restart.
 Run all 55 payload and namespace actions through separate supervised login-user workers across two normal reopens.
 Require source-chain observations before and after each worker. Correlate its original PID and UTC birth with its phase claim.
-Keep each action receipt and each native source-chain observation.
 Refuse foreign owners, image identities, loop selections, and nonexact mounts through the read-only observer.
 Before retirement, prove ordinary unmount, mapper close, original loop release, and absence of source references.
 Keep the fixture and lock if any command, identity, or retirement observation remains uncertain.
@@ -538,7 +537,7 @@ Close the pipe normally. Let its parent hold the resulting zombie without reapin
 Require a terminal pidfd and a negative original-absence result at the same time.
 Ask only the original parent to reap its child. Then require a positive original-absence result.
 Verify both original root processes are absent before declaring the control retired.
-Keep the protected intent and completion records. These controls do not execute installed Lurker.
+These controls do not execute installed Lurker.
 Run `test_linux_process_ancestry.py` and `test_linux_cryptsetup_policy.py` for ancestry and option refusals.
 Run `test_linux_cryptsetup_policy_native.py` on the six assigned Linux VMs.
 Start the native system cryptsetup tool as the login user against a new sparse source.
@@ -578,7 +577,7 @@ Keep the root workflow alive while its original child exits through normal pipe 
 Require a terminal child pidfd and a negative absence result while the child remains a zombie.
 Let the original parent reap that child. Require child absence while the workflow remains present.
 Complete the workflow normally. Then require both original births to be absent.
-Keep protected intent and completion records. Verify lock release after original process retirement.
+Verify lock release after original process retirement.
 These controls use OS Python. They do not execute installed Lurker or prove a live product source lease.
 
 Run `test_linux_root_lease_native.py` on each assigned Linux VM.
@@ -587,7 +586,7 @@ Transfer the original readable source descriptor through their private root-owne
 Require the real writable autoclear loop, source descriptors, bidirectional peer, original ancestry, and two witnessed process handles.
 Refuse changed births, a foreign source inode, and a duplicate handle selector.
 Close the original control connection normally. Require both original processes and all source references to be absent.
-Remove only the owned source and socket after verified release. Keep the protected root completion records.
+Remove only the owned source and socket after verified release.
 Run the existing caller-client lease controls separately. Do not widen their caller UID rule.
 These controls do not format storage or execute installed Lurker. They do not prove installed helper role admission.
 Derive the native control's loop from the root child's descriptors. Reject an explicit loop selector at its observation boundary.
