@@ -6,9 +6,10 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 
 | Directory | Contents |
 | --- | --- |
-| `crates/` | Shared Rust core, CLI, desktop helper and desktop application. `crates/lurker-desktop/ui/` contains the Slint theme, fonts and icons. |
+| [lurker/](../lurker/) | Rust workspace with [Cargo.toml](../lurker/Cargo.toml) and [Cargo.lock](../lurker/Cargo.lock) |
+| [lurker/crates/](../lurker/crates/) | Shared Rust core, CLI, desktop helper and desktop application. `lurker/crates/lurker-desktop/ui/` contains the Slint theme, fonts and icons. |
 | [assets/](../assets/) | Master artwork in `branding/`, design references in `design/`, README images in `readme/` and installer artwork in `linux/` and `macos/` |
-| [native/](../native/) | OS-specific adapters, shared patches and headers in `shared/`, directory engines in `folder/` |
+| [lurker/native/](../lurker/native/) | OS-specific adapters, shared patches and headers in `shared/`, directory engines in `folder/` |
 | [scripts/](../scripts/) | Builders in `packaging/`, `backends/` and `prerequisites/`. Standalone checks in `checks/` and unit tests in `tests/` |
 | [scripts/legacy/](../scripts/legacy/) | [Remote jobs](../DIRECTIVES/TEST_SUITES/REMOTE.md) for source and native component checks |
 | [tools/lurker-lab/](../tools/lurker-lab/) | `lurker-env`, `lurker-build` and `lurker-test` share one private [site configuration](../tools/lurker-lab/examples/site.toml) |
@@ -49,28 +50,29 @@ lurker mount ./vault.img /mnt/vault
 lurker unmount /mnt/vault
 ```
 
-Run it:
+From the repository root, build the CLI and show its help.
 
 ```bash
-./target/release/lurker help
+cargo build --manifest-path lurker/Cargo.toml --locked --release -p lurker-cli
+./lurker/target/release/lurker help
 ```
 
 Install the Rust CLI alone (native/private backend dependencies remain required):
 
 ```bash
-install -m 755 ./target/release/lurker /usr/local/bin/lurker
+install -m 755 ./lurker/target/release/lurker /usr/local/bin/lurker
 ```
 
 Linux examples:
 
 ```bash
-./target/release/lurker create ./vault.img 4
-./target/release/lurker create --cipher serpent ./vault-serpent.img 4
-./target/release/lurker create --cipher twofish /dev/sdb1 --force
-./target/release/lurker create --type veracrypt --cipher serpent ./vault.hc 4
-./target/release/lurker createvc --cipher twofish /dev/sdc1 --force
-./target/release/lurker mount ./vault.img /mnt/vault
-./target/release/lurker unmount /mnt/vault
+./lurker/target/release/lurker create ./vault.img 4
+./lurker/target/release/lurker create --cipher serpent ./vault-serpent.img 4
+./lurker/target/release/lurker create --cipher twofish /dev/sdb1 --force
+./lurker/target/release/lurker create --type veracrypt --cipher serpent ./vault.hc 4
+./lurker/target/release/lurker createvc --cipher twofish /dev/sdc1 --force
+./lurker/target/release/lurker mount ./vault.img /mnt/vault
+./lurker/target/release/lurker unmount /mnt/vault
 ```
 
 ### Encrypt and decrypt individual files
@@ -132,9 +134,9 @@ Choose **Unprivileged** in the desktop header. It supports VeraCrypt file contai
 The CLI exposes the same route:
 
 ```bash
-./target/release/lurker create --unprivileged ./vault.hc 1
-./target/release/lurker mount --unprivileged ./vault.hc ~/Lurker-mount
-./target/release/lurker unmount --unprivileged ~/Lurker-mount
+./lurker/target/release/lurker create --unprivileged ./vault.hc 1
+./lurker/target/release/lurker mount --unprivileged ./vault.hc ~/Lurker-mount
+./lurker/target/release/lurker unmount --unprivileged ~/Lurker-mount
 ```
 
 Mount points must be empty. A missing final directory is created when its parent exists. New containers belong to your user. Existing containers preserve their permissions. Standard user FUSE support, including access to `/dev/fuse` and the installed `fusermount3` helper, is required; that system helper performs the restricted FUSE mount without prompting for administrator credentials.
