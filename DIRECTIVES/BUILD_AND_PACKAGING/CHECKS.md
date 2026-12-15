@@ -61,7 +61,7 @@ Record the signing status and signer identity on macOS.
 
 For FreeBSD and OpenBSD B04 with VeraCrypt selected, use `build/prerequisites.py` before the product builder.
 Check the required native tools and record their paths and digests. Use native `pkg-config` to check `fuse` and `libpcsclite`.
-Block B04 for a missing prerequisite. Keep the probe log. Report a timed-out release probe as ERROR.
+Block B04 for a missing prerequisite. Report a timed-out release probe as ERROR.
 Stop its process group. Retain the host lock if you cannot confirm exit.
 Do not install packages during this check. These observations give no product acceptance credit.
 Run `tests/build/test_prerequisites.py` and `tests/build/test_build_worker.py` for missing tools, missing libraries, successful probes, unrelated selections, and timeout handling.
@@ -94,9 +94,8 @@ If checkout space is unavailable, block execution before checkout and publish al
 
 After all cases finish, remove only that worker's remaining disposable `cargo-target` directory.
 Require a private job directory and closed native resources before removal.
-Keep the developer's checkout, case journals, staged archives, package evidence and reports.
 After a verified release transfer, remove only the matching private Build checkout and duplicate package.
-Preserve failed work and any checkout whose identity you cannot verify.
+Do not touch the developer's checkout or a checkout you cannot identify.
 Do not follow a target symlink or remove a target with an unverified owner.
 Write the retirement observation in the host evidence. Retain the machine lock if removal cannot be verified.
 
@@ -105,8 +104,7 @@ the case evidence. Use this published archive for native packaging. Then remove
 only the duplicate builder output in that case's private work directory.
 Verify that both archives have the recorded digest before removal. Accept only
 an owned staging directory or the native publisher's private staging link and
-container. Do not follow links in the payload. Keep the published archive,
-source, logs, caches, case journals, and reports. Record the removal result in
+container. Do not follow links in the payload. Record the removal result in
 the case evidence. Fail cleanup and retain the machine lock if removal cannot
 be verified. This procedure does not apply to the macOS release adapter.
 
