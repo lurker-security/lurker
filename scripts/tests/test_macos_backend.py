@@ -55,7 +55,7 @@ class MacBackendTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "require native macFUSE"):
                 backend.verify_veracrypt_manifest(root, old_runtime, project_root)
             missing_fix = copy.deepcopy(manifest)
-            del missing_fix["patches"]["native/veracrypt/macos-fuset-loopback.patch"]
+            del missing_fix["patches"]["native/shared/veracrypt/macos-fuset-loopback.patch"]
             with self.assertRaisesRegex(RuntimeError, "reviewed source/patch"):
                 backend.verify_veracrypt_manifest(root, missing_fix, project_root)
             old = copy.deepcopy(manifest); old["veracrypt_revision"] = "old"

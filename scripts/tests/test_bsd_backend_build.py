@@ -160,7 +160,7 @@ class SourceProvenance(unittest.TestCase):
                 hunks = []
                 for patch_name in patch_names:
                     matches_target = False
-                    patch_path = builder.ROOT / "native/bsd-veracrypt" / patch_name
+                    patch_path = builder.ROOT / "native/shared/bsd-veracrypt" / patch_name
                     for line in patch_path.read_bytes().splitlines(keepends=True):
                         if line.startswith(b"--- a/"):
                             matches_target = line.rstrip() == b"--- a/" + target.encode()

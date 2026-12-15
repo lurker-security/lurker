@@ -35,7 +35,7 @@ ASSETS = {
 PINS = {
     ("cryfs", "patches"): "e7c06d3bd7033bc2026a50438398e15eba4056b4293d2f100387326b7b267b68",
     ("gocryptfs", "patches"): "012fcd353d5e870f840bd5990d5a173804c85868c60f99060427cda989e20acf",
-    ("veracrypt", "patches"): "af56c22cc271d006c5e5f35a2929946f121755ad8000c87c214f85a100579a4e",
+    ("veracrypt", "patches"): "799137d7544095ce67cf89aa853c9c600c1b31cf9edc924f9636282db7cd4e5e",
     ("veracrypt", "source_archives"): "e9f9bfc1823d2105ff1d6cc28922b6b24241886b9aa4a61ca58deb169bd5dd5a",
     ("cryptomator", "sources"): "b8df3cb69d8bfda0670de2bf2df569267643d92f08b8d8ebc0bd926d790be782",
 }

@@ -98,18 +98,18 @@ def patched_inputs(archive):
 
 
 def patch_inventory():
-    patches = [{"path": "native/veracrypt/utf8-console.patch", "sha256": COMMON_PATCH_SHA256},
-               {"path": "native/bsd-veracrypt/auxiliary-path.patch", "sha256": PATCH_SHA256}]
+    patches = [{"path": "native/shared/veracrypt/utf8-console.patch", "sha256": COMMON_PATCH_SHA256},
+               {"path": "native/shared/bsd-veracrypt/auxiliary-path.patch", "sha256": PATCH_SHA256}]
     system = platform.system()
     if system == "FreeBSD":
-        patches.append({"path": "native/bsd-veracrypt/freebsd-md-sync.patch",
+        patches.append({"path": "native/shared/bsd-veracrypt/freebsd-md-sync.patch",
                         "sha256": FREEBSD_MD_PATCH_SHA256})
     elif system == "OpenBSD":
-        patches.append({"path": "native/bsd-veracrypt/openbsd-vnd-io.patch",
+        patches.append({"path": "native/shared/bsd-veracrypt/openbsd-vnd-io.patch",
                         "sha256": OPENBSD_VND_PATCH_SHA256})
-        patches.append({"path": "native/bsd-veracrypt/openbsd-ffs-shutdown.patch",
+        patches.append({"path": "native/shared/bsd-veracrypt/openbsd-ffs-shutdown.patch",
                         "sha256": OPENBSD_FFS_SHUTDOWN_PATCH_SHA256})
-        patches.append({"path": "native/bsd-veracrypt/openbsd-device-discovery.patch",
+        patches.append({"path": "native/shared/bsd-veracrypt/openbsd-device-discovery.patch",
                         "sha256": OPENBSD_DEVICE_DISCOVERY_PATCH_SHA256})
     return patches
 

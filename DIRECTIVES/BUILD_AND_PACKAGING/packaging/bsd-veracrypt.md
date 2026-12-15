@@ -34,7 +34,7 @@ that generation name with source/vnode identity, native mount fsid and owner UID
 OpenBSD can recycle fsid and vnode numbers immediately. A present device with the
 saved auxiliary generation absent is rejected. Legacy numeric helpers/proof v1
 cannot establish the new recovery contract. No encryption or format primitive
-is changed. The shared `native/veracrypt/utf8-console.patch`
+is changed. The shared `native/shared/veracrypt/utf8-console.patch`
 fixes libc++ wide-stream listing output on BSD/macOS so a Unicode path cannot
 truncate the identity record.
 

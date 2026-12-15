@@ -12,8 +12,8 @@ import tarfile
 import urllib.request
 
 VC_REVISION = "7afc449f2bc69366e8b67b82ad66201325d318c3"
-VERACRYPT_PATCHES = ("native/veracrypt/utf8-console.patch",
-                     "native/veracrypt/macos-fuset-loopback.patch")
+VERACRYPT_PATCHES = ("native/shared/veracrypt/utf8-console.patch",
+                     "native/shared/veracrypt/macos-fuset-loopback.patch")
 VERACRYPT_FUSE_T_MINIMUM = "1.2.9"
 SOURCES = {
     "veracrypt": (

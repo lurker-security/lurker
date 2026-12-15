@@ -259,16 +259,16 @@ def require_executable(path):
 
 def verify_bsd_patches(manifest, source):
     patches = [
-        ("native/veracrypt/utf8-console.patch", "COMMON_PATCH_SHA256"),
-        ("native/bsd-veracrypt/auxiliary-path.patch", "PATCH_SHA256"),
+        ("native/shared/veracrypt/utf8-console.patch", "COMMON_PATCH_SHA256"),
+        ("native/shared/bsd-veracrypt/auxiliary-path.patch", "PATCH_SHA256"),
     ]
     target = manifest.get("platform")
     if target == "FreeBSD":
-        patches.append(("native/bsd-veracrypt/freebsd-md-sync.patch", "FREEBSD_MD_PATCH_SHA256"))
+        patches.append(("native/shared/bsd-veracrypt/freebsd-md-sync.patch", "FREEBSD_MD_PATCH_SHA256"))
     elif target == "OpenBSD":
-        patches.append(("native/bsd-veracrypt/openbsd-vnd-io.patch", "OPENBSD_VND_PATCH_SHA256"))
-        patches.append(("native/bsd-veracrypt/openbsd-ffs-shutdown.patch", "OPENBSD_FFS_SHUTDOWN_PATCH_SHA256"))
-        patches.append(("native/bsd-veracrypt/openbsd-device-discovery.patch", "OPENBSD_DEVICE_DISCOVERY_PATCH_SHA256"))
+        patches.append(("native/shared/bsd-veracrypt/openbsd-vnd-io.patch", "OPENBSD_VND_PATCH_SHA256"))
+        patches.append(("native/shared/bsd-veracrypt/openbsd-ffs-shutdown.patch", "OPENBSD_FFS_SHUTDOWN_PATCH_SHA256"))
+        patches.append(("native/shared/bsd-veracrypt/openbsd-device-discovery.patch", "OPENBSD_DEVICE_DISCOVERY_PATCH_SHA256"))
     expected = []
     for name, constant in patches:
         actual = hashlib.sha256(source.read(name)).hexdigest()

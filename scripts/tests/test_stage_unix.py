@@ -408,10 +408,10 @@ Version needs section '.gnu.version_r' contains 2 entries:
 
     def test_bsd_patch_identity_binds_both_patches_to_exact_source_bytes(self):
         import hashlib
-        patches = {"native/veracrypt/utf8-console.patch": b"shared utf8 patch",
-                   "native/bsd-veracrypt/auxiliary-path.patch": b"bsd auxiliary patch"}
-        constants = {"COMMON_PATCH_SHA256": hashlib.sha256(patches["native/veracrypt/utf8-console.patch"]).hexdigest(),
-                     "PATCH_SHA256": hashlib.sha256(patches["native/bsd-veracrypt/auxiliary-path.patch"]).hexdigest()}
+        patches = {"native/shared/veracrypt/utf8-console.patch": b"shared utf8 patch",
+                   "native/shared/bsd-veracrypt/auxiliary-path.patch": b"bsd auxiliary patch"}
+        constants = {"COMMON_PATCH_SHA256": hashlib.sha256(patches["native/shared/veracrypt/utf8-console.patch"]).hexdigest(),
+                     "PATCH_SHA256": hashlib.sha256(patches["native/shared/bsd-veracrypt/auxiliary-path.patch"]).hexdigest()}
         source = mock.Mock()
         source.read.side_effect = lambda name: patches[name]
         source.constant.side_effect = lambda path, name: constants[name]
@@ -431,12 +431,12 @@ Version needs section '.gnu.version_r' contains 2 entries:
         source = mock.Mock()
         source.read.side_effect = lambda name: name.encode()
         entries = [
-            ("native/veracrypt/utf8-console.patch", "COMMON_PATCH_SHA256"),
-            ("native/bsd-veracrypt/auxiliary-path.patch", "PATCH_SHA256"),
-            ("native/bsd-veracrypt/openbsd-vnd-io.patch", "OPENBSD_VND_PATCH_SHA256"),
-            ("native/bsd-veracrypt/openbsd-ffs-shutdown.patch", "OPENBSD_FFS_SHUTDOWN_PATCH_SHA256"),
-            ("native/bsd-veracrypt/openbsd-device-discovery.patch", "OPENBSD_DEVICE_DISCOVERY_PATCH_SHA256"),
-            ("native/bsd-veracrypt/freebsd-md-sync.patch", "FREEBSD_MD_PATCH_SHA256"),
+            ("native/shared/veracrypt/utf8-console.patch", "COMMON_PATCH_SHA256"),
+            ("native/shared/bsd-veracrypt/auxiliary-path.patch", "PATCH_SHA256"),
+            ("native/shared/bsd-veracrypt/openbsd-vnd-io.patch", "OPENBSD_VND_PATCH_SHA256"),
+            ("native/shared/bsd-veracrypt/openbsd-ffs-shutdown.patch", "OPENBSD_FFS_SHUTDOWN_PATCH_SHA256"),
+            ("native/shared/bsd-veracrypt/openbsd-device-discovery.patch", "OPENBSD_DEVICE_DISCOVERY_PATCH_SHA256"),
+            ("native/shared/bsd-veracrypt/freebsd-md-sync.patch", "FREEBSD_MD_PATCH_SHA256"),
         ]
         hashes = {constant: stager.hashlib.sha256(name.encode()).hexdigest() for name, constant in entries}
         source.constant.side_effect = lambda _path, name: hashes[name]
