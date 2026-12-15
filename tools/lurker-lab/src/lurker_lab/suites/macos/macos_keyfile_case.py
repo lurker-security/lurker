@@ -6,7 +6,7 @@ from pathlib import Path
 import stat
 
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import DISKUTIL, MacImageLifecycle, admit_image_case, held_image_mount, image_identity

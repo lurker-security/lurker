@@ -1,6 +1,6 @@
 """One installed vault on an assigned disposable power-loss target."""
 
-from lurker_lab.suites.catalog import LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 
 BACKENDS = {**dict.fromkeys(LINUX, "gocryptfs"), "freebsd": "geli", "netbsd": "cgd",
             "dragonflybsd": "luks1", "openbsd": "softraid"}

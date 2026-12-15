@@ -6,7 +6,7 @@ import unittest
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.file_crypto.cms_certificates import certificate_fixtures
 from lurker_lab.suites.file_crypto.cms_selection import select_provider
 from lurker_lab.suites.file_crypto.file_catalog import CMS_CERTIFICATE_LABELS, cms_recipient_recipe

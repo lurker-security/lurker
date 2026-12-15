@@ -1,6 +1,6 @@
 """S05 native window lifecycle recipes."""
 
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.interfaces.helper_recipe import helper_system
 
 

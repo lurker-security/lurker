@@ -13,14 +13,14 @@ from lurker_lab.common.packages import freeze_packages
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import package_tools, private_directory
 from lurker_lab.common.version import tools_identity
-from .baseline import freeze_baseline
+from lurker_lab.suites.reports.baseline import freeze_baseline
 from lurker_lab.common.commands import utc_now, utc_text
 from .fixtures import add_reader_bundle, qualification_fixtures
 from .frozen import freeze_archive
-from .permissions import has_assigned_disk
-from .qa_catalog import assigned_catalog
+from lurker_lab.suites.planning.permissions import has_assigned_disk
+from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from lurker_lab.suites.storage.reader_seeds import BUNDLE_NAME
-from .qualification_scope import PLATFORMS, filesystem_scope
+from lurker_lab.suites.planning.qualification_scope import PLATFORMS, filesystem_scope
 from .worker_dependencies import include_renderer
 
 

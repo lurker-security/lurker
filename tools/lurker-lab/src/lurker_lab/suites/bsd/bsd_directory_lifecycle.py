@@ -3,7 +3,7 @@
 from .bsd_directory_access import bsd_directory_access_and_features
 from lurker_lab.suites.directories.directory_lifecycle import directory_lifecycle_assertions, exercise_directory_lifecycle
 from lurker_lab.suites.storage.payload_spec import storage_sources
-from lurker_lab.suites.qualification_scope import storage_scope_keys
+from lurker_lab.suites.planning.qualification_scope import storage_scope_keys
 from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
 
 

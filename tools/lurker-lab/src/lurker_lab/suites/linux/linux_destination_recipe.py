@@ -1,6 +1,6 @@
 """Freeze Linux V07 disk-file create refusals."""
 
-from lurker_lab.suites.catalog import LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 
 
 LINUX_DESTINATION_ROUTES = (

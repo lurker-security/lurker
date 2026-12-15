@@ -1,6 +1,6 @@
 """Freeze the DragonFly LUKS1 create profiles for the original UFS1 file."""
 
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 from .dragonfly_storage_fixture import DRAGONFLY_LUKS1_CIPHERS
 from lurker_lab.suites.storage.storage_commands import default_storage_profile
 from lurker_lab.suites.storage.storage_recipe import storage_command_assertions

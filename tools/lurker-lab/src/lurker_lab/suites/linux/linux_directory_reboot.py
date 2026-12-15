@@ -8,7 +8,7 @@ import secrets
 
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.suites.bundles import regular_bytes
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.directories.directory_lifecycle import exercise_directory_lifecycle
 from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged

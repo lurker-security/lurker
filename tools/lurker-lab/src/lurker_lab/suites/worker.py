@@ -18,22 +18,22 @@ from lurker_lab.common.version import tools_identity
 from lurker_lab.common.transport.guest_reboot import confirm_locked_handoff, owner_record, same_machine
 from lurker_lab.common.transport.local import LocalTransport
 from .bundles import load_json, publish_manifest
-from .candidate_catalog import candidate_catalog
+from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
 from lurker_lab.suites.packages.candidate_installation import RESTORERS, admit_candidate, installation_check
 from lurker_lab.suites.packages.candidates import record_installed_package
 from .cases import Case
 from lurker_lab.suites.campaigns.power_campaign import power_key
 from .classification import verified_in_place
 from lurker_lab.suites.packages.package_transfer import receive_package
-from .qa_catalog import assigned_catalog
-from .permissions import required_permissions
+from lurker_lab.suites.planning.qa_catalog import assigned_catalog
+from lurker_lab.suites.planning.permissions import required_permissions
 from lurker_lab.suites.packages.qa_install import install_assignment
 from lurker_lab.common.build_cleanup import retire_build_target
 from lurker_lab.common.build_temporary import prepare_temporary, retire_temporary
-from .capacity import case_capacity, checkout_capacity
-from .capacity_settling import capacity_after_retirement
-from .catalog import LINUX, qualification_catalog
-from .development_catalog import CATALOG_SUITES, development_catalog
+from lurker_lab.suites.planning.capacity import case_capacity, checkout_capacity
+from lurker_lab.suites.planning.capacity_settling import capacity_after_retirement
+from lurker_lab.suites.planning.catalog import LINUX, qualification_catalog
+from lurker_lab.suites.planning.development_catalog import CATALOG_SUITES, development_catalog
 from lurker_lab.suites.dragonfly.dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32
 from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION
@@ -53,14 +53,14 @@ from lurker_lab.common.recipes.linux_assets import ASSETS as LINUX_ASSETS
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
 from lurker_lab.suites.macos.macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
 from lurker_lab.common.commands import utc_now, utc_text
-from .execution_order import REBOOT_OPERATIONS, execution_order
+from lurker_lab.suites.planning.execution_order import REBOOT_OPERATIONS, execution_order
 from lurker_lab.suites.bsd.bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT
 from lurker_lab.suites.netbsd.netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT
 from .inputs_transfer import unpack_inputs
 from lurker_lab.common.checks.physical_mac import hardware_problem
 from .preflight import observe_inputs
 from lurker_lab.suites.dragonfly.dragonfly_modules import prepare_mapper
-from .native_report import publish_host_report
+from lurker_lab.suites.reports.native_report import publish_host_report
 from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
 from lurker_lab.suites.netbsd.netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
 from lurker_lab.suites.netbsd.netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
@@ -75,7 +75,7 @@ from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (OPERATION as OPENBS
                                     REBOOT_OPERATION as OPENBSD_RAID1C_REBOOT)
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
-from .qualification_scope import DIRECTORY_ENGINES, filesystem_scope
+from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES, filesystem_scope
 from .receipts import host_record
 from .round_reboot import reboot_stage_name
 from .schema import digest, fields, schema

@@ -1,6 +1,6 @@
 """L03 replaces a closed LUKS2 file and refuses replacement while it is open."""
 
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from .linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 from lurker_lab.suites.schema import case_key
 from lurker_lab.suites.storage.storage_duplicate_recipe import DUPLICATE_DIAGNOSTICS

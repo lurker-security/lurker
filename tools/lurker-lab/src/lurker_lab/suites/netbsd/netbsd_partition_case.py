@@ -14,8 +14,8 @@ from lurker_lab.suites.bsd.bsd_file_lifecycle import observe_pathconf_feature
 from lurker_lab.suites.bsd.bsd_storage_access import unrelated_bsd_access_denied
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.cases import ObserverError
-from lurker_lab.suites.catalog import assertion, key_for
-from lurker_lab.suites.execution_order import with_file_prerequisite
+from lurker_lab.suites.planning.catalog import assertion, key_for
+from lurker_lab.suites.planning.execution_order import with_file_prerequisite
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata

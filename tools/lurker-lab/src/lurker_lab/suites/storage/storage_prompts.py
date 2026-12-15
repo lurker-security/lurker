@@ -6,7 +6,7 @@ import re
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.catalog import LINUX
+from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout

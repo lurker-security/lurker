@@ -2,7 +2,7 @@
 
 import hashlib
 
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 
 
 OPERATION = 'macos-native-image'

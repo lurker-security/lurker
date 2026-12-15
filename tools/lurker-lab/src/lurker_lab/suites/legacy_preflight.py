@@ -8,7 +8,7 @@ from lurker_lab.environment import go_sdk, java_sdk
 from lurker_lab.environment.probes import capability, jdk_tool, resolve_tool, tool_environment, tool_probe
 from lurker_lab.environment.profiles import select_tools
 from lurker_lab.environment.sdk_steps import observe
-from .host_capabilities import native_capabilities
+from lurker_lab.suites.planning.host_capabilities import native_capabilities
 
 
 ARGUMENTS = {"java": ["-version"], "openssl": ["version", "-a"]}

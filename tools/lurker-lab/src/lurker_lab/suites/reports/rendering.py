@@ -11,7 +11,7 @@ def report_asset(filename):
     resource = files("lurker_lab").joinpath(name)
     if resource.is_file():
         return resource.read_bytes()
-    return source_path(Path(__file__).resolve().parents[1], name).read_bytes()
+    return source_path(Path(__file__).resolve().parents[2], name).read_bytes()
 
 
 def report_template():

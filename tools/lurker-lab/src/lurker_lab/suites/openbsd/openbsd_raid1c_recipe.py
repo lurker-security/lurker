@@ -1,7 +1,7 @@
 """Freeze the OpenBSD RAID1C lifecycle, metadata, and refusal cases."""
 
 from lurker_lab.suites.bsd.bsd_file_lifecycle import BSD_FILE_ASSERTIONS, bsd_file_reboot_recipe
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.storage.mounted_payload import payload_actions
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS

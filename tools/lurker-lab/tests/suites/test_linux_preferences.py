@@ -3,13 +3,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.catalog import LINUX
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.catalog import LINUX
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.directories.directory_preferences import login_preferences
 from lurker_lab.suites.linux.linux_preferences import OPERATION
 from lurker_lab.suites.storage.mounted_preferences import preferences_expected
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.qualification_scope import preferences_scope_keys
+from lurker_lab.suites.planning.qualification_scope import preferences_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
 
 

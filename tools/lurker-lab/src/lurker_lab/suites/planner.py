@@ -18,20 +18,20 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import bundle_source, package_tools, private_directory
 from lurker_lab.common.version import tools_identity
 from lurker_lab.environment.profiles import load_profile
-from .baseline import freeze_baseline
-from .candidate_catalog import candidate_catalog
+from lurker_lab.suites.reports.baseline import freeze_baseline
+from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
 from lurker_lab.suites.packages.candidates import candidate_bytes, candidate_input_path, load_candidates
-from .catalog import qualification_catalog
+from lurker_lab.suites.planning.catalog import qualification_catalog
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.recipes.linux_assets import ASSETS
-from .development_catalog import development_catalog
-from .execution_order import execution_order
+from lurker_lab.suites.planning.development_catalog import development_catalog
+from lurker_lab.suites.planning.execution_order import execution_order
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
 from .fixtures import add_reader_bundle, pilot_fixtures, qualification_fixtures
 from .frozen import freeze_archive
 from .operations import supported_operations
 from lurker_lab.suites.storage.payload_spec import storage_sources
-from .qualification_scope import PLATFORMS, filesystem_scope
+from lurker_lab.suites.planning.qualification_scope import PLATFORMS, filesystem_scope
 from .worker_dependencies import include_renderer
 
 

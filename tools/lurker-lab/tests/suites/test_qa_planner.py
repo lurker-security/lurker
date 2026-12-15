@@ -39,7 +39,7 @@ class PackagePlannerTests(unittest.TestCase):
             command = ("import sys;sys.path.insert(0,sys.argv[1]);"
                        "from lurker_lab.suites import worker;"
                        "from lurker_lab.common.version import tools_identity;"
-                       "from lurker_lab.suites.qa_catalog import qa_catalog;"
+                       "from lurker_lab.suites.planning.qa_catalog import qa_catalog;"
                        "import jinja2;assert tools_identity()['commit']==sys.argv[2];"
                        "assert len(qa_catalog(reboot_hosts=set())[1])==1886")
             subprocess.run([sys.executable, "-ISB", "-c", command, str(archive / "tools.zip"), version["commit"]],

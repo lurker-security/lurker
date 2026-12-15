@@ -3,7 +3,7 @@
 import time
 
 from lurker_lab.common.commands import utc_now
-from .schema import timestamp
+from lurker_lab.suites.schema import timestamp
 
 
 def capacity_after_retirement(observe, retirement, deadline):

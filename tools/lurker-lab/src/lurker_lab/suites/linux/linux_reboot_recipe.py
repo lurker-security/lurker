@@ -1,6 +1,6 @@
 """Freeze normal reboot cases for Linux encrypted files with Btrfs."""
 
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from .linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 
 

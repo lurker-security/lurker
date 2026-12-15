@@ -5,8 +5,8 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json
-from lurker_lab.suites.full_report import full_report, publish_full_report
-from lurker_lab.suites.report_scope import report_scope
+from lurker_lab.suites.reports.full_report import full_report, publish_full_report
+from lurker_lab.suites.reports.report_scope import report_scope
 
 
 class ReportLinks(HTMLParser):
@@ -59,7 +59,7 @@ class PortableReportTests(unittest.TestCase):
             path = left / "supplemental/T01/coordinator/example.json"
             atomic_json(path, {"status": "FAIL", "report_note": "<script> & ø"})
             atomic_json(right / "supplemental/power-loss/freebsd/probe.json", {"status": "PARTIAL"})
-            with patch("lurker_lab.suites.full_report.report_scope", return_value={}):
+            with patch("lurker_lab.suites.reports.full_report.report_scope", return_value={}):
                 page = publish_full_report([left, right], root / "combined")
                 data = page.read_bytes()
                 self.assertEqual(data, full_report([right, left]))

@@ -7,13 +7,13 @@ from urllib.parse import quote
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from .bundles import VerifiedBundle, load_json, manifest_record, regular_bytes
-from .classification import CaseResult, HostEvidence, case_path, check_assignment, package_revision, verified_in_place
+from lurker_lab.suites.bundles import VerifiedBundle, load_json, manifest_record, regular_bytes
+from lurker_lab.suites.classification import CaseResult, HostEvidence, case_path, check_assignment, package_revision, verified_in_place
 from .publication import revisions
-from .receipts import host_record
+from lurker_lab.suites.receipts import host_record
 from .report_data import REASONS, blocked_observation, presentation_record
-from .schema import QA_STATUSES, STATUSES, digest, round_plan, timestamp
-from .snapshots import results_record, snapshot_record
+from lurker_lab.suites.schema import QA_STATUSES, STATUSES, digest, round_plan, timestamp
+from lurker_lab.suites.snapshots import results_record, snapshot_record
 
 
 def case_logs(root, host, bundle, receipt):

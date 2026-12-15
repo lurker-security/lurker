@@ -10,8 +10,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.catalog import BITCOIN
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.catalog import BITCOIN
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.freebsd.freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FILE
 from lurker_lab.suites.freebsd.freebsd_guardian_file import freebsd_guardian_file_case, freebsd_guardian_file_recipe
 from lurker_lab.suites.freebsd.freebsd_guardian_file import guardian_case_key, guardian_file_checks, partition_fixture
@@ -21,8 +21,8 @@ from lurker_lab.suites.freebsd.freebsd_guardian_storage import (GELI_PARTITION_O
                                                        freebsd_partition_storage_binding)
 from lurker_lab.suites.freebsd.freebsd_ufs2_identity import freebsd_ufs2_identity
 from lurker_lab.suites.operations import execute_case, supported_operations
-from lurker_lab.suites.qualification_requirements import other_qualification_gaps
-from lurker_lab.suites.qualification_scope import storage_scope_keys
+from lurker_lab.suites.planning.qualification_requirements import other_qualification_gaps
+from lurker_lab.suites.planning.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
 from lurker_lab.suites.storage.veracrypt_listing import PROFILE_FIELDS, expected_veracrypt_profile
 from test_freebsd_geli_identity import LISTING as GELI_LISTING

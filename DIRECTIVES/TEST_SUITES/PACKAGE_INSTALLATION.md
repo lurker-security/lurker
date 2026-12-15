@@ -72,7 +72,7 @@ Do not reserve the full round before an independent case can run.
 | Default for other cases | Work 256 MiB; temporary files 64 MiB; results 64 MiB. |
 | B06 | Record the free-space observation. Do not block final restoration because of low space. |
 
-Use the native installation prefix and the [case estimates](../../tools/lurker-lab/src/lurker_lab/suites/capacity.py)
+Use the native installation prefix and the [case estimates](../../tools/lurker-lab/src/lurker_lab/suites/planning/capacity.py)
 for each fixture. Keep [build allocations](../BUILD_AND_PACKAGING/CHECKS.md#build-stages-and-capacity)
 out of the QA calculation.
 

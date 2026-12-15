@@ -1,6 +1,6 @@
 """Freeze V04 wrong-passphrase recovery for native Linux Btrfs file routes."""
 
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from .linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 
 

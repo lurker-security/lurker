@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from lurker_lab.common.records import atomic_bytes
-from .collection import collection_lock
+from lurker_lab.suites.collection import collection_lock
 from .full_report_data import full_report_data
 from .rendering import render, report_asset
 from .report_archive import read_rounds

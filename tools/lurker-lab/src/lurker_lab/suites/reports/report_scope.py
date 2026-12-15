@@ -1,12 +1,12 @@
 """Report the complete suite even when the qualification gate is still closed."""
 
 from lurker_lab.common.inventory import HOST_IDS
-from .bundles import load_json
-from .operations import supported_operations
-from .qualification_candidates import qualification_candidates
-from .qualification_scope import (metadata_scope_keys, reboot_scope_keys, refusal_scope_keys,
+from lurker_lab.suites.bundles import load_json
+from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.planning.qualification_candidates import qualification_candidates
+from lurker_lab.suites.planning.qualification_scope import (metadata_scope_keys, reboot_scope_keys, refusal_scope_keys,
                                   storage_scope_keys)
-from .reboot_policy import PLATFORM_REBOOT_KEYS
+from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS
 from .rendering import report_asset
 
 

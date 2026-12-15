@@ -2,7 +2,7 @@
 
 import secrets
 
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.interfaces.terminal_credentials import PASSPHRASE_ENTRY
 
 

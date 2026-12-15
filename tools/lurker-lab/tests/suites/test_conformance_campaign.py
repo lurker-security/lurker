@@ -73,7 +73,7 @@ class ConformanceProofTests(unittest.TestCase):
 
     def test_package_cycle_and_capabilities_are_host_specific(self):
         from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
-        from lurker_lab.suites.execution_order import execution_order
+        from lurker_lab.suites.planning.execution_order import execution_order
         from lurker_lab.suites.worker import required_capabilities
 
         for host, operation, identifier in (("openbsd", DESCRIPTOR, "C04"), ("openbsd", "firefox", "C05"),

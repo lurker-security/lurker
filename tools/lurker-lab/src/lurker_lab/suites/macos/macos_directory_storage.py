@@ -2,7 +2,7 @@
 
 import stat
 
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .macos_backing import DRIVERS
 from .macos_directory_case import MacDirectoryLifecycle, macos_directory_fixture
@@ -17,7 +17,7 @@ from .macos_storage_workload import PHASES, macos_storage_assertions, verify_mac
 from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from lurker_lab.suites.storage.payload_spec import storage_sources
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
 from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
 
 

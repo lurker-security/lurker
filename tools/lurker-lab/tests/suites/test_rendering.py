@@ -2,7 +2,7 @@ import unittest
 
 from jinja2 import UndefinedError
 from markupsafe import Markup
-from lurker_lab.suites.rendering import render, render_views, report_template
+from lurker_lab.suites.reports.rendering import render, render_views, report_template
 
 
 class RenderingTests(unittest.TestCase):

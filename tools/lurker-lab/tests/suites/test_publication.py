@@ -6,13 +6,13 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import atomic_json, json_bytes, read_json
-from lurker_lab.suites.baseline import freeze_baseline
+from lurker_lab.suites.reports.baseline import freeze_baseline
 from lurker_lab.suites.bundles import publish_manifest
 from lurker_lab.suites.classification import case_path
 from lurker_lab.suites.collection import ingest
 from lurker_lab.suites.frozen import freeze_archive
-from lurker_lab.suites.publication import publish_snapshot, replay_snapshot
-from lurker_lab.suites.rendering import report_template
+from lurker_lab.suites.reports.publication import publish_snapshot, replay_snapshot
+from lurker_lab.suites.reports.rendering import report_template
 from lurker_lab.suites.snapshots import exit_code
 from test_frozen import frozen_inputs
 from test_receipts import observations

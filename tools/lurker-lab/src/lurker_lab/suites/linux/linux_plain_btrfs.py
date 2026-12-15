@@ -9,7 +9,7 @@ import re
 import shutil
 
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.catalog import LINUX
+from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.suites.storage.encrypted_control import encrypted_control_unreferenced
 from .linux_apfs_identity import apfs_object_checksum, decode_apfs_superblock
 from .linux_guard import guard_owner, root_directory, root_path, save_record

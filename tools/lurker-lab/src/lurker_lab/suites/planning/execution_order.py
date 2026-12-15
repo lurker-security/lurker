@@ -3,7 +3,7 @@
 from collections import defaultdict
 from heapq import heapify, heappop, heappush
 
-from .schema import case_key
+from lurker_lab.suites.schema import case_key
 
 
 PHASES = {name: index for index, name in enumerate((

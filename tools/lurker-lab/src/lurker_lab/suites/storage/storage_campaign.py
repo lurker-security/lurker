@@ -3,7 +3,7 @@
 import errno
 import hashlib
 
-from lurker_lab.suites.catalog import LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 
 
 FAULTS = {"full-storage": ("create", "append"), "io-error": ("io-error",)}

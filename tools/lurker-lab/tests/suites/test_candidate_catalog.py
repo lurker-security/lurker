@@ -1,7 +1,7 @@
 import unittest
 
-from lurker_lab.suites.candidate_catalog import candidate_catalog
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.operations import supported_operations
 
 

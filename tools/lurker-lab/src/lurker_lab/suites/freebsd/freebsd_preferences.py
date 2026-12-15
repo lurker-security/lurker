@@ -25,7 +25,7 @@ from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from lurker_lab.suites.packages.pkg_guard import root_path
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from lurker_lab.suites.packages.pkg_program import administrator_python
-from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
 
 
 OPERATION = 'freebsd-preferences'

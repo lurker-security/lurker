@@ -2,7 +2,7 @@
 
 import re
 
-from lurker_lab.suites.catalog import LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 
 
 FIREFOX_BACKEND = {**dict.fromkeys(LINUX, "gocryptfs"), "freebsd": "geli", "openbsd": "raid1c",

@@ -1,7 +1,7 @@
 """Freeze installed BSD reader imports and OpenBSD create refusals."""
 
-from lurker_lab.suites.catalog import assertion, key_for
-from lurker_lab.suites.qualification_scope import READER_SCOPE
+from lurker_lab.suites.planning.catalog import assertion, key_for
+from lurker_lab.suites.planning.qualification_scope import READER_SCOPE
 
 
 OPENBSD = "openbsd-reader-import"

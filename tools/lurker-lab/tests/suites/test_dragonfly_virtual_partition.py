@@ -106,7 +106,7 @@ class VirtualPartitionTests(unittest.TestCase):
 class VirtualDirectoryRecipes(unittest.TestCase):
     def test_only_plain_device_backings_admit_a_private_partition(self):
         from lurker_lab.suites.dragonfly.dragonfly_preferences import dragonfly_directory_lifecycle_recipe
-        from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+        from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
 
         for engine in DIRECTORY_ENGINES:
             plain = dragonfly_directory_lifecycle_recipe(engine)

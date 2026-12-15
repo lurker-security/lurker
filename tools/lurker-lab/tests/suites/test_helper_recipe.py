@@ -2,7 +2,7 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.assertions import validate_expected
-from lurker_lab.suites.catalog import key_for, pilot_recipes, qualification_catalog
+from lurker_lab.suites.planning.catalog import key_for, pilot_recipes, qualification_catalog
 from lurker_lab.suites.interfaces.helper_protocol import helper_capabilities
 from lurker_lab.suites.interfaces.helper_recipe import helper_smoke_recipe, helper_system
 from lurker_lab.suites.schema import case_key

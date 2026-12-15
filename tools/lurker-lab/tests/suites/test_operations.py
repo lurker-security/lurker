@@ -7,7 +7,7 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_fedora_and_gentoo_release_check_the_selected_backend_prerequisites(self):
-        from lurker_lab.suites.catalog import pilot_recipes
+        from lurker_lab.suites.planning.catalog import pilot_recipes
         from lurker_lab.suites.worker import required_capabilities
 
         for host, java in (('fedora', set()), ('gentoo', {'sdk.java-runtime-image'})):
@@ -161,7 +161,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                     execute_case(case, context)
 
     def test_desktop_mismatch_keeps_original_lock_and_requires_native_build_tools(self):
-        from lurker_lab.suites.catalog import LINUX
+        from lurker_lab.suites.planning.catalog import LINUX
         from lurker_lab.suites.desktop.desktop_mismatch_recipe import desktop_mismatch_recipe
         from lurker_lab.suites.worker import required_tools
         for host in LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
@@ -191,7 +191,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 execute_case(case, context)
 
     def test_l05_uses_the_bound_luks2_storage_adapter_and_fuse_capabilities(self):
-        from lurker_lab.suites.catalog import LINUX
+        from lurker_lab.suites.planning.catalog import LINUX
         from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
 
@@ -208,7 +208,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                context["archive"], context["lock"])
 
     def test_linux_storage_frontends_dispatch_keeps_its_frozen_inputs_and_original_lock(self):
-        from lurker_lab.suites.catalog import LINUX
+        from lurker_lab.suites.planning.catalog import LINUX
         from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities
         for host in LINUX:
@@ -251,7 +251,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             self.assertEqual(required_tools(case.recipe), {'python'})
 
     def test_desktop_storage_requires_its_native_tools_capability_inputs_and_original_lock(self):
-        from lurker_lab.suites.catalog import LINUX
+        from lurker_lab.suites.planning.catalog import LINUX
         from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
         for host in LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
@@ -286,12 +286,12 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_helper_storage_requires_the_same_native_crypto_capability_as_cli_storage(self):
         from lurker_lab.suites.worker import required_capabilities
         from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
-        from lurker_lab.suites.catalog import LINUX
+        from lurker_lab.suites.planning.catalog import LINUX
         for host in LINUX:
             self.assertEqual(required_capabilities(storage_smoke_recipe(host,'S04')),{'kernel.module.dm_crypt'})
 
     def test_linux_filesystem_refusals_dispatch_only_with_the_host_filesystem_prerequisite(self):
-        from lurker_lab.suites.catalog import LINUX
+        from lurker_lab.suites.planning.catalog import LINUX
         from lurker_lab.suites.linux.linux_create_policy_recipe import FILESYSTEMS, linux_create_policy_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
         for host in LINUX:
@@ -305,7 +305,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 self.assertEqual(required_tools(case.recipe), {"python"})
 
     def test_linux_device_refusal_keeps_the_original_lock_without_an_unrelated_filesystem_prerequisite(self):
-        from lurker_lab.suites.catalog import LINUX
+        from lurker_lab.suites.planning.catalog import LINUX
         from lurker_lab.suites.linux.linux_device_policy_recipe import linux_device_policy_recipe
         from lurker_lab.suites.worker import required_capabilities,required_tools
         for host in LINUX:
@@ -394,7 +394,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_missing_backend_variants_pass_the_original_lock_and_require_only_the_retained_basic_tool(self):
         from pathlib import Path
         from lurker_lab.common.inventory import HOST_IDS
-        from lurker_lab.suites.catalog import key_for
+        from lurker_lab.suites.planning.catalog import key_for
         from lurker_lab.suites.file_crypto.file_dependencies_recipe import file_dependencies_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
         for host in HOST_IDS:

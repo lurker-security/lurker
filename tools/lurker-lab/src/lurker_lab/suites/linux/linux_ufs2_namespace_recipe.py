@@ -1,6 +1,6 @@
 """Freeze installed Linux encrypted file cases with a native UFS2 payload."""
 
-from lurker_lab.suites.catalog import LINUX, assertion
+from lurker_lab.suites.planning.catalog import LINUX, assertion
 from lurker_lab.suites.schema import case_key
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 

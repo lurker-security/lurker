@@ -1,6 +1,6 @@
 """Freeze the Debian DEB's installed-helper UFS2 lifecycle."""
 
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.schema import case_key
 from lurker_lab.suites.storage.storage_recipe import storage_command_assertions, storage_smoke_recipe
 

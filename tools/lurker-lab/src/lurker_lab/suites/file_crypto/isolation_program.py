@@ -4,7 +4,7 @@ import inspect
 
 from lurker_lab.common.records import reject_constant, unique_object
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.catalog import BITCOIN
+from lurker_lab.suites.planning.catalog import BITCOIN
 from lurker_lab.suites.packages.elf_runtime import MAX_FILE, MAX_TOTAL, SYSTEMS, elf_header, file_identity
 from .file_discovery import GPG_DIRECTORIES, OPENSSL_FALLBACKS, absolute_path, absent_candidates, discovery_candidates
 from .isolation_authority import native_guards

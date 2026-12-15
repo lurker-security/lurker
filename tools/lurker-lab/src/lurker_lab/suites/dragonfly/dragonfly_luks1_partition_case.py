@@ -11,7 +11,7 @@ from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bsd.bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namespace, verify_bsd_vault_payload
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 from .dragonfly_luks1_partition import administrator_dragonfly_luks1_partition_source
 from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE, DRAGONFLY_LUKS1_MOUNTS
 from .dragonfly_plain_fuse import require_dragonfly_fuse_tools

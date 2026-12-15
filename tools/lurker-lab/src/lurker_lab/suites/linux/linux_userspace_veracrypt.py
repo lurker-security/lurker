@@ -8,7 +8,7 @@ import secrets
 import shutil
 
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
-from lurker_lab.suites.catalog import LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from .linux_create_policy import no_private_sessions
 from .linux_cross_mode_control import mount_at, prove_login_backing

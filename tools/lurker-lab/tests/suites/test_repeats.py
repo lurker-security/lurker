@@ -9,7 +9,7 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.classification import CaseResult
 from lurker_lab.suites.cli import main
-from lurker_lab.suites.repeats import command_audit, compare_repeats, read_repeat, runtime_inputs
+from lurker_lab.suites.planning.repeats import command_audit, compare_repeats, read_repeat, runtime_inputs
 
 
 class RepeatTests(unittest.TestCase):
@@ -72,7 +72,7 @@ class RepeatTests(unittest.TestCase):
             compare_repeats(self.runs)
 
     def test_compare_cli_offline_and_verdict_precedence(self):
-        with (patch("lurker_lab.suites.repeats.read_repeat", side_effect=lambda path: self.runs[int(path.name)]),
+        with (patch("lurker_lab.suites.planning.repeats.read_repeat", side_effect=lambda path: self.runs[int(path.name)]),
               patch("subprocess.Popen", side_effect=AssertionError("offline comparison started a process")),
               redirect_stderr(StringIO()), redirect_stdout(StringIO()) as output):
             self.assertEqual(main(["compare", "0", "1", "2"]), 0)
@@ -86,6 +86,6 @@ class RepeatTests(unittest.TestCase):
     def test_cannot_substitute_all_host_pilot(self):
         frozen = {"plan": {"round": "example", "schema": 3, "hosts": sorted(HOST_IDS)},
                   "presentation": {"kind": "pilot"}}
-        with patch("lurker_lab.suites.repeats.verify_archive", return_value=frozen):
+        with patch("lurker_lab.suites.planning.repeats.verify_archive", return_value=frozen):
             with self.assertRaisesRegex(ValueError, "complete package rounds"):
                 read_repeat(Path("example"))

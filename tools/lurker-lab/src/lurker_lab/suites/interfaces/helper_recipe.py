@@ -1,7 +1,7 @@
 """S02 installed helper capabilities and invalid request checks."""
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.catalog import LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 from .helper_protocol import helper_capabilities
 
 

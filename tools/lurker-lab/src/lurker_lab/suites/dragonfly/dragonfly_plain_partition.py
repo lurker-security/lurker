@@ -26,7 +26,7 @@ from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.storage.mounted_identity import mount_unescape
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
 from lurker_lab.suites.packages.pkg_guard import confirmed_pkg_handoff, guard_owner, pkg_boot_identity, root_directory, root_path
-from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
 
 
 def same_reopened_partition(previous, current):

@@ -7,16 +7,16 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.catalog import LINUX
+from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.file_crypto.file_objects import object_snapshot, same_protected_object
 from lurker_lab.suites.linux.linux_directory_refusal import linux_directory_refusal_recipe
 from lurker_lab.suites.linux.linux_preferences import LinuxPreferences
 from lurker_lab.suites.linux.linux_destination_recipe import linux_destination_recipe
 from lurker_lab.suites.linux.linux_destination_refusal import SENTINEL, linux_destination_refusal, original_lease_released
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.qualification_scope import refusal_scope_keys
+from lurker_lab.suites.planning.qualification_scope import refusal_scope_keys
 
 
 class DestinationScopeControls(unittest.TestCase):

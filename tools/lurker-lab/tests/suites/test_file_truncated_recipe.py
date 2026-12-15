@@ -2,7 +2,7 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.assertions import validate_expected
-from lurker_lab.suites.catalog import BITCOIN, key_for, pilot_recipes
+from lurker_lab.suites.planning.catalog import BITCOIN, key_for, pilot_recipes
 from lurker_lab.suites.file_crypto.file_truncated_recipe import DIAGNOSTICS, TRUNCATIONS, file_truncated_recipe
 from lurker_lab.suites.schema import case_key
 

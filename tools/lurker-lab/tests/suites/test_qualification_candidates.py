@@ -11,15 +11,15 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bsd.bsd_veracrypt_reboot import bsd_veracrypt_reboot_recipe
-from lurker_lab.suites.catalog import LINUX, key_for, qualification_catalog
-from lurker_lab.suites.development_catalog import DIRECTORY_METADATA_HOSTS, development_catalog
+from lurker_lab.suites.planning.catalog import LINUX, key_for, qualification_catalog
+from lurker_lab.suites.planning.development_catalog import DIRECTORY_METADATA_HOSTS, development_catalog
 from lurker_lab.suites.dragonfly.dragonfly_fixture_case import DragonFlyStorageFixture
 from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture
-from lurker_lab.suites.qualification_candidates import qualification_candidates
-from lurker_lab.suites.qualification_requirements import other_qualification_gaps, required_fixed_keys
-from lurker_lab.suites.qualification_scope import bsd_macos_worker_loss_keys, metadata_scope_keys, refusal_scope_keys, storage_scope_keys
+from lurker_lab.suites.planning.qualification_candidates import qualification_candidates
+from lurker_lab.suites.planning.qualification_requirements import other_qualification_gaps, required_fixed_keys
+from lurker_lab.suites.planning.qualification_scope import bsd_macos_worker_loss_keys, metadata_scope_keys, refusal_scope_keys, storage_scope_keys
 from lurker_lab.suites.storage.storage_commands import storage_cli_command
 from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 from lurker_lab.suites.interfaces.terminal_worker import output_options
@@ -518,8 +518,8 @@ class QualificationCandidateTests(unittest.TestCase):
             development_catalog(['freebsd'], '1' * 64, self.registered, suite='dragonfly-platform')
 
     def test_dragonfly_assigned_disk_routes_require_the_matching_file_before_dispatch(self):
-        from lurker_lab.suites.candidate_catalog import candidate_catalog
-        from lurker_lab.suites.execution_order import execution_order
+        from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
+        from lurker_lab.suites.planning.execution_order import execution_order
 
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
         ordered = [row['key'] for row in execution_order(rows, catalog['recipes'])]
@@ -1184,7 +1184,7 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertIsInstance(required_tools(recipe), set)
 
     def test_mac_startup_can_run_alone_with_a_saved_package(self):
-        from lurker_lab.suites.candidate_catalog import candidate_catalog
+        from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
 
         _, rows = candidate_catalog(['macos'], '1' * 64, self.registered, suites=['macos-startup'], cases=['S05'], reboot_hosts=set())
         [row] = rows
@@ -1309,15 +1309,15 @@ class QualificationCandidateTests(unittest.TestCase):
         def keys_for(host, identifiers):
             return {row["key"] for row in rows if row["host"] == host and row["id"] in identifiers}
 
-        with (patch.multiple("lurker_lab.suites.qualification_scope",
+        with (patch.multiple("lurker_lab.suites.planning.qualification_scope",
                              storage_scope_keys=lambda host, **_: keys_for(host, {"V01", "V02", "V03"}),
                              refusal_scope_keys=lambda host: keys_for(host, {"V04", "V05", "V06", "V07", "V08"}),
                              metadata_scope_keys=lambda host: keys_for(host, {"V09"}),
                              reboot_scope_keys=lambda host: keys_for(host, {"V10"})),
-              patch("lurker_lab.suites.qualification_requirements.other_qualification_gaps", return_value=[]) as other):
+              patch("lurker_lab.suites.planning.qualification_requirements.other_qualification_gaps", return_value=[]) as other):
             self.assertEqual(qualification_catalog(lockfile), expected)
             other.assert_called_once_with(rows)
-        from lurker_lab.suites.qualification_scope import reboot_scope_keys
+        from lurker_lab.suites.planning.qualification_scope import reboot_scope_keys
         self.assertEqual({row["key"] for row in rows if row["id"] == "V10"},
                          {key for host in HOST_IDS for key in reboot_scope_keys(host)})
 
@@ -1326,8 +1326,8 @@ class QualificationCandidateTests(unittest.TestCase):
         from lurker_lab.suites.freebsd.freebsd_directory_reboot import freebsd_directory_reboot_recipe
         from lurker_lab.suites.freebsd.freebsd_reboot_case import freebsd_reboot_recipe
         from lurker_lab.suites.operations import execute_case
-        from lurker_lab.suites.qualification_scope import reboot_scope_keys
-        from lurker_lab.suites.reboot_policy import apply_reboot_assignments
+        from lurker_lab.suites.planning.qualification_scope import reboot_scope_keys
+        from lurker_lab.suites.planning.reboot_policy import apply_reboot_assignments
 
         original_catalog, original_rows = qualification_candidates('1' * 64, self.registered)
         catalog, rows = apply_reboot_assignments(original_catalog, original_rows, {'freebsd'})
@@ -1352,9 +1352,9 @@ class QualificationCandidateTests(unittest.TestCase):
             execute_case(case, context | {'allow_reboot': True})
         mirror = next(key for key in reboot_scope_keys('openbsd') if '/raid1c/' in key)
         incomplete = [row for row in original_rows if row['key'] != mirror]
-        with patch('lurker_lab.suites.qualification_candidates.qualification_candidates',
+        with patch('lurker_lab.suites.planning.qualification_candidates.qualification_candidates',
                    return_value=(original_catalog, incomplete)):
-            with patch('lurker_lab.suites.qualification_requirements.other_qualification_gaps', return_value=[]):
+            with patch('lurker_lab.suites.planning.qualification_requirements.other_qualification_gaps', return_value=[]):
                 _, unassigned = qualification_catalog('1' * 64, reboot_hosts=set())
                 self.assertIn(mirror, {row['key'] for row in unassigned})
             with self.assertRaisesRegex(ValueError, '1 V10 recipes, starting with ' + mirror):
@@ -1367,7 +1367,7 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_platform_reboot_policy_applies_only_to_hosts_without_an_assignment(self):
         from lurker_lab.suites.freebsd.freebsd_reboot_case import freebsd_reboot_recipe
-        from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS, apply_reboot_assignments
+        from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS, apply_reboot_assignments
 
         candidates = qualification_candidates('1' * 64, self.registered)
         catalog, rows = apply_reboot_assignments(*candidates, {'dragonflybsd'})
@@ -1391,10 +1391,10 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual([dependency.split('/')[1] for dependency in row['requires']], ['B05'])
 
     def test_linux_reboot_selects_all_default_file_and_directory_backends(self):
-        from lurker_lab.suites.candidate_catalog import candidate_catalog
-        from lurker_lab.suites.execution_order import execution_order
+        from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
+        from lurker_lab.suites.planning.execution_order import execution_order
         from lurker_lab.suites.linux.linux_directory_reboot import linux_directory_reboot_recipe
-        from lurker_lab.suites.qualification_scope import reboot_scope_keys
+        from lurker_lab.suites.planning.qualification_scope import reboot_scope_keys
 
         catalog, rows = candidate_catalog(
             ['debian'], '1' * 64, self.registered, suites=['linux-reboot'], cases=['V10'], reboot_hosts={'debian'})
@@ -1412,8 +1412,8 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(steps.index('original-reboot-resources-released'), steps.index(verify))
 
     def test_netbsd_candidate_reboot_selects_both_original_vaults_without_build_steps(self):
-        from lurker_lab.suites.candidate_catalog import candidate_catalog
-        from lurker_lab.suites.qualification_scope import reboot_scope_keys
+        from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
+        from lurker_lab.suites.planning.qualification_scope import reboot_scope_keys
 
         catalog, rows = candidate_catalog(
             ['netbsd'], '1' * 64, self.registered, suites=['netbsd-reboot'], cases=['V10'], reboot_hosts={'netbsd'})
@@ -1428,9 +1428,9 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(steps.index('reboot-installed-artifact-match'), steps.index(verify))
 
     def test_openbsd_candidate_reboot_selects_all_four_vaults_without_build_steps(self):
-        from lurker_lab.suites.candidate_catalog import candidate_catalog
+        from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
         from lurker_lab.suites.openbsd.openbsd_directory_reboot import openbsd_directory_reboot_recipe
-        from lurker_lab.suites.execution_order import REBOOT_OPERATIONS
+        from lurker_lab.suites.planning.execution_order import REBOOT_OPERATIONS
         from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import openbsd_raid1c_reboot_recipe
         from lurker_lab.suites.openbsd.openbsd_reboot_recipe import openbsd_reboot_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
@@ -1458,9 +1458,9 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(required_capabilities(cryfs), {'setting.openbsd.memory-maps'})
 
     def test_dragonfly_y07_selects_all_three_engines_under_one_reboot(self):
-        from lurker_lab.suites.candidate_catalog import candidate_catalog
-        from lurker_lab.suites.execution_order import REBOOT_OPERATIONS
-        from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
+        from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
+        from lurker_lab.suites.planning.execution_order import REBOOT_OPERATIONS
+        from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS
 
         catalog, [row] = candidate_catalog(
             ['dragonflybsd'], '1' * 64, self.registered, suites=['dragonfly-reboot'], cases=['Y07'],
@@ -1482,7 +1482,7 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertIn(engine + '-verify-payload-verify-' + name, checks)
 
     def test_dragonfly_candidate_reboot_selects_file_and_directory_engines_without_build_steps(self):
-        from lurker_lab.suites.candidate_catalog import candidate_catalog
+        from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
 
         catalog, rows = candidate_catalog(
             ['dragonflybsd'], '1' * 64, self.registered, suites=['dragonfly-reboot'], cases=['V10'],
@@ -1501,7 +1501,7 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertIn(readback, row['assertions'])
 
     def test_freebsd_candidate_reboot_selects_geli_veracrypt_and_all_four_directory_engines(self):
-        from lurker_lab.suites.candidate_catalog import candidate_catalog
+        from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
         from lurker_lab.suites.freebsd.freebsd_reboot_case import REBOOT_KEYS
 
         catalog, rows = candidate_catalog(
@@ -1549,6 +1549,6 @@ class QualificationCandidateTests(unittest.TestCase):
                 row["recipe_sha256"] = stamp
             return catalog, rows
 
-        with patch("lurker_lab.suites.qualification_candidates.development_catalog", side_effect=conflicting_selection):
+        with patch("lurker_lab.suites.planning.qualification_candidates.development_catalog", side_effect=conflicting_selection):
             with self.assertRaisesRegex(ValueError, "selections disagree on the recipe for"):
                 qualification_candidates("1" * 64, self.registered)

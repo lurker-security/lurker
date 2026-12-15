@@ -14,7 +14,7 @@ from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.packages.elf_runtime import runtime_manifest
-from lurker_lab.suites.catalog import BITCOIN
+from lurker_lab.suites.planning.catalog import BITCOIN
 from lurker_lab.suites.file_crypto.isolation_authority import administrator_python
 from lurker_lab.suites.file_crypto.isolation_devices import native_file_devices
 from lurker_lab.suites.file_crypto.isolation_program import administrator_source

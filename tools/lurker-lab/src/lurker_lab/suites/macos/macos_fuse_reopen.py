@@ -1,6 +1,6 @@
 """Verify M05 for native VeraCrypt and both locally mounted directory engines."""
 
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from .macos_directory_case import BACKINGS, MacDirectoryLifecycle, ROUTES, macos_directory_fixture, macos_directory_recipe
 from .macos_guard import boot_fields
 from .macos_guardian_evidence import mount_record, verified_macos_fuse_mount

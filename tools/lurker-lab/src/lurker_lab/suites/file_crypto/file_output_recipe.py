@@ -3,7 +3,7 @@
 import copy
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.catalog import BITCOIN, assertion, key_for
+from lurker_lab.suites.planning.catalog import BITCOIN, assertion, key_for
 
 
 SAME_INPUT = 'Input and output refer to the same file.'

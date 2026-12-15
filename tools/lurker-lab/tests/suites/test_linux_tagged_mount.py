@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.capacity import GIB, case_capacity
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.capacity import GIB, case_capacity
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount_recipe
 from lurker_lab.suites.linux.linux_tagged_mount_control import TaggedSource, check
 from lurker_lab.suites.operations import supported_operations
@@ -24,7 +24,7 @@ class TaggedMountTests(unittest.TestCase):
             development_catalog(["macos"], "1" * 64, supported_operations("macos"), suite="linux-tagged-mount")
 
     def test_capacity_reserves_two_images_on_the_assigned_work_filesystem(self):
-        with patch("lurker_lab.suites.capacity.allocation_capacity", return_value={"ready": False}) as measure:
+        with patch("lurker_lab.suites.planning.capacity.allocation_capacity", return_value={"ready": False}) as measure:
             capacity = case_capacity({"result_root": "/results"}, "/assigned/work", {"HOME": "/qa", "TMPDIR": "/tmp"},
                                      "archlinux", tagged_mount_recipe("archlinux"))
         self.assertEqual(measure.call_args.args[0]["work"], ("/assigned/work", 2 * GIB))

@@ -6,8 +6,8 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.bundles import publish_manifest
 from lurker_lab.suites.classification import CaseResult, HostEvidence, qa_outcome
-from lurker_lab.suites.rendering import render_views, report_template
-from lurker_lab.suites.report_data import local_link, report_data
+from lurker_lab.suites.reports.rendering import render_views, report_template
+from lurker_lab.suites.reports.report_data import local_link, report_data
 from test_receipts import observations
 from test_schema import key
 

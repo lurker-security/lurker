@@ -12,7 +12,7 @@ import unittest
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.suites.control_evidence import CONTROLS, observation
-from lurker_lab.suites.full_report import publish_full_report
+from lurker_lab.suites.reports.full_report import publish_full_report
 
 
 def execute(name):

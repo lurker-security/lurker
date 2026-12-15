@@ -4,9 +4,9 @@ from collections import Counter, defaultdict
 from hashlib import sha256
 
 from lurker_lab.common.inventory import HOST_IDS
-from .qualification_scope import PLATFORMS
+from lurker_lab.suites.planning.qualification_scope import PLATFORMS
 from .report_data import REASONS
-from .schema import QA_STATUSES
+from lurker_lab.suites.schema import QA_STATUSES
 
 
 COLUMNS = QA_STATUSES

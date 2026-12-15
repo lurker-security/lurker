@@ -15,7 +15,7 @@ from lurker_lab.suites.dragonfly.dragonfly_combined_reboot import (
 from lurker_lab.suites.dragonfly.dragonfly_directory_reboot import DragonFlyDirectoryReboot
 from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
 from lurker_lab.suites.storage.payload_spec import payload_expectations
 
 

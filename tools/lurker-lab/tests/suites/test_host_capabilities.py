@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites import host_capabilities as probes
+from lurker_lab.suites.planning import host_capabilities as probes
 
 
 class HostCapabilityTests(unittest.TestCase):

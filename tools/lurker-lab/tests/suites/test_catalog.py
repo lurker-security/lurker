@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.catalog import (PILOT_IDS, WORKSPACE, allowed_skips, pilot_catalog,
+from lurker_lab.suites.planning.catalog import (PILOT_IDS, WORKSPACE, allowed_skips, pilot_catalog,
                                        pilot_recipes, qualification_catalog)
 from lurker_lab.suites.schema import round_plan
 from test_schema import plan
@@ -51,7 +51,7 @@ class PilotCatalogTests(unittest.TestCase):
         catalog, rows = qualification_catalog()
         incomplete = [row for row in rows if (row["host"], row["id"]) != ("macos", "R06")]
         self.assertEqual(len(incomplete), len(rows) - 1)
-        with patch("lurker_lab.suites.qualification_candidates.qualification_candidates",
+        with patch("lurker_lab.suites.planning.qualification_candidates.qualification_candidates",
                    return_value=(catalog, incomplete)):
             with self.assertRaisesRegex(ValueError, "not complete.*macos/R06"):
                 qualification_catalog()

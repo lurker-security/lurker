@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 
-from lurker_lab.suites.catalog import PILOT_IDS
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.catalog import PILOT_IDS
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.netbsd.netbsd_mapping_case import netbsd_mapping_case
 from lurker_lab.suites.netbsd.netbsd_mapping_recipe import netbsd_mapping_recipe
 from lurker_lab.suites.operations import supported_operations

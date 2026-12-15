@@ -16,7 +16,7 @@ from lurker_lab.suites.frozen import freeze_archive, verify_archive
 from lurker_lab.suites.inputs_transfer import pack_inputs
 from lurker_lab.suites.worker import execute, main, required_tools
 from lurker_lab.common.build_temporary import prepare_temporary
-from lurker_lab.suites.catalog import pilot_catalog
+from lurker_lab.suites.planning.catalog import pilot_catalog
 from lurker_lab.suites.packages.candidates import candidate_bytes, load_candidates, publish_candidates
 from lurker_lab.build.deb_build import ASSETS as LINUX_ASSETS
 from lurker_lab.suites.operations import supported_operations
@@ -361,7 +361,7 @@ class NativeWorkerControlTests(unittest.TestCase):
                 "tool_ready": dict.fromkeys(TEST_TOOLS, True), "tools": [], "capabilities": [{"id": "build.prerequisites", "status": "ready"}]}
 
     def test_build_capacity_blocks_only_large_cases_and_keeps_independent_script_tests(self):
-        from lurker_lab.suites.capacity import GIB
+        from lurker_lab.suites.planning.capacity import GIB
         from lurker_lab.suites.classification import case_path
 
         executed = []
@@ -416,11 +416,11 @@ class NativeWorkerControlTests(unittest.TestCase):
         return archive, ((self.identity, request), (ubuntu, request2))
 
     def test_capacity_shortfall_does_not_stop_the_other_host_in_the_round(self):
-        from lurker_lab.suites.capacity import GIB
+        from lurker_lab.suites.planning.capacity import GIB
         from lurker_lab.suites.classification import case_path
         from lurker_lab.suites.collection import ingest
         from lurker_lab.common.commands import utc_now, utc_text
-        from lurker_lab.suites.publication import publish_snapshot
+        from lurker_lab.suites.reports.publication import publish_snapshot
 
         archive, workers = self.capacity_round()
         frozen = verify_archive(archive)

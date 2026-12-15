@@ -12,7 +12,7 @@ from lurker_lab.common.packages import SUFFIX, target, validate_manifest
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes
 from lurker_lab.common.source import SOURCE_REF, private_directory
 from lurker_lab.common.assertions import validate_expected
-from .baseline import baseline_record
+from lurker_lab.suites.reports.baseline import baseline_record
 from .bundles import EvidenceTimestampChanged, file_record, load_json, regular_bytes
 from lurker_lab.suites.packages.candidates import candidate_inputs
 from .fixtures import validate_lock

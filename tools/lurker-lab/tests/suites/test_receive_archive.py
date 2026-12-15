@@ -49,7 +49,7 @@ class EvidenceRecoveryTests(unittest.TestCase):
 class CollectionErrorTests(unittest.TestCase):
     def test_unresolved_worker_is_not_a_product_failure_or_ssh_outage(self):
         from lurker_lab.suites.coordinator import collect_host
-        from lurker_lab.suites.publication import evidence_for
+        from lurker_lab.suites.reports.publication import evidence_for
         from lurker_lab.common.records import atomic_json
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

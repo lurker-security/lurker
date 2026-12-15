@@ -1,6 +1,6 @@
 """L08 file variants; device refusal remains a separate required case."""
 
-from lurker_lab.suites.catalog import DIMENSIONS, LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import DIMENSIONS, LINUX, assertion, key_for
 from lurker_lab.suites.schema import case_key
 
 

@@ -1,8 +1,8 @@
 import unittest
 
-from lurker_lab.suites.catalog import key_for
-from lurker_lab.suites.full_report_data import full_report_data
-from lurker_lab.suites.report_scope import report_labels
+from lurker_lab.suites.planning.catalog import key_for
+from lurker_lab.suites.reports.full_report_data import full_report_data
+from lurker_lab.suites.reports.report_scope import report_labels
 
 
 class FullReportDataTests(unittest.TestCase):

@@ -3,8 +3,8 @@ import tempfile
 import unittest
 
 from lurker_lab.common.records import atomic_json
-from lurker_lab.suites.report_scope import report_labels
-from lurker_lab.suites.report_supplements import read_supplements
+from lurker_lab.suites.reports.report_scope import report_labels
+from lurker_lab.suites.reports.report_supplements import read_supplements
 
 
 class StandaloneResultsTests(unittest.TestCase):

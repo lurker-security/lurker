@@ -1,6 +1,6 @@
 """L08 device request against a fresh owned loop, including the force flag."""
 
-from lurker_lab.suites.catalog import DIMENSIONS,LINUX,assertion,key_for
+from lurker_lab.suites.planning.catalog import DIMENSIONS,LINUX,assertion,key_for
 from lurker_lab.suites.schema import case_key
 
 

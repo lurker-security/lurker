@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from lurker_lab.common.checks.probes import capability, observe, resolve_tool, tool_environment
-from .host_capabilities import native_capabilities
+from lurker_lab.suites.planning.host_capabilities import native_capabilities
 
 
 def observe_inputs(host, profile, identity, roots, owner, journal, python, tools, required, building):

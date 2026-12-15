@@ -5,7 +5,7 @@ from pathlib import Path
 import platform
 import stat
 
-from lurker_lab.suites.catalog import BITCOIN
+from lurker_lab.suites.planning.catalog import BITCOIN
 from lurker_lab.suites.packages.elf_runtime import file_identity
 from .isolation_execution import run_isolated_file_command
 from .isolation_execution_root import inspect_execution_root

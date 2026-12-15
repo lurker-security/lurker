@@ -7,7 +7,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bsd.bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
 from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import BSDVeraCryptLifecycle, bsd_veracrypt_lifecycle_recipe
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.execution_order import with_file_prerequisite
+from lurker_lab.suites.planning.execution_order import with_file_prerequisite
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
 from .openbsd_gpt_partition import administrator_openbsd_gpt_partition_source, openbsd_partition_assignment
 from lurker_lab.common.openbsd_guard import administrator_python

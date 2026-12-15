@@ -2,7 +2,7 @@
 
 import unittest
 
-from lurker_lab.suites.execution_order import execution_order, with_file_prerequisite
+from lurker_lab.suites.planning.execution_order import execution_order, with_file_prerequisite
 
 
 class NativeExecutionOrderTests(unittest.TestCase):
@@ -65,8 +65,8 @@ class NativeExecutionOrderTests(unittest.TestCase):
     def test_all_native_plans_follow_product_phases_in_both_input_orders(self):
         from lurker_lab.common.inventory import HOST_IDS
         from lurker_lab.suites.operations import supported_operations
-        from lurker_lab.suites.qualification_candidates import qualification_candidates
-        from lurker_lab.suites.reboot_policy import apply_reboot_assignments
+        from lurker_lab.suites.planning.qualification_candidates import qualification_candidates
+        from lurker_lab.suites.planning.reboot_policy import apply_reboot_assignments
 
         registered = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = qualification_candidates("1" * 64, registered)
@@ -109,9 +109,9 @@ class NativeExecutionOrderTests(unittest.TestCase):
 
     def test_historical_combined_selections_remain_schedulable(self):
         from lurker_lab.common.inventory import HOST_IDS
-        from lurker_lab.suites.development_catalog import DEVELOPMENT_SUITES, development_catalog
+        from lurker_lab.suites.planning.development_catalog import DEVELOPMENT_SUITES, development_catalog
         from lurker_lab.suites.operations import supported_operations
-        from lurker_lab.suites.qualification_candidates import SELECTION_HOSTS
+        from lurker_lab.suites.planning.qualification_candidates import SELECTION_HOSTS
 
         registered = {host: supported_operations(host) for host in HOST_IDS}
         for suite in DEVELOPMENT_SUITES:

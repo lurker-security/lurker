@@ -3,10 +3,10 @@
 import os
 import platform
 
-from lurker_lab.suites.catalog import LINUX
+from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.suites.directories.directory_preferences import directory_destination_recipe, directory_preferences_recipe
 from .linux_preferences import LinuxPreferences
-from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
 
 
 OPERATION = 'linux-directory-refusal'

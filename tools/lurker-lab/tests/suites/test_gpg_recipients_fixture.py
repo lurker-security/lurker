@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.cases import CaseBlocked
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.file_crypto.gpg_agent_paths import directory_identity
 from lurker_lab.suites.file_crypto.gpg_recipients_fixture import GnuPGRecipients
 import test_workspace as fixtures

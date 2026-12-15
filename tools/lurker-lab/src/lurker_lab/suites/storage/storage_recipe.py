@@ -1,6 +1,6 @@
 """S03/S04 frozen lifecycle expectations; registration requires every native adapter."""
 
-from lurker_lab.suites.catalog import DIMENSIONS, assertion, key_for
+from lurker_lab.suites.planning.catalog import DIMENSIONS, assertion, key_for
 from lurker_lab.suites.interfaces.helper_protocol import helper_capabilities
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions

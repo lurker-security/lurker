@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from lurker_lab.suites.catalog import key_for
+from lurker_lab.suites.planning.catalog import key_for
 from lurker_lab.suites.classification import case_path
 from lurker_lab.common.formats.pkg_package import validate_dependencies
 

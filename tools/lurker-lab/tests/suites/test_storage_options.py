@@ -7,12 +7,12 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.macos.macos_option_fixture import MacOptionFixture
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.qualification_scope import refusal_scope_keys
+from lurker_lab.suites.planning.qualification_scope import refusal_scope_keys
 from lurker_lab.suites.storage.storage_options import exercise_options, storage_option_refusal
 from lurker_lab.suites.storage.storage_options_recipe import HOSTS, macos_storage_refusal_recipe, storage_options_recipe
 from lurker_lab.suites.storage.storage_source_digest import storage_fixture_image_hash

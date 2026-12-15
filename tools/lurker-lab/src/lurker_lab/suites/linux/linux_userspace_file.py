@@ -8,7 +8,7 @@ import stat
 import struct
 import uuid
 
-from lurker_lab.suites.catalog import LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 from lurker_lab.suites.directories.directory_payload import directory_payload_actions
 from lurker_lab.suites.directories.directory_payload_case import execute_directory_payload
 from lurker_lab.suites.storage.fat32_identity import decode_fat32_boot_sector

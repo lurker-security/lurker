@@ -8,7 +8,7 @@ import time
 from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 from .macos_backing import DRIVERS, IMAGE_BYTES, MOUNT_TYPES, backing_file, exact_transport, macos_ufs2_capabilities
 from .macos_directory_payload import SIDECAR
 from .macos_guardian_evidence import GUARDIAN_PREFIX, mount_record

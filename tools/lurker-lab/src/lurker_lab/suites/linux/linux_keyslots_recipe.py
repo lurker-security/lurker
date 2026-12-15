@@ -1,6 +1,6 @@
 """Freeze the independently verifiable L01 regular-file header controls."""
 
-from lurker_lab.suites.catalog import DIMENSIONS, LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import DIMENSIONS, LINUX, assertion, key_for
 from .linux_keyslot_control import STEPS
 from lurker_lab.suites.schema import case_key
 

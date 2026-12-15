@@ -8,7 +8,7 @@ from lurker_lab.build import pipeline
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.packages import SUFFIX
 from lurker_lab.common.records import atomic_bytes, sha256_file
-from lurker_lab.suites.catalog import pilot_recipes
+from lurker_lab.suites.planning.catalog import pilot_recipes
 
 
 class ReleaseControls(unittest.TestCase):

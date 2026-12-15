@@ -8,7 +8,7 @@ import stat
 
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.directories.directory_lifecycle import PHASES
 from lurker_lab.suites.directories.directory_payload import directory_payload_actions
 from lurker_lab.suites.directories.directory_payload_case import execute_directory_payload

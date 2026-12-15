@@ -5,7 +5,7 @@ from pathlib import Path
 import stat
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.file_crypto.file_objects import identity as file_identity
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.linux.linux_ext4_identity import decode_ext4_superblock

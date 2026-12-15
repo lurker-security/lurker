@@ -9,14 +9,14 @@ import tempfile
 from lurker_lab.common.records import atomic_bytes, json_bytes
 from .baseline import compare_baseline, comparison_profiles
 from lurker_lab.common.source import private_directory
-from .bundles import load_json, regular_bytes, tree_files, verify_bundle
-from .classification import classify_host, collection_error, pending_cases, preflight_block, unavailable
-from .collection import collection_lock
-from .frozen import verify_archive
+from lurker_lab.suites.bundles import load_json, regular_bytes, tree_files, verify_bundle
+from lurker_lab.suites.classification import classify_host, collection_error, pending_cases, preflight_block, unavailable
+from lurker_lab.suites.collection import collection_lock
+from lurker_lab.suites.frozen import verify_archive
 from .rendering import render_views
 from .report_data import report_data
-from .schema import integer
-from .snapshots import snapshot_record
+from lurker_lab.suites.schema import integer
+from lurker_lab.suites.snapshots import snapshot_record
 
 
 def evidence_for(root, frozen, snapshot):

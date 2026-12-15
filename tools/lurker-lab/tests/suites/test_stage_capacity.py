@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.capacity import GIB, MIB, RESERVE, allocated_target, allocation_capacity, case_capacity, checkout_capacity
+from lurker_lab.suites.planning.capacity import GIB, MIB, RESERVE, allocated_target, allocation_capacity, case_capacity, checkout_capacity
 from lurker_lab.suites.macos.macos_veracrypt_storage import FILESYSTEMS, macos_veracrypt_storage_recipe
 
 
@@ -85,7 +85,7 @@ class CaseCapacityTests(unittest.TestCase):
 
     def measure(self, operation, phase="source", free=16 * GIB, target=0, host="debian"):
         with patch("lurker_lab.common.capacity.volume", side_effect=lambda path: observed(path, free)), \
-             patch("lurker_lab.suites.capacity.allocated_target", return_value=target):
+             patch("lurker_lab.suites.planning.capacity.allocated_target", return_value=target):
             return case_capacity(self.roots, "/lab/job", self.environment, host, {"operation": operation, "phase": phase})
 
     def test_checkout_requires_only_source_and_report_space(self):
@@ -128,7 +128,7 @@ class CaseCapacityTests(unittest.TestCase):
         self.assertEqual(result["paths"]["cargo-target"]["additional_bytes"], 0)
 
     def test_unverified_target_blocks_only_the_cases_that_use_it(self):
-        with patch("lurker_lab.suites.capacity.allocated_target", side_effect=ValueError("unverified")):
+        with patch("lurker_lab.suites.planning.capacity.allocated_target", side_effect=ValueError("unverified")):
             result = case_capacity(self.roots, "/lab/job", self.environment, "debian",
                                    {"operation": "workspace-check", "phase": "source"})
         self.assertFalse(result["ready"])

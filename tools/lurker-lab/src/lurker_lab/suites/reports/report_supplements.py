@@ -5,9 +5,9 @@ from hashlib import sha256
 from pathlib import Path
 
 from lurker_lab.common.inventory import HOST_IDS
-from .bundles import load_json, regular_bytes, tree_files
-from .control_evidence import CONTROLS, observation
-from .schema import STATUSES, text
+from lurker_lab.suites.bundles import load_json, regular_bytes, tree_files
+from lurker_lab.suites.control_evidence import CONTROLS, observation
+from lurker_lab.suites.schema import STATUSES, text
 
 
 def recorded_status(value):

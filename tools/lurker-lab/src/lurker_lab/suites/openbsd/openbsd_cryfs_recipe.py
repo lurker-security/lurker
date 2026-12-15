@@ -1,6 +1,6 @@
 """Frozen OpenBSD O04 authorization and caller access checks."""
 
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 
 
 OPERATION = "openbsd-cryfs-authorization"

@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OpenBSDSoftraidDiskCase, openbsd_crypto_disk_case
 from lurker_lab.suites.openbsd.openbsd_veracrypt_partition_case import openbsd_veracrypt_partition_case
-from lurker_lab.suites.qa_catalog import qa_catalog
+from lurker_lab.suites.planning.qa_catalog import qa_catalog
 
 
 class OpenBSDDeviceAdmissionTests(unittest.TestCase):

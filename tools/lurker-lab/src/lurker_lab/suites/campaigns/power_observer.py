@@ -7,7 +7,7 @@ from lurker_lab.common.transport.polling import poll
 from lurker_lab.common.records import atomic_json, bounded_regular_file, load_json, read_json
 from lurker_lab.common.transport.ssh import Identity, identify
 from lurker_lab.common.transport.guest_reboot import owner_record, same_machine
-from lurker_lab.suites.permissions import require_power_target
+from lurker_lab.suites.planning.permissions import require_power_target
 from .power_event import power_ticket, verify_cut
 
 

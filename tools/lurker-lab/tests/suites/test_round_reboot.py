@@ -56,7 +56,7 @@ class RoundRebootTests(unittest.TestCase):
         self.assertEqual([(c.args[4], c.args[6]) for c in job.call_args_list], [('observe-claim', digest)] * 4)
 
     def test_dragonfly_combined_reboot_requires_the_original_per_case_checkpoint(self):
-        from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
+        from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS
         from lurker_lab.suites.round_reboot import continue_reboot_case
 
         host = SimpleNamespace(id='dragonflybsd', allow_reboot=True, allow_hardware_stress_tests=False)
@@ -76,7 +76,7 @@ class RoundRebootTests(unittest.TestCase):
     @patch('lurker_lab.suites.round_reboot.observe_new_boot')
     @patch('lurker_lab.suites.round_reboot.launch_locked_reboot')
     def test_y07_resume_after_v10_preserves_the_original_lock_and_never_relaunches(self, launch, boot, lock, capture):
-        from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
+        from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS
 
         host = SimpleNamespace(id='dragonflybsd', allow_reboot=True, allow_hardware_stress_tests=False)
         key = PLATFORM_REBOOT_KEYS[host.id]

@@ -5,7 +5,7 @@ import os
 import stat
 import struct
 
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from .cryptomator_profile import cryptomator_create_profile
 from lurker_lab.suites.file_crypto.file_objects import identity as file_identity
 from .gocryptfs_profile import gocryptfs_create_profile

@@ -10,7 +10,7 @@ import shutil
 from lurker_lab.common.records import atomic_bytes, json_bytes
 from lurker_lab.common.linux_kernel import ufs_boot_configuration
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.capacity import allocation_capacity
+from lurker_lab.suites.planning.capacity import allocation_capacity
 from .gentoo_device_recipe import gentoo_device_recipe
 from lurker_lab.common.formats.gentoo_package import inspect_gentoo
 from .gentoo_ufs_module import gentoo_ufs_write_support

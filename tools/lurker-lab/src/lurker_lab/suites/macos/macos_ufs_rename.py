@@ -8,7 +8,7 @@ import stat
 
 from lurker_lab.suites.bundles import load_json
 from .macos_backing import macos_ufs2_capabilities
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 from .macos_guardian_case import MacVeraCryptLifecycle
 from .macos_guardian_evidence import GUARDIAN_PREFIX, private_session, veracrypt_session
 from .macos_image_case import admit_image_case

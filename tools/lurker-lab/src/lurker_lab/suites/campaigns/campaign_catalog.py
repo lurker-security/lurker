@@ -3,10 +3,10 @@
 import hashlib
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.catalog import LINUX
+from lurker_lab.suites.planning.catalog import LINUX
 from .conformance_campaign import DESCRIPTOR, conformance_recipe
 from .power_campaign import power_recipe
-from lurker_lab.suites.qa_catalog import qa_catalog
+from lurker_lab.suites.planning.qa_catalog import qa_catalog
 from lurker_lab.suites.schema import plan_row
 from lurker_lab.suites.storage.storage_campaign import BACKENDS, FAULTS, campaign_recipe
 

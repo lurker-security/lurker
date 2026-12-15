@@ -1,9 +1,9 @@
 """Freeze installed V08 option refusals and the Mac storage refusal procedures."""
 
-from lurker_lab.suites.catalog import LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 from lurker_lab.suites.directories.directory_busy import DIAGNOSTIC as DIRECTORY_BUSY
 from lurker_lab.suites.directories.directory_duplicate import FOLDER_DIAGNOSTIC, PATHS
-from lurker_lab.suites.qualification_scope import refusal_scope_keys
+from lurker_lab.suites.planning.qualification_scope import refusal_scope_keys
 from .storage_commands import default_storage_profile
 from .storage_recipe import storage_command_assertions
 

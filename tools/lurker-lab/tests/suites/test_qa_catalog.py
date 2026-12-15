@@ -2,9 +2,9 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.catalog import qualification_catalog
-from lurker_lab.suites.permissions import required_permissions
-from lurker_lab.suites.qa_catalog import assigned_catalog, qa_catalog
+from lurker_lab.suites.planning.catalog import qualification_catalog
+from lurker_lab.suites.planning.permissions import required_permissions
+from lurker_lab.suites.planning.qa_catalog import assigned_catalog, qa_catalog
 
 
 class PermissionSelection(unittest.TestCase):
@@ -75,7 +75,7 @@ class PermissionSelection(unittest.TestCase):
         self.assertEqual(sum(seen.values()), 40)
 
     def test_private_virtual_disk_exempts_only_the_external_disk_requirement(self):
-        from lurker_lab.suites.permissions import missing_permission
+        from lurker_lab.suites.planning.permissions import missing_permission
         recipe = {"operation": "dragonfly-combined-reboot", "host": "dragonflybsd",
                   "fixture": "assigned-gpt-partition", "parameters": {"native_virtual_disk": True}}
         host = {"devices": [], "allow_physical_device_tests": False}
@@ -87,7 +87,7 @@ class PermissionSelection(unittest.TestCase):
                          "allow_physical_device_tests = true")
 
     def test_physical_sample_requires_opt_in_and_adapter_support(self):
-        from lurker_lab.suites.permissions import has_assigned_disk
+        from lurker_lab.suites.planning.permissions import has_assigned_disk
         media = {"devices": [{"kind": "physical-sample"}]}
         self.assertFalse(has_assigned_disk("freebsd", media))
         media["allow_physical_device_tests"] = True
@@ -121,7 +121,7 @@ class PackageOnlyCatalog(unittest.TestCase):
         cls.original = qualification_catalog(reboot_hosts=set())
 
     def setUp(self):
-        self.enterContext(patch("lurker_lab.suites.qa_catalog.qualification_catalog", return_value=self.original))
+        self.enterContext(patch("lurker_lab.suites.planning.qa_catalog.qualification_catalog", return_value=self.original))
 
     def test_full_inventory_keeps_exercise_and_lifecycle(self):
         catalog, rows = qa_catalog(reboot_hosts=set())
@@ -156,7 +156,7 @@ class PackageOnlyCatalog(unittest.TestCase):
                 self.assertTrue(set(original["requires"]).issubset(row["requires"]))
 
     def test_single_alias_remains_selectable_and_changed_checks_are_never_merged(self):
-        from lurker_lab.suites.qa_catalog import redundant_keys
+        from lurker_lab.suites.planning.qa_catalog import redundant_keys
         key = next(r["key"] for r in self.original[1] if r["key"].startswith("debian/L05/cryfs/"))
         primary = key.replace("/L05/", "/V02/")
         catalog, rows = qa_catalog(hosts=["debian"], reboot_hosts=set(), cases=[key])
@@ -169,7 +169,7 @@ class PackageOnlyCatalog(unittest.TestCase):
         self.assertEqual(list(redundant_keys(records, set(records))), [])
 
     def test_filtered_pilots_always_finalize_installs(self):
-        from lurker_lab.suites.execution_order import execution_order
+        from lurker_lab.suites.planning.execution_order import execution_order
 
         for selection in (["S01", "E01"], ["B05"], ["B06"]):
             catalog, rows = qa_catalog(reboot_hosts=set(), cases=selection)

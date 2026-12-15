@@ -3,8 +3,8 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.bundles import verify_bundle
-from lurker_lab.suites.native_report import publish_host_report
-from lurker_lab.suites.publication import replay_snapshot
+from lurker_lab.suites.reports.native_report import publish_host_report
+from lurker_lab.suites.reports.publication import replay_snapshot
 import test_publication as fixtures
 
 

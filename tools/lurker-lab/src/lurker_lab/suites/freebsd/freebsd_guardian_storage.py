@@ -18,8 +18,8 @@ from lurker_lab.suites.bsd.bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
 from lurker_lab.suites.bsd.bsd_veracrypt_profile import ENGINE
 from lurker_lab.suites.bsd.bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namespace, verify_bsd_vault_payload
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.catalog import assertion, key_for
-from lurker_lab.suites.execution_order import with_file_prerequisite
+from lurker_lab.suites.planning.catalog import assertion, key_for
+from lurker_lab.suites.planning.execution_order import with_file_prerequisite
 from .freebsd_guardian_file import close_proven, guardian_case_key, partition_assignments, partition_fixture
 from .freebsd_fuse_filesystem import (FREEBSD_FUSE_FILESYSTEMS, decode_freebsd_ext4_filesystem,
                                       decode_freebsd_fuse_filesystem, decode_freebsd_hammer2_filesystem)

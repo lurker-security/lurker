@@ -4,7 +4,7 @@ import errno
 import os
 
 from .bsd_storage_access import observe_unrelated_bsd_access
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, FREEBSD_MD_FILESYSTEM_MOUNTS
 from lurker_lab.suites.storage.mounted_identity import mounted_mode_matches

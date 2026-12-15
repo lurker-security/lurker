@@ -1,8 +1,8 @@
 """Freeze normal reboot cases for the installed NetBSD CGD vault."""
 
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.linux.linux_reboot_recipe import file_reboot_recipe
-from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
+from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 

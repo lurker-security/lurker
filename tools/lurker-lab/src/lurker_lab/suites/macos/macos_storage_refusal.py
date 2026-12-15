@@ -14,7 +14,7 @@ from .macos_guardian_evidence import registry_sessions
 from .macos_image_case import MacImageLifecycle, image_identity
 from .macos_refusal_checks import DATA, busy_close, duplicate_clear, duplicate_opens, payload_digest, wrong_passphrase
 from .macos_keyfile_case import MacVeraCryptKeyfile
-from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
 
 
 SENTINEL = b'Lurker protected destination\n'

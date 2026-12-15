@@ -14,7 +14,7 @@ from lurker_lab.suites.storage.mounted_identity import MountGuard
 from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
 from lurker_lab.suites.storage.mounted_payload import PayloadFailure, payload_actions, run_payload_phase
 from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
-from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
 
 
 def directory_payload_actions(phase):

@@ -2,7 +2,7 @@
 
 import hashlib
 
-from lurker_lab.suites.catalog import BITCOIN
+from lurker_lab.suites.planning.catalog import BITCOIN
 
 
 PAGE_SOURCE = 'builtin:storage-page-v1'

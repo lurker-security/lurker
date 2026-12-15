@@ -1,6 +1,6 @@
 """S06 installed desktop lifecycle with native payload and source checks."""
 
-from lurker_lab.suites.catalog import DIMENSIONS, LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import DIMENSIONS, LINUX, assertion, key_for
 from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.storage.mounted_payload import payload_actions
 from lurker_lab.suites.storage.payload_spec import storage_sources

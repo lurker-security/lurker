@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.report_scope import report_labels
-from lurker_lab.suites.report_supplements import read_supplements
+from lurker_lab.suites.reports.report_scope import report_labels
+from lurker_lab.suites.reports.report_supplements import read_supplements
 from lurker_lab.suites.campaigns.signature_campaign import run_signatures
 from test_planner import tool_identity
 

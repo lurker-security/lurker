@@ -10,7 +10,7 @@ from lurker_lab.suites.bsd import bsd_veracrypt_reboot as reboot
 from lurker_lab.suites.bsd.bsd_veracrypt_reboot import (
     bsd_veracrypt_reboot_recipe, confirmed_round_handoff, reboot_inventory_matches,
 )
-from lurker_lab.suites.qualification_scope import reboot_scope_keys
+from lurker_lab.suites.planning.qualification_scope import reboot_scope_keys
 
 
 class BSDVeraCryptRebootTests(unittest.TestCase):

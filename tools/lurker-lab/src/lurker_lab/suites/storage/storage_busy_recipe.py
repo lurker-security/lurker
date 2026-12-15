@@ -1,6 +1,6 @@
 """Freeze V06 ordinary close and R04 configured close on native file vaults."""
 
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.linux.linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 from .storage_recipe import storage_smoke_recipe
 

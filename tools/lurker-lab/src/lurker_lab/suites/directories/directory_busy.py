@@ -3,7 +3,7 @@
 import os
 
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.suites.storage.mounted_identity import MountGuard
 from lurker_lab.suites.storage.mounted_preferences import CONTENTS, check_records

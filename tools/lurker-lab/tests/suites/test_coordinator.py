@@ -532,7 +532,7 @@ class DurableCoordinatorTests(unittest.TestCase):
             report = root / "reports/1/hosts" / host
             self.assertTrue((report / "index.html").is_file())
             self.assertTrue((report / "detail.html").is_file())
-            from lurker_lab.suites.catalog import LINUX
+            from lurker_lab.suites.planning.catalog import LINUX
             self.assertEqual(read_json(report / "results.json")["counts"]["planned"],
                              {'netbsd': 31}.get(host, 35 if host in LINUX else 30))
 

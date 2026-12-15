@@ -13,7 +13,7 @@ from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.storage.mounted_payload import payload_actions
 from lurker_lab.suites.openbsd.openbsd_raid1c_case import OpenBSDRaid1c
 from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import openbsd_raid1c_reboot_recipe
-from lurker_lab.suites.qualification_scope import reboot_scope_keys
+from lurker_lab.suites.planning.qualification_scope import reboot_scope_keys
 
 
 class OpenBSDRaid1cRebootTests(unittest.TestCase):

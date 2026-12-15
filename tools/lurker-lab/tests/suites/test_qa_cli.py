@@ -8,9 +8,9 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import read_json
-from lurker_lab.suites.baseline import freeze_baseline
+from lurker_lab.suites.reports.baseline import freeze_baseline
 from lurker_lab.suites.cli import main
-from lurker_lab.suites.publication import publish_snapshot, replay_snapshot
+from lurker_lab.suites.reports.publication import publish_snapshot, replay_snapshot
 from test_planner import tool_identity
 
 
@@ -50,7 +50,7 @@ class PackageCommandTests(unittest.TestCase):
 
             from lurker_lab.suites.coordinator import collect_host
             from lurker_lab.suites.frozen import verify_archive
-            from lurker_lab.suites.report_archive import read_revision
+            from lurker_lab.suites.reports.report_archive import read_revision
             from lurker_lab.common.inventory import load_site
 
             host = load_site(config, package_qa=True).hosts["debian"]
@@ -67,7 +67,7 @@ class PackageCommandTests(unittest.TestCase):
             self.assertTrue(cases)
             self.assertEqual({(case["status"], case["detail"]) for case in cases}, {("BLOCKED", detail)})
             self.assertIn(detail, (archive / "reports/2/hosts/debian/index.html").read_text())
-            from lurker_lab.suites.repeats import read_repeat
+            from lurker_lab.suites.planning.repeats import read_repeat
             repeat = read_repeat(archive)
             self.assertEqual(repeat["revisions"], [1, 2])
             self.assertIsNone(repeat["hosts"]["debian"]["machine"])
@@ -75,7 +75,7 @@ class PackageCommandTests(unittest.TestCase):
 
     def test_campaign_error_replays_outside_ordinary_results(self):
         from lurker_lab.common.transport.ssh import RemoteError
-        from lurker_lab.suites.full_report import full_report
+        from lurker_lab.suites.reports.full_report import full_report
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

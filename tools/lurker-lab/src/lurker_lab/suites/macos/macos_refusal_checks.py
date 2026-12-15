@@ -13,7 +13,7 @@ from lurker_lab.suites.directories.directory_preferences import case_sessions
 from lurker_lab.suites.file_crypto.file_objects import descriptor_snapshot
 from .macos_image_case import held_image_mount, private_image_digest
 from lurker_lab.suites.storage.mounted_identity import MountGuard
-from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
 
 
 DATA = b'Lurker storage refusal persistence check\n'

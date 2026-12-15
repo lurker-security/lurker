@@ -1,6 +1,6 @@
 """Freeze the installed openSUSE RPM and writable UFS2 access case."""
 
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.schema import case_key
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 

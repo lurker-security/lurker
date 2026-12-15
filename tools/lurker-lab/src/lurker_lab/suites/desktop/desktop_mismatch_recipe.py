@@ -1,6 +1,6 @@
 """Freeze native S07 procedures."""
 
-from lurker_lab.suites.catalog import LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 
 
 def desktop_mismatch_recipe(host):

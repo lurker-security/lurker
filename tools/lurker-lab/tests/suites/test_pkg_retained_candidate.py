@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 import unittest
 
-from lurker_lab.suites.catalog import key_for
+from lurker_lab.suites.planning.catalog import key_for
 from lurker_lab.suites.classification import case_path
 from lurker_lab.suites.packages.pkg_retained_candidate import retained_pkg_package
 

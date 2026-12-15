@@ -11,8 +11,8 @@ from lurker_lab.suites.cases import ObserverError
 from lurker_lab.suites.netbsd.netbsd_partition import assigned_partition, wedge_extent
 from lurker_lab.suites.netbsd.netbsd_partition_case import NetBsdPartitionCase, netbsd_partition_case, netbsd_partition_recipe
 from lurker_lab.suites.netbsd.netbsd_partition_fixture import administrator_wedge_source, wedge_fixture
-from lurker_lab.suites.qa_catalog import assigned_catalog
-from lurker_lab.suites.qualification_scope import storage_scope_keys
+from lurker_lab.suites.planning.qa_catalog import assigned_catalog
+from lurker_lab.suites.planning.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
 
 

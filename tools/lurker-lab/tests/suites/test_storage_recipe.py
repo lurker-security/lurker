@@ -2,7 +2,7 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.assertions import validate_expected
-from lurker_lab.suites.catalog import key_for, pilot_recipes, qualification_catalog
+from lurker_lab.suites.planning.catalog import key_for, pilot_recipes, qualification_catalog
 from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.storage.mounted_payload import payload_actions
 from lurker_lab.suites.storage.payload_spec import storage_sources

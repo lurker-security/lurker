@@ -6,7 +6,7 @@ import secrets
 from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
 from .bsd_veracrypt_keyfile import ROUTES, admit_bsd_veracrypt_case
 from .bsd_veracrypt_refusal import BSDVeraCryptRefusal
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
 from lurker_lab.suites.dragonfly.dragonfly_veracrypt_header import ITERATIONS, keyfile_header_credential, native_header_library, native_header_profiles
 from lurker_lab.suites.file_crypto.file_objects import identity as file_identity

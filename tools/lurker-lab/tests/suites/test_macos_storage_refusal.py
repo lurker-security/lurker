@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.macos.macos_storage_refusal import MacDirectoryRefusal, MacFileRefusal, MacVeraCryptRefusal
-from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
+from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
 from lurker_lab.suites.storage.storage_options_recipe import macos_storage_refusal_recipe
 from lurker_lab.suites.interfaces.terminal_protocol import terminal_diagnostics
 from lurker_lab.suites.interfaces.terminal_worker import output_options

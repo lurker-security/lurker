@@ -29,15 +29,15 @@ from lurker_lab.common.transport.guest_reboot import same_machine
 from .bundles import load_json
 from .collection import collection_lock, ingest
 from lurker_lab.common.commands import utc_now, utc_text
-from .permissions import required_permissions
+from lurker_lab.suites.planning.permissions import required_permissions
 from .evidence_transfer import unpack_bundle
 from .frozen import verify_archive
-from .full_report import publish_full_report
+from lurker_lab.suites.reports.full_report import publish_full_report
 from .inputs_transfer import pack_inputs
 from lurker_lab.suites.packages.package_transfer import transfer_package
 from lurker_lab.common.checks.physical_mac import hardware_problem
 from .qa_planner import prepare_qa
-from .publication import publish_snapshot
+from lurker_lab.suites.reports.publication import publish_snapshot
 from .progress import observed_progress, record_progress
 from .round_reboot import continue_reboot_case
 from .schema import digest, integer, timestamp

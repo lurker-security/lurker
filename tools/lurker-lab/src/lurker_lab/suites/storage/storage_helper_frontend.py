@@ -61,7 +61,7 @@ class HelperStorageFrontend:
             raise ValueError('helper storage attempted a command before its required native assertions')
 
     def capabilities(self):
-        from lurker_lab.suites.catalog import assertion
+        from lurker_lab.suites.planning.catalog import assertion
         expected=[assertion('capabilities-completed'),assertion('capabilities-exit',0),
                   assertion('capabilities-json-valid'),assertion('capabilities-match')]
         self._expect(expected)

@@ -9,14 +9,14 @@ import sys
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.inventory import load_site
 from lurker_lab.suites.packages.candidates import publish_candidates
-from .development_catalog import DEVELOPMENT_SUITES
+from lurker_lab.suites.planning.development_catalog import DEVELOPMENT_SUITES
 from .coordinator import collect_round, run_pilot, start_round
 from .qa_planner import prepare_qa
 from lurker_lab.suites.freebsd.freebsd_shutdown import resume_shutdown, run_shutdown
 from lurker_lab.suites.freebsd.freebsd_shutdown_payload import SHUTDOWN_CASES
-from .full_report import publish_full_report
+from lurker_lab.suites.reports.full_report import publish_full_report
 from lurker_lab.suites.macos.macos_recovery import recover_macos
-from .publication import replay_snapshot
+from lurker_lab.suites.reports.publication import replay_snapshot
 from lurker_lab.suites.storage.reader_seeds import prepare_reader_seeds
 from .snapshots import exit_code
 
@@ -94,7 +94,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.action == "compare":
-            from .repeats import compare_repeats, read_repeat
+            from lurker_lab.suites.planning.repeats import compare_repeats, read_repeat
             if len({path.resolve() for path in args.archives}) != 3:
                 raise ValueError("require three distinct round directories")
             comparison = compare_repeats([read_repeat(path) for path in args.archives])
@@ -108,7 +108,7 @@ def main(argv=None):
             print("full_report=" + str(path))
             return 0
         if args.action == "candidates":
-            from .publication import revisions
+            from lurker_lab.suites.reports.publication import revisions
             directory = args.output_root / round_id(args.round)
             available = revisions(directory)
             if not available:

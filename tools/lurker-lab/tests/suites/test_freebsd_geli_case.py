@@ -12,11 +12,11 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case, CaseFailed
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.freebsd.freebsd_geli_case import freebsd_geli_profile_case
 from lurker_lab.suites.freebsd.freebsd_geli_recipe import OPERATION, freebsd_geli_metadata_recipe, freebsd_geli_recipe
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.qualification_scope import metadata_scope_keys
+from lurker_lab.suites.planning.qualification_scope import metadata_scope_keys
 from lurker_lab.suites.interfaces.terminal_worker import output_options
 
 

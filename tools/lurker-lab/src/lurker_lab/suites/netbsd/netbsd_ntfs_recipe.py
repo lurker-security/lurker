@@ -1,6 +1,6 @@
 """Freeze the installed NetBSD N03 CGD/NTFS access case."""
 
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.storage.payload_spec import storage_sources
 from lurker_lab.suites.storage.storage_commands import default_storage_profile
 from lurker_lab.suites.storage.storage_recipe import storage_command_assertions

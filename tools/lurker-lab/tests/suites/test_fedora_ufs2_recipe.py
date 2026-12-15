@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.catalog import key_for
+from lurker_lab.suites.planning.catalog import key_for
 from lurker_lab.suites.linux.fedora_ufs2_recipe import fedora_ufs2_recipe
 from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.schema import case_key

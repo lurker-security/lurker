@@ -7,11 +7,11 @@ from pathlib import Path
 from urllib.parse import quote
 
 from lurker_lab.common.assertions import canonical
-from .bundles import regular_bytes
-from .qualification_scope import FILESYSTEMS
-from .receipts import choice
-from .schema import QA_STATUSES, fields, schema, sequence, text, timestamp
-from .snapshots import results_record
+from lurker_lab.suites.bundles import regular_bytes
+from lurker_lab.suites.planning.qualification_scope import FILESYSTEMS
+from lurker_lab.suites.receipts import choice
+from lurker_lab.suites.schema import QA_STATUSES, fields, schema, sequence, text, timestamp
+from lurker_lab.suites.snapshots import results_record
 
 
 OUTCOMES = ("PASS", "FAIL", "BLOCKED", "MISSING", "INVALID")

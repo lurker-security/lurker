@@ -1,7 +1,7 @@
 """Frozen R01 installed default-vault lifecycle with the fixed SQLite workload."""
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from .mounted_sqlite import sqlite_mount_actions
 from lurker_lab.suites.schema import case_key
 from .storage_recipe import storage_smoke_recipe

@@ -6,7 +6,7 @@ import platform
 
 from lurker_lab.suites.bsd.bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
 from lurker_lab.suites.bsd.bsd_worker_loss import BSDWorkerLoss, bsd_worker_loss_recipe
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.directories.cryfs_profile import cryfs_profile_recipe, inspect_cryfs_create_profile
 from lurker_lab.suites.directories.directory_busy import directory_busy_recipe
 from lurker_lab.suites.directories.directory_credential_recipe import directory_credential_recipe

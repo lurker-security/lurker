@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.catalog import LINUX, key_for
+from lurker_lab.suites.planning.catalog import LINUX, key_for
 from lurker_lab.suites.linux.linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
 from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.storage.mounted_payload import payload_actions

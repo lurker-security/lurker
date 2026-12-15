@@ -12,7 +12,7 @@ from lurker_lab.common.formats.arch_metadata import DEPENDENCIES as ARCH_DEPENDE
 from .arch_program import PACMAN
 from .candidates import candidate_input_path
 from lurker_lab.suites.cases import Case, CaseBlocked, CaseFailed
-from lurker_lab.suites.catalog import pilot_recipes
+from lurker_lab.suites.planning.catalog import pilot_recipes
 from .deb_install import install_deb, restore_deb
 from .installed_files import observe_files
 from .installed import macos_candidate

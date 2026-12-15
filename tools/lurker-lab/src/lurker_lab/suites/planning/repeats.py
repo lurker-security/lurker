@@ -7,11 +7,11 @@ from pathlib import Path
 from lurker_lab.common.assertions import canonical
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes, load_json
-from .bundles import regular_bytes
-from .frozen import verify_archive
-from .publication import evidence_for, replay_snapshot, revisions
+from lurker_lab.suites.bundles import regular_bytes
+from lurker_lab.suites.frozen import verify_archive
+from lurker_lab.suites.reports.publication import evidence_for, replay_snapshot, revisions
 from .qa_catalog import assigned_catalog, qa_catalog
-from .schema import digest
+from lurker_lab.suites.schema import digest
 
 
 def first_difference(left, right):

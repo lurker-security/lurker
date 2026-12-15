@@ -8,7 +8,7 @@ import signal
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.common.records import bounded_regular_file
 from lurker_lab.suites.bsd.bsd_worker_loss import private_session_record
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.directories.directory_preferences import case_sessions
 from .macos_directory_storage import OPERATION
 from .macos_fence_payload import fence_payload

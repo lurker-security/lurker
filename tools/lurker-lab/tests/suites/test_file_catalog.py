@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.assertions import validate_expected
-from lurker_lab.suites.catalog import BITCOIN, PILOT_IDS, pilot_recipes, qualification_catalog
+from lurker_lab.suites.planning.catalog import BITCOIN, PILOT_IDS, pilot_recipes, qualification_catalog
 from lurker_lab.suites.file_crypto.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, GPG_WRONG_PASSPHRASE, age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe, gpg_mixed_recipe
 from lurker_lab.suites.schema import case_key
 from lurker_lab.suites.file_crypto.file_catalog import require_file_recipe
@@ -12,9 +12,9 @@ from lurker_lab.suites.file_crypto.file_catalog import CMS_CERTIFICATE_LABELS, C
 
 class FileCatalogTests(unittest.TestCase):
     def test_mac_package_plans_use_the_complete_frontend_and_file_checks(self):
-        from lurker_lab.suites.execution_order import execution_order
-        from lurker_lab.suites.permissions import required_permissions
-        from lurker_lab.suites.qa_catalog import assigned_catalog
+        from lurker_lab.suites.planning.execution_order import execution_order
+        from lurker_lab.suites.planning.permissions import required_permissions
+        from lurker_lab.suites.planning.qa_catalog import assigned_catalog
         from lurker_lab.suites.worker import required_capabilities
 
         identifiers = ["S01", "S02", "S08", *(f"E0{number}" for number in range(1, 10))]

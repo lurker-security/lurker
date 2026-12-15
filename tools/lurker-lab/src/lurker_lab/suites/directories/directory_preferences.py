@@ -12,7 +12,7 @@ from lurker_lab.common.records import atomic_bytes, json_bytes, sha256_file
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 from .directory_busy import exercise_busy_close
 from .directory_credential_recipe import REFUSALS, credential_entry_secret
 from .directory_duplicate import exercise_duplicate_opens
@@ -27,7 +27,7 @@ from lurker_lab.suites.storage.mounted_preferences import PreferencesInventoryFa
 from lurker_lab.suites.netbsd.netbsd_cryfs_mapping import cryfs_mount_matches
 from lurker_lab.suites.openbsd.openbsd_preferences_observer import openbsd_preferences_observer, openbsd_preferences_paths
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 

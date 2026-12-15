@@ -9,7 +9,7 @@ from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import private_directory
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.catalog import LINUX
+from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.suites.linux.linux_helper_launch import administrator_helper_launch_source
 from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
 from lurker_lab.suites.schema import timestamp

@@ -4,11 +4,11 @@ from pathlib import Path
 
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.common.source import private_directory
-from .bundles import publish_manifest, verify_bundle
-from .collection import ingest
-from .frozen import freeze_archive, verify_archive
+from lurker_lab.suites.bundles import publish_manifest, verify_bundle
+from lurker_lab.suites.collection import ingest
+from lurker_lab.suites.frozen import freeze_archive, verify_archive
 from .publication import publish_snapshot, replay_snapshot
-from .schema import timestamp
+from lurker_lab.suites.schema import timestamp
 
 
 def publish_host_report(archive, host, facts, destination, cutoff):

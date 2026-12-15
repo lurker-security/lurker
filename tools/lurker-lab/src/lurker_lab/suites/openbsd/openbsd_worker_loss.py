@@ -15,7 +15,7 @@ from lurker_lab.common.openbsd_guard import boot_identity, guard_owner, root_pat
 from .openbsd_mount import observe_openbsd_mount
 from .openbsd_plain_ffs import OPENBSD_PLAIN_FFS_BASE
 from .openbsd_preferences_observer import bsd_preferences_paths, openbsd_preferences_paths
-from lurker_lab.suites.qualification_scope import bsd_macos_worker_loss_keys
+from lurker_lab.suites.planning.qualification_scope import bsd_macos_worker_loss_keys
 
 
 R03_KEY, = bsd_macos_worker_loss_keys('openbsd')

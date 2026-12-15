@@ -115,10 +115,10 @@ from lurker_lab.suites.bsd.bsd_reader_case import bsd_reader_case
 from lurker_lab.suites.bsd.bsd_reader_recipe import FREEBSD as FREEBSD_READER_IMPORT, OPENBSD as OPENBSD_READER_IMPORT
 from lurker_lab.suites.openbsd.openbsd_smoke import cli_smoke as openbsd_cli_smoke
 from lurker_lab.suites.packages.pkg_install import cycle_pkg, install_pkg
-from .reboot_policy import OPERATION as GUEST_REBOOT_POLICY, guest_reboot_policy
+from lurker_lab.suites.planning.reboot_policy import OPERATION as GUEST_REBOOT_POLICY, guest_reboot_policy
 from lurker_lab.suites.packages.rpm_install import cycle_rpm, install_rpm
 from .workspace import script_tests, workspace_check, workspace_tests
-from .catalog import LINUX
+from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.suites.storage.storage_smoke import installed_storage_smoke, linux_storage_smoke
 from lurker_lab.suites.freebsd.freebsd_storage_smoke import freebsd_storage_smoke
 from lurker_lab.suites.freebsd.freebsd_geli_case import freebsd_geli_profile_case

@@ -16,13 +16,13 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
-from lurker_lab.suites.development_catalog import DEVELOPMENT_SUITES, development_catalog
+from lurker_lab.suites.planning.development_catalog import DEVELOPMENT_SUITES, development_catalog
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.permissions import missing_permission
-from lurker_lab.suites.qa_catalog import SOURCE_IDS, assigned_catalog, qa_catalog
-from lurker_lab.suites.qualification_candidates import SELECTION_HOSTS
-from lurker_lab.suites.qualification_scope import PLATFORMS
-from lurker_lab.suites.report_scope import report_labels, report_scope
+from lurker_lab.suites.planning.permissions import missing_permission
+from lurker_lab.suites.planning.qa_catalog import SOURCE_IDS, assigned_catalog, qa_catalog
+from lurker_lab.suites.planning.qualification_candidates import SELECTION_HOSTS
+from lurker_lab.suites.planning.qualification_scope import PLATFORMS
+from lurker_lab.suites.reports.report_scope import report_labels, report_scope
 
 
 FILES = {

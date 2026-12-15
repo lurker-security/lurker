@@ -8,7 +8,7 @@ import sys
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.recipes.component_proof import trusted_path
-from lurker_lab.suites.catalog import DIMENSIONS, LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import DIMENSIONS, LINUX, assertion, key_for
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_tagged_mount_control import STEPS

@@ -10,7 +10,7 @@ import tempfile
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
 from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
 from lurker_lab.suites.freebsd.freebsd_state import storage_restored
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment

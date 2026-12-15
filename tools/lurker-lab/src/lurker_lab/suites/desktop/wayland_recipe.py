@@ -1,6 +1,6 @@
 """Freeze the installed L07 Wayland window, native input, and normal close."""
 
-from lurker_lab.suites.catalog import LINUX, assertion, key_for
+from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 
 
 def wayland_recipe(host):

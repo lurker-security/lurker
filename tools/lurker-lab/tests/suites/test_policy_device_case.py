@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.catalog import LINUX
+from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.suites.linux.linux_device_policy_recipe import linux_device_policy_recipe
 from lurker_lab.suites.storage.policy_device_case import PolicyDeviceFailure,PolicyDeviceFixture
 from lurker_lab.suites.schema import plan_row

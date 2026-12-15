@@ -1,7 +1,7 @@
 """Freeze native Linux regular-file lifecycles for selected filesystems."""
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.catalog import LINUX, assertion
+from lurker_lab.suites.planning.catalog import LINUX, assertion
 from .linux_plain_btrfs import plain_tool
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 

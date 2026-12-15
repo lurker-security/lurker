@@ -14,16 +14,16 @@ from lurker_lab.common.transport.ssh import Identity, RemoteError, identify
 from lurker_lab.common.transport.guest_reboot import (
     capture, require_reboot_assignment, launch_locked_reboot, observe_new_boot, owner_record, same_machine,
 )
-from .permissions import require_power_target
+from lurker_lab.suites.planning.permissions import require_power_target
 from .bundles import load_json, regular_bytes
-from .catalog import LINUX
+from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.common.commands import utc_now
 from lurker_lab.suites.freebsd.freebsd_reboot_case import REBOOT_KEYS
 from lurker_lab.suites.freebsd.freebsd_shutdown import FIXTURE_ROOT, NativeShutdown, exercise, reboot_and_observe, verify_shutdown
 from lurker_lab.suites.campaigns.power_campaign import power_key, power_recipe
-from .qualification_scope import reboot_scope_keys
+from lurker_lab.suites.planning.qualification_scope import reboot_scope_keys
 from .progress import record_progress
-from .reboot_policy import PLATFORM_REBOOT_KEYS
+from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS
 from .schema import timestamp
 
 

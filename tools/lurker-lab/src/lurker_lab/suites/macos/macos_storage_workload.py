@@ -6,7 +6,7 @@ import pwd
 
 from lurker_lab.suites.bsd.bsd_directory_access import observe_unrelated_directory
 from lurker_lab.suites.bsd.bsd_file_lifecycle import observe_pathconf_feature
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from .macos_image_evidence import NATIVE_DOS_MOUNTS
 from .macos_reopen import macos_payload_bound, macos_payload_receipt
 from lurker_lab.suites.storage.mounted_identity import MountGuard

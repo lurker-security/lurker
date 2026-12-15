@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.mount_paths import mount_root_metadata
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.macos.macos_directory_storage import MacDirectoryStorage
 from lurker_lab.suites.macos.macos_preferences import (OPERATION, PHASES, MacPreferencesLifecycle,
                                                 containing_mount, preferences_expected, run_phase)

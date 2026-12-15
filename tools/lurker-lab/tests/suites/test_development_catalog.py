@@ -3,10 +3,10 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.catalog import LINUX, pilot_catalog
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.catalog import LINUX, pilot_catalog
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.qualification_scope import bsd_macos_worker_loss_keys, linux_worker_loss_key
+from lurker_lab.suites.planning.qualification_scope import bsd_macos_worker_loss_keys, linux_worker_loss_key
 from lurker_lab.suites.worker import required_capabilities
 from lurker_lab.suites.schema import round_plan
 from test_schema import plan
@@ -14,7 +14,7 @@ from test_schema import plan
 
 class DevelopmentCatalogTests(unittest.TestCase):
     def test_directory_metadata_includes_the_assigned_cryfs_profiles_on_both_bsd_hosts(self):
-        from lurker_lab.suites.qualification_scope import metadata_scope_keys
+        from lurker_lab.suites.planning.qualification_scope import metadata_scope_keys
 
         hosts = ['dragonflybsd', 'openbsd']
         registry = {host: supported_operations(host) for host in hosts}
@@ -29,7 +29,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertIn('created-vault-closed', row['assertions'])
 
     def test_linux_btrfs_selection_implements_frozen_file_and_device_v01_rows(self):
-        from lurker_lab.suites.qualification_scope import refusal_scope_keys, storage_scope_keys
+        from lurker_lab.suites.planning.qualification_scope import refusal_scope_keys, storage_scope_keys
 
         registry = {host: supported_operations(host) for host in LINUX}
         catalog, rows = development_catalog(sorted(LINUX), "1" * 64, registry, suite="linux-btrfs")
@@ -250,7 +250,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             development_catalog(["openbsd"], "1" * 64, registry, suite="linux-ufs2-namespace")
 
     def test_hammer2_selection_freezes_the_native_driver_and_formatter(self):
-        from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+        from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
 
         registry = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-hammer2')
@@ -277,7 +277,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             development_catalog(['dragonflybsd'], '1' * 64, registry, suite='linux-hammer2')
 
     def test_linux_openzfs_cases_require_the_native_driver_and_tools(self):
-        from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+        from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
 
         registry = {host: supported_operations(host) for host in LINUX}
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-zfs')
@@ -302,7 +302,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertLess(row['assertions'].index('native-openzfs-tools-ready'), row['assertions'].index('plain-zfs-backing'))
 
     def test_linux_apfs_cases_require_the_native_module_and_formatter(self):
-        from lurker_lab.suites.qualification_scope import storage_scope_keys
+        from lurker_lab.suites.planning.qualification_scope import storage_scope_keys
 
         registry = {host: supported_operations(host) for host in LINUX}
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-apfs')

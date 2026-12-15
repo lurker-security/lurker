@@ -4,8 +4,8 @@ from collections import Counter
 import hashlib
 
 from lurker_lab.common.records import json_bytes
-from .bundles import load_json
-from .schema import QA_STATUSES, STATUSES, case_key, digest, fields, integer, schema
+from lurker_lab.suites.bundles import load_json
+from lurker_lab.suites.schema import QA_STATUSES, STATUSES, case_key, digest, fields, integer, schema
 
 
 def comparison_profiles(frozen):
@@ -44,7 +44,7 @@ def baseline_record(value):
 
 
 def freeze_baseline(path):
-    from .frozen import verify_archive
+    from lurker_lab.suites.frozen import verify_archive
     from .publication import replay_snapshot
 
     path = path.resolve(strict=True)

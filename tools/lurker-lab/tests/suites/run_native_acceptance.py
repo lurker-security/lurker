@@ -13,8 +13,8 @@ from lurker_lab.common.packages import freeze_packages
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.version import tools_identity
-from lurker_lab.suites.full_report import full_report
-from lurker_lab.suites.repeats import read_repeat
+from lurker_lab.suites.reports.full_report import full_report
+from lurker_lab.suites.planning.repeats import read_repeat
 from lurker_lab.suites.snapshots import exit_code
 
 

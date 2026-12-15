@@ -2,7 +2,7 @@
 
 import os
 
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from .directory_payload import directory_payload_actions
 from .directory_payload_case import execute_directory_payload
 

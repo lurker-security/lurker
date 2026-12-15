@@ -14,7 +14,7 @@ from .bsd_veracrypt_filesystem import (administrator_dragonfly_veracrypt_fuse_so
 from .bsd_veracrypt_keyfile import ROUTES, admit_bsd_veracrypt_case
 from .bsd_veracrypt_profile import BSDVeraCryptProfile, bsd_veracrypt_profile_recipe
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import read_fat32_geometry
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE, administrator_dragonfly_mount_source
 from lurker_lab.suites.dragonfly.dragonfly_plain_fuse import require_dragonfly_fuse_tools

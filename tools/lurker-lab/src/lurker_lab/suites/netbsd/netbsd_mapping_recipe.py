@@ -1,6 +1,6 @@
 """Freeze the NetBSD N05 CryFS mapping workload."""
 
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 
 
 OPERATION = "netbsd-cryfs-mapping"

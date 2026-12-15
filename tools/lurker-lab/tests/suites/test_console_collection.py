@@ -30,7 +30,7 @@ from lurker_lab.suites.classification import case_path
 from lurker_lab.suites.cli import main
 from lurker_lab.common.commands import OPENBSD_COMMAND_START
 from lurker_lab.suites.coordinator import PACK_REMOTE
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.evidence_transfer import pack_bundle
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.operations import supported_operations
@@ -179,7 +179,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                     'lurker_lab.suites.qa_planner.tools_identity': fixtures.tool_identity,
                     'lurker_lab.suites.qa_planner.utc_now': lambda: started,
                     'lurker_lab.suites.qa_planner.secrets': SimpleNamespace(token_hex=lambda _: 'a' * 32),
-                    'lurker_lab.suites.qa_catalog.qa_catalog': catalog,
+                    'lurker_lab.suites.planning.qa_catalog.qa_catalog': catalog,
                     'lurker_lab.suites.packages.package_transfer.transfer_file': transfer,
                     'lurker_lab.suites.coordinator.contacts': lambda *_: (sorted(identities),
                         lambda name, **kwargs: (identities[name], None)),
@@ -440,7 +440,7 @@ class ConsoleCollectionControls(unittest.TestCase):
         guard = Lock()
         popen = subprocess.Popen
 
-        from lurker_lab.suites.qa_catalog import qa_catalog
+        from lurker_lab.suites.planning.qa_catalog import qa_catalog
         base, rows = qa_catalog(reboot_hosts=set(), cases=["B05"])
         recipes, selected = {}, []
         for row in rows:

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.suites.cli import main
-from lurker_lab.suites.qualification_candidates import qualification_candidates
+from lurker_lab.suites.planning.qualification_candidates import qualification_candidates
 
 
 class ReportCommandTests(unittest.TestCase):
@@ -141,7 +141,7 @@ class ReportCommandTests(unittest.TestCase):
             return catalog, [row for row in rows if row["key"] != absent]
 
         with patch("lurker_lab.suites.cli.load_site", return_value=site), \
-             patch("lurker_lab.suites.qualification_candidates.qualification_candidates", side_effect=incomplete_candidates), \
+             patch("lurker_lab.suites.planning.qualification_candidates.qualification_candidates", side_effect=incomplete_candidates), \
              patch("lurker_lab.suites.coordinator.inspect_hosts", side_effect=AssertionError("must reject before SSH")), \
              redirect_stderr(io.StringIO()) as output:
             code = main(["all", "--config", "/private/site.toml", "--packages", "/private/product"])

@@ -1,6 +1,6 @@
 """Freeze V01 for native Btrfs in regular LUKS or VeraCrypt files."""
 
-from lurker_lab.suites.catalog import LINUX, assertion
+from lurker_lab.suites.planning.catalog import LINUX, assertion
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 

@@ -5,9 +5,9 @@ import unittest
 import test_publication
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.suites.classification import case_path
-from lurker_lab.suites.full_report import full_report, publish_full_report
-from lurker_lab.suites.publication import publish_snapshot
-from lurker_lab.suites.report_archive import read_rounds
+from lurker_lab.suites.reports.full_report import full_report, publish_full_report
+from lurker_lab.suites.reports.publication import publish_snapshot
+from lurker_lab.suites.reports.report_archive import read_rounds
 
 
 class ReportArchiveTests(unittest.TestCase):

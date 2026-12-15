@@ -7,8 +7,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.catalog import BITCOIN, key_for
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.catalog import BITCOIN, key_for
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.freebsd.freebsd_cryptomator_case import KEY, busy_checks, check_backing, freebsd_cryptomator_recipe
 from lurker_lab.suites.operations import execute_case, supported_operations
 from lurker_lab.suites.worker import required_capabilities

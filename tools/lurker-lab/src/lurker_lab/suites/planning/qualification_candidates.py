@@ -5,7 +5,7 @@ from lurker_lab.suites.bsd.bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_P
 from .catalog import LINUX
 from .development_catalog import (BSD_STORAGE_HOSTS, DEVELOPMENT_SUITES, DIRECTORY_METADATA_HOSTS, DISTRIBUTION_CASES,
                                   development_catalog)
-from .schema import plan_row
+from lurker_lab.suites.schema import plan_row
 from lurker_lab.suites.storage.storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS
 
 

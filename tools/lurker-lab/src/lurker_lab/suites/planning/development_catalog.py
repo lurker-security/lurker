@@ -122,7 +122,7 @@ from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (SURVIVOR_SLOTS, ope
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import openbsd_softraid_metadata_recipe
 from lurker_lab.suites.bsd.bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
 from .qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
-from .schema import case_key, fields, slug
+from lurker_lab.suites.schema import case_key, fields, slug
 from lurker_lab.suites.storage.sqlite_recipe import sqlite_profile_recipe
 from lurker_lab.suites.storage.storage_recipe import UFS1_FILE_PACKAGES, dragonfly_luks1_lifecycle_recipe, storage_case_recipe, storage_smoke_recipe
 from lurker_lab.suites.storage.storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS, macos_storage_refusal_recipe, storage_options_recipe

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from .macos_guard import boot_fields
 from .macos_image_case import MacImageLifecycle, admit_image_case, mount_permissions
 from .macos_image_recipe import macos_image_recipe

@@ -4,7 +4,7 @@ import re
 import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.report_scope import report_labels, report_scope
+from lurker_lab.suites.reports.report_scope import report_labels, report_scope
 
 
 class FullReportScopeTests(unittest.TestCase):

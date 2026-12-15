@@ -7,7 +7,7 @@ from lurker_lab.common.records import json_bytes
 from .catalog import key_for, qualification_catalog
 from .permissions import missing_permission
 from .execution_order import execution_order, with_file_prerequisite
-from .schema import plan_row
+from lurker_lab.suites.schema import plan_row
 
 
 SOURCE_IDS = {"B01", "B02", "B03", "B04", "R05", "Y03"}
@@ -34,7 +34,7 @@ def qa_recipe(recipe):
 
 def pilot_catalog(hosts, suites, reboot_hosts):
     from .development_catalog import development_catalog
-    from .operations import supported_operations
+    from lurker_lab.suites.operations import supported_operations
     from .reboot_policy import apply_reboot_assignments
 
     if "all" in suites:

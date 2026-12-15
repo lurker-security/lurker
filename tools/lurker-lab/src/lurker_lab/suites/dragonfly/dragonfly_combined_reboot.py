@@ -21,8 +21,8 @@ from lurker_lab.suites.linux.linux_reboot_case import begin_storage_reboot_case
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.storage.mount_probe import NativeMountProbe
 from lurker_lab.suites.storage.payload_spec import payload_expectations
-from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
-from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS
+from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
+from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS
 from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 

@@ -41,7 +41,7 @@ GOOD = {'schema': 1, 'scope': 'linux-desktop-mismatch', 'status': 'passed', 'rea
 
 class MismatchRecipeControls(unittest.TestCase):
     def test_native_recipe_binds_installed_product_and_fixed_profile(self):
-        from lurker_lab.suites.catalog import LINUX
+        from lurker_lab.suites.planning.catalog import LINUX
         for host in LINUX:
             recipe = desktop_mismatch_recipe(host)
             self.assertEqual(case_key(recipe['key'])[7:9], ['desktop', 'unequal-confirmation'])

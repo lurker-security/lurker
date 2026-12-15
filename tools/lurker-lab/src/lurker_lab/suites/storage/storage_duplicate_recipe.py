@@ -1,6 +1,6 @@
 """Freeze V05 duplicate opens of one native file vault."""
 
-from lurker_lab.suites.catalog import assertion
+from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.linux.linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 
 

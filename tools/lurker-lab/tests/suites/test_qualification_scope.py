@@ -2,8 +2,8 @@ from collections import Counter
 import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.catalog import BACKENDS, LINUX
-from lurker_lab.suites.qualification_scope import (
+from lurker_lab.suites.planning.catalog import BACKENDS, LINUX
+from lurker_lab.suites.planning.qualification_scope import (
     FILESYSTEMS, filesystem_scope, keyfile_regression_keys, metadata_scope_keys, preferences_scope_keys, reboot_scope_keys, refusal_scope_keys,
     storage_scope_keys,
 )

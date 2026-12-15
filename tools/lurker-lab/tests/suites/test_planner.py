@@ -9,16 +9,16 @@ import lurker_lab
 from lurker_lab.common.assets import ASSETS, source_path
 from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
-from lurker_lab.suites.catalog import pilot_catalog
+from lurker_lab.suites.planning.catalog import pilot_catalog
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
 from lurker_lab.build.deb_build import ASSETS as LINUX_ASSETS
 from lurker_lab.suites.storage import reader_seeds
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.inputs_transfer import pack_inputs, unpack_inputs
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.qualification_scope import FILESYSTEMS
+from lurker_lab.suites.planning.qualification_scope import FILESYSTEMS
 import test_workspace as fixtures
 
 
@@ -61,13 +61,13 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertFalse(read_json(root / "fixtures.json")["payloads"]["bitcoin.pdf"]["available"])
 
     def test_missing_mac_handoff_refuses_before_creating_an_archive(self):
-        from lurker_lab.suites.qualification_candidates import qualification_candidates
+        from lurker_lab.suites.planning.qualification_candidates import qualification_candidates
 
         def missing_handoff(lockfile, registered):
             catalog, rows = qualification_candidates(lockfile, registered)
             return catalog, [row for row in rows if not row["key"].startswith("macos/R06/")]
 
-        with (patch("lurker_lab.suites.qualification_candidates.qualification_candidates", side_effect=missing_handoff),
+        with (patch("lurker_lab.suites.planning.qualification_candidates.qualification_candidates", side_effect=missing_handoff),
               patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("must reject before source transfer"))):
             with self.assertRaisesRegex(ValueError, "1 R01–R08 procedures, starting with macos/R06"):
                 prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())

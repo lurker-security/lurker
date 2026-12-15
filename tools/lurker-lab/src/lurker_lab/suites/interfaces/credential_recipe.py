@@ -1,7 +1,7 @@
 """S08 installed credential generation and existing keyfile preservation."""
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 
 
 def credential_smoke_recipe(host):

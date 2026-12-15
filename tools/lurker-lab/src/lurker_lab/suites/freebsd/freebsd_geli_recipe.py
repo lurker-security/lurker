@@ -1,6 +1,6 @@
 """Frozen F01 and V09 cases for the installed FreeBSD GELI profiles."""
 
-from lurker_lab.suites.catalog import assertion, key_for
+from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.schema import case_key
 from lurker_lab.suites.storage.storage_recipe import storage_command_assertions
 

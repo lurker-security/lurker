@@ -4,8 +4,8 @@ import os
 from pathlib import Path
 import secrets
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
-from lurker_lab.suites.capacity import allocation_capacity
-from lurker_lab.suites.catalog import LINUX, assertion, key_for
+from lurker_lab.suites.planning.capacity import allocation_capacity
+from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 from lurker_lab.suites.packages.gentoo_device_case import UfsDeviceFixture, exercise_payload
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged

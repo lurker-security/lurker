@@ -2,16 +2,16 @@ from datetime import datetime, timedelta, timezone
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.capacity_settling import capacity_after_retirement
+from lurker_lab.suites.planning.capacity_settling import capacity_after_retirement
 
 
 class CapacitySettlingTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime(2026, 12, 9, tzinfo=timezone.utc)
         self.elapsed = 0
-        self.enterContext(patch('lurker_lab.suites.capacity_settling.utc_now', return_value=self.now))
-        self.enterContext(patch('lurker_lab.suites.capacity_settling.time.monotonic', side_effect=lambda: self.elapsed))
-        self.sleep = self.enterContext(patch('lurker_lab.suites.capacity_settling.time.sleep', side_effect=self.advance))
+        self.enterContext(patch('lurker_lab.suites.planning.capacity_settling.utc_now', return_value=self.now))
+        self.enterContext(patch('lurker_lab.suites.planning.capacity_settling.time.monotonic', side_effect=lambda: self.elapsed))
+        self.sleep = self.enterContext(patch('lurker_lab.suites.planning.capacity_settling.time.sleep', side_effect=self.advance))
         self.retired = {'schema': 1, 'clean': True, 'status': 'removed'}
         self.deadline = (self.now + timedelta(minutes=1)).isoformat().replace('+00:00', 'Z')
         self.blocked = {'ready': False, 'admission_enforced': True, 'required_bytes': 100, 'free_bytes': 90}

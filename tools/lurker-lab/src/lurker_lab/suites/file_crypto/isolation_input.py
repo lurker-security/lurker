@@ -6,7 +6,7 @@ import hashlib
 import os
 import stat
 
-from lurker_lab.suites.catalog import BITCOIN
+from lurker_lab.suites.planning.catalog import BITCOIN
 from .isolation_files import owned_directory
 
 

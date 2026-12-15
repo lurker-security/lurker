@@ -6,13 +6,13 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.catalog import LINUX
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.planning.catalog import LINUX
+from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.linux.linux_metadata import exercise_metadata
 from lurker_lab.suites.linux.linux_metadata_recipe import linux_metadata_recipe
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.qualification_candidates import qualification_candidates
-from lurker_lab.suites.qualification_scope import metadata_scope_keys
+from lurker_lab.suites.planning.qualification_candidates import qualification_candidates
+from lurker_lab.suites.planning.qualification_scope import metadata_scope_keys
 from lurker_lab.suites.storage.tcrypt_header import expected_tcrypt_header
 from lurker_lab.suites.interfaces.terminal_credentials import PASSPHRASE_ENTRY
 

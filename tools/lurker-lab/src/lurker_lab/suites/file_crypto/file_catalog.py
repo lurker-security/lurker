@@ -3,7 +3,7 @@
 import copy
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.catalog import BITCOIN, assertion, key_for
+from lurker_lab.suites.planning.catalog import BITCOIN, assertion, key_for
 from lurker_lab.suites.interfaces.helper_recipe import helper_system
 from .cms_metadata import AES256_CBC, AES256_GCM, AES256_WRAP, AUTH_ENVELOPE, DATA, HKDF_SHA256, HMAC_SHA1, ML_KEM_768, ML_KEM_1024, PBKDF2, PWRI_KEK
 

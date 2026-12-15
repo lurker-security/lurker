@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.execution_order import execution_order
+from lurker_lab.suites.planning.execution_order import execution_order
 from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
 
 

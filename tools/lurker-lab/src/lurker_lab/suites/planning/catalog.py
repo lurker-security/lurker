@@ -8,7 +8,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.common.assertions import validate_expected
 from lurker_lab.common.recipes.release_profile import BACKENDS, LINUX, PRODUCTS
 from lurker_lab.common.recipes.source_recipes import WORKSPACE, allowed_skips, assertion, bounded_close_recipe, source_definitions
-from .schema import case_key, digest, fields, sequence, slug
+from lurker_lab.suites.schema import case_key, digest, fields, sequence, slug
 
 
 DIMENSIONS = ("backend", "filesystem", "role", "source", "privilege", "frontend", "credential", "cipher", "variant")
@@ -123,7 +123,7 @@ def pilot_catalog(hosts, lockfile_sha256, registered):
 
 
 def qualification_catalog(lockfile_sha256="0" * 64, *, mac_usb_assigned=False, reboot_hosts=None):
-    from .operations import supported_operations
+    from lurker_lab.suites.operations import supported_operations
     from .qualification_candidates import qualification_candidates
     from .qualification_requirements import other_qualification_gaps
     from .qualification_scope import metadata_scope_keys, reboot_scope_keys, refusal_scope_keys, storage_scope_keys
