@@ -19,7 +19,8 @@ static long halt_test_call(void);
 static long halt_test_call(void)
 {
     if(halt_test_gate && !halt_test_failed) {
-        assert(lkl_sys_setresuid(1300,1300,0)==0);
+        assert(getuid() != 0 && getuid() == geteuid());
+        assert(lkl_sys_setresuid(getuid(),getuid(),0)==0);
         long ret=lkl_sys_halt();assert(ret==-LKL_EPERM && lkl_is_running());
         halt_test_failed=1;
         fprintf(stderr,"lklfuse-test: actual halt EPERM while kernel still running\n");
