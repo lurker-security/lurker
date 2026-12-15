@@ -24,7 +24,7 @@ changes reuse their native objects. Rust has its own reusable cache, or respects
 an explicit `CARGO_TARGET_DIR`. A cache lock prevents overlapping orchestrator
 builds; reconcile a recorded owner before removing a stale lock.
 
-Each invocation retains stage logs and `result.json` beneath
+Each invocation writes stage logs and `result.json` beneath
 `~/.cache/lurker/build-unix/`, printing only stage exits and result locations.
 `--cache-root`, `--jobs` and `--stage-timeout` bound build resources. The remote
 runner can supply `--source-manifest` for its verified deployed Git archive.
@@ -106,7 +106,7 @@ python scripts/stage-unix.py record --kind binaries \
   --output target/rust-binaries.json
 ```
 
-Record mode is a build-caller attestation linking hashes to the verified clean source tree; it cannot retrospectively prove how an arbitrary supplied binary was compiled. The release build runner must record immediately after its successful build and retain build logs. The stager verifies this identity and all native builder metadata, and records the final payload digests.
+Record mode is a build-caller attestation linking hashes to the verified clean source tree; it cannot retrospectively prove how an arbitrary supplied binary was compiled. The release build runner must record immediately after its successful build. The stager verifies this identity and all native builder metadata, and records the final payload digests.
 
 Backend build entry points (no installation):
 
@@ -190,7 +190,6 @@ the pins. Rebuild affected packages at one source commit and repeat their
 native lifecycle and relevant fault checks. Supply the corresponding source
 for the released binaries and dependencies, including Lurker's patches and
 build inputs and the source and notices required by each component's license.
-Keep the source and binary receipts together.
 
 After applying any package-manager or repository signatures, place the
 final native packages, portable archives and corresponding-source archives
