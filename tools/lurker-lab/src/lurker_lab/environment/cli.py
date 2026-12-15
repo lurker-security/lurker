@@ -23,7 +23,7 @@ from lurker_lab.common.transport.ssh import RemoteCommandError, SSH, inspect_hos
 from lurker_lab.common.version import tools_identity
 from .bootstrap import bootstrap, resolve
 from .inspection import packages as inspect_packages
-from .profiles import check_release, load_profile
+from .profiles import check_setup_release, load_profile
 
 
 def operation_id():
@@ -43,7 +43,7 @@ def inspect(site, selected, identities, errors):
             continue
         try:
             profile = load_profile(host.id)
-            check_release(profile, identities[host.id])
+            check_setup_release(profile, identities[host.id])
             tools = resolve(SSH(host))
             missing = [name for name in ("python", "git") if not tools[name]]
             packages = inspect_packages(SSH(host), tools["python"], host, identities[host.id], profile, archive) if tools["python"] else None
@@ -156,7 +156,10 @@ def run(args, site, selected, identities, errors):
         if host.id in errors:
             continue
         profiles[host.id] = load_profile(host.id)
-        check_release(profiles[host.id], identities[host.id])
+        try:
+            check_setup_release(profiles[host.id], identities[host.id])
+        except ValueError as error:
+            errors[host.id] = str(error)
     if args.resume:
         if not all(character.isalnum() or character == "-" for character in args.resume):
             raise ValueError("invalid setup operation ID")

@@ -12,6 +12,13 @@ from lurker_lab.environment.cli import main, run
 
 
 class CLITests(unittest.TestCase):
+    def test_setup_limits_only_release_specific_recipes(self):
+        from lurker_lab.environment.profiles import check_setup_release, load_profile
+        for name, release in (("dragonflybsd", "6.4.2"), ("freebsd", "15.2-RELEASE"), ("netbsd", "11.2")):
+            check_setup_release(load_profile(name), SimpleNamespace(release=release))
+        with self.assertRaisesRegex(ValueError, "FUSE"):
+            check_setup_release(load_profile("netbsd"), SimpleNamespace(release="10.1"))
+
     def test_invalid_site_and_host_stop_before_ssh(self):
         example = Path(__file__).resolve().parents[2] / "examples/site.toml"
         with tempfile.TemporaryDirectory() as directory:
