@@ -44,13 +44,13 @@ The worker supplies each password prompt through its private terminal adapter.
 ```text
 lurker create --type luks --filesystem ext4 CASE/vault.img 1
 lurker mount --type luks CASE/vault.img CASE/mnt
-python scripts/checks/test-mounted-payload.py write CASE/mnt FIXTURES --third-paper transformer.pdf
+python tools/lurker-lab/scripts/checks/test-mounted-payload.py write CASE/mnt FIXTURES --third-paper transformer.pdf
 lurker unmount CASE/mnt
 lurker mount CASE/vault.img CASE/mnt
-python scripts/checks/test-mounted-payload.py append CASE/mnt FIXTURES --third-paper transformer.pdf
+python tools/lurker-lab/scripts/checks/test-mounted-payload.py append CASE/mnt FIXTURES --third-paper transformer.pdf
 lurker unmount CASE/mnt
 lurker mount CASE/vault.img CASE/mnt
-python scripts/checks/test-mounted-payload.py verify CASE/mnt FIXTURES --third-paper transformer.pdf
+python tools/lurker-lab/scripts/checks/test-mounted-payload.py verify CASE/mnt FIXTURES --third-paper transformer.pdf
 lurker unmount CASE/mnt
 ```
 
