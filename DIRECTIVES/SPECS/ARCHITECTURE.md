@@ -32,7 +32,7 @@ identifiers such as `CommandAction` retain their existing names.
 
 ## Cross-platform Architecture
 
-Before implementing another platform or bundled backend, read `DIRECTIVES/PLAN/CROSS_PLATFORMS.md`, especially its platform reuse boundaries. The core now dispatches to Linux/macOS, native BSD adapters and a shared directory-backend lifecycle. Native packaging and functional qualification remain separate from compilation. The selected matrix records scope, not successful native qualification. Keep unfinished or untested pairs labeled accordingly.
+[Cross-platform storage behavior](CROSS_PLATFORMS.md) describes request routing, native adapters, shared backend policy and the limits of native qualification.
 
 Use one shared core and reusable backend integrations with small OS-specific adapters. Share upstream encryption code and backend policy; isolate native mounts, devices, authorization and discovery. All six Linux distributions use the same Linux integration code, with differences handled through packaging and demonstrated tool capabilities. Do not copy entire workflows per OS or reimplement encryption primitives. The [host profiles](../ENVIRONMENT_SETUP/HOSTS.md) identify the native build and test targets.
 
