@@ -12,7 +12,7 @@ with `lurker-build validate`. A release uses `lurker-build all` or
 | --- | --- | --- |
 | B01 | Run `cargo check --manifest-path lurker/Cargo.toml --locked --workspace`. | All four workspace members compile on this host. Record the compiler, target triple and lockfile digest. |
 | B02 | Run `cargo test --manifest-path lurker/Cargo.toml --locked --workspace`. | Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit. |
-| B03 | Run `python -m unittest discover -s scripts/tests` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
+| B03 | Run `python -m unittest discover -s tools/lurker-lab/scripts/tests` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
 
 On Linux and BSD, R05 runs `session_close::tests::timeout_leaves_worker_alive_to_complete`
 in the checkout. Verify that the deadline expires while the worker is still
@@ -110,7 +110,7 @@ be verified. This procedure does not apply to the macOS release adapter.
 
 ## Unix staging controls
 
-Run `python -m unittest discover -s scripts/tests -p test_stage_unix.py` on the target. Cover external symlinks, traversal, special files, internal runtime links, source/binary identity, missing runtimes, dependency failure and competing publication. Verify FreeBSD ships the dormant shutdown materials at their expected package paths.
+Run `python -m unittest discover -s tools/lurker-lab/scripts/tests -p test_stage_unix.py` on the target. Cover external symlinks, traversal, special files, internal runtime links, source/binary identity, missing runtimes, dependency failure and competing publication. Verify FreeBSD ships the dormant shutdown materials at their expected package paths.
 
 For FreeBSD, admit `/libexec/ld-elf.so.1` as an external native dependency.
 Require that exact original and resolved path. Check administrator ownership, parent permissions, and the recorded digest.
