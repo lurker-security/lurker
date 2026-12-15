@@ -79,6 +79,50 @@ class HomebrewBootstrapTests(unittest.TestCase):
             self.assertEqual(first[0]["owner"], 501)
             self.assertEqual(read_json(journal)["status"], "ready")
 
+    def test_mac_apply_installs_homebrew_independently_of_python_and_rechecks_before_use(self):
+        from lurker_lab.environment import bootstrap
+        from lurker_lab.environment.profiles import load_profile
+
+        profile = load_profile("macos")
+        ready = {"python": "/opt/homebrew/bin/python3.15", "git": "/usr/bin/git"}
+        identity = SimpleNamespace(**vars(MAC), sudo="/usr/bin/sudo")
+        for has_python in (True, False):
+            with self.subTest(has_python=has_python), tempfile.TemporaryDirectory() as directory:
+                archive = Path(directory) / "installer"
+                archive.write_bytes(b"installer fixture")
+                steps = []
+
+                def install(transport, job, token, script, arguments):
+                    if script == INSTALL:
+                        self.assertEqual(job, "/work/bootstrap/first-homebrew")
+                        steps.append("homebrew")
+                    else:
+                        self.assertEqual(script, bootstrap.INSTALL)
+                        self.assertEqual(arguments, [identity.sudo, "brew", "python@3.15"])
+                        steps.append("python")
+                    return {"status": "terminal", "exit": 0}
+
+                def resolve(transport):
+                    self.assertIn("homebrew", steps)
+                    return ready if has_python or "python" in steps else ready | {"python": ""}
+
+                with patch("lurker_lab.environment.xcode_bootstrap.inspect", return_value={"ready": "yes"}), \
+                     patch("lurker_lab.environment.homebrew_bootstrap.inspect", side_effect=[ABSENT, READY, READY]), \
+                     patch("lurker_lab.environment.homebrew_bootstrap.fetch_pinned", return_value=archive) as fetch, \
+                     patch("lurker_lab.environment.bootstrap.resolve", side_effect=resolve), \
+                     patch("lurker_lab.environment.bootstrap.bootstrap_jobs.run", side_effect=install):
+                    for operation in ("first", "repeat"):
+                        tools, changes = bootstrap.bootstrap(Mock(), identity, profile, token="a" * 32,
+                                                             root="/work/bootstrap/" + operation,
+                                                             journal=Path(directory) / operation / "bootstrap.json")
+                        self.assertEqual(tools, ready)
+                        if operation == "repeat":
+                            self.assertEqual(changes, [])
+                        else:
+                            self.assertEqual(changes[0]["id"], "bootstrap.homebrew")
+                    fetch.assert_called_once()
+                self.assertEqual(steps, ["homebrew"] if has_python else ["homebrew", "python"])
+
     def test_broken_existing_prefix_requires_repair_without_running_installer(self):
         with patch("lurker_lab.environment.homebrew_bootstrap.inspect", return_value=ABSENT | {"state": "broken"}), \
              patch("lurker_lab.environment.homebrew_bootstrap.bootstrap_jobs.run") as run:
