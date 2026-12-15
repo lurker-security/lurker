@@ -1,26 +1,24 @@
 # Lurker roadmap
 
-The roadmap collects ideas, experiments and long-term goals in one place.
-An item can be ambitious, remain open indefinitely or never ship. Inclusion
-makes no release commitment and does not change current support claims.
+The roadmap collects ideas and long-term goals. A topic can be ambitious
+and may never ship. Inclusion makes no release commitment and does not
+change current support claims.
 
-| Topic | Status | Scope |
-| --- | --- | --- |
-| [DragonFly directory encryption](DRAGONFLY_DIRECTORY_ENCRYPTION/README.md) | Experimental | Preserve the withdrawn key storage, FUSE broker, Go-FUSE port, Cryptomator provider and unfinished core adapter for review. |
-| [DragonFly jFUSE port](DRAGONFLY_JFUSE_PORT/README.md) | Experimental | Preserve the header port and unmounted callback checks. The experiment never entered the product. |
-| [macOS and Linux interoperability](MACOS_LINUX_INTEROPERABILITY/README.md) | Deferred | Investigate gocryptfs metadata on ext4, physical VeraCrypt Btrfs and XFS volumes, macOS flush forwarding and round trips between systems. |
+| Topic | Scope |
+| --- | --- |
+| [DragonFly directory encryption](DRAGONFLY_DIRECTORY_ENCRYPTION/README.md) | Key storage, the FUSE broker, the Go-FUSE port, the Cryptomator provider and the core adapter. |
+| [DragonFly jFUSE port](DRAGONFLY_JFUSE_PORT/README.md) | Native header bindings and callback checks without a mount. |
+| [macOS and Linux interoperability](MACOS_LINUX_INTEROPERABILITY/README.md) | gocryptfs metadata on ext4, physical VeraCrypt Btrfs and XFS volumes, macOS flush forwarding and round trips between systems. |
 
 ## Maintaining the roadmap
 
-Keep one directory per topic and update its row here. Use **Proposed** for
-an idea, **Experimental** for a prototype, **Deferred** for work set aside,
-**Achieved** for a verified goal and **Abandoned** for a goal we have dropped.
+Keep one directory per topic. List its name and scope here.
 
 Start implementation or testing only when the user requests it. Track approved
 work in `DIRECTIVES/PLAN/` and document verified product behavior in
 `DIRECTIVES/SPECS/`. A roadmap entry does not reopen a completed assignment.
 
-## Experimental material
+## Source and patch samples
 
 Follow the [first-release policy](../SPECS/DEVELOPMENT.md#first-release-technique-boundary).
 Use proven upstream and operating system capabilities and established
