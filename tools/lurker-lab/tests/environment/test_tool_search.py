@@ -28,6 +28,13 @@ class ToolSearchTests(unittest.TestCase):
                     self.assertEqual(directories[0], str(expected))
                     self.assertIn(str(aliases), directories)
 
+    def test_system_python_does_not_shadow_versioned_sdk_directories(self):
+        host = SimpleNamespace(tools={"python": "/usr/bin/python3"})
+        profile = {"tool_search": ["/usr/local/go127/bin"]}
+        directories = tool_environment(host, profile)["PATH"].split(":")
+        self.assertLess(directories.index("/usr/local/go127/bin"), directories.index("/usr/bin"))
+        self.assertEqual(directories.count("/usr/bin"), 1)
+
     def test_site_tools_precede_profile_search_directories(self):
         host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["macos"]
         environment = tool_environment(host, {"tool_search": ["/opt/homebrew/opt/openjdk/bin"]})

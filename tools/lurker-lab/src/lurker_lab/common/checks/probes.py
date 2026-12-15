@@ -11,6 +11,9 @@ from lurker_lab.common.records import sha256_file
 def tool_environment(host, profile=None, alias_directory=None):
     home = Path.home()
     directories = [str(Path(path).parent) for path in host.tools.values()]
+    if profile:
+        # A bootstrap interpreter in /usr/bin must not move all system tools ahead of user SDKs.
+        directories = [path for path in directories if path not in ("/usr/bin", "/bin")]
     if alias_directory:
         directories.insert(0, str(alias_directory))
         if profile and profile.get("id") == "netbsd":

@@ -46,7 +46,9 @@ def observe(job, host, identity, roots, python, temporary, report, *, source=Fal
     home = Path(identity.home)
     cache = Path(roots["cache_root"])
     configured = host.tools | {"python": python}
+    # An explicit system Python or Git must not shadow other selected SDKs.
     search = [str(Path(path).parent) for path in configured.values()]
+    search = [path for path in search if path not in ("/usr/bin", "/bin")]
     for pattern in ("go/*/bin", "jdk/*/bin"):
         search.extend(str(path) for path in sorted((cache / "sdks").glob(pattern), reverse=True) if path.is_dir())
     search.extend([str(home / ".local/bin"), str(home / ".cargo/bin"), "/opt/homebrew/bin",
