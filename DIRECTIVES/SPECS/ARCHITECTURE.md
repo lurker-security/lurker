@@ -75,7 +75,7 @@ earlier validation. The following core invariants define current behavior.
   - `src/main.rs`: desktop helper; reads `CommandAction` JSON on stdin and writes `OperationResponse` JSON on stdout
   - Privileged Linux/BSD requests rerun through a trusted helper via `pkexec` first, then `sudo`; without a TTY, `sudo -n` uses existing authorization without prompting. Login-user directory engines and macOS operations run directly.
   - BSD `list-native` uses the same authorization boundary to expose the native session namespace without making its root-owned registry readable. OpenBSD includes that caller's authorized CryFS records; other login-user directory rows are merged separately by the desktop.
-- `apps/lurker-desktop`
+- `crates/lurker-desktop`
   - `src/main.rs`: UI callbacks, zoom state, background threading, refresh flow
   - `src/logic.rs`: form validation and conversion into shared commands
   - `src/helper.rs`: helper discovery and process launch
@@ -136,15 +136,15 @@ earlier validation. The following core invariants define current behavior.
 ## Request Flow
 
 - CLI: parse args -> build `CommandAction` -> `lurker_core::run()`
-- Desktop: gather form state -> `apps/lurker-desktop/src/logic.rs` builds shared command -> `helper.rs` checks required capabilities -> `lurker-helper` runs core -> desktop refreshes active volumes
+- Desktop: gather form state -> `crates/lurker-desktop/src/logic.rs` builds shared command -> `helper.rs` checks required capabilities -> `lurker-helper` runs core -> desktop refreshes active volumes
 - Active volume listing comes from `lurker_core::list_active_volumes()`, which scans `/dev/mapper/lurker_*` and correlates mountinfo on Linux, merged with private directory sessions. BSD native volumes come from their identity-checked registry and native mount tables. The ordinary-user desktop obtains those private native records through authorized `lurker-helper list-native`, separately from its own folder sessions; root's unrelated folder registry is excluded. On macOS it reads hdiutil plists and VeraCrypt verbose listings, showing the user's attached encrypted disk images and VeraCrypt volumes
 
 ## What Lives Where
 
 - Change shared behavior in `lurker-core` first.
 - Change CLI syntax/help in `crates/lurker-cli/src/cli.rs`.
-- Change desktop validation/form semantics in `apps/lurker-desktop/src/logic.rs` and `ui/app-window.slint`.
-- Change desktop helper lookup/spawn behavior in `apps/lurker-desktop/src/helper.rs`.
+- Change desktop validation/form semantics in `crates/lurker-desktop/src/logic.rs` and `ui/app-window.slint`.
+- Change desktop helper lookup/spawn behavior in `crates/lurker-desktop/src/helper.rs`.
 - Change desktop privilege escalation behavior in `crates/lurker-helper/src/main.rs`.
 - Change cipher profiles only after reading `DIRECTIVES/SPECS/ENCRYPTION.md`.
 
@@ -155,7 +155,7 @@ earlier validation. The following core invariants define current behavior.
 - Derive create choices from the core's implemented capabilities and use the native OS default. Directory targets hide size and generic cipher fields; fixed native profiles hide alternate ciphers. Show keyfiles and physical-device creation only where the backend supports them.
 - Linux offers Privileged/Unprivileged in the main header. Unprivileged offers VeraCrypt files and portable directory engines, hides LUKS/devices, and cannot unmount privileged rows. Each row retains its own backend mode across selector changes. BSD/macOS hide the Linux selector and keyslot screen.
 - Keep the custom Slint controls unless you re-verify text zoom behavior.
-- `apps/lurker-desktop/build.rs` intentionally uses Slint `material`. Preserve runtime text zoom and layout.
+- `crates/lurker-desktop/build.rs` intentionally uses Slint `material`. Preserve runtime text zoom and layout.
 
 ## Sync Rules
 
@@ -169,8 +169,8 @@ If you add or remove a supported create cipher, also update:
 
 - `crates/lurker-core/src/model.rs`
 - `crates/lurker-cli/src/cli.rs`
-- `apps/lurker-desktop/src/logic.rs`
-- `apps/lurker-desktop/ui/app-window.slint`
+- `crates/lurker-desktop/src/logic.rs`
+- `crates/lurker-desktop/ui/app-window.slint`
 
 See the [workspace and native verification specs](../TEST_SUITES/README.md).
 
