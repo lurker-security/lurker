@@ -10,7 +10,7 @@ import zipfile
 
 from lurker_lab.build.deb_build import ASSETS
 from lurker_lab.build.plan import prepare, read_plan
-from lurker_lab.common.inventory import load_site
+from lurker_lab.common.inventory import LAYOUT, load_site
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_lab.common.source import checkout_source
 from test_planner import tool_identity
@@ -35,14 +35,20 @@ class BuildPlanTests(unittest.TestCase):
                             "commit", "-qm", "local only"], check=True)
             (repo / "Cargo.lock").write_text("dirty")
             site = replace(load_site(Path(__file__).resolve().parents[2] / "examples/site.toml"),
-                           output_root=root / "results")
+                           output_root=root / "results", paths=LAYOUT)
             source = read_plan(prepare(site, repo, "HEAD", None, version=tool_identity()))
             self.assertIsNone(source["output"])
             self.assertEqual(source["assets"], {})
             self.assertEqual(source["controls"], ["B01", "B02", "B03", "R05", "Y03"])
-            output = root / "packages"
-            operation = prepare(site, repo, "HEAD", output, version=tool_identity())
+            with self.assertRaisesRegex(ValueError, "directly under"):
+                prepare(site, repo, "HEAD", root / "escape", version=tool_identity())
+            operation = prepare(site, repo, "HEAD", version=tool_identity())
+            self.assertEqual(operation.parent, site.output_root / "build")
+            self.assertEqual(set(site.output_root.iterdir()), set(site.roots.values()))
+            output = site.output_root / "packages" / operation.name
+            self.assertTrue((output / "manifest.json").is_file())
             plan = read_plan(operation)
+            self.assertEqual(plan["output"], str(output.resolve()))
             for record, limit in ((plan, timedelta(minutes=45)), (source, timedelta(hours=4))):
                 elapsed = datetime.fromisoformat(record["deadline"]) - datetime.fromisoformat(record["created"])
                 self.assertEqual(elapsed, limit)

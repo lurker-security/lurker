@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import tomllib
 
+from lurker_lab.common.layout import prepare_layout
 from lurker_lab.common.capacity import allocation_capacity
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.inventory import HOST_IDS
@@ -73,18 +74,33 @@ def reuse_packages(previous, work, output, version):
     return origins
 
 
-def prepare(site, repo, revision, output, *, version=None, previous=None):
+DEFAULT_OUTPUT = object()
+
+
+def build_base(site):
+    return site.roots.get("build_root", site.output_root / "builds")
+
+
+def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previous=None):
     if set(site.hosts) != set(HOST_IDS):
         raise ValueError("Build requires all eleven targets")
-    if output is not None:
+    packages = site.roots.get("package_root")
+    if output is DEFAULT_OUTPUT and packages is None:
+        raise ValueError("version 1 sites require --output")
+    if packages and site.output_root.resolve().is_relative_to(Path(repo).resolve()):
+        raise ValueError("output_root must be outside the product checkout")
+    if output is not None and output is not DEFAULT_OUTPUT:
         output = Path(output).absolute()
+        if packages and output.resolve().parent != packages.resolve():
+            raise ValueError("--output must be a directory directly under " + str(packages))
         if output.is_symlink() or (output.exists() and (not output.is_dir() or any(output.iterdir()))):
             raise ValueError("Build requires a fresh package directory")
         if site.output_root.resolve().is_relative_to(output.resolve()) or output.resolve().is_relative_to(
-                (site.output_root / "builds").resolve()):
+                build_base(site).resolve()):
             raise ValueError("package output would overlap Build records")
     version = build_tools(version or tools_identity())
-    root = private_directory(site.output_root / "builds")
+    prepare_layout(site.roots)
+    root = private_directory(build_base(site))
     with tempfile.TemporaryDirectory(dir=root, prefix=".prepare-") as folder:
         work = Path(folder)
         product = bundle_source(repo, revision, work / "source.bundle")
@@ -105,6 +121,8 @@ def prepare(site, repo, revision, output, *, version=None, previous=None):
         tools = package_tools(work / "tools.zip", version)
         now = utc_now()
         identifier = now.strftime("build-%Y%m%dT%H%M%SZ-") + secrets.token_hex(16)
+        if output is DEFAULT_OUTPUT:
+            output = packages / identifier
         hosts = {name: asdict(site.hosts[name]) | {"devices": [], "allow_reboot": False,
                                                    "allow_physical_device_tests": False, "allow_hardware_stress_tests": False}
                  for name in sorted(HOST_IDS)}
@@ -116,7 +134,10 @@ def prepare(site, repo, revision, output, *, version=None, previous=None):
                  "controls": list(CONTROLS) if output is None else [],
                  "output": None if output is None else str(output.resolve())}
         if output is not None:
-            output.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if packages:
+                private_directory(output)
+            else:
+                output.mkdir(mode=0o700, parents=True, exist_ok=True)
             if output.is_symlink() or any(output.iterdir()):
                 raise ValueError("package destination changed during preparation")
             # Reserve the output for this operation, including while the coordinator is offline.

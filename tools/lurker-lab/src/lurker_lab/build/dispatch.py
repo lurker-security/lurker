@@ -4,6 +4,7 @@ from pathlib import Path
 import secrets
 import time
 
+from lurker_lab.common.layout import build_directory
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.interpreter import resolve
 from lurker_lab.common.transport.jobs import remote_job
@@ -45,8 +46,9 @@ def dispatch(root, plan, host, identity):
     progress = folder / "progress.json"
     receipt = folder / "terminal.json"
     state = read_json(progress) if progress.exists() else dict(attempts=0, intent=False, lock=False)
-    work = Path(host.resolved_roots(identity.home)["work_root"])
-    job = work / "builds" / plan["operation"]
+    roots = host.resolved_roots(identity.home)
+    work = Path(roots["work_root"])
+    job = build_directory(roots, plan["operation"])
     transport = SSH(host)
     cutoff = plan.get("collect_until", plan["deadline"])
     deadline = time.monotonic() + (timestamp(cutoff) - utc_now()).total_seconds()

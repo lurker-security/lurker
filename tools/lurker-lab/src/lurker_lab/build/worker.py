@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 
+from lurker_lab.common.layout import build_directory, prepare_layout
 from lurker_lab.common.build_cleanup import retire_build_target
 from lurker_lab.common.build_temporary import prepare_temporary, retire_temporary
 from lurker_lab.common.commands import utc_now, utc_text
@@ -40,7 +41,7 @@ def validate(request, job, local):
     identity = Identity(**request["identity"])
     roots = host.resolved_roots(identity.home)
     work = Path(roots["work_root"])
-    if (job != work / "builds" / request["operation"] or host.devices or host.allow_reboot
+    if (job != build_directory(roots, request["operation"]) or host.devices or host.allow_reboot
             or host.allow_physical_device_tests or host.allow_hardware_stress_tests
             or integer(host.build_jobs, 1) > 256):
         raise ValueError("unexpected native Build assignment")
@@ -94,6 +95,7 @@ def execute(request, job):
         lock = owner
         if identity.system == "OpenBSD":
             report["compiler_data_limit"] = compiler_data_limit()
+        prepare_layout(roots)
         temporary = prepare_temporary()
         atomic_json(job / "temporary.json", temporary)
         source = bool(request.get("controls"))

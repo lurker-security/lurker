@@ -10,7 +10,7 @@ from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.records import atomic_bytes, read_json
 from .coordinator import coordinate
-from .plan import prepare, read_plan
+from .plan import DEFAULT_OUTPUT, build_base, prepare, read_plan
 from .report import exit_code, publish, render
 
 
@@ -41,7 +41,8 @@ def main(argv=None):
         command.add_argument("--repo", type=Path, required=True, help="local Lurker Git repository")
         command.add_argument("--commit", required=True, help="Git revision to freeze without local edits")
     for command in (build, retry):
-        command.add_argument("--output", type=Path, required=True, help="new or empty package directory")
+        command.add_argument("--output", type=Path, default=DEFAULT_OUTPUT,
+                             help="new or empty package directory (default v2 package_root/<build-id>)")
     audit = commands.add_parser("verify", help="check receipts, replay HTML and verify relocated package bytes offline")
     audit.add_argument("--operation-dir", type=Path, required=True)
     audit.add_argument("--packages", type=Path, required=True)
@@ -70,7 +71,7 @@ def main(argv=None):
         else:
             if not re.fullmatch(r"build-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}", args.operation):
                 raise ValueError("invalid operation ID")
-            root = site.output_root / "builds" / args.operation
+            root = build_base(site) / args.operation
             if root.is_symlink() or not root.is_dir():
                 raise ValueError("unknown Build operation")
             if args.command == "retry":
