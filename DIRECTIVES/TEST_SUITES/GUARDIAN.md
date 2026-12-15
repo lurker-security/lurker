@@ -11,3 +11,12 @@ cc -std=c11 -Wall -Wextra -Werror -O2 native/shared/lkl/tests/guardian-codec-con
 cc -std=c11 -Wall -Wextra -Werror -O2 native/shared/lkl/tests/guardian-runtime-control.c -o /private/owned/runtime-control
 /private/owned/runtime-control /private/owned/new-runtime-fixtures
 ```
+
+## FreeBSD bootstrap fixtures
+
+The ignored test `native_new_filesystem_owner_and_persisted_core_bootstrap`
+uses an absolute, root-controlled directory in `LURKER_GUARDIAN_FIXTURES`.
+It contains `scripts/native-caller-payload.py`, `scripts/test-mounted-payload.py`
+and the `payload/` directory. If a disposable device plan is assigned through
+`LURKER_GUARDIAN_NATIVE_DEVICE_PLAN`, `LURKER_GUARDIAN_TEST_SERIAL` must match
+both the plan and the device.
