@@ -44,9 +44,9 @@ ability to expose them correctly on macOS.
 ## Existing implementation references
 
 - `DIRECTIVES/ENVIRONMENT_SETUP/native/macos/fuse-ext2-macfuse.md` records the working mount configuration.
-- `native/macos/fuse-ext2-macfuse-xattr.patch` adapts the get callback ABI; it
+- `lurker/native/macos/fuse-ext2-macfuse-xattr.patch` adapts the get callback ABI; it
   does not implement a complete attribute subsystem.
-- `native/macos/lklfuse-darwin.patch` already contains native attribute wrappers
+- `lurker/native/macos/lklfuse-darwin.patch` already contains native attribute wrappers
   and Linux `user.` namespace mapping, with ext4 in its filesystem whitelist.
   This source availability does not itself qualify a new backing route.
 
