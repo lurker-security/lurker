@@ -31,7 +31,7 @@ else
     uv=$configured_uv
     if [ -z "$uv" ]; then uv=$(command -v uv || true); fi
     if [ -n "$uv" ] && [ -x "$uv" ]; then
-        python=$("$uv" python find --offline --managed-python --no-python-downloads --no-project --no-config 3 2>/dev/null || true)
+        python=$("$uv" python find --offline --managed-python --no-python-downloads --no-project --no-config '>=3.11,<4' 2>/dev/null || true)
     fi
     if [ -z "$python" ]; then
         for name in python3 python3.15 python3.14 python3.13 python3.12 python3.11; do
@@ -141,6 +141,10 @@ def resolve(transport):
         code = "import json,sys; assert sys.version_info >= (3,11); print(json.dumps({'python':sys.executable,'version':list(sys.version_info[:3])}))"
         values["interpreter"] = json.loads(transport.python(values["python"], code).stdout)
     return values
+
+
+def invalid_paths(host, tools):
+    return [name for name in ("python", "git") if host.tools.get(name) and not tools[name]]
 
 
 def missing_packages(profile, tools):

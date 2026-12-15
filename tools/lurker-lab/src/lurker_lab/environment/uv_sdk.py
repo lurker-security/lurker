@@ -79,9 +79,10 @@ def prepare(host, identity, profile, cache, journal, *, apply, select_python):
     ready = observed.get("exit") == 0
     records = [capability("sdk.uv", {"exit": 0}, observed, ready, "Install or configure uv for the login account.")]
     tools = {"uv": path} if ready else {}
-    if not ready or not select_python or identity.system == "FreeBSD":
+    # Bootstrap already prefers a working uv interpreter, then accepts native Python.
+    if host.tools.get("python") or not ready or not select_python or identity.system == "FreeBSD":
         return tools, changes, records
-    args = [path, "python", "find", "--offline", "--managed-python", "--no-python-downloads", "--no-project", "--no-config", "3"]
+    args = [path, "python", "find", "--offline", "--managed-python", "--no-python-downloads", "--no-project", "--no-config", ">=3.11,<4"]
     found = subprocess.run(args, env=environment, capture_output=True, text=True, timeout=30)
     python = found.stdout.strip() if found.returncode == 0 else None
     if not python and apply:

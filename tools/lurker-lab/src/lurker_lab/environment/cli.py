@@ -21,7 +21,7 @@ from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256
 from lurker_lab.common.source import bundle_source, package_tools, private_directory, transfer_file
 from lurker_lab.common.transport.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.version import tools_identity
-from .bootstrap import bootstrap, missing_packages, resolve
+from .bootstrap import bootstrap, invalid_paths, missing_packages, resolve
 from .doctor import checklist, display
 from .inspection import packages as inspect_packages
 from .profiles import check_setup_release, load_profile
@@ -50,10 +50,14 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
             if tools["python"]:
                 native = inspect_packages(transport, tools["python"], host, identity, profile, archive, bootstrap=tools)
             checks = checklist(profile, identity.record(), tools, native)
+            invalid = invalid_paths(host, tools)
+            for row in checks:
+                if row["section"] == "Host" and row["name"] in invalid:
+                    row["action"] = "Correct the configured path in the site file."
             pending = any(row["status"] != "ready" for row in checks)
             return {"status": "blocked" if pending else "ready", "identity": identity.record(),
                     "profile_sha256": profile["sha256"], "bootstrap": tools,
-                    "proposed_bootstrap": missing_packages(profile, tools),
+                    "proposed_bootstrap": [] if invalid else missing_packages(profile, tools),
                     "dependency_packages": profile["packages"], "native_packages": native, "checks": checks}
         except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
             return {"status": "blocked", "reason": str(error)}
@@ -83,6 +87,14 @@ def run_host(site, host, identity, profile, directory, manifest):
             if request["identity"] != identity.record():
                 raise ValueError("host identity changed since the setup operation started")
         else:
+            if (manifest["action"] == "apply" and {"python", "git"}.intersection(host.tools)
+                    and not (local / "bootstrap.json").exists()):
+                invalid = invalid_paths(host, resolve(transport))
+                if invalid:
+                    record = {"status": "blocked", "reason": "Correct configured tool paths for " + ", ".join(invalid),
+                              "lock_retained": False, "remote_root": job_root}
+                    atomic_json(local / "result.json", record)
+                    return record
             token = manifest["tokens"][host.id]
             lock = HostLock(transport, identity, token, manifest["operation"])
             acquiring = lock

@@ -3,6 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -14,6 +15,17 @@ from lurker_lab.environment.uv_sdk import install_uv, prepare
 
 
 class UVTests(unittest.TestCase):
+    def test_existing_bootstrap_python_does_not_start_a_second_install(self):
+        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
+        host = replace(host, tools={"python": sys.executable, "uv": sys.executable})
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            selected, changes, _ = prepare(host, SimpleNamespace(system="Linux"), {}, root, root,
+                                           apply=True, select_python=True)
+            self.assertEqual(selected, {"uv": sys.executable})
+            self.assertEqual(changes, [])
+            self.assertEqual(list(root.iterdir()), [])
+
     def test_missing_python_freezes_catalog_then_reuses_completed_install(self):
         host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
         identity = Identity("debian", "Linux", "x86_64", "6.12", "debian", "13", 1401,

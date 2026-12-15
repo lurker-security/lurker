@@ -150,7 +150,7 @@ class BootstrapTests(unittest.TestCase):
                               token="a" * 32, journal=journal)
                 run_job.assert_not_called()
 
-    def test_absent_configured_tools_can_reach_the_bootstrap_step(self):
+    def test_absent_configured_tool_paths_need_correction_before_installation(self):
         host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
         host = replace(host, tools={"python": "/missing/native/python", "git": "/missing/native/git",
                                     "uv": "/missing/native/uv"})
@@ -163,6 +163,8 @@ class BootstrapTests(unittest.TestCase):
                 return subprocess.run(["/bin/sh", "-c", script, "bootstrap-test", *args], capture_output=True, check=True)
 
         self.assertEqual(resolve(ShellTransport()), {"python": "", "git": ""})
+        from lurker_lab.environment.bootstrap import invalid_paths
+        self.assertEqual(invalid_paths(host, resolve(ShellTransport())), ["python", "git"])
 
     def test_existing_tools_require_no_installation(self):
         host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
