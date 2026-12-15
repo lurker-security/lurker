@@ -234,44 +234,6 @@ class NativeWorkerControlTests(unittest.TestCase):
                 execute_archive(request, self.job)
             lock.return_value.release.assert_not_called()
 
-    def test_missing_git_identifies_the_tool_and_stops_before_checkout(self):
-        from lurker_lab.suites.worker import prepare_workspace
-        from lurker_lab.common.inventory import Host
-        from lurker_lab.environment.profiles import load_profile
-
-        host = Host(**(self.request["host"] | {"tools": {"git": "/unavailable/git"}}))
-        roots = host.resolved_roots(self.identity.home)
-        facts = self.job / "facts"
-        with (patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}),
-              patch("lurker_lab.suites.worker.checkout_source", side_effect=AssertionError("unexpected checkout"))):
-            observed, temporary = prepare_workspace(host, load_profile(host.id), self.identity, roots, facts,
-                                                    self.job, self.job / "checkout", {}, "0" * 64, {},
-                                                    sys.executable, [{"operation": "age-passphrase", "host": host.id}])
-        self.assertFalse(observed["ready"])
-        self.assertIsNone(temporary)
-        self.assertEqual(observed["issues"][0]["missing"], ["git"])
-
-    def test_real_preflight_reaches_checkout_without_an_installer_record(self):
-        from lurker_lab.suites.worker import prepare_workspace
-        from lurker_lab.common.inventory import Host
-        from lurker_lab.environment.profiles import load_profile
-
-        host = Host(**self.request["host"])
-        roots = host.resolved_roots(self.identity.home)
-        facts = self.job / "facts"
-        checkout = self.job / "checkout"
-        with (patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}),
-              patch("lurker_lab.suites.worker.checkout_source") as clone):
-            checkout.mkdir()
-            (checkout / "Cargo.lock").write_text("lock")
-            observed, _ = prepare_workspace(host, load_profile(host.id), self.identity, roots, facts, self.job,
-                                            checkout, {}, sha256_file(checkout / "Cargo.lock"), {},
-                                            sys.executable, [{"operation": "age-passphrase", "host": host.id}])
-        self.assertTrue(observed["ready"])
-        clone.assert_called_once()
-        self.assertEqual(read_json(facts / "evidence/preflight.json")["identity"], self.identity.record())
-        self.assertFalse((self.fixture.site.output_root / "setup").exists())
-
     def test_native_failures_stop_dependencies_but_keep_independent_cases_and_reports(self):
         archive = self.fixture.prepare(identifier="pilot-all-native-failure", host="all", suite="implemented")
         request = self.packet(archive)

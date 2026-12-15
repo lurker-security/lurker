@@ -10,8 +10,7 @@ from lurker_lab.suites.planning.host_capabilities import native_capabilities
 
 def observe_inputs(host, profile, identity, roots, owner, journal, python, tools, required, building):
     if profile is not None:
-        from .legacy_preflight import observe_inputs as historical
-        return historical(host, profile, identity, roots, owner, journal, python, tools, required, building)
+        raise ValueError("package QA cannot use a source profile")
     if building or tools - {"python", "cc", "age", "age-keygen", "gpg", "openssl"}:
         raise ValueError("package QA cannot request build tools")
     host = replace(host, tools=host.tools | {"python": python})

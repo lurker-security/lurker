@@ -26,9 +26,9 @@ from .worker_dependencies import include_renderer
 
 def qa_tools(version):
     # The reader archive travels once, as a verified fixture on reader rounds.
-    excluded = {"suites/legacy_preflight.py", "suites/payloads/" + BUNDLE_NAME}
+    reader_bundle = "suites/payloads/" + BUNDLE_NAME
     return version | {"files": {path: stamp for path, stamp in version["files"].items()
-                                if not path.startswith(("build/", "environment/")) and path not in excluded}}
+                                if not path.startswith(("build/", "environment/")) and path != reader_bundle}}
 
 
 def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cases=(), campaign=None):
