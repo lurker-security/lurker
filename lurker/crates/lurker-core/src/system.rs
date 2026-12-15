@@ -93,7 +93,7 @@ impl AppContext {
         self.tools
             .veracrypt
             .as_deref()
-            .ok_or_else(|| AppError::new("Bundled VeraCrypt creator is missing. Build scripts/backends/build-linux-userspace.py --only-creator or install the complete Lurker package."))
+            .ok_or_else(|| AppError::new("Bundled VeraCrypt creator is missing. Build tools/lurker-lab/scripts/backends/build-linux-userspace.py --only-creator or install the complete Lurker package."))
     }
 
     pub fn set_cleanup_mapper(&mut self, mapper_name: impl Into<String>) {
@@ -382,7 +382,7 @@ impl ToolPaths {
                     tools.lsblk = Some(require_command("lsblk")?);
                 }
                 if *volume_type == VolumeType::Veracrypt && tools.veracrypt.is_none() {
-                    return Err(AppError::new("Bundled VeraCrypt creator is missing. Build scripts/backends/build-linux-userspace.py --only-creator or install the complete Lurker package."));
+                    return Err(AppError::new("Bundled VeraCrypt creator is missing. Build tools/lurker-lab/scripts/backends/build-linux-userspace.py --only-creator or install the complete Lurker package."));
                 }
             }
             CommandAction::Mount(_) => {
@@ -681,7 +681,7 @@ fn resolve_veracrypt_creator(will_elevate: bool) -> AppResult<PathBuf> {
         }
         return Ok(program);
     }
-    Err(AppError::new("Bundled VeraCrypt creator is missing. Build scripts/backends/build-linux-userspace.py --only-creator or install the complete Lurker package."))
+    Err(AppError::new("Bundled VeraCrypt creator is missing. Build tools/lurker-lab/scripts/backends/build-linux-userspace.py --only-creator or install the complete Lurker package."))
 }
 
 pub fn probe_system() -> AppResult<SystemProbe> {
