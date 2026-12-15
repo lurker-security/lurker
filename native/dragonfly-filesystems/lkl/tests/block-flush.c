@@ -30,7 +30,7 @@ static int measured_request(struct lkl_disk disk, struct lkl_blk_req *req)
 
 int main(int argc, char **argv)
 {
-    assert(argc == 3 && getuid() == 1300 && geteuid() == 1300);
+    assert(argc == 3 && getuid() != 0 && geteuid() == getuid());
     assert(!strcmp(argv[2], "normal") || !strcmp(argv[2], "fault"));
     struct lkl_disk disk = { .fd = open(argv[1], O_RDWR) };
     assert(disk.fd >= 0);
