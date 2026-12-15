@@ -128,6 +128,17 @@ Mirror them under `tests/`. Keep product unit tests with the product.
 Each operational module can import common utilities. Prohibit direct imports
 or calls between the three operational modules, including worker entry points.
 
+In [suites/](../../tools/lurker-lab/src/lurker_lab/suites/), the command, coordinator,
+worker and operation registry are at the top level. Use `planning/` for catalogs
+and selection, `packages/` for installation and `reports/` for publication.
+Shared checks are in `file_crypto/`, `directories/`, `storage/`, `interfaces/`
+and `desktop/`. Each OS has its own directory. The BSD adapters also share
+`bsd/`. Separate campaigns use `campaigns/`.
+
+Start local test discovery in [tests/suites/](../../tools/lurker-lab/tests/suites/).
+It includes the subject and OS directories. The fixed coordinator controls
+keep their module names at the top level.
+
 | Component | Input | Output |
 | --- | --- | --- |
 | Catalog and planner | Versioned case definitions, host profiles, fixture lock, and site inventory | Ordered case keys, assertions, dependencies, and deadlines |
