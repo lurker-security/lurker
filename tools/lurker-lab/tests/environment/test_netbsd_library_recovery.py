@@ -14,7 +14,7 @@ class NetBSDLibraryRecoveryTests(unittest.TestCase):
     def fixture(self, root):
         job = root / "work/operations/20261207T003914Z-46870c06"
         job.mkdir(parents=True)
-        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["netbsd"]
+        host = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml").hosts["netbsd"]
         identity = Identity("netbsd", "NetBSD", "amd64", "11.1", "netbsd", "11.1", 1300, "/home/user", "machine", "boot", "/usr/pkg/bin/sudo")
         owner = {"schema": 1, "operation": job.name, "token": "a" * 32,
                  "machine": identity.machine, "boot": identity.boot, "uid": identity.uid, "host_id": identity.host_id}

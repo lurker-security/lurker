@@ -22,7 +22,7 @@ The installed command can run outside the product checkout.
 
 ## Prepare the site file
 
-Copy `tools/lurker-lab/examples/site.toml` to a private directory outside Git.
+Copy `tools/common/examples/site.toml` to a private directory outside Git.
 Follow the [inventory contract](INVENTORY.md).
 Include all eleven host IDs, even when you select one host for an operation.
 Set the SSH aliases, remote roots, tool paths, and build concurrency for your site.

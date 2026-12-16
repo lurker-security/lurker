@@ -132,7 +132,7 @@ class ReportCommandTests(unittest.TestCase):
         resume.assert_called_once_with("site", "20261212T000000Z-a1b2c3d4")
 
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
-        site = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml", package_qa=True)
+        site = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml", package_qa=True)
         absent = "macos/V01/apfs/apfs/inner/device/mixed/cli/passphrase/aes/default"
 
         def incomplete_candidates(lockfile, registered):

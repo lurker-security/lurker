@@ -11,7 +11,7 @@ from lurker_lab.common.transport.ssh import Identity, SSH
 
 class LockTests(unittest.TestCase):
     def test_resume_requires_identical_lock_ownership(self):
-        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
+        host = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml").hosts["debian"]
         identity = Identity("debian", "Linux", "x86_64", "6.12", "debian", "13", 1001,
                             "/home/tester", "machine-1", "boot-1", "/usr/bin/sudo")
         transport = SSH(host)

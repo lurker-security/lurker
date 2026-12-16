@@ -43,7 +43,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         subprocess.run([self.fixture.git, "-C", str(self.source), "add", "."], check=True)
         subprocess.run([self.fixture.git, "-C", str(self.source), "-c", "user.name=Native fixture", "-c", "user.email=fixture@invalid",
                         "commit", "--quiet", "-m", "Native source asset fixture"], check=True)
-        site = load_site(Path(__file__).resolve().parents[2] / "tests/fixtures/site-v1.toml")
+        site = load_site(Path(__file__).resolve().parents[3] / "common/tests/fixtures/site-v1.toml")
         self.site = replace(site, output_root=self.fixture.root / "coordinator", fixture_cache=self.fixture.root / "fixture-cache")
 
     def prepare(self, identifier="pilot-native-control", host="debian", suite="smoke"):

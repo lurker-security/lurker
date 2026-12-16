@@ -29,7 +29,7 @@ class BaseShellOnly:
 
 class BootstrapRecoveryTests(unittest.TestCase):
     def fixture(self, root):
-        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
+        host = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml").hosts["debian"]
         profile = load_profile(host.id)
         identity = SimpleNamespace(home="/home/tester", uid=1001, machine="machine", boot="boot", sudo="/usr/bin/sudo")
         operation = "20261207T003914Z-46870c06"

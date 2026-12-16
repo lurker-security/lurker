@@ -10,7 +10,7 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 | [lurker/crates/](../lurker/crates/) | Shared Rust core, CLI, desktop helper and desktop application. `lurker/crates/lurker-desktop/ui/` contains the Slint theme, fonts and icons. |
 | [assets/](../assets/) | Master artwork in `branding/`, design references in `design/`, README images in `readme/` and installer artwork in `linux/` and `macos/` |
 | [lurker/native/](../lurker/native/) | OS-specific adapters, shared patches and headers in `shared/`, directory engines in `folder/` |
-| [tools/lurker-lab/](../tools/lurker-lab/) | `lurker-env`, `lurker-build` and `lurker-test` share one private [site configuration](../tools/lurker-lab/examples/site.toml) |
+| [tools/lurker-lab/](../tools/lurker-lab/) | `lurker-env`, `lurker-build` and `lurker-test` share one private [site configuration](../tools/common/examples/site.toml) |
 | [tools/environment/](../tools/environment/) | Host preparation and prerequisite builders |
 | [tools/build/](../tools/build/) | Source checks, private backends and packaging |
 | [tools/qa/](../tools/qa/) | Package tests, case scripts and reports |

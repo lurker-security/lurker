@@ -31,7 +31,7 @@ class InspectionTests(unittest.TestCase):
             root = Path(temporary)
             native = root / "native"
             native.mkdir()
-            site = load_site(Path(__file__).resolve().parents[2] / "tests/fixtures/site-v1.toml")
+            site = load_site(Path(__file__).resolve().parents[3] / "common/tests/fixtures/site-v1.toml")
             raw = subprocess.check_output(["/bin/sh", "-c", IDENTITY_PROBE])
             fields = probe_fields(site.hosts["debian"], raw)
             native = (fields["system"], fields["arch"], fields.get("ID", ""))

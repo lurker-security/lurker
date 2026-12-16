@@ -20,7 +20,7 @@ class CLITests(unittest.TestCase):
             check_setup_release(load_profile("netbsd"), SimpleNamespace(release="10.1"))
 
     def test_invalid_site_and_host_stop_before_ssh(self):
-        example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+        example = Path(__file__).resolve().parents[3] / "common/examples/site.toml"
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "site.toml"
             path.write_text(example.read_text().replace("build_jobs = 2", "unknown = true\nbuild_jobs = 2"))
@@ -42,7 +42,7 @@ class CLITests(unittest.TestCase):
         self.assertEqual(error.exception.code, 64)
 
     def test_new_setup_outputs_are_private_before_qualification_uses_them(self):
-        example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+        example = Path(__file__).resolve().parents[3] / "common/examples/site.toml"
         with tempfile.TemporaryDirectory() as temporary:
             site = replace(load_site(example), output_root=Path(temporary) / "new-private-output")
             args = SimpleNamespace(resume=None, action="verify")

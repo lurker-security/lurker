@@ -6,7 +6,7 @@ The host ID selects the test cases. An alias can change without a change to the 
 
 ## Site file
 
-Use one private copy of the [site template](../../tools/lurker-lab/examples/site.toml)
+Use one private copy of the [site template](../../tools/common/examples/site.toml)
 for `lurker-env`, `lurker-build` and `lurker-test`. Pass its path with `--config`.
 The version 2 template sets the mother host and each of the eleven SSH
 hosts to `/srv/build/lurker`. Each machine owns its local directory. The

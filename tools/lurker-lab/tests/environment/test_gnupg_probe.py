@@ -15,7 +15,7 @@ from lurker_lab.common.checks.gnupg_probe import close_agent, probe, socket_abse
 
 class GnuPGProbeTests(unittest.TestCase):
     def test_probe_uses_configured_gpg_instead_of_path_fallback(self):
-        example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+        example = Path(__file__).resolve().parents[3] / "common/examples/site.toml"
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             native, override = root / "native", root / "alternate"

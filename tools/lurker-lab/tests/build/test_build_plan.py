@@ -38,7 +38,7 @@ class BuildPlanTests(unittest.TestCase):
                             "commit", "-qm", "local only"], check=True)
             (repo / "lurker/Cargo.lock").write_text("dirty")
             config = root / "site.toml"
-            example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+            example = Path(__file__).resolve().parents[3] / "common/examples/site.toml"
             worker_root = root / "native"
             config.write_text(example.read_text().replace("/srv/build/lurker", str(worker_root)))
             site = replace(load_site(config), output_root=root / "results")

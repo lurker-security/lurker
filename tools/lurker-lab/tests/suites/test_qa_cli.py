@@ -21,7 +21,7 @@ class PackageCommandTests(unittest.TestCase):
             packages = root / "packages"
             packages.mkdir()
             config = root / "site.toml"
-            example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+            example = Path(__file__).resolve().parents[3] / "common/examples/site.toml"
             config.write_text("".join(line for line in example.read_text().replace("/srv/build/lurker", str(root / "lab")).splitlines(True)
                                       if not line.startswith(("source_root", "build_jobs"))))
             from lurker_lab.common.transport.ssh import RemoteError
@@ -82,7 +82,7 @@ class PackageCommandTests(unittest.TestCase):
             packages = root / "packages"
             packages.mkdir()
             config = root / "site.toml"
-            example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+            example = Path(__file__).resolve().parents[3] / "common/examples/site.toml"
             config.write_text(example.read_text().replace("/srv/build/lurker", str(root / "lab")))
             with (patch("lurker_lab.suites.qa_planner.tools_identity", return_value=tool_identity()),
                   patch("lurker_lab.suites.coordinator.SSH", side_effect=RemoteError("offline")),

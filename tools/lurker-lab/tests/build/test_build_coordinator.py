@@ -34,7 +34,7 @@ class CoordinatorTests(unittest.TestCase):
         self.assertEqual(recovery["collect_until"], "2026-01-01T02:35:00.000Z")
 
     def test_eleven_hosts_duplicate_retry_and_recovery(self):
-        site = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml")
+        site = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml")
         plan = dict(operation="operation", deadline="2099-01-01T00:00:00Z",
                     hosts={key: asdict(host) for key, host in site.hosts.items()})
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
