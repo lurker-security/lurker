@@ -63,6 +63,7 @@ class Site:
     paths: dict[str, str]
     keep_builds: int = 5
     keep_test_rounds: int = 5
+    setup_owner: str = ""
 
     @property
     def roots(self):
@@ -192,7 +193,11 @@ def load_site(path: Path, *, package_qa=False) -> Site:
     except (OSError, tomllib.TOMLDecodeError) as error:
         raise ValueError(f"invalid site file {path}: {error}") from error
     known_fields(data, {"output_root", "parallel_hosts", "defaults", "hosts", "paths", "baseline_snapshot",
-                        "keep_builds", "keep_test_rounds"}, "site")
+                        "keep_builds", "keep_test_rounds", "setup_owner"}, "site")
+    owner = data.get("setup_owner", "")
+    if "setup_owner" in data and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*:[A-Za-z_][A-Za-z0-9_.-]*",
+                                                  clean_text(owner, "setup_owner")):
+        raise ValueError("setup_owner must be a login:group pair")
     paths = shared_layout(data.get("paths", {}))
     parallel = positive_integer(data.get("parallel_hosts"), "parallel_hosts", 11)
     output = local_path(data.get("output_root"), path.parent, "output_root")
@@ -240,4 +245,4 @@ def load_site(path: Path, *, package_qa=False) -> Site:
     digest = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     return Site(path, hosts, output, fixture, baseline, parallel, digest, paths,
                 positive_integer(data.get("keep_builds", 5), "keep_builds"),
-                positive_integer(data.get("keep_test_rounds", 5), "keep_test_rounds"))
+                positive_integer(data.get("keep_test_rounds", 5), "keep_test_rounds"), owner)
