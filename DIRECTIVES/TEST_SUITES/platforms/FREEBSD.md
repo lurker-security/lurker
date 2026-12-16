@@ -93,7 +93,7 @@ Use `--suite bsd-directory-storage` for CryFS, gocryptfs, and Cryptomator on exF
 Run the F01–F05, R02, V03, and GELI V09 development selection with the private site file and supplied package. The suite verifies the bundled Bitcoin PDF against the [storage fixture table](../FIXTURES.md). The suite supplies the [sealed reader bundle](../FIXTURES.md#reader-fixtures).
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages --host freebsd --suite freebsd-profile
+lurker-test pilot --packages ./packages --host freebsd --suite freebsd-profile
 ```
 
 The selection verifies the supplied package, installs it when needed, and runs the smoke cases. F01 checks three new GELI images. It reads each original image after the installed CLI creates it. It checks the encrypted sector size and AES-XTS password profile. It confirms native release before it removes the image. The selection restores the initial package state after the cases.
@@ -183,7 +183,7 @@ Use a disposable FreeBSD guest with `allow_reboot = true` in the site file. Inst
 Before F06, the coordinator reads the three bundled PDFs and creates `page.txt` from its fixed text. It verifies all four inputs against the [storage fixture table](../FIXTURES.md).
 
 ```sh
-lurker-test freebsd-shutdown --config site.toml --mountpoint "$mountpoint" \
+lurker-test freebsd-shutdown --mountpoint "$mountpoint" \
   --product-commit "$product_commit" --cli-sha256 "$cli_sha256" \
   --shutdown-reserve "$other_services_seconds"
 ```

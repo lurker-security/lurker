@@ -3,10 +3,12 @@
 ## Outcome
 
 Install [lurker-lab](../../tools/) on the coordinator.
+Run these examples from the repository root. Build reads `tools/conf/site.toml`
+by default. Set `--repo` to the checkout that contains the product commit.
 With the [version 2 site](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout), this command starts a fresh build on all eleven targets.
 
 ```sh
-lurker-build all --config site.toml --repo ./lurker --commit PRODUCT_COMMIT
+lurker-build all --repo . --commit PRODUCT_COMMIT
 ```
 
 Supply the inventory, prepared hosts, source repository and revision. Start one worker per target. Build one release
@@ -21,7 +23,7 @@ If the coordinator stops, collect the original operation by ID. To reproduce its
 HTML offline, use the saved results file.
 
 ```sh
-lurker-build collect --config site.toml --operation OPERATION_ID
+lurker-build collect --operation OPERATION_ID
 lurker-build report --results OUTPUT_ROOT/build/OPERATION_ID/results.json
 ```
 
@@ -77,7 +79,7 @@ Reuse a verified completed stage when possible. Record the actual revision for e
 Fix the reported cause. Run this command with the latest operation ID. Retry assigns a fresh destination.
 
 ```sh
-lurker-build retry --config site.toml --operation OPERATION_ID --repo ./lurker --commit PRODUCT_COMMIT
+lurker-build retry --operation OPERATION_ID --repo . --commit PRODUCT_COMMIT
 ```
 
 Use the same package version. The command checks the earlier receipts,
@@ -235,7 +237,7 @@ Use this optional command on the prepared hosts. Wait for other operations
 on the same hosts to finish first.
 
 ```sh
-lurker-build validate --config site.toml --repo ./lurker --commit PRODUCT_COMMIT
+lurker-build validate --repo . --commit PRODUCT_COMMIT
 ```
 
 The command checks out the selected commit. It runs B01, B02 and B03 on
@@ -244,7 +246,7 @@ BSD. Use the [source check requirements](CHECKS.md#source-validation) for
 native tools and pinned inputs.
 
 The command prints the paths to the JSON and HTML
-reports. Use `lurker-build collect --config site.toml --operation OPERATION_ID`
+reports. Use `lurker-build collect --operation OPERATION_ID`
 to resume collection. These checks can compile test binaries. They do not
 create a release or a package manifest. Neither the release command nor
 Test Suites runs these source checks.

@@ -55,7 +55,7 @@ Use the assigned physical Mac. Check the current tools, drivers, permissions and
 Use the installed suite and the site's macOS SSH configuration.
 
 ```sh
-lurker-test pilot --config "$SITE" --packages ./packages --host macos --suite macos-images --case M01
+lurker-test pilot --packages ./packages --host macos --suite macos-images --case M01
 ```
 
 The pilot uses the supplied DMG, verifies the installed app, runs two M01 cases, and restores the initial package state.

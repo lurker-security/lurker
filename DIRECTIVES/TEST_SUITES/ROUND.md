@@ -2,7 +2,7 @@
 
 Use the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements).
 The [approved interface](SCOPE.md#independent-tools) is
-`lurker-test all --config site.toml --packages ./packages`.
+`lurker-test all --packages ./packages`.
 It accepts [portable native packages](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
 For another run, repeat the command. For interrupted collection, use the original round ID.
 
@@ -13,7 +13,7 @@ The runner checks the assigned hosts directly. It never installs missing prerequ
 
 ## Package console
 
-Use one site file with all eleven assignments. Supply a directory of
+Run from the repository root with all eleven assignments in `tools/conf/site.toml`. Supply a directory of
 [native packages](../BUILD_AND_PACKAGING/packaging/package-interface.md).
 The directory can contain a manifest. Keep the same packages for repeated runs.
 Set [host permissions](SCOPE.md#host-permissions) per host.
@@ -21,8 +21,8 @@ Normal reboot procedures require `allow_reboot = true` on the assigned disposabl
 Each new test run creates a new round ID. Record this ID before you close the console.
 
 ```sh
-lurker-test all --config site.toml --packages ./packages
-lurker-test collect --config site.toml --round ROUND_ID
+lurker-test all --packages ./packages
+lurker-test collect --round ROUND_ID
 lurker-test report --round ROUND_ID --output-root TEST_ROOT/rounds
 ```
 
@@ -44,7 +44,7 @@ Use a fresh private output directory in the site file. Supply the portable
 package directory with or without a manifest.
 
 ```sh
-python -I run_native_acceptance.py --config site.toml --packages ./packages </dev/null
+python -I run_native_acceptance.py --config /path/to/checkout/tools/conf/site.toml --packages ./packages </dev/null
 ```
 
 The script checks direct package discovery offline. It runs `lurker-test all`
@@ -122,8 +122,8 @@ A matching pre-existing installation stays in place.
 A missing package blocks dependent work. The worker cannot use an unrelated local installation.
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages --host debian --suite file --suite storage
-lurker-test pilot --config site.toml --packages ./packages --host debian --suite storage --case S03
+lurker-test pilot --packages ./packages --host debian --suite file --suite storage
+lurker-test pilot --packages ./packages --host debian --suite storage --case S03
 ```
 
 Use one release throughout a pilot. Restore package changes after the last case.
@@ -150,7 +150,7 @@ lurker-test candidates --output-root TEST_ROOT/pilots --round PRODUCING_ROUND
 ## Development runs
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages --host debian --suite storage
+lurker-test pilot --packages ./packages --host debian --suite storage
 ```
 
 The default `smoke` selection has four cases per target. B05 checks installation,
@@ -161,7 +161,7 @@ S05 checks the installed window, native response and normal close.
 Require a reply from the original X11 window on Linux and BSD. On the Mac, check the original window and its focus through Accessibility.
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages \
+lurker-test pilot --packages ./packages \
   --host macos --suite macos-startup --case S05
 ```
 
@@ -274,7 +274,7 @@ These selections do not complete filesystem, device, desktop, recovery, or nativ
 To run the implemented selection on all eleven hosts, start one command:
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages --host all --suite implemented
+lurker-test pilot --packages ./packages --host all --suite implemented
 ```
 
 The planner freezes the selected keys, host assignments, storage inputs and package digests before SSH.
@@ -301,7 +301,7 @@ Use this procedure only for historical build rounds. Collect the original termin
 This command applies to a B04 failure caused by a nonprivate Cargo target directory before any native build child starts.
 
 ```sh
-lurker-test recover --config site.toml --round ROUND_ID --host macos
+lurker-test recover --round ROUND_ID --host macos
 ```
 
 The command verifies the original dispatch, boot, lock owner, and collected report bundle.
@@ -352,7 +352,7 @@ Monitor free space during the job. Stop new allocations at the recipe limit.
 The `linux-reboot` selection runs V10 on LUKS2, LUKS1, and VeraCrypt files with a Btrfs filesystem. It also runs V10 on CryFS, Cryptomator, and gocryptfs directory vaults on a plain Btrfs image. In the site file, set `allow_reboot = true` for the disposable Linux guest. The guest must have a normal shutdown command and must accept SSH connections again after it starts.
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages \
+lurker-test pilot --packages ./packages \
   --host debian --suite linux-reboot --case V10
 ```
 
@@ -360,7 +360,7 @@ The worker installs the saved native package once. For each case, it writes and 
 
 To run one format, give its full case key. For example, use `--case debian/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default` for LUKS1 on Debian.
 
-If the coordinator stops after the reboot request, use `lurker-test collect --config site.toml --round ROUND_ID` with the current site file. Collection uses the original request. If readback started and its result is uncertain, preserve the lock and fixture for reconciliation.
+If the coordinator stops after the reboot request, use `lurker-test collect --round ROUND_ID` with the current site file. Collection uses the original request. If readback started and its result is uncertain, preserve the lock and fixture for reconciliation.
 
 Collect the original pilot with its saved reboot request. A new pilot checks the current boot and its prerequisites directly.
 
@@ -371,7 +371,7 @@ The `netbsd-reboot` selection runs V10 on a CGD file with FFSv2 and a CryFS dire
 In the site file, set `hosts.netbsd.allow_reboot = true` for the assigned disposable NetBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages \
+lurker-test pilot --packages ./packages \
   --host netbsd --suite netbsd-reboot --case V10
 ```
 
@@ -386,7 +386,7 @@ If the coordinator stops after the reboot request, wait for SSH on the guest. Us
 Set `hosts.openbsd.allow_reboot = true` for the assigned disposable OpenBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages \
+lurker-test pilot --packages ./packages \
   --host openbsd --suite openbsd-reboot \
   --case openbsd/V10/softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default
 ```
@@ -400,7 +400,7 @@ If the coordinator stops after the reboot request, wait for SSH on the guest. Co
 Set `hosts.openbsd.allow_reboot = true` for the assigned disposable OpenBSD guest. Use a verified TGZ with the guest's matching runtime inventory. Reserve space for two 512 MiB files in the case work directory.
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages \
+lurker-test pilot --packages ./packages \
   --host openbsd --suite openbsd-reboot \
   --case openbsd/V10/raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default
 ```
@@ -416,7 +416,7 @@ If the coordinator stops after requesting the reboot, use `lurker-test collect` 
 Set `hosts.openbsd.allow_reboot = true` for the assigned disposable OpenBSD guest. Use a saved TGZ with a runtime inventory that matches this guest.
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages \
+lurker-test pilot --packages ./packages \
   --host openbsd --suite openbsd-reboot \
   --case openbsd/V10/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default
 ```
@@ -430,7 +430,7 @@ To run CRYPTO and CryFS in the same package installation, give both case keys. E
 Set `hosts.dragonflybsd.allow_reboot = true` for the assigned disposable DragonFly guest. Make sure that the guest accepts SSH connections after a normal reboot.
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages \
+lurker-test pilot --packages ./packages \
   --host dragonflybsd --suite dragonfly-reboot \
   --case dragonflybsd/V10/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default
 ```
@@ -451,14 +451,14 @@ Use an empty mountpoint and a parent without an existing `vault.img` file.
 Give the service a shutdown watchdog greater than 45 seconds. The case reserves 45 seconds for other shutdown services.
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages \
+lurker-test pilot --packages ./packages \
   --host freebsd --suite freebsd-reboot --case F06 \
   --case freebsd/V10/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default
 ```
 
 The worker runs both cases in order with the same installation. It uses a fresh image for each case and retires it before the next case uses the mountpoint. It saves a separate checkpoint for each reboot under the original host lock. It verifies the new boot of the same kernel and the installed CLI before readback. Each case checks five hashes in its original vault and verifies the installed package. The worker restores the initial package state after the last case. The report records one result per case and the original and new boots.
 
-If collection stops after a reboot request, use `lurker-test collect --config site.toml --round ROUND_ID`. The coordinator observes that request and uses the checkpoint for its case. Completed cases keep their original results. The round runs zero Lurker builds. If readback started and its completion is uncertain, preserve the original lock and fixture for reconciliation.
+If collection stops after a reboot request, use `lurker-test collect --round ROUND_ID`. The coordinator observes that request and uses the checkpoint for its case. Completed cases keep their original results. The round runs zero Lurker builds. If readback started and its completion is uncertain, preserve the original lock and fixture for reconciliation.
 
 ### BSD VeraCrypt file reboot
 
@@ -489,7 +489,7 @@ Use `lurker-test freebsd-shutdown --case V10` for the standalone GELI and UFS2 r
 If the coordinator exits after it requests the reboot, keep the original operation directory and use the current site file. Read the operation ID from the directory printed by the command.
 
 ```sh
-lurker-test freebsd-shutdown --config site.toml --resume OPERATION_ID
+lurker-test freebsd-shutdown --resume OPERATION_ID
 ```
 
 Resume verifies the saved reboot request, guest, kernel, and host lock. It uses the original installed CLI digest and committed payload to finish the readback. It sends no second reboot request and creates no new vault. If readback already started and has no verified completion record, retain the original fixture and logs for reconciliation. If readback completed, resume can finish releasing the lock and return the saved result.

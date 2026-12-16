@@ -13,7 +13,7 @@ Do not use OCR, a model service, or an AI agent during the test.
 Run this command from a console. The command waits for the result and report.
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages --host archlinux --suite frontend
+lurker-test pilot --packages ./packages --host archlinux --suite frontend
 ```
 
 Replace `archlinux` with the assigned host ID.

@@ -28,7 +28,7 @@ Native acceptance requires the installed command's ordered receipt and verified 
 Run all four file variants with one console command:
 
 ```sh
-lurker-test pilot --config site.toml --packages ./packages --host archlinux --suite policy
+lurker-test pilot --packages ./packages --host archlinux --suite policy
 ```
 
 Replace `archlinux` with the assigned Linux host ID. The package pilot selects nine cases.

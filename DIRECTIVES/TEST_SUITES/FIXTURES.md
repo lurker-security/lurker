@@ -54,7 +54,7 @@ to end at the verified auxiliary image boundary on OpenBSD.
 To verify an existing separate copy and store it in the local cache, run
 
 ```sh
-lurker-test prepare-reader-seeds --config site.toml --bundle reader-seeds-v1.tar.gz
+lurker-test prepare-reader-seeds --bundle reader-seeds-v1.tar.gz
 ```
 
 This optional command checks all three images. If a cached copy exists,
