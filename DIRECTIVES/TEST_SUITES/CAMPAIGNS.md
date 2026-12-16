@@ -26,7 +26,7 @@ Keep all three [Mac permissions](SCOPE.md#protect-the-physical-mac) false.
 Only the private APFS fixture is disposable.
 
 ```sh
-lurker-test campaign --packages ./packages --host macos --campaign cryptomator-fence --disposable
+lurker-test campaign --build BUILD_ID --host macos --campaign cryptomator-fence --disposable
 ```
 
 The installed CLI selects `Contents/Helpers` before `LURKER_BACKEND_DIR`.
@@ -55,12 +55,12 @@ helper unchanged. Do not substitute a development CLI or a VM.
 ## Linux storage campaign commands
 
 Assign one disposable Linux host in the eleven-host site. The examples use Debian.
-Use the same package directory as the ordinary round. Run each command separately.
+Use the same Build ID as the ordinary round. Run each command separately.
 Give the `--disposable` option only for a host that you can use for fault tests.
 
 ```sh
-lurker-test campaign --packages ./packages --host debian --campaign full-storage --disposable
-lurker-test campaign --packages ./packages --host debian --campaign io-error --disposable
+lurker-test campaign --build BUILD_ID --host debian --campaign full-storage --disposable
+lurker-test campaign --build BUILD_ID --host debian --campaign io-error --disposable
 ```
 
 Each command checks the assigned package and uses one B05 and B06 cycle.
@@ -99,7 +99,7 @@ It closes and reopens the vault before a second Firefox process reads the saved 
 The report compares both value hashes, the browser digest and the login UID.
 
 ```sh
-lurker-test campaign --packages ./packages --host debian --campaign firefox --disposable
+lurker-test campaign --build BUILD_ID --host debian --campaign firefox --disposable
 ```
 
 C05 uses the following routes. The OpenBSD route also checks the invoking user's file ownership and degraded recovery.
@@ -121,7 +121,7 @@ Use a separate configuration for ordinary rounds. The example assumes that
 the FreeBSD entry refers to the disposable target.
 
 ```sh
-lurker-test campaign --packages ./packages --host freebsd --campaign power-loss --disposable
+lurker-test campaign --build BUILD_ID --host freebsd --campaign power-loss --disposable
 ```
 
 C06 uses GELI on FreeBSD, CGD on NetBSD, softraid on OpenBSD, LUKS1 on
@@ -163,7 +163,7 @@ Select at least two package hosts. The file names must be different.
 The first host supplies the file for the single download test.
 
 ```sh
-lurker-test signatures --packages ./packages --host freebsd --host debian
+lurker-test signatures --build BUILD_ID --host freebsd --host debian
 ```
 
 The command needs space for two copies of each package and an extra copy of the first package.
@@ -178,7 +178,7 @@ The OpenBSD native signature check is a separate procedure.
 Assign a disposable OpenBSD host with `signify`, `pkg_sign`, `pkg_add` and `pkg_info`. Run C03 from the coordinator. The worker inspects the supplied package before the native checks.
 
 ```sh
-lurker-test campaign --packages ./packages --host openbsd --campaign signatures --disposable
+lurker-test campaign --build BUILD_ID --host openbsd --campaign signatures --disposable
 ```
 
 The command runs the native package installer in dry-run mode. It verifies refusal before enrollment, acceptance after enrollment, and signature mismatch after one change to a copy. It checks the package database and removes the temporary public key.
@@ -189,7 +189,7 @@ Assign a disposable OpenBSD host with an idle softraid controller and unused vno
 C04 uses two new 128 MiB file members under `/tmp`. Run the command on the coordinator.
 
 ```sh
-lurker-test campaign --packages ./packages --host openbsd --campaign raid1c-descriptor --disposable
+lurker-test campaign --build BUILD_ID --host openbsd --campaign raid1c-descriptor --disposable
 ```
 
 The command writes and closes a new mirror. With its descriptor held aside, Auto must refuse. Explicit membership must open both original members and recover the file and SQLite data. The command closes the array and restores the original descriptor. It opens the array with Auto and reads the data again. The worker records all ten steps and compares the original file hash with the hashes from both reopens.
