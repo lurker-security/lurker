@@ -244,7 +244,7 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
                 raise ValueError('guest reboot continuation request changed')
         else:
             atomic_json(local, packet)
-        remote = transfer_file(transport, interpreter, local, host.resolved_roots(changed.home)['work_root'])
+        remote = transfer_file(transport, interpreter, local, str(PurePosixPath(host.resolved_roots(changed.home)['work_root']) / plan['round']))
         digest = hashlib.sha256(local.read_bytes()).hexdigest()
         if package:
             atomic_json(intent, {'request_sha256': digest})

@@ -139,6 +139,8 @@ class ConsoleCollectionControls(unittest.TestCase):
             return SimpleNamespace(returncode=0, stderr=b'')
 
         def transfer(_transport, _python, path, target):
+            self.assertEqual(Path(target).name, round_id)
+            self.assertIn(path.name, {"tools.zip", "inputs.tar.gz", "request.json"})
             remote = private_directory(target) / (sha256_file(path) + Path(path).suffix)
             atomic_bytes(remote, Path(path).read_bytes())
             return str(remote)

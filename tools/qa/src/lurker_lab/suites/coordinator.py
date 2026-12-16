@@ -218,6 +218,7 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
     envelope_path, request_path = local / "dispatch.json", local / "request.json"
     transport = SSH(host)
     roots = host.resolved_roots(identity.home)
+    transfer_root = Path(roots["work_root"]) / plan["round"]
 
     def check_launch_permission():
         if len(host.test_devices) != len(host.devices):
@@ -288,16 +289,16 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
                 transferred = prepare_transfer(root)
                 request = {"schema": 1, "round": plan["round"], "host": load_json(frozen["files"]["inventory.json"])["hosts"][host.id],
                            "identity": identity.record(), "token": token, "plan_sha256": frozen["plan_sha256"],
-                           "archive": str(Path(roots["work_root"]) / (transferred["sha256"] + ".gz")),
-                           "archive_sha256": transferred["sha256"], "tools_path": str(Path(roots["work_root"]) / (hashlib.sha256(frozen["files"]["tools.zip"]).hexdigest() + ".zip")),
+                           "archive": str(transfer_root / (transferred["sha256"] + ".gz")),
+                           "archive_sha256": transferred["sha256"], "tools_path": str(transfer_root / (hashlib.sha256(frozen["files"]["tools.zip"]).hexdigest() + ".zip")),
                            "tools_sha256": hashlib.sha256(frozen["files"]["tools.zip"]).hexdigest(),
                            "python": bootstrap}
                 atomic_json(request_path, request)
             bootstrap = request["python"]
             for path, expected in ((root / "tools.zip", request["tools_path"]), (root / "launch/inputs.tar.gz", request["archive"])):
-                if prepare(transfer_file, transport, bootstrap, path, roots["work_root"]) != expected:
+                if prepare(transfer_file, transport, bootstrap, path, str(transfer_root)) != expected:
                     raise ValueError("native input transfer has an unexpected identity")
-            remote_request = prepare(transfer_file, transport, bootstrap, request_path, roots["work_root"])
+            remote_request = prepare(transfer_file, transport, bootstrap, request_path, str(transfer_root))
             envelope = {"schema": 1, "bootstrap": bootstrap, "remote_request": remote_request,
                         "request_sha256": sha256_file(request_path), "job_root": str(qa_directory(roots, plan["round"]))}
             atomic_json(envelope_path, envelope)
