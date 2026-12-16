@@ -24,7 +24,7 @@ SCRIPT = "_assets/signatures/test-release-signatures.py"
 
 
 def execute(work, packages, hosts):
-    version = tools_identity()
+    version = tools_identity("qa")
     trace = {"suite_commit": version["commit"], "hosts": hosts, "artifacts": {}, "selected": None, "exit": None}
     missing = [name for name in ("gpg", "gpgv", "gpgconf") if not shutil.which(name)]
     if missing:

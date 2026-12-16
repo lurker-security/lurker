@@ -23,6 +23,7 @@ from lurker_lab.common.transport.guest_reboot import (
 from lurker_lab.suites.bundles import load_json, regular_bytes
 from lurker_lab.suites.collection import collection_lock
 from lurker_lab.suites.fixtures import qualification_fixtures
+from lurker_lab.suites.qa_planner import qa_tools
 from .freebsd_shutdown_payload import FIXTURE_ROOT, SHUTDOWN_CASES
 from lurker_lab.suites.storage.payload_spec import payload_expectations
 from lurker_lab.suites.schema import digest
@@ -301,7 +302,7 @@ def _run_shutdown(host, target, candidate, product_commit, shutdown_reserve, cas
         result['key'] = V10_KEY
     guard, owner, started = None, None, False
     try:
-        identity = tools_identity()
+        identity = qa_tools(tools_identity("qa"))
         archive = local / 'tools.zip'
         package_tools(archive, identity)
         lock, payloads = qualification_fixtures()

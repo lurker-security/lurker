@@ -57,7 +57,7 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
         inventory["selection"] = {"campaign": campaign, "disposable": True}
         kind = "campaign"
     catalog, rows = assigned_catalog(host_records, inventory.get("selection", {}))
-    version = qa_tools(version or tools_identity())
+    version = qa_tools(version or tools_identity("qa"))
     prepare_layout(site.roots)
     root = private_directory(qa_base(site))
     with tempfile.TemporaryDirectory(prefix=".qa-inputs-", dir=root) as temporary:
