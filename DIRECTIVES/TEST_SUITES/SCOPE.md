@@ -14,23 +14,24 @@ See the [package console](ROUND.md#package-console) and [acceptance criteria](AC
 | Tool | Operator supplies | Tool does | Output |
 | --- | --- | --- | --- |
 | Environment Setup (`lurker-env`) | Site inventory and requested setup inputs | Prepare or verify hosts. Provide an editable clone when requested. | Readiness report |
-| Build (`lurker-build`) | Prepared hosts, product source and revision | Compile and package once per requested target. Run source checks only on request. | Portable native packages, manifest and build report |
-| Test Suites (`lurker-test`) | Prepared hosts and existing native packages | Verify, install as necessary, exercise and restore | QA report, case results and raw logs |
+| Build (`lurker-build`) | Prepared hosts, product source and revision | Compile and package once per requested target. Run source checks only on request. | Native packages, manifest and build report |
+| Test Suites (`lurker-test`) | Prepared hosts and a published Build ID | Verify, install as necessary, exercise and restore | QA report, case results and raw logs |
 
-Each tool must run without a previous run of either other tool. Never start
-another tool automatically, including after an error, retry or reboot.
-The tools can share an inventory, SSH transport, host identity checks, locks,
-file transfer and read-only probes. They must work with separate output roots.
-No tool may require another tool's report, setup receipt or run archive.
+Run Setup once and again when prerequisites change. An independently
+prepared host can go directly to Build. Build publishes one package per
+successful target. QA reads the [release manifest](../BUILD_AND_PACKAGING/packaging/package-interface.md)
+and the existing package on each target. Select a specific Build ID for
+each run. Repeat QA against that ID while the release is available.
 
-The operator can use an existing OS and install prerequisites independently.
-Build can use any suitable source checkout. Tests must accept [native packages](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs)
-from Build or another producer. Record the package SHA-256 and suite revision
-separately. Record an unknown product revision when the producer did not supply one.
+Run each command independently. Never start another tool automatically,
+including after an error, retry or reboot. Share the site configuration,
+package paths and common utilities. QA requires no Build report, source
+checkout or Setup receipt. Record the product commit, package SHA-256 and
+suite revision separately.
 
 **Developer hosts.** Use the existing development environment. Leave source
 checkouts, Git, compilers and package tools in place. If a new package is
-necessary, run Build separately. Give QA the resulting package files.
+necessary, run Build separately. Give QA the new Build ID.
 QA uses the same bytes throughout the round. Do not fetch source, check out
 a revision, run product source tests, build Lurker or create a replacement
 package during QA. A test can compile its own observer. Ship the test
