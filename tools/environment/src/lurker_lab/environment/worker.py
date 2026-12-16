@@ -167,6 +167,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         from . import netbsd, x11_directory
         native_changes, settings = netbsd.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
+        capabilities.append(netbsd.desktop_capability())
         x11_changes, x11_settings = x11_directory.prepare(identity, job, apply=request['action'] == 'apply')
         changes.extend(x11_changes)
         capabilities.append(capability(
