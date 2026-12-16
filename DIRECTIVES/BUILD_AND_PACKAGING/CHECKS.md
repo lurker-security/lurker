@@ -108,7 +108,7 @@ If checkout space is unavailable, block execution before checkout and publish al
 
 After all cases finish, remove only that worker's remaining disposable `cargo-target` directory.
 Require a private job directory and closed native resources before removal.
-After a verified release transfer, remove only the matching private Build checkout and duplicate package.
+After a verified release transfer, remove the matching private Build checkout, duplicate package, staging files and private work directory. Keep the published package and logs.
 Do not touch the developer's checkout or a checkout you cannot identify.
 Do not follow a target symlink or remove a target with an unverified owner.
 Write the retirement observation in the host evidence. Retain the machine lock if removal cannot be verified.
