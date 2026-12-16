@@ -51,6 +51,9 @@ class GuestRebootTests(unittest.TestCase):
                 result = run(site, host, before, expected_release=after.release)
                 self.assertEqual(result["status"], "ready")
                 self.assertFalse(result["lock_retained"])
+                root = site.roots["setup_root"]
+                for path in (root, root / "reboot", root / "reboot" / result["operation"]):
+                    self.assertEqual(path.stat().st_mode & 0o777, 0o700)
                 again = run(site, host, after, resume=result["operation"])
                 self.assertEqual(again["status"], "ready")
                 self.assertEqual(launch.call_count, 1)

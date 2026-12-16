@@ -20,7 +20,7 @@ def run(site, host, identity, *, expected_release=None, resume=None, timeout=300
     validate_target(host, expected_release, resume)
     if identity.system == "Darwin":
         raise ValueError("guest reboot requires an assigned disposable guest; macOS is excluded")
-    prepare_layout(site.roots)
+    prepare_layout(site.roots, "setup_root")
     reboot_root = site.roots["setup_root"] / "reboot"
     transport = SSH(host)
     if resume:
@@ -37,7 +37,8 @@ def run(site, host, identity, *, expected_release=None, resume=None, timeout=300
         native_probe = capture(transport, host, identity)
         operation = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
         directory = reboot_root / operation
-        directory.mkdir(parents=True, mode=0o700)
+        reboot_root.mkdir(mode=0o700, exist_ok=True)
+        directory.mkdir(mode=0o700)
         manifest = {"schema": 1, "operation": operation, "host_id": host.id, "inventory_sha256": site.sha256,
                     "before": identity.record(), "expected_release": expected_release, "token": uuid.uuid4().hex,
                     "tools_commit": tools_identity("environment")["commit"], "script_sha256": hashlib.sha256(REBOOT.encode()).hexdigest(),
