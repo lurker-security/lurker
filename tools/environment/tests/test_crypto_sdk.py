@@ -29,8 +29,10 @@ class CryptoSDKTests(unittest.TestCase):
     def test_require_the_exact_operation(self):
         with patch.object(sdk.subprocess, "run") as run:
             run.return_value.returncode = 0
-            run.return_value.stdout = b"--require-pqc-encryption\n"
+            run.return_value.stdout = b"--require-pqc-encryption\ncfg:version:2.5.5\n"
             run.return_value.stderr = b"  -recip_kdf val\n"
+            self.assertFalse(sdk.supported("gpg", "/gpg", {}))
+            run.return_value.stdout = b"--require-pqc-encryption\ncfg:version:2.5.14\n"
             self.assertTrue(sdk.supported("gpg", "/gpg", {}))
             self.assertTrue(sdk.supported("openssl", "/openssl", {}))
             run.return_value.stderr = b"-recip_kdf_other"

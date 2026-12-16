@@ -2,8 +2,8 @@
 
 The CLI embeds age. Install GnuPG and a compatible OpenSSL executable and libcrypto for the GnuPG and CMS cases. Select the tools under the same login environment as the installed CLI. Keep the user's own keys outside test fixtures.
 
-Apply checks for GnuPG's `--require-pqc-encryption` and OpenSSL CMS's
-`-recip_kdf`. For missing options it builds the corresponding
+Apply checks for GnuPG's `--require-pqc-encryption`, Kyber key protection
+(2.5.14 and later) and OpenSSL CMS's `-recip_kdf`. For missing features it builds the corresponding
 [pinned provider](../../tools/environment/src/lurker_lab/environment/crypto_sdk.py)
 under `CACHE_ROOT/sdks` as the login user. GnuPG uses the bundled Unix sources
 and a native pinentry. OpenSSL uses its own shared libraries and module directory.

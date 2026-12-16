@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import re
 import subprocess
 import tarfile
 import tempfile
@@ -64,7 +65,16 @@ def supported(name, path, environment):
     options, marker = (["--no-options", "--dump-options"], b"--require-pqc-encryption") if name == "gpg" else (
         ["cms", "-help"], b"-recip_kdf")
     result = subprocess.run([path, *options], env=environment, capture_output=True, timeout=30)
-    return result.returncode == 0 and marker in (result.stdout + result.stderr).split()
+    if result.returncode or marker not in (result.stdout + result.stderr).split():
+        return False
+    if name == "gpg":
+        # Leap's 2.5.5 advertises Kyber but fails to generate the protected
+        # second key. GnuPG 2.5.14 added agent support for Kyber protection.
+        config = subprocess.run([path, "--no-options", "--with-colons", "--list-config", "version"],
+                                env=environment, capture_output=True, timeout=30)
+        version = re.search(rb"^cfg:version:(\d+)\.(\d+)\.(\d+)", config.stdout, re.MULTILINE)
+        return config.returncode == 0 and bool(version) and tuple(map(int, version.groups())) >= (2, 5, 14)
+    return True
 
 
 def install(name, host, cache, journal, environment):
