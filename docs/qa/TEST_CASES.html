@@ -184,7 +184,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <body class="nojs">
 <header><div class="wrap">
 <h1><span>Lurker</span> / Test inventory</h1>
-<div class="summary"><b>1798 selected · 1886 available · 11 hosts</b>
+<div class="summary"><b>1854 selected · 1886 available · 11 hosts</b>
 <small>88 case IDs across all scopes · Example permissions</small></div>
 </div></header>
 <nav aria-label="Inventory views"><div class="wrap">
@@ -219,8 +219,8 @@ body:has(dialog[open]) { overflow:hidden; }
 <button type="reset" id="clear">Reset</button>
 </div>
 <div id="scope" class="scope" role="group" aria-label="Variant scope">
-<label><input type="checkbox" name="scope" value="selected" checked>Selected <span>1798</span></label>
-<label><input type="checkbox" name="scope" value="excluded">Excluded <span>88</span></label>
+<label><input type="checkbox" name="scope" value="selected" checked>Selected <span>1854</span></label>
+<label><input type="checkbox" name="scope" value="excluded">Excluded <span>32</span></label>
 <label><input type="checkbox" name="scope" value="build">Build only <span>55</span></label>
 <label><input type="checkbox" name="scope" value="alias">Alias <span>19</span></label>
 <label><input type="checkbox" name="scope" value="optional">Optional USB <span>2</span></label>
@@ -4026,165 +4026,165 @@ body:has(dialog[open]) { overflow:hidden; }
 </ul></div></details>
 <details class="procedure" id="V10"><summary><span class="id">V10</span><span>Reopen after normal reboot</span><span class="count">53</span></summary>
 <div class="body"><p class="action">On a disposable guest, reboot with a test vault open after the append phase.</p><p class="criterion"><strong>Expected</strong> Observe a new boot ID. Reopen normally and match five hashes. Record shutdown configuration and clean final resource inventory.</p><ul class="variants">
-<li class="variant" data-host="archlinux" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">archlinux/V10/cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/V10/cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Arch Linux · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="archlinux" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">archlinux/V10/cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/V10/cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Arch Linux · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="archlinux" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">archlinux/V10/gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/V10/gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Arch Linux · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="archlinux" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">archlinux/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Arch Linux · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="archlinux" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">archlinux/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Arch Linux · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="archlinux" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">archlinux/V10/veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/V10/veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Arch Linux · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="debian" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">debian/V10/cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="debian" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">debian/V10/cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Debian · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="debian" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">debian/V10/cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="debian" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">debian/V10/cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Debian · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="debian" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">debian/V10/gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="debian" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">debian/V10/gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Debian · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="debian" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">debian/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="debian" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">debian/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Debian · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="debian" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">debian/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="debian" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">debian/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Debian · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="debian" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">debian/V10/veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="debian" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">debian/V10/veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Debian · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="dragonflybsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">dragonflybsd/V10/cryfs/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="dragonflybsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">dragonflybsd/V10/cryfs/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">DragonFly BSD · dragonfly-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="162" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · dragonfly-reboot</small></li>
-<li class="variant" data-host="dragonflybsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">dragonflybsd/V10/cryptomator/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · dragonfly-reboot</small></li>
+<li class="variant" data-host="dragonflybsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">dragonflybsd/V10/cryptomator/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">DragonFly BSD · dragonfly-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="162" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · dragonfly-reboot</small></li>
-<li class="variant" data-host="dragonflybsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">dragonflybsd/V10/gocryptfs/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · dragonfly-reboot</small></li>
+<li class="variant" data-host="dragonflybsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">dragonflybsd/V10/gocryptfs/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">DragonFly BSD · dragonfly-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="162" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · dragonfly-reboot</small></li>
-<li class="variant" data-host="dragonflybsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">dragonflybsd/V10/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · dragonfly-reboot</small></li>
+<li class="variant" data-host="dragonflybsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">dragonflybsd/V10/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">DragonFly BSD · dragonfly-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · dragonfly-reboot</small></li>
-<li class="variant" data-host="dragonflybsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">dragonflybsd/V10/veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · dragonfly-reboot</small></li>
+<li class="variant" data-host="dragonflybsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">dragonflybsd/V10/veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">DragonFly BSD · bsd-veracrypt-reboot · private-files <button type="button" class="checks" data-list="163" aria-haspopup="dialog">72 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · dragonfly-reboot</small></li>
-<li class="variant" data-host="fedora" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">fedora/V10/cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · dragonfly-reboot</small></li>
+<li class="variant" data-host="fedora" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">fedora/V10/cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Fedora · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="fedora" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">fedora/V10/cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="fedora" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">fedora/V10/cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Fedora · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="fedora" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">fedora/V10/gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="fedora" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">fedora/V10/gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Fedora · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="fedora" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">fedora/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="fedora" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">fedora/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Fedora · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="fedora" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">fedora/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="fedora" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">fedora/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Fedora · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="fedora" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">fedora/V10/veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="fedora" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">fedora/V10/veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Fedora · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="freebsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">freebsd/V10/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="freebsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">freebsd/V10/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">FreeBSD · freebsd-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="229" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · freebsd-reboot</small></li>
-<li class="variant" data-host="freebsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">freebsd/V10/cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · freebsd-reboot</small></li>
+<li class="variant" data-host="freebsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">freebsd/V10/cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">FreeBSD · freebsd-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="229" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · freebsd-reboot</small></li>
-<li class="variant" data-host="freebsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">freebsd/V10/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · freebsd-reboot</small></li>
+<li class="variant" data-host="freebsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">freebsd/V10/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">FreeBSD · freebsd-geli-reboot · private-freebsd-shutdown-image <button type="button" class="checks" data-list="190" aria-haspopup="dialog">6 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · freebsd-reboot</small></li>
-<li class="variant" data-host="freebsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">freebsd/V10/gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · freebsd-reboot</small></li>
+<li class="variant" data-host="freebsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">freebsd/V10/gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">FreeBSD · freebsd-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="229" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · freebsd-reboot</small></li>
-<li class="variant" data-host="freebsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">freebsd/V10/pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · freebsd-reboot</small></li>
+<li class="variant" data-host="freebsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">freebsd/V10/pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">FreeBSD · freebsd-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="229" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · freebsd-reboot</small></li>
-<li class="variant" data-host="freebsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">freebsd/V10/veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · freebsd-reboot</small></li>
+<li class="variant" data-host="freebsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">freebsd/V10/veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">FreeBSD · bsd-veracrypt-reboot · private-files <button type="button" class="checks" data-list="230" aria-haspopup="dialog">72 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · freebsd-reboot</small></li>
-<li class="variant" data-host="gentoo" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">gentoo/V10/cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · freebsd-reboot</small></li>
+<li class="variant" data-host="gentoo" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">gentoo/V10/cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Gentoo · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="gentoo" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">gentoo/V10/cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="gentoo" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">gentoo/V10/cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Gentoo · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="gentoo" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">gentoo/V10/gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="gentoo" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">gentoo/V10/gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Gentoo · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="gentoo" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">gentoo/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="gentoo" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">gentoo/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Gentoo · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="gentoo" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">gentoo/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="gentoo" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">gentoo/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Gentoo · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="gentoo" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">gentoo/V10/veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="gentoo" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">gentoo/V10/veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Gentoo · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="netbsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">netbsd/V10/cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="netbsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">netbsd/V10/cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">NetBSD · netbsd-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · netbsd-reboot</small></li>
-<li class="variant" data-host="netbsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">netbsd/V10/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · netbsd-reboot</small></li>
+<li class="variant" data-host="netbsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">netbsd/V10/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">NetBSD · netbsd-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="229" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · netbsd-reboot</small></li>
-<li class="variant" data-host="openbsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">openbsd/V10/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · netbsd-reboot</small></li>
+<li class="variant" data-host="openbsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">openbsd/V10/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">OpenBSD · openbsd-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="229" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · openbsd-reboot</small></li>
-<li class="variant" data-host="openbsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">openbsd/V10/raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · openbsd-reboot</small></li>
+<li class="variant" data-host="openbsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">openbsd/V10/raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">OpenBSD · openbsd-raid1c-reboot · private-files <button type="button" class="checks" data-list="338" aria-haspopup="dialog">72 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · openbsd-reboot</small></li>
-<li class="variant" data-host="openbsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">openbsd/V10/softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · openbsd-reboot</small></li>
+<li class="variant" data-host="openbsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">openbsd/V10/softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">OpenBSD · openbsd-storage-reboot · encrypted-file <button type="button" class="checks" data-list="339" aria-haspopup="dialog">98 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · openbsd-reboot</small></li>
-<li class="variant" data-host="openbsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">openbsd/V10/veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · openbsd-reboot</small></li>
+<li class="variant" data-host="openbsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">openbsd/V10/veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">OpenBSD · bsd-veracrypt-reboot · private-files <button type="button" class="checks" data-list="230" aria-haspopup="dialog">72 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · openbsd-reboot</small></li>
-<li class="variant" data-host="opensuse" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">opensuse/V10/cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · openbsd-reboot</small></li>
+<li class="variant" data-host="opensuse" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">opensuse/V10/cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">openSUSE · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="opensuse" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">opensuse/V10/cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="opensuse" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">opensuse/V10/cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">openSUSE · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="opensuse" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">opensuse/V10/gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="opensuse" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">opensuse/V10/gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">openSUSE · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="opensuse" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">opensuse/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="opensuse" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">opensuse/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">openSUSE · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="opensuse" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">opensuse/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="opensuse" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">opensuse/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">openSUSE · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="opensuse" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">opensuse/V10/veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="opensuse" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">opensuse/V10/veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">openSUSE · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="ubuntu" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">ubuntu/V10/cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="ubuntu" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">ubuntu/V10/cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Ubuntu · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="ubuntu" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">ubuntu/V10/cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="ubuntu" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">ubuntu/V10/cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Ubuntu · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="ubuntu" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">ubuntu/V10/gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="ubuntu" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">ubuntu/V10/gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default</code>
 <div class="meta">Ubuntu · linux-directory-reboot · encrypted-directory <button type="button" class="checks" data-list="116" aria-haspopup="dialog">76 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="ubuntu" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">ubuntu/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="ubuntu" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">ubuntu/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Ubuntu · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="ubuntu" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">ubuntu/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="ubuntu" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">ubuntu/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Ubuntu · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
-<li class="variant" data-host="ubuntu" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">ubuntu/V10/veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
+<li class="variant" data-host="ubuntu" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">ubuntu/V10/veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Ubuntu · linux-storage-reboot · encrypted-file <button type="button" class="checks" data-list="117" aria-haspopup="dialog">99 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
+<small>Selected for package QA. Named suites · linux-reboot</small></li>
 </ul></div></details>
 </section>
 <section class="family" id="family-R"><div class="family-head"><h3>Application data and recovery</h3><a href="../../DIRECTIVES/TEST_SUITES/REGRESSION.md">Specification</a></div>
@@ -6170,9 +6170,9 @@ body:has(dialog[open]) { overflow:hidden; }
 </ul></div></details>
 <details class="procedure" id="F06"><summary><span class="id">F06</span><span>GELI shutdown service</span><span class="count">1</span></summary>
 <div class="body"><p class="action">On an assigned guest, run the configured shutdown cohort with a mounted GELI/XFS file.</p><p class="criterion"><strong>Expected</strong> Verify the enabled shutdown service and its watchdog budget before reboot. Require a new boot identity and five matching hashes.</p><ul class="variants">
-<li class="variant" data-host="freebsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">freebsd/F06/geli/xfs/inner/file/mixed/cli/passphrase/aes/normal-shutdown</code>
+<li class="variant" data-host="freebsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">freebsd/F06/geli/xfs/inner/file/mixed/cli/passphrase/aes/normal-shutdown</code>
 <div class="meta">FreeBSD · freebsd-geli-reboot · private-freebsd-shutdown-image <button type="button" class="checks" data-list="190" aria-haspopup="dialog">6 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · freebsd-reboot</small></li>
+<small>Selected for package QA. Named suites · freebsd-reboot</small></li>
 </ul></div></details>
 </section>
 <section class="family" id="family-N"><div class="family-head"><h3>NetBSD</h3><a href="../../DIRECTIVES/TEST_SUITES/platforms/NETBSD.md">Specification</a></div>
@@ -6208,9 +6208,9 @@ body:has(dialog[open]) { overflow:hidden; }
 </ul></div></details>
 <details class="procedure" id="N06"><summary><span class="id">N06</span><span>CGD and ZFS shutdown</span><span class="count">1</span></summary>
 <div class="body"><p class="action">Reboot an assigned guest with a CGD/ZFS fixture under the documented graceful pool-export configuration.</p><p class="criterion"><strong>Expected</strong> Match the pool GUID, recovery parameters, new boot identity and five reopened hashes. Forced import fails this case.</p><ul class="variants">
-<li class="variant" data-host="netbsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">netbsd/N06/cgd/zfs/inner/file/mixed/cli/passphrase/aes/normal-shutdown</code>
+<li class="variant" data-host="netbsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">netbsd/N06/cgd/zfs/inner/file/mixed/cli/passphrase/aes/normal-shutdown</code>
 <div class="meta">NetBSD · netbsd-storage-reboot · encrypted-file <button type="button" class="checks" data-list="303" aria-haspopup="dialog">100 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · netbsd-reboot</small></li>
+<small>Selected for package QA. Named suites · netbsd-reboot</small></li>
 </ul></div></details>
 </section>
 <section class="family" id="family-O"><div class="family-head"><h3>OpenBSD</h3><a href="../../DIRECTIVES/TEST_SUITES/platforms/OPENBSD.md">Specification</a></div>
@@ -6335,9 +6335,9 @@ body:has(dialog[open]) { overflow:hidden; }
 </ul></div></details>
 <details class="procedure" id="Y07"><summary><span class="id">Y07</span><span>Three directory engines across one reboot</span><span class="count">1</span></summary>
 <div class="body"><p class="action">Reboot a permitted guest with all three directory engines on one plain HAMMER2 partition.</p><p class="criterion"><strong>Expected</strong> Verify the new boot identity. Reopen each original vault and verify five hashes per engine.</p><ul class="variants">
-<li class="variant" data-host="dragonflybsd" data-scope="excluded" data-status="registered"><span class="state excluded">Excluded</span> <code class="key">dragonflybsd/Y07/none/hammer2/backing/device-backed-dir/mixed/cli/passphrase/none/normal-shutdown</code>
+<li class="variant" data-host="dragonflybsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">dragonflybsd/Y07/none/hammer2/backing/device-backed-dir/mixed/cli/passphrase/none/normal-shutdown</code>
 <div class="meta">DragonFly BSD · dragonfly-combined-reboot · Native virtual disk or assigned partition <button type="button" class="checks" data-list="178" aria-haspopup="dialog">204 checks</button></div>
-<small>Requires allow_reboot = true. Named suites · dragonfly-reboot</small></li>
+<small>Selected for package QA. Named suites · dragonfly-reboot</small></li>
 </ul></div></details>
 <details class="procedure" id="Y08"><summary><span class="id">Y08</span><span>FAT32 exchange file</span><span class="count">1</span></summary>
 <div class="body"><p class="action">Create a FAT32 exchange file of at least 260 MiB. Reopen with the installed wrapper.</p><p class="criterion"><strong>Expected</strong> Verify the FAT capacity, cluster size of at least 4 KiB, aligned data region and caller ownership.</p><ul class="variants">
