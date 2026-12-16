@@ -14,11 +14,12 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 | [tools/common/](../tools/common/) | Shared SSH transport, site configuration, package formats and worker archive support |
 | [tools/environment/](../tools/environment/) | Host preparation and prerequisite builders |
 | [tools/build/](../tools/build/) | Source checks, private backends and packaging |
-| [tools/qa/](../tools/qa/) | Package tests, case scripts and reports |
+| [tools/qa/](../tools/qa/) | Package tests, [case descriptions](../tools/qa/cases/inventory.json), [fixtures](../tools/qa/fixtures/) and [templates](../tools/qa/templates/) |
 | [tools/standalone/dragonfly/](../tools/standalone/dragonfly/) | [DragonFly development pilots](../DIRECTIVES/TEST_SUITES/platforms/DRAGONFLYBSD.md) that combine staged components with mount checks |
 | [tools/standalone/remote/](../tools/standalone/remote/) | [Remote jobs](../DIRECTIVES/TEST_SUITES/REMOTE.md) for source and native component checks |
-| `DIRECTIVES/` | Current specifications, open plans and roadmap |
-| `docs/research/` | Dated engineering studies and assessments |
+| `DIRECTIVES/` | Markdown instructions, specifications, open plans and roadmap |
+| [docs/qa/](qa/) | Generated [test case inventory](qa/TEST_CASES.html) |
+| [docs/research/](research/) | Engineering studies and inactive source and patch samples |
 
 ## Development tools
 
@@ -34,7 +35,7 @@ python tools/qa/lurker_test.py --help
 The installed commands are `lurker-env`, `lurker-build` and `lurker-test`.
 Each accepts the same arguments as its checkout launcher. Setup prepares the hosts.
 Build produces the packages. QA accepts existing packages and can test them repeatedly.
-The optional remote jobs in `tools/standalone/remote/` use separate development recipes.
+The optional remote jobs in `tools/standalone/remote/` use the same site configuration and separate [development recipes](../tools/standalone/remote/recipes/).
 
 For Python imports from the checkout, set `PYTHONPATH=tools/common/src`.
 Each tool has its own `src/` and `tests/`. The shared package loads the other
