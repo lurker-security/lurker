@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -6,10 +7,31 @@ from unittest.mock import patch
 
 from lurker_lab.common.source import private_directory
 from lurker_lab.environment.build_inputs import fingerprint
-from lurker_lab.environment.linux_filesystem import prepare, recipe_inputs
+from lurker_lab.environment.linux_filesystem import prepare, recipe_inputs, share_lkl_archive
 
 
 class LinuxFilesystemTests(unittest.TestCase):
+    def test_lkl_download_survives_a_new_build_key_and_is_rechecked(self):
+        revision = "a" * 40
+        archive = f"lkl-{revision}.tar.gz"
+        digest = hashlib.sha256(b"pinned").hexdigest()
+        with tempfile.TemporaryDirectory() as directory, patch("urllib.request.build_opener") as network:
+            root = Path(directory)
+            helper = root / "linux_sources.py"
+            helper.write_text(f'SOURCES = {{"lkl": ("lkl/linux", "{revision}")}}\n'
+                              f'SOURCE_ARCHIVE_SHA256 = {{"lkl": "{digest}"}}\n')
+            original, second, third = (private_directory(root / name / "sources") for name in ("one", "two", "three"))
+            (original / archive).write_bytes(b"pinned")
+            (original / "patched").mkdir()
+            share_lkl_archive(helper, second, root / "downloads")
+            self.assertTrue((second / archive).samefile(root / "downloads" / digest))
+            self.assertFalse((second / "patched").exists())
+            (root / "downloads" / digest).write_bytes(b"damaged")
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                share_lkl_archive(helper, third, root / "downloads")
+            self.assertFalse((third / archive).exists())
+            network.assert_not_called()
+
     def test_checkout_includes_the_driver_builder_and_source_helper_in_its_cache_key(self):
         source = Path(__file__).resolve().parents[3]
         recipes = recipe_inputs(source)
