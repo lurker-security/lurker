@@ -40,7 +40,9 @@ def execute_archive(request, job):
     """Supply the independent host profile that was used by source rounds."""
     from lurker_lab.suites.worker import execute
 
-    return execute(request, job, source_profile=load_profile(request["host"]["id"]))
+    from archive_inputs import ArchiveInputs
+
+    return execute(request, job, archive_inputs=ArchiveInputs)
 
 
 def source_bytes(repo, commit, name):

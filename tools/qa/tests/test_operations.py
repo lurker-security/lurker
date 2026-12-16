@@ -432,8 +432,10 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             self.assertEqual(required_capabilities(case.recipe), expected_capabilities[operation])
 
     def test_mac_release_uses_its_native_distribution_auditor_and_verified_sdk(self):
+        from archive_inputs import ArchiveInputs
+
         case = SimpleNamespace(recipe={"operation": "release-build"})
-        context = {"inputs": object(), "identity": SimpleNamespace(host_id="macos"), "state": {},
+        context = {"inputs": ArchiveInputs(None, {}, {}, {}, 1), "identity": SimpleNamespace(host_id="macos"), "state": {},
                    "roots": {"cache_root": "/private/lab/cache"}, "assets": {"LICENSE": "frozen source"},
                    "build_runtimes": {"macos-dmg": {"site": "/private/lab/verified-sdk"}}}
         with patch("lurker_lab.build.release.build_unix", side_effect=AssertionError("must use the native Mac adapter")), \

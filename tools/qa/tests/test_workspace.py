@@ -16,7 +16,8 @@ from lurker_lab.build.cargo_observations import MANIFESTS
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.planning.catalog import bounded_close_recipe, pilot_recipes
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.workspace import BuildInputs, script_tests, workspace_check, workspace_tests
+from lurker_lab.build.source_controls import script_tests, workspace_check, workspace_tests
+from archive_inputs import ArchiveInputs
 from test_schema import plan
 
 
@@ -42,7 +43,7 @@ class WorkspaceAdapterTests(unittest.TestCase):
                         "tree": subprocess.check_output([self.git, "-C", str(self.source), "rev-parse", "HEAD^{tree}"], text=True).strip()}
         self.rustc = self.executable("rustc-fixture", 'print("rustc fixture\\nhost: x86_64-unknown-linux-gnu")')
         self.cargo = self.executable("cargo-fixture", "")
-        self.inputs = BuildInputs(self.source, self.product, {"git": self.git, "rustc": str(self.rustc), "cargo": str(self.cargo)},
+        self.inputs = ArchiveInputs(self.source, self.product, {"git": self.git, "rustc": str(self.rustc), "cargo": str(self.cargo)},
                                   {"HOME": str(self.root), "PATH": "/usr/bin:/bin", "CARGO_TARGET_DIR": str(self.root / "target")}, 1)
 
     def executable(self, name, body):

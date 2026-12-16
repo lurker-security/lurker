@@ -38,7 +38,7 @@ from lurker_lab.suites.freebsd.freebsd_guardian_file import DEVICE_OPERATION as 
 from lurker_lab.suites.freebsd.freebsd_guardian_storage import (GELI_PARTITION_OPERATION, OPERATION as FREEBSD_GUARDIAN_STORAGE, VERACRYPT_PARTITION_OPERATION,
                                        freebsd_guardian_storage_case)
 from lurker_lab.suites.dragonfly.dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
-from lurker_lab.suites.dragonfly.dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI, run_dragonfly_abi
+from lurker_lab.common.dragonfly_recipe import OPERATION as DRAGONFLY_GO_ABI
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32, dragonfly_fat32_case
 from lurker_lab.suites.dragonfly.dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT, dragonfly_go_replacement_case
 from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_case
@@ -117,7 +117,6 @@ from lurker_lab.suites.openbsd.openbsd_smoke import cli_smoke as openbsd_cli_smo
 from lurker_lab.suites.packages.pkg_install import cycle_pkg, install_pkg
 from lurker_lab.suites.planning.reboot_policy import OPERATION as GUEST_REBOOT_POLICY, guest_reboot_policy
 from lurker_lab.suites.packages.rpm_install import cycle_rpm, install_rpm
-from .workspace import script_tests, workspace_check, workspace_tests
 from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.suites.storage.storage_smoke import installed_storage_smoke, linux_storage_smoke
 from lurker_lab.suites.freebsd.freebsd_storage_smoke import freebsd_storage_smoke
@@ -143,7 +142,7 @@ from lurker_lab.suites.linux.linux_cross_mode import cross_mode
 from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount
 
 
-SOURCE = {"workspace-check": workspace_check, "workspace-tests": workspace_tests, "script-tests": script_tests}
+SOURCE = {"workspace-check", "workspace-tests", "script-tests", "release-build"}
 FILE = {"age-passphrase": age_passphrase, "age-recipients": age_recipients, "gpg-passphrase": gpg_passphrase,
         "gpg-recipients": gpg_recipients, "gpg-mixed": gpg_mixed, "cms-shared": cms_shared, "cms-recipients": cms_recipients,
         "cms-mixed": cms_mixed, "file-output": file_output, "file-truncated": file_truncated,
@@ -153,7 +152,7 @@ FILE = {"age-passphrase": age_passphrase, "age-recipients": age_recipients, "gpg
 def supported_operations(host_id):
     if host_id not in HOST_IDS:
         raise ValueError("unknown native case host")
-    result = set(SOURCE) | set(FILE) | {"release-build"}
+    result = SOURCE | set(FILE)
     if host_id in BSD_VERACRYPT_ROUTES:
         result.update({BSD_VERACRYPT_KEYFILE, BSD_VERACRYPT_REFUSAL, BSD_VERACRYPT_REBOOT})
     if host_id in BSD_VERACRYPT_PROFILE_HOSTS:
@@ -212,10 +211,10 @@ def execute_case(case, context):
     inputs, identity, state = context["inputs"], context["identity"], context["state"]
     if operation not in supported_operations(identity.host_id):
         raise ValueError("native case adapter is not implemented for this host")
-    if "assignment" in context and operation in {*SOURCE, DRAGONFLY_GO_ABI, "release-build", "package-install"}:
+    if "assignment" in context and operation in {*SOURCE, DRAGONFLY_GO_ABI, "package-install"}:
         raise ValueError("package QA cannot dispatch a source or package creation operation")
-    if operation in SOURCE:
-        return SOURCE[operation](case, inputs)
+    if operation in SOURCE or operation == DRAGONFLY_GO_ABI:
+        return inputs.run_source(case, context)
     if operation == GUEST_REBOOT_POLICY:
         return guest_reboot_policy(case, identity, context['allow_reboot'])
     if operation == FREEBSD_REBOOT:
@@ -244,8 +243,6 @@ def execute_case(case, context):
         return freebsd_directory_reboot_case(case, context)
     if operation == LINUX_DIRECTORY_REBOOT:
         return linux_directory_reboot_case(case, context)
-    if operation == DRAGONFLY_GO_ABI:
-        return run_dragonfly_abi(case, inputs, identity, context["roots"])
     if operation == DRAGONFLY_FAT32:
         return dragonfly_fat32_case(case, inputs, identity, state, context['lock'])
     if operation == DRAGONFLY_GO_REPLACEMENT:
@@ -414,13 +411,6 @@ def execute_case(case, context):
         return adapter(case, inputs, identity, state, context['archive'], context['lock'])
     if operation == 'wayland-desktop':
         return run_wayland_desktop(case, inputs, identity, state, context['lock'])
-    if operation == "release-build":
-        from lurker_lab.build.macos_release import build_macos
-        from lurker_lab.build.release import build_unix
-        if identity.host_id == "macos":
-            return build_macos(case, inputs, identity, Path(context["roots"]["cache_root"]) / "product-builds", state,
-                               context["assets"], context["build_runtimes"])
-        return build_unix(case, inputs, identity, Path(context["roots"]["cache_root"]) / "product-builds", state)
     if operation == "package-install":
         transaction = hashlib.sha256((case.plan_sha256 + "/" + case.planned["key"]).encode()).hexdigest()[:32]
         if identity.host_id == "macos":

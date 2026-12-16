@@ -46,7 +46,7 @@ from lurker_lab.suites.interfaces.credential_recipe import credential_smoke_reci
 from lurker_lab.suites.desktop.desktop_recipe import desktop_smoke_recipe, macos_desktop_recipe
 from lurker_lab.suites.desktop.desktop_mismatch_recipe import desktop_mismatch_recipe, macos_desktop_mismatch_recipe
 from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
-from lurker_lab.suites.dragonfly.dragonfly_abi import dragonfly_abi_recipe
+from lurker_lab.common.dragonfly_recipe import dragonfly_abi_recipe
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import dragonfly_fat32_recipe
 from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import dragonfly_luks1_partition_recipe
 from lurker_lab.suites.dragonfly.dragonfly_go_replacement import dragonfly_go_replacement_recipe

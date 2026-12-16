@@ -35,7 +35,7 @@ from lurker_lab.suites.planning.capacity import case_capacity, checkout_capacity
 from lurker_lab.suites.planning.capacity_settling import capacity_after_retirement
 from lurker_lab.suites.planning.catalog import LINUX, qualification_catalog
 from lurker_lab.suites.planning.development_catalog import CATALOG_SUITES, development_catalog
-from lurker_lab.suites.dragonfly.dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI
+from lurker_lab.common.dragonfly_recipe import OPERATION as DRAGONFLY_GO_ABI
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32
 from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION
 from lurker_lab.suites.dragonfly.dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT
@@ -350,7 +350,7 @@ def prepare_workspace(host, profile, identity, roots, facts, job, checkout, sour
     return observed, temporary
 
 
-def execute(request, job, *, resume=None, source_profile=None):
+def execute(request, job, *, resume=None, archive_inputs=None):
     fields(request, "schema round host identity token plan_sha256 archive archive_sha256 tools_path tools_sha256 python")
     schema(request["schema"])
     digest(request["plan_sha256"])
@@ -415,11 +415,12 @@ def execute(request, job, *, resume=None, source_profile=None):
     if json_bytes(inventory["hosts"][host.id]) != json_bytes(request["host"]):
         raise ValueError("native host assignment differs from the frozen inventory")
     qa = plan["schema"] == 3
-    # Only offline archive controls supply an independent source profile.
-    profile = None if qa else source_profile
+    # Only the offline archive controls provide source operations.
+    profile = None
     if not qa:
-        if profile is None:
+        if archive_inputs is None:
             raise ValueError("source rounds are historical evidence only. Supply a package QA plan")
+        profile = archive_inputs.profile(host.id)
         if load_json(frozen["files"]["profiles.json"])["hosts"][host.id] != profile:
             raise ValueError("native host profile differs from the frozen plan")
     if (host.tools.get("python", request["python"]) != request["python"]
@@ -511,7 +512,8 @@ def execute(request, job, *, resume=None, source_profile=None):
     environment = observed["environment"] | {"TMPDIR": temporary["path"] if temporary else str(job / "temporary-unavailable")}
     if not qa:
         environment["CARGO_TARGET_DIR"] = str(job / "cargo-target")
-    inputs = NativeInputs(checkout, source, observed["selected"], environment, host.build_jobs,
+    inputs_type = NativeInputs if qa else archive_inputs
+    inputs = inputs_type(checkout, source, observed["selected"], environment, host.build_jobs,
                          Path(request["tools_path"]), request["tools_sha256"],
                          native_providers={item['id']: item.get('observed', {}) for item in observed.get('capabilities', [])
                                            if item['id'] in {'file.cms-shared', 'host.linux-ufs2', 'kernel.module.ufs'} and item['status'] == 'ready'})
