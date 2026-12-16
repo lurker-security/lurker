@@ -486,7 +486,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
     rows = execution_order([row for row in plan["plan"] if row["host"] == host.id], frozen["catalog"]["recipes"])
     planned_count = len(rows)
     roots = host.resolved_roots(identity.home)
-    prepare_layout(roots)
+    prepare_layout(roots, "temp_root", "cache_root")
     facts = Path(roots["result_root"]) / plan["round"] / host.id / "facts"
     if qa:
         assignment = load_json(frozen["files"]["packages.json"])[host.id]

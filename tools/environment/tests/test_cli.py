@@ -60,8 +60,8 @@ class CLITests(unittest.TestCase):
             self.assertEqual(package.call_args.args[1]["files"], {"environment/worker.py": "setup"})
             operation = site.roots["setup_root"] / "private-output-control"
             self.assertTrue((operation / "results.json").is_file())
-            self.assertEqual(set(site.output_root.iterdir()), set(site.roots.values()))
-            for path in (site.output_root, operation, *site.roots.values()):
+            self.assertEqual(set(site.output_root.iterdir()), {site.roots["setup_root"]})
+            for path in (site.output_root, operation, site.roots["setup_root"]):
                 self.assertEqual(path.stat().st_mode & 0o777, 0o700)
 
 

@@ -55,7 +55,7 @@ class BuildPlanTests(unittest.TestCase):
                 prepare(site, repo, "HEAD", root / "escape", version=version)
             operation = prepare(site, repo, "HEAD", version=version)
             self.assertEqual(operation.parent, site.output_root / "build")
-            self.assertEqual(set(site.output_root.iterdir()), set(site.roots.values()))
+            self.assertEqual(set(site.output_root.iterdir()), {site.roots["build_root"], site.roots["package_root"]})
             output = site.output_root / "packages" / operation.name
             self.assertTrue((output / "manifest.json").is_file())
             plan = read_plan(operation)
@@ -75,7 +75,7 @@ class BuildPlanTests(unittest.TestCase):
                             "import sys;sys.path.insert(0,sys.argv[1]);import lurker_lab.build.worker",
                             str(operation / "tools.zip")], check=True, cwd=root)
             roots = plan["hosts"]["debian"]["roots"]
-            prepare_layout(roots)
+            prepare_layout(roots, "build_root")
             job = build_directory(roots, operation.name)
             job.mkdir(mode=0o700)
             request = plan | {"host": plan["hosts"]["debian"], "bundle": operation / "source.bundle",

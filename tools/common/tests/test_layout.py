@@ -44,10 +44,11 @@ class LayoutTests(unittest.TestCase):
             home = self.base / host.id
             root = self.base / "mac" if host.id == "macos" else home / "lab"
             paths = host.resolved_roots(str(home))
-            prepare_layout(paths)
+            prepare_layout(paths, "cache_root")
             self.assertEqual(Path(paths["source_root"]), root / "source")
             self.assertEqual(Path(paths["cache_root"]), root / "objects")
-            self.assertEqual({p.name for p in root.iterdir()} - {"source"}, {p.name for p in site.output_root.iterdir()})
+            self.assertEqual({p.name for p in root.iterdir()}, {"objects"})
+            self.assertEqual(list(site.output_root.iterdir()), [])
             for entry in root.iterdir():
                 self.assertEqual(entry.stat().st_mode & 0o777, 0o700)
             for directory, name in ((setup_directory, "setup-1"), (build_directory, "build-1"),

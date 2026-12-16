@@ -143,7 +143,7 @@ def main():
             self.assertEqual(result["status"], "terminal")
             self.assertEqual(result["result"], {"status": "verified private runtime",
                                                 "tmp": str(root / "lab/tmp"), "uv": str(root / "lab/cache/uv")})
-            self.assertEqual(set((root / "lab").iterdir()), set(site_data.roots.values()))
+            self.assertEqual(set((root / "lab").iterdir()), {root / "lab/tmp", root / "lab/cache"})
             self.assertEqual((job / "request.json").read_bytes(), request.read_bytes())
             self.assertEqual(sha256_file(job / "request.json"), sha256_file(request))
             atomic_json(request, {"token": "b" * 32})

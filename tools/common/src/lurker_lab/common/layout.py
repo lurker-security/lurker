@@ -5,14 +5,15 @@ from pathlib import Path
 from .source import private_directory
 
 
-def prepare_layout(roots):
-    """Create the assigned directories under one private root."""
+def prepare_layout(roots, *needed):
+    """Validate existing paths. Create only directories required before first use."""
     parents = {Path(value).parent for value in roots.values()}
     if len(parents) != 1:
         raise ValueError("the shared layout needs one output root")
     private_directory(parents.pop())
-    for path in roots.values():
-        private_directory(path)
+    for key, path in roots.items():
+        if key in needed or Path(path).exists() or Path(path).is_symlink():
+            private_directory(path)
 
 
 def tool_environment_paths(roots):

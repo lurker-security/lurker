@@ -97,7 +97,7 @@ def execute(request, job):
         lock = owner
         if identity.system == "OpenBSD":
             report["compiler_data_limit"] = compiler_data_limit()
-        prepare_layout(roots)
+        prepare_layout(roots, "temp_root", "cache_root")
         temporary = prepare_temporary(roots.get("temp_root"))
         atomic_json(job / "temporary.json", temporary)
         source = bool(request.get("controls"))
@@ -119,7 +119,7 @@ def execute(request, job):
             assets = {name: request["assets"][name] for name in names}
             path, record = produce(job, inputs, identity, Path(roots["cache_root"]) / "product-builds",
                                    assets, runtimes, request["version"], request["deadline"], report, space)
-            release = Path(roots["package_root"]) / request["operation"]
+            release = private_directory(roots["package_root"]) / request["operation"]
             release.mkdir(mode=0o700)
             private_directory(release / host.id)
             publish_artifact(path, release / package_name(host.id), record["sha256"])

@@ -54,7 +54,7 @@ def execute(request, job):
     lock = HostLock(LocalTransport(), identity, request["token"], request["operation"])
     lock_owner = lock.acquire()
     roots = host.resolved_roots(identity.home)
-    prepare_layout(roots)
+    prepare_layout(roots, "temp_root", "cache_root")
     previous_path = Path(roots["result_root"]) / "latest-setup.json"
     previous = read_json(previous_path) if previous_path.exists() else None
     receipt_identity = {
@@ -187,6 +187,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     destination = Path(roots["source_root"]) / "development"
     checkout = None
     if request["action"] == "apply":
+        private_directory(destination.parent)
         existed = destination.exists()
         checkout = checkout_source(request["bundle_path"], destination, request["source"],
                                    git_path=request["git"], development=True)

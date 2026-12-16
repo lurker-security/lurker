@@ -73,7 +73,7 @@ def launch_job(root, request_path, request_digest, tools_path, tools_digest, mod
     if isinstance(assignment, dict) and "temp_root" in assignment.get("roots", {}):
         from lurker_lab.common.inventory import Host
         roots = Host(**assignment).resolved_roots(request["identity"]["home"])
-        prepare_layout(roots)
+        prepare_layout(roots, "temp_root", "cache_root")
         environment = os.environ | tool_environment_paths(roots)
     private_directory(root.parent)
     root.mkdir(mode=0o700)

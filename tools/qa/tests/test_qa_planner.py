@@ -32,7 +32,7 @@ class PackagePlannerTests(unittest.TestCase):
                  patch("lurker_lab.common.transport.ssh.SSH.run", side_effect=AssertionError("unexpected SSH")):
                 archive = prepare_qa(site, root / "input", version=version)
             self.assertEqual(archive.parent, site.output_root / "test/rounds")
-            self.assertEqual(set(site.output_root.iterdir()), set(site.roots.values()))
+            self.assertEqual(set(site.output_root.iterdir()), {site.roots["test_root"]})
             for entry in read_json(archive / "inventory.json")["hosts"].values():
                 self.assertNotIn("source_root", entry["roots"])
             package.unlink()
