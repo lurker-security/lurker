@@ -2,7 +2,8 @@
 
 from pathlib import Path
 
-from lurker_lab.build import dragonfly_abi, macos_release, release, source_controls
+from lurker_lab.build import (deb_build, dragonfly_abi, linux_build, macos_release, netbsd_build,
+                              openbsd_build, pkg_build, release, source_check, source_controls)
 from lurker_lab.common.dragonfly_recipe import OPERATION as DRAGONFLY_GO_ABI
 from lurker_lab.common.recipes.native_inputs import NativeInputs
 from lurker_lab.environment.profiles import load_profile
@@ -26,3 +27,15 @@ class ArchiveInputs(NativeInputs):
                   "workspace-tests": source_controls.workspace_tests,
                   "script-tests": source_controls.script_tests}
         return checks[operation](case, self)
+
+    def source_clean(self, case):
+        source_check.source_clean(case, self)
+
+    def package(self, case, identity, state, kind, assets=None):
+        if kind == "deb":
+            return deb_build.build_deb(case, self, identity, state, assets)
+        if kind in {"arch", "gentoo", "rpm"}:
+            return linux_build.build_linux(case, self, identity, state, assets, kind)
+        builders = {"pkg": pkg_build.build_pkg, "netbsd": netbsd_build.build_netbsd,
+                    "openbsd": openbsd_build.build_openbsd}
+        return builders[kind](case, self, identity, state)

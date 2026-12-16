@@ -17,7 +17,6 @@ from lurker_lab.suites.packages.gentoo_mutation import ROOT_MUTATE as GENTOO_MUT
 from lurker_lab.suites.packages.gentoo_prepare import ROOT_PREPARE as GENTOO_PREPARE
 from lurker_lab.suites.packages.arch_program import PACMAN
 from lurker_lab.suites.packages.rpm_program import RPM, RPM_DB, RPM_MACROS, RPM_RC
-from lurker_lab.suites.workspace import source_clean
 
 
 HOSTS = {'rpm': {'fedora', 'opensuse'}, 'arch': {'archlinux'}, 'gentoo': {'gentoo'}}
@@ -104,7 +103,7 @@ def install_linux(case, inputs, identity, state, assets, transaction_id, lock, k
         raise ValueError('native Linux package installation differs from its admitted host format')
     preparation, _ = native_programs(kind)
     if not saved or case.plan["schema"] != 3:
-        source_clean(case, inputs)
+        inputs.source_clean(case)
     frozen_tools(inputs)
     try:
         python = administrator_python()
@@ -114,8 +113,7 @@ def install_linux(case, inputs, identity, state, assets, transaction_id, lock, k
     if saved:
         candidate = state["candidate"]
     else:
-        from lurker_lab.build.linux_build import build_linux
-        candidate = build_linux(case, inputs, identity, state, assets, kind)
+        candidate = inputs.package(case, identity, state, kind, assets)
     packet = {name: candidate[name] for name in ('sha256', 'bytes', 'files', 'version', 'architecture', 'distribution', 'glibc_floor')}
     packet.update(package=str(candidate['path']), source_commit=inputs.product['commit'])
     request = {'schema': 1, 'action': 'prepare', 'transaction': transaction_id, 'lock': lock, 'candidate': packet}

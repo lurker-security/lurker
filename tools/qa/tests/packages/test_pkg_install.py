@@ -52,7 +52,7 @@ class NativePkgInstallProtocolTests(unittest.TestCase):
             python = [sys.executable, "-I", "-B", "-c", "import sys;sys.stdout.buffer.write(" + repr(json_bytes(value)) + ")"]
             method = cleanup if label == "package-restore" else operation
             return method(label, python, cwd, environment)
-        with patch("lurker_lab.suites.packages.pkg_install.source_clean", side_effect=lambda current, inputs: current.check("source-clean", True)), \
+        with patch("lurker_lab.build.source_check.source_clean", side_effect=lambda current, inputs: current.check("source-clean", True)), \
              patch("lurker_lab.suites.packages.pkg_install.initial_installation", side_effect=lambda current, inputs: current.check("initial-installation-restorable", True)), \
              patch("lurker_lab.suites.packages.pkg_install.administrator_python", return_value="/usr/local/bin/python3.12"), \
              patch("lurker_lab.build.pkg_build.build_pkg", side_effect=self.fake_builder), \

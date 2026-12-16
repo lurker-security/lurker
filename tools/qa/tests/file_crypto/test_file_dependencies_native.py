@@ -25,7 +25,7 @@ from lurker_lab.suites.file_crypto.file_dependencies_recipe import file_dependen
 from lurker_lab.suites.file_crypto.isolation_authority import administrator_python
 from lurker_lab.suites.file_crypto.isolation_input import public_input_packet
 from lurker_lab.common.checks.native_probe import native_query
-from lurker_lab.suites.workspace import BuildInputs
+from lurker_lab.common.recipes.native_inputs import NativeInputs as BuildInputs
 from test_schema import plan
 
 

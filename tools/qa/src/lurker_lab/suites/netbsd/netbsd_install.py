@@ -10,7 +10,6 @@ from .netbsd_guard import administrator_python, root_path
 from .netbsd_mutation import ROOT_MUTATE
 from .netbsd_prepare import ROOT_PREPARE
 from lurker_lab.suites.packages.package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
-from lurker_lab.suites.workspace import source_clean
 
 
 def frozen_tools(inputs):
@@ -79,7 +78,7 @@ def install_netbsd(case, inputs, identity, state, transaction_id, lock, *, saved
         raise ValueError('NetBSD package installation requires its native host')
     frozen_tools(inputs)
     if not saved or case.plan["schema"] != 3:
-        source_clean(case, inputs)
+        inputs.source_clean(case)
     try:
         python = administrator_python()
     except (OSError, ValueError) as error:
@@ -88,8 +87,7 @@ def install_netbsd(case, inputs, identity, state, transaction_id, lock, *, saved
     if saved:
         candidate = state["candidate"]
     else:
-        from lurker_lab.build.netbsd_build import build_netbsd
-        candidate = build_netbsd(case, inputs, identity, state)
+        candidate = inputs.package(case, identity, state, "netbsd")
     packet = {name: candidate[name] for name in ('sha256', 'bytes', 'files', 'version', 'release', 'architecture',
                                                 'pkgtools_version', 'dependencies', 'source_commit', 'native')}
     packet['package'] = str(candidate['path'])

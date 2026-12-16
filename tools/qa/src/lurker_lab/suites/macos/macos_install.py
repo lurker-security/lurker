@@ -10,7 +10,6 @@ from .macos_mutation import ROOT_MUTATE
 from .macos_prepare import ROOT_PREPARE
 from .macos_program import administrator_python
 from lurker_lab.suites.packages.package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
-from lurker_lab.suites.workspace import source_clean
 
 
 def frozen_tools(inputs):
@@ -49,7 +48,7 @@ def install_macos(case, inputs, identity, state, transaction_id, lock, *, saved=
     if identity.system != 'Darwin' or identity.host_id != 'macos':
         raise ValueError('Mac installation requires the native Mac host profile')
     if not saved or case.plan["schema"] != 3:
-        source_clean(case, inputs)
+        inputs.source_clean(case)
     frozen_tools(inputs)
     staged = state['staged']
     if (staged.get('kind') != 'macos-dmg' or staged['observation'].get('valid') is not True

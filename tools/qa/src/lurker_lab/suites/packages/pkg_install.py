@@ -9,7 +9,6 @@ from .package_lifecycle import check_command, cycle_package, decode_operation, r
 from .pkg_mutation import ROOT_MUTATE
 from .pkg_program import administrator_python
 from .pkg_transaction import ROOT_PREPARE
-from lurker_lab.suites.workspace import source_clean
 
 
 CONFLICTS = ("/usr/local/bin/lurker", "/usr/local/bin/lurker-helper", "/usr/local/bin/lurker-desktop",
@@ -56,7 +55,7 @@ def install_pkg(case, inputs, identity, state, transaction_id, lock, *, saved=Fa
     if identity.system not in {"FreeBSD", "DragonFly"}:
         raise ValueError("native PKG installation requires its BSD platform")
     if not saved or case.plan["schema"] != 3:
-        source_clean(case, inputs)
+        inputs.source_clean(case)
     try:
         python = administrator_python()
     except (OSError, ValueError) as error:
@@ -65,8 +64,7 @@ def install_pkg(case, inputs, identity, state, transaction_id, lock, *, saved=Fa
     if saved:
         candidate = state["candidate"]
     else:
-        from lurker_lab.build.pkg_build import build_pkg
-        candidate = build_pkg(case, inputs, identity, state)
+        candidate = inputs.package(case, identity, state, "pkg")
     packet = {name: candidate[name] for name in ("sha256", "bytes", "files", "version", "abi", "altabi", "system", "osreldate", "dependencies")}
     packet["package"] = str(candidate["path"])
     request = {"schema": 1, "action": "prepare", "transaction": transaction_id, "lock": lock, "candidate": packet}
