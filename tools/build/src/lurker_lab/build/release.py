@@ -20,7 +20,7 @@ from lurker_lab.build.stage import BuildStopped, RELEASE_SECONDS, Stage
 UNIX_SYSTEMS = {"Linux", "FreeBSD", "NetBSD", "OpenBSD", "DragonFly"}
 
 
-def failed_build_stage(case, result, cache, output, commit, identity):
+def failed_build_stage(case, result, output, commit):
     """Publish a bounded diagnostic from the failed run's own verified build log."""
     if result['status'] != 'completed' or result['exit'] == 0:
         return result['published_log']
@@ -28,11 +28,10 @@ def failed_build_stage(case, result, cache, output, commit, identity):
         lines = bounded_regular_file(result['log'], 2 * 1024**2).splitlines()
         summary = load_json(lines[-1])
         record = Path(summary['result'])
-        platform_cache = cache.resolve(strict=True) / (identity.system + '-' + identity.arch)
         run = re.fullmatch(r'run-[0-9]{8}T[0-9]{6}Z-([1-9][0-9]*)', record.parent.name)
         if (summary['status'] not in {'failed', 'cancelled'} or summary['source_commit'] != commit
                 or summary['output'] != str(output) or record.name != 'result.json'
-                or record != record.resolve(strict=True) or record.parent.parent != platform_cache
+                or record != record.resolve(strict=True) or record.parent.parent != output.parent.resolve(strict=True)
                 or run is None or run[1] != str(result['process']['pid'])):
             return result['published_log']
         native = load_json(bounded_regular_file(record, 1024**2))
@@ -95,7 +94,7 @@ def build_unix(case, inputs, identity, cache_root, state):
             case.add_evidence("go-runtime-notices", notices)
             environment["LURKER_GO_LICENSE_DIR"] = notices["directory"]
     result = case.operation("native-build-exit", argv, inputs.source, environment)
-    log = failed_build_stage(case, result, cache, output, inputs.product['commit'], identity)
+    log = failed_build_stage(case, result, output, inputs.product["commit"])
     case.check("native-build-exit", result['exit'], argv=argv, exit_value=result['exit'], duration_ms=result['duration_ms'],
                log=log, failure_reason="timeout" if result['status'] == "timeout" else "assertion")
     archive, checksum = output / "package.tar.gz", output / "package.sha256"

@@ -383,9 +383,9 @@ def main():
         if cache.is_symlink() or info.st_uid != os.geteuid() or info.st_mode & 0o022:
             raise ValueError("build cache must be a user-owned directory without group/world write access")
         cache = cache.resolve()
-        work = cache / ("run-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + str(os.getpid()))
-        work.mkdir(mode=0o700)
         args.output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        work = args.output.parent.resolve() / ("run-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + str(os.getpid()))
+        work.mkdir(mode=0o700)
         lock = cache / "build.lock"
         try:
             lock.mkdir(mode=0o700)
