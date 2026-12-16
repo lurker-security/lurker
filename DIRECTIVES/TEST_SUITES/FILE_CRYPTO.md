@@ -553,4 +553,4 @@ All controls retain an inert installed-CLI boundary and map native refusals to t
 They do not qualify an installed Lurker artifact or prove its native diagnostic mapping.
 VM controls supply no native Mac acceptance.
 
-The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
+The [SSH development recipe](../../tools/standalone/remote/recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
