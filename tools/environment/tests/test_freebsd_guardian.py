@@ -4,13 +4,37 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from urllib.error import URLError
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.environment.build_inputs import fingerprint, script_input
-from lurker_lab.environment.freebsd_guardian import BUILDER, PINS, RECIPES, prepare, verify_output
+from lurker_lab.environment.freebsd_guardian import BUILDER, PINS, RECIPES, prepare, stage_archive, verify_output
 
 
 class FreeBSDGuardianTests(unittest.TestCase):
+    def test_distfile_and_upstream_fallback_share_the_archive_pin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "archive"
+            archive.write_bytes(b"verified archive")
+            with patch("lurker_lab.environment.freebsd_guardian.fetch_pinned",
+                       side_effect=[URLError("unavailable"), archive]) as fetch:
+                stage_archive(root / "cache", root)
+            mirror, upstream = [call.args[0] for call in fetch.call_args_list]
+            self.assertTrue(mirror.pop("url").startswith("https://pkg.freebsd.org/ports-distfiles/"))
+            self.assertTrue(upstream.pop("url").endswith("/" + PINS["source_revision"]))
+            self.assertEqual(mirror, upstream)
+            self.assertEqual(mirror["sha256"], PINS["source_sha256"])
+            self.assertTrue((root / "downloads/linux.tar.gz").samefile(archive))
+
+    def test_archive_digest_errors_do_not_fall_back(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("lurker_lab.environment.freebsd_guardian.fetch_pinned", side_effect=ValueError("digest")) as fetch:
+                with self.assertRaisesRegex(ValueError, "digest"):
+                    stage_archive(root / "cache", root)
+                fetch.assert_called_once()
+
     def test_legacy_guardian_link_blocks_verify_and_apply_reuses_its_verified_artifact(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -68,6 +92,7 @@ class FreeBSDGuardianTests(unittest.TestCase):
                 return {"status": "ready", "exit": 0, "source": source}
 
             with patch("lurker_lab.environment.freebsd_guardian.fingerprint", return_value=("recipe", {"files": {}})), \
+                 patch("lurker_lab.environment.freebsd_guardian.stage_archive"), \
                  patch("lurker_lab.environment.freebsd_guardian.shutil.disk_usage", return_value=SimpleNamespace(free=20 * 1024**3)), \
                  patch("lurker_lab.environment.freebsd_guardian.observe_installation", side_effect=[None, {"path": "installed"}]), \
                  patch("lurker_lab.environment.freebsd_guardian.verify_output"), \

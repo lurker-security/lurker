@@ -5,7 +5,9 @@ import os
 import re
 import shutil
 import subprocess
+from urllib.error import URLError
 
+from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.layout import setup_directory
 from lurker_lab.common.checks.filesystem_probes import GUARDIAN_PROTOCOL, guardian_marker as marker
 from lurker_lab.common.transport.jobs import live_identity
@@ -32,6 +34,18 @@ PINS = {"source_revision": "86dd3afb590eccc1903611bdaa8bac87757eb80d",
         "host_patch_sha256": "4fd6e10bbd70b132c0c0742acd574eec458d2f16725406c65a4f738e32ec10f6",
         "guardian_patch_sha256": "19552a495f841b3f0b86ec8ef5e16f0ecf1a1c0419a96f3f59c413a336cfeacb",
         "protocol": "freebsd-lkl-host-io-1", "guardian_protocol": GUARDIAN_PROTOCOL}
+
+
+def stage_archive(cache, work):
+    """Reuse the FreeBSD port's distfile when GitHub throttles large archives."""
+    revision = PINS["source_revision"]
+    archive = {"sha256": PINS["source_sha256"], "bytes": 164254140}
+    distfile = f"lkl-linux-4.16.g20180628-{revision}_GH0.tar.gz"
+    try:
+        path = fetch_pinned(archive | {"url": "https://pkg.freebsd.org/ports-distfiles/" + distfile}, cache)
+    except (URLError, TimeoutError):
+        path = fetch_pinned(archive | {"url": f"https://codeload.github.com/lkl/linux/tar.gz/{revision}"}, cache)
+    os.link(path, private_directory(work / "downloads") / "linux.tar.gz")
 
 
 def verify_output(output, proof, environment):
@@ -175,6 +189,7 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
             output = parent / operation
             proof = {"schema": 1, "fingerprint": key, "inputs": inputs, "source": source_record, "operation": operation}
             atomic_json(Path(journal) / "freebsd-guardian-inputs.json", proof)
+            stage_archive(Path(roots["cache_root"]) / "downloads", work)
             step = command("build-freebsd-guardian", [host.tools["python"], str(Path(source) / builder),
                            "--guardian", "--cc", "/usr/local/bin/gcc14", "--work-dir", str(work), "--output", str(output)],
                            environment, journal, source=proof)
