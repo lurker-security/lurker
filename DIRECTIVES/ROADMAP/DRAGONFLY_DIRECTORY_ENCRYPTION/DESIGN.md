@@ -1,6 +1,6 @@
 # Rationale, mechanisms and future review questions
 
-All paths below refer to the original paths under `source/`, with `.sample`
+All paths below refer to the original paths under [the sample source tree](../../../docs/research/dragonfly-directory-encryption/source/), with `.sample`
 appended. The sections describe the design and the limits of each approach.
 
 ## CryFS prelocked-key arena and credential bootstrap
@@ -139,7 +139,7 @@ short permanently dropped-credential initializers; create/mount/close/discovery
 methods; and private builder/closure integration.
 
 Samples include all six `crates/lurker-core/src/folder/dragonfly*` files and the
-shared-file changes in `patches/integration.patch.sample`.
+shared-file changes in [the integration patch](../../../docs/research/dragonfly-directory-encryption/patches/integration.patch.sample).
 
 **Limit:** these were foundations and source implementations, with no completed
 DragonFly product admission, helper capability, package or installed CLI/Slint

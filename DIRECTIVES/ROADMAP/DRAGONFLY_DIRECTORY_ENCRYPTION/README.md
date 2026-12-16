@@ -5,6 +5,6 @@ the Cryptomator provider, the builder and the shared core adapter.
 
 - [Design and technical limits](DESIGN.md)
 - [First-release restrictions](WITHDRAWAL.md)
-- [Original paths and file hashes](snapshot.json)
+- [Original paths and file hashes](../../../docs/research/dragonfly-directory-encryption/snapshot.json)
 
 Keep the source and patch samples out of setup, builds and qualification.
