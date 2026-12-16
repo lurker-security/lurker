@@ -16,7 +16,7 @@ SCRIPT = Path(__file__).resolve().parents[2] / 'backends/build-linux-userspace.p
 
 class NativeSourcePreparation(unittest.TestCase):
     def setUp(self):
-        spec = importlib.util.spec_from_file_location('userspace_builder', SCRIPT)
+        spec = importlib.util.spec_from_file_location('linux_sources', Path(__file__).resolve().parents[4] / 'tools/common/scripts/linux_sources.py')
         self.builder = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.builder)
         self.temporary = tempfile.TemporaryDirectory(prefix='lurker-build-test-')

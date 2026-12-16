@@ -130,6 +130,7 @@ class UnixBuild(unittest.TestCase):
 
     def test_imported_linux_native_recipes_invalidate_cached_payload(self):
         files = {"tools/build/backends/build-linux-userspace.py": b"builder",
+                 "tools/common/scripts/linux_sources.py": b"source pins",
                  "tools/build/backends/linux_wx.py": b"wx pins/flags",
                  "tools/build/backends/linux_private_elf.py": b"ELF closure rules",
                  "tools/build/backends/build-bsd-backends.py": b"BSD builder"}
@@ -139,7 +140,7 @@ class UnixBuild(unittest.TestCase):
         with mock.patch.object(builder.subprocess, "run", return_value=version):
             baseline = builder.native_key(source, "Linux", builder.veracrypt_inputs("Linux"))
             bsd = builder.native_key(source, "FreeBSD", builder.veracrypt_inputs("FreeBSD"))
-            for name in ("tools/build/backends/linux_wx.py", "tools/build/backends/linux_private_elf.py"):
+            for name in ("tools/common/scripts/linux_sources.py", "tools/build/backends/linux_wx.py", "tools/build/backends/linux_private_elf.py"):
                 original = files[name]
                 files[name] += b" changed"
                 self.assertNotEqual(baseline, builder.native_key(source, "Linux", builder.veracrypt_inputs("Linux")))

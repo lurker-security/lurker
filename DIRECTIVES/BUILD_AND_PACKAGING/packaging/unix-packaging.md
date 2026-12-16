@@ -177,7 +177,8 @@ before wrapping the staged archive.
 
 Use the installed package's `share/lurker/manifest.json` and neighboring
 license and provenance files to identify the shipped dependencies. The builder
-pins VeraCrypt, LKL and wxWidgets in `tools/build/backends/build-linux-userspace.py` and
+pins Linux VeraCrypt and LKL inputs in `tools/common/scripts/linux_sources.py`,
+Linux wxWidgets in `tools/build/backends/linux_wx.py`, BSD inputs in
 `tools/build/backends/build-bsd-backends.py`, and gocryptfs and CryFS in
 `tools/build/backends/build-folder-backends.py`. The Cryptomator dependencies are in
 `lurker/native/folder/cryptomator/dependencies.lock.json`. Record the build JDK

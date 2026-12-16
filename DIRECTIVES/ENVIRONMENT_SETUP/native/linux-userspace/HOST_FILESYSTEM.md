@@ -35,7 +35,7 @@ This checks the recorded executable, configuration and source-input identities;
 it does not relabel an earlier build as an execution of a newer recipe. Keep the
 original executed recipe/log and any later verifier revision separately. The profile retains the existing filesystem selections; it
 does not enable a new UFS1 driver. The LKL source and stable patch pins are in
-`tools/build/backends/build-linux-userspace.py`. Upstream source:
+`tools/common/scripts/linux_sources.py`. Upstream source:
 https://github.com/lkl/linux
 
 The integration's kernel configuration changes select existing upstream

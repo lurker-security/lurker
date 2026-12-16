@@ -87,7 +87,8 @@ def supplied_artifacts(values, selected, system, module):
 
 def veracrypt_inputs(system):
     if system == "Linux":
-        return ["tools/build/backends/build-linux-userspace.py", "tools/build/backends/linux_wx.py",
+        return ["tools/build/backends/build-linux-userspace.py", "tools/common/scripts/linux_sources.py",
+                "tools/build/backends/linux_wx.py",
                 "tools/build/backends/linux_private_elf.py", "lurker/native/linux/userspace", "lurker/native/shared/veracrypt"]
     if system == "DragonFly":
         return ["tools/build/backends/build-dragonfly-tcplay.py", "lurker/native/dragonflybsd/tcplay"]

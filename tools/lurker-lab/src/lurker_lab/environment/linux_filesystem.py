@@ -21,7 +21,10 @@ def recipe_inputs(source):
     builder = script_input(source, "prerequisites/build-host-filesystem.py")
     if not (Path(source) / builder).exists():
         builder = "lurker/native/linux/userspace/build-host-filesystem.py"
-    return [builder, script_input(source, "backends/build-linux-userspace.py"), "lurker/native/linux/userspace"]
+    helper = "tools/common/scripts/linux_sources.py"
+    if not (Path(source) / helper).is_file():
+        helper = script_input(source, "backends/build-linux-userspace.py")
+    return [builder, helper, "lurker/native/linux/userspace"]
 
 
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):

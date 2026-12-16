@@ -885,11 +885,11 @@ def validate_backend(kind, directory, source):
             fail("DragonFly tcplay must use only base libraries and the base compiler search path")
     elif kind in {"veracrypt-create", "veracrypt-userspace"}:
         manifest = json_file(root / "creator-source.json")
-        pin = source.constant("tools/build/backends/build-linux-userspace.py", "SOURCES")
+        pin = source.constant("tools/common/scripts/linux_sources.py", "SOURCES")
         patch = source.read("lurker/native/linux/userspace/patches/veracrypt-create.patch")
         if tuple(manifest.get("source", [])) != tuple(pin["veracrypt-create"]) or manifest.get("patch_sha256") != hashlib.sha256(patch).hexdigest():
             fail("VeraCrypt creator source/patch provenance differs")
-        archives = source.constant("tools/build/backends/build-linux-userspace.py", "SOURCE_ARCHIVE_SHA256")
+        archives = source.constant("tools/common/scripts/linux_sources.py", "SOURCE_ARCHIVE_SHA256")
         if manifest.get("source_archive_sha256") != archives["veracrypt-create"]:
             fail("VeraCrypt creator source archive checksum differs")
         if manifest.get("binary_sha256") != digest(root / "lurker-veracrypt-create"):
