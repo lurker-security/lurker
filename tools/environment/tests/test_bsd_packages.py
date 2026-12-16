@@ -34,6 +34,12 @@ class BSDPackageTests(unittest.TestCase):
         with patch('lurker_lab.environment.bsd_packages.query', return_value='openssl-3.5.10v0\n'):
             self.assertEqual(installed('pkg_add', 'openssl', '4.0.3v0'), '3.5.10v0')
 
+    def test_stable_openssl_update_does_not_hide_a_newer_base_branch(self):
+        catalog = 'openssl-3.5.10v0 (installed)\nopenssl-3.5.9v0\nopenssl-4.0.3v0\n'
+        with patch('lurker_lab.environment.bsd_packages.query', return_value=catalog) as query:
+            self.assertEqual(candidate('pkg_add', 'openssl', '/usr/local/bin/sudo'), '4.0.3v0')
+            query.assert_called_once_with(['/usr/sbin/pkg_info', '-a', '-Q', 'openssl'])
+
     def test_catalog_filter_uses_exact_package_stems(self):
         text = "processing remote summary\n\nboost-headers-1.92.0  C++ headers\nboost-libs-1.92.0 C++ libs\n"
         self.assertEqual(one_version(text, "boost-headers", required=True), "1.92.0")

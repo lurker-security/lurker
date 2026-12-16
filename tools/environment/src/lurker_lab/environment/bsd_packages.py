@@ -78,13 +78,18 @@ def netbsd_available(sudo):
 
 
 def candidate(manager, name, sudo):
-    names = netbsd_available(sudo) if manager == "pkgin" else query([OPENBSD_INFO, "-Q", name])
-    available = package_versions(names, name)
-    if manager == 'pkg_add' and not available:
+    if manager == "pkgin":
+        names = netbsd_available(sudo)
+    elif name == "openssl":
+        # A stable update for one branch can hide a newer branch in base.
+        names = query([OPENBSD_INFO, "-a", "-Q", name])
+    else:
         # pkg_info -Q stops at the first repository with any substring match.
         # An unrelated stable package (xwayland) can hide the base one (wayland).
-        names = query([OPENBSD_INFO, '-a', '-Q', name])
-        available = package_versions(names, name)
+        names = query([OPENBSD_INFO, "-Q", name])
+        if not package_versions(names, name):
+            names = query([OPENBSD_INFO, "-a", "-Q", name])
+    available = package_versions(names, name)
     if manager == "pkg_add" and name == "openssl" and len(available) > 1:
         return openssl_branch(available)
     if manager == 'pkgin' and len(available) > 1:
