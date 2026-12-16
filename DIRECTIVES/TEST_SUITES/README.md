@@ -26,7 +26,7 @@ Open `OUTPUT_ROOT/test/full-report/index.html` for the [all-host report](ROUND.m
 
 Use the [package console](ROUND.md#package-console) for full runs and
 [selected pilots](ROUND.md#test-an-existing-candidate) for development.
-Both commands require `--packages`.
+Both commands require `--build BUILD_ID`.
 
 This directory specifies the full test runner. The case definitions, expected results and report rules are fixed.
 The runner uses no LLM or AI agent for preflight, execution, analysis or reporting.
