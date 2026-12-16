@@ -331,8 +331,9 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
             python = next((item['observed'].get('path') for item in capabilities if item['id'] == 'tool.python'), None)
         capabilities.extend(macos.capabilities(identity, python))
     if host.id == "dragonflybsd":
-        capabilities.append(capability("setting.dragonfly.stock-fuse", dragonfly.EXPECTED, settings,
-                                       settings == dragonfly.EXPECTED, "Apply the stock DragonFly FUSE setup setting."))
+        capabilities.append(capability(
+            "setting.dragonfly.stock-fuse", dragonfly.EXPECTED, settings, settings == dragonfly.EXPECTED,
+            "Use a DragonFly kernel with writable stock fuse.ko (6.5-DEVELOPMENT), then run Apply."))
     if host.id == "netbsd":
         capabilities.append(capability("setting.netbsd.puffs", netbsd.EXPECTED, settings,
                                        settings == netbsd.EXPECTED, "Apply the native NetBSD puffs setup settings."))

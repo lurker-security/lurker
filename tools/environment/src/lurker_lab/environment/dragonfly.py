@@ -36,6 +36,12 @@ def prepare(identity, journal, *, apply):
     before = snapshot()
     changes = []
     if before != EXPECTED and apply:
+        if not before["device"]:
+            # The 6.4 release omits fuse.ko. Keep FUSE blocked while preparing
+            # the mapper, compiler and other independent development tools.
+            paths = command(["/sbin/sysctl", "-n", "kern.module_path"]).stdout.strip().split(";")
+            if not any((Path(root) / "fuse.ko").is_file() for root in paths if root.startswith("/")):
+                return [], before
         step = {"id": "dragonfly-stock-fuse", "owner": "root", "before": before,
                 "requested": EXPECTED, "status": "started"}
         path = Path(journal) / "dragonfly-stock-fuse.json"
