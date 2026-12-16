@@ -1,11 +1,10 @@
-"""Render the static QA inventory from the public specifications and live planner."""
+"""Render the static QA inventory from QA descriptions and the executable catalog."""
 
 from argparse import ArgumentParser
 from collections import Counter, defaultdict
 from dataclasses import asdict
 import json
 from pathlib import Path
-import re
 import sys
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
@@ -35,36 +34,6 @@ FILTERS = {
     "selected": "Selected", "excluded": "Excluded", "build": "Build only", "alias": "Alias",
     "optional": "Optional USB", "planned": "Planned",
 }
-
-
-def table_rows(name, *, until=None):
-    text = (DOCS / name).read_text(encoding="utf-8")
-    if until:
-        text = text.split(until, 1)[0]
-    for line in text.splitlines():
-        if line.startswith("| ") and not line.startswith("| ---"):
-            yield [re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", cell.strip().replace("`", ""))
-                   for cell in line.strip().strip("|").split("|")]
-
-
-def procedures():
-    result = {}
-    # Build owns B01–B04. The QA table supplies the installation steps for B05 and B06.
-    for family, filename in [("B", "../BUILD_AND_PACKAGING/CHECKS"), *FILES.items()]:
-        for cells in table_rows(filename + ".md"):
-            if len(cells) == 3 and re.fullmatch(family + r"\d\d", cells[0]):
-                case, action, expected = cells
-                if family == "D":
-                    action = "Use the distribution package on " + PLATFORMS[action] + "."
-                result[case] = action, expected
-    # V01 and V02 have separate sections.
-    result["V01"] = ("Create an encrypted disk vault. Write four files, exercise file operations, "
-                     "close, reopen, append, close and reopen again.",
-                     "Check the filesystem, access, five final file hashes and release of test resources.")
-    result["V02"] = ("Create a directory vault on the selected backing filesystem. Write, close, "
-                     "reopen, append, close and reopen again.",
-                     "Verify mount identity, file operations and five final hashes. Close the vault and its fixture.")
-    return result
 
 
 def variants(site, checks):
@@ -127,19 +96,19 @@ def render(config=None):
         totals[row["category"]] += 1
     if groups.keys() != labels["procedures"].keys():
         raise ValueError("inventory and report procedures disagree")
-    controls = list(table_rows("CONTROL_TESTS.md", until="## Run the local controls"))
-    campaigns = list(table_rows("CAMPAIGNS.md"))
-    controls_by_id = {row[0]: row for row in controls if row[0] in labels["Coordinator controls"]}
-    if controls_by_id.keys() != labels["Coordinator controls"].keys():
-        raise ValueError("missing coordinator control")
+    descriptions = json.loads((ROOT / "cases/inventory.json").read_text(encoding="utf-8"))
+    if descriptions["actions"].keys() != groups.keys():
+        raise ValueError("inventory procedures differ from the executable catalog")
+    controls = descriptions["controls"]
+    if controls.keys() != labels["Coordinator controls"].keys():
+        raise ValueError("inventory controls differ from the report labels")
     template = Environment(loader=FileSystemLoader(DOCS), autoescape=True, undefined=StrictUndefined,
                            keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
     return template.get_template("test-cases.html.j2").render(
-        labels=labels, files=FILES, actions=procedures(), hosts=PLATFORMS, groups=groups,
+        labels=labels, files=FILES, actions=descriptions["actions"], hosts=PLATFORMS, groups=groups,
         filters=FILTERS, totals=totals, custom=config is not None,
-        controls=controls_by_id.values(),
-        reuse=[row for row in controls if len(row) == 2 and row[0] != "Input or event"],
-        campaigns=campaigns[1:next(i for i, row in enumerate(campaigns) if row[0] == "Host")],
+        controls=[[key, *row] for key, row in controls.items()],
+        reuse=descriptions["reuse"], campaigns=descriptions["campaigns"],
         commands=CAMPAIGNS, checks=[json.loads(value) for value in checks],
     )
 
