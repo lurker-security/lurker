@@ -233,7 +233,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <p><strong>Platform family</strong> covers shared Linux checks. Arch Linux D01 and Ubuntu D03 share the writable UFS1 procedure. <strong>Platform specific</strong> covers individual distributions and operating systems.</p>
 <p><strong>Selected</strong> counts unique package QA variants for this configuration before host checks. <strong>Excluded</strong> shows available variants that require additional permission or an assigned disk. Neither count is a test result.</p>
 <p><strong>Build only</strong> lists source and package production checks. An <strong>alias</strong> shares a test with another case in the full run. Planned cases and optional USB entries have no executable qualification case.</p>
-<p>See the <a href="CASE_SELECTION.md">selection rules</a> and <a href="ACCEPTANCE.md">acceptance criteria</a>.</p>
+<p>See the <a href="../../DIRECTIVES/TEST_SUITES/CASE_SELECTION.md">selection rules</a> and <a href="../../DIRECTIVES/TEST_SUITES/ACCEPTANCE.md">acceptance criteria</a>.</p>
 </details>
 <p id="empty" hidden>No variants match. Select a scope or reset the filters.</p>
 <section id="matrix" hidden>
@@ -243,7 +243,7 @@ body:has(dialog[open]) { overflow:hidden; }
 </div>
 </section>
 <section id="catalog" aria-label="Case catalog">
-<section class="family" id="family-V"><div class="family-head"><h3>Vaults and filesystems</h3><a href="STORAGE.md">Specification</a></div>
+<section class="family" id="family-V"><div class="family-head"><h3>Vaults and filesystems</h3><a href="../../DIRECTIVES/TEST_SUITES/STORAGE.md">Specification</a></div>
 <details class="procedure" id="V01"><summary><span class="id">V01</span><span>Disk vault lifecycle</span><span class="count">513</span></summary>
 <div class="body"><p class="action">Create an encrypted disk vault. Write four files, exercise file operations, close, reopen, append, close and reopen again.</p><p class="criterion"><strong>Expected</strong> Check the filesystem, access, five final file hashes and release of test resources.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/V01/luks/apfs/inner/device/mixed/cli/passphrase/aes/default</code>
@@ -4187,7 +4187,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Requires allow_reboot = true. Named suites · linux-reboot</small></li>
 </ul></div></details>
 </section>
-<section class="family" id="family-R"><div class="family-head"><h3>Application data and recovery</h3><a href="REGRESSION.md">Specification</a></div>
+<section class="family" id="family-R"><div class="family-head"><h3>Application data and recovery</h3><a href="../../DIRECTIVES/TEST_SUITES/REGRESSION.md">Specification</a></div>
 <details class="procedure" id="R01"><summary><span class="id">R01</span><span>SQLite WAL persistence</span><span class="count">11</span></summary>
 <div class="body"><p class="action">On each host, use the default native file vault as a profile directory. Create a SQLite WAL database. Commit a fixed row. Close the application before locking the vault.</p><p class="criterion"><strong>Expected</strong> Reopen normally. Require the original row and a successful integrity check. Insert another row, close, reopen and verify both rows in order.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/R01/luks/btrfs/container/file/mixed/cli/passphrase/aes/default</code>
@@ -4627,7 +4627,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · regression</small></li>
 </ul></div></details>
 </section>
-<section class="family" id="family-S"><div class="family-head"><h3>CLI, helper and desktop</h3><a href="FRONTENDS.md">Specification</a></div>
+<section class="family" id="family-S"><div class="family-head"><h3>CLI, helper and desktop</h3><a href="../../DIRECTIVES/TEST_SUITES/FRONTENDS.md">Specification</a></div>
 <details class="procedure" id="S01"><summary><span class="id">S01</span><span>CLI help and invalid command</span><span class="count">11</span></summary>
 <div class="body"><p class="action">Run lurker --help. Run an unknown subcommand.</p><p class="criterion"><strong>Expected</strong> Help exits zero and lists create, mount, unmount, encrypt and decrypt. The unknown subcommand exits nonzero. Neither command changes storage.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/S01/none/none/none/none/login-user/cli/none/none/default</code>
@@ -4917,7 +4917,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · frontend, implemented</small></li>
 </ul></div></details>
 </section>
-<section class="family" id="family-E"><div class="family-head"><h3>Individual file encryption</h3><a href="FILE_CRYPTO.md">Specification</a></div>
+<section class="family" id="family-E"><div class="family-head"><h3>Individual file encryption</h3><a href="../../DIRECTIVES/TEST_SUITES/FILE_CRYPTO.md">Specification</a></div>
 <details class="procedure" id="E01"><summary><span class="id">E01</span><span>age passphrase</span><span class="count">11</span></summary>
 <div class="body"><p class="action">age passphrase</p><p class="criterion"><strong>Expected</strong> Restore with the passphrase. Reject the wrong passphrase.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/E01/age/none/none/file/login-user/cli/passphrase/none/default</code>
@@ -5480,7 +5480,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · file, implemented</small></li>
 </ul></div></details>
 </section>
-<section class="family" id="family-B"><div class="family-head"><h3>Build and installation</h3><a href="PACKAGE_INSTALLATION.md">Specification</a></div>
+<section class="family" id="family-B"><div class="family-head"><h3>Build and installation</h3><a href="../../DIRECTIVES/TEST_SUITES/PACKAGE_INSTALLATION.md">Specification</a></div>
 <details class="procedure" id="B01"><summary><span class="id">B01</span><span>Check the Rust workspace</span><span class="count">11</span></summary>
 <div class="body"><p class="action">Run cargo check --manifest-path lurker/Cargo.toml --locked --workspace.</p><p class="criterion"><strong>Expected</strong> All four workspace members compile on this host. Record the compiler, target triple and lockfile digest.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">archlinux/B01/none/none/none/none/login-user/none/none/none/default</code>
@@ -5698,7 +5698,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
 </ul></div></details>
 </section>
-<section class="family" id="family-L"><div class="family-head"><h3>Shared Linux procedures</h3><a href="platforms/LINUX.md">Specification</a></div>
+<section class="family" id="family-L"><div class="family-head"><h3>Shared Linux procedures</h3><a href="../../DIRECTIVES/TEST_SUITES/platforms/LINUX.md">Specification</a></div>
 <details class="procedure" id="L01"><summary><span class="id">L01</span><span>LUKS credential slots</span><span class="count">24</span></summary>
 <div class="body"><p class="action">List, add and remove credentials on LUKS1 and LUKS2. Try an occupied slot, wrong survivor credential and last usable slot.</p><p class="criterion"><strong>Expected</strong> Only authorized changes occur. Each surviving slot opens the same data. A removed credential fails. Preserve the cipher and KDF profile.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/L01/luks/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload</code>
@@ -6066,7 +6066,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · implemented, policy</small></li>
 </ul></div></details>
 </section>
-<section class="family" id="family-D"><div class="family-head"><h3>Linux distributions</h3><a href="platforms/LINUX.md">Specification</a></div>
+<section class="family" id="family-D"><div class="family-head"><h3>Linux distributions</h3><a href="../../DIRECTIVES/TEST_SUITES/platforms/LINUX.md">Specification</a></div>
 <details class="procedure" id="D01"><summary><span class="id">D01</span><span>Arch package and writable UFS1</span><span class="count">1</span></summary>
 <div class="body"><p class="action">Use the distribution package on Arch Linux.</p><p class="criterion"><strong>Expected</strong> Inspect the pacman package files. Verify installed hashes. Run the writable UFS1 payload on the matching configured kernel.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/D01/luks/ufs1/container/file/mixed/cli/passphrase/aes/default</code>
@@ -6104,7 +6104,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · distribution</small></li>
 </ul></div></details>
 </section>
-<section class="family" id="family-F"><div class="family-head"><h3>FreeBSD</h3><a href="platforms/FREEBSD.md">Specification</a></div>
+<section class="family" id="family-F"><div class="family-head"><h3>FreeBSD</h3><a href="../../DIRECTIVES/TEST_SUITES/platforms/FREEBSD.md">Specification</a></div>
 <details class="procedure" id="F01"><summary><span class="id">F01</span><span>GELI provider geometry</span><span class="count">3</span></summary>
 <div class="body"><p class="action">Inspect a new GELI provider for each of XFS, Btrfs and UFS2.</p><p class="criterion"><strong>Expected</strong> Require 512-byte sectors for XFS/Btrfs and 4096 for UFS2. Verify AES-XTS and the fixed password iteration count.</p><ul class="variants">
 <li class="variant" data-host="freebsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">freebsd/F01/geli/btrfs/container/file/mixed/cli/passphrase/aes/profile</code>
@@ -6175,7 +6175,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Requires allow_reboot = true. Named suites · freebsd-reboot</small></li>
 </ul></div></details>
 </section>
-<section class="family" id="family-N"><div class="family-head"><h3>NetBSD</h3><a href="platforms/NETBSD.md">Specification</a></div>
+<section class="family" id="family-N"><div class="family-head"><h3>NetBSD</h3><a href="../../DIRECTIVES/TEST_SUITES/platforms/NETBSD.md">Specification</a></div>
 <details class="procedure" id="N01"><summary><span class="id">N01</span><span>CGD parameter file</span><span class="count">1</span></summary>
 <div class="body"><p class="action">Create a CGD image. Move its parameter file aside after close. Restore it after a failed open.</p><p class="criterion"><strong>Expected</strong> Open requires the original sidecar. After restoration, the FFS verifier and five hashes match. Preserve both original files.</p><ul class="variants">
 <li class="variant" data-host="netbsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">netbsd/N01/cgd/ufs2/container/file/mixed/cli/passphrase/aes/default</code>
@@ -6213,7 +6213,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Requires allow_reboot = true. Named suites · netbsd-reboot</small></li>
 </ul></div></details>
 </section>
-<section class="family" id="family-O"><div class="family-head"><h3>OpenBSD</h3><a href="platforms/OPENBSD.md">Specification</a></div>
+<section class="family" id="family-O"><div class="family-head"><h3>OpenBSD</h3><a href="../../DIRECTIVES/TEST_SUITES/platforms/OPENBSD.md">Specification</a></div>
 <details class="procedure" id="O01"><summary><span class="id">O01</span><span>Healthy two-member RAID1C mirror</span><span class="count">1</span></summary>
 <div class="body"><p class="action">Create a two-member RAID1C array. Reopen with both files.</p><p class="criterion"><strong>Expected</strong> Both distinct members and the published descriptor identify one array. The native status is healthy. Caller bytes survive a normal close.</p><ul class="variants">
 <li class="variant" data-host="openbsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">openbsd/O01/raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default</code>
@@ -6254,7 +6254,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · openbsd</small></li>
 </ul></div></details>
 </section>
-<section class="family" id="family-Y"><div class="family-head"><h3>DragonFly BSD</h3><a href="platforms/DRAGONFLYBSD.md">Specification</a></div>
+<section class="family" id="family-Y"><div class="family-head"><h3>DragonFly BSD</h3><a href="../../DIRECTIVES/TEST_SUITES/platforms/DRAGONFLYBSD.md">Specification</a></div>
 <details class="procedure" id="Y01"><summary><span class="id">Y01</span><span>LUKS1 and VeraCrypt profiles</span><span class="count">2</span></summary>
 <div class="body"><p class="action">Inspect LUKS1 and VeraCrypt profiles after create. Open each by explicit type and by Auto.</p><p class="criterion"><strong>Expected</strong> LUKS1 uses PBKDF2/SHA-256. VeraCrypt uses the tcplay profile. Confirm the actual filesystem and five hashes after normal close.</p><ul class="variants">
 <li class="variant" data-host="dragonflybsd" data-scope="alias" data-status="registered"><span class="state alias">Alias</span> <code class="key">dragonflybsd/Y01/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default</code>
@@ -6346,7 +6346,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · bsd-file-storage, dragonfly-platform</small></li>
 </ul></div></details>
 </section>
-<section class="family" id="family-M"><div class="family-head"><h3>macOS</h3><a href="platforms/MACOS.md">Specification</a></div>
+<section class="family" id="family-M"><div class="family-head"><h3>macOS</h3><a href="../../DIRECTIVES/TEST_SUITES/platforms/MACOS.md">Specification</a></div>
 <details class="procedure" id="M01"><summary><span class="id">M01</span><span>Apple image and native APFS unlock</span><span class="count">2</span></summary>
 <div class="body"><p class="action">Inspect a new Apple image and a new native APFS vault. Lock each and reopen it.</p><p class="criterion"><strong>Expected</strong> The Apple image requires hdiutil authentication. The APFS data volume requires diskutil unlock. Check the volume UUID before lock and image detach.</p><ul class="variants">
 <li class="variant" data-host="macos" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">macos/M01/apfs/apfs/inner/file/login-user/cli/passphrase/aes/default</code>
@@ -6420,7 +6420,7 @@ body:has(dialog[open]) { overflow:hidden; }
 </section>
 </section>
 <section id="campaigns"><h2>Special campaigns</h2>
-<p class="intro">These runs have their own fixtures, evidence, and cleanup. Select them separately from the eleven-host round. A normal reboot belongs to V10. A power cut belongs to the disposable-host campaign. See the <a href="CAMPAIGNS.md">campaign procedures</a>.</p>
+<p class="intro">These runs have their own fixtures, evidence, and cleanup. Select them separately from the eleven-host round. A normal reboot belongs to V10. A power cut belongs to the disposable-host campaign. See the <a href="../../DIRECTIVES/TEST_SUITES/CAMPAIGNS.md">campaign procedures</a>.</p>
 <p>Available campaign selections · <code>full-storage</code>, <code>io-error</code>, <code>signatures</code>, <code>raid1c-descriptor</code>, <code>firefox</code>, <code>power-loss</code>, <code>cryptomator-fence</code></p>
 <table><thead><tr><th scope="col">Campaign</th><th scope="col">Action and acceptance</th></tr></thead><tbody>
 <tr><td>Full backing store and I/O faults</td><td>Run tools/qa/cases/test-folder-fault.py for a full backing store. Run tools/qa/cases/test-folder-io-error.py for a native Linux I/O error. Record the operation that failed and verify the committed data after reopen. Record failed worker exits and final cleanup. Exclude DragonFly full-storage workloads.</td></tr>
@@ -6433,7 +6433,7 @@ body:has(dialog[open]) { overflow:hidden; }
 
 </section>
 <section id="controls"><h2>Test infrastructure</h2>
-<p class="intro">T01–T19 check readiness, dispatch, collection and reporting with controlled inputs. Use T04-preflight for the current readiness test. See the <a href="CONTROL_TESTS.md">control specifications</a>.</p>
+<p class="intro">T01–T19 check readiness, dispatch, collection and reporting with controlled inputs. Use T04-preflight for the current readiness test. See the <a href="../../DIRECTIVES/TEST_SUITES/CONTROL_TESTS.md">control specifications</a>.</p>
 <table><thead><tr><th scope="col">ID</th><th scope="col">Input or event</th><th scope="col">Expected observation</th></tr></thead><tbody>
 <tr><td>T01</td><td>Parse the inventory example. Change every SSH alias and all four Mac tool paths.</td><td>Produce eleven host plans with the same case keys. Dispatch to the new aliases. Invoke the configured tool paths.</td></tr>
 <tr><td>T02</td><td>Remove one host, repeat an alias, overlap two roots or give an unknown key. Test each separately.</td><td>Exit 64 before SSH. Report the invalid field. No host changes.</td></tr>
@@ -6471,9 +6471,9 @@ body:has(dialog[open]) { overflow:hidden; }
 <section id="components"><h2>Component checks</h2>
 <p class="intro">The build procedures run the workspace and script tests. Native component checks and standalone programs also have their own entry points.</p>
 <table><thead><tr><th scope="col">Scope</th><th scope="col">Tests</th></tr></thead><tbody>
-<tr><td>Workspace</td><td>B01–B03 include the Rust workspace and Python script checks. The <a href="WORKSPACE.md">targeted verification list</a> adds opt-in native keyslot, credential, userspace, and Mac CLI and helper checks.</td></tr>
-<tr><td>Native guardian</td><td>The <a href="GUARDIAN.md">guardian controls</a> check protocol bytes and supervised lifecycle behavior.</td></tr>
-<tr><td>Existing test programs</td><td>The <a href="SCRIPT_MAPPING.md">script map</a> connects standalone filesystem, credential, desktop, backend, package and recovery programs to their procedures.</td></tr>
+<tr><td>Workspace</td><td>B01–B03 include the Rust workspace and Python script checks. The <a href="../../DIRECTIVES/TEST_SUITES/WORKSPACE.md">targeted verification list</a> adds opt-in native keyslot, credential, userspace, and Mac CLI and helper checks.</td></tr>
+<tr><td>Native guardian</td><td>The <a href="../../DIRECTIVES/TEST_SUITES/GUARDIAN.md">guardian controls</a> check protocol bytes and supervised lifecycle behavior.</td></tr>
+<tr><td>Existing test programs</td><td>The <a href="../../DIRECTIVES/TEST_SUITES/SCRIPT_MAPPING.md">script map</a> connects standalone filesystem, credential, desktop, backend, package and recovery programs to their procedures.</td></tr>
 <tr><td>Lab tooling</td><td>The <a href="../../tools/qa/tests/">suite tests</a> check preflight, execution, collection and reporting.</td></tr>
 </tbody></table>
 </section>

@@ -15,7 +15,7 @@ class FullReportScopeTests(unittest.TestCase):
         subprocess.run([sys.executable, "-B", "generate_inventory.py", "--check"], cwd=root, check=True)
 
     def test_every_published_catalog_variant_has_one_row_before_any_host_runs(self):
-        inventory = Path(__file__).resolve().parents[4] / "DIRECTIVES/TEST_SUITES/TEST_CASES.html"
+        inventory = Path(__file__).resolve().parents[4] / "docs/qa/TEST_CASES.html"
         variants = re.findall(r'data-status="(\w+)".*?<code class="key">([^<]+)</code>',
                               inventory.read_text(encoding="utf-8"))
         scope = report_scope()

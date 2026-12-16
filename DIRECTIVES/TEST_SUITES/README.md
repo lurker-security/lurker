@@ -6,10 +6,13 @@ hosts directly. [Setup](../ENVIRONMENT_SETUP/README.md) and
 [Build](../BUILD_AND_PACKAGING/README.md) have separate commands, outputs and reports.
 See the [package qualification criteria](ACCEPTANCE.md).
 
-Open the [HTML test case inventory](TEST_CASES.html) to search procedures by host, inspect each variant’s checks, and find planned cases and separate campaigns.
+Open the [HTML test case inventory](../../docs/qa/TEST_CASES.html) to search procedures by host, inspect each variant’s checks, and find planned cases and separate campaigns.
 
-From `tools/qa`, run `python generate_inventory.py` after you change
-a recipe, selection rule or procedure. Use `python generate_inventory.py --check`
+The inventory uses the executable catalog, [case descriptions](../../tools/qa/cases/inventory.json),
+[report labels](../../tools/qa/templates/report-labels.json) and the [inventory template](../../tools/qa/templates/test-cases.html.j2).
+Update the QA descriptions when a procedure or expected result changes.
+From `tools/qa`, run `python generate_inventory.py` after a change to these
+inputs or the selection rules. Use `python generate_inventory.py --check`
 to compare the committed example with the planner. Use
 `python generate_inventory.py --config /path/to/site.toml --output /path/to/index.html`
 for a private site. This reads the permissions and disk assignments. It does not

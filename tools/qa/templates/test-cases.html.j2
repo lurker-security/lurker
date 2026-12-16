@@ -223,7 +223,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <p><strong>Platform family</strong> covers shared Linux checks. Arch Linux D01 and Ubuntu D03 share the writable UFS1 procedure. <strong>Platform specific</strong> covers individual distributions and operating systems.</p>
 <p><strong>Selected</strong> counts unique package QA variants for this configuration before host checks. <strong>Excluded</strong> shows available variants that require additional permission or an assigned disk. Neither count is a test result.</p>
 <p><strong>Build only</strong> lists source and package production checks. An <strong>alias</strong> shares a test with another case in the full run. Planned cases and optional USB entries have no executable qualification case.</p>
-<p>See the <a href="CASE_SELECTION.md">selection rules</a> and <a href="ACCEPTANCE.md">acceptance criteria</a>.</p>
+<p>See the <a href="../../DIRECTIVES/TEST_SUITES/CASE_SELECTION.md">selection rules</a> and <a href="../../DIRECTIVES/TEST_SUITES/ACCEPTANCE.md">acceptance criteria</a>.</p>
 </details>
 <p id="empty" hidden>No variants match. Select a scope or reset the filters.</p>
 <section id="matrix" hidden>
@@ -234,7 +234,7 @@ body:has(dialog[open]) { overflow:hidden; }
 </section>
 <section id="catalog" aria-label="Case catalog">
 {% for prefix, title in labels.families.items() %}
-<section class="family" id="family-{{ prefix }}"><div class="family-head"><h3>{{ title }}</h3><a href="{{ files[prefix] }}.md">Specification</a></div>
+<section class="family" id="family-{{ prefix }}"><div class="family-head"><h3>{{ title }}</h3><a href="../../DIRECTIVES/TEST_SUITES/{{ files[prefix] }}.md">Specification</a></div>
 {% for case, name in labels.procedures.items() if case.startswith(prefix) %}
 <details class="procedure" id="{{ case }}"><summary><span class="id">{{ case }}</span><span>{{ name }}</span><span class="count">{{ groups[case]|length }}</span></summary>
 <div class="body"><p class="action">{{ actions[case][0] }}</p><p class="criterion"><strong>Expected</strong> {{ actions[case][1] }}</p><ul class="variants">
@@ -257,21 +257,21 @@ body:has(dialog[open]) { overflow:hidden; }
 </tbody></table>
 {% endmacro %}
 <section id="campaigns"><h2>Special campaigns</h2>
-<p class="intro">These runs have their own fixtures, evidence, and cleanup. Select them separately from the eleven-host round. A normal reboot belongs to V10. A power cut belongs to the disposable-host campaign. See the <a href="CAMPAIGNS.md">campaign procedures</a>.</p>
+<p class="intro">These runs have their own fixtures, evidence, and cleanup. Select them separately from the eleven-host round. A normal reboot belongs to V10. A power cut belongs to the disposable-host campaign. See the <a href="../../DIRECTIVES/TEST_SUITES/CAMPAIGNS.md">campaign procedures</a>.</p>
 <p>Available campaign selections · {% for key in commands %}<code>{{ key }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>
 {{ table(["Campaign", "Action and acceptance"], campaigns) }}
 </section>
 <section id="controls"><h2>Test infrastructure</h2>
-<p class="intro">T01–T19 check readiness, dispatch, collection and reporting with controlled inputs. Use T04-preflight for the current readiness test. See the <a href="CONTROL_TESTS.md">control specifications</a>.</p>
+<p class="intro">T01–T19 check readiness, dispatch, collection and reporting with controlled inputs. Use T04-preflight for the current readiness test. See the <a href="../../DIRECTIVES/TEST_SUITES/CONTROL_TESTS.md">control specifications</a>.</p>
 {{ table(["ID", "Input or event", "Expected observation"], controls) }}
 <details class="reference"><summary>Checks for saved-package reuse</summary><div class="reuse">{{ table(["Input or event", "Expected observation"], reuse) }}</div></details>
 </section>
 <section id="components"><h2>Component checks</h2>
 <p class="intro">The build procedures run the workspace and script tests. Native component checks and standalone programs also have their own entry points.</p>
 <table><thead><tr><th scope="col">Scope</th><th scope="col">Tests</th></tr></thead><tbody>
-<tr><td>Workspace</td><td>B01–B03 include the Rust workspace and Python script checks. The <a href="WORKSPACE.md">targeted verification list</a> adds opt-in native keyslot, credential, userspace, and Mac CLI and helper checks.</td></tr>
-<tr><td>Native guardian</td><td>The <a href="GUARDIAN.md">guardian controls</a> check protocol bytes and supervised lifecycle behavior.</td></tr>
-<tr><td>Existing test programs</td><td>The <a href="SCRIPT_MAPPING.md">script map</a> connects standalone filesystem, credential, desktop, backend, package and recovery programs to their procedures.</td></tr>
+<tr><td>Workspace</td><td>B01–B03 include the Rust workspace and Python script checks. The <a href="../../DIRECTIVES/TEST_SUITES/WORKSPACE.md">targeted verification list</a> adds opt-in native keyslot, credential, userspace, and Mac CLI and helper checks.</td></tr>
+<tr><td>Native guardian</td><td>The <a href="../../DIRECTIVES/TEST_SUITES/GUARDIAN.md">guardian controls</a> check protocol bytes and supervised lifecycle behavior.</td></tr>
+<tr><td>Existing test programs</td><td>The <a href="../../DIRECTIVES/TEST_SUITES/SCRIPT_MAPPING.md">script map</a> connects standalone filesystem, credential, desktop, backend, package and recovery programs to their procedures.</td></tr>
 <tr><td>Lab tooling</td><td>The <a href="../../tools/qa/tests/">suite tests</a> check preflight, execution, collection and reporting.</td></tr>
 </tbody></table>
 </section>

@@ -74,7 +74,7 @@ Keep run output outside Git.
 2. Compare verdicts, ordered assertions, expected payload hashes and cleanup on the same hardware with the same inputs. Prove that an injected fault occurred. Keep timestamps, process IDs and durations separate from expected values.
 ## Verify the all-host report
 
-1. Install the wheel on the coordinator. Run `lurker-test full-report --destination ./preview`. Compare all keys with the [case inventory](TEST_CASES.html). Require eleven hosts and NOT RUN for each case.
+1. Install the wheel on the coordinator. Run `lurker-test full-report --destination ./preview`. Compare all keys with the [case inventory](../../docs/qa/TEST_CASES.html). Require eleven hosts and NOT RUN for each case.
 2. Collect a partial round. Compare the selected keys and statuses with the published results. Check that all other keys remain visible. Deliver a late result. Check the updated row and verify that other results are unchanged.
 3. Render the same [input records](REPORT.md#all-host-report) on a second system with the same tool version. Reverse the order of the site directories. Change the time zone and the Python hash seed. Require identical HTML bytes and valid internal links.
 4. Supply conflicting copies of one run or damage a receipt. Require an error and the previous page. Keep the original test verdicts.

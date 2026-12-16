@@ -10,7 +10,7 @@ import sys
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 ROOT = Path(__file__).resolve().parent
-DOCS = ROOT.parents[1] / "DIRECTIVES/TEST_SUITES"
+DEFAULT_OUTPUT = ROOT.parents[1] / "docs/qa/TEST_CASES.html"
 sys.path.insert(0, str(ROOT.parent / "common/src"))
 
 from lurker_lab.common.inventory import HOST_IDS, load_site
@@ -102,7 +102,7 @@ def render(config=None):
     controls = descriptions["controls"]
     if controls.keys() != labels["Coordinator controls"].keys():
         raise ValueError("inventory controls differ from the report labels")
-    template = Environment(loader=FileSystemLoader(DOCS), autoescape=True, undefined=StrictUndefined,
+    template = Environment(loader=FileSystemLoader(ROOT / "templates"), autoescape=True, undefined=StrictUndefined,
                            keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
     return template.get_template("test-cases.html.j2").render(
         labels=labels, files=FILES, actions=descriptions["actions"], hosts=PLATFORMS, groups=groups,
@@ -116,10 +116,10 @@ def render(config=None):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, help="use the permissions of a private site")
-    parser.add_argument("--output", type=Path, default=DOCS / "TEST_CASES.html")
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--check", action="store_true", help="compare without writing")
     args = parser.parse_args()
-    if args.config and args.output.resolve() == DOCS / "TEST_CASES.html":
+    if args.config and args.output.resolve() == DEFAULT_OUTPUT:
         parser.error("use a separate --output for a site inventory")
     data = render(args.config).encode()
     if args.check:
