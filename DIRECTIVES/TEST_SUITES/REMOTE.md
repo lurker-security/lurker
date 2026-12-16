@@ -2,18 +2,35 @@
 
 Use this optional runner for selected-host source jobs and custom JSON recipes. The three standard commands do not use this runner. For installed package QA use the [package console](ROUND.md#package-console).
 
-The coordinator deploys one exact Git commit into private `/tmp/lurker-matrix-<uid>/runs/<job-id>/source` trees. Existing guest checkouts and installed Lurker are untouched. The example inventory uses eleven generic SSH aliases. Supply your private JSON inventory with `start --inventory PATH` or configure those aliases; authentication uses the caller's SSH configuration and agent. No credentials are copied to guests.
+The coordinator deploys one exact Git commit into private `/tmp/lurker-matrix-<uid>/runs/<job-id>/source` trees. Existing guest checkouts and installed Lurker are untouched.
+
+Use the same private [site.toml](../ENVIRONMENT_SETUP/INVENTORY.md) as Setup, Build and QA.
+Pass its path with `--config` and select one or more host IDs with `--hosts`.
+The file lists all eleven hosts. Only selected hosts receive jobs.
+The runner uses the caller's OpenSSH configuration and agent.
+The site file and credentials stay on the coordinator.
+
+The site provides `parallel_hosts`, each host's `build_jobs` and its tool paths.
+Use `--concurrency` or `--build-jobs` to override those limits for one run.
+The default remote cache is `<host cache_root>/remote-test`. Use `--cache-root` to override it.
+
+An explicit Python path takes precedence. The DragonFly default is
+`/usr/local/bin/python3.12`. On macOS a configured uv must find managed Python
+3.15 offline. Other configured uv installations must find a compatible managed
+Python offline. The minimum Python version is 3.11.
+The runner uses the system Rust tools on DragonFly and OpenBSD unless the site
+specifies paths for Cargo or rustc.
 
 Run from the repository with its user-managed Python:
 
 ```bash
-python tools/standalone/remote/remote-test.py start --hosts archlinux,freebsd,netbsd,dragonflybsd,openbsd --suite core
+python tools/standalone/remote/remote-test.py start --config /path/to/site.toml --hosts archlinux,freebsd,netbsd,dragonflybsd,openbsd --suite core
 python tools/standalone/remote/remote-test.py collect RUN_ID
 python tools/standalone/remote/remote-test.py log RUN_ID rust-check --host openbsd
 python tools/standalone/remote/remote-test.py cancel RUN_ID --host freebsd
 ```
 
-`start` returns a run ID immediately. A detached local dispatcher limits simultaneously active remote jobs (default two); each job also runs detached from SSH. `collect`, `inspect`, and `resume` collect persisted results without restarting jobs. Observation errors remain incomplete. Process identity is checked with its recorded start signature; a missing/replaced runner is reported incomplete rather than left running or assumed passed. The local manifest, summary, uploaded source, and dispatcher log live in ignored `target/remote-test/RUN_ID/`. The run is pinned to its original commit even if the local branch advances. Uncommitted edits are never deployed.
+`start` returns a run ID immediately. A detached local dispatcher limits simultaneously active remote jobs; each job also runs detached from SSH. `collect`, `inspect`, and `resume` collect persisted results without restarting jobs. Observation errors remain incomplete. Process identity is checked with its recorded start signature; a missing/replaced runner is reported incomplete rather than left running or assumed passed. The local manifest, summary, uploaded source, and dispatcher log live in ignored `target/remote-test/RUN_ID/`. The run is pinned to its original commit even if the local branch advances. Uncommitted edits are never deployed.
 
 `core` runs core, CLI and helper compilation/unit tests. `workspace` also includes the desktop. Both are **build-only suites**: packaging and installed-artifact tests are explicitly skipped and no runtime encryption support is claimed. Custom `--spec recipe.json` supplies commands for backend build, packaging and disposable native CLI tests. For example:
 
