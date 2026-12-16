@@ -145,6 +145,9 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     capabilities.extend(probe_capabilities(host, identity, profile, alias_directory))
     capabilities.extend(sdk_capabilities)
     capabilities.append(alias_capability)
+    if host.id == "debian":
+        from . import debian_headers
+        changes.extend(debian_headers.prepare(identity, job, apply=request["action"] == "apply"))
     capabilities.extend(linux_kernel.probe(identity, job))
     settings = {}
     if host.id == "freebsd":
