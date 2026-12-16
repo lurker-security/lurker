@@ -169,7 +169,7 @@ def verify_archive(root):
             "catalog": catalog, "presentation": load_json(data["presentation.json"]), "files": data}
 
 
-def freeze_archive(root, plan, inputs, *, packages=None):
+def freeze_archive(root, plan, inputs):
     round_plan(plan)
     if "round.json" in inputs or "inputs.json" in inputs:
         raise ValueError("the freezer owns the round manifest and input lock")
@@ -191,8 +191,6 @@ def freeze_archive(root, plan, inputs, *, packages=None):
             atomic_bytes(temporary / name, content)
         atomic_json(temporary / "inputs.json", {"schema": 1, "round": plan["round"], "files": records})
         verified = verify_archive(temporary)
-        if packages is not None:
-            os.rename(packages, temporary / "packages")
         os.rename(temporary, root)
         descriptor = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
         try:

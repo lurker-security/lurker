@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from release_fixture import BUILD, release
 from lurker_lab.suites.reports.report_scope import report_labels
 from lurker_lab.suites.reports.report_supplements import read_supplements
 from lurker_lab.suites.campaigns.signature_campaign import run_signatures
@@ -15,12 +16,8 @@ class SignatureTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.packages = self.root / "packages"
         self.hosts = ["freebsd", "debian"]
-        for name in ("freebsd/first.pkg", "debian/second.deb"):
-            path = self.packages / name
-            path.parent.mkdir(parents=True)
-            path.write_bytes(name.encode())
+        self.packages = release(self.root / "results/packages", self.hosts)
         identity = patch("lurker_lab.suites.campaigns.signature_campaign.tools_identity", return_value=tool_identity())
         identity.start()
         self.addCleanup(identity.stop)
@@ -54,7 +51,7 @@ class SignatureTests(unittest.TestCase):
 
         config = self.root / "site.toml"
         config.write_bytes((Path(__file__).resolve().parents[3] / "common/tests/fixtures/local-site.toml").read_bytes())
-        args = ["signatures", "--config", str(config), "--packages", str(self.packages),
+        args = ["signatures", "--config", str(config), "--build", BUILD,
                 "--host", "freebsd", "--host", "debian"]
         with (patch("shutil.which", return_value=None), redirect_stdout(StringIO()),
               patch("subprocess.Popen", side_effect=AssertionError("unexpected subprocess"))):

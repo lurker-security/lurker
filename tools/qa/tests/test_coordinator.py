@@ -13,6 +13,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
+from release_fixture import BUILD
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.transport.jobs import live_identity, observe_job
 from lurker_lab.common.source import private_directory
@@ -55,7 +56,7 @@ class DurableCoordinatorTests(unittest.TestCase):
             ('[defaults]', '[paths]\ncache_root = "work"\n[defaults]', 'overlaps'),
             ('build_jobs = 2', 'unknown = true\nbuild_jobs = 2', 'unknown defaults field unknown'),
         )
-        argv = ['pilot', '--config', str(path), '--packages', str(self.fixture.root / 'packages'), '--host', 'all']
+        argv = ['pilot', '--config', str(path), '--build', BUILD, '--host', 'all']
         with patch('subprocess.Popen', side_effect=AssertionError('invalid inventory started a process')), \
              patch('lurker_lab.suites.cli.run_pilot', side_effect=AssertionError('invalid inventory reached the planner')):
             for before, after, diagnostic in cases:
@@ -70,8 +71,8 @@ class DurableCoordinatorTests(unittest.TestCase):
              patch("lurker_lab.suites.coordinator.prepare_transfer") as transfer, \
              patch("lurker_lab.suites.coordinator.collect_round", return_value={"revision": 1}) as collect, \
              redirect_stdout(StringIO()) as output:
-            result = run_pilot(self.site, self.fixture.root / "packages", "debian", suites=["file"], cases=[])
-        prepare.assert_called_once_with(self.site, self.fixture.root / "packages", pilot="debian",
+            result = run_pilot(self.site, BUILD, "debian", suites=["file"], cases=[])
+        prepare.assert_called_once_with(self.site, BUILD, pilot="debian",
                                         suites=["file"], cases=[])
         transfer.assert_called_once_with(self.root)
         collect.assert_called_once_with(self.root, self.site, wait=True)

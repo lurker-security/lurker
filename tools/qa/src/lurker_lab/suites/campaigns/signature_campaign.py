@@ -7,11 +7,10 @@ import secrets
 import shutil
 import subprocess
 import sys
-import tempfile
 
 from lurker_lab.common.assets import source_path
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.common.packages import freeze_packages
+from lurker_lab.common.packages import read_release
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.validation import digest, fields, text
@@ -29,28 +28,26 @@ def execute(work, packages, hosts):
     missing = [name for name in ("gpg", "gpgv", "gpgconf") if not shutil.which(name)]
     if missing:
         return trace | {"blocked": "Missing commands: " + ", ".join(missing)}
-    with tempfile.TemporaryDirectory(dir=work) as folder:
-        frozen = Path(folder) / "packages"
-        assignments = freeze_packages(packages, frozen, hosts)
-        paths = []
-        for host, item in assignments.items():
-            if "problem" in item:
-                return trace | {"blocked": host + ": " + item["problem"]}
-            path = frozen / item["path"]
-            if path.name in trace["artifacts"] or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", path.name):
-                return trace | {"blocked": "Release files require unique, portable names"}
-            trace["artifacts"][path.name] = item["sha256"]
-            paths.append(path)
-        trace["selected"] = paths[0].name
-        needed = sum(item["bytes"] for item in assignments.values()) + paths[0].stat().st_size
-        available = shutil.disk_usage(work).free
-        if available < needed:
-            return trace | {"blocked": f"{work} needs {needed} bytes for release copies, {available} available"}
-        script = source_path(Path(__file__).resolve().parents[2], SCRIPT)
-        command = [sys.executable, "-ISB", script, "--output", work / "checks", "--artifact", paths[0].name, *paths]
-        with (work / "command.log").open("xb") as log:
-            process = subprocess.run(command, cwd=work, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
-        return trace | {"exit": process.returncode}
+    assignments, _ = read_release(packages, hosts)
+    paths = []
+    for host, item in assignments.items():
+        if "problem" in item:
+            return trace | {"blocked": host + ": " + item["problem"]}
+        path = packages / item["path"]
+        if path.name in trace["artifacts"] or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", path.name):
+            return trace | {"blocked": "Release files require unique, portable names"}
+        trace["artifacts"][path.name] = item["sha256"]
+        paths.append(path)
+    trace["selected"] = paths[0].name
+    needed = sum(item["bytes"] for item in assignments.values()) + paths[0].stat().st_size
+    available = shutil.disk_usage(work).free
+    if available < needed:
+        return trace | {"blocked": f"{work} needs {needed} bytes for release copies, {available} available"}
+    script = source_path(Path(__file__).resolve().parents[2], SCRIPT)
+    command = [sys.executable, "-ISB", script, "--output", work / "checks", "--artifact", paths[0].name, *paths]
+    with (work / "command.log").open("xb") as log:
+        process = subprocess.run(command, cwd=work, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+    return trace | {"exit": process.returncode}
 
 
 def run_signatures(output, packages, hosts):

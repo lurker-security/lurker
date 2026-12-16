@@ -4,7 +4,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.packages import freeze_packages, SUFFIX, target
+from release_fixture import BUILD, release
+from lurker_lab.common.packages import read_release, SUFFIX
 from lurker_lab.common.records import atomic_json, sha256_file
 import run_native_acceptance as acceptance
 
@@ -15,18 +16,10 @@ class NativeSequenceTests(unittest.TestCase):
         self.output = root / "results"
         self.config = root / "site.toml"
         self.config.write_bytes(b"test")
-        self.packages = root / "packages"
-        records = {}
-        for host, suffix in SUFFIX.items():
-            path = self.packages / host / ("fixture" + suffix)
-            path.parent.mkdir(parents=True)
-            path.write_bytes(host.encode())
-            records[host] = target(host) | dict(version="1", path=str(path.relative_to(self.packages)),
-                                                product_commit=None, bytes=len(host), sha256=sha256_file(path))
-        atomic_json(self.packages / "manifest.json", {"schema": 1, "packages": records})
+        self.packages = release(root / "packages", SUFFIX)
         self.enterContext(patch.object(acceptance, "files")).return_value.joinpath.return_value.is_file.return_value = True
         self.enterContext(patch.object(acceptance, "tools_identity", return_value={"commit": "a"*40}))
-        self.enterContext(patch.object(acceptance, "load_site", return_value=SimpleNamespace(roots={"test_root": self.output})))
+        self.enterContext(patch.object(acceptance, "load_site", return_value=SimpleNamespace(roots={"test_root": self.output, "package_root": self.packages.parent})))
         self.calls = []
 
     def simulate(self, folder, label, args):
@@ -34,7 +27,8 @@ class NativeSequenceTests(unittest.TestCase):
         self.assertEqual(args[:3], ["all", "--config", self.config])
         path = self.output / "rounds" / label
         path.mkdir(parents=True)
-        self.inputs = freeze_packages(args[4], path / "packages")
+        self.assertEqual(args[3:], ["--build", BUILD])
+        self.inputs, _ = read_release(self.packages, SUFFIX)
         page = self.output / "full-report/index.html"
         page.parent.mkdir(exist_ok=True)
         page.write_bytes(b"report")
@@ -48,9 +42,9 @@ class NativeSequenceTests(unittest.TestCase):
 
         with (patch.object(acceptance, "invoke", self.simulate), patch.object(acceptance, "read_repeat", replay),
               patch.object(acceptance, "full_report", return_value=b"report")):
-            result = acceptance.run(self.config, self.packages)
+            result = acceptance.run(self.config, BUILD)
             self.assertEqual(result["exit"], 1)
             self.assertEqual(self.calls, ["round"])
             self.assertEqual(set(result["command_audit"]), set(SUFFIX))
             with self.assertRaisesRegex(ValueError, "fresh"):
-                acceptance.run(self.config, self.packages)
+                acceptance.run(self.config, BUILD)

@@ -7,6 +7,7 @@ import zipfile
 import unittest
 from unittest.mock import patch
 
+from release_fixture import BUILD, release
 from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.suites.inputs_transfer import pack_inputs, unpack_inputs
@@ -15,7 +16,7 @@ from test_planner import tool_identity
 
 
 class PackagePlannerTests(unittest.TestCase):
-    def test_direct_package_without_git_ssh_or_build_history(self):
+    def test_build_assignment_without_ssh_or_package_copy(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             site = load_site(Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-site.toml")
@@ -24,17 +25,18 @@ class PackagePlannerTests(unittest.TestCase):
             debian = site.hosts["debian"]
             self.assertIn("source_root", debian.roots)
             site.hosts["debian"] = replace(debian, tools={"git": "/usr/bin/git", "cargo": "/usr/bin/cargo"})
-            package = root / "input/debian/example.deb"
-            package.parent.mkdir(parents=True)
-            package.write_bytes(b"opaque until native inspection")
+            package = release(site.roots["package_root"], ["debian"]) / "debian/fixture.deb"
             version = tool_identity()
             with patch("subprocess.Popen", side_effect=AssertionError("unexpected subprocess")), \
                  patch("lurker_lab.common.transport.ssh.SSH.run", side_effect=AssertionError("unexpected SSH")):
-                archive = prepare_qa(site, root / "input", version=version)
+                archive = prepare_qa(site, BUILD, version=version)
             self.assertEqual(archive.parent, site.output_root / "test/rounds")
-            self.assertEqual(set(site.output_root.iterdir()), {site.roots["test_root"]})
+            self.assertEqual(set(site.output_root.iterdir()), {site.roots["test_root"], site.roots["package_root"]})
             for entry in read_json(archive / "inventory.json")["hosts"].values():
                 self.assertNotIn("source_root", entry["roots"])
+            self.assertFalse((archive / "packages").exists())
+            self.assertEqual(read_json(archive / "inventory.json")["build"], BUILD)
+            digest = sha256_file(package)
             package.unlink()
             with zipfile.ZipFile(archive / "tools.zip") as tools:
                 self.assertFalse(any(name.endswith("/reader-seeds-v1.tar.gz") for name in tools.namelist()))
@@ -51,7 +53,7 @@ class PackagePlannerTests(unittest.TestCase):
             assignments = read_json(archive / "packages.json")
             self.assertEqual(set(assignments), set(HOST_IDS))
             self.assertIn("problem", assignments["ubuntu"])
-            self.assertEqual(sha256_file(archive / "packages/debian/example.deb"), assignments["debian"]["sha256"])
+            self.assertEqual(digest, assignments["debian"]["sha256"])
             transfer = pack_inputs(archive, root / "inputs.tar.gz")
             frozen = unpack_inputs(root / "inputs.tar.gz", transfer["sha256"], root / "worker")
             self.assertEqual(frozen["catalog"]["kind"], "qa")
@@ -73,7 +75,7 @@ class PackagePlannerTests(unittest.TestCase):
         from lurker_lab.suites.frozen import verify_archive
 
         args = ["campaign", "--config", "site.toml", "--host", "debian", "--campaign", "full-storage"]
-        for missing in (["--packages", "input"], ["--disposable"]):
+        for missing in (["--build", BUILD], ["--disposable"]):
             with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as stop:
                 main(args + missing)
             self.assertEqual(stop.exception.code, 64)
@@ -81,13 +83,11 @@ class PackagePlannerTests(unittest.TestCase):
             root = Path(directory)
             site = load_site(Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-site.toml")
             site = replace(site, output_root=root / "output")
-            package = root / "input/debian/example.deb"
-            package.parent.mkdir(parents=True)
-            package.write_bytes(b"supplied artifact")
             with self.assertRaisesRegex(ValueError, "allow_hardware_stress_tests"):
-                prepare_qa(site, root / "input", pilot="debian", campaign="power-loss")
+                prepare_qa(site, BUILD, pilot="debian", campaign="power-loss")
             self.assertFalse(site.output_root.exists())
-            archive = prepare_qa(site, root / "input", version=tool_identity(), pilot="debian", campaign="full-storage")
+            package = release(site.roots["package_root"], ["debian"]) / "debian/fixture.deb"
+            archive = prepare_qa(site, BUILD, version=tool_identity(), pilot="debian", campaign="full-storage")
             self.assertEqual(archive.parent, site.output_root / "test/campaigns")
             frozen = verify_archive(archive)
             self.assertEqual(frozen["presentation"]["kind"], "campaign")

@@ -64,23 +64,23 @@ def main(argv=None):
     shutdown.add_argument("--cli-sha256")
     shutdown.add_argument("--shutdown-reserve", type=int, help="seconds needed by other shutdown services")
     shutdown.add_argument("--resume", metavar="OPERATION_ID", help="observe an original reboot and finish its readback")
-    packages = commands.add_parser("all", help="run all installed-product cases against supplied packages")
+    packages = commands.add_parser("all", help="run all installed-product cases against a published build")
     add_site_argument(packages)
-    packages.add_argument("--packages", type=Path, required=True)
+    packages.add_argument("--build", metavar="BUILD_ID", required=True)
     signatures = commands.add_parser("signatures", help="verify release signatures with a disposable coordinator key")
     add_site_argument(signatures)
-    signatures.add_argument("--packages", type=Path, required=True)
+    signatures.add_argument("--build", metavar="BUILD_ID", required=True)
     signatures.add_argument("--host", action="append", required=True, help="select at least two hosts, first for single download")
     from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
     campaign = commands.add_parser("campaign", help="run one native campaign on a disposable host")
     add_site_argument(campaign)
-    campaign.add_argument("--packages", type=Path, required=True)
+    campaign.add_argument("--build", metavar="BUILD_ID", required=True)
     campaign.add_argument("--host", required=True)
     campaign.add_argument("--campaign", choices=CAMPAIGNS, required=True)
     campaign.add_argument("--disposable", action="store_true", required=True)
-    pilot = commands.add_parser("pilot", help="run selected cases against supplied packages")
+    pilot = commands.add_parser("pilot", help="run selected cases against a published build")
     add_site_argument(pilot)
-    pilot.add_argument("--packages", type=Path, required=True)
+    pilot.add_argument("--build", metavar="BUILD_ID", required=True)
     pilot.add_argument("--host", required=True, help="one configured host ID or all")
     pilot.add_argument("--suite", action="append", choices=(*DEVELOPMENT_SUITES, "all"))
     pilot.add_argument("--case", action="append", dest="case_keys", default=[], help="case ID or full case key")
@@ -131,7 +131,13 @@ def main(argv=None):
         if args.action == "signatures":
             from lurker_lab.suites.campaigns.signature_campaign import run_signatures
             prepare_layout(site.roots)
-            result = run_signatures(qa_base(site), args.packages, args.host)
+            from lurker_lab.common.packages import release_path
+            from lurker_lab.common.transport.collection_lock import collection_lock
+            release = release_path(site.roots["package_root"], args.build)
+            if not release.is_dir():
+                raise ValueError("unknown build")
+            with collection_lock(release.parent, wait=True):
+                result = run_signatures(qa_base(site), release, args.host)
             page = publish_full_report([qa_base(site)])
             sys.stdout.write(json_bytes(result | {"full_report": str(page)}).decode())
             return {"PASS": 0, "FAIL": 1, "BLOCKED": 2, "ERROR": 2}[result["status"]]
@@ -152,11 +158,11 @@ def main(argv=None):
             sys.stdout.buffer.write(json_bytes(result))
             return exit_code("INCOMPLETE" if result["status"] == "BLOCKED" else result["status"])
         if args.action == "all":
-            result = start_round(prepare_qa(site, args.packages), site)
+            result = start_round(prepare_qa(site, args.build), site)
         elif args.action == "campaign":
-            result = start_round(prepare_qa(site, args.packages, pilot=args.host, campaign=args.campaign), site)
+            result = start_round(prepare_qa(site, args.build, pilot=args.host, campaign=args.campaign), site)
         elif args.action == "pilot":
-            result = run_pilot(site, args.packages, args.host, suites=args.suite or ["smoke"], cases=args.case_keys)
+            result = run_pilot(site, args.build, args.host, suites=args.suite or ["smoke"], cases=args.case_keys)
         else:
             identifier = round_id(args.round)
             roots = [qa_base(site) / name / identifier for name in ("pilots", "rounds", "campaigns")]

@@ -9,6 +9,7 @@ import sys
 from unittest.mock import patch
 import unittest
 
+from release_fixture import BUILD, release
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.transport.ssh import Identity
@@ -61,9 +62,8 @@ class NativeWorkerControlTests(unittest.TestCase):
     def test_package_round_without_file_publishes_every_block_without_source(self):
         from lurker_lab.suites.qa_planner import prepare_qa
 
-        packages = self.root / "packages"
-        packages.mkdir()
-        archive = prepare_qa(self.fixture.site, packages, version=fixtures.tool_identity())
+        release(self.fixture.site.roots["package_root"])
+        archive = prepare_qa(self.fixture.site, BUILD, version=fixtures.tool_identity())
         request = self.packet(archive)
         count = sum(row["host"] == "debian" for row in read_json(archive / "round.json")["plan"])
         with (patch("archive_plans.load_profile", side_effect=AssertionError("no setup profile")),
@@ -80,8 +80,7 @@ class NativeWorkerControlTests(unittest.TestCase):
     def test_campaign_workers_rederive_catalog_and_refuse_absent_packages(self):
         from lurker_lab.suites.qa_planner import prepare_qa
 
-        packages = self.root / "packages"
-        packages.mkdir()
+        release(self.fixture.site.roots["package_root"])
         linux = self.identity
         self.fixture.site.hosts["debian"] = replace(self.fixture.site.hosts["debian"],
                                                     allow_reboot=False, allow_hardware_stress_tests=True)
@@ -94,7 +93,7 @@ class NativeWorkerControlTests(unittest.TestCase):
                 self.identity = identity
                 self.job = self.root / campaign
                 self.job.mkdir(mode=0o700)
-                archive = prepare_qa(self.fixture.site, packages, version=fixtures.tool_identity(),
+                archive = prepare_qa(self.fixture.site, BUILD, version=fixtures.tool_identity(),
                                      pilot=identity.host_id, campaign=campaign)
                 result = self.check_blocked_preflight(self.packet(archive), expected, host_ready=True, package_round=True)
                 probes = list((Path(result["bundle"]) / "evidence").glob("*-blocked-probe.json"))
@@ -282,7 +281,8 @@ class NativeWorkerControlTests(unittest.TestCase):
         phase_retirement = read_json(Path(result["bundle"]) / "evidence/source-target-retirement.json")
         self.assertEqual(phase_retirement, {"schema": 1, "clean": True, "status": "removed"})
         temporary = read_json(Path(result["bundle"]) / "evidence/build-temporary.json")["temporary"]
-        self.assertLessEqual(len(os.fsencode(temporary["path"])), 32)
+        self.assertEqual(Path(temporary["path"]).parent, Path(self.identity.home) / "lurker-lab/tmp")
+        self.assertLessEqual(len(Path(temporary["path"]).name), 10)
         self.assertFalse(Path(temporary["path"]).exists())
         self.assertEqual(read_json(Path(result["bundle"]) / "evidence/build-temporary-retirement.json"),
                          {"schema": 1, "clean": True, "status": "removed"})
@@ -345,8 +345,8 @@ class NativeWorkerControlTests(unittest.TestCase):
         def script_failure(case, context):
             executed.append(case.planned["id"])
             environment = context["inputs"].environment
-            self.assertEqual(Path(environment["TMPDIR"]).parent, Path("/var/tmp").resolve(strict=True))
-            self.assertLessEqual(len(os.fsencode(environment["TMPDIR"])), 32)
+            self.assertEqual(Path(environment["TMPDIR"]).parent, Path(self.identity.home) / "lurker-lab/tmp")
+            self.assertLessEqual(len(Path(environment["TMPDIR"]).name), 10)
             self.assertEqual(Path(environment["TMPDIR"]).stat().st_mode & 0o777, 0o700)
             case.command("source-clean", [sys.executable, "-c", "raise SystemExit(17)"], context["inputs"].source,
                          environment, observe=lambda result: result["exit"] == 0)
@@ -602,9 +602,8 @@ class PackagePilotTests(unittest.TestCase):
         control = NativeWorkerControlTests()
         control.setUp()
         self.addCleanup(control.doCleanups)
-        packages = control.root / "packages"
-        packages.mkdir()
-        archive = prepare_qa(control.fixture.site, packages, version=fixtures.tool_identity(),
+        release(control.fixture.site.roots["package_root"])
+        archive = prepare_qa(control.fixture.site, BUILD, version=fixtures.tool_identity(),
                              pilot="debian", suites=["smoke"])
         self.assertEqual(archive.parent.name, "pilots")
         self.assertEqual(set(read_json(archive / "packages.json")), {"debian"})

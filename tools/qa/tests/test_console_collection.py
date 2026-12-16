@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from release_fixture import BUILD, release
 from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.layout import prepare_layout
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json, sha256_file
@@ -58,10 +59,8 @@ class ConsoleCollectionControls(unittest.TestCase):
         site.output_root.mkdir(mode=0o700)
         round_id = ('round-' if qualification else 'pilot-') + 'eleven-host-console-control'
         if package:
-            from lurker_lab.common.packages import SUFFIX
             round_id = started.strftime("round-%Y%m%dT%H%M%SZ-") + "a" * 32
-            for name in HOST_IDS:
-                atomic_bytes(planner.source.parent / "packages" / name / ("fixture" + SUFFIX[name]), name.encode())
+            release(site.roots["package_root"], HOST_IDS)
         root = site.roots['test_root'] / ('rounds' if qualification else 'pilots') / round_id
         identities = {}
         for host in site.hosts:
@@ -69,7 +68,10 @@ class ConsoleCollectionControls(unittest.TestCase):
             identity = Identity(host, system, arch, 'control', distribution or '', 'control', 1300,
                                 str(planner.fixture.root / ('control-' + host)),
                                 hashlib.sha256(host.encode()).hexdigest(), 'control-boot-' + host, '/usr/bin/sudo')
-            prepare_layout(site.hosts[host].resolved_roots(identity.home))
+            roots = site.hosts[host].resolved_roots(identity.home)
+            prepare_layout(roots)
+            if package:
+                release(Path(roots["package_root"]), [host])
             identities[host] = identity
 
         launches, downloads, terminal, destinations = Counter(), Counter(), {}, {}
@@ -77,7 +79,7 @@ class ConsoleCollectionControls(unittest.TestCase):
 
         # Replay the archived schema using the original test fixture planner.
         def prepare(selected_site, packages, **selection):
-            self.assertEqual(packages, planner.source.parent / "packages")
+            self.assertEqual(packages, BUILD)
             options = dict(version=fixtures.tool_identity(), identifier=round_id)
             if qualification:
                 self.assertEqual(selection, {})
@@ -137,7 +139,7 @@ class ConsoleCollectionControls(unittest.TestCase):
             return SimpleNamespace(returncode=0, stderr=b'')
 
         def transfer(_transport, _python, path, target):
-            remote = Path(target) / (sha256_file(path) + Path(path).suffix)
+            remote = private_directory(target) / (sha256_file(path) + Path(path).suffix)
             atomic_bytes(remote, Path(path).read_bytes())
             return str(remote)
 
@@ -182,7 +184,6 @@ class ConsoleCollectionControls(unittest.TestCase):
                     'lurker_lab.suites.qa_planner.utc_now': lambda: started,
                     'lurker_lab.suites.qa_planner.secrets': SimpleNamespace(token_hex=lambda _: 'a' * 32),
                     'lurker_lab.suites.planning.qa_catalog.qa_catalog': catalog,
-                    'lurker_lab.suites.packages.package_transfer.transfer_file': transfer,
                     'lurker_lab.suites.coordinator.contacts': lambda *_: (sorted(identities),
                         lambda name, **kwargs: (identities[name], None)),
                     'lurker_lab.suites.coordinator.time': SimpleNamespace(monotonic=monotonic, sleep=advance),
@@ -197,8 +198,8 @@ class ConsoleCollectionControls(unittest.TestCase):
                 context.enter_context(patch(target, value))
             context.enter_context(patch('lurker_lab.suites.fixtures.bundled_pdf', side_effect=OSError('missing bundled fixture')))
             context.enter_context(redirect_stdout(StringIO()))
-            pilot = ['pilot', '--config', 'site.toml', '--packages', str(planner.source.parent / 'packages'), '--host', 'all']
-            command = ['all', '--config', 'site.toml', '--packages', str(planner.source.parent / 'packages')] if qualification else pilot
+            pilot = ['pilot', '--config', 'site.toml', '--build', BUILD, '--host', 'all']
+            command = ['all', '--config', 'site.toml', '--build', BUILD] if qualification else pilot
             yield SimpleNamespace(pilot=pilot, command=command, root=root, identities=identities, launches=launches, downloads=downloads,
                                   destinations=destinations, site=site, git=planner.fixture.git)
 

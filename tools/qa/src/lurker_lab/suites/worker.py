@@ -25,7 +25,7 @@ from lurker_lab.suites.packages.candidates import record_installed_package
 from .cases import Case
 from lurker_lab.suites.campaigns.power_campaign import power_key
 from .classification import verified_in_place
-from lurker_lab.suites.packages.package_transfer import receive_package
+from lurker_lab.common.packages import release_path, verify_package
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from lurker_lab.suites.planning.permissions import required_permissions
 from lurker_lab.suites.packages.qa_install import install_assignment
@@ -490,7 +490,15 @@ def execute(request, job, *, resume=None, archive_inputs=None):
     facts = Path(roots["result_root"]) / plan["round"] / host.id / "facts"
     if qa:
         assignment = load_json(frozen["files"]["packages.json"])[host.id]
-        receive_package(roots["work_root"], job, assignment, resume=checkpoint is not None)
+        package_dir = None
+        if "problem" not in assignment:
+            try:
+                package_dir = release_path(roots["package_root"], inventory["origins"][host.id])
+                verify_package(package_dir, host.id, assignment)
+            except (OSError, ValueError) as error:
+                if checkpoint is not None:
+                    raise
+                assignment = {"problem": str(error)}
         source = {"commit": assignment.get("product_commit")}
         checkout = private_directory(job / "runtime")
     else:
@@ -536,7 +544,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     if qa:
-        context.update(assignment=assignment, packages=job / "packages")
+        context.update(assignment=assignment, packages=package_dir)
     admission, restoration = None, None
     outcomes = {}
     if checkpoint is not None:

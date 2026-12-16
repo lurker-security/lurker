@@ -35,7 +35,6 @@ from .evidence_transfer import unpack_bundle
 from .frozen import verify_archive
 from lurker_lab.suites.reports.full_report import publish_full_report
 from .inputs_transfer import pack_inputs
-from lurker_lab.suites.packages.package_transfer import transfer_package
 from lurker_lab.common.checks.physical_mac import hardware_problem
 from .qa_planner import prepare_qa
 from lurker_lab.suites.reports.publication import publish_snapshot
@@ -298,9 +297,6 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
             for path, expected in ((root / "tools.zip", request["tools_path"]), (root / "launch/inputs.tar.gz", request["archive"])):
                 if prepare(transfer_file, transport, bootstrap, path, roots["work_root"]) != expected:
                     raise ValueError("native input transfer has an unexpected identity")
-            if plan["schema"] == 3:
-                assignment = load_json(frozen["files"]["packages.json"])[host.id]
-                prepare(transfer_package, transport, bootstrap, root / "packages", roots["work_root"], assignment)
             remote_request = prepare(transfer_file, transport, bootstrap, request_path, roots["work_root"])
             envelope = {"schema": 1, "bootstrap": bootstrap, "remote_request": remote_request,
                         "request_sha256": sha256_file(request_path), "job_root": str(qa_directory(roots, plan["round"]))}
@@ -547,13 +543,15 @@ def collect_round(root, site, *, wait, resume_only=False):
         candidate = None if (Path(root) / "packages.json").exists() else publish_candidates(root, result["revision"])
         if candidate is not None:
             print("qualification_candidates=" + str(candidate), flush=True)
+        from .retention import release_packages
+        release_packages(root, site, result["revision"])
         page = publish_full_report([qa_base(site)])
         print("full_report=" + str(page), flush=True)
         return result
 
 
-def run_pilot(site, packages, host, *, suites, cases):
-    return start_round(prepare_qa(site, packages, pilot=host, suites=suites, cases=cases), site)
+def run_pilot(site, build, host, *, suites, cases):
+    return start_round(prepare_qa(site, build, pilot=host, suites=suites, cases=cases), site)
 
 
 def start_round(root, site):

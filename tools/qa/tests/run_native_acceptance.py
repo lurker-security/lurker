@@ -6,11 +6,10 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 
 from lurker_lab.common.layout import prepare_layout, qa_base
 from lurker_lab.common.inventory import HOST_IDS, add_site_argument, load_site
-from lurker_lab.common.packages import freeze_packages
+from lurker_lab.common.packages import read_release, release_path
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.version import tools_identity
@@ -29,7 +28,7 @@ def invoke(folder, label, args):
     return code
 
 
-def run(config, packages):
+def run(config, build):
     if not files("lurker_lab").joinpath("_build.json").is_file():
         raise ValueError("use the installed wheel outside the checkout")
     site = load_site(config, package_qa=True)
@@ -40,15 +39,9 @@ def run(config, packages):
     folder = root / "acceptance"
     folder.mkdir(mode=0o700)
     suite = tools_identity()["commit"]
-    direct = folder / "direct"
-    assignments = freeze_packages(packages, direct)
+    assignments, _ = read_release(release_path(site.roots["package_root"], build), HOST_IDS)
     atomic_json(folder / "assignments.json", assignments)
-    # Check file-only discovery locally. It must not trigger another native run.
-    with tempfile.TemporaryDirectory(dir=folder) as tmp:
-        plain = freeze_packages(direct, Path(tmp) / "files")
-        if any(plain[name].get("sha256") != assignments[name].get("sha256") for name in HOST_IDS):
-            raise ValueError("direct package selection differs from supplied packages")
-    code = invoke(folder, "round", ["all", "--config", config, "--packages", packages])
+    code = invoke(folder, "round", ["all", "--config", config, "--build", build])
     archive, = (root / "rounds").iterdir()
     run = read_repeat(archive)
     if run["suite"] != suite or exit_code(run["verdict"]) != code:
@@ -74,8 +67,8 @@ if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     add_site_argument(parser)
-    parser.add_argument("--packages", type=Path, required=True)
+    parser.add_argument("--build", required=True)
     args = parser.parse_args()
-    result = run(args.config, args.packages)
+    result = run(args.config, args.build)
     sys.stdout.buffer.write(json_bytes(result))
     raise SystemExit(result["exit"])

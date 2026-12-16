@@ -10,7 +10,8 @@ import tempfile
 from lurker_lab.common.layout import prepare_layout, qa_base
 from lurker_lab.common.assets import source_path
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.common.packages import freeze_packages
+from lurker_lab.common.packages import read_release, release_path
+from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import package_tools, private_directory
 from lurker_lab.common.version import tools_identity
@@ -32,7 +33,7 @@ def qa_tools(version):
                                 if not path.startswith(("build/", "environment/")) and path != reader_bundle}}
 
 
-def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cases=(), campaign=None):
+def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=(), campaign=None):
     hosts = sorted(HOST_IDS)
     if sorted(site.hosts) != hosts:
         raise ValueError("package QA requires all eleven configured targets")
@@ -61,7 +62,11 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
     root = private_directory(qa_base(site))
     with tempfile.TemporaryDirectory(prefix=".qa-inputs-", dir=root) as temporary:
         work = Path(temporary)
-        assignments = freeze_packages(packages, work / "packages", hosts)
+        release = release_path(site.roots["package_root"], build)
+        if not release.is_dir():
+            raise ValueError(f"unknown build {build}")
+        assignments, origins = read_release(release, hosts)
+        inventory.update(build=build, origins=origins)
         fixtures, inputs = qualification_fixtures()
         if any("reader_seed" in recipe["parameters"] for recipe in catalog["recipes"].values()):
             add_reader_bundle(fixtures, inputs, site.fixture_cache)
@@ -100,5 +105,15 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
             inputs["baseline.json"] = json_bytes(freeze_baseline(site.baseline_snapshot))
             plan["baseline_sha256"] = hashlib.sha256(inputs["baseline.json"]).hexdigest()
         destination = root / (prefix + "s") / identifier
-        freeze_archive(destination, plan, inputs, packages=work / "packages")
+        # Serialize registration with expiry. Never recreate a deleted release.
+        with collection_lock(release.parent, wait=True):
+            if not release.is_dir() or release.is_symlink():
+                raise ValueError("release expired during planning")
+            pin = release / (".using-" + identifier)
+            pin.touch(mode=0o600, exist_ok=False)
+            try:
+                freeze_archive(destination, plan, inputs)
+            except Exception:
+                pin.unlink(missing_ok=True)
+                raise
     return destination

@@ -1,3 +1,4 @@
+from release_fixture import BUILD, release
 from datetime import datetime, timedelta
 from contextlib import redirect_stdout
 from io import StringIO
@@ -18,8 +19,7 @@ class PackageCommandTests(unittest.TestCase):
     def test_all_offline_hosts_still_publish_every_case_and_replay(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            packages = root / "packages"
-            packages.mkdir()
+            release(root / "lab/packages")
             config = root / "site.toml"
             fixture = Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-site.toml"
             config.write_text("".join(line for line in fixture.read_text().replace("./results", "./lab").splitlines(True)
@@ -31,7 +31,7 @@ class PackageCommandTests(unittest.TestCase):
                   patch("lurker_lab.suites.packages.candidates.publish_candidates", side_effect=AssertionError("no builds")),
                   patch("subprocess.Popen", side_effect=AssertionError("unexpected process")),
                   redirect_stdout(StringIO())):
-                self.assertEqual(main(["all", "--config", str(config), "--packages", str(packages)]), 2)
+                self.assertEqual(main(["all", "--config", str(config), "--build", BUILD]), 2)
             self.assertEqual(ssh.call_count, len(HOST_IDS))
             self.assertEqual(retries.call_count, len(HOST_IDS))
             archive, = (root / "lab/test/rounds").iterdir()
@@ -79,8 +79,7 @@ class PackageCommandTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            packages = root / "packages"
-            packages.mkdir()
+            release(root / "lab/packages")
             config = root / "site.toml"
             example = Path(__file__).resolve().parents[2] / "conf/site.toml.example"
             config.write_text(example.read_text().replace("/srv/build/lurker", str(root / "lab")))
@@ -89,7 +88,7 @@ class PackageCommandTests(unittest.TestCase):
                   patch("lurker_lab.common.transport.contact.poll", side_effect=TimeoutError("deadline")),
                   patch("subprocess.Popen", side_effect=AssertionError("unexpected process")),
                   redirect_stdout(StringIO())):
-                self.assertEqual(main(["campaign", "--config", str(config), "--packages", str(packages),
+                self.assertEqual(main(["campaign", "--config", str(config), "--build", BUILD,
                                        "--host", "debian", "--campaign", "io-error", "--disposable"]), 2)
             output = root / "lab/test"
             archive, = (output / "campaigns").iterdir()

@@ -3,6 +3,9 @@ from pathlib import Path
 from unittest.mock import patch
 import unittest
 
+from release_fixture import BUILD, release
+from lurker_lab.common.source import private_directory
+from lurker_lab.common.layout import qa_directory
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.suites.schema import timestamp
 from lurker_lab.suites.worker_cli import MODULE, local_job, main
@@ -16,19 +19,18 @@ class NativeWorkerEntryTests(unittest.TestCase):
         self.addCleanup(self.fixture.doCleanups)
         from lurker_lab.suites.qa_planner import prepare_qa
         from test_planner import tool_identity
-        packages = self.fixture.root / "packages"
-        packages.mkdir()
-        self.plan = prepare_qa(self.fixture.fixture.site, packages, version=tool_identity(),
+        release(self.fixture.fixture.site.roots["package_root"])
+        self.plan = prepare_qa(self.fixture.fixture.site, BUILD, version=tool_identity(),
                                pilot="debian", suites=["smoke"]) / "round.json"
         self.host = self.fixture.fixture.site.hosts["debian"]
         self.identity = self.fixture.identity
         self.roots = self.host.resolved_roots(self.identity.home)
         self.round = self.plan.parent.name
         self.result = Path(self.roots["result_root"]) / self.round / "debian"
-        self.job = Path(self.roots["work_root"]) / "qualification" / self.round
+        self.job = qa_directory(self.roots, self.round)
 
     def launch(self, job, request_path, request_sha, tools, tools_sha, module):
-        job.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        private_directory(job.parent)
         job.mkdir(mode=0o700)
         request = read_json(request_path)
         atomic_json(job / "request.json", request)
@@ -95,7 +97,7 @@ class NativeWorkerEntryTests(unittest.TestCase):
             launch.assert_not_called()
 
     def test_uncertain_existing_claim_cannot_be_replaced_by_a_new_launch(self):
-        self.job.mkdir(mode=0o700, parents=True)
+        private_directory(self.job)
         atomic_json(self.job / "claim.json", {"module": MODULE})
         with patch("lurker_lab.suites.worker_cli.native_identity", return_value=self.identity), \
              patch("lurker_lab.suites.worker_cli.HostLock") as lock, \

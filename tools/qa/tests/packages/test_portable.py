@@ -5,7 +5,8 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.common.packages import SUFFIX, freeze_packages, target
+from lurker_lab.common.packages import SUFFIX, target
+from lurker_lab.common.records import sha256_file
 from lurker_lab.suites.packages.portable import READERS, inspect_assignment
 
 
@@ -14,7 +15,8 @@ class PortableDispatch(unittest.TestCase):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.frozen = self.root / "frozen"
+        self.frozen = self.root
+        self.records = {}
         self.hosts = {}
         for host in HOST_IDS:
             folder = self.root / host
@@ -23,7 +25,9 @@ class PortableDispatch(unittest.TestCase):
             native = target(host)
             self.hosts[host] = SimpleNamespace(host_id=host, system=native["os"],
                                                distribution=native["distribution"], arch=native["arch"])
-        self.records = freeze_packages(self.root, self.frozen)
+            path = folder / ("candidate" + SUFFIX[host])
+            self.records[host] = native | dict(version=None, product_commit=None, bytes=len(host),
+                                               sha256=sha256_file(path), path=str(path.relative_to(self.root)))
         self.observed = dict(files={"bin/lurker": {}}, native={}, version="1", product_commit=None)
 
     def test_dispatch_all_direct_inputs(self):
