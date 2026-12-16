@@ -79,6 +79,19 @@ def publish(identity, token, source, target, changes):
                     "sha256": digest, "status": "ready"})
 
 
+def compiler_environment(identity, environment, scratch):
+    # Leap's default GCC is 15. Kbuild invokes "gcc" even when CC is set
+    # in the environment. Keep the kernel compiler local to this build.
+    if identity.host_id == "opensuse":
+        config = Path("/lib/modules") / identity.release / "build/.config"
+        if any(line.startswith("CONFIG_GCC_VERSION=13") for line in config.read_text().splitlines()):
+            compiler = Path("/usr/bin/gcc-13")
+            trusted_path(compiler)
+            (scratch / "gcc").symlink_to(compiler)
+            return environment | {"CC": str(compiler), "PATH": f"{scratch}:" + environment["PATH"]}
+    return environment
+
+
 def install(name, driver, missing, host, identity, roots, source, environment, token, job, changes):
     script = "fs-module" if name in ("ufs", "ntfs3") else name
     builder = prerequisite_scripts(source) / f"build-linux-{script}.py"
@@ -88,7 +101,7 @@ def install(name, driver, missing, host, identity, roots, source, environment, t
                 "--jobs", str(host.build_jobs)]
         if script == "fs-module":
             args.extend(["--filesystem", name])
-        command("build-linux-" + name, args, environment, job)
+        command("build-linux-" + name, args, compiler_environment(identity, environment, Path(scratch)), job)
         if driver:
             cohort = Path("/lib/modules") / identity.release / "updates/lurker"
             modules = ("spl", "zfs") if name == "zfs" else (name,)

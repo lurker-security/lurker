@@ -1,5 +1,6 @@
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -13,6 +14,17 @@ def ufs(filename, loaded=False):
 
 
 class DriverTests(unittest.TestCase):
+    def test_leap_kernel_compiler_only_applies_to_matching_module_build(self):
+        identity = SimpleNamespace(host_id="opensuse", release="7.3.8")
+        env = {"PATH": "/usr/bin"}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(drivers, "trusted_path"), \
+             patch.object(Path, "read_text", return_value="CONFIG_GCC_VERSION=130500") as read:
+            selected = drivers.compiler_environment(identity, env, Path(tmp))
+            self.assertEqual(selected["PATH"], tmp + ":/usr/bin")
+            self.assertEqual((Path(tmp) / "gcc").readlink(), Path("/usr/bin/gcc-13"))
+            read.return_value = "CONFIG_GCC_VERSION=150300"
+            self.assertEqual(drivers.compiler_environment(identity, env, Path(tmp)), {"PATH": "/usr/bin"})
+
     def test_read_only_stock_ufs_needs_build_but_site_module_can_differ(self):
         stock = ufs("/lib/modules/7.3/kernel/fs/ufs/ufs.ko.xz")
         self.assertEqual(drivers.requirements(stock, "ufs"), (True, []))
