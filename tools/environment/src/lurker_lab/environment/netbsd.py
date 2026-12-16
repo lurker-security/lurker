@@ -1,8 +1,13 @@
-"""Prepare puffs access and the socket buffers required by libperfuse."""
+"""Prepare NetBSD puffs access, libperfuse sockets and X11 test tools."""
 
 import json
+import os
 from pathlib import Path
+import subprocess
+import tempfile
 
+from lurker_lab.common.checks.probes import capability
+from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import atomic_json
 from .packages import command
 
@@ -119,9 +124,66 @@ def snapshot(identity, action="inspect"):
     return state
 
 
+# The base X client set alone does not supply Xlib headers, Fontconfig
+# configuration or Xvfb. Select only the files needed on a headless builder.
+X11_URL = "https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.1/amd64/binary/sets/"
+X11_SETS = {
+    "xcomp": ("/usr/X11R7/include/X11/Xlib.h", 6087384,
+              "2e5b92b6c92ac1ba37cb4639f62ffa480f8b8dc39239655793e1101a25790b93",
+              ("./usr/X11R7/include", "./usr/X11R7/lib/pkgconfig")),
+    "xetc": ("/etc/fonts/fonts.conf", 35492,
+             "3a09e5e0cab465aa2dbb992f4f2defe609294f76ad3f58e2790daedf5aaf4021",
+             ("./etc/fonts",)),
+    "xserver": ("/usr/X11R7/bin/Xvfb", 28587780,
+                "b00d3c910937e677598c7c1f53c13e21d69dcb5b00e7f6938e21ba497004fd4a",
+                ("./usr/X11R7/bin/Xvfb",)),
+}
+INSTALL_X11 = r'''
+set -eu
+archive=$(/usr/bin/mktemp /var/tmp/lurker-x11.XXXXXXXX)
+trap '/bin/rm -f "$archive"' EXIT
+trap 'exit 1' HUP INT TERM
+/bin/cat > "$archive"
+test "$(/usr/bin/sha256 -q "$archive")" = "$1"
+shift
+cd /
+/usr/bin/tar -xkpf "$archive" "$@"
+'''
+
+
+def missing_x11():
+    return [name for name, (path, *_) in X11_SETS.items() if not Path(path).is_file()]
+
+
+def desktop_capability():
+    missing = missing_x11()
+    for name, program in (("xbase", "xauth"), ("xserver", "Xvfb")):
+        if name not in missing and not os.access("/usr/X11R7/bin/" + program, os.X_OK):
+            missing.append(name)
+    return capability("desktop.netbsd-x11", {"missing": []}, {"missing": missing}, not missing,
+                      "Install the matching NetBSD X11 sets or run Apply on 11.1 amd64 with xbase.")
+
+
+def install_x11(identity, journal):
+    changes = []
+    if (identity.system, identity.release, identity.arch) != ("NetBSD", "11.1", "amd64"):
+        return changes
+    for name in missing_x11():
+        path, size, digest, members = X11_SETS[name]
+        source = {"url": X11_URL + name + ".tar.xz", "bytes": size, "sha256": digest}
+        with tempfile.TemporaryDirectory(dir=journal) as scratch:
+            with fetch_pinned(source, scratch).open("rb") as archive:
+                subprocess.run([identity.sudo, "-n", "/bin/sh", "-c", INSTALL_X11, "netbsd-x11", digest, *members],
+                               stdin=archive, capture_output=True, check=True, timeout=120)
+        if not Path(path).is_file():
+            raise RuntimeError("NetBSD X11 installation did not supply " + path)
+        changes.append({"id": "netbsd-" + name, "owner": "root", "source": source, "status": "ready"})
+    return changes
+
+
 def prepare(identity, journal, *, apply):
     before = snapshot(identity)
-    changes = []
+    changes = install_x11(identity, journal) if apply else []
     if before != EXPECTED and apply:
         step = {"id": "netbsd-puffs", "owner": "root", "before": before, "requested": EXPECTED, "status": "started"}
         path = Path(journal) / "netbsd-puffs.json"

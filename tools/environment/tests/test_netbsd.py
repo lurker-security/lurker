@@ -1,13 +1,45 @@
 import json
+from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 from unittest.mock import patch
 import unittest
 
 from lurker_lab.environment.netbsd import EXPECTED, MIN_SOCKBUF, prepare, snapshot
+from lurker_lab.environment import netbsd
 
 
 class NetBSDSettingsTests(unittest.TestCase):
+    def test_x11_inspection_detects_partial_native_sets_without_installation(self):
+        with patch.object(netbsd, "missing_x11", return_value=["xcomp", "xetc"]), \
+             patch.object(netbsd.os, "access", return_value=False), patch.object(netbsd, "fetch_pinned") as fetch:
+            result = netbsd.desktop_capability()
+            self.assertEqual(result["status"], "blocked")
+            self.assertEqual(result["observed"]["missing"], ["xcomp", "xetc", "xbase", "xserver"])
+            fetch.assert_not_called()
+
+    def test_only_matching_release_installs_missing_pinned_x11_members(self):
+        identity = SimpleNamespace(system="NetBSD", arch="amd64", release="11.0", sudo="/usr/pkg/bin/sudo")
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(netbsd, "missing_x11", return_value=["xserver"]), \
+             patch.object(netbsd, "fetch_pinned") as fetch, patch.object(netbsd.subprocess, "run") as run:
+            self.assertEqual(netbsd.install_x11(identity, directory), [])
+            fetch.assert_not_called()
+            identity.release = "11.1"
+            archive = Path(directory) / "xserver"
+            archive.touch()
+            fetch.return_value = archive
+            with patch.object(Path, "is_file", return_value=True):
+                changes = netbsd.install_x11(identity, directory)
+            self.assertEqual([change["id"] for change in changes], ["netbsd-xserver"])
+            source = fetch.call_args.args[0]
+            self.assertEqual(source["url"], netbsd.X11_URL + "xserver.tar.xz")
+            argv = run.call_args.args[0]
+            self.assertEqual(argv[-2:], [source["sha256"], "./usr/X11R7/bin/Xvfb"])
+            self.assertIn('/usr/bin/sha256 -q "$archive"', argv[4])
+            self.assertIn('/usr/bin/tar -xkpf', argv[4])
+            self.assertEqual(list(Path(directory).iterdir()), [archive])
+
     def test_libperfuse_requires_sufficient_socket_limits_now_and_at_boot(self):
         identity = SimpleNamespace(sudo="/usr/pkg/bin/sudo", uid=123)
         for live, boot in ((262144, MIN_SOCKBUF), (MIN_SOCKBUF, 0), (MIN_SOCKBUF, 2 * MIN_SOCKBUF)):
@@ -19,9 +51,11 @@ class NetBSDSettingsTests(unittest.TestCase):
                 self.assertEqual(command.call_args.args[0][-3:], ["inspect", "123", "4194304"])
 
     def test_repeat_and_read_only_verification(self):
+        identity = SimpleNamespace(system="NetBSD", arch="amd64", release="11.1")
         with tempfile.TemporaryDirectory() as directory, \
+             patch.object(netbsd, "missing_x11", return_value=[]), \
              patch("lurker_lab.environment.netbsd.snapshot", return_value=EXPECTED) as snapshot:
-            self.assertEqual(prepare(SimpleNamespace(), directory, apply=True), ([], EXPECTED))
+            self.assertEqual(prepare(identity, directory, apply=True), ([], EXPECTED))
             snapshot.assert_called_once_with(unittest.mock.ANY)
         original = dict(EXPECTED, usermount="0", member=False)
         with tempfile.TemporaryDirectory() as directory, \

@@ -16,6 +16,6 @@
     "git-base", "python314", "gmake", "patch", "pkgconf", "cmake", "ninja-build", "boost-headers",
     "boost-libs", "fmtlib", "spdlog", "range-v3", "libxkbcommon", "libuuid", "e2fsprogs",
     "fuse", "fuse-ext2", "fuse-ntfs-3g", "fuse-exfat", "ntfsprogs", "gnupg2", "openssl",
-    "pinentry", "mozilla-rootcerts", "curl", "gettext-tools", "bison", "zstd", "xdotool"
+    "pinentry", "mozilla-rootcerts", "curl", "gettext-tools", "bison", "zstd", "xdotool", "dejavu-ttf"
   ]
 }
