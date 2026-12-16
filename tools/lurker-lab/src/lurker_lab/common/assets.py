@@ -1,9 +1,12 @@
 """Map canonical specifications to derived distribution assets without copies in Git."""
 
+from importlib.resources import files
 from pathlib import Path
 
 
 ASSETS = {"_assets/report.html.j2": "DIRECTIVES/TEST_SUITES/report.html.j2",
+          "_assets/mount-probe.c": "tools/qa/cases/mount-probe.c",
+          "_assets/x11-probe.c": "tools/qa/cases/x11-probe.c",
           "_assets/full-report.html.j2": "DIRECTIVES/TEST_SUITES/full-report.html.j2",
           "_assets/report-labels.json": "DIRECTIVES/TEST_SUITES/report-labels.json",
           "_assets/signatures/release-signatures.py": "tools/qa/cases/release-signatures.py",
@@ -40,3 +43,11 @@ def source_path(package, name):
         if canonical.is_file():
             return canonical
     return package / name
+
+
+def asset_bytes(name):
+    """Read the packaged copy in wheels and worker ZIPs, or the checkout original."""
+    resource = files("lurker_lab").joinpath(name)
+    if resource.is_file():
+        return resource.read_bytes()
+    return source_path(Path(__file__).resolve().parents[1], name).read_bytes()

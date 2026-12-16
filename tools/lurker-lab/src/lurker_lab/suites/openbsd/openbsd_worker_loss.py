@@ -1,8 +1,8 @@
 """Authorize the OpenBSD R03 fault using only the original CryFS session."""
 
-from importlib.resources import files
 import inspect
 
+from lurker_lab.common.assets import asset_bytes
 from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 
 from lurker_lab.suites.bsd.bsd_process_exit import bsd_process_matches, observe_bsd_sigkill
@@ -136,7 +136,7 @@ def openbsd_worker_loss_action(request, probe_source):
 
 
 def administrator_worker_loss_source():
-    program = files('lurker_lab').joinpath('_assets/mount-probe.c').read_text(encoding='ascii')
+    program = asset_bytes('_assets/mount-probe.c').decode('ascii')
     functions = (unique_object, reject_constant, load_json, root_path, boot_identity, guard_owner,
                  bounded_regular_file, private_session_directory, private_session_record, bound_worker_session,
                  mount_root_metadata, open_mount_directory, bsd_preferences_paths, openbsd_preferences_paths,

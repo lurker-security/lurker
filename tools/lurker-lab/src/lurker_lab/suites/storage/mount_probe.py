@@ -2,7 +2,6 @@
 
 import ctypes
 import hashlib
-from importlib.resources import files
 import os
 from pathlib import Path
 import platform
@@ -10,6 +9,7 @@ import re
 import stat
 import sys
 
+from lurker_lab.common.assets import asset_bytes
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
@@ -51,7 +51,7 @@ def compile_mount_probe(directory, compiler, query):
     if not directory.is_absolute() or directory.parent != directory.parent.resolve(strict=True):
         raise ValueError('native mount observer build path is not canonical')
     directory.mkdir(mode=0o700)
-    source = files('lurker_lab').joinpath('_assets/mount-probe.c').read_bytes()
+    source = asset_bytes('_assets/mount-probe.c')
     target, library = directory/'mount-probe.c', directory/'mount-probe.so'
     descriptor = os.open(target,os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,0o600)
     with os.fdopen(descriptor,'wb') as stream:
@@ -87,7 +87,7 @@ class NativeMountProbe:
     def __init__(self, compiled, openbsd_authority=None, *, dragonfly_authority=None):
         if os.geteuid() == 0 or platform.system() not in NATIVE_MOUNT_SYSTEMS or compiled['system'] != platform.system():
             raise ValueError('native descriptor observer requires its native login-user runtime')
-        source = files('lurker_lab').joinpath('_assets/mount-probe.c').read_bytes()
+        source = asset_bytes('_assets/mount-probe.c')
         if compiled.get('source_sha256') != hashlib.sha256(source).hexdigest():
             raise ValueError('native mount observer source differs from the frozen suite')
         self.library = Path(compiled['library'])
