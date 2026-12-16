@@ -21,8 +21,8 @@ class PackageCommandTests(unittest.TestCase):
             packages = root / "packages"
             packages.mkdir()
             config = root / "site.toml"
-            example = Path(__file__).resolve().parents[2] / "conf/site.toml.example"
-            config.write_text("".join(line for line in example.read_text().replace("/srv/build/lurker", str(root / "lab")).splitlines(True)
+            fixture = Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-site.toml"
+            config.write_text("".join(line for line in fixture.read_text().replace("./results", "./lab").splitlines(True)
                                       if not line.startswith(("source_root", "build_jobs"))))
             from lurker_lab.common.transport.ssh import RemoteError
             with (patch("lurker_lab.suites.qa_planner.tools_identity", return_value=tool_identity()),
