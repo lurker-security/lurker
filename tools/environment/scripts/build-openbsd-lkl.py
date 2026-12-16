@@ -22,7 +22,7 @@ import urllib.request
 REVISION = "d0f76a77e8c2ca68bd7d96190b8da09040eab072"
 SOURCE_SHA256 = "ef6e5b7cd66c023bc16193013fdacbc1285b9eb86df864b8c6cefe0ad4e0e168"
 SOURCE_URL = f"https://codeload.github.com/lkl/linux/tar.gz/{REVISION}"
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[3]
 HOST_PATCH = "lurker/native/openbsd/lkl/host.patch"
 HOST_PATCH_SHA256 = "8d418903144152e49276e2b2b52071d31170bd7f0b29bdee926ed1bbbba63be6"
 ELF_HEADER_URL = "https://raw.githubusercontent.com/bminor/glibc/glibc-2.42/elf/elf.h"

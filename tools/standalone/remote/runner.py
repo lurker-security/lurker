@@ -93,7 +93,7 @@ def cache_identities(spec, manifest, versions, environment):
                     "versions": versions, "flags": flags,
                     "command_flags": sorted({json.dumps(value, sort_keys=True) for value in command_flags})}
     backend_inputs = {name: value for name, value in manifest.items()
-                      if name.startswith(("lurker/native/", "tools/lurker-lab/scripts/build-", "tools/lurker-lab/scripts/backends/", "tools/lurker-lab/scripts/packaging/", "tools/lurker-lab/scripts/prerequisites/"))}
+                      if name.startswith(("lurker/native/", "tools/lurker-lab/scripts/build-", "tools/lurker-lab/scripts/backends/", "tools/lurker-lab/scripts/packaging/", "tools/environment/scripts/"))}
     cargo_key = hashlib.sha256(json.dumps(cargo_inputs, sort_keys=True).encode()).hexdigest()
     native_inputs = {"cargo_identity": cargo_inputs, "backend_inputs": backend_inputs, "stages": spec["stages"]}
     native_key = hashlib.sha256(json.dumps(native_inputs, sort_keys=True).encode()).hexdigest()

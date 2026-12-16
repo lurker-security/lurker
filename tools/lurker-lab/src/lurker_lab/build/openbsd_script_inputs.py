@@ -6,7 +6,7 @@ import runpy
 import subprocess
 import tarfile
 
-from lurker_lab.common.recipes import checkout_scripts
+from lurker_lab.common.recipes import prerequisite_scripts
 from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import sha256_file
 from .script_test_tools import input_stage
@@ -39,7 +39,7 @@ def prepare(builder_path, work_path, make, cc):
 
 def openbsd_script_inputs(case, inputs, environment):
     root = case.work / 'openbsd-source-inputs'
-    builder_path = checkout_scripts(inputs.source) / 'prerequisites/build-openbsd-lkl.py'
+    builder_path = prerequisite_scripts(inputs.source) / 'build-openbsd-lkl.py'
     child = ('import sys; sys.path.insert(0, sys.argv.pop(1)); '
              'from lurker_lab.build.openbsd_script_inputs import prepare; prepare(*sys.argv[1:])')
     argv = [inputs.tools['python'], '-B', '-c', child, str(inputs.tools_archive), str(builder_path),

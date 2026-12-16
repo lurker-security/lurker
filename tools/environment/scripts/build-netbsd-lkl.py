@@ -23,7 +23,7 @@ import urllib.request
 REVISION = "d0f76a77e8c2ca68bd7d96190b8da09040eab072"
 SOURCE_SHA256 = "ef6e5b7cd66c023bc16193013fdacbc1285b9eb86df864b8c6cefe0ad4e0e168"
 SOURCE_URL = f"https://codeload.github.com/lkl/linux/tar.gz/{REVISION}"
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[3]
 HOST_PATCH = "lurker/native/netbsd/lkl/host.patch"
 HOST_PATCH_SHA256 = "8fd825c96c6fb0c16db834d3e406a367fcf5eaf1610696d1d39d8b392b333780"
 TIMER_HEADER = "lurker/native/netbsd/lkl/netbsd-timer.h"
@@ -263,7 +263,7 @@ def build_refuse_bridge(cache, output, timeout):
         raise RuntimeError("Diagnostic ReFUSE patch checksum differs")
     # Reuse the independently pinned native source acquisition/access patch.
     # This does not run that builder's installation or replace its output.
-    spec = importlib.util.spec_from_file_location("native_fuse_inputs", ROOT / "tools/lurker-lab/scripts/prerequisites/build-netbsd-fuse-prerequisite.py")
+    spec = importlib.util.spec_from_file_location("native_fuse_inputs", ROOT / "tools/environment/scripts/build-netbsd-fuse-prerequisite.py")
     base = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(base)
     if base.PATCH.is_symlink() or digest(base.PATCH) != base.PATCH_SHA256:

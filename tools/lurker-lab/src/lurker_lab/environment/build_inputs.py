@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 import subprocess
 
-from lurker_lab.common.recipes import checkout_scripts
+from lurker_lab.common.recipes import checkout_scripts, prerequisite_scripts
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import checkout_source, private_directory
 
@@ -20,6 +20,8 @@ def checkout(request, source_root):
 
 def script_input(source, name):
     """Use the same checkout-relative path for hashing and invocation."""
+    if name.startswith("prerequisites/"):
+        return str((prerequisite_scripts(source) / name.removeprefix("prerequisites/")).relative_to(source))
     return str((checkout_scripts(source) / name).relative_to(source))
 
 

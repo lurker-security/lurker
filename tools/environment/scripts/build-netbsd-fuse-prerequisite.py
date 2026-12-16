@@ -12,7 +12,7 @@ import sys
 import tempfile
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[3]
 REVISION = "4299530ca04c23eff6e740a3d97d29bca16c22fe"
 PATCH = ROOT / "lurker/native/netbsd/fuse-access.patch"
 PATCH_SHA256 = "4a4a17aded6be53dfac0776546bb01478d55100c284136b1272dde464ff5e6c2"

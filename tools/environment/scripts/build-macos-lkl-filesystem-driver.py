@@ -130,7 +130,7 @@ def main() -> int:
         if revision != LKL_COMMIT:
             parser.error(f"Expected pinned companion LKL {LKL_COMMIT}")
     checked_host_dependency(MACFUSE_LIBRARY)
-    root = Path(__file__).resolve().parents[4]
+    root = Path(__file__).resolve().parents[3]
     patch = root / "lurker/native/macos/lklfuse-darwin.patch"
     flush_patch = root / "lurker/native/macos/lkl-darwin-flush.patch"
     symbols_patch = root / "lurker/native/macos/lkl-darwin-symbols.patch"

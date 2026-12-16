@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-SCRIPT = Path(__file__).resolve().parents[1] / "prerequisites/build-macos-ntfs2btrfs.py"
+SCRIPT = Path(__file__).resolve().parents[4] / "tools/environment/scripts/build-macos-ntfs2btrfs.py"
 SPEC = importlib.util.spec_from_file_location("build_macos_ntfs2btrfs", SCRIPT)
 BUILD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BUILD)

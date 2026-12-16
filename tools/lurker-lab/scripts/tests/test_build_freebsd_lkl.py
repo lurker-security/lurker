@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "prerequisites/build-freebsd-lkl.py"
+SCRIPT = Path(__file__).resolve().parents[4] / "tools/environment/scripts/build-freebsd-lkl.py"
 SPEC = importlib.util.spec_from_file_location("build_freebsd_lkl", SCRIPT)
 BUILD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BUILD)

@@ -194,7 +194,7 @@ def main() -> int:
         record["signer"] = SIGNER
         source = extract(files["xfsprogs.tar.gz"], output / "source")
         record["verified_source"] = verify_source_tree(source)
-        patch = Path(__file__).resolve().parents[4] / "lurker/native/macos/xfsprogs-darwin.patch"
+        patch = Path(__file__).resolve().parents[3] / "lurker/native/macos/xfsprogs-darwin.patch"
         record["patch"] = {"path": str(patch), "sha256": digest(patch)}
         run(["git", "apply", "--check", patch], cwd=source)
         run(["git", "apply", patch], cwd=source)

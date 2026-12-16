@@ -17,11 +17,11 @@ import time
 import tempfile
 import subprocess
 
-ROOT = Path(__file__).resolve().parents[4] / 'lurker'
+ROOT = Path(__file__).resolve().parents[3] / 'lurker'
 
 
 def source_builder():
-    spec = importlib.util.spec_from_file_location('linux_sources', Path(__file__).resolve().parents[1] / 'backends/build-linux-userspace.py')
+    spec = importlib.util.spec_from_file_location('linux_sources', ROOT.parent / 'tools/lurker-lab/scripts/backends/build-linux-userspace.py')
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
     return builder
