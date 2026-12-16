@@ -9,6 +9,42 @@ from lurker_lab.common.transport import bootstrap_jobs
 from . import homebrew_bootstrap, xcode_bootstrap
 
 
+PREPARE_ROOT = r'''
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+umask 022
+root=$1
+login=$(id -un "$SUDO_UID")
+owner=${2:-"$login:$SUDO_GID"}
+block() { printf '%s\n' "$1" >&2; exit 73; }
+[ "${owner%:*}" = "$login" ] || block "setup_owner must match SSH login $login"
+[ "$root" != / ] && [ "$root" != "$3" ] || block "output_root must be a dedicated directory"
+
+# Reject links before creating any directories. Change only the final directory.
+path=$root
+while [ -n "$path" ]; do
+    [ ! -L "$path" ] || block "linked output_root path: $path"
+    path=${path%/*}
+done
+mkdir -p -m 700 "$root"
+cd -P "$root"
+[ "$(pwd -P)" = "$root" ] || block "unexpected output_root path"
+if [ -z "$(find . -prune -user "$SUDO_UID" -print)" ]; then
+    [ -n "$(find . -prune -user 0 -print)" ] || block "refusing to take over $root"
+    contents=$(ls -A)
+    [ -z "$contents" ] || block "refusing to take over nonempty $root"
+fi
+chown "$owner" .
+chmod 700 .
+'''
+
+
+def prepare_root(transport, identity, root, owner):
+    transport.run([identity.sudo, "-n", "/bin/sh", "-c", PREPARE_ROOT, "lurker-setup",
+                   str(root), owner, identity.home])
+
+
 RESOLVE = r'''
 set -eu
 PATH="$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/pkg/bin:/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/sbin:/usr/pkg/sbin"

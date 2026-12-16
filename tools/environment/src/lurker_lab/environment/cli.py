@@ -23,7 +23,7 @@ from lurker_lab.common.source import bundle_source, package_tools, private_direc
 from lurker_lab.common.transport.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.version import tools_identity
 from . import homebrew_bootstrap, xcode_bootstrap
-from .bootstrap import bootstrap, external_paths, invalid_paths, missing_packages, resolve
+from .bootstrap import bootstrap, external_paths, invalid_paths, missing_packages, prepare_root, resolve
 from .doctor import checklist, display
 from .inspection import packages as inspect_packages
 from .profiles import check_setup_release, for_python, load_profile
@@ -131,6 +131,13 @@ def run_host(site, host, identity, profile, directory, manifest):
                     print(f"{host.id} setup blocked", flush=True)
                     return record
             else:
+                try:
+                    prepare_root(transport, identity, Path(roots["work_root"]).parent, site.setup_owner)
+                except RemoteCommandError as error:
+                    lock.release()
+                    record = {"status": "blocked", "reason": str(error), "lock_retained": False, "remote_root": job_root}
+                    atomic_json(local / "result.json", record)
+                    return record
                 tools, changes = bootstrap(transport, identity, profile,
                                            root=str(Path(roots["work_root"]) / "bootstrap" / manifest["operation"]),
                                            token=token, journal=local / "bootstrap.json")
