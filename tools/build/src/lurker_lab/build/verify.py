@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.common.packages import validate_manifest
+from lurker_lab.common.packages import release_metadata, validate_manifest
 from lurker_lab.common.records import read_json, sha256_file
 from .collect import matches, verify_release
 from .report import exit_code, render
@@ -67,7 +67,11 @@ def verify(root, directory):
         raise ValueError("Build HTML replay differs")
     if directory.is_symlink() or (directory / "manifest.json").is_symlink():
         raise ValueError("linked portable manifest or directory")
-    packages = validate_manifest(read_json(directory / "manifest.json"))
+    manifest = read_json(directory / "manifest.json")
+    origins = {key: manifest.pop(key, None) for key in ("build", "origins")}
+    packages = validate_manifest(manifest)
+    if origins != release_metadata(plan, packages):
+        raise ValueError("published package origins differ from Build")
     hosts = {}
     for name in HOST_IDS:
         item = results["hosts"][name]

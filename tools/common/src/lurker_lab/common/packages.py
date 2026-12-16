@@ -54,7 +54,13 @@ def validate_manifest(value, *, frozen=False):
     return value["packages"]
 
 
-def publish_manifest(root, packages):
+def release_metadata(plan, packages):
+    """A retry collects its own set but leaves reused native files in the original release."""
+    return {"build": plan["operation"], "origins": {
+        name: plan.get("reused", {}).get(name, plan)["operation"] for name in packages}}
+
+
+def publish_manifest(root, packages, *, plan=None):
     """Publish only files matching the verified native producer records."""
     value = {"schema": 1, "packages": packages}
     for host, item in validate_manifest(value).items():
@@ -64,6 +70,8 @@ def publish_manifest(root, packages):
                 or not stat.S_ISREG(path.lstat().st_mode) or path.stat().st_nlink != 1
                 or path.stat().st_size != item["bytes"] or sha256_file(path) != item["sha256"]):
             raise ValueError(f"{host}: published package differs from verified build")
+    if plan is not None:
+        value.update(release_metadata(plan, packages))
     atomic_json(Path(root) / "manifest.json", value)
 
 

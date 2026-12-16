@@ -89,7 +89,7 @@ def publish(root, plan, records):
             if item["status"] == "PASS":
                 item.update(status="ERROR", package=None)
     if output is not None:
-        publish_manifest(output, packages)
+        publish_manifest(output, packages, plan=plan)
     snapshot = hashlib.sha256(json_bytes(results)).hexdigest()
     atomic_json(root / "snapshots" / (snapshot + ".json"), results)
     atomic_json(root / "results.json", results)
