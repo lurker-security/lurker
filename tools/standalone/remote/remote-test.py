@@ -7,17 +7,20 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import subprocess
 import sys
 import tarfile
 import time
 import uuid
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[3]
-INVENTORY = ROOT / "DIRECTIVES/ENVIRONMENT_SETUP/hosts.json"
 STATE = ROOT / "target/remote-test"
-SSH = ["ssh", "-oBatchMode=yes", "-oConnectTimeout=10"]
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+
+from lurker_lab.common.interpreter import resolve
+from lurker_lab.common.inventory import load_site
+from lurker_lab.common.transport.ssh import NATIVE_IDENTITIES, SSH
 
 
 def atomic_json(path, value):
@@ -27,43 +30,37 @@ def atomic_json(path, value):
 
 
 def ssh(host, code, args=(), data=None, timeout=60):
-    command = shlex.join([host["python"], "-c", code, *map(str, args)])
-    result = subprocess.run([*SSH, host["ssh"], command], input=data, capture_output=True, timeout=timeout)
-    if result.returncode:
-        raise RuntimeError(result.stderr.decode(errors="replace")[-2000:] or "remote command failed")
-    return result.stdout
+    # Collection also works with run records created before site.toml.
+    transport = SSH(SimpleNamespace(id=host.get("id", host["ssh"]), ssh=host["ssh"]))
+    return transport.python(host["python"], code, args, data=data, timeout=timeout).stdout
 
 
-def absolute_tool_path(value, label):
-    path = Path(value)
-    if not path.is_absolute() or ".." in path.parts or "\n" in value:
-        raise ValueError(label + " must be an absolute path without traversal")
-    return value
+def selected_hosts(site, names):
+    targets = [name.strip() for name in names.split(",")]
+    if len(set(targets)) != len(targets):
+        raise ValueError("duplicate host selection")
+    selected = []
+    for name in targets:
+        host, = site.selected(name)
+        system, arch, _ = NATIVE_IDENTITIES[name]
+        selected.append({"id": name, "ssh": host.ssh, "os": system, "arch": arch,
+                         "tools": host.tools, "build_jobs": host.build_jobs,
+                         "cache_root": host.roots["cache_root"] + "/remote-test"})
+    return selected
 
 
 def resolve_python(host):
-    if host.get("uv"):
-        uv = absolute_tool_path(host["uv"], "uv executable")
-        command = shlex.join([uv, "python", "find", "--offline", "--managed-python", "--no-python-downloads",
-                              "--no-project", "--no-config", host.get("python_request", "3")])
-    elif host.get("python"):
-        path = absolute_tool_path(host["python"], "Python executable")
-        command = shlex.join([path, "-c", "import sys; assert sys.version_info >= (3,9); print(sys.executable)"])
-    else:
-        command = ('for p in "$HOME/.local/bin/python3" /usr/local/bin/python3 '
-                   '/usr/pkg/bin/python3 /usr/bin/python3; do '
-                   '[ -x "$p" ] && "$p" -c \'import sys; assert sys.version_info >= (3,9); print(sys.executable)\' && exit 0; done; exit 1')
-    result = subprocess.run([*SSH, host["ssh"], command], capture_output=True, text=True, timeout=30)
-    if result.returncode:
-        raise RuntimeError("configured Python/uv unavailable or SSH failed: " + result.stderr[-600:])
-    path = result.stdout.strip()
-    absolute_tool_path(path, "resolved Python executable")
-    if host.get("uv"):
-        probe = shlex.join([path, "-c", "import sys; assert sys.version_info >= (3,9); print(sys.executable)"])
-        checked = subprocess.run([*SSH, host["ssh"], probe], capture_output=True, text=True, timeout=30)
-        if checked.returncode or checked.stdout.strip() != path:
-            raise RuntimeError("uv-managed Python interpreter is unavailable or differs from its resolved path")
-    return dict(host, python=path)
+    tools = host["tools"].copy()
+    if host["id"] == "dragonflybsd":
+        tools.setdefault("python", "/usr/local/bin/python3.12")
+    request = None
+    if "uv" in tools and "python" not in tools:
+        request = "3.15" if host["id"] == "macos" else "3"
+    transport = SSH(SimpleNamespace(id=host["id"], ssh=host["ssh"], tools=tools))
+    path = resolve(transport, managed_request=request)["python"]
+    if not path:
+        raise RuntimeError("configured Python/uv unavailable or Python is older than 3.11")
+    return dict(host, python=path, python_manager="uv" if request else "configured" if "python" in tools else "auto")
 
 
 def source_payload(commit):
@@ -142,7 +139,7 @@ with tarfile.open(fileobj=io.BytesIO(data)) as archive:
 runner=source/'tools/standalone/remote/runner.py'
 if not runner.is_file(): raise ValueError('runner absent from requested commit')
 with (job/'supervisor.log').open('wb') as log:
- process=subprocess.Popen([sys.executable,str(runner),str(job)],stdin=subprocess.DEVNULL,stdout=log,stderr=log,start_new_session=True,close_fds=True)
+ process=subprocess.Popen([sys.executable,"-B",str(runner),str(job)],stdin=subprocess.DEVNULL,stdout=log,stderr=log,start_new_session=True,close_fds=True)
 signature=subprocess.run(['ps','-p',str(process.pid),'-o','lstart='],capture_output=True,text=True).stdout.strip()
 (job/'launcher.json').write_text(json.dumps({'pid':process.pid,'signature':signature}))
 print(json.dumps({'job':str(job),'pid':process.pid}))
@@ -170,15 +167,15 @@ def deploy(host, job_id, run_id, commit, args, data, manifest, override):
         resolved = resolve_python(host)
         record["host"] = resolved
         spec = {"schema": 1, "job_id": job_id, "run_id": run_id, "commit": commit,
-                "host": host, "suite": args.suite, "minimum_free_bytes": args.minimum_free_mib * 1024 * 1024,
-                "build_jobs": args.build_jobs, "minimum_cache_free_bytes": args.minimum_cache_free_mib * 1024 * 1024,
+                "host": resolved, "suite": args.suite, "minimum_free_bytes": args.minimum_free_mib * 1024 * 1024,
+                "build_jobs": args.build_jobs or host["build_jobs"], "minimum_cache_free_bytes": args.minimum_cache_free_mib * 1024 * 1024,
                 "stages": stages_for(args.suite)}
         if args.cache_root:
             spec["cache_root"] = args.cache_root
         if override:
             spec.update(override)
             # Run/source identity cannot be overridden by a stage recipe.
-            spec.update(job_id=job_id, run_id=run_id, commit=commit, host=host)
+            spec.update(job_id=job_id, run_id=run_id, commit=commit, host=resolved)
         validate_spec(spec)
         metadata = {"job_id": job_id, "spec": spec, "source_manifest": manifest}
         # Large source manifests can exceed the host's per-argument SSH limit.
@@ -192,13 +189,8 @@ def deploy(host, job_id, run_id, commit, args, data, manifest, override):
 
 
 def start(args):
-    inventory = json.loads(args.inventory.read_text())
-    targets = args.hosts.split(",") if args.hosts else [key for key, host in inventory.items() if host.get("primary")]
-    unknown = set(targets) - set(inventory)
-    if unknown:
-        raise ValueError("unknown hosts: " + ", ".join(sorted(unknown)))
-    if len(set(targets)) != len(targets):
-        raise ValueError("duplicate host selection")
+    site = load_site(args.config)
+    hosts = selected_hosts(site, args.hosts)
     commit = subprocess.check_output(["git", "rev-parse", args.commit + "^{commit}"], cwd=ROOT, text=True).strip()
     data, source_manifest = source_payload(commit)
     if "tools/standalone/remote/runner.py" not in source_manifest["files"]:
@@ -208,11 +200,11 @@ def start(args):
     directory.mkdir(parents=True)
     override = json.loads(args.spec.read_text()) if args.spec else None
     manifest = {"schema": 1, "run_id": run_id, "commit": commit, "suite": override.get("suite", args.suite) if override else args.suite,
-                "created": time.time(), "jobs": [], "concurrency": args.concurrency}
+                "created": time.time(), "jobs": [], "concurrency": args.concurrency or site.parallel_hosts}
     atomic_json(directory / "manifest.json", manifest)
     (directory / "source.tar").write_bytes(data)
     atomic_json(directory / "source-manifest.json", source_manifest)
-    manifest["jobs"] = [{"job_id": run_id + "-" + name, "host": inventory[name], "status": "queued"} for name in targets]
+    manifest["jobs"] = [{"job_id": run_id + "-" + host["id"], "host": host, "status": "queued"} for host in hosts]
     manifest["options"] = {"suite": args.suite, "minimum_free_mib": args.minimum_free_mib,
                            "build_jobs": args.build_jobs, "minimum_cache_free_mib": args.minimum_cache_free_mib,
                            "cache_root": args.cache_root, "override": override}
@@ -324,16 +316,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     launch = sub.add_parser("start")
-    launch.add_argument("--hosts", help="inventory names, comma-separated; default primary targets")
-    launch.add_argument("--inventory", type=Path, default=INVENTORY)
+    launch.add_argument("--hosts", required=True, help="comma-separated host IDs from site.toml")
+    launch.add_argument("--config", type=Path, required=True, help="eleven-host site.toml file")
     launch.add_argument("--commit", default="HEAD")
     launch.add_argument("--suite", choices=("core", "workspace"), default="core")
     launch.add_argument("--spec", type=Path, help="JSON stage recipe; no secrets")
-    launch.add_argument("--concurrency", type=int, default=2)
-    launch.add_argument("--build-jobs", type=int, default=2)
+    launch.add_argument("--concurrency", type=int, help="override site parallel_hosts")
+    launch.add_argument("--build-jobs", type=int, help="override host build_jobs")
     launch.add_argument("--minimum-free-mib", type=int, default=256, help="free space for /tmp job source/logs/fixtures")
     launch.add_argument("--minimum-cache-free-mib", type=int, default=1024, help="free space on compiler cache filesystem")
-    launch.add_argument("--cache-root", help="remote compiler cache root; default ~/.cache/lurker/remote-test")
+    launch.add_argument("--cache-root", help="remote compiler cache root; default <host cache_root>/remote-test")
     for name in ("collect", "inspect", "resume", "dispatch"):
         command = sub.add_parser(name)
         command.add_argument("run_id")
@@ -346,7 +338,8 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "start":
-            if args.concurrency < 1 or args.build_jobs < 1 or args.minimum_free_mib < 1 or args.minimum_cache_free_mib < 1:
+            if any(n is not None and n < 1 for n in (args.concurrency, args.build_jobs, args.minimum_free_mib,
+                                                   args.minimum_cache_free_mib)):
                 raise ValueError("concurrency, build jobs and free space must be positive")
             return start(args)
         if args.command == "dispatch":

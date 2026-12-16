@@ -12,6 +12,10 @@ import signal
 import subprocess
 import sys
 import time
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common/src"))
+from lurker_lab.common.checks.probes import resolve_tool, tool_environment
 
 SCHEMA = 1
 TERMINAL = {"passed", "failed", "blocked", "cancelled", "incomplete"}
@@ -101,34 +105,38 @@ def cache_identities(spec, manifest, versions, environment):
 
 
 def selected_environment(spec, job):
-    env = os.environ.copy()
-    home = Path.home()
-    mode = spec["host"].get("rust", "rustup")
-    if spec["host"].get("rust_bin"):
-        binary_root = Path(spec["host"]["rust_bin"])
-        if not binary_root.is_absolute() or ".." in binary_root.parts or not binary_root.is_dir():
-            raise ValueError("rust_bin must be an existing absolute toolchain directory")
-        if not all(os.access(binary_root / name, os.X_OK) for name in ("cargo", "rustc")):
-            raise ValueError("configured rust_bin lacks executable cargo/rustc")
-        cargo, rustc = binary_root / "cargo", binary_root / "rustc"
-    elif mode == "rustup":
-        cargo = home / ".cargo/bin/cargo"
-        rustc = home / ".cargo/bin/rustc"
+    host = SimpleNamespace(**spec["host"])
+    env = tool_environment(host)
+    # Setup can install rustup under the site's cache instead of the login home.
+    cache = Path(host.cache_root).expanduser().parent
+    if host.id in {"openbsd", "dragonflybsd"}:
+        search = "/usr/local/bin:/usr/pkg/bin:/usr/bin:/bin"
     else:
-        cargo = Path(shutil.which("cargo") or "/missing/cargo")
-        rustc = Path(shutil.which("rustc") or "/missing/rustc")
-    env["PATH"] = str(cargo.parent) + os.pathsep + env.get("PATH", "")
-    # Keep per-host cached outputs separate from deployed source. Keyed by actual
-    # compiler identity, target, and complete suite/build flags specification.
+        search = env["PATH"]
+        if (cache / "cargo/bin/cargo").is_file():
+            env.update(CARGO_HOME=str(cache / "cargo"), RUSTUP_HOME=str(cache / "rustup"))
+            search = str(cache / "cargo/bin") + os.pathsep + search
     versions = {}
-    for name, executable in (("cargo", cargo), ("rustc", rustc)):
-        result = subprocess.run([str(executable), "--version"], capture_output=True, text=True, timeout=30)
+    for name in ("cargo", "rustc"):
+        executable = resolve_tool(name, host, {"PATH": search})
+        if not executable:
+            raise ValueError(name + " unavailable on " + host.id)
+        env[name.upper()] = executable
+        versions[name] = {"path": executable}
+    env["PATH"] = str(Path(env["CARGO"]).parent) + os.pathsep + env["PATH"]
+    if Path(env["CARGO"]).name != "cargo":
+        aliases = job / "bin"
+        aliases.mkdir(mode=0o700, exist_ok=True)
+        (aliases / "cargo").symlink_to(env["CARGO"])
+        env["PATH"] = str(aliases) + os.pathsep + env["PATH"]
+    for name, record in versions.items():
+        result = subprocess.run([record["path"], "--version"], env=env, capture_output=True, text=True, timeout=30)
         if result.returncode:
             raise ValueError(name + " unavailable: " + result.stderr.strip()[:300])
-        versions[name] = {"path": str(executable), "version": result.stdout.strip()}
+        record["version"] = result.stdout.strip()
     manifest = json.loads((job / "source-manifest.json").read_text())["files"]
     identities = cache_identities(spec, manifest, versions, env)
-    cache_root = Path(spec.get("cache_root", spec["host"].get("cache_root", "~/.cache/lurker/remote-test"))).expanduser().absolute()
+    cache_root = Path(spec.get("cache_root", host.cache_root)).expanduser().absolute()
     cache_root.mkdir(mode=0o700, parents=True, exist_ok=True)
     info = cache_root.lstat()
     if cache_root.is_symlink() or info.st_uid != os.geteuid() or info.st_mode & 0o022:
@@ -269,7 +277,7 @@ def run_job(job):
         result["stages"].append({"name": "source-verification", "status": "passed"})
         preflight_stage = None
         result["toolchains"] = dict(versions, python={"path": sys.executable, "version": platform.python_version(),
-                                                     "manager": "uv" if spec["host"].get("uv") else "configured"})
+                                                     "manager": spec["host"].get("python_manager", "configured")})
         result["cache"] = str(cache)
         result["caches"] = {"cargo": {"key": env.get("LURKER_CARGO_CACHE_KEY"), "path": str(cache)},
                             "native": {"key": env.get("LURKER_NATIVE_CACHE_KEY"), "path": env.get("LURKER_NATIVE_CACHE_DIR")}}

@@ -1,5 +1,7 @@
 """Host-independent runner tests: no real mount, crypto operation or SSH."""
+from contextlib import redirect_stdout
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -10,6 +12,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[4]
+SITE = ROOT / "tools/common/examples/site.toml"
 
 
 def load(name, relative):
@@ -220,9 +223,9 @@ class RemoteRunnerTests(unittest.TestCase):
             self.assertEqual("cancelled", job["status"])
 
     def test_large_source_manifest_does_not_enter_ssh_arguments(self):
-        host = {"ssh": "unused", "python": sys.executable}
+        host = {"ssh": "unused", "python": sys.executable, "build_jobs": 7}
         args = type("Args", (), {"suite": "core", "minimum_free_mib": 1,
-                                "minimum_cache_free_mib": 1, "build_jobs": 2,
+                                "minimum_cache_free_mib": 1, "build_jobs": None,
                                 "cache_root": None})()
         manifest = {"files": {("long-source-path-" + str(i)): {"sha256": "a" * 64}
                               for i in range(3000)}}
@@ -236,9 +239,10 @@ class RemoteRunnerTests(unittest.TestCase):
         self.assertEqual((host, coordinator.DEPLOY), ssh.call_args.args)
         metadata, actual_archive = ssh.call_args.kwargs["data"].split(b"\n", 1)
         self.assertEqual(manifest, json.loads(metadata)["source_manifest"])
+        self.assertEqual(7, json.loads(metadata)["spec"]["build_jobs"])
         self.assertEqual(archive, actual_archive)
 
-    def test_compiler_cache_defaults_to_home_not_temporary_job_disk(self):
+    def test_compiler_cache_follows_site_root_outside_temporary_job_disk(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             home = root / "home"
@@ -246,15 +250,19 @@ class RemoteRunnerTests(unittest.TestCase):
             job = root / "temporary-jobs/runs/job"
             job.mkdir(parents=True)
             (job / "source-manifest.json").write_text(json.dumps({"files": {}}))
-            spec = {"host": {"rust": "rustup"}, "stages": [], "commit": "a" * 40, "minimum_cache_free_bytes": 1}
+            host = {"id": "openbsd", "tools": {}, "cache_root": "~/custom/remote-test"}
+            spec = {"host": host, "stages": [], "commit": "a" * 40, "minimum_cache_free_bytes": 1}
             output = type("Process", (), {"returncode": 0, "stdout": "version", "stderr": ""})()
-            with mock.patch.dict(os.environ, {"HOME": str(home)}), mock.patch.object(runner.subprocess, "run", return_value=output):
+            with mock.patch.dict(os.environ, {"HOME": str(home)}), \
+                 mock.patch.object(runner.shutil, "which", side_effect=lambda name, path: "/usr/local/bin/" + name) as which, \
+                 mock.patch.object(runner.subprocess, "run", return_value=output):
                 env, _, cache = runner.selected_environment(spec, job)
-            self.assertTrue(cache.is_relative_to(home / ".cache/lurker/remote-test"))
+            self.assertNotIn(".cargo", which.call_args.kwargs["path"])
+            self.assertTrue(cache.is_relative_to(home / "custom/remote-test"))
             self.assertFalse(cache.is_relative_to(job.parents[1]))
             self.assertEqual(str(cache / "target"), env["CARGO_TARGET_DIR"])
 
-    def test_explicit_rust_bin_uses_existing_shims_and_records_selected_paths(self):
+    def test_configured_rust_tools_use_the_exact_site_paths(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             binary_root = root / "managed-shims"
@@ -266,34 +274,40 @@ class RemoteRunnerTests(unittest.TestCase):
             job = root / "jobs/run"
             job.mkdir(parents=True)
             (job / "source-manifest.json").write_text(json.dumps({"files": {}}))
-            spec = {"host": {"rust": "rustup", "rust_bin": str(binary_root)}, "stages": [],
+            tools = {name: str(binary_root / name) for name in ("cargo", "rustc")}
+            host = {"id": "macos", "tools": tools, "cache_root": str(root / "site/remote-test")}
+            spec = {"host": host, "stages": [],
                     "commit": "a" * 40, "cache_root": str(root / "cache"), "minimum_cache_free_bytes": 1}
             output = type("Process", (), {"returncode": 0, "stdout": "version", "stderr": ""})()
             with mock.patch.object(runner.subprocess, "run", return_value=output):
                 env, versions, _ = runner.selected_environment(spec, job)
             self.assertEqual(str(binary_root), env["PATH"].split(os.pathsep)[0])
             self.assertEqual(str(binary_root / "cargo"), versions["cargo"]["path"])
-            spec["host"]["rust_bin"] = "relative/shims"
-            with self.assertRaisesRegex(ValueError, "absolute toolchain"):
+            self.assertEqual(tools["rustc"], env["RUSTC"])
+            tools["rustc"] = str(root / "missing")
+            with self.assertRaisesRegex(ValueError, "rustc unavailable"):
                 runner.selected_environment(spec, job)
 
     def test_uv_python_resolution_is_offline_and_never_falls_back(self):
-        host = {"ssh": "qa-mac", "uv": "/opt/homebrew/bin/uv", "python_request": "3.15"}
+        host, = coordinator.selected_hosts(coordinator.load_site(SITE), "macos")
         path = "/Users/qa/.local/share/uv/python/current/bin/python3.15"
-        output = type("Process", (), {"returncode": 0, "stdout": path + "\n", "stderr": ""})()
-        with mock.patch.object(coordinator.subprocess, "run", return_value=output) as run:
-            resolved = coordinator.resolve_python(host)
-        self.assertEqual(path, resolved["python"])
-        command = run.call_args_list[0].args[0][-1]
-        for flag in ("--offline", "--managed-python", "--no-python-downloads", "--no-project", "--no-config"):
-            self.assertIn(flag, command)
-        failed = type("Process", (), {"returncode": 1, "stdout": "", "stderr": "managed Python missing"})()
-        with mock.patch.object(coordinator.subprocess, "run", return_value=failed) as run:
+        with mock.patch.object(coordinator.SSH, "shell") as shell:
+            shell.return_value.stdout = (path + "\n").encode()
+            self.assertEqual(coordinator.resolve_python(host)["python"], path)
+            self.assertEqual(shell.call_args.args[1], ["", "/opt/homebrew/bin/uv", "3.15"])
+            shell.return_value.stdout = b""
             with self.assertRaisesRegex(RuntimeError, "configured Python/uv unavailable"):
                 coordinator.resolve_python(host)
-            self.assertEqual(1, run.call_count)
-        with self.assertRaisesRegex(ValueError, "absolute path"):
-            coordinator.resolve_python(dict(host, uv="../uv"))
+
+    def test_dragonfly_python_default_and_explicit_override(self):
+        host, = coordinator.selected_hosts(coordinator.load_site(SITE), "dragonflybsd")
+        with mock.patch.object(coordinator.SSH, "shell") as shell:
+            for path in ("/usr/local/bin/python3.12", "/custom/python"):
+                if "custom" in path:
+                    host["tools"]["python"] = path
+                shell.return_value.stdout = path.encode()
+                self.assertEqual(coordinator.resolve_python(host)["python"], path)
+                self.assertEqual(shell.call_args.args[1][0], path)
 
     def test_native_recipe_changes_preserve_cargo_cache_identity(self):
         spec = {"stages": [{"name": "rust-check", "commands": [["cargo", "check"]]}]}
@@ -324,12 +338,40 @@ class RemoteRunnerTests(unittest.TestCase):
         self.assertNotEqual(first["native_key"], changed["native_key"])
         self.assertEqual(first, runner.cache_identities(spec, {}, versions, {"CARGO_BUILD_JOBS": "8"}))
 
-    def test_inventory_has_every_supplied_host(self):
-        inventory = json.loads(coordinator.INVENTORY.read_text())
-        self.assertEqual(11, len(inventory))
-        self.assertEqual("qa-mac", inventory["macos"]["ssh"])
-        self.assertEqual("system", inventory["openbsd"]["rust"])
-        self.assertEqual("system", inventory["dragonflybsd"]["rust"])
+    def test_shared_inventory_selects_only_explicit_hosts(self):
+        site = coordinator.load_site(SITE)
+        self.assertEqual(len(site.hosts), 11)
+        hosts = coordinator.selected_hosts(site, "macos, dragonflybsd,openbsd")
+        self.assertEqual([(h["ssh"], h["os"], h["arch"]) for h in hosts],
+                         [("qa-mac", "Darwin", "arm64"), ("qa-dragonfly", "DragonFly", "x86_64"),
+                          ("qa-openbsd", "OpenBSD", "amd64")])
+        for names in ("", "unknown", "macos,macos", "debian,"):
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                coordinator.selected_hosts(site, names)
+
+    def test_start_uses_site_limits_and_freezes_only_the_selected_host(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = root / "site.toml"
+            config.write_text(SITE.read_text().replace("qa-debian", "my-debian")
+                              .replace("parallel_hosts = 2", "parallel_hosts = 4")
+                              .replace("[hosts.debian]", "[hosts.debian]\nbuild_jobs = 7")
+                              .replace('cache_root = "cache"', 'cache_root = "sdk"'))
+            source = {"files": {"tools/standalone/remote/runner.py": {}}}
+            argv = ["remote-test.py", "start", "--config", str(config), "--hosts", "debian"]
+            with mock.patch.object(coordinator, "STATE", root), mock.patch.object(sys, "argv", argv), \
+                 mock.patch.object(coordinator, "source_payload", return_value=(b"archive", source)), \
+                 mock.patch.object(subprocess, "check_output", return_value="a" * 40), \
+                 mock.patch.object(subprocess, "Popen") as dispatch, redirect_stdout(io.StringIO()):
+                self.assertEqual(0, coordinator.main())
+                dispatch.assert_called_once()
+            manifest = json.loads(next(root.glob("*/manifest.json")).read_text())
+            self.assertEqual(manifest["concurrency"], 4)
+            job, = manifest["jobs"]
+            self.assertEqual(job["host"]["ssh"], "my-debian")
+            self.assertEqual(job["host"]["cache_root"], "/srv/build/lurker/sdk/remote-test")
+            self.assertEqual(job["host"]["build_jobs"], 7)
+            self.assertNotIn("devices", job["host"])
 
 
 if __name__ == "__main__":
