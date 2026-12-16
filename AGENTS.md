@@ -24,6 +24,16 @@ Non-negotiables:
 
 ## Directive lifecycle
 
+Use `DIRECTIVES/` only for Markdown specifications, instructions, active
+plans and roadmap prose. Markdown may include illustrative code snippets.
+Operational code must never load or parse files from `DIRECTIVES/`.
+
+Keep configuration examples, executable recipes, templates, fixtures and
+machine-readable data with the tools that use them. The shared host
+configuration example is [site.toml](tools/common/examples/site.toml).
+Put generated documentation in `docs/`. Keep inactive research samples
+and their manifests in `docs/research/` and link to them from the roadmap.
+
 Keep current product behavior and development policy in `DIRECTIVES/SPECS/`.
 Write product specifications in the present tense. Describe inputs, behavior,
 limits and observable results. Keep only TODO or IN PROGRESS work in
@@ -32,11 +42,11 @@ implementation, rewrite the completed behavior in its owning specification
 and update references. Keep unfinished work explicit. Remove the plan when
 no open items remain. Git retains its history.
 
-Keep each tool's specifications with its command.
+Use the following specification directories for the three commands.
 
 - [Environment Setup](DIRECTIVES/ENVIRONMENT_SETUP/README.md) covers host preparation, configuration, shared prerequisites and inventory.
 - [Build and Packaging](DIRECTIVES/BUILD_AND_PACKAGING/README.md) covers source validation, compilation, package creation, native audits and the package interface.
-- [Test Suites](DIRECTIVES/TEST_SUITES/README.md) covers package installation and restoration, test cases, platform matrices, acceptance rules, recipes and report templates.
+- [Test Suites](DIRECTIVES/TEST_SUITES/README.md) covers package installation and restoration, test cases, platform matrices, acceptance rules and report behavior.
 
 Index modules from the respective README. Link to these specifications from other documentation. Keep historical run reports, failure logs and retired plans out of the tracked specifications. Use a plain filesystem for directory encryption cases and exercise disk encryption separately.
 
