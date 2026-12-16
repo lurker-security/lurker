@@ -98,6 +98,23 @@ class PrivateElfTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Mixed ELF architectures"):
                 elf.private_closure([self.helper])
 
+    def test_private_copies_skip_cpu_specific_libraries_and_aliases(self):
+        generic = self.root / "libz.so.1"
+        tuned = self.root / "glibc-hwcaps/x86-64-v3/libz.so.1.2.13"
+        tuned.parent.mkdir(parents=True)
+        tuned.touch()
+        generic.touch()
+        alias = self.root / "alias"
+        alias.symlink_to(tuned)
+        candidates = [tuned, alias, generic]
+        with mock.patch.object(elf, "native_library_candidates", return_value=candidates), \
+             mock.patch.object(elf, "elf_info", return_value=self.info(soname=[generic.name])):
+            self.assertEqual(elf.library_alias(generic.name, "native"), tuned)
+            self.assertEqual(elf.system_library(generic.name, "native"), generic.resolve())
+            generic.unlink()
+            with self.assertRaisesRegex(RuntimeError, "Cannot resolve"):
+                elf.system_library(generic.name, "native")
+
     def test_no_soname_abi_aliases(self):
         requested = self.root / "libfuse3.so.3"
         requested.write_bytes(b"not executed")

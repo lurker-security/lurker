@@ -72,11 +72,15 @@ def native_library_candidates(name):
         yield Path(directory) / name
 
 
-def library_alias(name, machine):
+def library_alias(name, machine, *, private=False):
     if not SAFE_NAME.fullmatch(name) or "/" in name:
         raise RuntimeError("Invalid dependency name: " + name)
     for candidate in native_library_candidates(name):
         if candidate.exists():
+            # A packaged copy bypasses the loader's CPU feature selection.
+            if private and ("glibc-hwcaps" in candidate.parts or
+                            "glibc-hwcaps" in candidate.resolve(strict=True).parts):
+                continue
             info = elf_info(candidate)
             if info["machine"] == machine:
                 if info["soname"] != [name]:
@@ -86,7 +90,7 @@ def library_alias(name, machine):
 
 
 def system_library(name, machine):
-    return library_alias(name, machine).resolve(strict=True)
+    return library_alias(name, machine, private=True).resolve(strict=True)
 
 
 def administrator_library(path):
