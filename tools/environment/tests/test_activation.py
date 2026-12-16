@@ -51,6 +51,21 @@ class ActivationTests(unittest.TestCase):
                 self.assertEqual(record["observed"]["authorization"], "denied")
                 self.assertEqual(record["status"], "blocked")
 
+    @unittest.skipUnless(shutil.which("direnv"), "requires direnv")
+    def test_activation_through_a_linked_workspace_parent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "srv").symlink_to("opt")
+            (root / "opt").mkdir()
+            checkout = root / "srv" / "repo"
+            subprocess.run(["git", "init", "--quiet", str(checkout)], check=True)
+            with patch.dict(os.environ, HOME=str(root), XDG_CONFIG_HOME=str(root / ".config"),
+                            XDG_DATA_HOME=str(root / "data"), XDG_CACHE_HOME=str(root / "cache")):
+                for apply in (True, False):
+                    _, record = prepare(checkout, {"PATH": os.environ["PATH"]}, root / "cache", root, apply=apply)
+                    self.assertEqual(record["observed"]["authorization"], "allowed")
+                    self.assertEqual(record["status"], "ready")
+
     def test_verify_does_not_create_missing_configuration(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
