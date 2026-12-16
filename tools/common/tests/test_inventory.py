@@ -14,9 +14,9 @@ EXAMPLE = Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-sit
 class InventoryTests(unittest.TestCase):
     def test_setup_owner(self):
         self.assertEqual(load_site(EXAMPLE).setup_owner, "")
-        site = self.parse('setup_owner = "tester:builders"\n' + EXAMPLE.read_text())
-        self.assertEqual(site.setup_owner, "tester:builders")
-        for bad in ('"tester"', '"root:"', '"-R:wheel"', '"x:y/z"', 'true'):
+        site = self.parse('setup_owner = "tester"\n' + EXAMPLE.read_text())
+        self.assertEqual(site.setup_owner, "tester")
+        for bad in ('"tester:builders"', '"root:"', '"-R:wheel"', '"x:y/z"', 'true'):
             with self.assertRaisesRegex(ValueError, "setup_owner"):
                 self.parse(f"setup_owner = {bad}\n" + EXAMPLE.read_text())
 

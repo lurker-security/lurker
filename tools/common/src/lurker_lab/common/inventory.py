@@ -195,9 +195,8 @@ def load_site(path: Path, *, package_qa=False) -> Site:
     known_fields(data, {"output_root", "parallel_hosts", "defaults", "hosts", "paths", "baseline_snapshot",
                         "keep_builds", "keep_test_rounds", "setup_owner"}, "site")
     owner = data.get("setup_owner", "")
-    if "setup_owner" in data and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*:[A-Za-z_][A-Za-z0-9_.-]*",
-                                                  clean_text(owner, "setup_owner")):
-        raise ValueError("setup_owner must be a login:group pair")
+    if "setup_owner" in data and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", clean_text(owner, "setup_owner")):
+        raise ValueError("setup_owner must be a login name")
     paths = shared_layout(data.get("paths", {}))
     parallel = positive_integer(data.get("parallel_hosts"), "parallel_hosts", 11)
     output = local_path(data.get("output_root"), path.parent, "output_root")

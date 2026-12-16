@@ -4,8 +4,8 @@ parallel_hosts = 11
 keep_builds = 5
 keep_test_rounds = 5
 
-# Optional remote output_root owner. Defaults to each SSH login and its primary group.
-# setup_owner = "developer:developer"
+# Optional remote output_root owner. Defaults to each SSH login. Group ownership is unchanged.
+# setup_owner = "developer"
 
 # Directory names relative to each machine's output_root.
 [paths]

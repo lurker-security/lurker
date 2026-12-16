@@ -16,9 +16,9 @@ export PATH
 umask 022
 root=$1
 login=$(id -un "$SUDO_UID")
-owner=${2:-"$login:$SUDO_GID"}
+owner=${2:-"$login"}
 block() { printf '%s\n' "$1" >&2; exit 73; }
-[ "${owner%:*}" = "$login" ] || block "setup_owner must match SSH login $login"
+[ "$owner" = "$login" ] || block "setup_owner must match SSH login $login"
 [ "$root" != / ] && [ "$root" != "$3" ] || block "output_root must be a dedicated directory"
 
 # Reject links before creating any directories. Change only the final directory.
