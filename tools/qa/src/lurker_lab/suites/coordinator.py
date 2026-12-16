@@ -16,6 +16,8 @@ from threading import Lock
 import uuid
 
 from lurker_lab.common.layout import qa_base, qa_directory
+from lurker_lab.common.retention import attempt
+from .retention import after_collection
 from lurker_lab.common.transport.contact import contacts
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.transport.jobs import remote_job
@@ -544,8 +546,7 @@ def collect_round(root, site, *, wait, resume_only=False):
         candidate = None if (Path(root) / "packages.json").exists() else publish_candidates(root, result["revision"])
         if candidate is not None:
             print("qualification_candidates=" + str(candidate), flush=True)
-        from .retention import release_packages
-        release_packages(root, site, result["revision"])
+        attempt(after_collection, root, site, result["revision"])
         page = publish_full_report([qa_base(site)])
         print("full_report=" + str(page), flush=True)
         return result
