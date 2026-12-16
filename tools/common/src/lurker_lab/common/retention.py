@@ -74,3 +74,9 @@ def attempt(cleanup, *args):
         cleanup(*args)
     except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
         print(f"Cleanup deferred: {error}", file=sys.stderr)
+
+
+def discard_scratch(transport, python, paths, timeout=60):
+    """Remove only operation-specific scratch after transfer over the verified connection."""
+    code = "import sys\n" + getsource(remove_tree) + "\nfor path in sys.argv[1:]: remove_tree(path)"
+    transport.python(python, code, [str(path) for path in paths], timeout=timeout)

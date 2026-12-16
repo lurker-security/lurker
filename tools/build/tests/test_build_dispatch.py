@@ -56,6 +56,13 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(self.invoke(), self.result)
         self.assertEqual([call.args[4] for call in self.remote.call_args_list], ["launch", "observe-claim"])
 
+    def test_verified_publication_retires_only_private_scratch(self):
+        self.result.update(status="PASS", package={"bytes": 10})
+        self.remote.return_value = self.terminal
+        self.assertEqual(self.invoke(), self.result)
+        self.assertEqual(self.transport.python.call_args.args[2], [
+            "/work/build-example", "/build/build-example/work", "/build/build-example/output/evidence"])
+
     def test_lost_launch_and_copy(self):
         self.remote.side_effect = [RemoteError("lost"), self.terminal, self.terminal]
         self.collect.side_effect = [RemoteError("lost copy"), None]

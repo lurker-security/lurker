@@ -5,6 +5,7 @@ import secrets
 import time
 
 from lurker_lab.common.layout import build_directory
+from lurker_lab.common.retention import attempt as try_cleanup, discard_scratch
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.interpreter import resolve
 from lurker_lab.common.transport.jobs import remote_job
@@ -145,6 +146,11 @@ def dispatch(root, plan, host, identity):
             retire(transport, request, job, source_root, result, timeout())
             save(scratch="removed")
         atomic_json(folder / "collected.json", result)
+        if not result["lock_retained"] and not result.get("retained"):
+            scratch = [work]
+            if result["status"] == "PASS" and result.get("package"):
+                scratch.extend([job / "work", job / "output/evidence"])
+            try_cleanup(discard_scratch, transport, python, scratch, min(60, max(1, deadline - time.monotonic())))
         return True, result
 
     try:
