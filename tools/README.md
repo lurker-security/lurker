@@ -9,7 +9,7 @@ Run **three independent tools** from the coordinator. Start with the command tha
 | [`lurker-test`](#3-lurker-test) | Test existing packages on their target systems | Per-case results, logs and an all-host HTML report |
 
 Each command runs on its own. If the hosts are ready, you can go straight to Build.
-If you already have compatible packages, you can go straight to QA and reuse them for multiple runs.
+Run Setup initially and when prerequisites change. Build once and test the same release as often as needed.
 
 ## First use
 
@@ -64,7 +64,7 @@ lurker-build all --repo . --commit HEAD
 
 Build prints the operation ID, report path and package directory. With the example settings,
 the report is at `/srv/build/lurker/build/OPERATION_ID/report.html` and the packages are under
-`/srv/build/lurker/packages/OPERATION_ID/`. Use the entire package directory for QA.
+`/srv/build/lurker/packages/OPERATION_ID/`. Use the printed operation ID for QA.
 
 To resume collection after an interruption, replace `OPERATION_ID` with the printed ID.
 After correcting a build failure, use `retry` to reuse verified packages and rebuild only unfinished targets.
@@ -80,18 +80,22 @@ For source checks alone, run `lurker-build validate --repo . --commit HEAD`.
 
 ## 3. lurker-test
 
-QA installs and tests the supplied packages. It never checks out or rebuilds Lurker.
-Replace `OPERATION_ID` with the build ID or set `PACKAGES` to the directory printed by Build. Choose a focused run or the full round.
+Replace `BUILD_ID` with the operation ID printed by Build. QA reads the manifest and verifies each
+host’s existing package in place. It never checks out, rebuilds or transfers Lurker.
 
 ```sh
-PACKAGES=/srv/build/lurker/packages/OPERATION_ID
-
 # File encryption on Debian
-lurker-test pilot --packages "$PACKAGES" --host debian --suite file
+lurker-test pilot --build BUILD_ID --host debian --suite file
 
 # All applicable package tests across the 11 hosts
-lurker-test all --packages "$PACKAGES"
+lurker-test all --build BUILD_ID
 ```
+
+The site settings `keep_builds = 5` and `keep_test_rounds = 5` control automatic cleanup
+on the coordinator and all workers. Each command expires older completed operations after
+collection. Repeating QA consumes another round slot. It does not consume a build slot.
+Reports can be replayed after the package expires. Unfinished work keeps its inputs.
+The limits exclude Setup, source validation, explicit Build exports, pilots, campaigns and shared caches.
 
 Reboots, hardware stress and physical-device tests each require explicit permission in the
 [host settings](../DIRECTIVES/TEST_SUITES/SCOPE.md#host-permissions). All three permissions default to false.
