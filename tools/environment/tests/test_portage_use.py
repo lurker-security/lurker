@@ -8,10 +8,20 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.environment.portage_use import CONTENT, PROGRAM, configure, prepare
+from lurker_lab.environment.portage_use import CONTENT, PREVIOUS, PROGRAM, configure, prepare
+from lurker_lab.environment.profiles import load_profile
 
 
 class PortageUseTransportTests(unittest.TestCase):
+    def test_virtual_display_dependencies_do_not_require_login_changes(self):
+        profile = load_profile('gentoo')
+        self.assertIn('gui-wm/sway', profile['packages'])
+        self.assertIn('dev-build/meson', profile['packages'])
+        self.assertIn(b'x11-base/xorg-server xvfb -elogind', CONTENT.splitlines())
+        self.assertIn(b'media-libs/freetype harfbuzz', CONTENT.splitlines())
+        self.assertIn(b'media-libs/mesa X wayland vulkan', CONTENT.splitlines())
+        self.assertNotIn(b'pambase', CONTENT)
+
     def test_selected_sdk_is_never_elevated_and_reexec_keeps_the_original_change(self):
         identity = SimpleNamespace(sudo='/usr/bin/sudo')
         owner = {'operation': 'fixture'}
@@ -47,7 +57,7 @@ class PortageUseNativeControls(unittest.TestCase):
         code = inspect.getsource(configure).replace('/var/db/lurker-lab', str(self.root/'var/db/lurker-lab'))
         code = code.replace('/etc/portage', str(self.root/'etc/portage'))
         code = code.replace('/proc/sys/kernel/random/boot_id', str(self.root/'boot-id'))
-        namespace = {'CONTENT': CONTENT}
+        namespace = {'CONTENT': CONTENT, 'PREVIOUS': PREVIOUS}
         exec(compile(code, '<native-portage-use-control>', 'exec'), namespace)
         self.configure = namespace['configure']
         self.directory = self.root/'etc/portage/package.use'
@@ -88,6 +98,21 @@ class PortageUseNativeControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.configure('apply', self.owner)
         self.assertEqual(original.read_bytes(), CONTENT)
+
+    def test_only_exact_previous_managed_file_can_be_upgraded(self):
+        edited = PREVIOUS + b'# operator selection\n'
+        self.target.write_bytes(edited)
+        with self.assertRaisesRegex(ValueError, 'preserve the conflicting'):
+            self.configure('apply', self.owner)
+        self.assertEqual(self.target.read_bytes(), edited)
+        self.target.write_bytes(PREVIOUS)
+        self.assertFalse(self.configure('inspect', self.owner)['ready'])
+        self.assertEqual(self.target.read_bytes(), PREVIOUS)
+        first = self.configure('apply', self.owner)
+        self.assertTrue(first['changed'])
+        self.assertTrue(first['ready'])
+        self.assertEqual(self.configure('apply', self.owner), first)
+        self.assertEqual(self.target.read_bytes(), CONTENT)
 
     def test_wrong_lock_and_boot_cannot_publish_a_configuration(self):
         with self.assertRaisesRegex(ValueError, 'current machine lock'):

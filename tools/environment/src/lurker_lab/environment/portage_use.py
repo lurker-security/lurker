@@ -10,11 +10,19 @@ from .packages import command
 from .protected_install import trusted_path
 
 
+PREVIOUS = (b'# Managed by lurker-lab. Keep unrelated package.use files.\n'
+            b'media-libs/libglvnd X\n'
+            b'media-libs/mesa X wayland\n'
+            b'x11-libs/libxkbcommon X wayland\n'
+            b'x11-base/xorg-server xvfb\n')
+
+# Match Gentoo's Wayland Mesa binary. Xvfb doesn't need login session management.
 CONTENT = (b'# Managed by lurker-lab. Keep unrelated package.use files.\n'
            b'media-libs/libglvnd X\n'
-           b'media-libs/mesa X wayland\n'
+           b'media-libs/mesa X wayland vulkan\n'
+           b'media-libs/freetype harfbuzz\n'
            b'x11-libs/libxkbcommon X wayland\n'
-           b'x11-base/xorg-server xvfb\n')
+           b'x11-base/xorg-server xvfb -elogind\n')
 
 
 def configure(action, owner):
@@ -69,7 +77,7 @@ def configure(action, owner):
         finally:
             os.close(descriptor)
 
-    def publish(path, data):
+    def publish(path, data, previous=None):
         protected(path.parent, True)
         descriptor, temporary = tempfile.mkstemp(prefix='.lurker-lab-', dir=path.parent)
         try:
@@ -79,15 +87,19 @@ def configure(action, owner):
                 stream.flush()
                 os.fsync(stream.fileno())
             check_owner()
-            # link() publishes only to a previously absent destination.
-            os.link(temporary, path)
+            if previous is None:
+                os.link(temporary, path)
+            else:
+                if read(path) != previous:
+                    raise ValueError('Gentoo configuration changed before publication')
+                os.replace(temporary, path)
             parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
             try:
                 os.fsync(parent)
             finally:
                 os.close(parent)
         finally:
-            os.unlink(temporary)
+            Path(temporary).unlink(missing_ok=True)
 
     check_owner()
     protected('/etc/portage', True)
@@ -97,7 +109,7 @@ def configure(action, owner):
         protected(directory, True)
     target = directory/'zz-lurker-lab'
     original = read(target) if existed else None
-    if original is not None and original != CONTENT:
+    if original not in (None, PREVIOUS, CONTENT):
         raise ValueError('preserve the conflicting managed Gentoo USE file; reconcile it before setup')
     digest = hashlib.sha256(CONTENT).hexdigest()
     state = {'path': str(target), 'expected_sha256': digest, 'ready': original == CONTENT,
@@ -121,18 +133,18 @@ def configure(action, owner):
             records.mkdir(mode=0o700)
         if saved is None:
             publish(record_path, (json.dumps({'schema': 1, 'owner': owner, 'state': state}, sort_keys=True)+'\n').encode())
-        if original is None:
+        if original != CONTENT:
             check_owner()
             if not existed:
                 directory.mkdir(mode=0o755)
-            publish(target, CONTENT)
+            publish(target, CONTENT, original)
         state['ready'] = read(target) == CONTENT
-        state['changed'] = state['before_sha256'] is None
+        state['changed'] = state['before_sha256'] != digest
     check_owner()
     return state
 
 
-PROGRAM = '\n'.join(('CONTENT = '+repr(CONTENT), inspect.getsource(configure),
+PROGRAM = '\n'.join(('CONTENT = '+repr(CONTENT), 'PREVIOUS = '+repr(PREVIOUS), inspect.getsource(configure),
                      'import json,sys', 'print(json.dumps(configure(sys.argv[1], json.loads(sys.argv[2]))))'))
 
 
