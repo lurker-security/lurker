@@ -49,8 +49,7 @@ A renderer check provides report evidence only. It supplies no native build or p
 
 ## Planned controls for candidate reuse
 
-Use a recorded command trace and a distinct ID for each run. Start with supplied
-package files without any producing archive. Test both supported [package inputs](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
+Use a recorded command trace and a distinct ID for each run. Select the [published release](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs) by ID. Check the original per-host packages after a retry.
 Apply these checks in addition to T01–T19. See [native acceptance for reuse](ACCEPTANCE.md#native-acceptance-for-reuse).
 
 | Input or event | Required observation |
