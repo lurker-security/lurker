@@ -23,6 +23,8 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 ## Development tools
 
 Use Python 3.11 or later with the dependencies in [tools/pyproject.toml](../tools/pyproject.toml).
+Copy `tools/conf/site.toml.example` to `tools/conf/site.toml` and set the eleven SSH aliases.
+All three tools use this private file by default. Use `--config PATH` to override it.
 Run each launcher from the repository root. These commands show the available options without contacting any hosts.
 
 ```sh

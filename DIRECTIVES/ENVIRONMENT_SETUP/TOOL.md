@@ -23,7 +23,8 @@ The installed command can run outside the product checkout.
 ## Prepare the site file
 
 Copy `tools/conf/site.toml.example` to `tools/conf/site.toml`. Git ignores the private copy.
-Pass `--config tools/conf/site.toml` from the repository root or specify another private path.
+Run the installed commands from the repository root to use the default.
+From elsewhere, pass `--config /path/to/checkout/tools/conf/site.toml`.
 Follow the [inventory contract](INVENTORY.md).
 Include all eleven host IDs, even when you select one host for an operation.
 Set the SSH aliases, remote roots, tool paths, and build concurrency for your site.
@@ -44,9 +45,9 @@ and modules must match the running kernel where specified.
 ## Run setup
 
 ```sh
-lurker-env doctor --config /absolute/private/site.toml
-lurker-env doctor --config /absolute/private/site.toml --host debian --json
-lurker-env apply --config /absolute/private/site.toml --repo /absolute/lurker --commit HEAD
+lurker-env doctor
+lurker-env doctor --host debian --json
+lurker-env apply --repo /absolute/lurker --commit HEAD
 ```
 
 Use `--host debian`, or another host ID, to select one host. Without this
@@ -94,7 +95,7 @@ file and respects a direnv denial. It checks SDKs, host settings, drivers and
 runtime capabilities and prints the resulting checklist. Run Doctor again
 at any time to check the current state.
 
-Use `lurker-env verify --config /absolute/private/site.toml` to compare the
+Use `lurker-env verify` to compare the
 host with a previous Apply receipt. This additional comparison checks the
 recorded package versions and toolchains. It does not install prerequisites.
 
@@ -124,7 +125,7 @@ not give installed-product or filesystem qualification credit.
 Use the original inventory, action, selected hosts, and operation ID.
 
 ```sh
-lurker-env apply --config /absolute/private/site.toml --repo /absolute/lurker --commit HEAD --resume OPERATION_ID
+lurker-env apply --repo /absolute/lurker --commit HEAD --resume OPERATION_ID
 ```
 
 On macOS, use the kernel boot session UUID for new setup records and locks. The UUID stays fixed during a clock adjustment. A retained lock with an older boot timestamp needs separate reconciliation before a new operation can use the host.
@@ -134,7 +135,7 @@ It does not start a second installer when the saved owner is uncertain.
 For a terminal failure that retains its lock, use explicit recovery.
 
 ```sh
-lurker-env recover --config /absolute/private/site.toml --host debian --operation OPERATION_ID
+lurker-env recover --host debian --operation OPERATION_ID
 ```
 
 Recovery checks the saved owner, terminal records, live processes, and managed
@@ -152,8 +153,8 @@ Supply the exact expected kernel release. The command requires a separate host
 selection and keeps the machine lock across the restart.
 
 ```sh
-lurker-env reboot --config /absolute/private/site.toml --host archlinux --expected-release 7.3.7-arch1-1
-lurker-env reboot --config /absolute/private/site.toml --host archlinux --resume OPERATION_ID
+lurker-env reboot --host archlinux --expected-release 7.3.7-arch1-1
+lurker-env reboot --host archlinux --resume OPERATION_ID
 ```
 
 The coordinator records `reboot_operation=OPERATION_ID`. It verifies the machine,

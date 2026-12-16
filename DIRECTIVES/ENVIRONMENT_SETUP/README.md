@@ -6,7 +6,7 @@ Each command must finish unattended and publish its own report without an LLM or
 
 1. Prepare the [coordinator and common toolchains](COMMON.md).
 2. Select the [host profile](HOSTS.md) for prerequisites, drivers and customizations.
-3. Configure the [inventory and disposable resources](INVENTORY.md). Keep the populated site file outside Git.
+3. Configure the [inventory and disposable resources](INVENTORY.md). Use the Git-ignored `tools/conf/site.toml` file.
 4. Run Setup only when you want to prepare or verify a host. A readiness report ends that operation.
 
 See [Setup acceptance](TOOL.md#setup-acceptance) for the checks on each host profile.
