@@ -1,4 +1,4 @@
-"""Provide upstream direnv where the selected native repository has no package."""
+"""Provide upstream direnv when the native package lacks JSON authorization status."""
 
 import json
 from pathlib import Path
@@ -29,21 +29,30 @@ def release_input():
             "bytes": item["size"], "metadata": origin}
 
 
+def supports_status(record):
+    # 2.33 introduced both status --json and explicit denials.
+    match = re.fullmatch(r"(\d+)\.(\d+)\.\d+", record.get("version", ""))
+    return record.get("exit") == 0 and bool(match) and (int(match[1]), int(match[2])) >= (2, 33)
+
+
 def prepare(host, identity, profile, cache, journal, *, apply):
-    if host.id != "gentoo":
+    if host.id not in ("debian", "gentoo"):
         return {}, [], []
     environment = tool_environment(host, profile)
     state = Path(cache) / "sdks/direnv-selected.json"
     prior = read_json(state) if state.exists() else None
     path = resolve_tool("direnv", host, environment)
-    if not path and prior:
+    configured = "direnv" in host.tools
+    actual = observe(path, ["version"], environment)
+    if not configured and not supports_status(actual) and prior:
         path = prior["path"]
         if not Path(path).is_file() or sha256_file(path) != prior["sha256"]:
             raise ValueError("managed direnv executable digest mismatch")
+        actual = observe(path, ["version"], environment)
     changes = []
-    if not path and apply:
+    if apply and not configured and not supports_status(actual):
         source = release_input()
-        step = {"id": "sdk-direnv", "owner": identity.uid, "source": source, "before": None, "status": "started"}
+        step = {"id": "sdk-direnv", "owner": identity.uid, "source": source, "before": actual, "status": "started"}
         atomic_json(Path(journal) / "sdk-direnv.json", step)
         download = fetch_pinned(source, Path(cache) / "downloads")
         directory = private_directory(Path(cache) / "sdks/direnv" / source["version"])
@@ -55,14 +64,14 @@ def prepare(host, identity, profile, cache, journal, *, apply):
             atomic_bytes(target, download.read_bytes())
             target.chmod(0o755)
         path = str(target)
-        after = observe(path, ["version"], environment)
-        if after.get("exit") != 0 or after["sha256"] != source["sha256"]:
+        actual = observe(path, ["version"], environment)
+        if not supports_status(actual) or actual["sha256"] != source["sha256"]:
             raise RuntimeError("installed direnv failed its native executable check")
-        atomic_json(state, after | {"source": source})
-        step.update(status="ready", observed=after)
+        atomic_json(state, actual | {"source": source})
+        step.update(status="ready", observed=actual)
         atomic_json(Path(journal) / "sdk-direnv.json", step)
         changes.append(step)
-    actual = observe(path, ["version"], environment)
-    ready = actual.get("exit") == 0
-    record = capability("sdk.direnv", {"exit": 0}, actual, ready, "Apply setup to install upstream direnv for this account.")
+    ready = supports_status(actual)
+    record = capability("sdk.direnv", {"minimum_version": "2.33", "exit": 0}, actual, ready,
+                        "Select direnv 2.33 or later, or apply setup without an explicit override.")
     return ({"direnv": path} if ready else {}), changes, [record]
