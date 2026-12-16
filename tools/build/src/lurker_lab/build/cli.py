@@ -42,7 +42,7 @@ def main(argv=None):
         command.add_argument("--commit", required=True, help="Git revision to freeze without local edits")
     for command in (build, retry):
         command.add_argument("--output", type=Path, default=DEFAULT_OUTPUT,
-                             help="new or empty package directory (default v2 package_root/<build-id>)")
+                             help="new or empty package directory (default package_root/<build-id>)")
     audit = commands.add_parser("verify", help="check receipts, replay HTML and verify relocated package bytes offline")
     audit.add_argument("--operation-dir", type=Path, required=True)
     audit.add_argument("--packages", type=Path, required=True)

@@ -119,13 +119,11 @@ def execute(request, job):
             assets = {name: request["assets"][name] for name in names}
             path, record = produce(job, inputs, identity, Path(roots["cache_root"]) / "product-builds",
                                    assets, runtimes, request["version"], request["deadline"], report, space)
-            if "package_root" in roots:
-                # Keep the original evidence intact for interrupted collection.
-                release = Path(roots["package_root"]) / request["operation"]
-                release.mkdir(mode=0o700)
-                private_directory(release / host.id)
-                publish_artifact(path, release / package_name(host.id), record["sha256"])
-                atomic_json(release / "manifest.json", {"schema": 1, "packages": {host.id: record}})
+            release = Path(roots["package_root"]) / request["operation"]
+            release.mkdir(mode=0o700)
+            private_directory(release / host.id)
+            publish_artifact(path, release / package_name(host.id), record["sha256"])
+            atomic_json(release / "manifest.json", {"schema": 1, "packages": {host.id: record}})
             report.update(status="PASS", package=record, artifact=str(path.relative_to(job / "output")))
     except BuildStopped as error:
         report.update(status=error.status, problem=redact(str(error)))

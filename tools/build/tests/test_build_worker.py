@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from lurker_lab.build import worker, workspace
 from lurker_lab.build.stage import BuildStopped
-from lurker_lab.common.inventory import Host
+from lurker_lab.common.inventory import Host, LAYOUT
 from lurker_lab.common.transport.ssh import Identity
 
 
@@ -16,7 +16,7 @@ class BuildWorkerControls(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.job = Path(temporary.name)
-        roots = {"cache_root": str(self.job / "cache")}
+        roots = {key: str(self.job / name) for key, name in LAYOUT.items()}
         self.host = Host("debian", "example", roots, {}, 2, (), False)
         identity = Identity("debian", "Linux", "x86_64", "6", "debian", "12", 1001,
                             str(self.job), "machine", "boot", "/usr/bin/sudo")
@@ -135,8 +135,6 @@ class BuildWorkerControls(unittest.TestCase):
 
     def test_native_package_layout_matches_collected_release_and_preserves_evidence(self):
         packages = self.job / "packages"
-        packages.mkdir(mode=0o700)
-        self.host.roots["package_root"] = str(packages)
         candidate = self.job / "output/evidence/b05-candidate.deb"
         candidate.parent.mkdir(parents=True)
         candidate.write_bytes(b"native release")
@@ -147,12 +145,7 @@ class BuildWorkerControls(unittest.TestCase):
         root = packages / self.request["operation"]
         self.assertEqual(worker.read_json(root / "manifest.json")["packages"], {"debian": package})
         self.assertEqual((root / package["path"]).read_bytes(), candidate.read_bytes())
-
-    def test_successful_release_is_returned_once(self):
-        self.produce.return_value = self.job / "output/evidence/package.deb", {"sha256": "b" * 64}
-        result = worker.execute(self.request, self.job)
-        self.assertEqual(result["status"], "PASS")
         self.assertFalse(result["lock_retained"])
-        self.assertEqual(result["artifact"], "evidence/package.deb")
+        self.assertEqual(result["artifact"], "evidence/b05-candidate.deb")
         self.produce.assert_called_once()
         self.lock.release.assert_called_once()

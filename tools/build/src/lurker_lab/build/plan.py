@@ -72,20 +72,18 @@ DEFAULT_OUTPUT = object()
 
 
 def build_base(site):
-    return site.roots.get("build_root", site.output_root / "builds")
+    return site.roots["build_root"]
 
 
 def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previous=None):
     if set(site.hosts) != set(HOST_IDS):
         raise ValueError("Build requires all eleven targets")
-    packages = site.roots.get("package_root")
-    if output is DEFAULT_OUTPUT and packages is None:
-        raise ValueError("version 1 sites require --output")
-    if packages and site.output_root.resolve().is_relative_to(Path(repo).resolve()):
+    packages = site.roots["package_root"]
+    if site.output_root.resolve().is_relative_to(Path(repo).resolve()):
         raise ValueError("output_root must be outside the product checkout")
     if output is not None and output is not DEFAULT_OUTPUT:
         output = Path(output).absolute()
-        if packages and output.resolve().parent != packages.resolve():
+        if output.resolve().parent != packages.resolve():
             raise ValueError("--output must be a directory directly under " + str(packages))
         if output.is_symlink() or (output.exists() and (not output.is_dir() or any(output.iterdir()))):
             raise ValueError("Build requires a fresh package directory")
@@ -128,10 +126,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
                  "controls": list(CONTROLS) if output is None else [],
                  "output": None if output is None else str(output.resolve())}
         if output is not None:
-            if packages:
-                private_directory(output)
-            else:
-                output.mkdir(mode=0o700, parents=True, exist_ok=True)
+            private_directory(output)
             if output.is_symlink() or any(output.iterdir()):
                 raise ValueError("package destination changed during preparation")
             # Reserve the output for this operation, including while the coordinator is offline.

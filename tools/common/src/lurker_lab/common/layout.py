@@ -46,9 +46,7 @@ def setup_directory(roots, operation):
 
 
 def build_directory(roots, operation):
-    if "build_root" in roots:
-        return Path(roots["build_root"]) / operation
-    return Path(roots["work_root"]) / "builds" / operation
+    return Path(roots["build_root"]) / operation
 
 
 def qa_base(site):
