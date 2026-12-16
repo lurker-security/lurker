@@ -15,7 +15,7 @@ import time
 
 
 SCRIPT = Path(__file__).resolve()
-NATIVE = SCRIPT.parents[5] / "lurker/native/openbsd/lkl"
+NATIVE = SCRIPT.parents[4] / "lurker/native/openbsd/lkl"
 SOURCE = "7f8cd122383ebca3ba5f497c6eddfcf302a35c6ed108be56b7823f2528dd370a"
 PATCH = "2079b42fad7998d69d8fa4aa9739c68ea614f33318b8fbeab1713af2929c444f"
 

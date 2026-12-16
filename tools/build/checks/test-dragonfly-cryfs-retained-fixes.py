@@ -9,7 +9,7 @@ import shutil
 import subprocess
 
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[3]
 UNIT = "src/blockstore/implementations/ondisk/OnDiskBlockStore2.cpp"
 HEADER = "src/blockstore/implementations/ondisk/OnDiskBlockStore2.h"
 ARCHIVES = {
