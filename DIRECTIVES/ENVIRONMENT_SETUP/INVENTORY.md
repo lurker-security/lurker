@@ -29,14 +29,16 @@ value in `[defaults]`. A host setting takes precedence. Keep the same
 
 The table uses the supplied names. Each entry in `[paths]` is a distinct
 directory name directly under the machine's root. Use short paths for
-native sockets. The tools create private directories on demand. A directory
-can remain empty when that machine has no files of that kind.
+native sockets. Create each private directory only when its first consumer needs it.
+The coordinator uses `environment/`, `build/`, `packages/` and `test/`. It can also use
+`tmp/` for inspection and `fixtures/` for prepared reader inputs. Only workers use
+`source/`, `cache/`, `work/` and `results/`. Workers receive fixtures inside the round inputs.
 
 | Setting | Relative path | Contents |
 | --- | --- | --- |
 | `setup_root` | `environment/OPERATION_ID/` | Setup plan, inputs, worker log, receipts and recovery records. Reboots use `environment/reboot/`. |
 | `build_root` | `build/build-…/` | Build plan, source bundle, tools, worker files, staging, checks, logs and report. |
-| `package_root` | `packages/build-…/` | Finished installers under the host IDs and a manifest. Each worker publishes its own package. The mother collects the verified set. |
+| `package_root` | `packages/build-…/` | Finished installers under the host IDs and a manifest. Each worker publishes its own package. The mother collects the verified set. QA reads both in place. |
 | `test_root` | `test/` | `rounds/`, `pilots/`, `campaigns/`, and the mother's `full-report/`. Each run keeps its frozen inputs and evidence. |
 | `cache_root` | `cache/` | Downloads, SDKs, managed Rust and Python installations, Cargo, Go, uv and XDG caches. |
 | `fixture_cache` | `fixtures/` | Verified reusable test inputs. |
@@ -65,6 +67,8 @@ the output root cannot undo installation or recover a retained lock.
 | Field | Rule |
 | --- | --- |
 | `output_root`, `parallel_hosts` | Resolve the local output path from the site file. Accept 1 to 11 concurrent hosts. |
+| `keep_builds` | Positive integer. Default 5. Apply to completed release sets on the coordinator and workers. |
+| `keep_test_rounds` | Positive integer. Default 5. Apply separately to completed full rounds on the coordinator and workers. |
 | `hosts.ID.output_root` | Use an absolute remote path or a path beginning with `~/` for the SSH account. |
 | `build_jobs` | Require a positive integer. Use this limit for each native build. Package QA ignores this field and permits its omission. |
 | `hosts.ID.ssh` | Require one SSH alias for each ID in the example. Reject options, whitespace, and duplicate aliases. |
