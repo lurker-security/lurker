@@ -1,10 +1,8 @@
-# Portable package directory
+# Build package interface
 
-With the default site settings, `lurker-build all` publishes
-`DIR=/srv/build/lurker/packages/OPERATION_ID`. Pass this directory to
-`lurker-test all --packages "$DIR"`. See [Build](../BUILD.md#outcome)
-for the optional `--output` setting. Build writes the files. QA can
-also read files from another producer. Neither command starts the other.
+Select the Build operation with `lurker-test all --build BUILD_ID`.
+The default release directory is `DIR=/srv/build/lurker/packages/BUILD_ID`.
+Use the same site for Build and QA. Neither command starts the other.
 Use the [target profiles](../../ENVIRONMENT_SETUP/INVENTORY.md#target-profiles) for target IDs
 and native identities. The [installation rules](../../TEST_SUITES/PACKAGE_INSTALLATION.md#candidate-reuse-across-runs)
 apply after file selection.
@@ -38,11 +36,11 @@ fails, omit its package and record the reason in the Build results. Keep
 successful targets usable. Put any reports and logs outside the target
 directories. QA never reads them to select files or decide results.
 
-## Optional manifest
+## Release manifest
 
-Build writes `DIR/manifest.json`. QA accepts the same directory without
-this file. Moving the directory must preserve its use. A QA archive, host
-evidence manifest or legacy `candidates-REVISION.json` cannot serve as this manifest.
+Build publishes `DIR/manifest.json` on the coordinator. The final manifest includes
+the selected Build ID and the original Build ID for each successful target.
+An intermediate checkpoint cannot start QA. A retry can reuse an older local package.
 
 Use UTF-8 JSON. This example shows the structure for one target. The length
 and digest are examples. Compute both from the final package bytes.
@@ -50,6 +48,8 @@ and digest are examples. Compute both from the final package bytes.
 ```json
 {
   "schema": 1,
+  "build": "build-20261216T120000Z-0123456789abcdef0123456789abcdef",
+  "origins": {"debian": "build-20261216T120000Z-0123456789abcdef0123456789abcdef"},
   "packages": {
     "debian": {
       "path": "debian/lurker.deb",
@@ -59,7 +59,7 @@ and digest are examples. Compute both from the final package bytes.
       "version": "0.1.0",
       "bytes": 12345678,
       "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-      "product_commit": null
+      "product_commit": "0123456789abcdef0123456789abcdef01234567"
     }
   }
 }
@@ -74,9 +74,7 @@ and digest are examples. Compute both from the final package bytes.
   with the host convention, for example Debian `amd64` with Linux `x86_64`.
 - Use the nonempty version string from the native package or app. Use a
   positive integer byte count and 64 lowercase hexadecimal digits for SHA-256.
-  Build records the full resolved Git object ID in `product_commit`. An
-  independent producer can use `null` for an unknown revision. Record an
-  unknown revision if no reliable source provides it. Never infer it from HEAD.
+  Build records the full resolved Git object ID in `product_commit`.
 - Reject a malformed manifest before dispatch with exit 64. This includes
   invalid JSON, duplicate keys, an unsupported schema, invalid field names,
   types or encodings, unknown targets and unsafe paths. Never ignore a
@@ -84,17 +82,12 @@ and digest are examples. Compute both from the final package bytes.
 
 ## QA selection and verification
 
-1. Freeze the planned hosts independently of package availability. If the
-   manifest exists, use only its assignments. A missing entry leaves that
-   target without a package. Without a manifest, inspect only the immediate
-   files in each target directory. Require one unambiguous package of the
-   target format. Never choose by date, directory order or version.
-2. Accept only a regular file inside its assigned directory. Reject links,
-   traversal, nested or absolute paths, and special files. Never search
-   another target for a substitute. Freeze the exact selected bytes before
-   dispatch. Record the relative path, length and SHA-256 per target.
-   Compare the length and digest with the manifest when present.
-3. Verify the assigned bytes again on the target before installation.
+1. Read the selected manifest. Match the Build ID and verify the files on the coordinator.
+   Save the per-host origins, relative paths, sizes and SHA-256 values in the round inputs.
+2. Each worker reads `packages/ORIGINAL_BUILD_ID/TARGET/FILENAME` under its own root.
+   Reject links, traversal, absolute paths and special files. Do not copy or transfer the
+   package for each round. Never select an alternate package or trigger a build.
+3. Verify the local package against the recorded size and SHA-256 before installation.
    Inspect the native format, product identity, architecture, version,
    required files, runtime compatibility and applicable trust checks. Compare
    the available native metadata with the assignment and all declared values.
@@ -104,10 +97,9 @@ and digest are examples. Compute both from the final package bytes.
    A suffix or checksum alone cannot prove compatibility or origin. Preserve
    the existing native ownership, signature and permission checks.
 4. A missing, ambiguous, incompatible or changed input blocks work that needs
-   that package. Record the exact reason. Continue valid targets. A corrupt
-   transfer after selection follows the [SSH recovery and error rules](../../TEST_SUITES/REPORT.md#recovery-and-final-results).
+   that package. Record the exact reason. Continue valid targets.
    A failed product assertion after admission stays a failure.
 5. Reuse the frozen bytes throughout the round, including B06 and recovery.
    Read no product checkout, Build log, Setup receipt or prior QA run.
    Use the [package reuse controls](../../TEST_SUITES/CONTROL_TESTS.md#planned-controls-for-candidate-reuse)
-   to verify both input modes.
+   to verify repeat use of the same release.
