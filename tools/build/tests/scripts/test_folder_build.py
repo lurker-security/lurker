@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import subprocess
+import sys
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -266,6 +267,13 @@ class FreeBSDRuntimeTests(unittest.TestCase):
 
 
 class MacStagingTests(unittest.TestCase):
+    def test_isolated_folder_worker_loads_adjacent_packaging_support(self):
+        command = ("import runpy, sys; saved=sys.path[:]; "
+                   "backend=runpy.run_path(sys.argv[1])['macos_support'](); "
+                   "assert saved == sys.path; print(backend.__file__)")
+        actual = subprocess.check_output([sys.executable, "-I", "-B", "-c", command, SPEC.origin], text=True)
+        self.assertEqual(Path(actual.strip()), Path(SPEC.origin).resolve().parents[1] / "packaging/macos_backend.py")
+
     def test_private_openmp_license_is_required_and_copied(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

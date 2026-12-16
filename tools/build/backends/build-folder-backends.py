@@ -330,32 +330,42 @@ def build_dragonfly_folder_tool(output: Path, src: Path, log, env) -> dict:
                         ["/usr/include/vfs/fuse/fuse_mount.h", "/usr/include/sys/user.h"]}}
 
 
+def macos_support():
+    # The isolated release worker runs this script under backends/, while
+    # Mach-O staging and FUSE-T policy live alongside the DMG packager.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packaging"))
+    try:
+        import macos_backend
+        return macos_backend
+    finally:
+        sys.path.pop(0)
+
+
 def stage_macos_cryfs(binary: Path, output: Path) -> dict:
     """Keep compiler libraries private and use the installed FUSE-T runtime."""
-    from macos_backend import FOLDER_FUSE_MOUNT, fuse_runtime_info, sha256 as native_digest, stage_macho
+    native = macos_support()
     destination, libraries = output / "cryfs", output / "cryfs-libs"
     if destination.exists() or libraries.exists():
         raise RuntimeError("macOS CryFS output already exists; choose a fresh output directory")
     with tempfile.TemporaryDirectory(prefix=".cryfs-stage-", dir=output) as temporary:
         root = Path(temporary)
-        targets, external = stage_macho(binary, root / "cryfs", root / "cryfs-libs",
-                                       platform.machine(), fuse_runtime="fuse-t")
+        targets, external = native.stage_macho(binary, root / "cryfs", root / "cryfs-libs",
+                                              platform.machine(), fuse_runtime="fuse-t")
         for target in reversed(targets):
             subprocess.run(["codesign", "--force", "--sign", "-", str(target)], check=True,
                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         # Publish the manifest only after every library and executable is ready.
         (root / "cryfs-libs").rename(libraries)
         (root / "cryfs").rename(destination)
-    return {"fuse_runtime": fuse_runtime_info("fuse-t"), "mount": FOLDER_FUSE_MOUNT,
+    return {"fuse_runtime": native.fuse_runtime_info("fuse-t"), "mount": native.FOLDER_FUSE_MOUNT,
             "external_libraries": external,
-            "private_libraries": {str(path.relative_to(output)): native_digest(path)
+            "private_libraries": {str(path.relative_to(output)): native.sha256(path)
                                   for path in sorted(libraries.iterdir()) if path.is_file()}}
 
 
 def macos_private_notices(binary: Path, libraries: dict[str, str], destination: Path) -> None:
     """Ship LLVM's license with the private OpenMP runtime, fail on new closures."""
-    from macos_backend import dependencies
-    originals = {Path(path).name: Path(path) for path in dependencies(binary) if path.startswith("/")}
+    originals = {Path(path).name: Path(path) for path in macos_support().dependencies(binary) if path.startswith("/")}
     for relative in libraries:
         name = Path(relative).name
         if name != "libomp.dylib" or name not in originals:
@@ -697,12 +707,11 @@ def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
             module_flags, tags = [], []
             ldflags = f"-X main.GitVersion={version} -X main.BuildDate=2026-11-11"
             if source_system == "Darwin":
-                from macos_backend import FOLDER_FUSE_MOUNT
                 workspace = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix="darwin-go-fuse-", dir=cache)))
                 module_flags, patches = darwin_go_fuse(src, workspace, log, env)
                 tags = ["-tags", "lurkerfuset"]
                 ldflags += " -X github.com/hanwen/go-fuse/v2/fuse.fuseTTransport=fskit"
-                native_manifest = {"mount": FOLDER_FUSE_MOUNT, "go_fuse_revision": DARWIN_GO_FUSE[1],
+                native_manifest = {"mount": macos_support().FOLDER_FUSE_MOUNT, "go_fuse_revision": DARWIN_GO_FUSE[1],
                                    "external_libraries": []}
             elif source_system == "DragonFly":
                 workspace = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix="dragonfly-go-fuse-", dir=cache)))
