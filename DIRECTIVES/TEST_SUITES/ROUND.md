@@ -2,26 +2,26 @@
 
 Use the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements).
 The [approved interface](SCOPE.md#independent-tools) is
-`lurker-test all --packages ./packages`.
-It accepts [portable native packages](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
+`lurker-test all --build BUILD_ID`.
+It uses [published native packages](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
 For another run, repeat the command. For interrupted collection, use the original round ID.
 
 Start with [prepared hosts](SCOPE.md). In this guide, `TEST_ROOT` means the test directory,
 `/srv/build/lurker/test` with the [default layout](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout).
-For a collected release, replace `./packages` with `/srv/build/lurker/packages/OPERATION_ID`.
+Replace `BUILD_ID` with the operation ID printed by Build.
 The runner checks the assigned hosts directly. It never installs missing prerequisites or requires a previous installer run.
 
 ## Package console
 
-Run from the repository root with all eleven assignments in `tools/conf/site.toml`. Supply a directory of
-[native packages](../BUILD_AND_PACKAGING/packaging/package-interface.md).
-The directory can contain a manifest. Keep the same packages for repeated runs.
+Run from the repository root with all eleven assignments in `tools/conf/site.toml`. Select the
+[published release](../BUILD_AND_PACKAGING/packaging/package-interface.md) by ID.
+Use the same ID for repeated tests of that release.
 Set [host permissions](SCOPE.md#host-permissions) per host.
 Normal reboot procedures require `allow_reboot = true` on the assigned disposable guest.
 Each new test run creates a new round ID. Record this ID before you close the console.
 
 ```sh
-lurker-test all --packages ./packages
+lurker-test all --build BUILD_ID
 lurker-test collect --round ROUND_ID
 lurker-test report --round ROUND_ID --output-root TEST_ROOT/rounds
 ```
@@ -35,20 +35,34 @@ to produce a new package. QA does not run B01–B04, R05 or Y03.
 Use one installed QA wheel for different package revisions. See the
 [desktop checks](DESKTOP_WINDOW.md#renderer-declaration).
 
+## Automatic cleanup
+
+A round saves the Build ID and per-host package metadata. It does not store installers.
+The coordinator marks the release in use until it verifies the collected results and
+clean resource state. Interrupted work keeps its release available for recovery.
+After verified transfer, remove disposable uploads and transfer copies. Use the
+verified host results for offline replay, including after the release expires.
+
+Keep the newest `keep_test_rounds` completed full rounds by creation time and ID.
+Count a round once across report revisions. Include completed product failures.
+Exclude pilots and campaigns. Defer cleanup for pending work, retained resources
+and the configured baseline. Remove the expired worker results, transfers and
+round directories before the coordinator archive. Refresh the combined report
+from the remaining rounds. Retry deferred cleanup on the next full collection.
+
 ## Run the native acceptance sequence
 
 For release qualification, use the [acceptance script](../../tools/qa/tests/run_native_acceptance.py)
 from the same revision as the installed suite. Copy the script outside the
 checkout. Use the Python interpreter from the installed suite environment.
-Use a fresh private output directory in the site file. Supply the portable
-package directory with or without a manifest.
+Use an empty test directory for this acceptance script. Keep the site package roots unchanged.
 
 ```sh
-python -I run_native_acceptance.py --config /path/to/checkout/tools/conf/site.toml --packages ./packages </dev/null
+python -I run_native_acceptance.py --config /path/to/checkout/tools/conf/site.toml --build BUILD_ID </dev/null
 ```
 
-The script checks direct package discovery offline. It runs `lurker-test all`
-once with the supplied directory. The script checks the digests, audits the
+The script verifies the Build manifest offline. It runs `lurker-test all`
+once with the selected Build ID. The script checks the digests, audits the
 recorded commands and replays the reports without running another case.
 It compares the full HTML report byte for byte.
 
@@ -122,8 +136,8 @@ A matching pre-existing installation stays in place.
 A missing package blocks dependent work. The worker cannot use an unrelated local installation.
 
 ```sh
-lurker-test pilot --packages ./packages --host debian --suite file --suite storage
-lurker-test pilot --packages ./packages --host debian --suite storage --case S03
+lurker-test pilot --build BUILD_ID --host debian --suite file --suite storage
+lurker-test pilot --build BUILD_ID --host debian --suite storage --case S03
 ```
 
 Use one release throughout a pilot. Restore package changes after the last case.
@@ -141,7 +155,7 @@ does not authorize a new worker. For a planned FreeBSD reboot, use the
 ### Export the candidate manifest
 
 Use this command only for historical build archives.
-New QA rounds use the package directory directly.
+New QA rounds select the published release by ID.
 
 ```sh
 lurker-test candidates --output-root TEST_ROOT/pilots --round PRODUCING_ROUND
@@ -150,7 +164,7 @@ lurker-test candidates --output-root TEST_ROOT/pilots --round PRODUCING_ROUND
 ## Development runs
 
 ```sh
-lurker-test pilot --packages ./packages --host debian --suite storage
+lurker-test pilot --build BUILD_ID --host debian --suite storage
 ```
 
 The default `smoke` selection has four cases per target. B05 checks installation,
@@ -161,7 +175,7 @@ S05 checks the installed window, native response and normal close.
 Require a reply from the original X11 window on Linux and BSD. On the Mac, check the original window and its focus through Accessibility.
 
 ```sh
-lurker-test pilot --packages ./packages \
+lurker-test pilot --build BUILD_ID \
   --host macos --suite macos-startup --case S05
 ```
 
@@ -274,7 +288,7 @@ These selections do not complete filesystem, device, desktop, recovery, or nativ
 To run the implemented selection on all eleven hosts, start one command:
 
 ```sh
-lurker-test pilot --packages ./packages --host all --suite implemented
+lurker-test pilot --build BUILD_ID --host all --suite implemented
 ```
 
 The planner freezes the selected keys, host assignments, storage inputs and package digests before SSH.
@@ -293,7 +307,7 @@ Use `lurker-test report --round ROUND_ID --output-root TEST_ROOT/pilots` to repr
 
 Use a UTC timestamp and a random 128-bit suffix for the round ID.
 Generate the suffix once. Reuse the recorded ID for collect and report.
-Keep the frozen packages across an SSH interruption.
+Keep the selected release available across an SSH interruption.
 
 ### Recover an unstarted Mac build
 
@@ -314,12 +328,12 @@ The original report keeps its original failed verdict. Use the separate Build to
 
 Use this sequence for all package QA selections.
 
-1. Identify the suite revision. Verify and freeze each selected package and digest.
+1. Identify the suite revision. Verify each package. Save its origin, size and digest.
 2. Freeze the inventory, recipes, fixtures and expected case list.
 3. Write the round manifest locally before the first SSH connection.
 4. Check the assigned identity and worker interpreter. Acquire the host lock.
 5. Check the current tools, permissions and capacity needed for testing and installation.
-6. Transfer the assigned package, suite and test inputs. Verify each digest.
+6. Transfer the suite and test inputs. Verify their digests and the local package digest.
 7. Save the observations. Do not install, upgrade or repair prerequisites.
 8. Verify the existing installation or install the supplied package. Keep the same package for recovery and lifecycle tests.
 
@@ -352,7 +366,7 @@ Monitor free space during the job. Stop new allocations at the recipe limit.
 The `linux-reboot` selection runs V10 on LUKS2, LUKS1, and VeraCrypt files with a Btrfs filesystem. It also runs V10 on CryFS, Cryptomator, and gocryptfs directory vaults on a plain Btrfs image. In the site file, set `allow_reboot = true` for the disposable Linux guest. The guest must have a normal shutdown command and must accept SSH connections again after it starts.
 
 ```sh
-lurker-test pilot --packages ./packages \
+lurker-test pilot --build BUILD_ID \
   --host debian --suite linux-reboot --case V10
 ```
 
@@ -371,7 +385,7 @@ The `netbsd-reboot` selection runs V10 on a CGD file with FFSv2 and a CryFS dire
 In the site file, set `hosts.netbsd.allow_reboot = true` for the assigned disposable NetBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
 
 ```sh
-lurker-test pilot --packages ./packages \
+lurker-test pilot --build BUILD_ID \
   --host netbsd --suite netbsd-reboot --case V10
 ```
 
@@ -386,7 +400,7 @@ If the coordinator stops after the reboot request, wait for SSH on the guest. Us
 Set `hosts.openbsd.allow_reboot = true` for the assigned disposable OpenBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
 
 ```sh
-lurker-test pilot --packages ./packages \
+lurker-test pilot --build BUILD_ID \
   --host openbsd --suite openbsd-reboot \
   --case openbsd/V10/softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default
 ```
@@ -400,7 +414,7 @@ If the coordinator stops after the reboot request, wait for SSH on the guest. Co
 Set `hosts.openbsd.allow_reboot = true` for the assigned disposable OpenBSD guest. Use a verified TGZ with the guest's matching runtime inventory. Reserve space for two 512 MiB files in the case work directory.
 
 ```sh
-lurker-test pilot --packages ./packages \
+lurker-test pilot --build BUILD_ID \
   --host openbsd --suite openbsd-reboot \
   --case openbsd/V10/raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default
 ```
@@ -416,7 +430,7 @@ If the coordinator stops after requesting the reboot, use `lurker-test collect` 
 Set `hosts.openbsd.allow_reboot = true` for the assigned disposable OpenBSD guest. Use a saved TGZ with a runtime inventory that matches this guest.
 
 ```sh
-lurker-test pilot --packages ./packages \
+lurker-test pilot --build BUILD_ID \
   --host openbsd --suite openbsd-reboot \
   --case openbsd/V10/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default
 ```
@@ -430,7 +444,7 @@ To run CRYPTO and CryFS in the same package installation, give both case keys. E
 Set `hosts.dragonflybsd.allow_reboot = true` for the assigned disposable DragonFly guest. Make sure that the guest accepts SSH connections after a normal reboot.
 
 ```sh
-lurker-test pilot --packages ./packages \
+lurker-test pilot --build BUILD_ID \
   --host dragonflybsd --suite dragonfly-reboot \
   --case dragonflybsd/V10/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default
 ```
@@ -451,7 +465,7 @@ Use an empty mountpoint and a parent without an existing `vault.img` file.
 Give the service a shutdown watchdog greater than 45 seconds. The case reserves 45 seconds for other shutdown services.
 
 ```sh
-lurker-test pilot --packages ./packages \
+lurker-test pilot --build BUILD_ID \
   --host freebsd --suite freebsd-reboot --case F06 \
   --case freebsd/V10/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default
 ```
