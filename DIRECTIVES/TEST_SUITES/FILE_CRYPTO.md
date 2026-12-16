@@ -30,7 +30,7 @@ It cannot cancel E01. Record the actual executable and matching library versions
 
 ## E02 implementation and tool controls
 
-`tools/lurker-lab/src/lurker_lab/suites/file_crypto/file_catalog.py` defines the E02 recipe.
+`tools/qa/src/lurker_lab/suites/file_crypto/file_catalog.py` defines the E02 recipe.
 `age_recipients.py` executes its assertions against the admitted installed CLI.
 
 Generate two hybrid identities with the selected native `age-keygen`.
@@ -53,8 +53,8 @@ Use the current preflight to identify the executables and their versions.
 
 ```sh
 LURKER_LAB_AGE_TOOLS=/absolute/native-age-tools.json \
-PYTHONPATH=tools/lurker-lab/src \
-python -m unittest discover -s tools/lurker-lab/tests/suites -p test_age_recipients_native.py
+PYTHONPATH=tools/common/src \
+python -m unittest discover -s tools/qa/tests -p test_age_recipients_native.py
 ```
 
 The optional controls skip when no tools are assigned. A skip supplies no native acceptance evidence.

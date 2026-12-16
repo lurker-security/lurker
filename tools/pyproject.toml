@@ -17,7 +17,9 @@ lurker-test-worker = "lurker_lab.suites.worker_cli:main"
 
 [tool.hatch.build.hooks.custom]
 
+# The build hook includes only the versioned modules and their runtime assets.
 [tool.hatch.build.targets.wheel]
-packages = ["src/lurker_lab"]
-# Hatch reads the repository's build/ ignore rule relative to this package.
-artifacts = ["src/lurker_lab/build/*.py"]
+bypass-selection = true
+
+[tool.hatch.build.targets.sdist]
+include = ["pyproject.toml", "hatch_build.py"]

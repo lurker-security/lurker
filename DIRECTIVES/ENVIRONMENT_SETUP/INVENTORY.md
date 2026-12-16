@@ -147,7 +147,7 @@ The separate [source job tool](../TEST_SUITES/REMOTE.md) uses [hosts.json](hosts
 
 ## Setup recipes
 
-Use the [Setup profiles](../../tools/lurker-lab/src/lurker_lab/environment/profiles/) for the eleven targets.
+Use the [Setup profiles](../../tools/environment/src/lurker_lab/environment/profiles/) for the eleven targets.
 Include the supported OS releases, package names, versions, repository snapshots, source digests, tool paths, and capability probes.
 Include native compilers, Rust, Python, backend toolchains, packaging tools, and test dependencies.
 Include the FUSE, formatter, display, and driver prerequisites for that profile.

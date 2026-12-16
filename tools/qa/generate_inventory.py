@@ -12,7 +12,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 ROOT = Path(__file__).resolve().parent
 DOCS = ROOT.parents[1] / "DIRECTIVES/TEST_SUITES"
-sys.path.insert(0, str(ROOT.parent / "lurker-lab/src"))
+sys.path.insert(0, str(ROOT.parent / "common/src"))
 
 from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS

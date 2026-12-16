@@ -122,20 +122,20 @@ Continue independent cases until the round deadline. Publish all unresolved keys
 
 ## Planner and worker boundaries
 
-Keep one Python distribution under `tools/lurker-lab/`. Use sibling modules
-`environment/`, `build/`, `suites/` and `common/` under `src/lurker_lab/`.
-Mirror them under `tests/`. Keep product unit tests with the product.
+The Python project in `tools/` combines the `src/` directories of
+`common/`, `environment/`, `build/` and `qa/` in one wheel.
+Each directory has its own `tests/`. Product unit tests stay with the product.
 Each operational module can import common utilities. Prohibit direct imports
 or calls between the three operational modules, including worker entry points.
 
-In [suites/](../../tools/lurker-lab/src/lurker_lab/suites/), the command, coordinator,
+In [suites/](../../tools/qa/src/lurker_lab/suites/), the command, coordinator,
 worker and operation registry are at the top level. Use `planning/` for catalogs
 and selection, `packages/` for installation and `reports/` for publication.
 Shared checks are in `file_crypto/`, `directories/`, `storage/`, `interfaces/`
 and `desktop/`. Each OS has its own directory. The BSD adapters also share
 `bsd/`. Separate campaigns use `campaigns/`.
 
-Start local test discovery in [tests/suites/](../../tools/qa/tests/).
+Start local test discovery in [QA tests](../../tools/qa/tests/).
 It includes the subject and OS directories. The fixed coordinator controls
 keep their module names at the top level.
 

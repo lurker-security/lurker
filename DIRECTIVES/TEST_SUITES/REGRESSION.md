@@ -32,7 +32,7 @@ Use only generated profiles and credentials. Never open the operator's browser p
 
 ## R01 SQL workload
 
-Use `run_sqlite_profile()` in `tools/lurker-lab/src/lurker_lab/suites/storage/sqlite_profile.py` for the fixed SQL actions.
+Use `run_sqlite_profile()` in `tools/qa/src/lurker_lab/suites/storage/sqlite_profile.py` for the fixed SQL actions.
 The caller must first admit its generated database file on the assigned native mount.
 Supply one idle SQLite connection. The workload closes that connection before it returns.
 It does not open a database path, mount storage, repair data, or grant product qualification.
@@ -55,7 +55,7 @@ SQLite synchronous reference: https://www.sqlite.org/pragma.html#pragma_synchron
 
 ## R02 preferences workload
 
-Use `run_preferences_phase()` in `tools/lurker-lab/src/lurker_lab/suites/storage/mounted_preferences.py`.
+Use `run_preferences_phase()` in `tools/qa/src/lurker_lab/suites/storage/mounted_preferences.py`.
 Supply a held native descriptor for the assigned plaintext mount. Run `first`, close and reopen the vault, then run `second`. Close and reopen again for `verify`.
 The write phases sync the temporary file, replace the preferences file by rename, then sync its parent. The second phase first verifies the original bytes and the sentinel. The last phase checks that exactly two files remain and verifies both digests.
 Require one R02 case for each directory engine in the host profile on its default backing filesystem. Count each case by its full key before dispatch.

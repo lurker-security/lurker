@@ -166,8 +166,8 @@ See [the Mac refusal procedure](DESKTOP_CREATE_MISMATCH.md#macos-create-refusal)
 Run this command from the repository root on the assigned Mac. Activate the development environment first.
 
 ```sh
-LURKER_LAB_NATIVE_MAC_HELPER=1 PYTHONPATH=tools/lurker-lab/src \
-  python3 -m unittest discover -s tools/lurker-lab/tests/suites -p test_macos_helper_observer_native.py
+LURKER_LAB_NATIVE_MAC_HELPER=1 PYTHONPATH=tools/common/src \
+  python3 -m unittest discover -s tools/qa/tests -p test_macos_helper_observer_native.py
 ```
 
 The control uses two private test programs. It starts the native `eslogger` process with `sudo -n`. It selects the two executable paths and reads the exec and exit events through a pipe. It uses the same kernel clock for the commands and events. It verifies the original parent process, one helper execution in each phase, both helper exits, and the original parent exit.

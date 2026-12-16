@@ -70,7 +70,7 @@ Use the assigned, unlocked graphical login. Run the following read-only check fr
 Use the same SSH session type and Python interpreter as the worker.
 
 ```sh
-PYTHONPATH=tools/lurker-lab/src python -B -m lurker_lab.suites.macos.macos_desktop_probe
+PYTHONPATH=tools/common/src python -B -m lurker_lab.suites.macos.macos_desktop_probe
 ```
 
 Check the console UID, graphical domain, completed login and active WindowServer session.

@@ -49,7 +49,7 @@ earlier validation.
 
 The application is in `lurker/`. It includes the Rust workspace and the
 native adapters, patches and headers that implement OS support.
-`tools/lurker-lab/` contains the development tools.
+`tools/` contains the development tools.
 
 The installed wheel provides `lurker-env`, `lurker-build` and `lurker-test`.
 Setup and Build use the prerequisite and packaging scripts from the selected

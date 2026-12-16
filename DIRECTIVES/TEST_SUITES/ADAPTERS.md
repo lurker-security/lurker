@@ -28,7 +28,7 @@ Use the verified worker interpreter (Python 3.11 or later). Check the native too
 | OpenBSD | openbsd | vnode disk, disklabel, bioctl array, member status, selected extent and inner mount flags |
 | DragonFly BSD | dragonflybsd | vnode, native mapper, HAMMER2 label, FUSE FSID, engine UID, worker identity and terminal native close result |
 
-The [operation registry](../../tools/lurker-lab/src/lurker_lab/suites/operations.py)
+The [operation registry](../../tools/qa/src/lurker_lab/suites/operations.py)
 selects the implementation for the assigned OS. Verify preflight, package
 installation, fixture ownership, observations, close and cleanup.
 Use shared test steps for CLI, helper, UI, payload, comparison and HTML output.

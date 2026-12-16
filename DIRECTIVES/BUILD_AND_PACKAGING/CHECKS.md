@@ -86,7 +86,7 @@ record its identity and digest before installation. The QA B05 result is separat
 
 ## Build stages and capacity
 
-Use the paths for each stage in [the build worker](../../tools/lurker-lab/src/lurker_lab/build/workspace.py).
+Use the paths for each stage in [the build worker](../../tools/build/src/lurker_lab/build/workspace.py).
 Add the allocations on each filesystem and reserve another 256 MiB per filesystem.
 These estimates control admission and do not establish measured peaks.
 
@@ -149,7 +149,7 @@ Embed the same reader in the administrator verifier. Run `test_elf_libraries.py`
 
 ## Mac release controls
 
-Use `tools/lurker-lab/src/lurker_lab/build/macos_release.py` for B04.
+Use `tools/build/src/lurker_lab/build/macos_release.py` for B04.
 Freeze the license, icon source, DMG background, and native launcher source before SSH dispatch.
 Check the installed `ds-store` and `mac-alias` versions and imports with the selected Python. Verify their file digests again before packaging. Missing DMG tools block the build only.
 Keep Cargo output and backend caches outside the detached product checkout.

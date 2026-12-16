@@ -15,7 +15,7 @@ class AssetTests(unittest.TestCase):
     def test_canonical_template_is_included_as_a_derived_verified_zip_asset(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            package = root / "tools/lurker-lab/src/lurker_lab"
+            package = root / "tools/common/src/lurker_lab"
             package.mkdir(parents=True)
             name, canonical = next(iter(ASSETS.items()))
             template = root / canonical
@@ -47,7 +47,7 @@ class AssetTests(unittest.TestCase):
     def test_source_identity_binds_each_asset_and_checks_its_git_status(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            package = root / "tools/lurker-lab/src/lurker_lab"
+            package = root / "tools/common/src/lurker_lab"
             package.mkdir(parents=True)
             expected = {}
             for name, canonical in ASSETS.items():

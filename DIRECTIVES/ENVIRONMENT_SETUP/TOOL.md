@@ -1,6 +1,6 @@
 # Use the host setup tool
 
-Use `lurker-env` from the independent Python project at `tools/lurker-lab/`.
+Use `lurker-env` from the independent Python project at `tools/`.
 The tool does not import the Lurker Cargo workspace. The tool revision and the
 product revision can be different.
 
@@ -12,7 +12,7 @@ product revision can be different.
 4. Install the verified wheel on the coordinator with uv.
 
 ```sh
-uv build --wheel --out-dir /absolute/wheels /absolute/lurker/tools/lurker-lab
+uv build --wheel --out-dir /absolute/wheels /absolute/lurker/tools
 uv tool install /absolute/wheels/lurker_lab-0.1.0-py3-none-any.whl
 ```
 
@@ -35,7 +35,7 @@ absolute path.
 
 Keep the four remote roots separate. Keep credentials and device assignments
 outside Git. Never assign a shared system disk as scratch storage.
-The [profiles](../../tools/lurker-lab/src/lurker_lab/environment/profiles/)
+The [profiles](../../tools/environment/src/lurker_lab/environment/profiles/)
 give the reference releases. Setup checks the actual prerequisites on the
 selected release. The NetBSD FUSE recipe requires NetBSD 11. Kernel headers
 and modules must match the running kernel where specified.

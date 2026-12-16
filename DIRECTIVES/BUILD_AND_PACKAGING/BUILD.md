@@ -2,7 +2,7 @@
 
 ## Outcome
 
-Install [lurker-lab](../../tools/lurker-lab/) on the coordinator.
+Install [lurker-lab](../../tools/) on the coordinator.
 With the [version 2 site](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout), this command starts a fresh build on all eleven targets.
 
 ```sh
@@ -56,8 +56,8 @@ create or manage a VM, resize storage or change persistent host configuration.
 Keep the normal path short. Check the target, prepare one checkout,
 compile once, package, verify, transfer and clean up. Do not add a framework, service or automatic rebuild.
 
-Use [build/](../../tools/lurker-lab/src/lurker_lab/build/) for orchestration,
-[common/](../../tools/lurker-lab/src/lurker_lab/common/) for shared file
+Use [build/](../../tools/build/src/lurker_lab/build/) for orchestration,
+[common/](../../tools/common/src/lurker_lab/common/) for shared file
 checks and [backends/](../../tools/build/backends/) and [packaging/](../../tools/build/packaging/) for native builders. Keep installation
 in QA and provisioning in Setup. Keep the existing CLI and manifest format.
 

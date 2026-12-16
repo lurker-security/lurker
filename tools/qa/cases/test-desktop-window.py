@@ -42,7 +42,7 @@ def private_output(requested=None):
 
 
 def build_observer(output, title, compiler, environment):
-    source = Path(__file__).resolve().parents[2] / "lurker-lab/src"
+    source = Path(__file__).resolve().parents[2] / "common/src"
     if not Path(__file__).with_name("x11-probe.c").is_file():
         raise PrerequisiteError("run this script from the Lurker source checkout")
     sys.path.insert(0, str(source))

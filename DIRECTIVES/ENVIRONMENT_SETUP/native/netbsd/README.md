@@ -83,8 +83,8 @@ Install this hook on the assigned disposable NetBSD guest. Use the native CGD an
 From the suite checkout on that guest, use the Python from the development environment. Use the same suite revision that the coordinator uses.
 
 ```sh
-PYTHONPATH=tools/lurker-lab/src python -m lurker_lab.environment.netbsd_zfs_shutdown install
-PYTHONPATH=tools/lurker-lab/src python -m lurker_lab.environment.netbsd_zfs_shutdown verify
+PYTHONPATH=tools/common/src python -m lurker_lab.environment.netbsd_zfs_shutdown install
+PYTHONPATH=tools/common/src python -m lurker_lab.environment.netbsd_zfs_shutdown verify
 ```
 
 The installer uses `sudo -n`. It creates `/etc/rc.d/lurker_qa_zfs` with owner `root`, group `wheel`, and mode `0555`. If a file is already at this path, the installer requires the same bytes. Verify checks the bytes, ownership, and native shutdown order. Ordinary shutdown without an active N06 request has no pool to export.

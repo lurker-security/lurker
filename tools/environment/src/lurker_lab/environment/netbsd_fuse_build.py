@@ -1,6 +1,7 @@
 """Build pinned NetBSD userland FUSE libraries without administrator access."""
 
 import json
+import lurker_lab
 from pathlib import Path
 import re
 import shutil
@@ -94,7 +95,7 @@ def build(host, identity, roots, source, source_record, context, environment, lo
     for name in ("LD_PRELOAD", "LD_PRELOAD_32", "LD_LIBRARY_PATH_32"):
         env.pop(name, None)
     env["LD_LIBRARY_PATH"] = str(output)
-    result = subprocess.run([host.tools["python"], "-c", PRIVATE_CHILD, str(Path(__file__).parents[2]), str(output)],
+    result = subprocess.run([host.tools["python"], "-c", PRIVATE_CHILD, str(Path(lurker_lab.__file__).parents[1]), str(output)],
                             env=env, capture_output=True, text=True, timeout=30)
     (Path(journal) / "verify-netbsd-fuse.log").write_text(result.stdout + result.stderr)
     atomic_json(Path(journal) / "verify-netbsd-fuse.json", {"schema": 1, "fingerprint": key, "exit": result.returncode,
