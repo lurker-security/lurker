@@ -92,7 +92,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
         if site.output_root.resolve().is_relative_to(output.resolve()) or output.resolve().is_relative_to(
                 build_base(site).resolve()):
             raise ValueError("package output would overlap Build records")
-    version = worker_tools(version or tools_identity(), "build")
+    version = worker_tools(version or tools_identity("build"), "build")
     prepare_layout(site.roots)
     root = private_directory(build_base(site))
     with tempfile.TemporaryDirectory(dir=root, prefix=".prepare-") as folder:
