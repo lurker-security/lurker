@@ -21,7 +21,7 @@ class NativePythonObservationTests(unittest.TestCase):
         if body:
             (self.root / "product/tools/build/tests/scripts/test_fixture.py").write_text(body)
         atomic_json(self.root / "skips.json", list(allowed))
-        source = Path(__file__).resolve().parents[2] / "src"
+        source = Path(__file__).resolve().parents[2] / "lurker-lab/src"
         code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.build.python_tests import main;raise SystemExit(main())"
         result = subprocess.run([sys.executable, "-c", code, str(source), "--source", str(self.root / "product"),
                                  "--output", str(self.root / "result.json"), "--skip-file", str(self.root / "skips.json")],

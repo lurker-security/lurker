@@ -8,7 +8,7 @@ See the [package qualification criteria](ACCEPTANCE.md).
 
 Open the [HTML test case inventory](TEST_CASES.html) to search procedures by host, inspect each variant’s checks, and find planned cases and separate campaigns.
 
-From `tools/lurker-lab`, run `python generate_inventory.py` after you change
+From `tools/qa`, run `python generate_inventory.py` after you change
 a recipe, selection rule or procedure. Use `python generate_inventory.py --check`
 to compare the committed example with the planner. Use
 `python generate_inventory.py --config /path/to/site.toml --output /path/to/index.html`

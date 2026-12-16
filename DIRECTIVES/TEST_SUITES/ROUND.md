@@ -37,7 +37,7 @@ Use one installed QA wheel for different package revisions. See the
 
 ## Run the native acceptance sequence
 
-For release qualification, use the [acceptance script](../../tools/lurker-lab/tests/suites/run_native_acceptance.py)
+For release qualification, use the [acceptance script](../../tools/qa/tests/run_native_acceptance.py)
 from the same revision as the installed suite. Copy the script outside the
 checkout. Use the Python interpreter from the installed suite environment.
 Use a fresh private output directory in the site file. Supply the portable

@@ -73,7 +73,7 @@ class PortableArchTests(unittest.TestCase):
         manifest = platform | {'schema': 1, 'source_commit': self.commit, 'selected_backends': BACKEND_NAMES,
                                'files': files, 'desktop_runtime': {'X11': True}, 'native_dependencies': runtime.dependencies()}
         private(MANIFEST, encoded(manifest))
-        artwork = Path(__file__).resolve().parents[5] / 'assets'
+        artwork = Path(__file__).resolve().parents[4] / 'assets'
         self.write('usr/share/applications/io.lurker.desktop.desktop', (artwork / 'linux/io.lurker.desktop.desktop').read_bytes())
         self.write('usr/share/pixmaps/lurker.png', (artwork / 'linux/lurker.png').read_bytes())
 

@@ -9,7 +9,7 @@ import shutil
 import sys
 from types import SimpleNamespace
 import uuid
-import zipfile
+from lurker_lab.common.source import package_tools
 
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
@@ -28,12 +28,8 @@ def native_payload_control(self, profile):
     operation='payload-control-'+uuid.uuid4().hex
     work=Path.cwd()/operation;work.mkdir(mode=0o700)
     for name in ('home','tmp'):(work/name).mkdir(mode=0o700)
-    source=Path(__file__).resolve().parents[2]/'src/lurker_lab'
     package=work/'tools.zip'
-    with zipfile.ZipFile(package,'x',compression=zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted(source.rglob('*')):
-            if path.is_file() and '__pycache__' not in path.parts:
-                archive.write(path,'lurker_lab/'+str(path.relative_to(source)))
+    package_tools(package)
     package.chmod(0o600)
     manifest=work/'manifest.json'
     compiler=shutil.which('cc');self.assertIsNotNone(compiler)

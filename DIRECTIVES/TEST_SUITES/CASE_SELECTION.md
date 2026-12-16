@@ -135,7 +135,7 @@ Shared checks are in `file_crypto/`, `directories/`, `storage/`, `interfaces/`
 and `desktop/`. Each OS has its own directory. The BSD adapters also share
 `bsd/`. Separate campaigns use `campaigns/`.
 
-Start local test discovery in [tests/suites/](../../tools/lurker-lab/tests/suites/).
+Start local test discovery in [tests/suites/](../../tools/qa/tests/).
 It includes the subject and OS directories. The fixed coordinator controls
 keep their module names at the top level.
 
