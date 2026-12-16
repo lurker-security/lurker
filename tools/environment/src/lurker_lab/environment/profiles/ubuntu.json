@@ -61,6 +61,8 @@
     "maven",
     "python3-venv",
     "cryptsetup-bin",
+    "apfs-dkms",
+    "apfsprogs",
     "btrfs-progs",
     "xfsprogs",
     "e2fsprogs",
