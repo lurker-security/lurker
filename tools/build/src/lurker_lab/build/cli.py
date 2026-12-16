@@ -10,6 +10,8 @@ from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.common.inventory import add_site_argument, load_site
 from lurker_lab.common.records import atomic_bytes, read_json
 from .coordinator import coordinate
+from .retention import prune_builds
+from lurker_lab.common.retention import attempt
 from .plan import DEFAULT_OUTPUT, build_base, prepare, read_plan
 from .report import exit_code, publish, render
 
@@ -83,6 +85,8 @@ def main(argv=None):
             code = 2
             records = coordinate(root, plan, site, collecting=args.command == "collect")
             code = publish(root, plan, records)
+            if not plan.get("controls"):
+                attempt(prune_builds, site, root)
             print(root / "results.json", root / "report.html", *([plan["output"]] if plan["output"] else []), sep="\n")
             return code
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
