@@ -21,15 +21,17 @@ block() { printf '%s\n' "$1" >&2; exit 73; }
 [ "$owner" = "$login" ] || block "setup_owner must match SSH login $login"
 [ "$root" != / ] && [ "$root" != "$3" ] || block "output_root must be a dedicated directory"
 
-# Reject links before creating any directories. Change only the final directory.
-path=$root
-while [ -n "$path" ]; do
-    [ ! -L "$path" ] || block "linked output_root path: $path"
-    path=${path%/*}
-done
-mkdir -p -m 700 "$root"
-cd -P "$root"
-[ "$(pwd -P)" = "$root" ] || block "unexpected output_root path"
+# Resolve parent links once. Create and inspect the workspace from that directory.
+parent=${root%/*}
+leaf=${root##*/}
+mkdir -p "${parent:-/}"
+cd -P "${parent:-/}"
+physical=$(pwd -P)
+[ ! -L "./$leaf" ] || block "linked output_root: $root"
+mkdir -p -m 700 "./$leaf"
+cd -P "./$leaf"
+[ "$(pwd -P)" = "${physical%/}/$leaf" ] || block "unexpected output_root path"
+[ ! . -ef "$3" ] || block "output_root must not be the login home"
 if [ -z "$(find . -prune -user "$SUDO_UID" -print)" ]; then
     [ -n "$(find . -prune -user 0 -print)" ] || block "refusing to take over $root"
     contents=$(ls -A)

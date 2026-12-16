@@ -42,12 +42,35 @@ class SetupRootTests(unittest.TestCase):
         self.assertEqual(child.read_text(), "keep")
         self.assertEqual(child.stat().st_mode & 0o777, 0o600)
 
-    def test_mismatch_and_linked_parent_create_nothing(self):
+    def test_login_mismatch_creates_nothing(self):
         self.assertEqual(self.prepare(f"other_{self.login}").returncode, 73)
         self.assertFalse(self.root.parent.exists())
-        self.root.parent.symlink_to(self.home)
+
+    def test_linked_parent_allows_missing_and_existing_workspace(self):
+        physical = self.home / "opt/srv"
+        physical.mkdir(parents=True)
+        (self.home / "srv").symlink_to("opt/srv")
+        self.root = self.home / "srv/build/lurker"
+        for _ in range(2):
+            result = self.prepare(self.login)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(self.root.samefile(physical / "build/lurker"))
+            self.assertEqual(self.root.stat().st_mode & 0o777, 0o700)
+        self.assertTrue((self.home / "srv").is_symlink())
+
+    def test_linked_workspace_and_redirect_to_home_are_rejected(self):
+        self.root.parent.mkdir()
+        self.root.symlink_to(self.home)
         self.assertEqual(self.prepare().returncode, 73)
-        self.assertFalse((self.home / "lurker").exists())
+        (self.home / "alias").symlink_to(self.home.parent)
+        self.root = self.home / "alias" / self.home.name
+        self.assertEqual(self.prepare().returncode, 73)
+
+    def test_dangling_parent_does_not_create_a_target(self):
+        target = self.home / "absent"
+        self.root.parent.symlink_to(target)
+        self.assertNotEqual(self.prepare().returncode, 0)
+        self.assertFalse(target.exists())
 
     def test_apply_provisions_before_bootstrap_and_releases_lock_on_refusal(self):
         site = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example")
