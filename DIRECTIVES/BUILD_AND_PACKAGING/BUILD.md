@@ -5,7 +5,7 @@
 Install [lurker-lab](../../tools/) on the coordinator.
 Run these examples from the repository root. Build reads `tools/conf/site.toml`
 by default. Set `--repo` to the checkout that contains the product commit.
-With the [version 2 site](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout), this command starts a fresh build on all eleven targets.
+With the [site configuration](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout), this command starts a fresh build on all eleven targets.
 
 ```sh
 lurker-build all --repo . --commit PRODUCT_COMMIT
@@ -27,12 +27,12 @@ lurker-build collect --operation OPERATION_ID
 lurker-build report --results OUTPUT_ROOT/build/OPERATION_ID/results.json
 ```
 
-With version 2, `all` and `retry` create `OUTPUT_ROOT/packages/OPERATION_ID/`.
+`all` and `retry` create `OUTPUT_ROOT/packages/OPERATION_ID/`.
 Use that directory as the input to `lurker-test all --packages`. Each worker
 publishes its own manifest and installer there and retains its verified
 staging evidence under `build/`. An explicit `--output` selects a new or
 empty private directory directly under the mother's configured package
-root. Version 1 requires `--output` and retains `OUTPUT_ROOT/builds/`.
+root.
 Collection uses the original destination. It does not launch a replacement release. Each target
 has 45 minutes from dispatch. The queue does not use that time. An explicit
 collection can retrieve completed output for up to five minutes per target.

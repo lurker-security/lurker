@@ -1,6 +1,6 @@
 # Portable package directory
 
-With the version 2 site defaults, `lurker-build all` publishes
+With the default site settings, `lurker-build all` publishes
 `DIR=/srv/build/lurker/packages/OPERATION_ID`. Pass this directory to
 `lurker-test all --packages "$DIR"`. See [Build](../BUILD.md#outcome)
 for the optional `--output` setting. Build writes the files. QA can

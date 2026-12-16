@@ -7,7 +7,7 @@ It accepts [portable native packages](PACKAGE_INSTALLATION.md#candidate-reuse-ac
 For another run, repeat the command. For interrupted collection, use the original round ID.
 
 Start with [prepared hosts](SCOPE.md). In this guide, `TEST_ROOT` means the test directory,
-`/srv/build/lurker/test` with the [version 2 defaults](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout).
+`/srv/build/lurker/test` with the [default layout](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout).
 For a collected release, replace `./packages` with `/srv/build/lurker/packages/OPERATION_ID`.
 The runner checks the assigned hosts directly. It never installs missing prerequisites or requires a previous installer run.
 

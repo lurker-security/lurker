@@ -1,6 +1,6 @@
 # Host inventory and setup
 
-Use TOML version 1.0 for site data. Git ignores the private `tools/conf/site.toml` file.
+Git ignores the private `tools/conf/site.toml` file.
 The SSH alias selects the account, port, and host key from the operator's SSH configuration.
 The host ID selects the test cases. An alias can change without a change to the host ID.
 
@@ -12,7 +12,7 @@ for `lurker-env`, `lurker-build` and `lurker-test`. All host operations use
 their own repository root. Installed commands resolve it from the working
 directory. Use `--config PATH` to override the default for one command.
 A missing or invalid site file stops the operation before SSH dispatch.
-The version 2 template sets the mother host and each of the eleven SSH
+The template sets the mother host and each of the eleven SSH
 hosts to `/srv/build/lurker`. Each machine owns its local directory. The
 mother collects verified packages, reports and evidence over SSH.
 Keep the root outside the product checkout. Use a login-owned private
@@ -62,15 +62,9 @@ the output root cannot undo installation or recover a retained lock.
 
 ### Configuration fields
 
-Version 1 files keep their original paths and require explicit Build
-output. To migrate, finish any outstanding collection using the original
-inventory. Start a private copy of the version 2 template and transfer
-your aliases, tool paths, permissions and device assignments. Existing
-artifacts and checkouts stay in place.
-
 | Field | Rule |
 | --- | --- |
-| `version`, `output_root`, `parallel_hosts` | Use inventory version 2. Resolve the local output path from the site file. Accept 1 to 11 concurrent hosts. |
+| `output_root`, `parallel_hosts` | Resolve the local output path from the site file. Accept 1 to 11 concurrent hosts. |
 | `hosts.ID.output_root` | Use an absolute remote path or a path beginning with `~/` for the SSH account. |
 | `build_jobs` | Require a positive integer. Use this limit for each native build. Package QA ignores this field and permits its omission. |
 | `hosts.ID.ssh` | Require one SSH alias for each ID in the example. Reject options, whitespace, and duplicate aliases. |
