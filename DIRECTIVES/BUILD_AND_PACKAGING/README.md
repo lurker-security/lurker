@@ -9,7 +9,7 @@ arrives. It does not install Lurker, start Setup or invoke QA.
 Use `lurker-build collect` to recover an interrupted transfer. After you
 correct a failure, [retry unfinished targets](BUILD.md#continue-an-incomplete-qualification).
 
-Test Suites can use those packages or compatible packages from another producer.
+Test Suites select the published release by Build ID.
 See the [QA procedure](../TEST_SUITES/ROUND.md).
 
 | Target | Packaging |
@@ -34,4 +34,4 @@ Verify source and staging hashes with the Unix, BSD and DMG builders.
 - See [build checks](CHECKS.md) for capacity estimates, source checks, native audits and cleanup.
 - Use [source validation](BUILD.md#run-source-checks-separately) for workspace and component tests.
 - [Verify a saved operation](BUILD.md#verify-a-closed-operation-offline) to check the report, logs and package bytes.
-- Follow the [package interface](packaging/package-interface.md) for target paths, the optional manifest and QA input checks.
+- Follow the [package interface](packaging/package-interface.md) for target paths, the release manifest and QA input checks.
