@@ -5,10 +5,22 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.linux_kernel import matching_release, module, ufs_boot_configuration
+from lurker_lab.common.linux_kernel import matching_release, module, probe, ufs_boot_configuration
 
 
 class LinuxKernelTests(unittest.TestCase):
+    def test_headers_supply_ufs_config_when_proc_config_is_missing(self):
+        from types import SimpleNamespace
+        identity = SimpleNamespace(system="Linux", release="7.3.9-test")
+        with tempfile.TemporaryDirectory() as root, \
+             patch("lurker_lab.common.linux_kernel.module", side_effect=lambda name, *_: {"id": name, "observed": {}}), \
+             patch("lurker_lab.common.linux_kernel.ufs_boot_configuration",
+                   side_effect=[{"available": False}, {"available": True}]) as config:
+            rows = probe(identity, root, required={"kernel.module.ufs", "kernel.module.ntfs3"})
+        self.assertEqual([row["id"] for row in rows], ["ufs", "ntfs3"])
+        self.assertTrue(rows[0]["observed"]["boot_configuration"]["available"])
+        config.assert_called_with(Path("/lib/modules/7.3.9-test/build/.config"))
+
     def test_ufs_boot_configuration_distinguishes_unset_from_unavailable(self):
         with tempfile.TemporaryDirectory() as temporary:
             config = Path(temporary) / "config.gz"

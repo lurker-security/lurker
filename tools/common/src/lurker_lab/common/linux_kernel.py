@@ -10,7 +10,7 @@ from lurker_lab.common.checks.probes import capability
 from lurker_lab.common.recipes.component_proof import trusted_path
 
 
-MODULES = ("dm_crypt", "btrfs", "ext4", "xfs", "exfat", "fuse", "ufs", "hammer2", "zfs", "apfs")
+MODULES = ("dm_crypt", "btrfs", "ext4", "xfs", "exfat", "fuse", "ufs", "ntfs3", "hammer2", "zfs", "apfs")
 
 
 def matching_release(vermagic, release):
@@ -103,7 +103,10 @@ def probe(identity, journal, *, required=None):
             continue
         row = module(name, identity.release, modinfo)
         if name == "ufs":
-            row["observed"]["boot_configuration"] = ufs_boot_configuration()
+            config = ufs_boot_configuration()
+            if not config["available"]:
+                config = ufs_boot_configuration(Path("/lib/modules") / identity.release / "build/.config")
+            row["observed"]["boot_configuration"] = config
         records.append(row)
     atomic_json(Path(journal) / "linux-kernel.json", {"schema": 1, "release": identity.release, "capabilities": records,
                                                    "scope": "Installed module cohort and exposed loaded-source identities; no filesystem write qualification."})
