@@ -68,6 +68,8 @@ does not generate bitfield accessors. No workaround was invented for these.
 
 ## Preserved material
 
+The [inactive samples](../../../docs/research/dragonfly-jfuse-port/) and [manifest](../../../docs/research/dragonfly-jfuse-port/snapshot.json) are in the research directory.
+
 - `platform-port.patch.sample`: exact non-generated source changes against the
   release pin, including the new module. Generated layouts are deliberately
   excluded from this readable sample and preserved in the private snapshot.
