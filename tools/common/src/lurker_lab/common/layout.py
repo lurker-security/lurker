@@ -1,5 +1,6 @@
 """Resolve the same operation directories on both sides of an SSH assignment."""
 
+import os
 from pathlib import Path
 
 from .source import private_directory
@@ -21,9 +22,15 @@ def tool_environment_paths(roots):
     if "temp_root" not in roots:
         return {}
     cache = Path(roots["cache_root"])
+    # An empty workspace must not hide Rust already installed by the SSH login.
+    rustup = cache / "rustup"
+    login = Path(os.environ.get("RUSTUP_HOME") or Path.home() / ".rustup")
+    if login.is_absolute() and login != rustup and not any(rustup.glob("toolchains/*/bin/rustc")):
+        if any(login.glob("toolchains/*/bin/rustc")):
+            rustup = login
     return {
         "CARGO_HOME": str(cache / "cargo"),
-        "RUSTUP_HOME": str(cache / "rustup"),
+        "RUSTUP_HOME": str(rustup),
         "UV_CACHE_DIR": str(cache / "uv"),
         "UV_PYTHON_INSTALL_DIR": str(cache / "sdks/python"),
         "GOPATH": str(cache / "go"),
