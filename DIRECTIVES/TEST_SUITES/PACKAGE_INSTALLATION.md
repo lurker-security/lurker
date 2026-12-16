@@ -31,14 +31,13 @@ For a normal vault case, create a vault, mount it, write data, close it, reopen 
 
 ## Candidate reuse across runs
 
-Use the [portable package directory](../BUILD_AND_PACKAGING/packaging/package-interface.md)
-for all new runs. It defines the eleven target paths, optional manifest, file
-selection, validation and failure rules. Keep the [old archive format](EVIDENCE.md#evidence-for-a-saved-candidate)
+Use the [Build manifest](../BUILD_AND_PACKAGING/packaging/package-interface.md)
+for all new runs. See the [old archive format](EVIDENCE.md#evidence-for-a-saved-candidate)
 for historical runs.
 
-1. Freeze the assigned file and SHA-256 for each available target. Admit
-   independently supplied files with no build archive or prior installation.
-2. Verify the transferred bytes and native package before changing the host.
+1. Save the selected Build ID and each target's original Build ID, package path,
+   byte count and SHA-256. Leave the packages in place.
+2. Verify the local bytes and native package before changing the host.
    Derive the installed file inventory from the package and verify it against
    the fixed package rules. Never derive test expectations from the program
    under test.
