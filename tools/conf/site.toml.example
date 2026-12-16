@@ -24,49 +24,79 @@ build_jobs = 2
 [hosts.archlinux]
 ssh = "qa-arch"
 output_root = "/srv/build/lurker"
-# allow_reboot = false
-# allow_physical_device_tests = false
-# allow_hardware_stress_tests = false
+allow_reboot = true
+allow_physical_device_tests = false
+allow_hardware_stress_tests = true
 
 [hosts.debian]
 ssh = "qa-debian"
 output_root = "/srv/build/lurker"
+allow_reboot = true
+allow_physical_device_tests = false
+allow_hardware_stress_tests = true
 
 [hosts.ubuntu]
 ssh = "qa-ubuntu"
 output_root = "/srv/build/lurker"
+allow_reboot = true
+allow_physical_device_tests = false
+allow_hardware_stress_tests = true
 
 [hosts.fedora]
 ssh = "qa-fedora"
 output_root = "/srv/build/lurker"
+allow_reboot = true
+allow_physical_device_tests = false
+allow_hardware_stress_tests = true
 
 [hosts.opensuse]
 ssh = "qa-suse"
 output_root = "/srv/build/lurker"
+allow_reboot = true
+allow_physical_device_tests = false
+allow_hardware_stress_tests = true
 
 [hosts.gentoo]
 ssh = "qa-gentoo"
 output_root = "/srv/build/lurker"
+allow_reboot = true
+allow_physical_device_tests = false
+allow_hardware_stress_tests = true
 
 [hosts.freebsd]
 ssh = "qa-freebsd"
 output_root = "/srv/build/lurker"
+allow_reboot = true
+allow_physical_device_tests = false
+allow_hardware_stress_tests = true
 
 [hosts.netbsd]
 ssh = "qa-netbsd"
 output_root = "/srv/build/lurker"
+allow_reboot = true
+allow_physical_device_tests = false
+allow_hardware_stress_tests = true
 
 [hosts.openbsd]
 ssh = "qa-openbsd"
 output_root = "/srv/build/lurker"
+allow_reboot = true
+allow_physical_device_tests = false
+allow_hardware_stress_tests = true
 
 [hosts.dragonflybsd]
 ssh = "qa-dragonfly"
 output_root = "/srv/build/lurker"
+allow_reboot = true
+allow_physical_device_tests = false
+allow_hardware_stress_tests = true
 
 [hosts.macos]
 ssh = "qa-mac"
 output_root = "/srv/build/lurker"
+allow_reboot = false
+allow_physical_device_tests = false
+allow_hardware_stress_tests = false
 
 [hosts.macos.tools]
 uv = "/opt/homebrew/bin/uv"
