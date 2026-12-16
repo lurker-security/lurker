@@ -65,6 +65,7 @@
     "apfsprogs",
     "btrfs-progs",
     "xfsprogs",
+    "zfsutils-linux",
     "e2fsprogs",
     "dosfstools",
     "exfatprogs",
