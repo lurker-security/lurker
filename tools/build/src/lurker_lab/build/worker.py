@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 
-from lurker_lab.common.artifact_file import publish_artifact
+from lurker_lab.build.artifact_file import publish_artifact
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.layout import build_directory, prepare_layout
 from lurker_lab.common.build_cleanup import retire_build_target

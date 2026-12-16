@@ -5,7 +5,7 @@ import stat
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.common.artifact_file import publish_artifact
+from lurker_lab.build.artifact_file import publish_artifact
 from lurker_lab.common.validation import digest
 from lurker_lab.build.source_check import source_clean
 from .stage import BuildStopped, RELEASE_SECONDS

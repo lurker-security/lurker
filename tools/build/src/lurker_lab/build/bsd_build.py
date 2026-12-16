@@ -4,7 +4,7 @@ import stat
 
 from lurker_lab.common.recipes import checkout_scripts
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from lurker_lab.common.artifact_file import publish_artifact
+from lurker_lab.build.artifact_file import publish_artifact
 from lurker_lab.build.pkg_build import payload_expectations
 
 
