@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 from subprocess import SubprocessError
 
-from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
+from lurker_lab.common.records import json_bytes
 from lurker_lab.common.transport.ssh import NATIVE_IDENTITIES
 from .arch_install import verify_arch_registration
 from lurker_lab.common.formats.arch_metadata import DEPENDENCIES as ARCH_DEPENDENCIES
@@ -42,7 +42,7 @@ def native_install(case, context, transaction):
     host, lock, assets = identity.host_id, context["lock"], context["assets"]
     if host == "macos":
         if case.plan["schema"] != 3:
-            audit_saved_dmg(case, inputs, state, assets)
+            inputs.audit_saved_dmg(case, state, assets)
         install_macos(case, inputs, identity, state, transaction, lock, saved=True)
     elif host in {"debian", "ubuntu"}:
         install_deb(case, inputs, identity, state, assets, transaction, lock, saved=True)
@@ -54,34 +54,6 @@ def native_install(case, context, transaction):
                      "netbsd": install_netbsd, "openbsd": install_openbsd}[host]
         installer(case, inputs, identity, state, transaction, lock, saved=True)
     return RESTORERS[host]
-
-
-def audit_saved_dmg(case, inputs, state, assets):
-    from lurker_lab.build.macos_release import AUDIT_JOBS, capture_commands, output_record, retain_uncertain, worker_argv
-    candidate = state["candidate"]
-    original, request, output, journal = [case.work / name for name in
-                                         ("dmg-inputs.json", "dmg-request.json", "dmg-result.json", "dmg-audit")]
-    atomic_json(original, candidate["dmg_inputs"])
-    parameters = {name: candidate[name] for name in ("sha256", "bytes", "version", "architecture")}
-    atomic_json(request, parameters | {"candidate": str(candidate["path"]), "inputs": str(original),
-                "inputs_sha256": sha256_file(original), "commit": inputs.product["commit"], "assets": assets})
-    result = case.operation("saved-dmg-audit", worker_argv(inputs, "macos_dmg", request, journal, output),
-                            inputs.source, inputs.environment, timeout_seconds=7200)
-    try:
-        audited = output_record(output)
-        capture_commands(case, journal, AUDIT_JOBS, "saved-dmg")
-    except (OSError, ValueError, KeyError, TypeError):
-        audited = {}
-    case.add_evidence("saved-dmg-audit-result", audited)
-    if audited.get("retained") is not False:
-        retain_uncertain(case, journal)
-    if (result["exit"] != 0 or audited.get("valid") is not True or audited.get("detached") is not True
-            or audited.get("retained") is not False or audited.get("sha256") != candidate["sha256"]
-            or audited.get("app") != str(journal / "Lurker.app")):
-        case.block("setup", {"capability": "saved-dmg-readonly-audit"})
-    state["staged"] = {"archive": candidate["path"], "kind": "macos-dmg", "sha256": candidate["sha256"],
-                       "app": journal / "Lurker.app", "files": candidate["files"],
-                       "version": candidate["version"], "observation": audited}
 
 
 def existing_installation(case, context, layout, package):

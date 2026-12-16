@@ -6,6 +6,7 @@ from lurker_lab.build import (deb_build, dragonfly_abi, linux_build, macos_relea
                               openbsd_build, pkg_build, release, source_check, source_controls)
 from lurker_lab.common.dragonfly_recipe import OPERATION as DRAGONFLY_GO_ABI
 from lurker_lab.common.recipes.native_inputs import NativeInputs
+from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.environment.profiles import load_profile
 
 
@@ -39,3 +40,29 @@ class ArchiveInputs(NativeInputs):
         builders = {"pkg": pkg_build.build_pkg, "netbsd": netbsd_build.build_netbsd,
                     "openbsd": openbsd_build.build_openbsd}
         return builders[kind](case, self, identity, state)
+
+    def audit_saved_dmg(self, case, state, assets):
+        candidate = state["candidate"]
+        original, request, output, journal = [case.work / name for name in
+                                             ("dmg-inputs.json", "dmg-request.json", "dmg-result.json", "dmg-audit")]
+        atomic_json(original, candidate["dmg_inputs"])
+        parameters = {name: candidate[name] for name in ("sha256", "bytes", "version", "architecture")}
+        atomic_json(request, parameters | {"candidate": str(candidate["path"]), "inputs": str(original),
+                    "inputs_sha256": sha256_file(original), "commit": self.product["commit"], "assets": assets})
+        result = case.operation("saved-dmg-audit", macos_release.worker_argv(self, "macos_dmg", request, journal, output),
+                                self.source, self.environment, timeout_seconds=7200)
+        try:
+            audited = macos_release.output_record(output)
+            macos_release.capture_commands(case, journal, macos_release.AUDIT_JOBS, "saved-dmg")
+        except (OSError, ValueError, KeyError, TypeError):
+            audited = {}
+        case.add_evidence("saved-dmg-audit-result", audited)
+        if audited.get("retained") is not False:
+            macos_release.retain_uncertain(case, journal)
+        if (result["exit"] != 0 or audited.get("valid") is not True or audited.get("detached") is not True
+                or audited.get("retained") is not False or audited.get("sha256") != candidate["sha256"]
+                or audited.get("app") != str(journal / "Lurker.app")):
+            case.block("setup", {"capability": "saved-dmg-readonly-audit"})
+        state["staged"] = {"archive": candidate["path"], "kind": "macos-dmg", "sha256": candidate["sha256"],
+                           "app": journal / "Lurker.app", "files": candidate["files"],
+                           "version": candidate["version"], "observation": audited}
