@@ -56,7 +56,9 @@ def build(output, cache, jobs):
         staged = work / "stage"
         (staged / "modules").mkdir(parents=True)
         (staged / "sbin").mkdir()
-        (driver / "src/sys/fs/hammer2/hammer2.ko").rename(staged / "modules/hammer2.ko")
+        module = driver / "src/sys/fs/hammer2/hammer2.ko"
+        subprocess.run(["strip", "--strip-debug", module], check=True, timeout=30)
+        module.rename(staged / "modules/hammer2.ko")
         formatter.rename(staged / "sbin/newfs_hammer2")
         staged.rename(output)
 

@@ -62,6 +62,7 @@ def build(output, cache, jobs):
                        check=True, timeout=600)
         subprocess.run(["make", f"-j{jobs}", "-C", formatter, f"GIT_COMMIT={TOOLS[:8]}"],
                        check=True, timeout=180)
+        subprocess.run(["strip", "--strip-debug", driver / "apfs.ko"], check=True, timeout=30)
         check_module(driver / "apfs.ko", release)
         check_formatter(formatter / "mkapfs", work / "test.img")
         staged = work / "stage"
