@@ -12,8 +12,8 @@ from .packages import command
 from .protected_install import trusted_path
 
 
-TARGETS = {'kernel-devel', 'kernel-default-devel'}
-DEPENDENCIES = {'cpp13', 'gcc13', 'dwarves', 'libdwarves1', 'libelf-devel', 'kernel-macros',
+TARGETS = {'kernel-devel', 'kernel-default-devel', 'kernel-source'}
+DEPENDENCIES = {'cpp13', 'gcc13', 'dwarves', 'libdwarves1', 'libelf-devel', 'kernel-macros', 'fipscheck', 'libfipscheck1',
                 'mozilla-nss-tools', 'pesign', 'pesign-obs-integration'}
 EDITION = r'[0-9][a-zA-Z0-9.+_~:-]*'
 
@@ -134,7 +134,10 @@ def prepare(identity, journal, lock, owner, *, apply, expected=None):
                 return save('The managed kernel package changed. Reconcile its development cohort.', status='blocked', packages_ready=False)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
             return save(str(error), status='blocked', packages_ready=False)
-    if (before['status'] == 'ready' and not missing) or not apply:
+    # Leap ships the UFS and NTFS3 sources separately from its prepared headers.
+    source = Path('/lib/modules') / identity.release / 'source/fs'
+    if not apply or (before['status'] == 'ready' and not missing and
+                     all((source / fs / 'super.c').is_file() for fs in ('ufs', 'ntfs3'))):
         return save('Apply setup to restore the frozen native development packages.' if missing else
                     'The matching native development files are present.' if before['status'] == 'ready' else
                     'Apply setup to install available development files for the running kernel.',

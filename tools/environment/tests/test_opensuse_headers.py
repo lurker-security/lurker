@@ -21,14 +21,14 @@ class OpensuseHeaderPlanTests(unittest.TestCase):
     def plan(self):
         items = ''.join('<solvable type="package" name="'+name+'" edition="6.12.0-160100.8.1" arch="'+arch+'">'
                         '<description>GIT Revision: '+self.revision+'\nGIT Branch: SL-16.1-GA</description></solvable>'
-                        for name, arch in (('kernel-default-devel', 'x86_64'), ('kernel-devel', 'noarch')))
-        return '<stream><install-summary need-reboot="0" packages-to-change="2"><to-install>'+items+'</to-install></install-summary></stream>'
+                        for name, arch in (('kernel-default-devel', 'x86_64'), ('kernel-devel', 'noarch'), ('kernel-source', 'noarch')))
+        return '<stream><install-summary need-reboot="0" packages-to-change="3"><to-install>'+items+'</to-install></install-summary></stream>'
 
     def test_reduced_cloud_kernel_uses_its_native_full_kernel_provider(self):
         cohort = kernel_cohort(self.provides, self.release)
         self.assertEqual(cohort['edition'], '6.12.0-160100.8.1')
         self.assertEqual(cohort['source_revision'], self.revision)
-        self.assertEqual([r['name'] for r in header_plan(self.plan(), cohort)], ['kernel-default-devel', 'kernel-devel'])
+        self.assertEqual([r['name'] for r in header_plan(self.plan(), cohort)], ['kernel-default-devel', 'kernel-devel', 'kernel-source'])
 
     def test_unknown_flavor_foreign_release_and_ambiguous_sources_are_refused(self):
         inputs = [(self.provides, self.release+'-other'), (self.provides, '6.12.0-160100.9-default'),
@@ -47,26 +47,27 @@ class OpensuseHeaderPlanTests(unittest.TestCase):
         for plan in (self.plan().replace('need-reboot="0"', 'need-reboot="1"'),
                      self.plan().replace('to-install', 'to-upgrade'),
                      self.plan().replace('kernel-default-devel', 'kernel-default'),
-                     self.plan().replace('packages-to-change="2"', 'packages-to-change="3"'),
+                     self.plan().replace('packages-to-change="3"', 'packages-to-change="4"'),
                      self.plan().replace('arch="x86_64"', 'arch="aarch64"')):
             with self.subTest(plan=plan), self.assertRaises(ValueError):
                 header_plan(plan, kernel_cohort(self.provides, self.release))
 
     def test_only_declared_auxiliary_packages_can_join_the_native_plan(self):
-        extra = '<solvable type="package" name="cpp13" edition="13.4.0-1" arch="x86_64"/>'
-        data = self.plan().replace('</to-install>', extra+'</to-install>').replace('packages-to-change="2"', 'packages-to-change="3"')
+        extra = ''.join(f'<solvable type="package" name="{name}" edition="1.0-1" arch="x86_64"/>'
+                        for name in ('cpp13', 'fipscheck', 'libfipscheck1'))
+        data = self.plan().replace('</to-install>', extra+'</to-install>').replace('packages-to-change="3"', 'packages-to-change="6"')
         cohort = kernel_cohort(self.provides, self.release)
-        self.assertEqual(len(header_plan(data, cohort)), 3)
+        self.assertEqual(len(header_plan(data, cohort)), 6)
         with self.assertRaisesRegex(ValueError, 'unapproved'):
             header_plan(data.replace('cpp13', 'grub2'), cohort)
 
     def test_previously_installed_matching_target_can_complete_a_partial_install(self):
-        data = self.plan().replace('packages-to-change="2"', 'packages-to-change="1"')
+        data = self.plan().replace('packages-to-change="3"', 'packages-to-change="2"')
         start = data.index('<solvable')
         end = data.index('</solvable>')+len('</solvable>')
         data = data[:start]+data[end:]
         cohort = kernel_cohort(self.provides, self.release)
-        self.assertEqual(len(header_plan(data, cohort, {'kernel-default-devel'})), 1)
+        self.assertEqual(len(header_plan(data, cohort, {'kernel-default-devel'})), 2)
         with self.assertRaises(ValueError):
             header_plan(data, cohort)
 
@@ -78,7 +79,7 @@ class OpensuseHeaderPlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary, \
                 patch('lurker_lab.environment.opensuse_headers.headers', side_effect=[{'status': 'blocked'}, {'status': 'ready'}]), \
                 patch('lurker_lab.environment.opensuse_headers.native_cohort', return_value=cohort), \
-                patch('lurker_lab.environment.opensuse_headers.installed_targets', side_effect=[set(), {'kernel-devel', 'kernel-default-devel'}]), \
+                patch('lurker_lab.environment.opensuse_headers.installed_targets', side_effect=[set(), {'kernel-devel', 'kernel-default-devel', 'kernel-source'}]), \
                 patch('lurker_lab.environment.opensuse_headers.package_state', side_effect=lambda rows: {
                     item['name']: {'expected': item, 'ready': True} for item in rows}), \
                 patch('lurker_lab.environment.opensuse_headers.trusted_path'):
@@ -88,7 +89,7 @@ class OpensuseHeaderPlanTests(unittest.TestCase):
                 started = read_json(Path(temporary)/'opensuse-kernel-headers.json')
                 self.assertEqual(started['status'], 'started')
                 self.assertEqual({v['edition'] for v in started['requested']}, {cohort['edition']})
-                self.assertEqual(argv[-2:], ['kernel-default-devel='+cohort['edition'], 'kernel-devel='+cohort['edition']])
+                self.assertEqual(argv[-3:], [name+'='+cohort['edition'] for name in ('kernel-default-devel', 'kernel-devel', 'kernel-source')])
                 return CompletedProcess(argv, 0, 'native install completed', '')
             with patch('lurker_lab.environment.opensuse_headers.command', side_effect=run) as command:
                 changes, record = prepare(identity, temporary, lock, owner, apply=True)
@@ -101,9 +102,25 @@ class OpensuseHeaderPlanTests(unittest.TestCase):
         for apply, status in ((False, 'blocked'), (False, 'ready'), (True, 'ready')):
             with self.subTest(apply=apply, status=status), tempfile.TemporaryDirectory() as temporary, \
                     patch('lurker_lab.environment.opensuse_headers.headers', return_value={'status': status}), \
+                    patch.object(Path, 'is_file', return_value=True), \
                     patch('lurker_lab.environment.opensuse_headers.command') as command:
                 self.assertEqual(prepare(identity, temporary, None, {}, apply=apply)[0], [])
                 command.assert_not_called()
+
+    def test_prepared_headers_without_filesystem_sources_still_request_the_matching_source(self):
+        identity = SimpleNamespace(host_id='opensuse', system='Linux', arch='x86_64', release=self.release, sudo='/usr/bin/sudo')
+        cohort = kernel_cohort(self.provides, self.release)
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch('lurker_lab.environment.opensuse_headers.headers', return_value={'status': 'ready'}), \
+                patch.object(Path, 'is_file', return_value=False), \
+                patch('lurker_lab.environment.opensuse_headers.native_cohort', return_value=cohort), \
+                patch('lurker_lab.environment.opensuse_headers.installed_targets', return_value={'kernel-devel', 'kernel-default-devel'}), \
+                patch('lurker_lab.environment.opensuse_headers.trusted_path'), \
+                patch('lurker_lab.environment.opensuse_headers.command', return_value=CompletedProcess([], 104, '', '')) as command:
+            prepare(identity, temporary, None, {}, apply=True)
+            command.assert_called_once()
+            self.assertIn('kernel-source='+cohort['edition'], command.call_args.args[0])
+            self.assertIn('--dry-run', command.call_args.args[0])
 
     def test_failed_plan_or_changed_lock_cannot_start_installation(self):
         identity = SimpleNamespace(host_id='opensuse', system='Linux', arch='x86_64', release=self.release, sudo='/usr/bin/sudo')
@@ -193,7 +210,7 @@ class OpensuseHeaderPlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary, \
                 patch('lurker_lab.environment.opensuse_headers.headers', return_value={'status': 'ready'}), \
                 patch('lurker_lab.environment.opensuse_headers.native_cohort', return_value=cohort), \
-                patch('lurker_lab.environment.opensuse_headers.installed_targets', return_value={'kernel-devel', 'kernel-default-devel'}), \
+                patch('lurker_lab.environment.opensuse_headers.installed_targets', return_value={'kernel-devel', 'kernel-default-devel', 'kernel-source'}), \
                 patch('lurker_lab.environment.opensuse_headers.trusted_path'), \
                 patch('lurker_lab.environment.opensuse_headers.command', side_effect=run):
             changes, record = prepare(identity, temporary, Mock(inspect=Mock(return_value={})), {}, apply=True, expected=expected)
