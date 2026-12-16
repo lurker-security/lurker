@@ -1,7 +1,7 @@
 # Native BSD packages
 
 Build and stage the exact product commit on the target BSD using
-`tools/build/packaging/build-unix.py` or the verified remote runner. Then wrap that archive
+`tools/build/packaging/build-unix.py`. Then wrap that archive
 on the same guest, as the build user. The wrapper verifies the archive digest,
 source commit, native audit, packaged payload bytes, links and file ownership.
 It preserves the original staged manifest inside the native package.

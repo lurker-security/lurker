@@ -48,7 +48,6 @@ Check the [QA catalog](CASE_SELECTION.md) before full dispatch.
 | --- | --- |
 | [Acceptance](ACCEPTANCE.md) | Verify independent execution, package reuse, recovery and report replay. |
 | [Host inventory](../ENVIRONMENT_SETUP/INVENTORY.md) | Configure SSH aliases, remote paths, tool locations, fixtures and assigned devices. |
-| [Existing SSH jobs](REMOTE.md) | Run a committed workspace check or a selected native job. |
 | [Round procedure](ROUND.md) | Test supplied packages, resume collection or replay reports. |
 | [Test recipes](RECIPES.md) | Define prerequisite checks, commands, comparisons and native package dispatch. |
 | [OS test scripts](ADAPTERS.md) | Select the worker adapter and native observers for each OS. |

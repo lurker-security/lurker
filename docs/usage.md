@@ -16,7 +16,6 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 | [tools/build/](../tools/build/) | Source checks, private backends and packaging |
 | [tools/qa/](../tools/qa/) | Package tests, [case descriptions](../tools/qa/cases/inventory.json), [fixtures](../tools/qa/fixtures/) and [templates](../tools/qa/templates/) |
 | [tools/standalone/dragonfly/](../tools/standalone/dragonfly/) | [DragonFly development pilots](../DIRECTIVES/TEST_SUITES/platforms/DRAGONFLYBSD.md) that combine staged components with mount checks |
-| [tools/standalone/remote/](../tools/standalone/remote/) | [Remote jobs](../DIRECTIVES/TEST_SUITES/REMOTE.md) for source and native component checks |
 | `DIRECTIVES/` | Markdown instructions, specifications, open plans and roadmap |
 | [docs/qa/](qa/) | Generated [test case inventory](qa/TEST_CASES.html) |
 | [docs/research/](research/) | Engineering studies and inactive source and patch samples |

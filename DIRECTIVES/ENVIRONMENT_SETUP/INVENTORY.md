@@ -143,7 +143,6 @@ Use separate disk serials for the whole-disk and partition assignments when you 
 Use the native kernel name and machine type. On Linux, also read `ID` from `os-release`.
 Accept a machine name alias only if the target profile lists it.
 Verify the native machine identity after login. Two aliases for one machine invalidate the inventory.
-The separate [source job tool](../TEST_SUITES/REMOTE.md) uses the same private `site.toml` file and requires explicit host selection.
 
 ## Setup recipes
 
