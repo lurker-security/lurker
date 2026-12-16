@@ -62,6 +62,7 @@ def retire_set(site, root, plan, protected):
         if not collected(root, plan) or any(release.glob(".using-*")):
             return
         jobs = {}
+        packages = {}
         for name in plan["hosts"]:
             folder = root / "hosts" / name
             if not (folder / "collected.json").exists():
@@ -71,10 +72,16 @@ def retire_set(site, root, plan, protected):
             release_path(release.parent, origin)
             if item["operation"] != origin or item["host"] != name or item["lock_retained"] or item["retained"]:
                 raise ValueError("inconsistent Build receipt")
+            if item["status"] == "PASS":
+                packages[name] = item["package"]
             token = read_json(folder / "request.json")["token"] if origin == root.name else None
             drop = (name, origin) not in protected
             if token or drop:
                 jobs[name] = (item["identity"]["machine"], remove_build, root.name, origin, drop, item["package"], token)
+        if release.exists():
+            manifest = read_json(release / "manifest.json")
+            if manifest.get("build", root.name) != root.name or manifest["packages"] != packages:
+                raise ValueError("coordinator release differs from collected packages")
         expire(site, jobs)
         remove_tree(release)
         remove_tree(root)

@@ -40,6 +40,7 @@ class RetentionTests(unittest.TestCase):
         atomic_json(root / "plan-sha256.json", {"sha256": sha256_file(root / "plan.json")})
         item = dict(operation=previous or name, host="debian", status="PASS", package={"bytes": number if not previous else 1},
                     lock_retained=False, retained=[], identity={"machine": "native"})
+        atomic_json(output / "manifest.json", {"build": name, "packages": {"debian": item["package"]}})
         atomic_json(root / "results.json", dict(operation=name, hosts={"debian": item}))
         folder = root / "hosts/debian"
         for file in ("terminal.json", "collected.json"):
@@ -69,6 +70,16 @@ class RetentionTests(unittest.TestCase):
             for kind in ("build", "packages"):
                 self.assertEqual(sorted(p.name for p in (parent / kind).glob("build-*")),
                                  [p.name for p in rest + [last]])
+
+    def test_replaced_coordinator_release_blocks_both_deletions(self):
+        first, *rest = [self.add(n) for n in range(1, 7)]
+        release = self.root / "packages" / first.name
+        atomic_json(release / "manifest.json", {"build": first.name, "packages": {}})
+        with patch("sys.stderr"):
+            prune_builds(self.site, rest[-1])
+        self.assertTrue(first.exists())
+        self.assertTrue(release.exists())
+        self.assertTrue((self.native / "packages" / first.name).exists())
 
     def test_pin_incomplete_transfer_and_replaced_machine_defer_expiry(self):
         first, second, *rest = [self.add(n) for n in range(1, 9)]
