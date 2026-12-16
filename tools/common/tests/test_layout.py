@@ -10,7 +10,7 @@ class LayoutTests(unittest.TestCase):
     def setUp(self):
         self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.path = self.base / "site.toml"
-        self.text = ('version = 2\nparallel_hosts = 2\noutput_root = "./mother"\n'
+        self.text = ('parallel_hosts = 2\noutput_root = "./mother"\n'
                      '[paths]\ncache_root = "objects"\n[defaults]\nbuild_jobs = 2\noutput_root = "~/lab"\n'
                      + "".join(f'[hosts.{name}]\nssh = "qa-{name}"\n' for name in HOST_IDS)
                      + f'output_root = "{self.base}/mac"\n')
@@ -58,7 +58,7 @@ class LayoutTests(unittest.TestCase):
         for host in qa.selected():
             self.assertEqual(set(host.roots), set(site.roots))
 
-    def test_reject_escape_overlap_and_mixed_schemas_before_provisioning(self):
+    def test_reject_escape_overlap_and_unknown_fields_before_provisioning(self):
         for name in ("", "/", "/tmp", "~/path", "..", "../x", "a/b", "Source", "work", "."):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 self.load(self.text.replace('"objects"', f'"{name}"'))

@@ -1,12 +1,8 @@
-version = 1
 output_root = "./results"
 parallel_hosts = 2
 
 [defaults]
-source_root = "~/lurker-lab/source"
-cache_root = "~/lurker-lab/cache"
-work_root = "~/lurker-lab/work"
-result_root = "~/lurker-lab/results"
+output_root = "~/lurker-lab"
 build_jobs = 2
 
 # Optional in each host table. Each permission defaults to false.

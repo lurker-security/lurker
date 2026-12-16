@@ -22,7 +22,7 @@ from lurker_lab.suites.planning.qualification_scope import FILESYSTEMS
 import test_workspace as fixtures
 
 
-def tool_identity():
+def tool_identity(owner=None):
     package = Path(lurker_lab.__file__).parent
     inventory = {name: sha256_file(path) for name, path in local_files(package) if name != "_build.json"}
     return {"schema": 1, "commit": "a" * 40, "tree": "b" * 40, "files": inventory}
@@ -41,7 +41,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         subprocess.run([self.fixture.git, "-C", str(self.source), "add", "."], check=True)
         subprocess.run([self.fixture.git, "-C", str(self.source), "-c", "user.name=Native fixture", "-c", "user.email=fixture@invalid",
                         "commit", "--quiet", "-m", "Native source asset fixture"], check=True)
-        site = load_site(Path(__file__).resolve().parents[2] / "common/tests/fixtures/site-v1.toml")
+        site = load_site(Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-site.toml")
         self.site = replace(site, output_root=self.fixture.root / "coordinator", fixture_cache=self.fixture.root / "fixture-cache")
 
     def prepare(self, identifier="pilot-native-control", host="debian", suite="smoke"):
@@ -106,7 +106,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             root = prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
         lockfile_sha = sha256_file(self.source / "lurker/Cargo.lock")
         self.assertEqual([call.args[0] for call in admission.call_args_list], ["0" * 64, lockfile_sha])
-        self.assertEqual(root.parent, self.site.output_root / "rounds")
+        self.assertEqual(root.parent, self.site.roots["test_root"] / "rounds")
         self.assertRegex(root.name, r"^round-\d{8}T\d{6}Z-[a-f0-9]{32}$")
         frozen = verify_archive(root)
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
@@ -356,9 +356,9 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
         self.assertEqual(len(frozen["plan"]["plan"]), 361)
         self.assertEqual(frozen["catalog"]["kind"], "implemented-pilot")
-        profiles = read_json(self.site.output_root / "pilots/pilot-native-control/profiles.json")
+        profiles = read_json(self.site.roots["test_root"] / "pilots/pilot-native-control/profiles.json")
         self.assertEqual(set(profiles["hosts"]), set(HOST_IDS))
-        assets = read_json(self.site.output_root / "pilots/pilot-native-control/source-assets.json")
+        assets = read_json(self.site.roots["test_root"] / "pilots/pilot-native-control/source-assets.json")
         self.assertEqual(set(assets["files"]), set(MACOS_ASSETS) | set(LINUX_ASSETS))
         for host in HOST_IDS:
             self.assertNotIn("setup/" + host + ".json", frozen["files"])
@@ -385,7 +385,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
 
     def test_unrelated_installer_output_never_enters_an_eleven_host_plan(self):
         self.site.output_root.mkdir(mode=0o700)
-        atomic_json(self.site.output_root / "setup/001/hosts/openbsd/receipt.json", {"action": "apply", "invalid": True})
+        atomic_json(self.site.roots["setup_root"] / "001/hosts/openbsd/receipt.json", {"action": "apply", "invalid": True})
         root = self.prepare(host="all", suite="implemented")
         frozen = verify_archive(root)
         self.assertEqual(len(frozen["plan"]["plan"]), 361)

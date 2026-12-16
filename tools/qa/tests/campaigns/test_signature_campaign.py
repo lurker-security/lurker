@@ -53,11 +53,11 @@ class SignatureTests(unittest.TestCase):
         from lurker_lab.suites.cli import main
 
         config = self.root / "site.toml"
-        config.write_bytes((Path(__file__).resolve().parents[3] / "common/tests/fixtures/site-v1.toml").read_bytes())
+        config.write_bytes((Path(__file__).resolve().parents[3] / "common/tests/fixtures/local-site.toml").read_bytes())
         args = ["signatures", "--config", str(config), "--packages", str(self.packages),
                 "--host", "freebsd", "--host", "debian"]
         with (patch("shutil.which", return_value=None), redirect_stdout(StringIO()),
               patch("subprocess.Popen", side_effect=AssertionError("unexpected subprocess"))):
             self.assertEqual(main(args), 2)
-        page = (self.root / "results/full-report/index.html").read_text()
+        page = (self.root / "results/test/full-report/index.html").read_text()
         self.assertIn("Missing commands: gpg, gpgv, gpgconf", page)

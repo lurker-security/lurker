@@ -19,6 +19,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS, load_site
+from lurker_lab.common.layout import prepare_layout
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.transport.ssh import Identity, NATIVE_IDENTITIES, inspect_hosts
@@ -55,19 +56,20 @@ class ConsoleCollectionControls(unittest.TestCase):
         self.addCleanup(planner.doCleanups)
         site = planner.site if configure_site is None else configure_site(planner.site)
         site.output_root.mkdir(mode=0o700)
-        round_id = 'eleven-host-console-control'
+        round_id = ('round-' if qualification else 'pilot-') + 'eleven-host-console-control'
         if package:
             from lurker_lab.common.packages import SUFFIX
             round_id = started.strftime("round-%Y%m%dT%H%M%SZ-") + "a" * 32
             for name in HOST_IDS:
                 atomic_bytes(planner.source.parent / "packages" / name / ("fixture" + SUFFIX[name]), name.encode())
-        root = site.output_root / ('rounds' if qualification else 'pilots') / round_id
+        root = site.roots['test_root'] / ('rounds' if qualification else 'pilots') / round_id
         identities = {}
         for host in site.hosts:
             system, arch, distribution = NATIVE_IDENTITIES[host]
             identity = Identity(host, system, arch, 'control', distribution or '', 'control', 1300,
                                 str(planner.fixture.root / ('control-' + host)),
                                 hashlib.sha256(host.encode()).hexdigest(), 'control-boot-' + host, '/usr/bin/sudo')
+            prepare_layout(site.hosts[host].resolved_roots(identity.home))
             identities[host] = identity
 
         launches, downloads, terminal, destinations = Counter(), Counter(), {}, {}
@@ -212,7 +214,7 @@ class ConsoleCollectionControls(unittest.TestCase):
             self.assertEqual(main(control.pilot), 2)
             first = read_json(root / 'reports/1/results.json')
             self.assertEqual(first['counts'], {'PASS': 10, 'MISSING': 1, 'FAIL': 0, 'BLOCKED': 0, 'INVALID': 0, 'planned': 11})
-            full = control.site.output_root / 'full-report/index.html'
+            full = control.site.roots['test_root'] / 'full-report/index.html'
             self.assertEqual(full.read_bytes().count(b'data-outcome="ERROR"'), 1)
             self.assertEqual(first['verdict'], 'INCOMPLETE')
             self.assertEqual({row['host'] for row in first['hosts']}, set(identities))
@@ -231,7 +233,7 @@ class ConsoleCollectionControls(unittest.TestCase):
             self.assertNotIn(b'data-outcome="ERROR"', refreshed)
             self.assertIn(b'data-outcome="NOT RUN"', refreshed)
             with patch.object(subprocess, 'Popen', side_effect=AssertionError('offline report launched a process')):
-                self.assertEqual(main(['full-report', '--output-root', str(control.site.output_root)]), 0)
+                self.assertEqual(main(['full-report', '--output-root', str(control.site.roots['test_root'])]), 0)
             self.assertEqual(full.read_bytes(), refreshed)
             self.assertEqual(second['verdict'], 'PASS')
             self.assertEqual({path: path.read_bytes() for path in original}, original)
@@ -282,7 +284,7 @@ class ConsoleCollectionControls(unittest.TestCase):
 
         def configure(site):
             file = site.output_root.parent / 'alternate.toml'
-            example = Path(__file__).resolve().parents[2] / 'common/tests/fixtures/site-v1.toml'
+            example = Path(__file__).resolve().parents[2] / 'common/tests/fixtures/local-site.toml'
             text = example.read_text().replace('qa-', 'alternate-').split('[hosts.macos.tools]')[0]
             bin_dir = file.parent / 'custom-tools'
             bin_dir.mkdir(mode=0o700)
@@ -594,7 +596,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                 by_name = {case["key"].split("/")[0]: case for case in results["cases"]}
                 self.assertIn("Python", by_name["ubuntu"]["detail"])
                 self.assertEqual(by_name["fedora"]["first_step"], identifier)
-                page = (control.site.output_root / "full-report/index.html").read_text()
+                page = (control.site.roots['test_root'] / "full-report/index.html").read_text()
                 for cause in ("fixture-reader", "fixture-driver", "case-storage-capacity"):
                     self.assertIn(cause, page)
                 record, = (control.root / "hosts/openbsd").glob("*/evidence/*-capacity.json")

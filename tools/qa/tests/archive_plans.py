@@ -92,7 +92,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
     select("0" * 64)
     version = version or tools_identity()
     profiles = {host: load_profile(host) for host in hosts}
-    root = private_directory(site.output_root)
+    root = private_directory(site.roots["test_root"])
     with tempfile.TemporaryDirectory(prefix=".round-inputs-", dir=root) as temporary:
         temporary = Path(temporary)
         source = bundle_source(repo, revision, temporary / "source.bundle")

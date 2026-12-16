@@ -8,7 +8,7 @@ from unittest.mock import patch
 from lurker_lab.common.inventory import HOST_IDS, default_site_path, load_site
 
 
-EXAMPLE = Path(__file__).resolve().parents[2] / "common/tests/fixtures/site-v1.toml"
+EXAMPLE = Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-site.toml"
 
 
 class InventoryTests(unittest.TestCase):
@@ -84,13 +84,13 @@ bytes = 123456
         changes = (
             ('[hosts.debian]\nssh = "qa-debian"', ''),
             ('qa-debian', 'qa-arch'),
-            ('cache_root = "~/lurker-lab/cache"', 'cache_root = "~/lurker-lab/source/cache"'),
+            ('output_root = "~/lurker-lab"', 'cache_root = "~/lurker-lab/source/cache"'),
             ('build_jobs = 2', 'unknown = true\nbuild_jobs = 2'),
             ('qa-debian', '-oProxyCommand=oops'),
             ('build_jobs = 2', 'build_jobs = true'),
             ('parallel_hosts = 2', 'parallel_hosts = 12'),
             ('[hosts.macos]\nssh = "qa-mac"', '[hosts.macos]\nssh = "qa-mac"\nallow_reboot = true'),
-            ('~/lurker-lab/cache', '~/lurker-lab/../cache'),
+            ('~/lurker-lab', '~/lurker-lab/../cache'),
             ('/opt/homebrew/bin/uv', 'uv'),
             ('[hosts.debian]\nssh = "qa-debian"', '[hosts.debian]\nssh = "qa-debian"\ntools = "python"'),
         )
@@ -110,7 +110,8 @@ bytes = 123456
             self.parse(text.replace(path, "openssl"))
 
     def test_overlap_after_home_expansion(self):
-        site = self.parse(EXAMPLE.read_text().replace('cache_root = "~/lurker-lab/cache"', 'cache_root = "/home/other/lurker-lab/source/sub"'))
+        site = self.parse(EXAMPLE.read_text())
+        site.hosts["debian"].roots["cache_root"] = "/home/other/lurker-lab/source/sub"
         with self.assertRaisesRegex(ValueError, "overlaps"):
             site.hosts["debian"].resolved_roots("/home/other")
 

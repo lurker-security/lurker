@@ -1,5 +1,3 @@
-version = 2
-
 # Mother host. The original product checkout is supplied with --repo.
 output_root = "/srv/build/lurker"
 parallel_hosts = 2

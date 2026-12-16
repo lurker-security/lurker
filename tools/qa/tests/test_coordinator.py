@@ -46,13 +46,13 @@ class DurableCoordinatorTests(unittest.TestCase):
         return str(Path(remote_root) / (sha256_file(path) + Path(path).suffix))
 
     def test_invalid_site_exits_before_dispatch_or_preparation(self):
-        example = Path(__file__).resolve().parents[2] / 'common/tests/fixtures/site-v1.toml'
+        example = Path(__file__).resolve().parents[2] / 'common/tests/fixtures/local-site.toml'
         original = example.read_text()
         path = self.fixture.root / 'invalid-site.toml'
         cases = (
             ('[hosts.debian]\nssh = "qa-debian"\n', '', 'hosts must contain exactly'),
             ('qa-debian', 'qa-arch', 'duplicate SSH alias qa-arch'),
-            ('cache_root = "~/lurker-lab/cache"', 'cache_root = "~/lurker-lab/work/cache"', 'overlaps'),
+            ('[defaults]', '[paths]\ncache_root = "work"\n[defaults]', 'overlaps'),
             ('build_jobs = 2', 'unknown = true\nbuild_jobs = 2', 'unknown defaults field unknown'),
         )
         argv = ['pilot', '--config', str(path), '--packages', str(self.fixture.root / 'packages'), '--host', 'all']
