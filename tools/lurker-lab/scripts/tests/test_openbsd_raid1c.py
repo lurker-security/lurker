@@ -8,7 +8,7 @@ import tempfile
 from types import SimpleNamespace
 from unittest import mock
 
-SPEC = importlib.util.spec_from_file_location("openbsd_raid1c_conformance", Path(__file__).parents[1] / "checks/test-openbsd-raid1c.py")
+SPEC = importlib.util.spec_from_file_location("openbsd_raid1c_conformance", Path(__file__).parents[3] / "qa" / "cases/test-openbsd-raid1c.py")
 SUITE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SUITE)
 

@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 import xml.etree.ElementTree as ET
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "checks/test-freebsd-partition-identity.py"
+SCRIPT = Path(__file__).resolve().parents[3] / "qa" / "cases/test-freebsd-partition-identity.py"
 NATIVE = runpy.run_path(str(SCRIPT))
 UUID = "bf0d160b-2baa-4260-bc1c-683e95fdcd53"
 SIZE = 5 * 1024**3

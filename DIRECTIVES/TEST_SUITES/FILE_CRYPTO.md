@@ -23,7 +23,7 @@ Use structured metadata or an independent decoder for these assertions. Never co
 Verify private output permissions. Verify absence of new output and temporary plaintext after each expected rejection.
 Never use an operator keyring, network key lookup, private key dump or recorded terminal password.
 
-`tools/lurker-lab/scripts/checks/test-file-encryption-cli.py` supplies the existing PDF, terminal and multiple-recipient controls.
+`tools/qa/cases/test-file-encryption-cli.py` supplies the existing PDF, terminal and multiple-recipient controls.
 Pass the installed binary explicitly. Its global prerequisite check can stop all three backends.
 In the new suite, attach each capability check to its own cases. A missing CMS provider blocks E07 and E08.
 It cannot cancel E01. Record the actual executable and matching library versions for each external backend.

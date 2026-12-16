@@ -29,14 +29,14 @@ Btrfs, XFS, APFS, UFS2 and ZFS have no qualified disk workflow here.
 
 See [Build source validation](../../BUILD_AND_PACKAGING/CHECKS.md#source-validation) for the Y03 controls. Exclude Y03 from all package selections.
 
-The development mount pilot is `tools/lurker-lab/scripts/checks/dragonfly/pilot.py`.
+The development mount pilot is `tools/build/checks/dragonfly/pilot.py`.
 It uses the job's `LURKER_NATIVE_CACHE_DIR`, `LURKER_TEST_JOB_DIR` and
 `LURKER_TEST_SOURCE_COMMIT`. Give `--payload` a directory with `bitcoin.pdf`,
 `ethereum.pdf`, `transformer.pdf` or `lamport.pdf` as the third PDF, and `page.txt`.
 Y05 runs only `recovery.py` and `installed_product.py` against the installed
 package. It does not run the pilot or stage a development build.
 
-For the Y01 LUKS1 binary-keyfile development control, use the selected Python executable to run `tools/lurker-lab/scripts/checks/test-bsd-keyfiles.py` as root from an administrator-controlled test source. Supply `--backend luks1`, `--binary` with the installed CLI path, and `--commit` with its full product revision. Use `--root` to select a disposable fixture directory below `/tmp`. Run the case once for each specified `--cipher` value. Use `--payload` to select the directory with the [fixed payload files](../FIXTURES.md).
+For the Y01 LUKS1 binary-keyfile development control, use the selected Python executable to run `tools/qa/cases/test-bsd-keyfiles.py` as root from an administrator-controlled test source. Supply `--backend luks1`, `--binary` with the installed CLI path, and `--commit` with its full product revision. Use `--root` to select a disposable fixture directory below `/tmp`. Run the case once for each specified `--cipher` value. Use `--payload` to select the directory with the [fixed payload files](../FIXTURES.md).
 The `--suite bsd-file-storage` selection includes both Y01 file cases. It checks the LUKS1 PBKDF2 and SHA-256 fields before open. It authenticates both VeraCrypt headers with the tcplay profile before open. Each case uses one explicit mount and two Auto mounts. It checks the original filesystem and all five final hashes after normal close and reopen.
 
 The `--suite dragonfly-platform` selection has five Y04 cases. They use gocryptfs on separate plain HAMMER2, UFS1, ext4, exFAT, and NTFS images. On each open, read the capacity through the held backing and mount descriptors. The mount reports capacity in system pages. Its total can be less than the backing total by less than one page. Compare the recorded engine PID and start time with the native process. All three process user IDs must match the login user. Check the file and directory sync steps, the final five hashes, and normal release through the authorized CLI.
@@ -87,15 +87,15 @@ After an interruption, use `lurker-test collect` with the original site and roun
 
 ### Other controls
 
-For the Y08 development control, set `control` to the absolute path of an administrator-controlled copy of `tools/lurker-lab/scripts/checks/test-backends.py`. Set `binary` and `python` to the absolute paths of the installed CLI and selected Python executable. Set `fixtures` to the directory assigned for disposable files. Run `sudo -n -- "$python" -I "$control" --binary "$binary" --root "$fixtures" --backend veracrypt --filesystem fat32`. The script uses a 260 MiB image by default. It records the FAT32 geometry and caller ownership after reopen.
+For the Y08 development control, set `control` to the absolute path of an administrator-controlled copy of `tools/qa/cases/test-backends.py`. Set `binary` and `python` to the absolute paths of the installed CLI and selected Python executable. Set `fixtures` to the directory assigned for disposable files. Run `sudo -n -- "$python" -I "$control" --binary "$binary" --root "$fixtures" --backend veracrypt --filesystem fat32`. The script uses a 260 MiB image by default. It records the FAT32 geometry and caller ownership after reopen.
 
 The `--suite bsd-file-storage` selection includes Y08 on DragonFly BSD. It verifies the supplied native package and installs it when needed. The test login writes and synchronizes a fixed exchange file. The suite checks the FAT32 geometry and caller ownership before and after reopen. It verifies the original file hash and normal release. The suite reads the FAT32 boot sector through the verified mapper with administrator authority.
 
 The same selection runs V01 on a separate 512 MiB VeraCrypt FAT32 file. Verify the FAT32 volume serial and geometry through the original writable mapper on each open. Run the namespace changes and check all five final hashes, the login user's access, and denial for an unrelated account. Verify the two original VeraCrypt header regions and the native inventory after normal close.
 
-For the development CLI and helper component tests in `tools/lurker-lab/scripts/checks/dragonfly/product.py`, use `--fixture-root` to select the assigned plain filesystem for the ciphertext. Use `--mount-root` to select a separate parent directory for the plaintext mountpoints. Use `--payload` to select the directory of fixed payload files for both frontends.
+For the development CLI and helper component tests in `tools/build/checks/dragonfly/product.py`, use `--fixture-root` to select the assigned plain filesystem for the ciphertext. Use `--mount-root` to select a separate parent directory for the plaintext mountpoints. Use `--payload` to select the directory of fixed payload files for both frontends.
 
-For Y05, the worker runs the bundled copy of `tools/lurker-lab/scripts/checks/dragonfly/recovery.py` with `--product-prefix /usr/local` and `--fixture-root` set to the assigned directory for disposable files. The control verifies the installed package before it creates a fixture.
+For Y05, the worker runs the bundled copy of `tools/qa/cases/dragonfly/recovery.py` with `--product-prefix /usr/local` and `--fixture-root` set to the assigned directory for disposable files. The control verifies the installed package before it creates a fixture.
 
 The `--suite bsd-directory-storage` selection runs gocryptfs, CryFS, and Cryptomator on separate HAMMER2, UFS1, exFAT, ext4, and NTFS images. For UFS1, verify the original superblock before attach and match its filesystem ID against the live mount. Keep the plain backing mounted for all three vault opens. Release it after the last close.
 

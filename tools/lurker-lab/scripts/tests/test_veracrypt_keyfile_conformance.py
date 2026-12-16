@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-SPEC = importlib.util.spec_from_file_location("keyfile_conformance", Path(__file__).parents[1] / "checks/test-veracrypt-keyfiles.py")
+SPEC = importlib.util.spec_from_file_location("keyfile_conformance", Path(__file__).parents[3] / "qa" / "cases/test-veracrypt-keyfiles.py")
 suite_module = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(suite_module)
 

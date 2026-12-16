@@ -200,7 +200,7 @@ and hyphens. Use the complete fingerprint of the publisher's actual signing
 key or subkey.
 
 ```sh
-python3 tools/lurker-lab/scripts/checks/release-signatures.py sign /path/to/release \
+python3 tools/qa/cases/release-signatures.py sign /path/to/release \
     --signer "$RELEASE_SIGNING_SUBKEY_FINGERPRINT"
 ```
 
@@ -216,7 +216,7 @@ also follows each distribution's trust rules. Keep the verification keyring
 current because GnuPG's `gpgv` trusts the keyring for key status.
 
 ```sh
-python3 tools/lurker-lab/scripts/checks/release-signatures.py verify /path/to/downloads \
+python3 tools/qa/cases/release-signatures.py verify /path/to/downloads \
     --signer "$RELEASE_SIGNING_SUBKEY_FINGERPRINT" \
     --keyring /path/to/trusted-publisher.gpg --artifact lurker_0.1.0_amd64.deb
 ```

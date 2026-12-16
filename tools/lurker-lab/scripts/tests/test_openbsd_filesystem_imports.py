@@ -13,9 +13,9 @@ import unittest
 from unittest import mock
 
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS / "checks"))
-SPEC = importlib.util.spec_from_file_location("openbsd_filesystem_imports", SCRIPTS / "checks/test-openbsd-filesystem-imports.py")
+SCRIPTS = Path(__file__).resolve().parents[3] / "qa"
+sys.path.insert(0, str(SCRIPTS / "cases"))
+SPEC = importlib.util.spec_from_file_location("openbsd_filesystem_imports", SCRIPTS / "cases/test-openbsd-filesystem-imports.py")
 IMPORTS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(IMPORTS)
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Exercise CLI terminal prompts and desktop helper JSON on disposable images.
 Run outside a filesystem sandbox:
-  python tools/lurker-lab/scripts/checks/test-linux-frontends.py lurker/target/release --unprivileged
-  python tools/lurker-lab/scripts/checks/test-linux-frontends.py lurker/target/release  # cached/NOPASSWD sudo
+  python tools/qa/cases/test-linux-frontends.py lurker/target/release --unprivileged
+  python tools/qa/cases/test-linux-frontends.py lurker/target/release  # cached/NOPASSWD sudo
 Never accesses an existing vault. All test sources live in one fresh /tmp directory.
 """
 import errno

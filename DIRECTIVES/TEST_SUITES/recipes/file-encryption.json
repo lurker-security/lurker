@@ -9,7 +9,7 @@
     },
     {
       "name": "pdf-round-trips",
-      "commands": [["{python}", "tools/lurker-lab/scripts/checks/test-file-encryption-cli.py"]],
+      "commands": [["{python}", "tools/qa/cases/test-file-encryption-cli.py"]],
       "timeout": 600
     }
   ],

@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "checks/test-openbsd-package-signatures.py"
+SCRIPT = Path(__file__).resolve().parents[3] / "qa" / "cases/test-openbsd-package-signatures.py"
 SPEC = importlib.util.spec_from_file_location("openbsd_signature_script", SCRIPT)
 NATIVE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(NATIVE)

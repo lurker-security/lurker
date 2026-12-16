@@ -1,9 +1,16 @@
 """Capacity guard regression from the measured native UFS1/FUSE mismatch."""
 from types import SimpleNamespace
 import unittest
+import sys
 from unittest.mock import patch
 
-from backing import backing_capacity
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "checks/dragonfly"))
+try:
+    from backing import backing_capacity
+finally:
+    sys.path.pop(0)
 
 
 class BackingCapacityTests(unittest.TestCase):

@@ -7,10 +7,15 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import sys
 from unittest.mock import Mock, patch
 
-import installed_product
-import product
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "checks/dragonfly"))
+try:
+    import product
+    from product import installed_product
+finally:
+    sys.path.pop(0)
 
 
 class InstalledProductTests(unittest.TestCase):

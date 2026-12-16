@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-spec = importlib.util.spec_from_file_location("window_probe", Path(__file__).parents[1] / "checks/test-desktop-window.py")
+spec = importlib.util.spec_from_file_location("window_probe", Path(__file__).parents[3] / "qa" / "cases/test-desktop-window.py")
 probe = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(probe)
 

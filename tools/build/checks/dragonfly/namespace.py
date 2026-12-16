@@ -7,15 +7,20 @@ import os
 from pathlib import Path
 import platform
 import subprocess
+import sys
 
 
 def main():
     if platform.system() != 'DragonFly' or not os.getuid() or os.getuid() != os.geteuid():
         raise RuntimeError('Native caller namespace test required')
-    original = Path(__file__).resolve().parents[1] / 'test-mounted-namespace.py'
+    original = Path(__file__).resolve().parents[3] / 'qa/cases/test-mounted-namespace.py'
     spec = importlib.util.spec_from_file_location('namespace_workload', original)
     workload = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(workload)
+    sys.path.insert(0, str(original.parent))
+    try:
+        spec.loader.exec_module(workload)
+    finally:
+        sys.path.pop(0)
     helper = Path(os.environ['LURKER_DFLY_NATIVE'])
     digest = hashlib.sha256(helper.read_bytes()).hexdigest()
     if digest != os.environ['LURKER_DFLY_NATIVE_SHA256']:

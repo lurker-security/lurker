@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-spec = importlib.util.spec_from_file_location("package_runner", Path(__file__).resolve().parents[1] / "checks/test-linux-package.py")
+spec = importlib.util.spec_from_file_location("package_runner", Path(__file__).resolve().parents[3] / "qa" / "cases/test-linux-package.py")
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 

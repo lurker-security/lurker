@@ -32,7 +32,7 @@ UFS1 and HAMMER2 have no qualified product route.
 | M06 | Request a device create without force on the owned virtual partition. Test whole-disk and mounted-partition refusal with disposable images. | Each request fails before publication or formatting. The partition table and sentinel bytes match the baseline. |
 
 For M02, allocate at least 2049 MiB for Btrfs and 513 MiB for XFS.
-Use `tools/lurker-lab/scripts/checks/test-macos-package.py`, `tools/build/checks/test-macos-gocryptfs-fuse-t.py` and the native guardian controls in `tools/build/checks/macos-guardian-controls.py`.
+Use `tools/qa/cases/test-macos-package.py`, `tools/build/checks/test-macos-gocryptfs-fuse-t.py` and the native guardian controls in `tools/build/checks/macos-guardian-controls.py`.
 Keep app launch, helper/callback coverage and actual UI storage interaction distinct.
 Exclude OS reboot and cross-host Linux/macOS interchange from this profile.
 

@@ -2,7 +2,7 @@
 """Native CLI/helper credential checks on disposable LUKS headers; no root needed.
 
 Build first: cargo build --manifest-path lurker/Cargo.toml -p lurker-cli -p lurker-helper
-Run: python tools/lurker-lab/scripts/checks/test-credentials.py lurker/target/debug
+Run: python tools/qa/cases/test-credentials.py lurker/target/debug
 """
 import argparse
 import errno

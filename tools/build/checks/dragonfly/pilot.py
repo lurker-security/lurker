@@ -59,7 +59,7 @@ def root_pilot():
     account = pwd.getpwuid(uid)
     groups = os.getgrouplist(account.pw_name, account.pw_gid)
     caller = {'user': uid, 'group': account.pw_gid, 'extra_groups': groups}
-    source, mountpoint, checks, payload = map(Path, sys.argv[1:])
+    source, mountpoint, tools, payload = map(Path, sys.argv[1:])
     native, engine = prefix / 'lurker-dragonfly-native', prefix / 'gocryptfs'
     sourcefd, targetfd, parentfd = opened(source), opened(mountpoint), opened(mountpoint.parent)
     for fd in [sourcefd, targetfd]:
@@ -165,9 +165,9 @@ def root_pilot():
                     raise RuntimeError('Stale source identity affected the current engine')
                 current['stale_source_refused'] = True
                 current['fsid_reused'] = previous['fsid'] == row['fsid']
-            run([sys.executable, checks / 'test-mounted-payload.py', phase, mountpoint, payload], True)
+            run([sys.executable, tools / 'qa/cases/test-mounted-payload.py', phase, mountpoint, payload], True)
             if number == 0:
-                run([sys.executable, checks / 'dragonfly/namespace.py', mountpoint,
+                run([sys.executable, tools / 'build/checks/dragonfly/namespace.py', mountpoint,
                      '--expect-mount-id', row['fsid'], '--expect-source', native_source, '--expect-fstype', 'fuse',
                      '--expect-euid', str(uid), '--receipt', source.parent / 'namespace.json',
                      '--protect-tree', 'Lurker test payload'], True)
@@ -267,7 +267,7 @@ def caller_pilot():
     if shared:
         build = Path(shared)
         manifest = json.loads((build / 'gocryptfs.json').read_text())
-        root = Path(__file__).resolve().parents[5] / 'lurker'
+        root = Path(__file__).resolve().parents[4] / 'lurker'
         patches = ['native/folder/gocryptfs/dragonfly/gocryptfs.patch',
                    'native/folder/gocryptfs/dragonfly/go-fuse.patch']
         if manifest['target'] != {'GOOS': 'dragonfly', 'GOARCH': 'amd64'} or manifest['patches'] != {
@@ -330,8 +330,8 @@ def caller_pilot():
                    input=password, check=True, timeout=120)
     (fixture / 'invocation.json').write_text(json.dumps({'prefix': str(prefix), 'target': str(target),
         'source': str(source), 'candidate': manifest}, indent=2) + '\n')
-    checks = Path(__file__).resolve().parents[1]
-    process = subprocess.run(['sudo', '-n', str(prefix / 'pilot.py'), str(source), str(target), str(checks), str(payload)],
+    tools = Path(__file__).resolve().parents[3]
+    process = subprocess.run(['sudo', '-n', str(prefix / 'pilot.py'), str(source), str(target), str(tools), str(payload)],
                              input=password, capture_output=True, timeout=540)
     (fixture / 'root-pilot.stdout').write_bytes(process.stdout)
     (fixture / 'root-pilot.stderr').write_bytes(process.stderr)

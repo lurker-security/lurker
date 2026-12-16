@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-SCRIPTS = Path(__file__).resolve().parents[1]
+SCRIPTS = Path(__file__).resolve().parents[3] / "qa"
 SCRIPT = Path(__file__).resolve().parents[4] / "tools/build/backends/dragonfly/build.py"
 SPEC = importlib.util.spec_from_file_location("dragonfly_go_controls", SCRIPT)
 controls = importlib.util.module_from_spec(SPEC)
@@ -17,7 +17,7 @@ SPEC.loader.exec_module(controls)
 FREEZE_SPEC = importlib.util.spec_from_file_location("dragonfly_go_freeze", SCRIPT.with_name("freeze.py"))
 freeze = importlib.util.module_from_spec(FREEZE_SPEC)
 FREEZE_SPEC.loader.exec_module(freeze)
-RECOVERY_SPEC = importlib.util.spec_from_file_location("dragonfly_go_recovery", SCRIPTS / "checks/dragonfly/recovery.py")
+RECOVERY_SPEC = importlib.util.spec_from_file_location("dragonfly_go_recovery", SCRIPTS / "cases/dragonfly/recovery.py")
 recovery = importlib.util.module_from_spec(RECOVERY_SPEC)
 RECOVERY_SPEC.loader.exec_module(recovery)
 

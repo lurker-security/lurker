@@ -1,6 +1,6 @@
 # Existing test scripts
 
-Use this map when you select assertions for a recipe. Use `tools/lurker-lab/scripts/checks/` for the table below.
+Use this map when you select assertions for a recipe. Use `tools/qa/cases/` for the table below.
 Add the prefix `test-` to each name. Add `.py` unless the name ends in `.sh`.
 The destination identifies the required evidence class. Review each assertion before reuse.
 
@@ -13,18 +13,21 @@ The destination identifies the required evidence class. Review each assertion be
 | folder-backends, cryptomator | V02 and R02. Select only the declared engines and backing types. |
 | folder-crash, cryptomator-child-crash, cryptomator-fence | R03 and platform close checks. Observe the actual worker and protected mountpoint. |
 | linux-bundled, linux-creator, linux-package, macos-package | B04–B06. Match packaged engines and installed bytes. Use the installed path for runtime checks. |
-| linux-block-package, linux-core.sh, linux-cross-mode, linux-force-package, linux-loop-lease | Linux V01, V09 and L01–L03. Prove loop ownership before any device change. |
-| linux-userspace.sh, linux-userspace-extra | Login-user VeraCrypt and filesystem compatibility. Development overrides give component evidence only. |
+| linux-block-package, linux-cross-mode, linux-force-package, linux-loop-lease | Linux V01, V09 and L01–L03. Prove loop ownership before any device change. |
+| linux-userspace-extra | Login-user VeraCrypt and filesystem compatibility. Development overrides give component evidence only. |
 | linux-filesystem-round, linux-filesystem-imports, gentoo-native-fresh | Linux V01, V02 and D01–D06. Use the selected distribution and current driver cohort. |
-| macos-filesystems, macos-gocryptfs-fuse-t, build-macos-lkl-filesystem-driver | M01–M06. Keep driver build, native controls and installed workflows distinct. |
+| macos-filesystems | M01–M06. Keep driver build, native controls and installed workflows distinct. |
 | bsd-veracrypt, freebsd-filesystem-imports, openbsd-filesystem-imports, openbsd-raid1c | BSD V01 and V03, O01–O05. Use ordinary mount for current reader cases. |
-| dragonfly-cryfs-retained-fixes, dragonfly-filesystem-imports | Y01–Y08. Use admitted native routes and the active patches. Research imports give no writable credit. |
-| build-netbsd-lkl | Component control only. No NetBSD Btrfs/XFS product admission follows from a driver build. |
+| dragonfly-filesystem-imports | Y01–Y08. Use admitted native routes and the active patches. Research imports give no writable credit. |
 | folder-fault | Separate bounded fault campaign. Run only on an assigned disposable target. |
 
-[C06](CAMPAIGNS.md#abrupt-power-loss) uses `powerloss_case.py` and `powerloss_workload.py` in `tools/lurker-lab/scripts/checks/`. The operator supplies the external power controller.
+[C06](CAMPAIGNS.md#abrupt-power-loss) uses `powerloss_case.py` and `powerloss_workload.py` in `tools/qa/cases/`. The operator supplies the external power controller.
 
-Use `tools/lurker-lab/scripts/checks/macos_cli.py` for native terminal controls. Use Rust workspace tests for parser, profile, recovery and Slint checks.
+Build owns the Linux Cargo launchers and the optional DragonFly CryFS and macOS FUSE-T checks in `tools/build/checks/`.
+Environment owns the macOS and NetBSD driver controls in `tools/environment/tests/`.
+Run these separately from installed package QA.
+
+Use `tools/qa/cases/macos_cli.py` for native terminal controls. Use Rust workspace tests for parser, profile, recovery and Slint checks.
 Bind each applicable ignored native Rust test to a named recipe, its environment and its privilege.
 Record an excluded test name and scope when the recipe cannot use it.
 Use `tools/lurker-lab/scripts/tests/` for Python unit tests. Use the native adapter tests in the selected backend build.

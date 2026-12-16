@@ -12,9 +12,9 @@ Require explicit checks for the fault target, the observed error or exit, and th
 
 | Campaign | Procedure and acceptance |
 | --- | --- |
-| Full backing store and I/O faults | Run `tools/lurker-lab/scripts/checks/test-folder-fault.py` for a full backing store. Run `tools/lurker-lab/scripts/checks/test-folder-io-error.py` for a native Linux I/O error. Record the operation that failed and verify the committed data after reopen. Record failed worker exits and final cleanup. Exclude DragonFly full-storage workloads. |
+| Full backing store and I/O faults | Run `tools/qa/cases/test-folder-fault.py` for a full backing store. Run `tools/qa/cases/test-folder-io-error.py` for a native Linux I/O error. Record the operation that failed and verify the committed data after reopen. Record failed worker exits and final cleanup. Exclude DragonFly full-storage workloads. |
 | Abrupt power loss | The administrator supplies an isolated disposable host and the external power cut. The suite writes and commits test data on that host, then verifies the data after restart. Record ordinary reopen and any copied-image repair separately. |
-| Browser profile | On supported Linux and BSD fixtures run the installed CLI with `tools/lurker-lab/scripts/checks/test-backends.py --firefox` or OpenBSD RAID1C's `tools/lurker-lab/scripts/checks/test-openbsd-raid1c.py --owner-user --firefox`, supplying the browser path. As the invoking user write a generated value from a loopback page, close and reopen the vault, then read it in a second Firefox process. |
+| Browser profile | On supported Linux and BSD fixtures run the installed CLI with `tools/qa/cases/test-backends.py --firefox` or OpenBSD RAID1C's `tools/qa/cases/test-openbsd-raid1c.py --owner-user --firefox`, supplying the browser path. As the invoking user write a generated value from a loopback page, close and reopen the vault, then read it in a second Firefox process. |
 | Release signature | Use a disposable signing identity. Verify the signed full inventory and a single downloaded artifact. Alter a copy of the inventory and a copy of an artifact independently and require rejection. On OpenBSD verify that an unenrolled signer is rejected, the enrolled intact package is accepted, and a modified copy fails native verification. |
 | OpenBSD RAID1C descriptor | Remove only the descriptor on a closed fixture. Auto must refuse without changing either member. Reopen with explicit membership, restore the private descriptor, then verify Auto and both payload reads. |
 | macOS Cryptomator mountpoint | On unexpected FSKit detach require plaintext writes to the underlying directory to fail. Verify explicit recovery preserves a replacement and restores permissions only on the verified original. Use C07. |
@@ -31,7 +31,7 @@ lurker-test campaign --config site.toml --packages ./packages --host macos --cam
 
 The installed CLI selects `Contents/Helpers` before `LURKER_BACKEND_DIR`.
 See `private_program` in [folder.rs](../../lurker/crates/lurker-core/src/folder.rs).
-The wrapper in `tools/lurker-lab/scripts/checks/test-cryptomator-fence.py` cannot own that JVM.
+The wrapper in `tools/qa/cases/test-cryptomator-fence.py` cannot own that JVM.
 It still returns exit 2 for the installed app. C07 uses the installed
 helper unchanged. Do not substitute a development CLI or a VM.
 

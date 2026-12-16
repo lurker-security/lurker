@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-SPEC = importlib.util.spec_from_file_location("bsd_keyfiles", Path(__file__).parents[1] / "checks/test-bsd-keyfiles.py")
+SPEC = importlib.util.spec_from_file_location("bsd_keyfiles", Path(__file__).parents[3] / "qa" / "cases/test-bsd-keyfiles.py")
 HARNESS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(HARNESS)
 

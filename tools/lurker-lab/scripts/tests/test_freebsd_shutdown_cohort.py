@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "checks/test-freebsd-shutdown-cohort.py"
+SCRIPT = Path(__file__).resolve().parents[3] / "qa" / "cases/test-freebsd-shutdown-cohort.py"
 NATIVE = runpy.run_path(str(SCRIPT))
 CONFIGURE = NATIVE["configured_cohort"]
 BUDGET = NATIVE["measured_budget"]
