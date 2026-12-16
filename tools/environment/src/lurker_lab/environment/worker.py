@@ -24,6 +24,7 @@ from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
 from lurker_lab.common.checks import age_probe, cms_probe, gnupg_probe
 from . import activation, build_inputs, freebsd_guardian, linux_filesystem, linux_ufs2, netbsd_fuse, report_runtime, sdks, tool_aliases
+from . import linux_drivers
 from .linux_ufs_formatter import prepare_formatter
 
 
@@ -215,7 +216,6 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
             header_settings['packages_ready'], 'Restore the frozen native kernel development packages.'))
     # The first Apply must see the permissions and headers it just installed.
     capabilities.extend(probe_capabilities(host, identity, profile, alias_directory))
-    capabilities.extend(linux_kernel.probe(identity, job))
     exported = {"PATH": environment["PATH"]}
     if host.id == "gentoo" and environment.get("LURKER_GO_LICENSE_DIR"):
         exported["LURKER_GO_LICENSE_DIR"] = environment["LURKER_GO_LICENSE_DIR"]
@@ -283,6 +283,11 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
             changes.extend(native_changes)
             capabilities.append(native_capability)
     if identity.system == "Linux":
+        drivers = linux_kernel.probe(identity, job)
+        driver_changes, drivers = linux_drivers.prepare(
+            host, identity, roots, build_source, build_environment, lock_owner, job, drivers)
+        changes.extend(driver_changes)
+        capabilities.extend(drivers)
         formatter_changes, formatter_capability = prepare_formatter(
             host, identity, roots, environment, lock_owner, job, apply=request["action"] == "apply",
         )
