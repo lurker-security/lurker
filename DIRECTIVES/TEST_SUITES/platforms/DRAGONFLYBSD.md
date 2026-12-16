@@ -66,7 +66,7 @@ To assign a disk, supply one disposable ATA guest disk with 512-byte sectors. Gi
 
 In `tools/conf/site.toml`, add one `[[hosts.dragonflybsd.devices]]` entry. Set `kind` to `guest-disk` and `transport` to `ata`. Set `serial` to the disk serial shown in `/dev/serno`, `bytes` to the whole disk size, and `partition_uuid` to the partition GUID shown by `gpt show -g`. Supply a disk that the system does not use for mounts, swap, or dump storage.
 
-Run `lurker-test pilot --packages ./packages --host dragonflybsd --suite dragonfly-device`. V01 runs LUKS1 and VeraCrypt on the assigned partition with HAMMER2, UFS1, ext4, exFAT, and NTFS. Y02 runs VeraCrypt with HAMMER2. Each V01 and Y02 partition case requires its matching file case to pass first. The suite checks the disk serial, GPT extent, kernel device number, and active use before it runs `create --force`. For LUKS1, it checks the metadata digest on the original partition and against the private native metadata copy. It also checks the two native mappings for that partition. For VeraCrypt, it checks both original header digests and the native encryption mapping. On each open it checks the DATA and cluster IDs for HAMMER2 and the live filesystem ID against the superblock for UFS1. After normal close it checks the original metadata and storage inventory.
+Run `lurker-test pilot --build BUILD_ID --host dragonflybsd --suite dragonfly-device`. V01 runs LUKS1 and VeraCrypt on the assigned partition with HAMMER2, UFS1, ext4, exFAT, and NTFS. Y02 runs VeraCrypt with HAMMER2. Each V01 and Y02 partition case requires its matching file case to pass first. The suite checks the disk serial, GPT extent, kernel device number, and active use before it runs `create --force`. For LUKS1, it checks the metadata digest on the original partition and against the private native metadata copy. It also checks the two native mappings for that partition. For VeraCrypt, it checks both original header digests and the native encryption mapping. On each open it checks the DATA and cluster IDs for HAMMER2 and the live filesystem ID against the superblock for UFS1. After normal close it checks the original metadata and storage inventory.
 
 The same package cycle runs eighteen V02 directory cases. It runs gocryptfs, CryFS, and Cryptomator on separate HAMMER2, UFS1, exFAT, ext4, and NTFS images and on a plain HAMMER2 partition. Each V02 partition case requires its matching HAMMER2 image case to pass first. The script verifies that the partition is idle and creates a plain DATA filesystem. It checks both accounts and the final hashes. It then closes the vault, unmounts DATA, and verifies that the partition is idle.
 
@@ -75,7 +75,7 @@ The same package cycle runs eighteen V02 directory cases. It runs gocryptfs, Cry
 Set `hosts.dragonflybsd.allow_reboot = true` only for a disposable guest that will accept SSH after a normal reboot. Use the [private virtual disk](#private-virtual-disk) or an [assigned data partition](#assigned-data-partition). **The test formats the partition once.** Select the saved PKG from the original build.
 
 ```sh
-lurker-test pilot --packages ./packages \
+lurker-test pilot --build BUILD_ID \
   --host dragonflybsd --suite dragonfly-reboot --case Y07
 ```
 
