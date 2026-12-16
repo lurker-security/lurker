@@ -97,8 +97,8 @@ shutil.copyfile(''' + repr(str(self.seed)) + ''',output/"package.tar.gz")
         self.assertFalse(list((self.root / "results").rglob("*-staged.tar.gz")))
 
     def test_failed_stage_is_preserved_only_from_the_original_build(self):
-        cache, output = self.root / 'native-cache', self.root / 'staged'
-        run = cache / 'Linux-x86_64' / 'run-20261210T025031Z-43084'
+        output = self.root / 'staged'
+        run = output.parent / 'run-20261210T025031Z-43084'
         run.mkdir(parents=True)
         record, log, console = run / 'result.json', run / 'native-link.log', self.root / 'console'
         data = b'Original linker diagnostic\n'
@@ -112,10 +112,10 @@ shutil.copyfile(''' + repr(str(self.seed)) + ''',output/"package.tar.gz")
         result = {'status': 'completed', 'exit': 1, 'published_log': 'console-log', 'log': console, 'process': {'pid': 43084}}
         case = Mock()
         case.add_log.return_value = 'stage-log'
-        self.assertEqual(failed_build_stage(case, result, cache, output, commit, self.identity), 'stage-log')
+        self.assertEqual(failed_build_stage(case, result, output, commit), 'stage-log')
         case.add_log.assert_called_once_with('native-build-failed-stage', data)
         case.add_log.reset_mock()
-        self.assertEqual(failed_build_stage(case, result | {'process': {'pid': 43085}}, cache, output, commit, self.identity), 'console-log')
+        self.assertEqual(failed_build_stage(case, result | {'process': {'pid': 43085}}, output, commit), 'console-log')
         with log.open("wb") as stream:
             stream.seek(17 * 1024**2)
             stream.write(data)
@@ -123,7 +123,7 @@ shutil.copyfile(''' + repr(str(self.seed)) + ''',output/"package.tar.gz")
             stage["log_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
         record.write_bytes(json_bytes(dict(schema=1, source_commit=commit, status="failed", stages=[stage])))
         console.write_text(json.dumps(stage) + "\n" + json.dumps(summary) + "\n")
-        self.assertEqual(failed_build_stage(case, result, cache, output, commit, self.identity), "stage-log")
+        self.assertEqual(failed_build_stage(case, result, output, commit), "stage-log")
         diagnostic = case.add_log.call_args.args[1]
         self.assertEqual(len(diagnostic), 16384)
         self.assertTrue(diagnostic.endswith(data))
@@ -132,11 +132,11 @@ shutil.copyfile(''' + repr(str(self.seed)) + ''',output/"package.tar.gz")
             record.write_bytes(json_bytes(dict(schema=1, source_commit=commit, status="failed", stages=[stage])))
             console.write_text(json.dumps(stage) + "\n" + json.dumps(summary) + "\n")
             with self.assertRaises(BuildStopped) as caught:
-                failed_build_stage(case, result, cache, output, commit, self.identity)
+                failed_build_stage(case, result, output, commit)
             self.assertEqual(caught.exception.status, expected)
         case.add_log.reset_mock()
         log.write_bytes(b'Changed linker diagnostic\n')
-        self.assertEqual(failed_build_stage(case, result, cache, output, commit, self.identity), 'console-log')
+        self.assertEqual(failed_build_stage(case, result, output, commit), 'console-log')
         case.add_log.assert_not_called()
 
 
