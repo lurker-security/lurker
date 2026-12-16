@@ -553,4 +553,5 @@ All controls retain an inert installed-CLI boundary and map native refusals to t
 They do not qualify an installed Lurker artifact or prove its native diagnostic mapping.
 VM controls supply no native Mac acceptance.
 
-The [SSH development recipe](../../tools/standalone/remote/recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
+For a development check, run `python tools/qa/cases/test-file-encryption-cli.py --binary <path-to-lurker>` with an existing CLI build.
+The installed-package cases use the candidate binary.

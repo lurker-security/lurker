@@ -108,9 +108,10 @@ The ext4 cases use a new 512 MiB image. The suite verifies the volume UUID, the 
 Match the volume serial, source vnode and native mount before and after writes on each plain backing. Verify normal unmount.
 
 The same selection includes Y05. The worker uses the installed gocryptfs engine and helper with a private fixture. It verifies the same native FSID after each replacement attempt. It checks the replacement sentinel, the refused startup, and the original storage inventory after the last close.
-Use the [CryFS component recipe](../../../tools/standalone/remote/recipes/dragonfly-retained-fixes.json) for the block publication and workspace controls.
 Verify the private Java runtime and stock libfuse2 route for Cryptomator.
 Exclude full-storage workloads and kernel-panic reproduction.
 If ordinary I/O stalls, retain the fixture and report the interrupted phase.
 
-The remote harness accepts the [build controls](../../../tools/standalone/remote/recipes/dragonfly-build-recipe.json) as a component job recipe.
+For a separate CryFS block publication check, prepare the [native inputs](../../ENVIRONMENT_SETUP/HOSTS.md#dragonfly-native-go-component-inputs).
+Set `LURKER_TEST_JOB_DIR` to a new private job directory with a unique name and `LURKER_TEST_SOURCE_COMMIT` to the checked-out commit.
+As the login user, run `python tools/build/checks/test-dragonfly-cryfs-retained-fixes.py` from the repository root.

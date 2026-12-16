@@ -35,7 +35,7 @@ python tools/qa/lurker_test.py --help
 The installed commands are `lurker-env`, `lurker-build` and `lurker-test`.
 Each accepts the same arguments as its checkout launcher. Setup prepares the hosts.
 Build produces the packages. QA accepts existing packages and can test them repeatedly.
-The optional remote jobs in `tools/standalone/remote/` use the same site configuration and separate [development recipes](../tools/standalone/remote/recipes/).
+Use `lurker-build validate` for [source checks](../DIRECTIVES/BUILD_AND_PACKAGING/CHECKS.md#source-validation) on the configured hosts.
 
 For Python imports from the checkout, set `PYTHONPATH=tools/common/src`.
 Each tool has its own `src/` and `tests/`. The shared package loads the other

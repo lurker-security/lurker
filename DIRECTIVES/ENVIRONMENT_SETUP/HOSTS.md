@@ -137,6 +137,11 @@ For opt-in logout and shutdown integration see [managed close hooks](SHUTDOWN.md
 
 ## DragonFly native Go component inputs
 
-For the optional Go ABI job, use `go-inputs/` in the remote runner's native cache. Supply the pinned gocryptfs source tar as `gocryptfs-pinned-source.tar` and the Go module and compiler caches under `go-native-cache/{mod,build}`. If the system does not install `/usr/include/vfs/fuse/fuse_abi.h`, supply the pinned wire header under `base-source/sys/vfs/fuse/`. With the pinned native Go toolchain installed, run `python tools/build/backends/dragonfly/freeze.py --base "$inputs" --workspace "$inputs/sources" --evidence "$inputs/manifests"` as the login user, where `inputs` is the absolute `go-inputs` directory. The freeze verifies the source and headers and creates both output directories. The [native Go recipe](../../tools/standalone/remote/recipes/dragonfly-build-recipe.json) reads those outputs.
+For DragonFly Y03, put `go-inputs/` under the host's configured cache root.
+Supply the pinned gocryptfs source as `gocryptfs-pinned-source.tar` and the Go module cache under `go-native-cache/mod/`.
+If the system does not install `/usr/include/vfs/fuse/fuse_abi.h`, supply the pinned wire header under `base-source/sys/vfs/fuse/`.
+[Build validation](../BUILD_AND_PACKAGING/CHECKS.md#source-validation) runs the native freeze and build checks with the pinned Go toolchain.
 
-The optional [CryFS blockstore control](../../tools/standalone/remote/recipes/dragonfly-retained-fixes.json) reads `cryfs-inputs/` in the same native cache. Supply the pinned upstream checkout under `source/`, the matching durability-patched source under `patched/` and its native static libraries under `patched-build/`. The control checks the source and library digests before compiling the blockstore fixture.
+For the optional [CryFS blockstore check](../../tools/build/checks/test-dragonfly-cryfs-retained-fixes.py), set `LURKER_NATIVE_CACHE_DIR` to the native cache directory.
+Under `cryfs-inputs/` in that directory, supply the pinned upstream checkout in `source/`, the matching durability-patched source in `patched/` and its native static libraries in `patched-build/`.
+The check verifies the source and library digests before it compiles the blockstore fixture.
