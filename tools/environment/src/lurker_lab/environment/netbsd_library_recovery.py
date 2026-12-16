@@ -14,7 +14,7 @@ def reconcile(root, request_sha256, token):
     root = Path(root)
     if not re.fullmatch(r"[a-f0-9]{64}", request_sha256):
         raise ValueError("native library recovery requires the frozen setup request digest")
-    path = root.parent.parent / (request_sha256 + ".json")
+    path = root / "request.json"
     if path.is_symlink() or sha256_file(path) != request_sha256:
         raise ValueError("native library recovery request digest mismatch")
     request = read_json(path)
