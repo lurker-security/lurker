@@ -12,7 +12,7 @@ from lurker_lab.environment.cli import run_host
 
 class VerifyBootstrapTests(unittest.TestCase):
     def test_contended_lock_is_retained_only_when_ownership_is_ours_or_unclear(self):
-        host = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml").hosts["debian"]
+        host = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml").hosts["debian"]
         identity = SimpleNamespace(home="/home/tester")
         token = "a" * 32
         manifest = {"action": "apply", "operation": "20261207T003914Z-46870c06", "tokens": {host.id: token}}
@@ -34,7 +34,7 @@ class VerifyBootstrapTests(unittest.TestCase):
                 install.assert_not_called()
 
     def test_missing_git_or_python_does_not_install_or_start_a_worker(self):
-        host = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml").hosts["debian"]
+        host = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml").hosts["debian"]
         for tools, missing in (({"python": "", "git": ""}, ["python", "git"]),
                                ({"python": "/usr/bin/python3", "git": ""}, ["git"])):
             with self.subTest(tools=tools), tempfile.TemporaryDirectory() as temporary:

@@ -15,7 +15,7 @@ from lurker_lab.environment.worker import execute
 
 class WorkerTests(unittest.TestCase):
     def inputs(self, root, host_id="debian"):
-        host = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml").hosts[host_id]
+        host = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml").hosts[host_id]
         host = replace(host, roots={name: str(root / name) for name in host.roots})
         identity = Identity(host_id, "Linux", "x86_64", "6.12", "arch" if host_id == "archlinux" else "debian",
                             "" if host_id == "archlinux" else "13", 1001,

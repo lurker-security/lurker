@@ -116,7 +116,7 @@ class JobTests(unittest.TestCase):
                        "site": str(site), "files": inventory(site)}
             request, tools, job = root / "request.json", root / "tools.zip", root / "job"
             config = root / "site.toml"
-            example = Path(__file__).resolve().parents[3] / "common/examples/site.toml"
+            example = Path(__file__).resolve().parents[2] / "common/examples/site.toml"
             config.write_text(example.read_text().replace("/srv/build/lurker", str(root / "lab")))
             site_data = load_site(config, package_qa=True)
             host = site_data.hosts["debian"]

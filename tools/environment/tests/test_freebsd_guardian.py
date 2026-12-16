@@ -89,7 +89,7 @@ class FreeBSDGuardianTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "lklfuse").write_bytes(b"native ELF fixture")
-            checkout = Path(__file__).resolve().parents[4]
+            checkout = Path(__file__).resolve().parents[3]
             recipe = script_input(checkout, BUILDER)
             _, inputs = fingerprint(checkout, [recipe, *RECIPES], {})
             self.assertEqual(set(inputs["files"]), {recipe, *RECIPES})

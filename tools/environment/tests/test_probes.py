@@ -13,7 +13,7 @@ from lurker_lab.environment.probes import jdk_tool, probe_capabilities, resolve_
 
 class ProbeTests(unittest.TestCase):
     def setUp(self):
-        self.host = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml").hosts["debian"]
+        self.host = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml").hosts["debian"]
 
     def test_explicit_missing_tool_cannot_fall_back(self):
         host = replace(self.host, tools={"cargo": "/missing/native/cargo"})

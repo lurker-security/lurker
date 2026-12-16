@@ -38,7 +38,7 @@ print(json.dumps({'pid':os.getpid(),'changes':changes,'missing':missing}))
             root = Path(temporary)
             program = root / "worker fixture.py"
             program.write_text(code)
-            package = Path(__file__).resolve().parents[2] / "src"
+            package = Path(__file__).resolve().parents[2] / "lurker-lab/src"
             process = subprocess.Popen([sys.executable, str(program), str(root)], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                        env=os.environ | {"PYTHONPATH": str(package)})
             stdout, stderr = process.communicate(timeout=30)

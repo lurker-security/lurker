@@ -13,7 +13,7 @@ from lurker_lab.environment.age_sdk import prepare
 
 class AgeSDKTests(unittest.TestCase):
     def test_native_archive_install_is_reused_without_resolving_a_new_release(self):
-        host = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml").hosts["debian"]
+        host = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml").hosts["debian"]
         host = replace(host, tools={})
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

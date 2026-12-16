@@ -11,7 +11,7 @@ from lurker_lab.environment.linux_filesystem import prepare, recipe_inputs
 
 class LinuxFilesystemTests(unittest.TestCase):
     def test_checkout_includes_the_driver_builder_and_source_helper_in_its_cache_key(self):
-        source = Path(__file__).resolve().parents[4]
+        source = Path(__file__).resolve().parents[3]
         recipes = recipe_inputs(source)
         self.assertEqual(recipes[0], "tools/environment/scripts/build-host-filesystem.py")
         _, inputs = fingerprint(source, recipes, {})

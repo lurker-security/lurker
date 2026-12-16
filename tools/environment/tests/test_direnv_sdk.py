@@ -12,7 +12,7 @@ from lurker_lab.environment.direnv_sdk import prepare
 
 class DirenvTests(unittest.TestCase):
     def test_verified_binary_install_is_idempotent(self):
-        host = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml").hosts["gentoo"]
+        host = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml").hosts["gentoo"]
         host = replace(host, tools={})
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -33,7 +33,7 @@ RELEASE = "jdk-25.0.5.1+2"
 
 
 class JavaSDKTests(unittest.TestCase):
-    host = replace(load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml").hosts["gentoo"], tools={})
+    host = replace(load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml").hosts["gentoo"], tools={})
     identity = SimpleNamespace(uid=1401)
 
     def setUp(self):

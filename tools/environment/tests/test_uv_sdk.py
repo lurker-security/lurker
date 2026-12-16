@@ -16,7 +16,7 @@ from lurker_lab.environment.uv_sdk import install_uv, prepare
 
 class UVTests(unittest.TestCase):
     def test_existing_bootstrap_python_does_not_start_a_second_install(self):
-        host = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml").hosts["debian"]
+        host = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml").hosts["debian"]
         host = replace(host, tools={"python": sys.executable, "uv": sys.executable})
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -27,7 +27,7 @@ class UVTests(unittest.TestCase):
             self.assertEqual(list(root.iterdir()), [])
 
     def test_missing_python_freezes_catalog_then_reuses_completed_install(self):
-        host = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml").hosts["debian"]
+        host = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml").hosts["debian"]
         identity = Identity("debian", "Linux", "x86_64", "6.12", "debian", "13", 1401,
                             "/home/test", "fixture", "boot", "/usr/bin/sudo")
         with tempfile.TemporaryDirectory() as directory:
