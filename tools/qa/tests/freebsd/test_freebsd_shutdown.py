@@ -74,11 +74,11 @@ class FreeBSDShutdownConsoleTests(unittest.TestCase):
             operation = '20261212T000000Z-a1b2c3d4'
             host = SimpleNamespace(id='freebsd', allow_reboot=True, allow_hardware_stress_tests=True,
                                    resolved_roots=lambda _: {'work_root': '/native/work'})
-            site = SimpleNamespace(selected=lambda _: [host], output_root=Path(tmp), sha256='a' * 64)
+            site = SimpleNamespace(selected=lambda _: [host], roots={'test_root': Path(tmp) / 'test'}, sha256='a' * 64)
             before = Identity('freebsd', 'FreeBSD', 'amd64', '15.1-RELEASE', None, None, 1001,
                               '/home/test', '1' * 64, 'old boot', '/usr/local/bin/sudo')
             after = Identity(**(before.record() | {'boot': 'new boot'}))
-            local = site.output_root / 'freebsd-shutdown' / operation
+            local = site.roots['test_root'] / 'freebsd-shutdown' / operation
             local.mkdir(parents=True, mode=0o700)
             archive = local / 'tools.zip'
             atomic_bytes(archive, b'frozen tools')

@@ -54,11 +54,7 @@ def execute(request, job):
     lock = HostLock(LocalTransport(), identity, request["token"], request["operation"])
     lock_owner = lock.acquire()
     roots = host.resolved_roots(identity.home)
-    if "setup_root" in roots:
-        prepare_layout(roots)
-    else:
-        for path in roots.values():
-            private_directory(path)
+    prepare_layout(roots)
     previous_path = Path(roots["result_root"]) / "latest-setup.json"
     previous = read_json(previous_path) if previous_path.exists() else None
     receipt_identity = {

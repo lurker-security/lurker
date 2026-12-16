@@ -20,9 +20,8 @@ def run(site, host, identity, *, expected_release=None, resume=None, timeout=300
     validate_target(host, expected_release, resume)
     if identity.system == "Darwin":
         raise ValueError("guest reboot requires an assigned disposable guest; macOS is excluded")
-    roots = getattr(site, "roots", {})
-    prepare_layout(roots)
-    reboot_root = roots.get("setup_root", site.output_root) / "reboot"
+    prepare_layout(site.roots)
+    reboot_root = site.roots["setup_root"] / "reboot"
     transport = SSH(host)
     if resume:
         directory = reboot_root / resume
@@ -79,7 +78,7 @@ def run(site, host, identity, *, expected_release=None, resume=None, timeout=300
         if hashlib.sha256(REBOOT.encode()).hexdigest() != manifest["script_sha256"]:
             return save("restore the original tool version before observing its reboot claim")
         roots = host.resolved_roots(before.home)
-        job = str(Path(roots.get("setup_root", roots["work_root"])) / "reboot" / operation)
+        job = str(Path(roots["setup_root"]) / "reboot" / operation)
         try:
             state = launch_locked_reboot(transport, host, before, lock, expected_owner, manifest["native_probe"], job)
             record["job"] = state

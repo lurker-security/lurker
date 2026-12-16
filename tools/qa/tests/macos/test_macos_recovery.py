@@ -14,7 +14,7 @@ class MacRecoveryTests(unittest.TestCase):
         self.observation_root = self.root / 'recovery/macos'
         self.round = 'pilot-test'
         host = Mock()
-        host.resolved_roots.return_value = {'source_root': '/lab/source', 'result_root': '/lab/results', 'work_root': '/lab/work'}
+        host.resolved_roots.return_value = {'source_root': '/lab/source', 'result_root': '/lab/results', 'test_root': '/lab/test'}
         self.site = SimpleNamespace(hosts={'macos': host})
         self.owner = {'schema': 1, 'token': 'a' * 32, 'operation': self.round, 'machine': 'machine',
                       'boot': 'boot', 'uid': 501, 'host_id': 'macos'}
@@ -25,7 +25,7 @@ class MacRecoveryTests(unittest.TestCase):
         self.terminal = {'bundle': '/lab/results/pilot-test/macos/bundle', 'manifest_sha256': 'c' * 64}
         build_process = {'pid': 100, 'signature': 'build-start'}
         self.original = (self.request, 'b' * 64, self.terminal, {'boot_ids': ['boot'], 'login_uid': 501},
-                         PurePosixPath('/lab/work/qualification/pilot-test'), 'd' * 64, 'e' * 32, build_process)
+                         PurePosixPath('/lab/test/pilots/pilot-test'), 'd' * 64, 'e' * 32, build_process)
         self.native = {'schema': 1, 'terminal': self.terminal, 'native_resources_absent': True,
                        'births': {'build': build_process}}
         self.ssh = Mock()

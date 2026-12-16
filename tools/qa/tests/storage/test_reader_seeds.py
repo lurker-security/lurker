@@ -56,7 +56,7 @@ class ReaderSeedTests(unittest.TestCase):
         self.assertFalse(lock["reader_seeds"]["available"])
 
     def test_console_preparation_validates_and_reuses_the_cache_without_ssh(self):
-        site = SimpleNamespace(fixture_cache=self.cache, roots={})
+        site = SimpleNamespace(fixture_cache=self.cache, roots={"fixture_cache": self.cache})
         destination = self.cache / reader_seeds.BUNDLE_NAME
         with self.seal("ext4.img", self.seed), patch("lurker_lab.suites.cli.load_site", return_value=site), \
              patch("subprocess.Popen", side_effect=AssertionError("seed preparation reached a subprocess")), \

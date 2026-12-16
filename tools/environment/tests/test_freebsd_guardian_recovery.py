@@ -15,8 +15,8 @@ class FreeBSDGuardianRecoveryTests(unittest.TestCase):
         output = directory / "outputs" / operation
         kernel = directory / "kernels" / operation
         work = root / "work"
-        job = work / "operations" / operation
-        for path in (output, kernel / "headers", job):
+        job = root / "environment" / operation
+        for path in (output, kernel / "headers", work, job):
             path.mkdir(parents=True)
         (output / "lklfuse").write_bytes(b"native guardian")
         headers = {name: "a" * 64 for name in GUARDIAN_INPUTS}
@@ -51,7 +51,7 @@ class FreeBSDGuardianRecoveryTests(unittest.TestCase):
             atomic_json(job / (name + ".json"), {"id": name, "status": "ready", "exit": 0, "owner": os.getuid(),
                         "argv": ["python3", "builder.py", "--output", str(destination)], "source": source,
                         "log_sha256": sha256_file(log)})
-        return directory, {"work_root": str(work)}, inputs, output, kernel, job
+        return directory, {"work_root": str(work), "setup_root": str(job.parent)}, inputs, output, kernel, job
 
     def test_adoption_retains_original_producer_and_native_audit(self):
         with tempfile.TemporaryDirectory() as temporary:

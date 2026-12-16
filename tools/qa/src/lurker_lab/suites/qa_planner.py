@@ -44,9 +44,8 @@ def prepare_qa(site, packages, *, version=None, pilot=None, suites=("all",), cas
         hosts = [pilot]
     host_records = {name: asdict(site.hosts[name]) | {"devices": site.hosts[name].test_devices}
                     for name in hosts}
-    if site.paths:
-        for record in host_records.values():
-            record["roots"].pop("source_root", None)
+    for record in host_records.values():
+        record["roots"].pop("source_root", None)
     inventory = {"schema": 1, "site_sha256": site.sha256, "hosts": host_records}
     kind = "pilot" if pilot is not None else "qualification"
     if pilot is not None:
