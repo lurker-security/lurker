@@ -1,6 +1,8 @@
 # Mother host. The original product checkout is supplied with --repo.
 output_root = "/srv/build/lurker"
 parallel_hosts = 11
+keep_builds = 5
+keep_test_rounds = 5
 
 # Directory names relative to each machine's output_root.
 [paths]

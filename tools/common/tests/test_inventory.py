@@ -12,6 +12,17 @@ EXAMPLE = Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-sit
 
 
 class InventoryTests(unittest.TestCase):
+    def test_retention_limits(self):
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "site.toml"
+        for options, expected in (("", (5, 5)), ("keep_builds = 2\nkeep_test_rounds = 7\n", (2, 7))):
+            path.write_text(options + EXAMPLE.read_text())
+            site = load_site(path)
+            self.assertEqual((site.keep_builds, site.keep_test_rounds), expected)
+        for invalid in ("keep_builds = 0", "keep_test_rounds = true"):
+            path.write_text(invalid + "\n" + EXAMPLE.read_text())
+            with self.assertRaisesRegex(ValueError, "positive integer"):
+                load_site(path)
+
     def test_site_default_follows_the_tool_checkout(self):
         tools = Path(__file__).resolve().parents[2]
         self.assertEqual(default_site_path(), tools / "conf/site.toml")

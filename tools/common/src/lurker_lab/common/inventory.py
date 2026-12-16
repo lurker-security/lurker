@@ -61,6 +61,8 @@ class Site:
     parallel_hosts: int
     sha256: str
     paths: dict[str, str]
+    keep_builds: int = 5
+    keep_test_rounds: int = 5
 
     @property
     def roots(self):
@@ -189,7 +191,8 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as error:
         raise ValueError(f"invalid site file {path}: {error}") from error
-    known_fields(data, {"output_root", "parallel_hosts", "defaults", "hosts", "paths", "baseline_snapshot"}, "site")
+    known_fields(data, {"output_root", "parallel_hosts", "defaults", "hosts", "paths", "baseline_snapshot",
+                        "keep_builds", "keep_test_rounds"}, "site")
     paths = shared_layout(data.get("paths", {}))
     parallel = positive_integer(data.get("parallel_hosts"), "parallel_hosts", 11)
     output = local_path(data.get("output_root"), path.parent, "output_root")
@@ -235,4 +238,6 @@ def load_site(path: Path, *, package_qa=False) -> Site:
     if "baseline_snapshot" in data:
         baseline = local_path(data["baseline_snapshot"], path.parent, "baseline_snapshot")
     digest = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    return Site(path, hosts, output, fixture, baseline, parallel, digest, paths)
+    return Site(path, hosts, output, fixture, baseline, parallel, digest, paths,
+                positive_integer(data.get("keep_builds", 5), "keep_builds"),
+                positive_integer(data.get("keep_test_rounds", 5), "keep_test_rounds"))
