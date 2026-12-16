@@ -287,6 +287,12 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         )
         changes.extend(formatter_changes)
         capabilities.append(formatter_capability)
+    if host.id == "gentoo":
+        from . import gentoo_wtype
+        native_changes, wtype = gentoo_wtype.prepare(
+            identity, roots, environment, lock_owner, job, apply=request["action"] == "apply")
+        changes.extend(native_changes)
+        capabilities.append(wtype)
     capabilities.append(age_probe.probe(host, environment, job))
     capabilities.extend(gnupg_probe.probe(host, environment, job))
     capabilities.extend(cms_probe.probe(host, environment, job))

@@ -21,6 +21,7 @@ assert set(data)=={'schema','role','binary','files','source','lock'} and data['s
 targets={'linux-filesystem':('/usr/local/libexec/lurker-fs','lurker-fs'),
          'linux-ufs2':('/usr/local/bin/fuse-ufs','fuse-ufs'),
          'linux-ufs-formatter':('/usr/local/bin/makefs-freebsd','makefs-freebsd'),
+         'gentoo-wtype':('/usr/local/bin/wtype','wtype'),
          'freebsd-guardian':('/usr/local/sbin/lklfuse-host-guardian','lklfuse')}
 target_name,binary=targets[data['role']]
 assert platform.system()==('FreeBSD' if data['role']=='freebsd-guardian' else 'Linux')
@@ -106,6 +107,8 @@ regular_target=data['role']=='freebsd-guardian'
 changed=before is None or before['sha256']!=files[binary]['sha256'] or (regular_target and before['link'] is not None)
 if changed and before and data['role']=='linux-ufs-formatter':
  raise ValueError('an administrator supplied a UFS formatter before publication')
+if changed and before and data['role']=='gentoo-wtype':
+ raise ValueError('an administrator supplied wtype before publication')
 backup=None
 if changed:
  if before:
@@ -186,6 +189,7 @@ def observe_installation(role, binary):
     paths = {"linux-filesystem": ("/usr/local/libexec/lurker-fs", "lurker-fs"),
              "linux-ufs2": ("/usr/local/bin/fuse-ufs", "fuse-ufs"),
              "linux-ufs-formatter": ("/usr/local/bin/makefs-freebsd", "makefs-freebsd"),
+             "gentoo-wtype": ("/usr/local/bin/wtype", "wtype"),
              "freebsd-guardian": ("/usr/local/sbin/lklfuse-host-guardian", "lklfuse")}
     target, expected = paths[role]
     if binary != expected:
@@ -218,7 +222,7 @@ def observe_installation(role, binary):
 
 def install(role, binary, output, lock, identity, journal, *, retained=False):
     expected_system = {"linux-filesystem": "Linux", "linux-ufs2": "Linux", "linux-ufs-formatter": "Linux",
-                       "freebsd-guardian": "FreeBSD"}[role]
+                       "gentoo-wtype": "Linux", "freebsd-guardian": "FreeBSD"}[role]
     if identity.system != expected_system:
         raise ValueError("host artifact role differs from the native operating system")
     python = {"Linux": "/usr/bin/python3", "FreeBSD": "/usr/local/bin/python3.15"}[identity.system]
