@@ -14,8 +14,7 @@ lurker-build all --repo . --commit PRODUCT_COMMIT
 Supply the inventory, prepared hosts, source repository and revision. Start one worker per target. Build one release
 per target. Return verified native package files, a manifest, results and
 logs. Finish without installation of Lurker, product tests or an operator
-decision. Never call Setup or Test Suites. A package can go to any compatible
-QA installation. A Build result gives no QA credit.
+decision. Never call Setup or Test Suites. QA uses the package on its original target. A Build result gives no QA credit.
 
 The coordinator prints the operation ID before dispatch. It writes the
 results and logs under `OUTPUT_ROOT/build/OPERATION_ID`. Save that directory.
@@ -28,11 +27,21 @@ lurker-build report --results OUTPUT_ROOT/build/OPERATION_ID/results.json
 ```
 
 `all` and `retry` create `OUTPUT_ROOT/packages/OPERATION_ID/`.
-Use that directory as the input to `lurker-test all --packages`. Each worker
-publishes its own manifest and installer there and retains its verified
-staging evidence under `build/`. An explicit `--output` selects a new or
-empty private directory directly under the mother's configured package
-root.
+Use `lurker-test all --build OPERATION_ID` to test that release.
+Each worker publishes its own package there. The coordinator collects the set.
+Use the default destination for QA. An explicit `--output` creates a separate
+export directly under the coordinator package root. Automatic expiry excludes exports.
+
+After collection, remove disposable uploads. After a verified release, remove
+the private checkout, duplicate package and staging workspace. Keep the logs.
+Order completed release operations by creation time and ID. A retry counts
+as one release set. Source validation has no package and does not count.
+Keep the newest `keep_builds` sets. Expire older Build records and their
+packages on the workers first and the coordinator last. Defer cleanup of
+uncollected, active or locked operations. Retry unavailable hosts on the
+next collection. Keep each original host package while a retained retry or
+unfinished QA run uses it. Leave shared caches and development files alone.
+
 Collection uses the original destination. It does not launch a replacement release. Each target
 has 45 minutes from dispatch. The queue does not use that time. An explicit
 collection can retrieve completed output for up to five minutes per target.
@@ -275,4 +284,4 @@ operations. Verify that retries start no release commands on passing targets.
 Record the actual revision, package digest, native audit and command trace
 per target. Require zero Lurker installations and zero QA operations.
 Verify the relocated directory against its manifest. QA separately verifies
-[direct package inputs](../TEST_SUITES/ROUND.md#run-the-native-acceptance-sequence).
+[the selected release](../TEST_SUITES/ROUND.md#run-the-native-acceptance-sequence).
