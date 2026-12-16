@@ -164,12 +164,12 @@ Test the V02 guard with synthetic topology records. The guard test requires no s
 
 ## Execute a package test round
 
-1. Verify and freeze the supplied files and suite revision. Save the inventory, recipes, fixture lock, required capabilities and expected case list.
+1. Verify the release and record its package digests and the suite revision. Save the inventory, recipes, fixture lock, required capabilities and expected case list.
 2. Write the round manifest before SSH. Use its digest to identify the plan in every host receipt.
 3. Identify each reachable host. Check for duplicate identities and incorrect assignments before dispatch.
 4. Acquire the shared host lock. Check the actual host configuration, permissions, required versions and patches against the plan.
 5. Record the observed capabilities and unmet requirements. Block dependent work and continue independent cases where safe. Do not provision or repair the host.
-6. Transfer the verified suite, assigned package and selected test inputs. Verify their digests and reserve space only for selected operations.
+6. Transfer the verified suite and selected test inputs. Verify the local package against the manifest. Verify their digests and reserve space only for selected operations.
 7. Persist the launch token and worker identity. Start one detached worker per host.
 8. Check the initial package state and verify that restoration is possible.
 9. Verify a matching installation or install the supplied bytes. Record each installed path and digest. Detach the DMG before Mac application checks.
