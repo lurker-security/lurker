@@ -142,13 +142,8 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     changes.extend(alias_changes)
     environment = tool_environment(host, profile, alias_directory)
     os.environ["PATH"] = environment["PATH"]
-    capabilities.extend(probe_capabilities(host, identity, profile, alias_directory))
     capabilities.extend(sdk_capabilities)
     capabilities.append(alias_capability)
-    if host.id == "debian":
-        from . import debian_headers
-        changes.extend(debian_headers.prepare(identity, job, apply=request["action"] == "apply"))
-    capabilities.extend(linux_kernel.probe(identity, job))
     settings = {}
     if host.id == "freebsd":
         from . import freebsd
@@ -200,6 +195,9 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     elif request["git"]:
         requested = (previous.get("checkout") or {}).get("requested_commit") if previous else None
         checkout = observe_checkout(destination, requested, request["git"])
+    if host.id == "debian":
+        from . import debian_headers
+        changes.extend(debian_headers.prepare(identity, job, apply=request["action"] == "apply"))
     if host.id == "fedora":
         from . import fedora_headers
         changes.extend(fedora_headers.prepare(identity, job, apply=request["action"] == "apply"))
@@ -214,6 +212,9 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
             'kernel.header-packages', {'managed_packages': 'unchanged'},
             {'packages': header_settings['package_state'], 'cohort': header_settings.get('observed_cohort', header_settings.get('cohort'))},
             header_settings['packages_ready'], 'Restore the frozen native kernel development packages.'))
+    # The first Apply must see the permissions and headers it just installed.
+    capabilities.extend(probe_capabilities(host, identity, profile, alias_directory))
+    capabilities.extend(linux_kernel.probe(identity, job))
     exported = {"PATH": environment["PATH"]}
     if host.id == "gentoo" and environment.get("LURKER_GO_LICENSE_DIR"):
         exported["LURKER_GO_LICENSE_DIR"] = environment["LURKER_GO_LICENSE_DIR"]
