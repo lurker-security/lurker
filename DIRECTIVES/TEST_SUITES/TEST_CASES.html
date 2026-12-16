@@ -5554,7 +5554,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Runs separately from package QA.</small></li>
 </ul></div></details>
 <details class="procedure" id="B03"><summary><span class="id">B03</span><span>Test the Python scripts</span><span class="count">11</span></summary>
-<div class="body"><p class="action">Run python -m unittest discover -s tools/lurker-lab/scripts/tests with the recipe Python.</p><p class="criterion"><strong>Expected</strong> Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection.</p><ul class="variants">
+<div class="body"><p class="action">Run script unit tests from tools/{build,environment,qa}/tests/scripts/ and tools/standalone/remote/tests/ with the recipe Python.</p><p class="criterion"><strong>Expected</strong> Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="build" data-status="registered"><span class="state build">Build only</span> <code class="key">archlinux/B03/none/none/none/none/login-user/none/none/none/default</code>
 <div class="meta">Arch Linux · script-tests · source <button type="button" class="checks" data-list="2" aria-haspopup="dialog">5 checks</button></div>
 <small>Runs separately from package QA.</small></li>

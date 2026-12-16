@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 
-from lurker_lab.common.recipes import legacy_scripts
+from lurker_lab.common.recipes import script_test_directories
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from .source_check import source_clean
 from . import cargo_observations
@@ -109,7 +109,8 @@ def script_tests(case, inputs):
     environment = script_test_environment(case, inputs)
     if case.recipe['host'] == 'freebsd':
         environment = freebsd_script_inputs(case, inputs, environment)
-    elif case.recipe['host'] == 'openbsd' and (legacy_scripts(inputs.source) / 'tests/test_build_openbsd_lkl.py').is_file():
+    elif case.recipe['host'] == 'openbsd' and any(
+            (directory / 'test_build_openbsd_lkl.py').is_file() for directory in script_test_directories(inputs.source)):
         environment = openbsd_script_inputs(case, inputs, environment)
     case.command("unittest-exit", argv, inputs.source, environment, collect=collect)
     case.check("test-count", observed["executed"])

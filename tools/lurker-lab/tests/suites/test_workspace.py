@@ -149,8 +149,10 @@ class WorkspaceAdapterTests(unittest.TestCase):
         self.assertEqual([step["id"] for step in result["steps"]], ["source-clean"])
 
     def script_fixture(self, body):
-        tests = self.source / "tools/lurker-lab/scripts/tests"
+        tests = self.source / "tools/build/tests/scripts"
         tests.mkdir(parents=True)
+        for directory in ("environment/tests/scripts", "qa/tests/scripts", "standalone/remote/tests"):
+            (self.source / "tools" / directory).mkdir(parents=True)
         (tests / "test_fixture.py").write_text(body)
         subprocess.run([self.git, "-C", str(self.source), "add", "."], check=True)
         subprocess.run([self.git, "-C", str(self.source), "-c", "user.name=Native fixture", "-c", "user.email=fixture@invalid",

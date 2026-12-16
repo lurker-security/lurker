@@ -58,7 +58,7 @@ compile once, package, verify, transfer and clean up. Do not add a framework, se
 
 Use [build/](../../tools/lurker-lab/src/lurker_lab/build/) for orchestration,
 [common/](../../tools/lurker-lab/src/lurker_lab/common/) for shared file
-checks and [tools/lurker-lab/scripts/](../../tools/lurker-lab/scripts/) for native builders. Keep installation
+checks and [backends/](../../tools/build/backends/) and [packaging/](../../tools/build/packaging/) for native builders. Keep installation
 in QA and provisioning in Setup. Keep the existing CLI and manifest format.
 
 Keep site data, notes and output outside Git. Scripts alone run the operation.

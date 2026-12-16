@@ -82,7 +82,7 @@ def main():
                  "-I" + str(work / "src"), "-I" + str(src / "src"),
                  "-iquote", str((src / UNIT).parent), "-isystem", "/usr/local/include",
                  "-isystem", str(src / "vendor/cryptopp")]
-        control = ROOT / "tools/lurker-lab/scripts/tests/fixtures/cryfs_blockstore.cpp"
+        control = ROOT / "tools/build/tests/scripts/fixtures/cryfs_blockstore.cpp"
         run(["/usr/bin/CC", *flags, "-c", control, "-o", work / "control.o"])
         run(["/usr/bin/CC", *flags, "-c", work / UNIT, "-o", work / "blockstore.o"])
         binary = work / "blockstore-control"

@@ -14,11 +14,12 @@ class NativePythonObservationTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        (self.root / "product/tools/lurker-lab/scripts/tests").mkdir(parents=True)
+        for directory in ("build/tests/scripts", "environment/tests/scripts", "qa/tests/scripts", "standalone/remote/tests"):
+            (self.root / "product/tools" / directory).mkdir(parents=True)
 
     def run_fixture(self, body, allowed=()):
         if body:
-            (self.root / "product/tools/lurker-lab/scripts/tests/test_fixture.py").write_text(body)
+            (self.root / "product/tools/build/tests/scripts/test_fixture.py").write_text(body)
         atomic_json(self.root / "skips.json", list(allowed))
         source = Path(__file__).resolve().parents[2] / "src"
         code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.build.python_tests import main;raise SystemExit(main())"
@@ -27,9 +28,19 @@ class NativePythonObservationTests(unittest.TestCase):
                                 capture_output=True, timeout=30, env=os.environ | {"PYTHONDONTWRITEBYTECODE": "1"})
         return result, read_json(self.root / "result.json")
 
+    def test_all_script_owners_keep_their_original_test_ids(self):
+        for index, directory in enumerate(("build/tests/scripts", "environment/tests/scripts", "qa/tests/scripts",
+                                           "standalone/remote/tests")):
+            test = self.root / "product/tools" / directory / f"test_part{index}.py"
+            test.write_text("import unittest\nclass Case(unittest.TestCase):\n    def test_part(self): pass\n")
+        process, result = self.run_fixture("")
+        self.assertEqual(process.returncode, 0, process.stderr.decode())
+        self.assertEqual([row["id"] for row in result["tests"]], [f"test_part{i}.Case.test_part" for i in range(4)])
+
     def test_pre_move_revision_uses_its_own_scripts(self):
         checkout = self.root / "product"
-        (checkout / "tools/lurker-lab/scripts").rename(checkout / "scripts")
+        (checkout / "scripts").mkdir()
+        (checkout / "tools/build/tests/scripts").rename(checkout / "scripts/tests")
         (checkout / "scripts/tests/test_previous.py").write_text(
             "import unittest\nclass Earlier(unittest.TestCase):\n    def test_old_recipe(self): pass\n")
         process, result = self.run_fixture("")

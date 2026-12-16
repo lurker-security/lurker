@@ -30,7 +30,7 @@ Run these separately from installed package QA.
 Use `tools/qa/cases/macos_cli.py` for native terminal controls. Use Rust workspace tests for parser, profile, recovery and Slint checks.
 Bind each applicable ignored native Rust test to a named recipe, its environment and its privilege.
 Record an excluded test name and scope when the recipe cannot use it.
-Use `tools/lurker-lab/scripts/tests/` for Python unit tests. Use the native adapter tests in the selected backend build.
+Run script unit tests from each tool’s `tests/scripts/` directory. See [B03](../BUILD_AND_PACKAGING/CHECKS.md). Use the native adapter tests in the selected backend build.
 ## Admission to the new catalog
 
 1. Identify the original test's subject, entry point, artifact and expected result.
