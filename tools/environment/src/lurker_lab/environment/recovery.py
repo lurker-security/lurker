@@ -110,7 +110,7 @@ def recover(site, host, identity, operation):
         return {"status": "released", "reason": "setup lock is already released"}
     if owner["token"] != request["token"] or owner["operation"] != operation:
         return {"status": "blocked", "reason": "machine lock belongs to another operation"}
-    version = worker_tools(tools_identity(), "environment")
+    version = worker_tools(tools_identity("environment"), "environment")
     tools = local / "recovery-tools.zip"
     artifact = package_tools(tools, version)
     roots = host.resolved_roots(identity.home)
