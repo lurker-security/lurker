@@ -22,17 +22,22 @@ fi
 uv=$2
 if [ -z "$uv" ]; then uv=$(command -v uv || true); fi
 if [ -n "$uv" ] && [ -x "$uv" ]; then
-    check "$("$uv" python find --offline --managed-python --no-python-downloads --no-project --no-config 3 2>/dev/null || true)"
+    check "$("$uv" python find --offline --managed-python --no-python-downloads --no-project --no-config "${3:-3}" 2>/dev/null || true)"
 fi
+if [ -n "${3:-}" ]; then exit 0; fi
 for name in python3 python3.15 python3.14 python3.13 python3.12 python3.11; do
     check "$(command -v "$name" || true)"
 done
 '''
 
 
-def resolve(transport):
+def resolve(transport, *, managed_request=None):
+    """An explicit uv request must never fall back to a different interpreter."""
     tools = transport.host.tools
-    path = transport.shell(PROBE, [tools.get("python", ""), tools.get("uv", "")]).stdout.decode().rstrip("\n")
+    args = [tools.get("python", ""), tools.get("uv", "")]
+    if managed_request:
+        args.append(managed_request)
+    path = transport.shell(PROBE, args).stdout.decode().rstrip("\n")
     if path and (not path.isprintable() or not PurePosixPath(path).is_absolute()):
         raise RemoteError("unexpected Python interpreter path")
     return {"python": path}
