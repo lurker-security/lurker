@@ -26,7 +26,7 @@ Edit `tools/conf/site.toml`. Git ignores this private copy of the [site template
 - Set all 11 SSH aliases for Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD and the physical Mac.
 - Verify each host key. Use a non-root SSH account that can log in without a prompt and run `sudo -n` as root.
 - Choose an `output_root` outside the checkout on each machine. The coordinator login needs write access. On each target, `lurker-env apply` uses sudo to create the directory (default example `/srv/build/lurker`) with mode `0700`.
-- The target directory belongs to the SSH login and its primary group. To specify the same login and group on all targets, set `setup_owner = "developer:builders"` at the top of the site file. The group must already exist.
+- The target directory belongs to the SSH login. To require the same login on all targets, set `setup_owner = "developer"` at the top of the site file. Setup leaves the group unchanged. Parent directories may be symbolic links.
 
 Keep the coordinator and target clocks within 60 seconds of each other.
 The three commands read `tools/conf/site.toml` by default. To run an installed command from another directory,
