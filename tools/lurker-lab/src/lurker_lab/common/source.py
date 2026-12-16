@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import zipfile
 
+from lurker_lab import package_roots
 from .records import json_bytes, sha256_file
 from .assets import ASSETS, source_path
 from .validation import seconds_left
@@ -43,19 +44,29 @@ def worker_tools(identity, component):
     return identity | {"files": selected}
 
 
+def local_files(package):
+    """Enumerate checkout files for local controls without requiring a clean commit."""
+    for root in package_roots(package):
+        for path in root.rglob("*"):
+            if path.is_file() and "__pycache__" not in path.parts and path.suffix not in (".pyc", ".pyo"):
+                yield str(path.relative_to(root)), path
+    for name in ASSETS:
+        path = source_path(package, name)
+        if path.is_file():
+            yield name, path
+
+
 def package_tools(destination, identity=None):
     """Create a deterministic importable ZIP with only package sources and data."""
     package = Path(__file__).resolve().parents[1]
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    names = list(identity["files"]) if identity else [str(path.relative_to(package)) for path in package.rglob("*") if path.is_file()]
-    if identity is None:
-        names.extend(name for name in ASSETS if name not in names and source_path(package, name).is_file())
+    names = identity["files"] if identity else dict(local_files(package))
     with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for relative in sorted(names):
             if Path(relative).is_absolute() or ".." in Path(relative).parts:
                 raise ValueError("invalid tool inventory path")
-            path = source_path(package, relative)
+            path = source_path(package, relative) if identity else names[relative]
             if not path.is_file() or "__pycache__" in path.parts or path.suffix in (".pyc", ".pyo"):
                 if identity:
                     raise ValueError(f"tool inventory source is missing or excluded: {relative}")

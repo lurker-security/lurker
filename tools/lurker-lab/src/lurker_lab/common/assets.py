@@ -3,6 +3,8 @@
 from importlib.resources import files
 from pathlib import Path
 
+from lurker_lab import package_roots
+
 
 ASSETS = {"_assets/report.html.j2": "DIRECTIVES/TEST_SUITES/report.html.j2",
           "_assets/mount-probe.c": "tools/qa/cases/mount-probe.c",
@@ -42,6 +44,10 @@ def source_path(package, name):
         canonical = package.parents[3] / ASSETS[name]
         if canonical.is_file():
             return canonical
+    for root in package_roots(package)[1:]:
+        candidate = root / name
+        if candidate.is_file():
+            return candidate
     return package / name
 
 

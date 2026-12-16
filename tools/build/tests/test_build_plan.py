@@ -9,6 +9,7 @@ import tempfile
 import unittest
 import zipfile
 
+import lurker_lab
 from lurker_lab.build.deb_build import ASSETS
 from lurker_lab.build.plan import prepare, read_plan
 from lurker_lab.build.retire import RETIRE
@@ -16,7 +17,8 @@ from lurker_lab.build.workspace import checkout
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.layout import build_directory, prepare_layout
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
-from test_planner import tool_identity
+from lurker_lab.common.source import local_files
+from lurker_lab.common.records import sha256_file
 
 
 class BuildPlanTests(unittest.TestCase):
@@ -42,13 +44,16 @@ class BuildPlanTests(unittest.TestCase):
             worker_root = root / "native"
             config.write_text(example.read_text().replace("/srv/build/lurker", str(worker_root)))
             site = replace(load_site(config), output_root=root / "results")
-            source = read_plan(prepare(site, repo, "HEAD", None, version=tool_identity()))
+            files = {name: sha256_file(path) for name, path in local_files(Path(lurker_lab.__file__).parent)
+                     if name != "_build.json"}
+            version = {"schema": 1, "commit": "a" * 40, "tree": "b" * 40, "files": files}
+            source = read_plan(prepare(site, repo, "HEAD", None, version=version))
             self.assertIsNone(source["output"])
             self.assertEqual(source["assets"], {})
             self.assertEqual(source["controls"], ["B01", "B02", "B03", "R05", "Y03"])
             with self.assertRaisesRegex(ValueError, "directly under"):
-                prepare(site, repo, "HEAD", root / "escape", version=tool_identity())
-            operation = prepare(site, repo, "HEAD", version=tool_identity())
+                prepare(site, repo, "HEAD", root / "escape", version=version)
+            operation = prepare(site, repo, "HEAD", version=version)
             self.assertEqual(operation.parent, site.output_root / "build")
             self.assertEqual(set(site.output_root.iterdir()), set(site.roots.values()))
             output = site.output_root / "packages" / operation.name

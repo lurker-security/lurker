@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 import subprocess
 
+from lurker_lab import package_roots
 from .assets import ASSETS, source_path
+
 
 def tools_identity():
     embedded = files("lurker_lab").joinpath("_build.json")
@@ -25,18 +27,22 @@ def tools_identity():
     package = Path(__file__).resolve().parents[1]
     try:
         root = subprocess.check_output(["git", "-C", str(package), "rev-parse", "--show-toplevel"], text=True).strip()
-        relative = str(package.parents[1].relative_to(root))
-        dirty = subprocess.check_output(["git", "-C", root, "status", "--porcelain", "--", relative, *ASSETS.values()], text=True)
+        roots = [str(path.relative_to(root)) for path in package_roots(package)]
+        dirty = subprocess.check_output(["git", "-C", root, "status", "--porcelain", "--", *roots, *ASSETS.values()], text=True)
         if dirty:
             raise ValueError("commit the tool sources before dispatch")
         commit = subprocess.check_output(["git", "-C", root, "rev-parse", "HEAD"], text=True).strip()
         tree = subprocess.check_output(["git", "-C", root, "rev-parse", "HEAD^{tree}"], text=True).strip()
-        names = subprocess.check_output(["git", "-C", root, "ls-files", "-z", "--", str(package.relative_to(root))])
+        names = subprocess.check_output(["git", "-C", root, "ls-files", "-z", "--", *roots])
         sources = {}
         for name in names.decode().split("\0"):
             if name:
                 source = Path(root) / name
-                sources[str(source.relative_to(package))] = hashlib.sha256(source.read_bytes()).hexdigest()
+                prefix = next(directory for directory in roots if name.startswith(directory + "/"))
+                relative = name[len(prefix) + 1:]
+                if relative in sources:
+                    raise ValueError(f"duplicate tool module: {relative}")
+                sources[relative] = hashlib.sha256(source.read_bytes()).hexdigest()
         for name in ASSETS:
             if name in sources:
                 raise ValueError(f"canonical asset has a tracked package copy: {name}")

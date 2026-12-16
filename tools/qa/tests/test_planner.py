@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import lurker_lab
-from lurker_lab.common.assets import ASSETS, source_path
+from lurker_lab.common.source import local_files
 from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.suites.planning.catalog import pilot_catalog
@@ -24,9 +24,7 @@ import test_workspace as fixtures
 
 def tool_identity():
     package = Path(lurker_lab.__file__).parent
-    inventory = {str(path.relative_to(package)): sha256_file(path) for path in package.rglob("*")
-                 if path.is_file() and "__pycache__" not in path.parts and path.suffix not in {".pyc", ".pyo"} and path.name != "_build.json"}
-    inventory.update({name: sha256_file(source_path(package, name)) for name in ASSETS})
+    inventory = {name: sha256_file(path) for name, path in local_files(package) if name != "_build.json"}
     return {"schema": 1, "commit": "a" * 40, "tree": "b" * 40, "files": inventory}
 
 
