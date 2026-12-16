@@ -13,9 +13,11 @@ The inventory uses the executable catalog, [case descriptions](../../tools/qa/ca
 Update the QA descriptions when a procedure or expected result changes.
 From `tools/qa`, run `python generate_inventory.py` after a change to these
 inputs or the selection rules. Use `python generate_inventory.py --check`
-to compare the committed example with the planner. Use
-`python generate_inventory.py --config /path/to/site.toml --output /path/to/index.html`
-for a private site. This reads the permissions and disk assignments. It does not
+to compare the committed example with the planner. The public page always uses
+`tools/conf/site.toml.example`. For a private page, run
+`python generate_inventory.py --output /path/to/index.html`. This reads the
+permissions and disk assignments from `tools/conf/site.toml`. Use `--config`
+to override the private path. It does not
 contact the hosts or read test results. The page shows the selected tests before
 runtime checks. Build checks, duplicate names and unavailable variants have
 separate filters.
