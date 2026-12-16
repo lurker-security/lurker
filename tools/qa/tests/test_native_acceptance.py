@@ -26,12 +26,12 @@ class NativeSequenceTests(unittest.TestCase):
         atomic_json(self.packages / "manifest.json", {"schema": 1, "packages": records})
         self.enterContext(patch.object(acceptance, "files")).return_value.joinpath.return_value.is_file.return_value = True
         self.enterContext(patch.object(acceptance, "tools_identity", return_value={"commit": "a"*40}))
-        self.enterContext(patch.object(acceptance, "load_site", return_value=SimpleNamespace(output_root=self.output)))
+        self.enterContext(patch.object(acceptance, "load_site", return_value=SimpleNamespace(output_root=self.output, roots={})))
         self.calls = []
 
     def simulate(self, folder, label, args):
         self.calls.append(label)
-        self.assertEqual(args[0], "all")
+        self.assertEqual(args[:3], ["all", "--config", self.config])
         path = self.output / "rounds" / label
         path.mkdir(parents=True)
         self.inputs = freeze_packages(args[4], path / "packages")

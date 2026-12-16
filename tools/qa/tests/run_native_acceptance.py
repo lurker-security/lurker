@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 from lurker_lab.common.layout import prepare_layout, qa_base
-from lurker_lab.common.inventory import HOST_IDS, load_site
+from lurker_lab.common.inventory import HOST_IDS, add_site_argument, load_site
 from lurker_lab.common.packages import freeze_packages
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
@@ -73,7 +73,7 @@ def run(config, packages):
 if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, required=True)
+    add_site_argument(parser)
     parser.add_argument("--packages", type=Path, required=True)
     args = parser.parse_args()
     result = run(args.config, args.packages)
