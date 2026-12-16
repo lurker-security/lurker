@@ -75,6 +75,24 @@ class ActivationTests(unittest.TestCase):
             self.assertEqual(record["status"], "blocked")
             self.assertFalse((root / "cache").exists())
 
+    def test_legacy_direnv_revocation_is_respected_even_when_environment_changes(self):
+        with tempfile.TemporaryDirectory() as directory, patch("shutil.which", return_value="/unused/direnv"):
+            root = Path(directory)
+            checkout = root / "repo"
+            subprocess.run(["git", "init", "--quiet", str(checkout)], check=True)
+            env = {"PATH": "/bin"}
+            with patch("lurker_lab.environment.activation.authorization", return_value="allowed"):
+                _, record = prepare(checkout, env, root / "cache", root, apply=True)
+                self.assertEqual(record["status"], "ready")
+            before = (checkout / ".envrc").read_bytes()
+            with patch("lurker_lab.environment.activation.authorization", return_value="pending"):
+                for environment in (env, env | {"JAVA_HOME": "/new/jdk"}):
+                    changes, record = prepare(checkout, environment, root / "cache", root, apply=True)
+                    self.assertEqual(changes, [])
+                    self.assertEqual(record["observed"]["authorization"], "denied")
+                    self.assertEqual(record["status"], "blocked")
+                    self.assertEqual((checkout / ".envrc").read_bytes(), before)
+
 
 if __name__ == "__main__":
     unittest.main()
