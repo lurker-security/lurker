@@ -30,7 +30,7 @@ Operational code must never load or parse files from `DIRECTIVES/`.
 
 Keep configuration examples, executable recipes, templates, fixtures and
 machine-readable data with the tools that use them. The shared host
-configuration example is [site.toml](tools/common/examples/site.toml).
+configuration example is [site.toml.example](tools/conf/site.toml.example).
 Put generated documentation in `docs/`. Keep inactive research samples
 and their manifests in `docs/research/` and link to them from the roadmap.
 

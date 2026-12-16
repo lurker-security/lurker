@@ -12,7 +12,7 @@ from lurker_lab.environment.inspection import inspect_native
 from lurker_lab.environment.profiles import load_profile
 
 
-EXAMPLE = Path(__file__).resolve().parents[2] / "common/examples/site.toml"
+EXAMPLE = Path(__file__).resolve().parents[2] / "conf/site.toml.example"
 
 
 class DoctorTests(unittest.TestCase):

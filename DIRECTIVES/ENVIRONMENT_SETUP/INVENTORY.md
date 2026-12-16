@@ -1,12 +1,12 @@
 # Host inventory and setup
 
-Use TOML version 1.0 for site data. Keep the site file outside Git.
+Use TOML version 1.0 for site data. Git ignores the private `tools/conf/site.toml` file.
 The SSH alias selects the account, port, and host key from the operator's SSH configuration.
 The host ID selects the test cases. An alias can change without a change to the host ID.
 
 ## Site file
 
-Use one private copy of the [site template](../../tools/common/examples/site.toml)
+Use one private copy of the [site template](../../tools/conf/site.toml.example)
 for `lurker-env`, `lurker-build` and `lurker-test`. Pass its path with `--config`.
 The version 2 template sets the mother host and each of the eleven SSH
 hosts to `/srv/build/lurker`. Each machine owns its local directory. The

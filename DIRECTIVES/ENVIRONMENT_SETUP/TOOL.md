@@ -22,7 +22,8 @@ The installed command can run outside the product checkout.
 
 ## Prepare the site file
 
-Copy `tools/common/examples/site.toml` to a private directory outside Git.
+Copy `tools/conf/site.toml.example` to `tools/conf/site.toml`. Git ignores the private copy.
+Pass `--config tools/conf/site.toml` from the repository root or specify another private path.
 Follow the [inventory contract](INVENTORY.md).
 Include all eleven host IDs, even when you select one host for an operation.
 Set the SSH aliases, remote roots, tool paths, and build concurrency for your site.

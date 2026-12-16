@@ -151,7 +151,7 @@ class BootstrapTests(unittest.TestCase):
                 run_job.assert_not_called()
 
     def test_absent_configured_tool_paths_need_correction_before_installation(self):
-        host = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml").hosts["debian"]
+        host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts["debian"]
         host = replace(host, tools={"python": "/missing/native/python", "git": "/missing/native/git",
                                     "uv": "/missing/native/uv"})
 
@@ -167,7 +167,7 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(invalid_paths(host, resolve(ShellTransport()), {"manager": "apt"}), ["python", "git"])
 
     def test_existing_tools_require_no_installation(self):
-        host = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml").hosts["debian"]
+        host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts["debian"]
 
         class FakeSSH:
             def __init__(self):
@@ -198,7 +198,7 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(invalid_paths(host, tools, profile), ["python"])
 
     def test_configured_paths_are_passed_as_data(self):
-        host = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml").hosts["macos"]
+        host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts["macos"]
 
         class FakeSSH:
             def __init__(self):

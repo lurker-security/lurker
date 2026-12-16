@@ -18,7 +18,7 @@ class PackagePlannerTests(unittest.TestCase):
     def test_direct_package_without_git_ssh_or_build_history(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            site = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml")
+            site = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example")
             site = replace(site, output_root=root / "output", fixture_cache=root / "output/fixtures")
             # Development tools may be configured. QA must not invoke them to rebuild a package.
             debian = site.hosts["debian"]
@@ -79,7 +79,7 @@ class PackagePlannerTests(unittest.TestCase):
             self.assertEqual(stop.exception.code, 64)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            site = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml")
+            site = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example")
             site = replace(site, output_root=root / "output")
             package = root / "input/debian/example.deb"
             package.parent.mkdir(parents=True)

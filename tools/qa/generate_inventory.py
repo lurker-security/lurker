@@ -89,7 +89,7 @@ def variants(site, checks):
 
 def render(config=None):
     labels = report_labels()
-    site = load_site(config or ROOT.parent / "common/examples/site.toml", package_qa=True)
+    site = load_site(config or ROOT.parent / "conf/site.toml.example", package_qa=True)
     checks, groups, totals = {}, defaultdict(list), Counter()
     for row in variants(site, checks):
         groups[row["case"]].append(row)

@@ -25,7 +25,7 @@ class GuestRebootTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
 
     def fixture(self, temporary):
-        host = replace(load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml").hosts["archlinux"], allow_reboot=True)
+        host = replace(load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts["archlinux"], allow_reboot=True)
         site = SimpleNamespace(output_root=Path(temporary), sha256="inventory")
         before = Identity(host.id, "Linux", "x86_64", "old-kernel", "arch", "", 1401, "/home/tester", "machine", "boot-1", "/usr/bin/sudo")
         return site, host, before
