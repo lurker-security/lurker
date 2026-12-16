@@ -1,5 +1,6 @@
 """Validate a complete BSD candidate inventory under its native package prefix."""
 
+from lurker_lab.common.formats.pkg_package import validate_files
 from lurker_lab.common.validation import digest, evidence_path, fields
 
 
@@ -26,4 +27,22 @@ def validate_bsd_files(files, prefix):
                 raise ValueError('BSD candidate executable expectation must be a boolean')
     if any(files[name].get('executable') is not True for name in products) or files[manifest].get('executable') is not False:
         raise ValueError('BSD candidate products or manifest have the wrong file type or executable mode')
+    return files
+
+
+def payload_expectations(staged, product, identity):
+    observation = staged["observation"]
+    manifest = observation["manifest"]
+    prefix = {"FreeBSD": "usr/local/", "DragonFly": "usr/local/", "NetBSD": "usr/pkg/", "OpenBSD": "usr/local/"}.get(identity.system)
+    if (observation.get("valid") is not True or observation["archive_sha256"] != staged["sha256"]
+            or observation["source_commit"] != product["commit"] or manifest["source_commit"] != product["commit"]
+            or prefix is None or manifest["os"] != identity.system
+            or manifest["architecture"] != identity.arch):
+        raise ValueError("native PKG requires the verified stage for this product and native platform")
+    files = {prefix + name: dict(record) for name, record in manifest["files"].items()}
+    files[prefix + "share/lurker/manifest.json"] = {"sha256": digest(observation["manifest_sha256"]), "executable": False}
+    if identity.system in {"NetBSD", "OpenBSD"}:
+        validate_bsd_files(files, prefix)
+    else:
+        validate_files(files)
     return files

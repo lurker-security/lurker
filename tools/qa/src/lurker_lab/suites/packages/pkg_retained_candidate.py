@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 from lurker_lab.suites.planning.catalog import key_for
 from lurker_lab.suites.classification import case_path
+from lurker_lab.common.formats.bsd_payload import payload_expectations
 from lurker_lab.common.formats.pkg_package import validate_dependencies
 
 
@@ -18,7 +19,6 @@ def linked_evidence(receipt, suffix):
 
 
 def retained_pkg_package(bundle, installation_receipt, inventory, product_tree):
-    from lurker_lab.build.pkg_build import payload_expectations
     """Use the original package only if the verified legacy evidence binds it end to end."""
     host = inventory["host"]
     if host not in PKG_HOSTS or installation_receipt["status"] != "PASS":
