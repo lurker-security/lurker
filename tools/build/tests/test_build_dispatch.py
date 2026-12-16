@@ -13,7 +13,7 @@ from lurker_lab.common.transport.ssh import Identity, RemoteError, RemoteTimeout
 class DispatchTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.host = Host("debian", "example", {"work_root": "/work"}, {}, 2, [], False)
+        self.host = Host("debian", "example", {"work_root": "/work", "build_root": "/build"}, {}, 2, [], False)
         self.identity = Identity("debian", "Linux", "x86_64", "6", "debian", "12", 1001,
                                  "/home/user", "machine", "boot", "/usr/bin/sudo")
         self.plan = dict(schema=1, operation="build-example", hosts={"debian": asdict(self.host)},
@@ -31,6 +31,7 @@ class DispatchTests(unittest.TestCase):
         self.collect = self.enterContext(patch.object(dispatch, "collect"))
 
         def send(transport, python, path, work):
+            self.assertEqual(work, "/work/build-example")
             digest = {"tools.zip": "tools", "source.bundle": "bundle"}.get(path.name)
             return work + "/" + (digest or dispatch.sha256_file(path)) + path.suffix
         self.enterContext(patch.object(dispatch, "transfer_file", side_effect=send))

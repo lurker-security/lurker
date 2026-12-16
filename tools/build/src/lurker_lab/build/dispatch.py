@@ -47,7 +47,7 @@ def dispatch(root, plan, host, identity):
     receipt = folder / "terminal.json"
     state = read_json(progress) if progress.exists() else dict(attempts=0, intent=False, lock=False)
     roots = host.resolved_roots(identity.home)
-    work = Path(roots["work_root"])
+    work = Path(roots["work_root"]) / plan["operation"]
     job = build_directory(roots, plan["operation"])
     transport = SSH(host)
     cutoff = plan.get("collect_until", plan["deadline"])

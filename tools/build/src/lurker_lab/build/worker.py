@@ -42,7 +42,7 @@ def validate(request, job, local):
     host = Host(**request["host"])
     identity = Identity(**request["identity"])
     roots = host.resolved_roots(identity.home)
-    work = Path(roots["work_root"])
+    work = Path(roots["work_root"]) / request["operation"]
     if (job != build_directory(roots, request["operation"]) or host.devices or host.allow_reboot
             or host.allow_physical_device_tests or host.allow_hardware_stress_tests
             or integer(host.build_jobs, 1) > 256):
