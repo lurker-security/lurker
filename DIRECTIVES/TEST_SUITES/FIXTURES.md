@@ -39,7 +39,7 @@ for V03. OpenBSD uses APFS, XFS and ext4 for V03 and O05. The planner
 checks the sealed length and SHA-256 and adds the archive to the frozen
 inputs only for a selection that needs it.
 
-The [reader seed lock](recipes/reader-seeds.json) identifies the raw
+The [reader seed lock](../../tools/qa/fixtures/reader-seeds.json) identifies the raw
 images, their layout, native formatter commands and two known files.
 The images contain this project's `page.txt` and the same `bitcoin.pdf`
 as the other tests. The [upstream notice](../../tools/qa/src/lurker_lab/suites/payloads/bitcoin.LICENSE)
