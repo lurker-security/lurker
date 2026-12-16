@@ -30,7 +30,7 @@ Use `--suite bsd-file-storage` for the V01 RAID1C file pairs on FFSv1 and FFSv2.
 
 For O01–O03, run the pilot with `--suite openbsd`. O02 uses a separate closed pair for each surviving member. The worker checks the ordinary refusal, the sole native vnode, the original FFSv2 identity, and the payload hash. It restores the held member after normal close.
 To run the O02 development control on a disposable guest, use `tools/qa/cases/test-openbsd-raid1c.py` with `--degraded-recovery primary`. Repeat with `--degraded-recovery secondary`. Each invocation creates its own pair.
-For O04, run `lurker-test pilot --packages ./packages --host openbsd --suite openbsd`. The worker checks the installed helper's SHA-256. It observes locked unveil in the native process state and checks plaintext access with the native `nobody` account. See https://man.openbsd.org/OpenBSD-8.0/ps.1.
+For O04, run `lurker-test pilot --build BUILD_ID --host openbsd --suite openbsd`. The worker checks the installed helper's SHA-256. It observes locked unveil in the native process state and checks plaintext access with the native `nobody` account. See https://man.openbsd.org/OpenBSD-8.0/ps.1.
 
 The suite supplies the [sealed reader bundle](../FIXTURES.md#reader-fixtures). Run V03 and O05 with the same `--suite openbsd` pilot.
 The worker runs `tools/qa/cases/test-openbsd-filesystem-imports.py` with the installed CLI and private VeraCrypt backend. It records the mapped extent, read-only flags, payload hashes, refused write and normal unmount for each of the three readers.
