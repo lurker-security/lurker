@@ -19,9 +19,10 @@ Keep the root outside the product checkout. The coordinator login must
 be able to create or use its own private directory (mode `0700`).
 On each build host, `lurker-env apply` uses noninteractive sudo to create
 the configured directory and missing parents before installing prerequisites.
-It sets ownership and mode `0700` on the final directory only. It rejects
-symbolic links and refuses to take over another user's directory or a
-nonempty root-owned directory. On a host with a read-only system volume,
+It follows symbolic links in parent directories. The final directory must be
+a real directory separate from the login home. Apply sets its owner and mode
+`0700` without checking or changing the group. It refuses to take over another
+user's directory or a nonempty root-owned directory. On a host with a read-only system volume,
 set `output_root` to a writable location.
 
 The template lists all eleven SSH aliases. Change the aliases to match
@@ -70,7 +71,7 @@ the output root cannot undo installation or recover a retained lock.
 
 | Field | Rule |
 | --- | --- |
-| `setup_owner` | Optional `login:group` for the build hosts. The login must match the SSH account and the group must exist. The default uses each SSH login and its primary group. |
+| `setup_owner` | Optional login name for the build hosts. It must match the SSH account. The default uses each SSH login. |
 | `output_root`, `parallel_hosts` | Resolve the local output path from the site file. Accept 1 to 11 concurrent hosts. |
 | `keep_builds` | Positive integer. Default 5. Apply to completed release sets on the coordinator and workers. |
 | `keep_test_rounds` | Positive integer. Default 5. Apply separately to completed full rounds on the coordinator and workers. |
