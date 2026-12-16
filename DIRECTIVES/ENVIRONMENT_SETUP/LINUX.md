@@ -50,16 +50,36 @@ On Debian, Apply selects the exact header version for the running image.
 For a Debian 13 host on 6.12, use the signed `trixie-backports` repository
 to install `linux-image-7.3.4+deb13-amd64` and `linux-headers-7.3.4+deb13-amd64`
 together. Use `apt-get -s --no-remove --no-install-recommends -t trixie-backports install`
-with both names to check dependencies including `linux-base` first.
+with both names to check dependencies including `linux-base` first. Install
+the reviewed transaction without `-s`. The 7.3.4 packages use
+`linux-base=4.17~bpo13+1`.
 
 On Fedora, setup selects the DNF `kernel-devel` package for the exact running
 kernel release and architecture. It verifies the installed header release marker
 after installation. If the exact package is unavailable, setup reports the
 blocked header capability. Verify reads the installed marker without running DNF.
 
+On Gentoo, accept `~amd64` only for `=sys-kernel/gentoo-kernel-bin-7.3.9`
+and `=virtual/dist-kernel-7.3.9` in a separate `package.accept_keywords` file.
+Check the plan with `emerge --pretend --usepkg --getbinpkg --oneshot --autounmask=n =sys-kernel/gentoo-kernel-bin-7.3.9`.
+Install without `--pretend`. If installkernel has no GRUB hook, regenerate
+`/boot/grub/grub.cfg` with `grub-mkconfig` and verify both entries with
+`grub-script-check`. The new slot supplies its own prepared module headers.
+
+For Leap 16.1, the signed backport repository is
+https://download.opensuse.org/repositories/Kernel:/stable:/Backport/16.0/
+Use the same build of `kernel-default` and `kernel-default-devel` (x86_64)
+and `kernel-devel` and `kernel-source` (noarch). For example,
+`7.3.8-lp160.8.1.g8efe891` boots as `7.3.8-lp160.8.g8efe891-default`.
+Verify the Kernel project key, all four RPM signatures and the common GIT
+revision. Check `rpm -i --test` with those files before using `rpm -i`
+to install alongside the existing kernel. Preserve the distribution repositories.
+
+## Distribution packages and host tools
+
 For openSUSE Leap 16.1 keep the installed `zlib-ng-compat-devel` provider.
 It supplies the zlib headers and pkg-config data. Setup identifies the package that owns the running kernel image.
-It selects `kernel-devel` and `kernel-default-devel` from that package's version
+It selects `kernel-devel`, `kernel-source` and `kernel-default-devel` from that package's version
 and source revision. It checks the native package plan before installation.
 The plan must preserve existing packages and the boot kernel. Setup freezes the
 development files and approved auxiliary packages in its operation record.
