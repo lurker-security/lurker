@@ -1,6 +1,6 @@
 # Private BSD VeraCrypt build
 
-`python tools/lurker-lab/scripts/backends/build-bsd-backends.py` runs natively as a normal user on amd64
+`python tools/build/backends/build-bsd-backends.py` runs natively as a normal user on amd64
 FreeBSD 14+ or OpenBSD 7.8+. It builds pinned upstream VeraCrypt and a static
 wxWidgets **base** library, then stages `lurker-veracrypt-bsd`, private shared
 libraries, notices and `bsd-veracrypt-source.json` in `lurker/target/release/backends`.
@@ -71,7 +71,7 @@ unlisted loader files fail closed. Development installations must retain the
 complete producer layout, including `bsd-veracrypt-source.json` and `licenses`;
 copying only the executable and `lib` is insufficient. Installed packages use
 `share/lurker/provenance/veracrypt-bsd/bsd-veracrypt-source.json` and
-`share/lurker/licenses/veracrypt-bsd`, as emitted by `tools/lurker-lab/scripts/packaging/stage-unix.py`.
+`share/lurker/licenses/veracrypt-bsd`, as emitted by `tools/build/packaging/stage-unix.py`.
 No separately installed VeraCrypt is required. Native FUSE/kernel availability
 and authorization remain host prerequisites. Smartcard/PKCS#11 integration is
 outside Lurker's selected credential interface.

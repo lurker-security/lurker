@@ -1,10 +1,10 @@
 # Unix staging and package inputs
 
-From a clean checkout at an exact commit, `tools/lurker-lab/scripts/packaging/build-unix.py` builds both
+From a clean checkout at an exact commit, `tools/build/packaging/build-unix.py` builds both
 products, builds missing private engines, and stages the applicable locked scope:
 
 ```bash
-python tools/lurker-lab/scripts/packaging/build-unix.py --source-commit "$(git rev-parse HEAD)" \
+python tools/build/packaging/build-unix.py --source-commit "$(git rev-parse HEAD)" \
   --java-home "$JAVA_HOME" --output target/packages/lurker-native
 ```
 
@@ -45,7 +45,7 @@ Then run the native wrapper as the login user, supplying the archive checksum
 from the build receipt:
 
 ```bash
-python tools/lurker-lab/scripts/packaging/build-linux-package.py \
+python tools/build/packaging/build-linux-package.py \
   --archive target/packages/lurker-native/package.tar.gz \
   --sha256 FULL_ARCHIVE_SHA256 --source-commit FULL_SOURCE_SHA \
   --version 0.1.0 --output target/packages/lurker_0.1.0_amd64.deb
@@ -66,7 +66,7 @@ passwordless elevation nor loads kernel modules.
 
 ## Portable Unix archives
 
-`tools/lurker-lab/scripts/packaging/stage-unix.py` stages Linux, FreeBSD, DragonFly BSD, NetBSD and OpenBSD artifacts. It does not build, install, elevate, run a payload, qualify encryption operations or change host permissions. macOS uses `tools/lurker-lab/scripts/packaging/build-macos-dmg.py` instead.
+`tools/build/packaging/stage-unix.py` stages Linux, FreeBSD, DragonFly BSD, NetBSD and OpenBSD artifacts. It does not build, install, elevate, run a payload, qualify encryption operations or change host permissions. macOS uses `tools/build/packaging/build-macos-dmg.py` instead.
 
 The package layout is:
 
@@ -101,7 +101,7 @@ Build the Rust products in a clean checkout at one exact commit, then record the
 
 ```bash
 cargo build --manifest-path lurker/Cargo.toml --release -p lurker-cli -p lurker-helper
-python tools/lurker-lab/scripts/packaging/stage-unix.py record --kind binaries \
+python tools/build/packaging/stage-unix.py record --kind binaries \
   --directory lurker/target/release --source-commit "$COMMIT" \
   --output lurker/target/rust-binaries.json
 ```
@@ -110,11 +110,11 @@ Record mode is a build-caller attestation linking hashes to the verified clean s
 
 Backend build entry points (no installation):
 
-- Linux VeraCrypt uses `tools/lurker-lab/scripts/backends/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone. Install the [filesystem driver](../../ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md) separately. Staging rejects bundled filesystem drivers.
-- gocryptfs and stable CryFS: `tools/lurker-lab/scripts/backends/build-folder-backends.py`.
-- Cryptomator and reduced private JRE: `tools/lurker-lab/scripts/backends/build-cryptomator.py`.
-- DragonFly VeraCrypt uses `tools/lurker-lab/scripts/backends/build-dragonfly-tcplay.py` to supply `lurker-tcplay`.
-- FreeBSD and OpenBSD VeraCrypt: `tools/lurker-lab/scripts/backends/build-bsd-backends.py` produces `lurker-veracrypt-bsd`, private `lib/`, notices and `bsd-veracrypt-source.json`.
+- Linux VeraCrypt uses `tools/build/backends/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone. Install the [filesystem driver](../../ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md) separately. Staging rejects bundled filesystem drivers.
+- gocryptfs and stable CryFS: `tools/build/backends/build-folder-backends.py`.
+- Cryptomator and reduced private JRE: `tools/build/backends/build-cryptomator.py`.
+- DragonFly VeraCrypt uses `tools/build/backends/build-dragonfly-tcplay.py` to supply `lurker-tcplay`.
+- FreeBSD and OpenBSD VeraCrypt: `tools/build/backends/build-bsd-backends.py` produces `lurker-veracrypt-bsd`, private `lib/`, notices and `bsd-veracrypt-source.json`.
 
 The Linux Cryptomator build uses `patch` and the JDK's `javac` and `jar` tools
 to compile the private CryptoFS and FUSE adapter patches from pinned Maven
@@ -128,7 +128,7 @@ Artifact arguments are repeated `--backend KIND=DIRECTORY`. Supported kinds are 
 The creator's `creator-source.json` binds its binary, pinned revision and current source patch. Folder builder `gocryptfs.json` / `cryfs.json` bind revision, platform and executable checksum. Required folder patches also bind to exact selected source bytes through the builder's `PATCHES` and `PLATFORM_PATCHES` inventories. FreeBSD CryFS now requires unmodified upstream source and an empty patch inventory; older patched artifacts are rejected against this policy. Other platforms retain their exact existing patch sets. Manifests for unpatched engines may omit an empty patch map. Cryptomator's `manifest.json` binds the complete runtime/module tree to its dependency lock. The stager also compares its packaged `Main.java`, module descriptor and Maven project against the exact selected Lurker commit; a new helper cannot silently reuse an older private image. README-only changes do not require rebuilding Java. Linux userspace crypto payloads additionally require a file envelope because the older `sources.json` lists source pins without output hashes:
 
 ```bash
-python tools/lurker-lab/scripts/packaging/stage-unix.py record --kind veracrypt-userspace \
+python tools/build/packaging/stage-unix.py record --kind veracrypt-userspace \
   --directory lurker/target/release/userspace --source-commit "$COMMIT" \
   --output lurker/target/release/userspace/artifact-manifest.json
 ```
@@ -139,7 +139,7 @@ A Linux example stages the privileged VeraCrypt route and native LUKS support:
 
 ```bash
 mkdir -p -m 700 target/packages
-python tools/lurker-lab/scripts/packaging/stage-unix.py stage --binaries lurker/target/release \
+python tools/build/packaging/stage-unix.py stage --binaries lurker/target/release \
   --binary-manifest lurker/target/rust-binaries.json --source-commit "$COMMIT" \
   --select luks --select veracrypt \
   --backend veracrypt-create=lurker/target/release/userspace \
@@ -177,9 +177,9 @@ before wrapping the staged archive.
 
 Use the installed package's `share/lurker/manifest.json` and neighboring
 license and provenance files to identify the shipped dependencies. The builder
-pins VeraCrypt, LKL and wxWidgets in `tools/lurker-lab/scripts/backends/build-linux-userspace.py` and
-`tools/lurker-lab/scripts/backends/build-bsd-backends.py`, and gocryptfs and CryFS in
-`tools/lurker-lab/scripts/backends/build-folder-backends.py`. The Cryptomator dependencies are in
+pins VeraCrypt, LKL and wxWidgets in `tools/build/backends/build-linux-userspace.py` and
+`tools/build/backends/build-bsd-backends.py`, and gocryptfs and CryFS in
+`tools/build/backends/build-folder-backends.py`. The Cryptomator dependencies are in
 `lurker/native/folder/cryptomator/dependencies.lock.json`. Record the build JDK
 distribution and version as well as the private runtime manifest.
 

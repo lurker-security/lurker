@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "packaging"))
+sys.path.insert(0, str(Path(__file__).parents[4] / "tools/build/packaging"))
 from unix_package import STAGE, unpack_archive
 
 

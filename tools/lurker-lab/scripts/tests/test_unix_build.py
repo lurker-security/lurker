@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-SCRIPT = Path(__file__).resolve().parents[1] / "packaging/build-unix.py"
+SCRIPT = Path(__file__).resolve().parents[4] / "tools/build/packaging/build-unix.py"
 spec = importlib.util.spec_from_file_location("unix_builder", SCRIPT)
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
@@ -129,17 +129,17 @@ class UnixBuild(unittest.TestCase):
         self.assertNotEqual(linux, freebsd)
 
     def test_imported_linux_native_recipes_invalidate_cached_payload(self):
-        files = {"tools/lurker-lab/scripts/backends/build-linux-userspace.py": b"builder",
-                 "tools/lurker-lab/scripts/backends/linux_wx.py": b"wx pins/flags",
-                 "tools/lurker-lab/scripts/backends/linux_private_elf.py": b"ELF closure rules",
-                 "tools/lurker-lab/scripts/backends/build-bsd-backends.py": b"BSD builder"}
+        files = {"tools/build/backends/build-linux-userspace.py": b"builder",
+                 "tools/build/backends/linux_wx.py": b"wx pins/flags",
+                 "tools/build/backends/linux_private_elf.py": b"ELF closure rules",
+                 "tools/build/backends/build-bsd-backends.py": b"BSD builder"}
         source = mock.Mock(manifest={"files": {name: {} for name in files}}, commit="a" * 40)
         source.read.side_effect = lambda name: files[name]
         version = mock.Mock(returncode=0, stdout="same compiler", stderr="")
         with mock.patch.object(builder.subprocess, "run", return_value=version):
             baseline = builder.native_key(source, "Linux", builder.veracrypt_inputs("Linux"))
             bsd = builder.native_key(source, "FreeBSD", builder.veracrypt_inputs("FreeBSD"))
-            for name in ("tools/lurker-lab/scripts/backends/linux_wx.py", "tools/lurker-lab/scripts/backends/linux_private_elf.py"):
+            for name in ("tools/build/backends/linux_wx.py", "tools/build/backends/linux_private_elf.py"):
                 original = files[name]
                 files[name] += b" changed"
                 self.assertNotEqual(baseline, builder.native_key(source, "Linux", builder.veracrypt_inputs("Linux")))

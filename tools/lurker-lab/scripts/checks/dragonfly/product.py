@@ -60,11 +60,11 @@ def install_product():
     package = Path(os.environ['LURKER_NATIVE_CACHE_DIR']) / (job.name + '-package')
     source_args = ['--source-root', str(checkout), '--source-commit', commit,
                    '--source-manifest', str(job / 'source-manifest.json')]
-    subprocess.run([sys.executable, str(CHECKS.parent / 'packaging/stage-unix.py'), 'record', *source_args,
+    subprocess.run([sys.executable, str(checkout / 'tools/build/packaging/stage-unix.py'), 'record', *source_args,
                     '--kind', 'binaries', '--directory', str(binaries),
                     '--cargo-log', str(job / 'product-rust-build.log'),
                     '--output', str(job / 'go-product-binaries.json')], check=True)
-    subprocess.run([sys.executable, str(CHECKS.parent / 'packaging/stage-unix.py'), 'stage', *source_args,
+    subprocess.run([sys.executable, str(checkout / 'tools/build/packaging/stage-unix.py'), 'stage', *source_args,
                     '--binaries', str(binaries), '--binary-manifest', str(job / 'go-product-binaries.json'),
                     '--select', 'gocryptfs', '--backend', 'gocryptfs=' + str(build),
                     '--output', str(package)], check=True)

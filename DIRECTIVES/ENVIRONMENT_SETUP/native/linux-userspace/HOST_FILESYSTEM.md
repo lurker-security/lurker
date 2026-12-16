@@ -35,7 +35,7 @@ This checks the recorded executable, configuration and source-input identities;
 it does not relabel an earlier build as an execution of a newer recipe. Keep the
 original executed recipe/log and any later verifier revision separately. The profile retains the existing filesystem selections; it
 does not enable a new UFS1 driver. The LKL source and stable patch pins are in
-`tools/lurker-lab/scripts/backends/build-linux-userspace.py`. Upstream source:
+`tools/build/backends/build-linux-userspace.py`. Upstream source:
 https://github.com/lkl/linux
 
 The integration's kernel configuration changes select existing upstream
@@ -98,7 +98,7 @@ package or administrator-controlled host prerequisite.
 Build application crypto separately:
 
 ```sh
-python tools/lurker-lab/scripts/backends/build-linux-userspace.py --crypto-only \
+python tools/build/backends/build-linux-userspace.py --crypto-only \
   --output-dir /path/to/new-private-crypto-output
 ```
 

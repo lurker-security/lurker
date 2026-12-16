@@ -302,7 +302,7 @@ class RemoteRunnerTests(unittest.TestCase):
         changed = runner.cache_identities(spec, {"lurker/native/bsd/patch": {"sha256": "after"}}, versions, {})
         self.assertEqual(first["cargo_key"], changed["cargo_key"])
         self.assertNotEqual(first["native_key"], changed["native_key"])
-        recipe = runner.cache_identities(spec, {"tools/lurker-lab/scripts/build-native.py": {"sha256": "recipe"}}, versions, {})
+        recipe = runner.cache_identities(spec, {"tools/build/backends/build-native.py": {"sha256": "recipe"}}, versions, {})
         self.assertEqual(first["cargo_key"], recipe["cargo_key"])
         self.assertNotEqual(first["native_key"], recipe["native_key"])
         other_stage = runner.cache_identities({"stages": [{"name": "rust-tests", "commands": [["cargo", "test"]]}]}, {}, versions, {})

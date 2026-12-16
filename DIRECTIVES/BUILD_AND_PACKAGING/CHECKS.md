@@ -52,7 +52,7 @@ dependent work if the proof is missing or mismatched. Leave the driver unchanged
 ### Native development scripts
 
 DragonFly Y03 uses `freeze.py` and `build.py` in
-`tools/lurker-lab/scripts/backends/dragonfly/`. The native adapter, patches,
+`tools/build/backends/dragonfly/`. The native adapter, patches,
 ABI probe and Go tests stay in `lurker/native/folder/gocryptfs/dragonfly/`.
 
 The separate OpenBSD checks in `tools/build/checks/openbsd/`

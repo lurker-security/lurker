@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-SPEC = importlib.util.spec_from_file_location("linux_wx", Path(__file__).parents[1] / "backends/linux_wx.py")
+SPEC = importlib.util.spec_from_file_location("linux_wx", Path(__file__).parents[4] / "tools/build/backends/linux_wx.py")
 wx = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(wx)
 

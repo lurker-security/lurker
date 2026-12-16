@@ -7,7 +7,7 @@ import re
 import time
 import unittest
 
-from lurker_lab.common.recipes import checkout_scripts
+from lurker_lab.common.recipes import legacy_scripts
 from lurker_lab.common.records import atomic_json, read_json
 
 
@@ -129,7 +129,7 @@ def run(source, output, allowed_skips):
     previous = Path.cwd()
     os.chdir(source)
     try:
-        suite = unittest.TestLoader().discover(str(checkout_scripts(source) / "tests"), pattern="test*.py")
+        suite = unittest.TestLoader().discover(str(legacy_scripts(source) / "tests"), pattern="test*.py")
         standalone = source / "tools/standalone/remote/tests"
         if standalone.is_dir():
             suite.addTests(unittest.TestLoader().discover(str(standalone), pattern="test*.py"))

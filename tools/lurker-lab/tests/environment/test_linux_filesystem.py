@@ -16,7 +16,7 @@ class LinuxFilesystemTests(unittest.TestCase):
         self.assertEqual(recipes[0], "tools/environment/scripts/build-host-filesystem.py")
         _, inputs = fingerprint(source, recipes, {})
         self.assertIn(recipes[0], inputs["files"])
-        self.assertIn("tools/lurker-lab/scripts/backends/build-linux-userspace.py", inputs["files"])
+        self.assertIn("tools/build/backends/build-linux-userspace.py", inputs["files"])
         self.assertIn("lurker/native/linux/userspace/patches/lkl.patch", inputs["files"])
 
     def test_wrong_private_protocol_cannot_reach_administrator_installation(self):

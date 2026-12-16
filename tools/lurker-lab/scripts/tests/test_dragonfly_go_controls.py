@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import Mock
 
 SCRIPTS = Path(__file__).resolve().parents[1]
-SCRIPT = SCRIPTS / "backends/dragonfly/build.py"
+SCRIPT = Path(__file__).resolve().parents[4] / "tools/build/backends/dragonfly/build.py"
 SPEC = importlib.util.spec_from_file_location("dragonfly_go_controls", SCRIPT)
 controls = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(controls)

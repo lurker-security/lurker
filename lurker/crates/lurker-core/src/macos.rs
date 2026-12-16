@@ -132,7 +132,7 @@ fn executable(path: &Path) -> bool {
 }
 
 fn require_veracrypt() -> AppResult<PathBuf> {
-    veracrypt().ok_or_else(|| AppError::new("The private VeraCrypt backend is missing. Install a complete Lurker package or build tools/lurker-lab/scripts/packaging/build-macos-backends.py, with its matching FUSE runtime installed separately."))
+    veracrypt().ok_or_else(|| AppError::new("The private VeraCrypt backend is missing. Install a complete Lurker package or build tools/build/packaging/build-macos-backends.py, with its matching FUSE runtime installed separately."))
 }
 
 pub fn probe_system() -> AppResult<SystemProbe> {

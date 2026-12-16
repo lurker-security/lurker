@@ -10,7 +10,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-SPEC = importlib.util.spec_from_file_location("macos_backend", Path(__file__).parents[1] / "packaging/macos_backend.py")
+SPEC = importlib.util.spec_from_file_location("macos_backend", Path(__file__).parents[4] / "tools/build/packaging/macos_backend.py")
 backend = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(backend)
 
@@ -68,7 +68,7 @@ class MacBackendTests(unittest.TestCase):
     def test_folder_package_binds_darwin_patches_private_libraries_and_notices(self):
         import copy
         project = Path(__file__).parents[4]
-        recipe = "tools/lurker-lab/scripts/backends/build-folder-backends.py"
+        recipe = "tools/build/backends/build-folder-backends.py"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             for relative in ["cryfs", "cryfs-libs/libomp.dylib", "licenses/cryfs/LICENSE.txt", "licenses/cryfs/native/llvm-openmp/LICENSE.TXT"]:
@@ -125,7 +125,7 @@ class MacBackendTests(unittest.TestCase):
                 backend.verify_cryptomator_manifest(root, manifest, project, "arm64")
 
     def dmg_builder(self):
-        spec = importlib.util.spec_from_file_location("macos_dmg", Path(__file__).parents[1] / "packaging/build-macos-dmg.py")
+        spec = importlib.util.spec_from_file_location("macos_dmg", Path(__file__).parents[4] / "tools/build/packaging/build-macos-dmg.py")
         dmg = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {"macos_backend": backend}):
             spec.loader.exec_module(dmg)
@@ -230,7 +230,7 @@ class MacBackendTests(unittest.TestCase):
                     backend.source("fixture", cache, offline=True, patches=(approved_patch,))
 
     def test_backend_cache_isolates_compilers_and_sdks_without_removing_compatible_objects(self):
-        spec = importlib.util.spec_from_file_location("macos_build", Path(__file__).parents[1] / "packaging/build-macos-backends.py")
+        spec = importlib.util.spec_from_file_location("macos_build", Path(__file__).parents[4] / "tools/build/packaging/build-macos-backends.py")
         builder = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {"macos_backend": backend}):
             spec.loader.exec_module(builder)

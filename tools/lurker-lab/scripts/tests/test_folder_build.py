@@ -7,7 +7,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-SPEC = importlib.util.spec_from_file_location("folder_build", Path(__file__).parents[1] / "backends/build-folder-backends.py")
+SPEC = importlib.util.spec_from_file_location("folder_build", Path(__file__).parents[4] / "tools/build/backends/build-folder-backends.py")
 BUILD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BUILD)
 

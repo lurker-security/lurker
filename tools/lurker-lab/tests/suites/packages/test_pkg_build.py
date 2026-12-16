@@ -56,7 +56,7 @@ class NativePkgBuilderTests(unittest.TestCase):
         self.create_argv = ["/usr/local/sbin/pkg", "create", "-f", "txz", "-m", str(meta), "-p", str(plist),
                             "-r", str(self.root / "image"), "-o", str(self.root)]
         self.seed = self.root / "lurker-0.1.0.pkg"
-        script = self.source / "tools/lurker-lab/scripts/packaging/build-bsd-package.py"
+        script = self.source / "tools/build/packaging/build-bsd-package.py"
         script.parent.mkdir(parents=True)
         script.write_text("import pathlib,shutil,sys\nshutil.copyfile(" + repr(str(self.seed)) + ",pathlib.Path(sys.argv[sys.argv.index('--output')+1]))\n")
         tools = self.root / "tools.zip"

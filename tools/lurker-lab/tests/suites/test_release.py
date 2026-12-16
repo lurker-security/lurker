@@ -23,7 +23,7 @@ class NativeReleaseTests(unittest.TestCase):
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
         self.root, self.source, self.git = self.fixture.root, self.fixture.source, self.fixture.git
-        script = self.source / "tools/lurker-lab/scripts/packaging/build-unix.py"
+        script = self.source / "tools/build/packaging/build-unix.py"
         script.parent.mkdir(parents=True)
         self.seed = self.root / "input-stage.tar.gz"
         script.write_text('''import argparse,hashlib,pathlib,shutil

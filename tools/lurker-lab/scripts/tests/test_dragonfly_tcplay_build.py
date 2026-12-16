@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-SCRIPT = Path(__file__).resolve().parents[1] / "backends/build-dragonfly-tcplay.py"
+SCRIPT = Path(__file__).resolve().parents[4] / "tools/build/backends/build-dragonfly-tcplay.py"
 spec = importlib.util.spec_from_file_location("dragonfly_tcplay_builder", SCRIPT)
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)

@@ -10,7 +10,7 @@ import subprocess
 import time
 
 
-NATIVE = Path(__file__).resolve().parents[5] / "lurker/native/folder/gocryptfs/dragonfly"
+NATIVE = Path(__file__).resolve().parents[4] / "lurker/native/folder/gocryptfs/dragonfly"
 ADAPTER_TESTS = (
     "TestNativeReadlinkAndTimes",
     "TestNativeDirectoryCookies",

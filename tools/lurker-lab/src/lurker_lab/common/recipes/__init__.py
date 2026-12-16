@@ -6,13 +6,20 @@ from pathlib import Path
 def checkout_scripts(source):
     """Use the selected product revision's recipes, including pre-move checkouts."""
     source = Path(source)
-    scripts = source / "tools/lurker-lab/scripts"
-    if not scripts.exists() and (source / "scripts").is_dir():
-        return source / "scripts"
+    build = source / "tools/build"
+    if (build / "packaging").is_dir() or (build / "backends").is_dir():
+        return build
+    return legacy_scripts(source)
+
+
+def legacy_scripts(source):
+    scripts = Path(source) / "tools/lurker-lab/scripts"
+    if not scripts.exists() and (Path(source) / "scripts").is_dir():
+        return Path(source) / "scripts"
     return scripts
 
 
 def prerequisite_scripts(source):
     """Read host builders from the selected checkout, including earlier releases."""
     scripts = Path(source) / "tools/environment/scripts"
-    return scripts if scripts.is_dir() else checkout_scripts(source) / "prerequisites"
+    return scripts if scripts.is_dir() else legacy_scripts(source) / "prerequisites"

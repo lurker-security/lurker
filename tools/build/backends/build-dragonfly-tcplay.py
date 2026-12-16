@@ -13,7 +13,7 @@ import tempfile
 import urllib.request
 
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[3]
 NATIVE = ROOT / "lurker/native/dragonflybsd/tcplay"
 UPSTREAM = "https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD"
 BINARY = "lurker-tcplay"
