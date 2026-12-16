@@ -15,7 +15,7 @@ input and disable access to model services. See [the unattended controls](../ENV
 | Order | Work | Acceptance evidence |
 | --- | --- | --- |
 | 1 | Pass [T01–T19](CONTROL_TESTS.md) and the package, module and recovery controls with the installed command. | Record the fixed inputs, command trace, counts, exit status and replay checks automatically. |
-| 2 | Check direct package input and manifest input. | Compare the files offline. Verify S01, E01, installation, restoration and case-specific blocks during the single full round. |
+| 2 | Check the selected release and per-host origins. | Compare the files offline. Verify S01, E01, installation, restoration and case-specific blocks during the single full round. |
 | 3 | Verify [full reuse](#native-acceptance-for-reuse) on all eleven hosts. | Run `lurker-test all` once. Verify zero product builds and byte-identical offline replay. |
 | 4 | Complete the applicable [separate campaigns](CAMPAIGNS.md) on their assigned resources. | Use the same verified package and a new fixture per campaign. Verify the fault, recovery, committed data and cleanup. Record a block when an external event or resource is unavailable. |
 | 5 | Reconcile every planned key against the machine-readable results, both HTML views and the all-host inventory. | Verify outcomes, log links, unresolved issues, cleanup and the final exit status without a manual supplement. |
@@ -32,7 +32,7 @@ Keep run output outside Git.
 
 ## Native acceptance for reuse
 
-1. Start with the supplied package files. The portable manifest is optional.
+1. Start with a published Build ID and its manifest.
    Verify [package admission](CONTROL_TESTS.md#planned-controls-for-candidate-reuse) offline.
 2. Use the existing coordinator, private inventory and development hosts.
    Leave checkouts, compilers and other tools available. Run the applicable
@@ -42,8 +42,8 @@ Keep run output outside Git.
    per host. Verify zero product checkouts, source tests, builds, package creation
    and prerequisite installations. Verify fresh fixtures, original assertions,
    cleanup, raw log links and deterministic offline replay for each run.
-4. In the offline controls, also test admission without a manifest.
-   Verify unknown revisions, matching installations and clean installations.
+4. In the offline controls, reject a missing or mismatched manifest.
+   Verify retries, matching installations and clean installations.
    Check missing, damaged, ambiguous and wrong-target packages. Distinguish
    an unavailable prerequisite from a failed product installation. Continue
    independent hosts. During the native round, verify removal, reinstall and restoration where B06 can run. Apply the [in-place rules](REPORT.md#classify-each-planned-key) elsewhere.
