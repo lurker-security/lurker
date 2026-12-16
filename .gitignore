@@ -1,3 +1,6 @@
+# Private host inventory
+/tools/conf/site.toml
+
 # Local agent and IDE state
 .codex
 .claude
