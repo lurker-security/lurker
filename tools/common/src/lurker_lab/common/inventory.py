@@ -172,6 +172,19 @@ def shared_layout(config):
     return paths
 
 
+def default_site_path() -> Path:
+    """Use the launcher's checkout, or the working directory for installed commands."""
+    package = Path(__file__).resolve().parents[1]
+    if package.parts[-4:] == ("tools", "common", "src", "lurker_lab"):
+        return package.parents[2] / "conf/site.toml"
+    return Path("tools/conf/site.toml")
+
+
+def add_site_argument(parser):
+    parser.add_argument("--config", type=Path, default=default_site_path(),
+                        help="override the private host inventory (default: tools/conf/site.toml)")
+
+
 def load_site(path: Path, *, package_qa=False) -> Site:
     path = path.resolve()
     try:

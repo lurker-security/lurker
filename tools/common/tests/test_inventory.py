@@ -3,14 +3,23 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from lurker_lab.common.inventory import HOST_IDS, load_site
+from lurker_lab.common.inventory import HOST_IDS, default_site_path, load_site
 
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "common/tests/fixtures/site-v1.toml"
 
 
 class InventoryTests(unittest.TestCase):
+    def test_site_default_follows_the_tool_checkout(self):
+        tools = Path(__file__).resolve().parents[2]
+        self.assertEqual(default_site_path(), tools / "conf/site.toml")
+
+    def test_installed_commands_use_the_working_directory(self):
+        with patch("lurker_lab.common.inventory.__file__", "/opt/venv/lurker_lab/common/inventory.py"):
+            self.assertEqual(default_site_path(), Path("tools/conf/site.toml"))
+
     def parse(self, text):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "site.toml"
