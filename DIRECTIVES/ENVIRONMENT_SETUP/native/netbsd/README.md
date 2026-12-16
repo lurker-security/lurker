@@ -71,10 +71,9 @@ Install the pkgsrc NTFS tools. Verify that `/usr/pkg/bin/ntfs-3g` and
 `/usr/pkg/sbin/mkntfs` are available. The libperfuse socket queues for this
 filesystem need a `kern.sbmax` value of at least `4194304` bytes.
 
-Read the current value with `/sbin/sysctl -n kern.sbmax`. If the value is too
-small, have the host administrator set it and make the setting persistent in
-`/etc/sysctl.conf`. Keep a larger value if the host already uses one. Check the
-value again before you run the NTFS cases.
+Setup checks the live limit and the value in `/etc/sysctl.conf`. Apply raises
+low limits and keeps larger settings. Use `/sbin/sysctl -n kern.sbmax` to
+check the live value before running the NTFS cases.
 
 ## ZFS shutdown hook for N06
 
