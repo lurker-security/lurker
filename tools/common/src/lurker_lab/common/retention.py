@@ -22,7 +22,7 @@ def archives(parent, kind):
 
 
 def remove_tree(root):
-    """Also sent to workers. Never follow a link or descend into a mount."""
+    """Also sent to workers. Keep links and mounts out of managed paths."""
     import os
     from pathlib import Path
     import shutil
@@ -31,6 +31,11 @@ def remove_tree(root):
     root = Path(root)
     if not os.path.lexists(root):
         return
+    # A site can live below a system alias such as /srv on macOS. Resolve
+    # only its ancestors. The site, managed parent and operation must be real.
+    if root.is_absolute() and ".." not in root.parts and len(root.parents) >= 3:
+        base = root.parents[2]
+        root = base.resolve(strict=True) / root.relative_to(base)
     info = root.lstat()
     if (not stat.S_ISDIR(info.st_mode) or root.resolve() != root or info.st_uid != os.getuid()
             or info.st_mode & 0o077 or not shutil.rmtree.avoids_symlink_attacks):

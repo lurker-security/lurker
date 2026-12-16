@@ -9,6 +9,20 @@ from lurker_lab.common.retention import archives, remove_tree
 
 
 class RemovalTests(unittest.TestCase):
+    def test_link_above_site_is_allowed_but_managed_links_are_not(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        (root / "srv").symlink_to(root / "physical")
+        site = root / "physical/build/lurker"
+        job = site / "work/job"
+        job.mkdir(parents=True, mode=0o700)
+        (site / "alias").symlink_to(site / "work")
+        with self.assertRaises(ValueError):
+            remove_tree(site / "alias/job")
+        self.assertTrue(job.exists())
+        remove_tree(root / "srv/build/lurker/work/job")
+        self.assertFalse(job.exists())
+        self.assertTrue((root / "srv").is_symlink())
+
     def test_order_and_ownership(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         paths = [root / (f"build-2026120{i}T120000Z-" + "a"*32) for i in (2, 1)]
