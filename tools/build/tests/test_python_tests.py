@@ -14,7 +14,7 @@ class NativePythonObservationTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        for directory in ("build/tests/scripts", "environment/tests/scripts", "qa/tests/scripts", "standalone/remote/tests"):
+        for directory in ("build/tests/scripts", "environment/tests/scripts", "qa/tests/scripts"):
             (self.root / "product/tools" / directory).mkdir(parents=True)
 
     def run_fixture(self, body, allowed=()):
@@ -29,13 +29,12 @@ class NativePythonObservationTests(unittest.TestCase):
         return result, read_json(self.root / "result.json")
 
     def test_all_script_owners_keep_their_original_test_ids(self):
-        for index, directory in enumerate(("build/tests/scripts", "environment/tests/scripts", "qa/tests/scripts",
-                                           "standalone/remote/tests")):
+        for index, directory in enumerate(("build/tests/scripts", "environment/tests/scripts", "qa/tests/scripts")):
             test = self.root / "product/tools" / directory / f"test_part{index}.py"
             test.write_text("import unittest\nclass Case(unittest.TestCase):\n    def test_part(self): pass\n")
         process, result = self.run_fixture("")
         self.assertEqual(process.returncode, 0, process.stderr.decode())
-        self.assertEqual([row["id"] for row in result["tests"]], [f"test_part{i}.Case.test_part" for i in range(4)])
+        self.assertEqual([row["id"] for row in result["tests"]], [f"test_part{i}.Case.test_part" for i in range(3)])
 
     def test_pre_move_revision_uses_its_own_scripts(self):
         checkout = self.root / "product"

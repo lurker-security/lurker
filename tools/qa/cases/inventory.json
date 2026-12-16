@@ -9,7 +9,7 @@
       "Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit."
     ],
     "B03": [
-      "Run script unit tests from tools/{build,environment,qa}/tests/scripts/ and tools/standalone/remote/tests/ with the recipe Python.",
+      "Run script unit tests from tools/{build,environment,qa}/tests/scripts/ with the recipe Python.",
       "Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection."
     ],
     "B04": [

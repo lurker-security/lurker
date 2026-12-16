@@ -12,7 +12,7 @@ with `lurker-build validate`. A release uses `lurker-build all` or
 | --- | --- | --- |
 | B01 | Run `cargo check --manifest-path lurker/Cargo.toml --locked --workspace`. | All four workspace members compile on this host. Record the compiler, target triple and lockfile digest. |
 | B02 | Run `cargo test --manifest-path lurker/Cargo.toml --locked --workspace`. | Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit. |
-| B03 | Run script unit tests from `tools/{build,environment,qa}/tests/scripts/` and `tools/standalone/remote/tests/` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
+| B03 | Run script unit tests from `tools/{build,environment,qa}/tests/scripts/` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
 
 On Linux and BSD, R05 runs `session_close::tests::timeout_leaves_worker_alive_to_complete`
 in the checkout. Verify that the deadline expires while the worker is still

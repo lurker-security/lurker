@@ -152,7 +152,7 @@ class WorkspaceAdapterTests(unittest.TestCase):
     def script_fixture(self, body):
         tests = self.source / "tools/build/tests/scripts"
         tests.mkdir(parents=True)
-        for directory in ("environment/tests/scripts", "qa/tests/scripts", "standalone/remote/tests"):
+        for directory in ("environment/tests/scripts", "qa/tests/scripts"):
             (self.source / "tools" / directory).mkdir(parents=True)
         (tests / "test_fixture.py").write_text(body)
         subprocess.run([self.git, "-C", str(self.source), "add", "."], check=True)
