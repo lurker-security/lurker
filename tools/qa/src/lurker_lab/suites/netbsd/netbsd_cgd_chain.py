@@ -54,9 +54,15 @@ def require_netbsd_cgd_tools(case, filesystem):
 def cgd_backing_unit(output, unit):
     if not isinstance(unit, str) or not re.fullmatch(r"cgd(?:0|[1-9][0-9]{0,4})", unit):
         raise ValueError("CGD query requires one native unit")
-    match = re.fullmatch(re.escape(unit) + r": (vnd(?:0|[1-9][0-9]{0,4}))d aes-xts *\n", output)
+    match = re.fullmatch(re.escape(unit) + r": (vnd(?:0|[1-9][0-9]{0,4}))(d?) aes-xts *\n", output)
     if match is None:
         raise ValueError("CGD query does not bind this AES-XTS mapping to a vnode disk")
+    if not match[2]:
+        # devname(3) may report the same whole-disk node without the partition suffix.
+        nodes = [Path("/dev", match[1] + suffix).lstat() for suffix in ("", "d")]
+        if (not all(stat.S_ISBLK(node.st_mode) and node.st_uid == 0 for node in nodes)
+                or nodes[0].st_rdev != nodes[1].st_rdev):
+            raise ValueError("CGD alias differs from the whole vnode disk")
     return match[1]
 
 

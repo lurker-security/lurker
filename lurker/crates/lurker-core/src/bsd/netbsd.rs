@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 const CGDCONFIG: &str = "/sbin/cgdconfig";
@@ -228,16 +228,36 @@ pub(super) fn verify_backing(device: &str, path: &Path) -> AppResult<()> {
 pub(super) fn verify_mapping(mapped: &str, backing: &str) -> AppResult<()> {
     let n = device_number(mapped, "cgd")?;
     validate_backing_device(backing)?;
-    let listing = exec(CGDCONFIG, &args(&["-lv", &format!("/dev/rcgd{n}d")]), None)?;
-    if !listing
-        .split_whitespace()
-        .any(|part| part.trim_end_matches(',') == backing.trim_start_matches("/dev/"))
-    {
+    let raw = format!("/dev/rcgd{n}d");
+    let listing = exec(CGDCONFIG, &args(&["-lv", &raw]), None)?;
+    if !mapping_matches(&listing, &raw, backing) {
         return Err(AppError::new(
             "CGD backing mapping changed; refusing close.",
         ));
     }
     Ok(())
+}
+
+fn mapping_matches(listing: &str, raw: &str, backing: &str) -> bool {
+    let name = backing.trim_start_matches("/dev/");
+    if listing.trim() == format!("{raw}: {name} aes-xts") {
+        return true;
+    }
+    // cgdconfig uses devname(3), which may select vndN instead of vndNd.
+    // Accept the short spelling only for the same whole-disk block device.
+    let Some(alias) = name.strip_suffix('d').filter(|s| s.starts_with("vnd")) else {
+        return false;
+    };
+    if listing.trim() != format!("{raw}: {alias} aes-xts") {
+        return false;
+    }
+    let block = |path: &str| {
+        fs::symlink_metadata(path)
+            .ok()
+            .filter(|m| m.file_type().is_block_device() && m.uid() == 0)
+            .map(|m| m.rdev())
+    };
+    block(backing).is_some_and(|id| block(&format!("/dev/{alias}")) == Some(id))
 }
 
 pub(super) fn reconcile_detach(registry: &Registry, session: &mut Session) -> AppResult<()> {
@@ -566,6 +586,24 @@ mod tests {
                 &format!("verify_method {verifier}")
             ))
             .is_err());
+        }
+    }
+
+    #[test]
+    fn mapping_requires_one_matching_cgd_and_the_whole_vnode() {
+        let matches = |line| mapping_matches(line, "/dev/rcgd0d", "/dev/vnd0d");
+        assert!(matches("/dev/rcgd0d: vnd0d aes-xts \n"));
+        if Path::new("/dev/vnd0").exists() {
+            assert!(matches("/dev/rcgd0d: vnd0 aes-xts \n"));
+        }
+        for line in [
+            "/dev/rcgd1d: vnd0d aes-xts",
+            "/dev/rcgd0d: vnd0a aes-xts",
+            "/dev/rcgd0d: vnd1 aes-xts",
+            "/dev/rcgd0d: vnd0d aes-cbc",
+            "/dev/rcgd0d: not in use\n/dev/rcgd0d: vnd0d aes-xts",
+        ] {
+            assert!(!matches(line));
         }
     }
 

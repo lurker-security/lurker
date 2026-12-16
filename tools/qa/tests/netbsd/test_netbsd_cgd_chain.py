@@ -15,9 +15,20 @@ class NetBSDCgdChainTests(unittest.TestCase):
     def test_query_needs_one_matching_cgd_and_one_native_vnode(self):
         self.assertEqual(cgd_backing_unit("cgd2: vnd1d aes-xts \n", "cgd2"), "vnd1")
         for value in ("cgd0: vnd1d aes-xts \n", "cgd2: dk1 aes-xts \n", "cgd2: not in use\n",
-                      "cgd2: vnd1d aes-cbc \n", "cgd2: vnd1d aes-xts \ncgd3: not in use\n"):
+                      "cgd2: vnd1a aes-xts \n", "cgd2: vnd1d aes-cbc \n", "cgd2: vnd1d aes-xts \ncgd3: not in use\n"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 cgd_backing_unit(value, "cgd2")
+
+    def test_short_vnode_name_must_be_the_same_root_owned_block_device(self):
+        disk = SimpleNamespace(st_mode=stat.S_IFBLK, st_uid=0, st_rdev=os.makedev(14, 3))
+        with patch("lurker_lab.suites.netbsd.netbsd_cgd_chain.Path.lstat", autospec=True) as observe:
+            observe.return_value = disk
+            self.assertEqual(cgd_backing_unit("cgd2: vnd1 aes-xts \n", "cgd2"), "vnd1")
+            self.assertEqual([str(call.args[0]) for call in observe.call_args_list], ["/dev/vnd1", "/dev/vnd1d"])
+            for change in ({"st_uid": 1234}, {"st_mode": stat.S_IFLNK}, {"st_rdev": os.makedev(14, 0)}):
+                observe.side_effect = [SimpleNamespace(**(vars(disk) | change)), disk]
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, "alias"):
+                    cgd_backing_unit("cgd2: vnd1 aes-xts \n", "cgd2")
 
     def test_chain_binds_kernel_vnode_observation_to_the_original_identity(self):
         vnode = {"unit": "vnd1", "source_device": 25, "source_inode": 100, "authority": "VNDIOCGET"}
