@@ -47,7 +47,7 @@ class BuildVerificationTests(unittest.TestCase):
                                retained=[], lock_retained=False, artifact="evidence/" + artifact)
             for file in ("collected.json", "terminal.json"):
                 atomic_json(folder / file, items[name])
-        site = load_site(Path(__file__).resolve().parents[3] / "common/examples/site.toml")
+        site = load_site(Path(__file__).resolve().parents[2] / "common/examples/site.toml")
         plan["hosts"] = {name: vars(host) for name, host in site.hosts.items()}
         plan["deadline"] = "2099-01-01T00:00:00Z"
         manifest = output / "manifest.json"

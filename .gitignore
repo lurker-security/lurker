@@ -17,7 +17,6 @@ rustc-ice-*.txt
 build/
 !/tools/build/
 !/tools/lurker-lab/src/lurker_lab/build/
-!/tools/build/
 !/tools/lurker-lab/tests/build/
 dist/
 tmp/

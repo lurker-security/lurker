@@ -6,7 +6,7 @@ Linux and BSD use a private X11 display. Mac S05 uses WindowServer and Accessibi
 
 ## Renderer declaration
 
-Check the Slint feature declaration in the [source control](../../tools/lurker-lab/tests/build/test_desktop_renderer.py).
+Check the Slint feature declaration in the [source control](../../tools/build/tests/test_desktop_renderer.py).
 Package QA uses the installed executable. It does not require the source
 revision or a matching QA wheel revision.
 
