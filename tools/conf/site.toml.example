@@ -1,4 +1,5 @@
 version = 2
+
 # Mother host. The original product checkout is supplied with --repo.
 output_root = "/srv/build/lurker"
 parallel_hosts = 2
@@ -21,39 +22,50 @@ build_jobs = 2
 
 # Optional in each host table. Each permission defaults to false.
 # Enable only the operations and devices assigned to this host.
+
 [hosts.archlinux]
 ssh = "qa-arch"
 output_root = "/srv/build/lurker"
 # allow_reboot = false
 # allow_physical_device_tests = false
 # allow_hardware_stress_tests = false
+
 [hosts.debian]
 ssh = "qa-debian"
 output_root = "/srv/build/lurker"
+
 [hosts.ubuntu]
 ssh = "qa-ubuntu"
 output_root = "/srv/build/lurker"
+
 [hosts.fedora]
 ssh = "qa-fedora"
 output_root = "/srv/build/lurker"
+
 [hosts.opensuse]
 ssh = "qa-suse"
 output_root = "/srv/build/lurker"
+
 [hosts.gentoo]
 ssh = "qa-gentoo"
 output_root = "/srv/build/lurker"
+
 [hosts.freebsd]
 ssh = "qa-freebsd"
 output_root = "/srv/build/lurker"
+
 [hosts.netbsd]
 ssh = "qa-netbsd"
 output_root = "/srv/build/lurker"
+
 [hosts.openbsd]
 ssh = "qa-openbsd"
 output_root = "/srv/build/lurker"
+
 [hosts.dragonflybsd]
 ssh = "qa-dragonfly"
 output_root = "/srv/build/lurker"
+
 [hosts.macos]
 ssh = "qa-mac"
 output_root = "/srv/build/lurker"
