@@ -55,6 +55,26 @@ class PreparedHostTests(unittest.TestCase):
         self.assertEqual(result["tool_ready"], {"age": False, "python": True})
         self.assertIn("tool.age", [row["id"] for row in result["capabilities"] if row["status"] == "blocked"])
 
+    def test_file_tools_prefer_explicit_site_paths_then_private_sdks(self):
+        cache = self.root / "cache/sdks"
+        for name in ("gpg", "openssl"):
+            path = cache / name / "1.0/bin" / name
+            path.parent.mkdir(parents=True)
+            path.write_text("#!/bin/sh\necho test\n")
+            path.chmod(0o700)
+        self.host = replace(self.host, tools={"gpg": "/configured/gpg"})
+        result = self.observe(["gpg", "openssl"])
+        self.assertEqual(result["selected"]["openssl"], str(cache / "openssl/1.0/bin/openssl"))
+        self.assertFalse(result["tool_ready"]["gpg"])
+
+    def test_openbsd_uses_ports_openssl_for_file_cases_only(self):
+        host = replace(self.host, id="openbsd")
+        with patch.object(preflight.shutil, "which", return_value="/usr/local/bin/eopenssl40") as which:
+            self.assertEqual(preflight.file_tools(host, set(), self.root), {})
+            which.assert_not_called()
+            self.assertEqual(preflight.file_tools(host, {"openssl"}, self.root), {"openssl": which.return_value})
+            which.assert_called_once_with("eopenssl40", path="/usr/local/bin")
+
     def test_linux_release_outside_upstream_profile_is_recorded(self):
         self.host = replace(self.host, id="ubuntu", tools={"age": "/missing/age"})
         self.identity = replace(self.identity, host_id="ubuntu", distribution="ubuntu", distribution_release="8.04")

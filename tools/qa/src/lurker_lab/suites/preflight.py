@@ -3,10 +3,28 @@
 from dataclasses import replace
 import os
 from pathlib import Path
+import shutil
 
 from lurker_lab.common.layout import tool_environment_paths
 from lurker_lab.common.checks.probes import capability, observe, resolve_tool, tool_environment
 from lurker_lab.suites.planning.host_capabilities import native_capabilities
+
+
+def file_tools(host, tools, cache):
+    """Find native file providers directly, without relying on a setup receipt."""
+    selected = {}
+    for name in sorted(tools & {"gpg", "openssl"} - host.tools.keys()):
+        matches = [path for path in cache.glob(f"{name}/*/bin/{name}")
+                   if path.is_file() and os.access(path, os.X_OK)]
+        if len(matches) == 1:
+            selected[name] = str(matches[0])
+        elif name == "openssl" and host.id == "openbsd":
+            for command in ("eopenssl40", "eopenssl", "eopenssl35"):
+                path = shutil.which(command, path="/usr/local/bin")
+                if path:
+                    selected[name] = path
+                    break
+    return selected
 
 
 def observe_inputs(host, profile, identity, roots, owner, journal, python, tools, required, building):
@@ -14,8 +32,8 @@ def observe_inputs(host, profile, identity, roots, owner, journal, python, tools
         raise ValueError("package QA cannot use a source profile")
     if building or tools - {"python", "cc", "age", "age-keygen", "gpg", "openssl"}:
         raise ValueError("package QA cannot request build tools")
-    host = replace(host, tools=host.tools | {"python": python})
     cache = Path(roots["cache_root"]) / "sdks"
+    host = replace(host, tools=host.tools | file_tools(host, tools, cache) | {"python": python})
     sdk_dirs = [str(path) for path in sorted(cache.glob("age/*"), reverse=True) if path.is_dir()]
     environment = {"HOME": identity.home, "PYTHONDONTWRITEBYTECODE": "1",
                    "PATH": os.pathsep.join([*sdk_dirs, tool_environment(host)["PATH"]])}
