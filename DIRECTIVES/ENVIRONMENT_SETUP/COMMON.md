@@ -49,7 +49,7 @@ VM configuration and storage capacity to the administrator.
 | Connect to the targets | Install the OpenSSH client. Provide a network route, SSH alias, verified server key, and credentials for each of the eleven hosts. Login must work without a prompt. Each remote login must be a non-root account with passwordless sudo to root. |
 | Keep test times correct | Synchronize the clocks of the coordinator and targets. Before a new test run takes the host lock, it checks the target clock over SSH. If the difference is more than 60 seconds, correct the clocks and run the command again. |
 | Select hosts and paths | Configure the private `tools/conf/site.toml` file. Map each of the eleven host IDs to its SSH alias. Set the remote paths, local `output_root`, and number of concurrent hosts. See the [inventory fields and example](INVENTORY.md#site-file). |
-| Save operation results | Give the operator writable temporary space and a private output directory (mode `0700`). Require Unix permissions, locks and atomic rename. Allow space for the selected inputs, logs and retained results. Separate output roots are valid. |
+| Save operation results | Give the operator writable temporary space and a private output directory (mode `0700`). Require Unix permissions, locks and atomic rename. Allow space for the selected inputs, logs and retained results. Build and QA use the same configured package root on each machine. |
 | Supply QA inputs | Provide the target packages. The suite includes the PDFs and [reader fixtures](../TEST_SUITES/FIXTURES.md#reader-fixtures). Retain the complete QA round for offline replay. |
 
 Use `lurker-env doctor` to check the requirements on each host. Build and QA check their own requirements directly.
