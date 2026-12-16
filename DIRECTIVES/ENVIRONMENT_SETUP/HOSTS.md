@@ -67,6 +67,10 @@ Install the native PC/SC development headers and `libpcsclite` pkg-config metada
 Use `pcsclite` on Arch, `libpcsclite-dev` on Debian and Ubuntu, `pcsc-lite-devel` on Fedora and openSUSE,
 and `sys-apps/pcsc-lite` on Gentoo. Keep these packages explicit in the setup profiles.
 For DragonFly and OpenBSD, use the supported system Rust toolchain. Honor site tool paths on every target.
+On Rustup hosts, Doctor, Setup and Build use the workspace toolchain if one is installed.
+Otherwise, they reuse the SSH login's installed toolchain from `RUSTUP_HOME` or `~/.rustup`.
+Cargo caches stay in the workspace. If Rustup returns an empty active toolchain name,
+Doctor reports the missing selection and continues checking other prerequisites.
 After package installation, OpenBSD selects the native `eopenssl` alias or the
 available `eopenssl40` or `eopenssl35` program. An explicit site path takes priority.
 Record the selected program and matching libcrypto in the setup receipt.
