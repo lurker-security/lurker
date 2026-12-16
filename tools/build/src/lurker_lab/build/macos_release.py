@@ -69,6 +69,14 @@ def checked_worker(case, identifier, argv, inputs, observe, journal):
                log=result['published_log'], failure_reason='timeout' if result['status'] == 'timeout' else 'assertion')
 
 
+def native_path(path):
+    """Use the physical site parent that hdiutil reports, leaving the leaf for validation."""
+    path = Path(path)
+    if not path.is_absolute() or '..' in path.parts or path.is_symlink():
+        raise ValueError('Mac build requires an absolute directory without a linked leaf')
+    return path.parent.resolve(strict=True) / path.name
+
+
 def build_macos(case, inputs, identity, cache_root, state, assets, build_runtimes):
     if identity.system != 'Darwin' or identity.host_id != 'macos' or identity.arch not in {'arm64', 'aarch64', 'x86_64'}:
         raise ValueError('Mac release adapter requires its native Mac host profile')
@@ -80,12 +88,14 @@ def build_macos(case, inputs, identity, cache_root, state, assets, build_runtime
         raise ValueError('Mac build and distribution auditors differ from the frozen suite archive')
     architecture = 'arm64' if identity.arch == 'aarch64' else identity.arch
     version = case.recipe['parameters']['version']
-    cache = private_directory(cache_root)
-    pipeline = case.work / 'native-build-pipeline'
-    request, output = case.work / 'macos-build-request.json', case.work / 'macos-build-result.json'
-    atomic_json(request, {'source': str(inputs.source), 'product': {key: inputs.product[key] for key in ('commit', 'tree')},
-                         'target': inputs.environment['CARGO_TARGET_DIR'], 'cache': str(cache), 'tools': inputs.tools,
-                         'environment': inputs.environment, 'jobs': inputs.jobs, 'architecture': architecture,
+    source, work = native_path(inputs.source), native_path(case.work)
+    cache = native_path(private_directory(cache_root))
+    target = str(native_path(inputs.environment['CARGO_TARGET_DIR']))
+    pipeline = work / 'native-build-pipeline'
+    request, output = work / 'macos-build-request.json', work / 'macos-build-result.json'
+    atomic_json(request, {'source': str(source), 'product': {key: inputs.product[key] for key in ('commit', 'tree')},
+                         'target': target, 'cache': str(cache), 'tools': inputs.tools,
+                         'environment': inputs.environment | {'CARGO_TARGET_DIR': target}, 'jobs': inputs.jobs, 'architecture': architecture,
                          'assets': assets, 'runtime': runtime})
     built = {}
 
@@ -103,7 +113,7 @@ def build_macos(case, inputs, identity, cache_root, state, assets, build_runtime
                                          for row in commands.values()))
             valid = (result['exit'] == 0 and built.get('built') is True
                      and built.get('source_commit') == inputs.product['commit']
-                     and built.get('candidate') == str(inputs.source / 'dist' / ('Lurker-' + version + '-macos-' + architecture + '.dmg'))
+                     and built.get('candidate') == str(source / 'dist' / ('Lurker-' + version + '-macos-' + architecture + '.dmg'))
                      and built.get('inputs') == str(pipeline / 'inputs.json'))
             if valid:
                 candidate = Path(built['candidate'])
@@ -124,8 +134,8 @@ def build_macos(case, inputs, identity, cache_root, state, assets, build_runtime
                    inputs, observed_build, pipeline)
     case.artifact_sha256 = built['sha256']
     candidate = Path(built['candidate'])
-    audit_root = case.work / 'distribution-audit'
-    request, output = case.work / 'macos-audit-request.json', case.work / 'macos-audit-result.json'
+    audit_root = work / 'distribution-audit'
+    request, output = work / 'macos-audit-request.json', work / 'macos-audit-result.json'
     atomic_json(request, {'candidate': str(candidate), 'sha256': built['sha256'], 'bytes': built['bytes'],
                          'inputs': built['inputs'], 'inputs_sha256': built['inputs_sha256'], 'version': version,
                          'architecture': architecture, 'commit': inputs.product['commit'], 'assets': assets})

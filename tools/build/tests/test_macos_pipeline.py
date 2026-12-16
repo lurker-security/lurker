@@ -6,12 +6,16 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.recipes.macos_inputs import ASSETS
 from lurker_lab.build.macos_pipeline import SCRIPT, build_commands, copy_reference, main, native_command, validate_request
+from lurker_lab.build.macos_release import build_macos, native_path
+from lurker_lab.build.pipeline import recipes
+from lurker_lab.build.stage import BuildStopped, Stage
 
 
 class MacPipelineControls(unittest.TestCase):
@@ -48,6 +52,29 @@ class MacPipelineControls(unittest.TestCase):
             mutate(value)
             with self.assertRaises(ValueError):
                 self.validate(value)
+
+    def test_release_resolves_linked_site_parent_before_native_dispatch(self):
+        alias = self.root / 'srv'
+        alias.symlink_to(self.root, target_is_directory=True)
+        stage = Stage(alias / 'job', 'B04', recipes('macos', '1.0.0')['B04'], None)
+        identity = SimpleNamespace(system='Darwin', host_id='macos', arch='arm64')
+        environment = self.request['environment'] | {'CARGO_TARGET_DIR': str(alias / 'target')}
+        inputs = SimpleNamespace(source=alias / 'source', product=self.request['product'], jobs=2,
+                                 tools_archive=Path(__file__), tools_sha256=sha256_file(__file__),
+                                 tools=self.request['tools'], environment=environment)
+        with patch('lurker_lab.build.macos_release.source_clean'), \
+                patch.object(stage, 'operation', side_effect=BuildStopped('BLOCKED', 'no launch')) as launch, \
+                self.assertRaises(BuildStopped):
+            build_macos(stage, inputs, identity, alias / 'cache', {}, self.request['assets'],
+                        {'macos-dmg': self.request['runtime']})
+        argv = launch.call_args.args[1]
+        journal = Path(argv[argv.index('--journal') + 1])
+        self.assertEqual(journal, stage.work.resolve() / 'native-build-pipeline')
+        request = read_json(argv[argv.index('--request') + 1])
+        self.assertEqual(self.validate(request), self.request)
+        (self.root / 'target').symlink_to(self.source)
+        with self.assertRaises(ValueError):
+            native_path(alias / 'target')
 
     def test_full_build_command_plan_selects_native_backends_without_installation(self):
         commands = dict(build_commands(self.request, self.root / 'references'))
