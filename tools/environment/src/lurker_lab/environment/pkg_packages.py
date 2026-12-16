@@ -13,7 +13,7 @@ PKG = "/usr/local/sbin/pkg"
 def query(argv, check=True):
     result = subprocess.run(argv, capture_output=True, text=True, timeout=120)
     if check and result.returncode:
-        raise RuntimeError(f"native pkg query failed: {result.stderr[-4000:]}")
+        raise RuntimeError(f"native pkg query failed ({result.returncode}): {argv!r}\n{result.stderr[-4000:]}")
     return result
 
 

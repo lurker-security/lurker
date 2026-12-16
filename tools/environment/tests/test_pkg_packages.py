@@ -19,6 +19,11 @@ class PkgTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "ambiguous"):
                 candidate("tool")
 
+    def test_empty_pkg_error_still_identifies_the_missing_candidate(self):
+        with patch("subprocess.run", return_value=CompletedProcess([], 1, "", "")):
+            with self.assertRaisesRegex(RuntimeError, "rquery.*direnv"):
+                candidate("direnv")
+
     @patch("sys.platform", "freebsd15")
     def test_module_candidates_must_match_the_running_kernel(self):
         for name, version in (("pefs-kmod", "g20260829.1502000,1"), ("hammer2", "1.2.13.1502000")):
