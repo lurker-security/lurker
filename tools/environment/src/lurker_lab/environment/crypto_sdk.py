@@ -51,7 +51,9 @@ OPENSSL_BUILD = r"""
 set -eu
 cd "$1"
 perl ./Configure shared no-tests no-docs --prefix="$4" --openssldir="$4/ssl" --libdir=lib "-Wl,-rpath,$4/lib"
-"$2" -j"$3" install_runtime install_modules install_ssldirs DESTDIR="$5"
+# install_ssldirs copies generated scripts such as CA.pl without a make dependency.
+"$2" -j"$3" build_inst_sw
+"$2" install_runtime install_modules install_ssldirs DESTDIR="$5"
 """
 
 
