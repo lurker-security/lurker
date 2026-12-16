@@ -15,10 +15,14 @@ A missing or invalid site file stops the operation before SSH dispatch.
 The template sets the mother host and each of the eleven SSH
 hosts to `/srv/build/lurker`. Each machine owns its local directory. The
 mother collects verified packages, reports and evidence over SSH.
-Keep the root outside the product checkout. Use a login-owned private
-directory (mode `0700`). If the login cannot create it, provision it before
-running the tools. On a host with a read-only system volume, provide a
-writable location for that host through its `output_root` setting.
+Keep the root outside the product checkout. The coordinator login must
+be able to create or use its own private directory (mode `0700`).
+On each build host, `lurker-env apply` uses noninteractive sudo to create
+the configured directory and missing parents before installing prerequisites.
+It sets ownership and mode `0700` on the final directory only. It rejects
+symbolic links and refuses to take over another user's directory or a
+nonempty root-owned directory. On a host with a read-only system volume,
+set `output_root` to a writable location.
 
 The template lists all eleven SSH aliases. Change the aliases to match
 your SSH configuration. Set one `output_root` per host or put the common
@@ -66,6 +70,7 @@ the output root cannot undo installation or recover a retained lock.
 
 | Field | Rule |
 | --- | --- |
+| `setup_owner` | Optional `login:group` for the build hosts. The login must match the SSH account and the group must exist. The default uses each SSH login and its primary group. |
 | `output_root`, `parallel_hosts` | Resolve the local output path from the site file. Accept 1 to 11 concurrent hosts. |
 | `keep_builds` | Positive integer. Default 5. Apply to completed release sets on the coordinator and workers. |
 | `keep_test_rounds` | Positive integer. Default 5. Apply separately to completed full rounds on the coordinator and workers. |
