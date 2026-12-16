@@ -113,6 +113,13 @@ class ConsoleCollectionControls(unittest.TestCase):
             return {'status': 'running'} if withhold(identity.host_id) else current
 
         def pack(_python, code, args, *, timeout):
+            if code != PACK_REMOTE:
+                from lurker_lab.common.retention import remove_tree
+                for path in args:
+                    self.assertTrue(Path(path).is_relative_to(planner.fixture.root))
+                    self.assertEqual(Path(path).name, round_id)
+                    remove_tree(path)
+                return
             self.assertEqual(code, PACK_REMOTE)
             _tools, _hash, bundle, remote, planned_round, host, plan_sha, manifest_sha = args
             archive = planner.fixture.root / ('transfer-' + host + '.tar.gz')
@@ -135,6 +142,9 @@ class ConsoleCollectionControls(unittest.TestCase):
                 if package and archive.name == 'transfer-debian.tar.gz' and downloads[archive.name] == 1:
                     stdout.write(archive.read_bytes()[:32])
                     return SimpleNamespace(returncode=255, stderr=b'controlled transfer interruption')
+                if package and archive.name == 'transfer-debian.tar.gz' and downloads[archive.name] == 2:
+                    partial = Path(stdout.name).parent / 'partial-1.tar.gz'
+                    self.assertEqual(partial.read_bytes(), archive.read_bytes()[:32])
                 stdout.write(archive.read_bytes())
             return SimpleNamespace(returncode=0, stderr=b'')
 
@@ -567,7 +577,12 @@ class ConsoleCollectionControls(unittest.TestCase):
             self.assertEqual(control.downloads['transfer-debian.tar.gz'], 2)
             transfer, = (control.root / 'incoming/debian').iterdir()
             self.assertEqual(read_json(transfer / 'progress.json')['attempts'], 2)
-            self.assertEqual((transfer / 'partial-1.tar.gz').read_bytes(), (transfer / 'transfer.tar.gz').read_bytes()[:32])
+            self.assertFalse(list(transfer.glob("*.tar.gz")))
+            self.assertFalse((transfer / "bundle").exists())
+            self.assertTrue((control.root / "hosts/debian").is_dir())
+            roots = control.site.hosts["debian"].resolved_roots(control.identities["debian"].home)
+            self.assertFalse((Path(roots["work_root"]) / control.root.name).exists())
+            self.assertTrue((Path(roots["package_root"]) / BUILD / "debian/fixture.deb").is_file())
             self.control_trace = {
                 "input_sha256": sha256_file(control.root / "inputs.json"),
                 "exit": status, "counts": read_json(published / "results.json")["counts"],

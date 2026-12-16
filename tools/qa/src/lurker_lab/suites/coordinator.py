@@ -16,7 +16,7 @@ from threading import Lock
 import uuid
 
 from lurker_lab.common.layout import qa_base, qa_directory
-from lurker_lab.common.retention import attempt
+from lurker_lab.common.retention import attempt, discard_scratch, remove_tree
 from .retention import after_collection
 from lurker_lab.common.transport.contact import contacts
 from lurker_lab.common.inventory import Host
@@ -460,6 +460,14 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None, 
         with publication_lock if publication_lock is not None else nullcontext():
             accepted = ingest(root, plan, plan_sha, host.id, bundle.root)
         atomic_json(incoming / "transfer.json", {"schema": 1, "archive": packed, "input": accepted})
+        if (plan["schema"] == 3 and accepted["transfer"] == "verified"
+                and result.get("lock_retained") is False and bundle.json("host.json")["cleanup"] == "clean"):
+            # The verified copy under hosts/ is the source for subsequent report revisions.
+            attempt(discard_scratch, transport, envelope["bootstrap"],
+                    [Path(roots["work_root"]) / plan["round"], Path(remote_archive).parent])
+            attempt(remove_tree, incoming / "bundle")
+            for copy in incoming.glob("*.tar.gz"):
+                attempt(copy.unlink)
         return accepted
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.SubprocessError, tarfile.TarError) as error:
         atomic_json(incoming / "rejected.json", {"schema": 1, "reason": "integrity", "error": str(error), "manifest_sha256": expected_manifest})
@@ -486,6 +494,12 @@ def _collect_round(root, site, *, wait, resume_only=False):
         previous = Path(root) / "collection" / (host.id + ".json")
         missing = {"host": host.id, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
         if package_round:
+            if previous.exists():
+                stored = read_json(previous)
+                if stored["transfer"] == "verified":
+                    stamp = digest(stored["manifest_sha256"])
+                    if read_json(Path(root) / "hosts" / host.id / stamp / "host.json")["cleanup"] == "clean":
+                        return stored
             try:
                 identity, problem = contact(host.id, wait=wait)
             except (RemoteError, TimeoutError):
