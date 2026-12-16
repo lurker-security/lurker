@@ -7,11 +7,9 @@ development interface or the Wayland client interface is available.
 On Fedora, Arch Linux, and openSUSE Leap, install `ntfsprogs` for `mkntfs` and `ntfs-3g` for the userspace driver. The native NTFS test cases also need the writable kernel driver.
 For the installed L07 Wayland case, provide `sway`, `swaymsg`, and `wtype`. Setup installs `sway` and `wtype` on Arch Linux, Debian, Fedora, openSUSE Leap, and Ubuntu. On openSUSE Leap, setup uses `sway-branding-upstream` for the private compositor. The case starts a private display under the test account.
 
-On Gentoo, review the Portage plan for `gui-wm/sway`. The plan can require
-the `harfbuzz` USE flag for FreeType. If the configured repository has no
-`wtype` package, supply a native build from verified source. Put all three
-executables in directories that the administrator controls and the test
-account can find on its command path.
+For Debian and Gentoo, Apply checks that direnv supports `status --json`
+and explicit denials. With older native packages it selects a verified
+upstream binary for the workspace. It preserves existing denials.
 
 | Host | Install and configure | Ready when |
 | --- | --- | --- |
@@ -22,20 +20,45 @@ account can find on its command path.
 | openSUSE Leap | Install rpm-build, cryptsetup, btrfsprogs, libfuse2, FUSE3 development tools, `libboost_filesystem-devel`, and `libcurl-devel`. Select the writable UFS module for the running kernel and install the corrected UFS2 driver. | Zypper identifies the correct Leap package set and both filesystem drivers are available. |
 | Gentoo | Provide Portage, the native toolchain and kernel sources/config. Enable X and Wayland for libxkbcommon. Register the local package repository and verified distfile as described in [Portage packaging](../BUILD_AND_PACKAGING/packaging/linux-native-packaging.md#gentoo-portage). | Portage accepts the package's architecture keyword and USE dependencies. The booted kernel exposes the selected UFS/device route. |
 
-For Ubuntu UFS1, install the FreeBSD formatter in an administrator-controlled
-directory. Verify that the module selected for the running kernel was built
-with `CONFIG_UFS_FS_WRITE`. The site administrator can supply a module built
-from the matching Ubuntu kernel source and headers with that option enabled.
-Use the site's module signature and loading policies. A module that matches
-the kernel release still needs a writable `ufstype=44bsd` mount and a payload check
-after reopen. See [distribution check D03](../TEST_SUITES/platforms/LINUX.md#distribution-checks).
+## Kernel and filesystem preparation
+
+Use Linux 7.3 with matching headers for the pinned HAMMER2 and OpenZFS
+builders. HAMMER2 requires 7.3 or newer and OpenZFS 2.4.5 supports through
+7.3. Keep the previous boot entry when installing a second kernel. Check the
+new image and initramfs, then use the [guest reboot command](TOOL.md)
+with the expected release before running Apply. Setup works against
+`uname -r` and leaves kernel selection to the operator.
+
+Apply prefers installed drivers and utilities. Its [filesystem recipes](../../tools/environment/scripts/)
+build missing APFS, HAMMER2, OpenZFS and NTFS3 components and supply
+write-enabled UFS when the distribution ships a read-only module.
+The UFS and NTFS3 recipes use the kernel package's own sources or a
+checksum-pinned upstream release. Supply matching sources when the running
+release has no pin. Builds run as the login user. Setup checks module names
+and vermagic, publishes under `/lib/modules/RELEASE/updates/lurker`, runs
+`depmod` and checks the selected files again. It preserves vendor modules,
+loaded drivers, existing utilities and site signature policy. Verify and
+Doctor inspect the result without compiling or loading modules.
+
+For Ubuntu use `apfs-dkms`, `apfsprogs` and `zfsutils-linux` with the
+distribution kernel. For UFS1, check the selected module, since the boot
+configuration may still say `CONFIG_UFS_FS_WRITE` is disabled. Confirm actual
+writes with a writable `ufstype=44bsd` mount and a payload check after
+reopen. See [distribution check D03](../TEST_SUITES/platforms/LINUX.md#distribution-checks).
+
+On Debian, Apply selects the exact header version for the running image.
+For a Debian 13 host on 6.12, use the signed `trixie-backports` repository
+to install `linux-image-7.3.4+deb13-amd64` and `linux-headers-7.3.4+deb13-amd64`
+together. Use `apt-get -s --no-remove --no-install-recommends -t trixie-backports install`
+with both names to check dependencies including `linux-base` first.
 
 On Fedora, setup selects the DNF `kernel-devel` package for the exact running
 kernel release and architecture. It verifies the installed header release marker
 after installation. If the exact package is unavailable, setup reports the
 blocked header capability. Verify reads the installed marker without running DNF.
 
-For openSUSE, setup identifies the package that owns the running kernel image.
+For openSUSE Leap 16.1 keep the installed `zlib-ng-compat-devel` provider.
+It supplies the zlib headers and pkg-config data. Setup identifies the package that owns the running kernel image.
 It selects `kernel-devel` and `kernel-default-devel` from that package's version
 and source revision. It checks the native package plan before installation.
 The plan must preserve existing packages and the boot kernel. Setup freezes the
@@ -69,7 +92,10 @@ If its profiles are absent, run `emerge-webrsync` before installing the initial 
 Use `emerge --noreplace --usepkg --getbinpkg` for those packages. Keep native snapshot and binary-package signature verification enabled.
 Preserve the original bootstrap job and lock after an unresolved or failed action.
 Before package selection, setup creates the scoped file `/etc/portage/package.use/zz-lurker-lab`.
-It enables X for libglvnd, X and Wayland for Mesa and libxkbcommon, and Xvfb for Xorg.
+It enables X for libglvnd, X and Wayland for Mesa and libxkbcommon, Vulkan for
+the matching Mesa binary and HarfBuzz for FreeType. Xorg uses `xvfb -elogind`
+to preserve the existing PAM login configuration. Setup builds the pinned
+`wtype` tool if missing.
 Keep unrelated configuration files. A conflicting managed file, unsafe path, or
 file-form `package.use` requires reconciliation before setup can continue.
 The native administrator checks the current machine lock before publication.
