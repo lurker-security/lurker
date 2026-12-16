@@ -11,12 +11,33 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 | [assets/](../assets/) | Master artwork in `branding/`, design references in `design/`, README images in `readme/` and installer artwork in `linux/` and `macos/` |
 | [lurker/native/](../lurker/native/) | OS-specific adapters, shared patches and headers in `shared/`, directory engines in `folder/` |
 | [tools/](../tools/) | `lurker-env`, `lurker-build` and `lurker-test` share one private [site configuration](../tools/common/examples/site.toml) |
+| [tools/common/](../tools/common/) | Shared SSH transport, site configuration, package formats and worker archive support |
 | [tools/environment/](../tools/environment/) | Host preparation and prerequisite builders |
 | [tools/build/](../tools/build/) | Source checks, private backends and packaging |
 | [tools/qa/](../tools/qa/) | Package tests, case scripts and reports |
 | [tools/standalone/remote/](../tools/standalone/remote/) | [Remote jobs](../DIRECTIVES/TEST_SUITES/REMOTE.md) for source and native component checks |
 | `DIRECTIVES/` | Current specifications, open plans and roadmap |
 | `docs/research/` | Dated engineering studies and assessments |
+
+## Development tools
+
+Use Python 3.11 or later with the dependencies in [tools/pyproject.toml](../tools/pyproject.toml).
+Run each launcher from the repository root. These commands show the available options without contacting any hosts.
+
+```sh
+python tools/environment/lurker_env.py --help
+python tools/build/lurker_build.py --help
+python tools/qa/lurker_test.py --help
+```
+
+The installed commands are `lurker-env`, `lurker-build` and `lurker-test`.
+Each accepts the same arguments as its checkout launcher. Setup prepares the hosts.
+Build produces the packages. QA accepts existing packages and can test them repeatedly.
+The optional remote jobs in `tools/standalone/remote/` use separate development recipes.
+
+For Python imports from the checkout, set `PYTHONPATH=tools/common/src`.
+Each tool has its own `src/` and `tests/`. The shared package loads the other
+source directories from the checkout and combines them in one installed wheel.
 
 ## Current Products
 
