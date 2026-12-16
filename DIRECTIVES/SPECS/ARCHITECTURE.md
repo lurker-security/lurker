@@ -98,7 +98,7 @@ check out or rebuild Lurker.
 - `tools/lurker-lab/scripts/backends/build-dragonfly-tcplay.py`: verifies and builds the pinned DragonFly userspace `tcplay` sources, then stages the private wrapper and notices for `tools/lurker-lab/scripts/packaging/stage-unix.py`.
 - `tools/lurker-lab/scripts/packaging/build-macos-backends.py`: pinned native VeraCrypt/wx build and audited private dependency staging; compatible FUSE remains external
 - `tools/lurker-lab/scripts/backends/build-folder-backends.py`, `tools/lurker-lab/scripts/backends/build-cryptomator.py`: pinned private directory engines and a private Cryptomator Java runtime
-- `tools/lurker-lab/scripts/legacy/remote-test.py`: isolated exact-commit remote jobs with bounded summaries; see `DIRECTIVES/TEST_SUITES/REMOTE.md`
+- `tools/standalone/remote/remote-test.py`: isolated exact-commit remote jobs with bounded summaries; see `DIRECTIVES/TEST_SUITES/REMOTE.md`
 - `tools/lurker-lab/scripts/checks/test-backends.py`: CLI conformance using private `/tmp` fixtures, PTY passwords and retained JSON evidence
 - `tools/lurker-lab/scripts/packaging/build-macos-dmg.py`: native release app bundle and drag-to-Applications DMG packaging; helper stays beside the desktop executable inside `Contents/MacOS`
 - `tools/lurker-lab/scripts/backends/build-linux-userspace.py`: builds only the private VeraCrypt userspace transport and creator from verified sources, without installation or elevation. `tools/lurker-lab/scripts/prerequisites/build-host-filesystem.py` separately builds the administrator-installed LKL filesystem prerequisite, applying the pinned Linux stable and integration patches. Filesystem drivers and FUSE stay outside the application bundle.

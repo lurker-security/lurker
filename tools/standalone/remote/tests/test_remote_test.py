@@ -19,8 +19,8 @@ def load(name, relative):
     return module
 
 
-runner = load("remote_runner", "tools/lurker-lab/scripts/legacy/remote-test/runner.py")
-coordinator = load("remote_coordinator", "tools/lurker-lab/scripts/legacy/remote-test.py")
+runner = load("remote_runner", "tools/standalone/remote/runner.py")
+coordinator = load("remote_coordinator", "tools/standalone/remote/remote-test.py")
 
 
 class RemoteRunnerTests(unittest.TestCase):

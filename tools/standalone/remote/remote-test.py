@@ -14,7 +14,7 @@ import tarfile
 import time
 import uuid
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[3]
 INVENTORY = ROOT / "DIRECTIVES/ENVIRONMENT_SETUP/hosts.json"
 STATE = ROOT / "target/remote-test"
 SSH = ["ssh", "-oBatchMode=yes", "-oConnectTimeout=10"]
@@ -139,7 +139,7 @@ with tarfile.open(fileobj=io.BytesIO(data)) as archive:
  archive.extractall(source,filter='data') if sys.version_info>=(3,12) else archive.extractall(source)
 (job/'spec.json').write_text(json.dumps(meta['spec']))
 (job/'source-manifest.json').write_text(json.dumps(meta['source_manifest']))
-runner=source/'tools/lurker-lab/scripts/legacy/remote-test/runner.py'
+runner=source/'tools/standalone/remote/runner.py'
 if not runner.is_file(): raise ValueError('runner absent from requested commit')
 with (job/'supervisor.log').open('wb') as log:
  process=subprocess.Popen([sys.executable,str(runner),str(job)],stdin=subprocess.DEVNULL,stdout=log,stderr=log,start_new_session=True,close_fds=True)
@@ -201,7 +201,7 @@ def start(args):
         raise ValueError("duplicate host selection")
     commit = subprocess.check_output(["git", "rev-parse", args.commit + "^{commit}"], cwd=ROOT, text=True).strip()
     data, source_manifest = source_payload(commit)
-    if "tools/lurker-lab/scripts/legacy/remote-test/runner.py" not in source_manifest["files"]:
+    if "tools/standalone/remote/runner.py" not in source_manifest["files"]:
         raise ValueError("requested commit does not contain the remote runner")
     run_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:8]
     directory = STATE / run_id
@@ -223,7 +223,7 @@ def start(args):
                                    start_new_session=True, close_fds=True)
     print("run_id=" + run_id)
     print("dispatcher_pid=" + str(process.pid))
-    print("collect: python tools/lurker-lab/scripts/legacy/remote-test.py collect " + run_id)
+    print("collect: python tools/standalone/remote/remote-test.py collect " + run_id)
     return 0
 
 

@@ -12,7 +12,7 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 | [lurker/native/](../lurker/native/) | OS-specific adapters, shared patches and headers in `shared/`, directory engines in `folder/` |
 | [tools/lurker-lab/](../tools/lurker-lab/) | `lurker-env`, `lurker-build` and `lurker-test` share one private [site configuration](../tools/lurker-lab/examples/site.toml) |
 | [tools/lurker-lab/scripts/](../tools/lurker-lab/scripts/) | Builders in `packaging/`, `backends/` and `prerequisites/`. Standalone checks in `checks/` and unit tests in `tests/` |
-| [tools/lurker-lab/scripts/legacy/](../tools/lurker-lab/scripts/legacy/) | [Remote jobs](../DIRECTIVES/TEST_SUITES/REMOTE.md) for source and native component checks |
+| [tools/standalone/remote/](../tools/standalone/remote/) | [Remote jobs](../DIRECTIVES/TEST_SUITES/REMOTE.md) for source and native component checks |
 | `DIRECTIVES/` | Current specifications, open plans and roadmap |
 | `docs/research/` | Dated engineering studies and assessments |
 
