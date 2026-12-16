@@ -97,8 +97,8 @@ Check the [QA catalog](CASE_SELECTION.md) before full dispatch.
 | --- | --- |
 | [Evidence format](EVIDENCE.md) | Write host records, validate assertions and transfer immutable bundles. |
 | [Report contract](REPORT.md) | Classify outcomes and count results by host, suite and case. |
-| [All-host template](full-report.html.j2) and [labels](report-labels.json) | Show the full catalog, campaign records, controls and run history. |
-| [Round template](report.html.j2) | Render the summary and detail views for each frozen snapshot. |
+| [All-host template](../../tools/qa/templates/full-report.html.j2) and [labels](../../tools/qa/templates/report-labels.json) | Show the full catalog, campaign records, controls and run history. |
+| [Round template](../../tools/qa/templates/report.html.j2) | Render the summary and detail views for each frozen snapshot. |
 | [Coordinator acceptance](CONTROL_TESTS.md) | Check restart, duplicate dispatch, bad evidence, scale and operation without a model. |
 | [Script mapping](SCRIPT_MAPPING.md) | Reuse assertions from the existing scripts with the correct evidence class. |
 | [Separate campaigns](CAMPAIGNS.md) | Select application, fault, release and platform recovery checks. |

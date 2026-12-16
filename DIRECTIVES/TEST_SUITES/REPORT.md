@@ -11,7 +11,7 @@ Use the immutable snapshot cutoff as the report time. Repeated rendering from id
 
 ## All-host report
 
-Use [full-report.html.j2](full-report.html.j2) for the complete catalog. The installed tool includes the template and [report labels](report-labels.json). Use the same template before the first test, during collection, and after the last result. See the [console commands](ROUND.md#read-the-all-host-report).
+Use [full-report.html.j2](../../tools/qa/templates/full-report.html.j2) for the complete catalog. The installed tool includes the template and [report labels](../../tools/qa/templates/report-labels.json). Use the same template before the first test, during collection, and after the last result. See the [console commands](ROUND.md#read-the-all-host-report).
 
 1. Start with all eleven host profiles. Expand the registered cases from the suite catalog. Show each exact case key once. Keep the same host order and sort the keys within each host.
 2. Show all six [case statuses](#classify-each-planned-key) for the catalog, each host and each suite. Count PASS and FAIL as executed.
@@ -34,7 +34,7 @@ The scripts must save the evidence and generate the report. Do not create status
 Write the package campaign plan and reports to
 `OUTPUT_ROOT/test/campaigns/<round-id>/`. Show these results separately from the ordinary cases.
 For a standalone control, the runner writes `OUTPUT_ROOT/test/supplemental/CHECK/HOST/RUN.json`.
-Use a check ID from [report-labels.json](report-labels.json) and a unique run ID.
+Use a check ID from [report-labels.json](../../tools/qa/templates/report-labels.json) and a unique run ID.
 Verify the referenced evidence before the report uses the result.
 
 Show old status files without a verified evidence format as historical observations only.

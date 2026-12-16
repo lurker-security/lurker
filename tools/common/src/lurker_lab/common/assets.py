@@ -6,11 +6,11 @@ from pathlib import Path
 from lurker_lab import package_roots
 
 
-ASSETS = {"_assets/report.html.j2": "DIRECTIVES/TEST_SUITES/report.html.j2",
+ASSETS = {"_assets/report.html.j2": "tools/qa/templates/report.html.j2",
           "_assets/mount-probe.c": "tools/qa/cases/mount-probe.c",
           "_assets/x11-probe.c": "tools/qa/cases/x11-probe.c",
-          "_assets/full-report.html.j2": "DIRECTIVES/TEST_SUITES/full-report.html.j2",
-          "_assets/report-labels.json": "DIRECTIVES/TEST_SUITES/report-labels.json",
+          "_assets/full-report.html.j2": "tools/qa/templates/full-report.html.j2",
+          "_assets/report-labels.json": "tools/qa/templates/report-labels.json",
           "_assets/signatures/release-signatures.py": "tools/qa/cases/release-signatures.py",
           "_assets/signatures/test-release-signatures.py": "tools/qa/cases/test-release-signatures.py",
           "_assets/signatures/test-openbsd-package-signatures.py": "tools/qa/cases/test-openbsd-package-signatures.py",
