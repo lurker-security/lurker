@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from lurker_lab.common.transport.collection_lock import collection_lock
-from lurker_lab.common.inventory import load_site
+from lurker_lab.common.inventory import add_site_argument, load_site
 from lurker_lab.common.records import atomic_bytes, read_json
 from .coordinator import coordinate
 from .plan import DEFAULT_OUTPUT, build_base, prepare, read_plan
@@ -36,7 +36,7 @@ def main(argv=None):
                                              "target to retrieve completed releases.")
     resume.add_argument("--operation", required=True, help="operation ID printed before dispatch")
     for command in (build, retry, validate, resume):
-        command.add_argument("--config", type=Path, required=True, help="eleven-host site TOML file")
+        add_site_argument(command)
     for command in (build, retry, validate):
         command.add_argument("--repo", type=Path, required=True, help="local Lurker Git repository")
         command.add_argument("--commit", required=True, help="Git revision to freeze without local edits")

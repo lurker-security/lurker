@@ -11,6 +11,11 @@ from lurker_lab.common.transport.ssh import RemoteCommandError, RemoteError
 
 
 class BuildCliTests(unittest.TestCase):
+    def test_default_site_is_used_before_dispatch(self):
+        with patch("lurker_lab.build.cli.load_site", side_effect=ValueError("missing site")) as load, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["all", "--repo", ".", "--commit", "HEAD"]), 64)
+        load.assert_called_once_with(Path(__file__).resolve().parents[2] / "conf/site.toml")
+
     def test_source_validation_reports_without_package_directory(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         site = Path(__file__).resolve().parents[2] / "common/tests/fixtures/site-v1.toml"

@@ -8,7 +8,7 @@ import sys
 
 from lurker_lab.common.layout import prepare_layout, qa_base
 from lurker_lab.common.records import json_bytes
-from lurker_lab.common.inventory import load_site
+from lurker_lab.common.inventory import add_site_argument, load_site
 from lurker_lab.suites.packages.candidates import publish_candidates
 from lurker_lab.suites.planning.development_catalog import DEVELOPMENT_SUITES
 from .coordinator import collect_round, run_pilot, start_round
@@ -54,42 +54,42 @@ def main(argv=None):
     candidates.add_argument("--output-root", type=Path, required=True)
     candidates.add_argument("--revision", type=int)
     seeds = commands.add_parser("prepare-reader-seeds", help="verify and cache the sealed native reader inputs")
-    seeds.add_argument("--config", type=Path, required=True)
+    add_site_argument(seeds)
     seeds.add_argument("--bundle", type=Path, required=True)
     shutdown = commands.add_parser("freebsd-shutdown", help="run F06 or V10 on the assigned disposable FreeBSD guest")
     shutdown.add_argument("--case", choices=SHUTDOWN_CASES)
-    shutdown.add_argument("--config", type=Path, required=True)
+    add_site_argument(shutdown)
     shutdown.add_argument("--mountpoint", type=Path)
     shutdown.add_argument("--product-commit")
     shutdown.add_argument("--cli-sha256")
     shutdown.add_argument("--shutdown-reserve", type=int, help="seconds needed by other shutdown services")
     shutdown.add_argument("--resume", metavar="OPERATION_ID", help="observe an original reboot and finish its readback")
     packages = commands.add_parser("all", help="run all installed-product cases against supplied packages")
-    packages.add_argument("--config", type=Path, required=True)
+    add_site_argument(packages)
     packages.add_argument("--packages", type=Path, required=True)
     signatures = commands.add_parser("signatures", help="verify release signatures with a disposable coordinator key")
-    signatures.add_argument("--config", type=Path, required=True)
+    add_site_argument(signatures)
     signatures.add_argument("--packages", type=Path, required=True)
     signatures.add_argument("--host", action="append", required=True, help="select at least two hosts, first for single download")
     from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
     campaign = commands.add_parser("campaign", help="run one native campaign on a disposable host")
-    campaign.add_argument("--config", type=Path, required=True)
+    add_site_argument(campaign)
     campaign.add_argument("--packages", type=Path, required=True)
     campaign.add_argument("--host", required=True)
     campaign.add_argument("--campaign", choices=CAMPAIGNS, required=True)
     campaign.add_argument("--disposable", action="store_true", required=True)
     pilot = commands.add_parser("pilot", help="run selected cases against supplied packages")
-    pilot.add_argument("--config", type=Path, required=True)
+    add_site_argument(pilot)
     pilot.add_argument("--packages", type=Path, required=True)
     pilot.add_argument("--host", required=True, help="one configured host ID or all")
     pilot.add_argument("--suite", action="append", choices=(*DEVELOPMENT_SUITES, "all"))
     pilot.add_argument("--case", action="append", dest="case_keys", default=[], help="case ID or full case key")
     collect = commands.add_parser("collect")
-    collect.add_argument("--config", type=Path, required=True)
+    add_site_argument(collect)
     collect.add_argument("--round", required=True)
     collect.add_argument("--no-wait", action="store_true")
     recover = commands.add_parser("recover", help="release a verified terminal Mac prelaunch lock")
-    recover.add_argument("--config", type=Path, required=True)
+    add_site_argument(recover)
     recover.add_argument("--round", required=True)
     recover.add_argument("--host", choices=("macos",), required=True)
     args = parser.parse_args(argv)
@@ -143,7 +143,7 @@ def main(argv=None):
             inputs = (args.mountpoint, args.cli_sha256, args.product_commit, args.shutdown_reserve)
             if args.resume is not None:
                 if args.case is not None or any(value is not None for value in inputs):
-                    raise ValueError("FreeBSD shutdown resume uses the original inputs. Supply only --config and --resume.")
+                    raise ValueError("FreeBSD shutdown resume uses the original inputs. Use --resume with the original site file.")
                 result = resume_shutdown(site, args.resume)
             else:
                 if any(value is None for value in inputs):

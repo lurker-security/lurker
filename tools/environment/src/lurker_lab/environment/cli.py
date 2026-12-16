@@ -15,7 +15,7 @@ import time
 import uuid
 
 from lurker_lab.common.layout import prepare_layout, setup_base, setup_directory
-from lurker_lab.common.inventory import load_site
+from lurker_lab.common.inventory import add_site_argument, load_site
 from lurker_lab.common.transport.jobs import remote_job
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
@@ -263,7 +263,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="action", required=True)
     for name in ("doctor", "inspect", "apply", "verify", "recover", "reboot"):
         command = commands.add_parser(name)
-        command.add_argument("--config", type=Path, required=True)
+        add_site_argument(command)
         command.add_argument("--host", required=name in ("recover", "reboot"))
         if name == "doctor":
             command.add_argument("--json", action="store_true", help="print the full checklist as JSON")

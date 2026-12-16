@@ -12,6 +12,11 @@ from lurker_lab.environment.cli import main, run
 
 
 class CLITests(unittest.TestCase):
+    def test_default_site_is_used_before_dispatch(self):
+        with patch("lurker_lab.environment.cli.load_site", side_effect=ValueError("missing site")) as load, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["inspect"]), 64)
+        load.assert_called_once_with(Path(__file__).resolve().parents[2] / "conf/site.toml")
+
     def test_setup_limits_only_release_specific_recipes(self):
         from lurker_lab.environment.profiles import check_setup_release, load_profile
         for name, release in (("dragonflybsd", "6.4.2"), ("freebsd", "15.2-RELEASE"), ("netbsd", "11.2")):
@@ -33,7 +38,7 @@ class CLITests(unittest.TestCase):
 
     def test_invalid_command_returns_usage_exit(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
-            main(["inspect"])
+            main(["inspect", "--unknown-option"])
         self.assertEqual(error.exception.code, 64)
 
     def test_recovery_requires_an_explicit_host(self):
