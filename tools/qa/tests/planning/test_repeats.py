@@ -43,6 +43,15 @@ class RepeatTests(unittest.TestCase):
         self.assertEqual(compare_repeats(self.runs)["incomparable"],
                          [{"host": "openbsd", "inputs": ["tools", "settings"]}])
 
+    def test_checkout_commands_have_the_same_scope_as_installed_commands(self):
+        commands = [["tools/environment/lurker_env.py", "apply"],
+                    ["python3", "-B", "tools/build/lurker_build.py", "all"],
+                    ["python3", "tools/qa/lurker_test.py", "--help"]]
+        case = CaseResult("debian/B05", "FAIL", "assertion", observation={"steps": [
+            {"id": str(index), "argv": argv} for index, argv in enumerate(commands)]})
+        self.assertEqual([item["tool"] for item in command_audit([case])["out_of_scope"]],
+                         ["lurker_env.py", "lurker_build.py"])
+
     def test_command_audit_separates_package_inspection_from_builds(self):
         commands = [["/usr/bin/dpkg-deb", "--info", "file"], ["cc", "test.c"], ["pkg", "add", "file"],
                     ["sudo", "-n", "--", "/usr/bin/dpkg-deb", "--build", "file"], ["cargo", "test"]]

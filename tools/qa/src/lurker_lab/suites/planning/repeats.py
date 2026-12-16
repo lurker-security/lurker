@@ -47,6 +47,7 @@ def runtime_inputs(host, preflight, assignment):
 def command_audit(cases):
     """Count recorded assertion commands. Never infer execution from an empty receipt."""
     missing = checked = 0
+    launchers = {"lurker_build.py", "lurker_env.py"}
     findings = []
     for case in cases:
         if case.observation is None:
@@ -64,8 +65,13 @@ def command_audit(cases):
             if not argv:
                 continue
             tool = Path(argv[0]).name
+            if tool.startswith("python"):
+                script = next((arg for arg in argv[1:] if not arg.startswith("-")), "")
+                if Path(script).name in launchers:
+                    tool = Path(script).name
             if (tool in {"git", "cargo", "rustc", "lurker-build", "lurker-env", "makepkg", "rpmbuild",
                          "pkg_create", "pkgbuild", "productbuild", "dpkg-buildpackage", "debuild"}
+                    or tool in launchers
                     or tool == "dpkg-deb" and {"-b", "--build"}.intersection(argv[1:])
                     or tool == "pkg" and argv[1:2] == ["create"]
                     or tool.startswith("python") and argv[1:3] in (["-m", "lurker_lab.build.cli"],
