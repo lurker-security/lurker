@@ -8,9 +8,10 @@ import subprocess
 import sys
 import tempfile
 
-assert sys.platform == "darwin" and os.getuid() == os.geteuid() == 501
+if sys.platform != "darwin" or not os.getuid() or os.getuid() != os.geteuid() or os.getgid() != os.getegid():
+    raise SystemExit("Run as an unprivileged macOS login user.")
 job = Path(os.environ["LURKER_TEST_JOB_DIR"])
-source = Path(__file__).resolve().parents[5]
+source = Path(__file__).resolve().parents[3]
 root = Path(tempfile.mkdtemp(prefix="lgs-", dir="/private/tmp"))
 result = {"source_commit": os.environ["LURKER_TEST_SOURCE_COMMIT"], "fixture": str(root),
           "scope": "native service/dummy worker only; no LKL/FUSE/encryption/mount/device", "commands": []}
