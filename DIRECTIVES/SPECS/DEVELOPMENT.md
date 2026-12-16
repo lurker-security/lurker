@@ -7,9 +7,9 @@ Use the [environment setup](../ENVIRONMENT_SETUP/README.md), [build and packagin
 Use practical, proven upstream/OS capabilities and established integration
 practices. Do not introduce an unproven Lurker invention to make an unsupported
 capability appear supported. This applies to userspace security/allocator,
-provider and lifecycle designs as well as kernel work. Preserve potentially
-valuable experiments as inactive source samples, designs and evidence under
-their topic in the [roadmap](../ROADMAP/README.md). Keep experiments and
+provider and lifecycle designs as well as kernel work. Describe experimental designs
+in the [roadmap](../ROADMAP/README.md). Link to inactive source samples and
+their manifests in [research](../../docs/research/). Keep experiments and
 their dependencies out of current product, build, packaging and normal test
 workflows. Reconsideration requires an explicit user decision, separate
 review and qualification.
