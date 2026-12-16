@@ -29,7 +29,7 @@ Btrfs, XFS, APFS, UFS2 and ZFS have no qualified disk workflow here.
 
 See [Build source validation](../../BUILD_AND_PACKAGING/CHECKS.md#source-validation) for the Y03 controls. Exclude Y03 from all package selections.
 
-The development mount pilot is `tools/build/checks/dragonfly/pilot.py`.
+The development mount pilot is `tools/standalone/dragonfly/pilot.py`.
 It uses the job's `LURKER_NATIVE_CACHE_DIR`, `LURKER_TEST_JOB_DIR` and
 `LURKER_TEST_SOURCE_COMMIT`. Give `--payload` a directory with `bitcoin.pdf`,
 `ethereum.pdf`, `transformer.pdf` or `lamport.pdf` as the third PDF, and `page.txt`.
@@ -93,7 +93,7 @@ The `--suite bsd-file-storage` selection includes Y08 on DragonFly BSD. It verif
 
 The same selection runs V01 on a separate 512 MiB VeraCrypt FAT32 file. Verify the FAT32 volume serial and geometry through the original writable mapper on each open. Run the namespace changes and check all five final hashes, the login user's access, and denial for an unrelated account. Verify the two original VeraCrypt header regions and the native inventory after normal close.
 
-For the development CLI and helper component tests in `tools/build/checks/dragonfly/product.py`, use `--fixture-root` to select the assigned plain filesystem for the ciphertext. Use `--mount-root` to select a separate parent directory for the plaintext mountpoints. Use `--payload` to select the directory of fixed payload files for both frontends.
+For the development CLI and helper component tests in `tools/standalone/dragonfly/product.py`, use `--fixture-root` to select the assigned plain filesystem for the ciphertext. Use `--mount-root` to select a separate parent directory for the plaintext mountpoints. Use `--payload` to select the directory of fixed payload files for both frontends.
 
 For Y05, the worker runs the bundled copy of `tools/qa/cases/dragonfly/recovery.py` with `--product-prefix /usr/local` and `--fixture-root` set to the assigned directory for disposable files. The control verifies the installed package before it creates a fixture.
 

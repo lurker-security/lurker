@@ -15,6 +15,7 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 | [tools/environment/](../tools/environment/) | Host preparation and prerequisite builders |
 | [tools/build/](../tools/build/) | Source checks, private backends and packaging |
 | [tools/qa/](../tools/qa/) | Package tests, case scripts and reports |
+| [tools/standalone/dragonfly/](../tools/standalone/dragonfly/) | [DragonFly development pilots](../DIRECTIVES/TEST_SUITES/platforms/DRAGONFLYBSD.md) that combine staged components with mount checks |
 | [tools/standalone/remote/](../tools/standalone/remote/) | [Remote jobs](../DIRECTIVES/TEST_SUITES/REMOTE.md) for source and native component checks |
 | `DIRECTIVES/` | Current specifications, open plans and roadmap |
 | `docs/research/` | Dated engineering studies and assessments |

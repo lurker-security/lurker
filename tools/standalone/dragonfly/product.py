@@ -10,7 +10,7 @@ import sys
 
 from backing import backing_capacity
 
-CHECKS = Path(__file__).resolve().parents[3] / "qa/cases"
+CHECKS = Path(__file__).resolve().parents[2] / "qa/cases"
 sys.path.insert(0, str(CHECKS / "dragonfly"))
 try:
     import installed_product
@@ -40,7 +40,7 @@ def worker_identity_matches(record, observed, expected_uid):
 def install_product():
     if os.geteuid() == 0 or os.getuid() != os.geteuid():
         raise RuntimeError('Run the product pilot as the login user')
-    checkout = Path(__file__).resolve().parents[4]
+    checkout = Path(__file__).resolve().parents[3]
     job = Path(os.environ['LURKER_TEST_JOB_DIR'])
     commit = os.environ['LURKER_TEST_SOURCE_COMMIT']
     build = Path(os.environ['LURKER_DFLY_GO_SHARED_OUTPUT'])

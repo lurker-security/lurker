@@ -13,7 +13,7 @@ import sys
 def main():
     if platform.system() != 'DragonFly' or not os.getuid() or os.getuid() != os.geteuid():
         raise RuntimeError('Native caller namespace test required')
-    original = Path(__file__).resolve().parents[3] / 'qa/cases/test-mounted-namespace.py'
+    original = Path(__file__).resolve().parents[2] / 'qa/cases/test-mounted-namespace.py'
     spec = importlib.util.spec_from_file_location('namespace_workload', original)
     workload = importlib.util.module_from_spec(spec)
     sys.path.insert(0, str(original.parent))

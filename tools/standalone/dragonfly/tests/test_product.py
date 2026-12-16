@@ -10,7 +10,7 @@ import unittest
 import sys
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "checks/dragonfly"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 try:
     import product
     from product import installed_product

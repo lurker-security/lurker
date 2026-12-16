@@ -167,7 +167,7 @@ def root_pilot():
                 current['fsid_reused'] = previous['fsid'] == row['fsid']
             run([sys.executable, tools / 'qa/cases/test-mounted-payload.py', phase, mountpoint, payload], True)
             if number == 0:
-                run([sys.executable, tools / 'build/checks/dragonfly/namespace.py', mountpoint,
+                run([sys.executable, tools / 'standalone/dragonfly/namespace.py', mountpoint,
                      '--expect-mount-id', row['fsid'], '--expect-source', native_source, '--expect-fstype', 'fuse',
                      '--expect-euid', str(uid), '--receipt', source.parent / 'namespace.json',
                      '--protect-tree', 'Lurker test payload'], True)
@@ -267,7 +267,7 @@ def caller_pilot():
     if shared:
         build = Path(shared)
         manifest = json.loads((build / 'gocryptfs.json').read_text())
-        root = Path(__file__).resolve().parents[4] / 'lurker'
+        root = Path(__file__).resolve().parents[3] / 'lurker'
         patches = ['native/folder/gocryptfs/dragonfly/gocryptfs.patch',
                    'native/folder/gocryptfs/dragonfly/go-fuse.patch']
         if manifest['target'] != {'GOOS': 'dragonfly', 'GOARCH': 'amd64'} or manifest['patches'] != {
@@ -330,7 +330,7 @@ def caller_pilot():
                    input=password, check=True, timeout=120)
     (fixture / 'invocation.json').write_text(json.dumps({'prefix': str(prefix), 'target': str(target),
         'source': str(source), 'candidate': manifest}, indent=2) + '\n')
-    tools = Path(__file__).resolve().parents[3]
+    tools = Path(__file__).resolve().parents[2]
     process = subprocess.run(['sudo', '-n', str(prefix / 'pilot.py'), str(source), str(target), str(tools), str(payload)],
                              input=password, capture_output=True, timeout=540)
     (fixture / 'root-pilot.stdout').write_bytes(process.stdout)
