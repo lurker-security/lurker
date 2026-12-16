@@ -15,6 +15,11 @@ class RustTests(unittest.TestCase):
         with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, "stable-x86_64-unknown-linux-gnu (default)\n", "")):
             self.assertEqual(active_toolchain("/user/rustup", {}), "stable-x86_64-unknown-linux-gnu")
 
+    def test_success_without_a_toolchain_name_means_no_selection(self):
+        for output in ("", "  \n"):
+            with self.subTest(output=output), patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, output, "")):
+                self.assertIsNone(active_toolchain("/usr/bin/rustup", {}))
+
     def test_missing_default_is_a_distinct_native_state(self):
         with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 1, "", "no default")):
             self.assertIsNone(active_toolchain("/user/rustup", {}))

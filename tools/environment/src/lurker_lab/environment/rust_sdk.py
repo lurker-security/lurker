@@ -14,7 +14,7 @@ from .sdk_steps import command, observe
 
 def active_toolchain(rustup, environment):
     result = subprocess.run([rustup, "show", "active-toolchain"], env=environment, capture_output=True, text=True, timeout=30)
-    if result.returncode:
+    if result.returncode or not result.stdout.strip():
         return None
     value = result.stdout.split()[0]
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]+", value):
