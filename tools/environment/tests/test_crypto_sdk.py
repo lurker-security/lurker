@@ -1,3 +1,4 @@
+from contextlib import ExitStack
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -6,7 +7,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.records import atomic_json, sha256_file
-from lurker_lab.environment import crypto_sdk as sdk
+from lurker_lab.environment import crypto_sdk as sdk, sdks
 
 
 class CryptoSDKTests(unittest.TestCase):
@@ -18,6 +19,19 @@ class CryptoSDKTests(unittest.TestCase):
 
     def prepare(self, apply):
         return sdk.prepare(self.host, None, {}, self.cache, self.cache, apply=apply)
+
+    def test_baseline_apply_selects_installed_or_configured_tools_without_private_pq_builds(self):
+        host = replace(self.host, tools={"openssl": "/configured/openssl"})
+        with ExitStack() as stack:
+            for module in (sdks.uv_sdk, sdks.rust_sdk, sdks.go_sdk, sdks.java_sdk, sdks.dragonfly_sdk,
+                           sdks.direnv_sdk, sdks.age_sdk):
+                stack.enter_context(patch.object(module, "prepare", return_value=({}, [], [])))
+            private = stack.enter_context(patch.object(sdk, "prepare"))
+            resolve = stack.enter_context(patch.object(sdks, "resolve_tool", return_value="/usr/bin/gpg"))
+            selected, _, _, _ = sdks.prepare(host, None, {}, self.cache, self.cache, apply=True, select_python=False)
+            self.assertEqual(selected.tools, {"openssl": "/configured/openssl", "gpg": "/usr/bin/gpg"})
+            resolve.assert_called_once()
+            private.assert_not_called()
 
     def test_read_only_and_explicit_tools_never_build(self):
         with patch.object(sdk, "install") as build:

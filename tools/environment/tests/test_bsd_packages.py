@@ -12,9 +12,9 @@ class BSDPackageTests(unittest.TestCase):
         from lurker_lab.environment.profiles import load_profile
         from lurker_lab.environment.packages import satisfies
         profile = load_profile("openbsd")
-        for value in ("3.6.0v0", "3.10.0p1v0", "4.0.5v0"):
+        for value in ("3.0.0v0", "3.5.10v0", "3.6.0v0", "3.10.0p1v0", "4.0.5v0"):
             self.assertTrue(satisfies(profile, "openssl", value))
-        for value in (None, "3.5.10v0", "unknown", "4.0.0-beta"):
+        for value in (None, "1.1.1v0", "unknown", "4.0.0-beta"):
             self.assertFalse(satisfies(profile, "openssl", value))
         self.assertTrue(satisfies(load_profile("netbsd"), "bash", "5.3.22nb1"))
         self.assertFalse(satisfies(load_profile("netbsd"), "bash", "4.4.23nb3"))

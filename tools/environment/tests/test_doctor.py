@@ -33,7 +33,12 @@ class DoctorTests(unittest.TestCase):
             probes = {
                 "sdks.prepare": (host, [], [], {}), "tool_aliases.prepare": ([], {"id": "alias", "status": "ready"}, None),
                 "probe_capabilities": [], "linux_kernel.probe": [], "report_runtime.prepare": (None, [], {"id": "report"}),
-                "prepare_formatter": ([], {}), "age_probe.probe": {}, "gnupg_probe.probe": [], "cms_probe.probe": [],
+                "prepare_formatter": ([], {}), "age_probe.probe": {"id": "file.age-pq", "status": "ready"},
+                "gnupg_probe.probe": [{"id": "file.gnupg-passphrase", "status": "ready"},
+                                      {"id": "file.gnupg-pq", "status": "blocked"}],
+                "cms_probe.probe": [{"id": "file.cms-shared", "status": "blocked"},
+                                    {"id": "file.cms-mlkem-768", "status": "blocked"},
+                                    {"id": "file.cms-mlkem-1024", "status": "blocked"}],
             }
             mocks = {name: stack.enter_context(patch("lurker_lab.environment.worker." + name, return_value=value))
                      for name, value in probes.items()}
@@ -41,6 +46,9 @@ class DoctorTests(unittest.TestCase):
             self.assertIsNone(result["accepted_receipt"])
             self.assertEqual([item["package"] for item in result["proposed"]], ["libfuse-dev"])
             self.assertIn("development.activation", [c.get("id") for c in result["capabilities"]])
+            file_checks = {c["id"]: c["status"] for c in result["capabilities"] if c.get("id", "").startswith("file.")}
+            self.assertEqual(file_checks, {"file.age-pq": "ready", "file.gnupg-passphrase": "ready",
+                                           "file.cms-shared": "blocked"})
             for name in ("sdks.prepare", "tool_aliases.prepare", "report_runtime.prepare", "prepare_formatter"):
                 self.assertIs(mocks[name].call_args.kwargs["apply"], False)
             for method in forbidden:
@@ -150,7 +158,7 @@ class DoctorCommandTests(unittest.TestCase):
     def test_terminal_checklist_reports_versions_and_blocked_bootstrap(self):
         code, output = self.invoke("--host", "openbsd")
         self.assertEqual(code, 0)
-        self.assertIn("[x] openssl  >= 3.6  |  3.6", output)
+        self.assertIn("[x] openssl  >= 3.0  |  3.0", output)
         code, output = self.invoke("--host", "debian", no_python=True)
         self.assertEqual(code, 2)
         self.assertIn("[ ] python  >= 3.11  |  missing", output)

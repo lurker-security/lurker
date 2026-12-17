@@ -298,8 +298,11 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         changes.extend(native_changes)
         capabilities.append(wtype)
     capabilities.append(age_probe.probe(host, environment, job))
-    capabilities.extend(gnupg_probe.probe(host, environment, job))
-    capabilities.extend(cms_probe.probe(host, environment, job))
+    # The native probes retain PQ observations for diagnosis. Only the
+    # dedicated recipient cases require them when QA checks the host.
+    file_checks = gnupg_probe.probe(host, environment, job) + cms_probe.probe(host, environment, job)
+    pq_checks = {"file.gnupg-pq", "file.cms-mlkem-768", "file.cms-mlkem-1024"}
+    capabilities.extend(check for check in file_checks if check["id"] not in pq_checks)
     destination = Path(roots["source_root"]) / "development"
     if destination.is_dir() and request["git"]:
         development_environment = dict(exported)

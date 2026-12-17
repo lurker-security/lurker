@@ -153,15 +153,11 @@ general PQ requirement.
 
 ## Setup and test coverage
 
-[Environment Setup](../../ENVIRONMENT_SETUP/FILE_TOOLS.md) checks GnuPG's
-PQC option and agent support, and OpenSSL CMS's `-recip_kdf` option.
-It verifies the selected tools and matching libraries with disposable
-credentials. Apply can supply [private builds](../../../tools/environment/src/lurker_lab/environment/crypto_sdk.py)
-for testing without replacing system packages.
-
-Missing PQC must block only dependent cases. General Apply probes and
-OpenBSD's package minimum can still block setup even when vault
-prerequisites are available.
+[Environment Setup](../../ENVIRONMENT_SETUP/FILE_TOOLS.md) checks the
+installed tools and matching libraries with disposable credentials.
+Missing GnuPG or CMS PQ support does not block setup or trigger a private
+provider build. The [CLI smoke test](../../../tools/qa/cases/test-file-encryption-cli.py)
+uses classical OpenPGP keys and RSA and EC certificates.
 
 The [installed CLI cases](../../TEST_SUITES/FILE_CRYPTO.md) check each
 recipient type separately.
