@@ -64,8 +64,11 @@ table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 | Encryption method | macOS | FreeBSD | OpenBSD | NetBSD |
 | --- | --- | --- | --- | --- |
 | gocryptfs | FUSE-T FSKit | Timestamp fix | — | — |
-| CryFS 1.x | FUSE-T FSKit | — | Native FUSE | Private ReFUSE |
+| CryFS 1.x | FUSE-T FSKit | — | Native FUSE | Private ReFUSE and puffs |
 | Cryptomator | — | FUSE3 | — | — |
+
+On NetBSD, CryFS requires [user mounts and access to `/dev/puffs`](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cryfs).
+It supports neither exFAT backing nor SQLite WAL.
 
 ### Experimental support
 
@@ -117,10 +120,19 @@ affected operation only.
 | ext4 | Unprivileged RW | — | — | — |
 | Btrfs | Unprivileged RW | RW | RW | — |
 | XFS | Unprivileged RW | RW | RW | — |
-| HAMMER2 | — | — | — | RW with module |
-| NTFS | Unprivileged RW | — | — | RW |
-| exFAT | Unprivileged RW | — | — | RW |
+| HAMMER2 | — | — | — | RW with [separate module](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-hammer2) |
+| NTFS | Unprivileged RW | — | — | RW via [private perfuse](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-ntfs) |
+| exFAT | Unprivileged RW | — | — | RW via [private ReFUSE](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-exfat) |
 | FAT32 | Unprivileged RW | — | — | — |
+
+The [NetBSD package](../../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#netbsd)
+leaves system libraries intact. [NTFS](FILESYSTEMS.md#netbsd) uses fixed
+ownership and modes and disallows named ACL changes. The optional HAMMER2
+package targets NetBSD 11.1 GENERIC amd64.
+
+[Clean-install qualification](../../TEST_SUITES/platforms/NETBSD.md) remains
+open for CryFS and for CGD with NTFS, exFAT and HAMMER2 on both file
+containers and GPT data partitions.
 
 ### Experimental support
 
