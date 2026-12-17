@@ -32,10 +32,10 @@
 <a href="#disk">Vaults</a>
 <a href="#directory">Directory encryption</a>
 <a href="#file">File encryption</a>
-<a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/README.md">Research index</a></nav></header><main><div class="controls"><label for="filter">Find an action or option</label><input id="filter" type="search" placeholder="e.g. list-keyslots, --cipher, signature" autocomplete="off"><span id="filter-status" role="status" aria-live="polite"></span></div><div class="legend"><span><strong>Fixed / no selector</strong> — implemented, but not user-tunable here.</span><span><strong>—</strong> — no corresponding CLI control in the researched scope.</span><span><strong>External / development</strong> — outside the released tool interface.</span></div>
+<a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/README.md">Research index</a></nav></header><main><div class="controls"><label for="filter">Find an action or option</label><input id="filter" type="search" placeholder="e.g. dump, --cipher, signature" autocomplete="off"><span id="filter-status" role="status" aria-live="polite"></span></div><div class="legend"><span><strong>Fixed / no selector</strong> — implemented, but not user-tunable here.</span><span><strong>—</strong> — no corresponding CLI control in the researched scope.</span><span><strong>External / development</strong> — outside the released tool interface.</span></div>
 <section id="disk">
-<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="16">16 actions · 9 methods</span></div>
-<p class="section-note">Each row describes one proposed Lurker action. The native columns show the closest operations available in each tool. A native operation may have a wider scope than the proposed command.</p>
+<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="15">15 actions · 9 methods</span></div>
+<p class="section-note">Each row describes one proposed Lurker action. Native columns show commands or sequences that perform the same action. A dash means there is no equivalent operation in that tool.</p>
 <details>
 <summary>Arguments, vault types and shared options</summary>
 <p><strong>Paths.</strong> <code>SOURCE</code> is the encrypted file or device. <code>TARGET</code> identifies an active vault by its source or mountpoint. Brackets mark optional arguments and a vertical bar separates alternatives.</p>
@@ -69,15 +69,15 @@
 <p><code>--type TYPE</code> · <code>--cipher aes|serpent|twofish</code> · <code>--filesystem NAME</code> · <code>--key-file FILE</code></p>
 <p>The host supplies the default type and filesystem. LUKS and VeraCrypt default to AES. OpenBSD RAID1C requires <code>--member PATH</code>.</p>
 </td>
-<td class="method"><code>luksFormat DEV --type luks1</code> then format the inner filesystem. Lurker uses XTS with PBKDF2.</td>
-<td class="method"><code>luksFormat DEV --type luks2</code> then format the inner filesystem. Lurker uses XTS with Argon2id.</td>
+<td class="method"><code>luksFormat DEV --type luks1</code> then open, format the mapped device and close. Lurker uses XTS with PBKDF2.</td>
+<td class="method"><code>luksFormat DEV --type luks2</code> then open, format the mapped device and close. Lurker uses XTS with Argon2id.</td>
 <td class="method"><code>--create VOLUME</code> with <code>--size</code> for files, <code>--encryption</code> and <code>--filesystem</code>. Lurker uses normal volumes, SHA-512 and PIM 0.</td>
 <td class="method"><code>hdiutil create -encryption AES-256</code></td>
 <td class="method"><code>diskutil apfs addVolume</code> with a password</td>
-<td class="method"><code>geli init</code></td>
-<td class="method"><code>cgdconfig -g</code> generates required parameters.</td>
-<td class="method"><code>bioctl -c C -l CHUNK softraid0</code></td>
-<td class="method"><code>bioctl -c 1C -l CHUNKS softraid0</code> with two members.</td>
+<td class="method"><code>geli init</code>, attach the provider, format its filesystem and detach.</td>
+<td class="method">Generate parameters with <code>cgdconfig -g</code>, configure the CGD device, format its filesystem and unconfigure it.</td>
+<td class="method"><code>bioctl -c C -l CHUNK softraid0</code>, then format the assembled volume and detach.</td>
+<td class="method"><code>bioctl -c 1C -l CHUNKS softraid0</code> with two members, then format the mirror and detach.</td>
 </tr>
 <tr id="vault-open">
 <th scope="row"><code>open</code><small>Closed → Unlocked</small></th>
@@ -107,7 +107,7 @@
 <td class="method"><code>detach DEVICE</code></td>
 <td class="method"><code>lockVolume</code></td>
 <td class="method"><code>detach</code> / <code>stop</code></td>
-<td class="method"><code>-u CGD</code>; <code>-U</code> for a list</td>
+<td class="method"><code>cgdconfig -u CGD</code></td>
 <td class="method"><code>-d VOLUME</code></td>
 <td class="method"><code>-d VOLUME</code></td>
 </tr>
@@ -137,7 +137,7 @@
 </td>
 <td class="method">Unmount the filesystem, then <code>close NAME</code>.</td>
 <td class="method">Unmount the filesystem, then <code>close NAME</code>.</td>
-<td class="method"><code>--unmount TARGET</code> handles both steps. Omitting the target closes all volumes. With tcplay, unmount before <code>--unmap NAME</code>.</td>
+<td class="method"><code>--unmount TARGET</code> handles both steps. With tcplay, unmount before <code>--unmap NAME</code>.</td>
 <td class="method"><code>detach DEVICE</code> unmounts and detaches the image.</td>
 <td class="method"><code>lockVolume</code> unmounts and locks the volume.</td>
 <td class="method">Unmount, then <code>detach</code> the provider.</td>
@@ -151,8 +151,8 @@
 <code>lurker list [--json]</code>
 <p>List all Unlocked and Mounted vaults with their sources, states, decrypted paths and any mountpoints.</p>
 </td>
-<td class="method">Enumerate active device mappings.</td>
-<td class="method">Enumerate active device mappings.</td>
+<td class="method">Enumerate active dm-crypt mappings and select LUKS devices with <code>cryptsetup status NAME</code>.</td>
+<td class="method">Enumerate active dm-crypt mappings and select LUKS devices with <code>cryptsetup status NAME</code>.</td>
 <td class="method"><code>--list</code></td>
 <td class="method"><code>hdiutil info</code></td>
 <td class="method"><code>diskutil apfs list</code></td>
@@ -170,41 +170,26 @@
 <td class="method"><code>status NAME</code></td>
 <td class="method"><code>status NAME</code></td>
 <td class="method"><code>--list MOUNTED --verbose</code></td>
-<td class="method"><code>hdiutil info</code> for attached images</td>
+<td class="method"><code>hdiutil info -plist</code> and select the entry for the target image.</td>
 <td class="method"><code>diskutil info VOLUME</code></td>
-<td class="method"><code>geli status</code></td>
+<td class="method"><code>geli status NAME</code></td>
 <td class="method"><code>cgdconfig -l CGD</code></td>
 <td class="method"><code>bioctl -v VOLUME</code></td>
 <td class="method"><code>bioctl -v VOLUME</code> includes member state.</td>
 </tr>
-<tr id="vault-inspect">
-<th scope="row"><code>inspect</code><small>Vault metadata</small></th>
+<tr id="vault-dump">
+<th scope="row"><code>dump</code><small>Vault metadata</small></th>
 <td class="suggested">
-<code>lurker inspect SOURCE [--json]</code>
-<p>Read format information and available encryption metadata, including a LUKS keyslot summary. VeraCrypt properties require an active session. Never print raw keys.</p>
+<code>lurker dump SOURCE [--json]</code>
+<p>Read the vault format, cipher and available key derivation settings. For formats with keyslots, include each slot’s ID and state. An unbound LUKS2 slot cannot unlock the payload.</p>
+<p>JSON exposes slot details in <code>keyslots</code> where applicable. Never include raw keys or credential material.</p>
 </td>
-<td class="method"><code>luksDump DEV</code></td>
-<td class="method"><code>luksDump DEV</code> with optional <code>--dump-json-metadata</code></td>
-<td class="method"><code>--volume-properties MOUNTED</code>. tcplay uses <code>--info</code> or <code>--info-mapped</code>.</td>
+<td class="method"><code>luksDump DEV</code> shows header metadata and the state of slots 0–7.</td>
+<td class="method"><code>luksDump DEV</code> shows metadata, assigned slots and token bindings. Slot IDs range from 0 to 31, subject to header space. Use <code>--dump-json-metadata</code> for native JSON.</td>
+<td class="method"><code>--volume-properties MOUNTED</code> requires an active volume. DragonFly tcplay can read the header directly with <code>--info --device DEV</code> after authentication.</td>
 <td class="method"><code>hdiutil imageinfo IMAGE</code></td>
-<td class="method"><code>diskutil apfs listCryptoUsers VOLUME</code></td>
-<td class="method"><code>geli dump</code></td>
-<td class="method"><code>cgdconfig -lv</code> for configured devices</td>
-<td class="method"><code>bioctl -v VOLUME</code> for assembled volumes</td>
-<td class="method"><code>bioctl -v VOLUME</code> for assembled mirrors</td>
-</tr>
-<tr id="vault-list-keyslots">
-<th scope="row"><code>list-keyslots</code><small>Linux LUKS</small></th>
-<td class="suggested">
-<code>lurker list-keyslots SOURCE [--json]</code>
-<p>Show individual keyslot IDs and states without exposing credential material. An unbound slot cannot unlock the payload.</p>
-</td>
-<td class="method"><code>luksDump DEV</code> shows slots 0–7.</td>
-<td class="method"><code>luksDump DEV</code> shows assigned slots. IDs range from 0 to 31, subject to header space.</td>
-<td class="method">No independent keyslots. <code>--slot</code> identifies a mount.</td>
-<td class="method empty" aria-label="No corresponding native action">—</td>
-<td class="method">Crypto users have identities instead of LUKS slot numbers.</td>
-<td class="method"><code>geli dump</code> reports key metadata for two slots.</td>
+<td class="method"><code>diskutil info VOLUME</code> and <code>diskutil apfs listCryptoUsers VOLUME</code> show volume details and crypto user identifiers.</td>
+<td class="method"><code>geli dump PROVIDER</code> reports encryption metadata for the provider and its two keyslots.</td>
 <td class="method empty" aria-label="No corresponding native action">—</td>
 <td class="method empty" aria-label="No corresponding native action">—</td>
 <td class="method empty" aria-label="No corresponding native action">—</td>
@@ -230,17 +215,17 @@
 <th scope="row"><code>test-key</code><small>Linux LUKS</small></th>
 <td class="suggested">
 <code>lurker test-key SOURCE <span>[--key-slot N]</span> <span>[--key-file FILE]</span></code>
-<p>Check an unlocking credential without creating a mapping or changing state. Specify N to test only that slot.</p>
+<p>Verify a credential without opening or mounting the vault. Specify N to test only that LUKS slot.</p>
 </td>
 <td class="method"><code>open --test-passphrase DEV [--key-slot N]</code> checks without activation.</td>
 <td class="method"><code>open --test-passphrase DEV [--key-slot N]</code> checks without activation.</td>
-<td class="method">tcplay <code>--info</code> authenticates without mapping; no dedicated Unix test-only action</td>
-<td class="method empty" aria-label="No corresponding CLI control">—</td>
-<td class="method"><code>unlockVolume -verify</code></td>
-<td class="method"><code>attach -C</code></td>
-<td class="method"><code>-V</code> controls structural checks during configure; no equivalent test-only action</td>
-<td class="method empty" aria-label="No corresponding CLI control">—</td>
-<td class="method empty" aria-label="No corresponding CLI control">—</td>
+<td class="method">VeraCrypt Unix —<br>DragonFly <code>tcplay --info --device DEV</code> authenticates and reads the header without creating a mapping.</td>
+<td class="method empty" aria-label="No corresponding native action">—</td>
+<td class="method"><code>diskutil apfs unlockVolume VOLUME -verify</code> checks the password without changing the lock state.</td>
+<td class="method"><code>geli attach -C PROVIDER</code> checks credentials without attaching the provider.</td>
+<td class="method empty" aria-label="No corresponding native action">—</td>
+<td class="method empty" aria-label="No corresponding native action">—</td>
+<td class="method empty" aria-label="No corresponding native action">—</td>
 </tr>
 <tr id="vault-change-key">
 <th scope="row"><code>change-key</code><small>Linux LUKS or VeraCrypt</small></th>
@@ -250,13 +235,13 @@
 <p>Linux LUKS verifies the replacement in a spare slot before retiring N and reports the replacement ID. The operation requires a free slot. VeraCrypt replaces the header credential directly. Both preserve the payload key.</p>
 <p><code>--key-file FILE</code> · <code>--new-key-file FILE</code></p>
 </td>
-<td class="method"><code>luksChangeKey DEV</code> can replace a credential in place.</td>
-<td class="method"><code>luksChangeKey DEV</code> can replace a credential in place.</td>
+<td class="method">Enroll in a free slot with <code>luksAddKey</code>, verify that slot with <code>open --test-passphrase --key-slot</code>, then retire the old slot with <code>luksKillSlot</code>.</td>
+<td class="method">Enroll in a free slot with <code>luksAddKey</code>, verify that slot with <code>open --test-passphrase --key-slot</code>, then retire the old slot with <code>luksKillSlot</code>.</td>
 <td class="method"><code>--change VOLUME</code> accepts <code>--new-password</code> or <code>--new-keyfiles</code>. tcplay uses <code>--modify</code>.</td>
 <td class="method"><code>hdiutil chpass IMAGE</code></td>
 <td class="method"><code>diskutil apfs changePassphrase VOLUME -user disk</code></td>
 <td class="method"><code>geli setkey</code> for an occupied slot</td>
-<td class="method"><code>cgdconfig -G</code> generates alternative parameters for the same data key.</td>
+<td class="method">Generate replacement parameters with <code>cgdconfig -G</code>, verify them and replace the active parameters file. Copies of the old file still work with the old credential.</td>
 <td class="method"><code>bioctl -P VOLUME</code></td>
 <td class="method"><code>bioctl -P VOLUME</code></td>
 </tr>
@@ -288,7 +273,7 @@
 <td class="method empty" aria-label="No corresponding native action">—</td>
 <td class="method empty" aria-label="No corresponding native action">—</td>
 <td class="method"><code>geli backup</code></td>
-<td class="method">Preserve the required parameters file.</td>
+<td class="method empty" aria-label="No corresponding native action">—</td>
 <td class="method empty" aria-label="No corresponding native action">—</td>
 <td class="method empty" aria-label="No corresponding native action">—</td>
 </tr>
