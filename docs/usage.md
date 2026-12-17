@@ -408,7 +408,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 ## CLI action reference
 
-**39 public actions · 37 main and 2 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
+**38 public actions · 37 main and 1 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
 
 [Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
 
@@ -438,7 +438,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `sessionClose` | ✓ | ✓ | — | High | Close a session at shutdown |
 | `addKey` | ✓ | — | — | High | Enroll a new credential |
 | `removeKey` | ✓ | — | — | High | Remove a slot, preserving access |
-| `changeKey` | ✓ | ✓ | — | High | Replace or upgrade a credential |
+| `changeKey` | ✓ | ✓ | ✓ | High | Replace or upgrade a credential |
 | `testKey` | ✓ | ✓ | — | High | Authenticate without opening a session |
 | `generatePassphrase` | ✓ | ✓ | ✓ | Medium | Generate a random password |
 | `generateKeyFile` | ✓ | ✓ | ✓ | High | Write 32 random bytes to a new file |
@@ -490,7 +490,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `sessionClose` | LUKS, VC, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `addKey` | LUKS, GELI | — | — |
 | `removeKey` | LUKS, GELI | — | — |
-| `changeKey` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, Cryptomator³ | — |
+| `changeKey` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, Cryptomator³ | age, GnuPG, CMS |
 | `testKey` | LUKS, VC (tcplay), APFS, GELI | PEFS | — |
 | `generatePassphrase` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `generateKeyFile` | LUKS, VC, GELI | PEFS | CMS |
@@ -512,30 +512,31 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 
 [`enableEncryption`](usage.html#vault-enableEncryption) and [`disableEncryption`](usage.html#vault-disableEncryption) change existing storage in place. LUKS2 uses `cryptsetup reencrypt --encrypt` or `--decrypt`. APFS uses `diskutil apfs encryptVolume` or `decryptVolume`. [`replaceEncryption`](usage.html#vault-replaceEncryption) uses `cryptsetup reencrypt` to rotate the volume key on LUKS1 or LUKS2. `migrateEncryption` copies data to a new [vault](usage.html#vault-migrateEncryption) or [directory](usage.html#directory-migrateEncryption) using the selected encryption method, verifies the copy and leaves the source intact.
 
+[`changeKey --private-key`](usage.html#file-changeKey) sets or changes the passphrase protecting a private key. For age and OpenSSL, use `--output` to write a new protected file. GnuPG updates the keyring entry selected by fingerprint.
+
 `check` covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. `sessionClose` targets Linux and BSD. `methodBenchmark` measures Lurker workflows across methods.
 
 ### 3. Additional actions
 
 | Action | Vault | Directory | File | Value | Purpose |
 | --- | :---: | :---: | :---: | :---: | --- |
-| `protectKey` | — | — | ✓ | Medium | Change private key protection |
 | `addRecipient` | — | — | ✓ | Medium | Add a recipient without rewriting the payload |
 
 ### 4. Additional actions by encryption method
 
 | Action | Vault | Directory | File |
 | --- | --- | --- | --- |
-| `protectKey` | — | — | age, GnuPG, CMS |
 | `addRecipient` | — | — | GnuPG |
 
 `addRecipient` retains the content key and requires a GnuPG message with only public-key recipients. `recipientSet` uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.
 
 ### 5. Removed actions
 
-#### Consolidated into other actions (6)
+#### Consolidated into other actions (7)
 
 | Action | Methods | Replacement |
 | --- | --- | --- |
+| `protectKey` | age, GnuPG, CMS | `changeKey --private-key` |
 | `upgrade` | CryFS, Cryptomator³ | `convert DIRECTORY --upgrade` |
 | `upgradeKey` | LUKS2 | `changeKey --upgrade-kdf` |
 | `resetPassword` | gocryptfs, Cryptomator³ | `changeKey --recovery-key` |

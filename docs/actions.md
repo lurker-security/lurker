@@ -1,6 +1,6 @@
 # Lurker CLI actions
 
-The [CLI action reference](usage.md#cli-action-reference) defines 39 public actions across vaults, directories and files.
+The [CLI action reference](usage.md#cli-action-reference) defines 38 public actions across vaults, directories and files.
 
 ## Main actions
 
@@ -21,11 +21,11 @@ The [CLI action reference](usage.md#cli-action-reference) defines 39 public acti
 
 ## Additional actions
 
-[2 actions and their purpose](usage.md#3-additional-actions) · [Coverage by encryption method](usage.md#4-additional-actions-by-encryption-method)
+[1 action and its purpose](usage.md#3-additional-actions) · [Coverage by encryption method](usage.md#4-additional-actions-by-encryption-method)
 
 ## Removed actions
 
-[Six replacements and seven exclusions](usage.md#5-removed-actions)
+[Seven replacements and seven exclusions](usage.md#5-removed-actions)
 
 ## Command reference
 
