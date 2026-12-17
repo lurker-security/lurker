@@ -9,20 +9,19 @@ The file commands do not pack, unpack or compress archives.
 
 ## Encryption profiles
 
-The [single-file tables](README.md#single-file-encryption) cover age,
+The [single-file table](README.md#single-file-encryption) covers age,
 GnuPG OpenPGP and OpenSSL CMS on all eleven targets. Lurker embeds age
 and uses installed GnuPG and OpenSSL. The fixed profiles use upstream
 formats. There is no additional Lurker-specific format or experimental
 backend.
 
-- **age** uses its standard payload and passphrase profiles. New recipient
-  encryption requires hybrid post-quantum native or tagged age keys.
+The [post-quantum policy](POST_QUANTUM.md) defines the required recipient
+keys and provider capabilities for new public-key encryption.
+
+- **age** uses its standard payload and passphrase profiles.
 - **GnuPG** passphrase encryption uses AES-256 and iterated, salted SHA-512
-  S2K with a count of 65011712. For public keys the provider must support
-  `--require-pqc-encryption`.
-- **OpenSSL CMS** creates AES-256-GCM envelopes. Certificate encryption
-  requires OpenSSL 3.6 or later with ML-KEM-768 or ML-KEM-1024 support.
-  Test the selected executable and matching library together.
+  S2K with a count of 65011712.
+- **OpenSSL CMS** creates AES-256-GCM envelopes.
 
 ## Commands
 
@@ -55,14 +54,12 @@ LF or CRLF. age has no shared key file option.
 ## Backend behavior
 
 - [age](../../../lurker/crates/lurker-core/src/file_crypto/age_backend.rs) streams data
-  through the embedded Rust library. New recipient encryption accepts native
-  and tagged post-quantum recipients. Decryption also accepts compatible
+  through the embedded Rust library. Decryption also accepts compatible
   legacy and SSH identities. Protected identities can prompt for a passphrase.
   The external `age` executable is unnecessary.
 - [GnuPG](../../../lurker/crates/lurker-core/src/file_crypto/gpg.rs) uses the installed
   `gpg`. The read-only key list shows encryption-capable keys and full
-  fingerprints. Public-key encryption requires a recipient compatible
-  with `--require-pqc-encryption`. Recipient files go directly to
+  fingerprints. Recipient files go directly to
   `--recipient-file` without import. Automatic key retrieval, implicit
   recipients from `gpg.conf` and output compression are disabled.
   GnuPG receives shared passphrases through a pipe.
@@ -70,17 +67,11 @@ LF or CRLF. age has no shared key file option.
   [libcrypto](../../../lurker/crates/lurker-core/src/file_crypto/cms/library.rs) for
   encryption and shared-credential decryption. The AES-256-GCM
   `AuthEnvelopedData` envelope has independent recipient entries. Password
-  recipients use 1,400,000 PBKDF2 iterations. Certificate encryption accepts
-  ML-KEM-768 and ML-KEM-1024. Private-key decryption uses the OpenSSL CLI,
-  which can prompt for a protected key through its terminal.
+  recipients use 1,400,000 PBKDF2 iterations. Private-key decryption uses
+  the OpenSSL CLI, which can prompt for a protected key through its terminal.
 
-Post-quantum recipient support is optional for vault builds and use.
-It remains mandatory for new public-key file encryption. If the selected
-backend lacks that support, reject the request without dropping recipients
-or switching to classical keys or passphrase-only encryption. Check shared
-credentials and decryption independently. Missing GnuPG or OpenSSL does
-not prevent an age operation. Shared secrets stay out of command arguments,
-environment variables and logs.
+Missing GnuPG or OpenSSL does not prevent an age operation. Shared secrets
+stay out of command arguments, environment variables and logs.
 
 ## Output and failure behavior
 

@@ -80,8 +80,9 @@ It supports neither exFAT backing nor SQLite WAL.
 
 ## Single-file encryption
 
-[Credentials and provider requirements](FILES.md) apply separately to
-shared secrets, public-key encryption and decryption.
+The table covers [single-file methods](FILES.md). For new public-key
+encryption, check [post-quantum requirements and package availability](POST_QUANTUM.md)
+on each of the eleven platforms.
 
 ### Platform or upstream support
 
