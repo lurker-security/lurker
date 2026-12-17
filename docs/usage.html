@@ -262,10 +262,10 @@
 <td class="method"><code>bioctl -P DISK</code></td>
 <td class="method"><code>bioctl -P DISK</code></td>
 </tr>
-<tr id="vault-killSlot">
-<th scope="row"><code>killSlot</code><small>Linux LUKS</small></th>
+<tr id="vault-removeKey">
+<th scope="row"><code>removeKey</code><small>Linux LUKS</small></th>
 <td class="suggested">
-<code>lurker killSlot SOURCE <span>--key-slot N</span> <span>[--key-file FILE]</span></code>
+<code>lurker removeKey SOURCE <span>--key-slot N</span> <span>[--key-file FILE]</span></code>
 <p>Remove slot N after authentication through a surviving slot. Refuse to remove the last usable credential.</p>
 </td>
 <td class="method"><code>cryptsetup luksKillSlot <span>--verify-passphrase</span> DEV N</code><small>Authenticate with a different usable slot.</small></td>
