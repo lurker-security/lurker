@@ -106,7 +106,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>39 public actions · 26 main and 13 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
+<p><strong>39 public actions · 27 main and 12 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
 <p><a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-additional-actions">Additional actions</a> · <a href="#4-additional-actions-by-encryption-method">Additional methods</a> · <a href="#5-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
@@ -128,14 +128,15 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>status</code></th><td><a href="#vault-status" aria-label="status · vault">✓</a></td><td><a href="#directory-status" aria-label="status · directory">✓</a></td><td>—</td><td>High</td><td>Show one session</td></tr>
 <tr><th scope="row"><code>dump</code></th><td><a href="#vault-dump" aria-label="dump · vault">✓</a></td><td><a href="#directory-dump" aria-label="dump · directory">✓</a></td><td><a href="#file-dump" aria-label="dump · file">✓</a></td><td>High</td><td>Read metadata and keyslots</td></tr>
 <tr><th scope="row"><code>check</code></th><td><a href="#vault-check" aria-label="check · vault">✓</a></td><td><a href="#directory-check" aria-label="check · directory">✓</a></td><td><a href="#file-check" aria-label="check · file">✓</a></td><td>High</td><td>Validate integrity, backups or keys</td></tr>
+<tr><th scope="row"><code>generatePassphrase</code></th><td><a href="#vault-generatePassphrase" aria-label="generatePassphrase · vault">✓</a></td><td><a href="#directory-generatePassphrase" aria-label="generatePassphrase · directory">✓</a></td><td><a href="#file-generatePassphrase" aria-label="generatePassphrase · file">✓</a></td><td>Medium</td><td>Generate a random password</td></tr>
 <tr><th scope="row"><code>generateKeyFile</code></th><td><a href="#vault-generateKeyFile" aria-label="generateKeyFile · vault">✓</a></td><td><a href="#directory-generateKeyFile" aria-label="generateKeyFile · directory">✓</a></td><td><a href="#file-generateKeyFile" aria-label="generateKeyFile · file">✓</a></td><td>High</td><td>Write 32 random bytes to a new file</td></tr>
+<tr><th scope="row"><code>generateKeyPair</code></th><td>—</td><td>—</td><td><a href="#file-generateKeyPair" aria-label="generateKeyPair · file">✓</a></td><td>High</td><td>Generate an asymmetric key pair</td></tr>
 <tr><th scope="row"><code>addKey</code></th><td><a href="#vault-addKey" aria-label="addKey · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Enroll a new credential</td></tr>
 <tr><th scope="row"><code>removeKey</code></th><td><a href="#vault-removeKey" aria-label="removeKey · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Remove a slot, preserving access</td></tr>
 <tr><th scope="row"><code>changeKey</code></th><td><a href="#vault-changeKey" aria-label="changeKey · vault">✓</a></td><td><a href="#directory-changeKey" aria-label="changeKey · directory">✓</a></td><td>—</td><td>High</td><td>Replace or upgrade a credential</td></tr>
 <tr><th scope="row"><code>testKey</code></th><td><a href="#vault-testKey" aria-label="testKey · vault">✓</a></td><td><a href="#directory-testKey" aria-label="testKey · directory">✓</a></td><td>—</td><td>High</td><td>Authenticate without opening a session</td></tr>
 <tr><th scope="row"><code>metadataBackup</code></th><td><a href="#vault-metadataBackup" aria-label="metadataBackup · vault">✓</a></td><td><a href="#directory-metadataBackup" aria-label="metadataBackup · directory">✓</a></td><td>—</td><td>Critical</td><td>Save recovery metadata only</td></tr>
 <tr><th scope="row"><code>metadataRestore</code></th><td><a href="#vault-metadataRestore" aria-label="metadataRestore · vault">✓</a></td><td><a href="#directory-metadataRestore" aria-label="metadataRestore · directory">✓</a></td><td>—</td><td>Critical</td><td>Restore metadata to closed storage</td></tr>
-<tr><th scope="row"><code>generateKeyPair</code></th><td>—</td><td>—</td><td><a href="#file-generateKeyPair" aria-label="generateKeyPair · file">✓</a></td><td>High</td><td>Generate an asymmetric key pair</td></tr>
 <tr><th scope="row"><code>listKeys</code></th><td>—</td><td>—</td><td><a href="#file-listKeys" aria-label="listKeys · file">✓</a></td><td>High</td><td>List public encryption keys</td></tr>
 <tr><th scope="row"><code>exportRecipient</code></th><td>—</td><td>—</td><td><a href="#file-exportRecipient" aria-label="exportRecipient · file">✓</a></td><td>High</td><td>Export public recipient material</td></tr>
 <tr><th scope="row"><code>setRecipients</code></th><td>—</td><td>—</td><td><a href="#file-setRecipients" aria-label="setRecipients · file">✓</a></td><td>High</td><td>Re-encrypt for selected recipients</td></tr>
@@ -169,14 +170,15 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>status</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>dump</code></th><td>LUKS, VC¹, DMG, APFS, GELI, CGD²</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>check</code></th><td>LUKS, VC, DMG, GELI, CGD, RAID1C⁴</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>generatePassphrase</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>generateKeyFile</code></th><td>LUKS, VC, GELI</td><td>PEFS</td><td>CMS</td></tr>
+<tr><th scope="row"><code>generateKeyPair</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>addKey</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>removeKey</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>changeKey</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, Cryptomator³</td><td>—</td></tr>
 <tr><th scope="row"><code>testKey</code></th><td>LUKS, VC (tcplay), APFS, GELI</td><td>PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>metadataBackup</code></th><td>LUKS, VC, GELI, CGD, RAID1C⁴</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>metadataRestore</code></th><td>LUKS, VC, GELI, CGD, RAID1C⁴</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>generateKeyPair</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>listKeys</code></th><td>—</td><td>—</td><td>GnuPG</td></tr>
 <tr><th scope="row"><code>exportRecipient</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>setRecipients</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
@@ -194,7 +196,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="col">Action</th><th scope="col">Vault</th><th scope="col">Directory</th><th scope="col">File</th><th scope="col">Value</th><th scope="col">Purpose</th></tr>
 </thead>
 <tbody>
-<tr><th scope="row"><code>generatePassphrase</code></th><td><a href="#vault-generatePassphrase" aria-label="generatePassphrase · vault">✓</a></td><td><a href="#directory-generatePassphrase" aria-label="generatePassphrase · directory">✓</a></td><td><a href="#file-generatePassphrase" aria-label="generatePassphrase · file">✓</a></td><td>Medium</td><td>Generate a random password</td></tr>
 <tr><th scope="row"><code>suspend</code></th><td><a href="#vault-suspend" aria-label="suspend · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Block I/O and evict keys</td></tr>
 <tr><th scope="row"><code>resume</code></th><td><a href="#vault-resume" aria-label="resume · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Reauthenticate and resume I/O</td></tr>
 <tr><th scope="row"><code>resize</code></th><td><a href="#vault-resize" aria-label="resize · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Change storage capacity</td></tr>
@@ -216,7 +217,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="col">Action</th><th scope="col">Vault</th><th scope="col">Directory</th><th scope="col">File</th></tr>
 </thead>
 <tbody>
-<tr><th scope="row"><code>generatePassphrase</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>suspend</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>resume</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>resize</code></th><td>LUKS, DMG, GELI</td><td>—</td><td>—</td></tr>
@@ -503,6 +503,22 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><strong>Lurker</strong><small>Match the descriptor to the mirror members. This does not test payload recovery.</small></td>
 </tr>
+<tr id="vault-generatePassphrase">
+<th scope="row"><code>generatePassphrase</code><small>Text secret</small></th>
+<td class="syntax">
+<code>lurker generatePassphrase</code>
+<p>Print a random 43-character unpadded base64url passphrase. Keep the output private. No method is required.</p>
+</td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+</tr>
 <tr id="vault-generateKeyFile">
 <th scope="row"><code>generateKeyFile</code><small>Binary secret</small></th>
 <td class="syntax">
@@ -629,22 +645,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-</tr>
-<tr id="vault-generatePassphrase">
-<th scope="row"><code>generatePassphrase</code><small>Text secret</small></th>
-<td class="syntax">
-<code>lurker generatePassphrase</code>
-<p>Print a random 43-character unpadded base64url passphrase. Keep the output private. No method is required.</p>
-</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
@@ -908,6 +908,17 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong><small>Check that the saved configuration refers to the matching master key file.</small></td>
 <td class="method"><strong>Lurker</strong><small>Validate the saved configuration link and verifier database together.</small></td>
 </tr>
+<tr id="directory-generatePassphrase">
+<th scope="row"><code>generatePassphrase</code><small>Text secret</small></th>
+<td class="syntax">
+<code>lurker generatePassphrase</code>
+<p>Print a random 43-character unpadded base64url passphrase. Keep the output private. No method is required.</p>
+</td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+</tr>
 <tr id="directory-generateKeyFile">
 <th scope="row"><code>generateKeyFile</code><small>Binary secret</small></th>
 <td class="syntax">
@@ -968,17 +979,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="syntax">
 <code>lurker sessionClose <span>--method METHOD</span> <span>[--timeout SECONDS]</span> ABSOLUTE_SOURCE</code>
 <p>At shutdown, close only the managed session matching the method and absolute encrypted directory path. Allow 1–300 seconds for normal cleanup. Report a timeout if the session remains active.</p>
-</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-</tr>
-<tr id="directory-generatePassphrase">
-<th scope="row"><code>generatePassphrase</code><small>Text secret</small></th>
-<td class="syntax">
-<code>lurker generatePassphrase</code>
-<p>Print a random 43-character unpadded base64url passphrase. Keep the output private. No method is required.</p>
 </td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
@@ -1099,6 +1099,16 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong><small>Verify the message integrity or inspect the fingerprint, encryption subkey and secret key availability in the local keyring.</small></td>
 <td class="method"><strong>Lurker</strong><small>Check the authentication tag or validate the key and certificate. Compare public keys when both are supplied.</small></td>
 </tr>
+<tr id="file-generatePassphrase">
+<th scope="row"><code>generatePassphrase</code><small>Text secret</small></th>
+<td class="syntax">
+<code>lurker generatePassphrase</code>
+<p>Print a random 43-character unpadded base64url passphrase. Keep the output private. No method is required.</p>
+</td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+</tr>
 <tr id="file-generateKeyFile">
 <th scope="row"><code>generateKeyFile</code><small>Binary secret</small></th>
 <td class="syntax">
@@ -1174,16 +1184,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><code>gpg <span>--assert-signer FPR</span> <span>--verify</span> SIGNATURE INPUT</code><small>Requires --assert-signer support. GnuPG takes the signature first.</small></td>
 <td class="method"><code>openssl cms <span>-verify</span> <span>-binary</span> <span>-verify_retcode</span> <span>-inform DER</span> <span>-in SIGNATURE</span> <span>-content INPUT</span> <span>-nointern</span> <span>-certfile CERT</span> <span>-CAfile ROOTS</span> <span>-no-CApath</span> <span>-no-CAstore</span> <span>-out /dev/null</span></code><small>Supply only the expected signer in CERT. The native tool discards the verified content here.</small></td>
-</tr>
-<tr id="file-generatePassphrase">
-<th scope="row"><code>generatePassphrase</code><small>Text secret</small></th>
-<td class="syntax">
-<code>lurker generatePassphrase</code>
-<p>Print a random 43-character unpadded base64url passphrase. Keep the output private. No method is required.</p>
-</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
 </tr>
 <tr id="file-reencrypt">
 <th scope="row"><code>reencrypt</code><small>New content key</small></th>

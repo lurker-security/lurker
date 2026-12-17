@@ -408,7 +408,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 ## CLI action reference
 
-**39 public actions · 26 main and 13 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
+**39 public actions · 27 main and 12 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
 
 [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
 
@@ -430,14 +430,15 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `status` | ✓ | ✓ | — | High | Show one session |
 | `dump` | ✓ | ✓ | ✓ | High | Read metadata and keyslots |
 | `check` | ✓ | ✓ | ✓ | High | Validate integrity, backups or keys |
+| `generatePassphrase` | ✓ | ✓ | ✓ | Medium | Generate a random password |
 | `generateKeyFile` | ✓ | ✓ | ✓ | High | Write 32 random bytes to a new file |
+| `generateKeyPair` | — | — | ✓ | High | Generate an asymmetric key pair |
 | `addKey` | ✓ | — | — | High | Enroll a new credential |
 | `removeKey` | ✓ | — | — | High | Remove a slot, preserving access |
 | `changeKey` | ✓ | ✓ | — | High | Replace or upgrade a credential |
 | `testKey` | ✓ | ✓ | — | High | Authenticate without opening a session |
 | `metadataBackup` | ✓ | ✓ | — | Critical | Save recovery metadata only |
 | `metadataRestore` | ✓ | ✓ | — | Critical | Restore metadata to closed storage |
-| `generateKeyPair` | — | — | ✓ | High | Generate an asymmetric key pair |
 | `listKeys` | — | — | ✓ | High | List public encryption keys |
 | `exportRecipient` | — | — | ✓ | High | Export public recipient material |
 | `setRecipients` | — | — | ✓ | High | Re-encrypt for selected recipients |
@@ -467,14 +468,15 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `status` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `dump` | LUKS, VC¹, DMG, APFS, GELI, CGD² | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `check` | LUKS, VC, DMG, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `generatePassphrase` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `generateKeyFile` | LUKS, VC, GELI | PEFS | CMS |
+| `generateKeyPair` | — | — | age, GnuPG, CMS |
 | `addKey` | LUKS, GELI | — | — |
 | `removeKey` | LUKS, GELI | — | — |
 | `changeKey` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, Cryptomator³ | — |
 | `testKey` | LUKS, VC (tcplay), APFS, GELI | PEFS | — |
 | `metadataBackup` | LUKS, VC, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `metadataRestore` | LUKS, VC, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `generateKeyPair` | — | — | age, GnuPG, CMS |
 | `listKeys` | — | — | GnuPG |
 | `exportRecipient` | — | — | age, GnuPG, CMS |
 | `setRecipients` | — | — | age, GnuPG, CMS |
@@ -490,7 +492,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 
 | Action | Vault | Directory | File | Value | Purpose |
 | --- | :---: | :---: | :---: | :---: | --- |
-| `generatePassphrase` | ✓ | ✓ | ✓ | Medium | Generate a random password |
 | `suspend` | ✓ | — | — | Medium | Block I/O and evict keys |
 | `resume` | ✓ | — | — | Medium | Reauthenticate and resume I/O |
 | `resize` | ✓ | — | — | High | Change storage capacity |
@@ -508,7 +509,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 
 | Action | Vault | Directory | File |
 | --- | --- | --- | --- |
-| `generatePassphrase` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `suspend` | LUKS, GELI | — | — |
 | `resume` | LUKS, GELI | — | — |
 | `resize` | LUKS, DMG, GELI | — | — |
