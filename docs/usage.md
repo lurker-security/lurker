@@ -358,12 +358,19 @@ VeraCrypt command reference: https://veracrypt.io/en/Command%20Line%20Usage%20fo
 - VeraCrypt tags are still unsupported.
 - Btrfs volumes are mounted with `compress=zstd`.
 - File-backed create uses same-directory temporary files, atomic publication without overwriting unless forced, and atomic replacement when forced.
-- The desktop app offers passphrase or keyfile authentication for LUKS and VeraCrypt. Passphrase creation requires confirmation; the Generate button uses system randomness (128 bits). Linux Privileged mode also offers a LUKS keys screen to list, add and remove independent credentials.
+- The desktop app offers passphrase or keyfile authentication for LUKS and VeraCrypt. The Generate button uses the same passphrase generator as the CLI. Confirm the passphrase before creation. Linux Privileged mode also offers a LUKS keys screen to list, add and remove independent credentials.
 - The desktop app does not call the CLI binary. It talks to `lurker-helper` over a local stdin/stdout JSON contract.
 - The CLI supports interactive terminal prompting; macOS create also confirms the passphrase. Passphrases are passed to crypto tools through terminal input or stdin, never command-line arguments.
 - New Linux/BSD containers and recovery metadata belong to the user who authorized creation. Newly formatted filesystem roots use that user's ownership and private permissions, so ordinary applications can write after mounting. Existing filesystem owners and permissions remain unchanged when unlocked.
 
 ### Credentials and LUKS keyslots
+
+Both generators use 32 random bytes and require no `--type` option.
+
+- `lurker generate-passphrase` prints a 43-character, URL-safe Base64 password without padding.
+- `lurker generate-keyfile FILE` writes the raw bytes to a new private file and refuses to overwrite an existing path.
+
+OpenSSL CMS accepts the binary file as an AES-256 wrapping key. For GnuPG, use a text passphrase file. GnuPG reads only the first line.
 
 `create` and `mount` accept `--key-file FILE` for LUKS, VeraCrypt, FreeBSD GELI and PEFS. Select an existing, non-empty regular file; its binary contents are used without trimming or text conversion. Without this option, the CLI prompts for a password. Apple disk images retain password authentication.
 
