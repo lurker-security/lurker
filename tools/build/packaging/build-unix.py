@@ -194,6 +194,12 @@ def recipe(args, system, selected, artifacts, cache, work, module):
         native("cryptomator", directory, "manifest.json", command)
     stage = [python, str(scripts / "packaging/stage-unix.py"), "stage", *source_args, "--binaries", str(binaries),
              "--binary-manifest", str(binary_record), "--output", str(args.output)]
+    if system == "NetBSD":
+        providers = work / "netbsd-fuse"
+        stages.append(("netbsd-providers", [
+            python, str(ROOT / "tools/environment/scripts/build-netbsd-fuse-prerequisite.py"),
+            "--private", "--cache", str(cache / "netbsd-sources"), "--output", str(providers)]))
+        stage += ["--netbsd-fuse", str(providers)]
     if not args.cli_only:
         stage.append("--desktop")
     for name in sorted(selected):
@@ -294,7 +300,7 @@ def prerequisites(stages, args, system):
             tools.update(("gcc", "g++", "make", "pkg-config", "patch", "strip"))
         elif name == "build-veracrypt-bsd":
             tools.update(("gmake", "c++", "pkg-config", "patch"))
-        elif name == "build-veracrypt-dragonfly":
+        elif name in {"build-veracrypt-dragonfly", "netbsd-providers"}:
             tools.update(("cc", "patch"))
         elif name == "build-gocryptfs":
             tools.update(("git", "go"))

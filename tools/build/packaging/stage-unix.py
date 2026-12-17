@@ -47,7 +47,8 @@ TOOLS = {
     "FreeBSD": {"geli": ["geli", "mdconfig", "newfs", "mount", "umount"],
                 "pefs": ["pefs", "mount", "umount"], "gocryptfs": ["mount_fusefs"],
                 "cryfs": ["mount_fusefs", "umount"], "cryptomator": ["mount_fusefs"]},
-    "NetBSD": {"cgd": ["cgdconfig", "vnconfig", "newfs", "mount", "umount"],
+    "NetBSD": {"cgd": ["cgdconfig", "vnconfig", "newfs", "mount", "umount",
+                       "mkntfs", "ntfs-3g", "mkexfatfs", "mount.exfat-fuse"],
                "cryfs": ["umount"]},
     "OpenBSD": {"softraid": ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount"],
                 "raid1c": ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount"],
@@ -1020,6 +1021,53 @@ def private_jre_preload(path, name, prefix, readelf):
     return jvm
 
 
+NETBSD_PRIVATE = Path("libexec/lurker/netbsd")
+NETBSD_LIBS = {"libpuffs.so.2", "librefuse.so.2", "libperfuse.so.0"}
+
+
+def stage_netbsd_providers(prefix, directory, source):
+    if not directory:
+        fail("NetBSD requires the private FUSE build (--netbsd-fuse)")
+    root = safe_root(directory)
+    manifest = json_file(root / "manifest.json")
+    builder = "tools/environment/scripts/build-netbsd-fuse-prerequisite.py"
+    original = source.constant(builder, "SOURCE_SHA256") | source.constant(builder, "RELAY_SOURCES")
+    patched = source.constant(builder, "PATCHED_SHA256") | source.constant(builder, "RELAY_PATCHED")
+    if (manifest["kind"] != "netbsd-private-fuse" or manifest["release"] != platform.release()
+            or manifest["architecture"] != platform.machine() or manifest["os"] != "NetBSD"
+            or manifest["upstream_commit"] != source.constant(builder, "REVISION")
+            or manifest["features"] != source.constant(builder, "VERSIONS")
+            or manifest["original_sources"] != original or manifest["patched_sources"] != patched
+            or set(manifest["libraries"]) != NETBSD_LIBS):
+        fail("NetBSD FUSE providers differ from the package recipe")
+    for field, patch in (("patch_sha256", "fuse-access"), ("relay_patch_sha256", "perfuse-private")):
+        if manifest[field] != hashlib.sha256(source.read("lurker/native/netbsd/" + patch + ".patch")).hexdigest():
+            fail("NetBSD provider patch differs from source")
+    dest = prefix / NETBSD_PRIVATE
+    dest.mkdir()
+    for name, sha in (manifest["libraries"] | {"perfused": manifest["perfused_sha256"]}).items():
+        src = root / name
+        if src.is_symlink() or magic(src) != b"\x7fELF":
+            fail("invalid private NetBSD binary: " + name)
+        shutil.copyfile(src, dest / name)
+        (dest / name).chmod(0o755 if name == "perfused" else 0o644)
+        if digest(dest / name) != sha:
+            fail("private NetBSD binary digest mismatch: " + name)
+    notices = {}
+    for name, sha in (original | patched).items():
+        data = (root / "source" / name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != sha:
+            fail("NetBSD provider source digest mismatch: " + name)
+        for block in re.findall(rb"/\*.*?\*/", data, re.S):
+            if b"copyright" in block.lower():
+                notices.setdefault(block, []).append(name)
+    if not notices:
+        fail("missing NetBSD source notices")
+    (prefix / "share/lurker/licenses/NetBSD-FUSE").write_bytes(b"\n\n".join(
+        ", ".join(names).encode() + b"\n" + block for block, names in notices.items()))
+    (prefix / "share/lurker/provenance/netbsd-fuse.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
+
 def audit_dependencies(prefix):
     readelf = shutil.which("readelf") or shutil.which("llvm-readelf")
     if not readelf:
@@ -1049,8 +1097,12 @@ def audit_dependencies(prefix):
         if real not in metadata:
             metadata[real] = elf_info(path, readelf)
         return metadata[real]
+    private = prefix / NETBSD_PRIVATE
+    netbsd = platform.system() == "NetBSD" and private.is_dir()
     payload = list(entries(prefix))
     for path, _ in payload:
+        if netbsd and path.parent == private and path.name in NETBSD_LIBS and not path.is_symlink():
+            continue
         if HOST_FUSE_LIBRARY.fullmatch(path.name):
             fail("FUSE libraries are a host prerequisite and cannot be bundled: " + str(path))
     pending = [path for path, kind in payload if kind == "file"]
@@ -1102,12 +1154,17 @@ def audit_dependencies(prefix):
                         records.append({"file": str(path.relative_to(prefix)) + "!" + member.filename,
                                         "bundled": True, "dependencies": refs})
             continue
-        if path.resolve().is_relative_to(prefix.resolve()) and any(HOST_FUSE_LIBRARY.fullmatch(name) for name in info.get("soname", [])):
+        if netbsd and path.parent == private and path.name in NETBSD_LIBS:
+            if info["soname"] != [path.name]:
+                fail("NetBSD FUSE provider SONAME differs: " + str(path))
+        elif path.resolve().is_relative_to(prefix.resolve()) and any(HOST_FUSE_LIBRARY.fullmatch(name) for name in info.get("soname", [])):
             fail("FUSE libraries are a host prerequisite and cannot be bundled under another filename: " + str(path))
         if platform.system() == "Linux" and path.resolve().is_relative_to(prefix.resolve()):
             if any(LINUX_SYSTEM_ELF.fullmatch(name) for name in [path.name] + info.get("soname", [])):
                 fail("host glibc/system loader cannot be bundled: " + str(path))
-        search = []
+        # These are the only staged consumers launched with the private library directory.
+        scoped = netbsd and (path.parent == private or path == prefix / "libexec/lurker/backends/cryfs")
+        search = [private] if scoped else []
         for item in info["search"]:
             if not item:
                 fail("unsafe empty ELF library search path: " + str(path))
@@ -1479,6 +1536,8 @@ def stage(args):
                         target = share / "provenance" / kind
                         target.mkdir(exist_ok=True)
                         copied_file(name, target / name)
+        if system == "NetBSD":
+            stage_netbsd_providers(prefix, args.netbsd_fuse, source)
         dependencies = audit_dependencies(prefix)
         host_fuse = {}
         if "veracrypt-bsd" in artifacts:
@@ -1507,7 +1566,7 @@ def stage(args):
                     "runtime_requirements": ["matching host kernel/filesystem and mount authorization"]
                         + (["Desktop requires a working native display session plus matching winit display/keyboard libraries, including xkbcommon; verify an actual window separately from ELF metadata"] if args.desktop else [])
                         + (["Desktop native operations require host pkexec or sudo and working administrator policy for the installed lurker-helper"] if authorization else [])
-                        + ((["CryFS requires NetBSD base ReFUSE/puffs, /dev/putter access and native user-mount authorization"]
+                        + ((["CryFS uses packaged ReFUSE/puffs and requires /dev/puffs access and native user-mount authorization"]
                             if system == "NetBSD" else ["CryFS requires administrator mounting with OpenBSD base FUSE2; the userspace library remains a host prerequisite"]
                             if system == "OpenBSD" else ["CryFS 1.x requires FUSE ABI 2 (libfuse.so.2 and "
                             + ("mount_fusefs)" if system == "FreeBSD" else "fusermount)")])
@@ -1578,6 +1637,7 @@ def main():
     record_parser.add_argument("--upstream-revision")
     record_parser.add_argument("--cargo-log", type=Path, help="Collect Rust dependency notices from this Cargo JSON build log")
     stage_parser = sub.choices["stage"]
+    stage_parser.add_argument("--netbsd-fuse", type=Path)
     stage_parser.add_argument("--binaries", type=Path, required=True)
     stage_parser.add_argument("--binary-manifest", type=Path, required=True)
     stage_parser.add_argument("--select", action="append", default=[])

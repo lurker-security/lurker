@@ -48,6 +48,13 @@ class UnixBuild(unittest.TestCase):
             self.assertEqual(command[command.index("--source-commit") + 1], "a" * 40)
         self.assertFalse(any(name.startswith("build-") for name in stages))
 
+    def test_netbsd_stages_private_providers_even_with_cached_cryfs(self):
+        stages = dict(self.recipe("NetBSD", {"cgd", "cryfs"}, {"cryfs": "/cached"}))
+        build, package = stages["netbsd-providers"], stages["package"]
+        self.assertIn("--private", build)
+        self.assertEqual(build[build.index("--output") + 1], package[package.index("--netbsd-fuse") + 1])
+        self.assertNotIn("netbsd-providers", dict(self.recipe("FreeBSD", {"geli"})))
+
     def test_linux_default_veracrypt_includes_userspace_and_creator(self):
         stages = dict(self.recipe("Linux", {"luks", "luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator"}))
         self.assertIn("--crypto-only", stages["build-veracrypt-userspace"])
