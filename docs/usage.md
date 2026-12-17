@@ -408,7 +408,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 ## CLI action reference
 
-**39 public actions · 28 main and 11 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
+**40 public actions · 29 main and 11 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
 
 [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
 
@@ -439,6 +439,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `testKey` | ✓ | ✓ | — | High | Authenticate without opening a session |
 | `metadataBackup` | ✓ | ✓ | — | Critical | Save recovery metadata only |
 | `metadataRestore` | ✓ | ✓ | — | Critical | Restore metadata to closed storage |
+| `repair` | ✓ | — | — | Critical | Fix LUKS header or reencryption metadata |
 | `listKeys` | — | — | ✓ | High | List public encryption keys |
 | `exportRecipient` | — | — | ✓ | High | Export public recipient material |
 | `setRecipients` | — | — | ✓ | High | Re-encrypt for selected recipients |
@@ -449,6 +450,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 - `open` unlocks a vault temporarily. Vault `encrypt` and `decrypt` require `--in-place` to change protection permanently. File operations write a separate output.
 - `close` refuses busy storage by default. `--force` requests a native forced close where supported. Unsaved writes can be lost.
+- Save a binary copy of the original header before running `repair`. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use `metadataRestore` to restore a known-good backup.
 - `generateKeyFile` and `generatePassphrase` need no method. `generateKeyPair` requires `--method age|gnupg|openssl`. CMS recipients also need a matching X.509 certificate.
 
 ### 2. Main actions by encryption method
@@ -478,6 +480,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `testKey` | LUKS, VC (tcplay), APFS, GELI | PEFS | — |
 | `metadataBackup` | LUKS, VC, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `metadataRestore` | LUKS, VC, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `repair` | LUKS | — | — |
 | `listKeys` | — | — | GnuPG |
 | `exportRecipient` | — | — | age, GnuPG, CMS |
 | `setRecipients` | — | — | age, GnuPG, CMS |
@@ -538,7 +541,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `enableEncryption` | LUKS2, APFS | `encrypt --in-place` |
 | `disableEncryption` | LUKS2, APFS | `decrypt --in-place` |
 
-#### Excluded from the CLI (6)
+#### Excluded from the CLI (5)
 
 | Action | Methods | Reason |
 | --- | --- | --- |
@@ -547,7 +550,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `exportRecoveryKey` | Cryptomator | Provider-specific recovery |
 | `translatePath` | gocryptfs | Filename diagnostics |
 | `setLabel` | LUKS2 | Volume label management |
-| `repair` | LUKS | Specialized metadata recovery |
 
 ## License
 

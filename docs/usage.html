@@ -106,7 +106,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>39 public actions · 28 main and 11 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
+<p><strong>40 public actions · 29 main and 11 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
 <p><a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-additional-actions">Additional actions</a> · <a href="#4-additional-actions-by-encryption-method">Additional methods</a> · <a href="#5-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
@@ -137,6 +137,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>testKey</code></th><td><a href="#vault-testKey" aria-label="testKey · vault">✓</a></td><td><a href="#directory-testKey" aria-label="testKey · directory">✓</a></td><td>—</td><td>High</td><td>Authenticate without opening a session</td></tr>
 <tr><th scope="row"><code>metadataBackup</code></th><td><a href="#vault-metadataBackup" aria-label="metadataBackup · vault">✓</a></td><td><a href="#directory-metadataBackup" aria-label="metadataBackup · directory">✓</a></td><td>—</td><td>Critical</td><td>Save recovery metadata only</td></tr>
 <tr><th scope="row"><code>metadataRestore</code></th><td><a href="#vault-metadataRestore" aria-label="metadataRestore · vault">✓</a></td><td><a href="#directory-metadataRestore" aria-label="metadataRestore · directory">✓</a></td><td>—</td><td>Critical</td><td>Restore metadata to closed storage</td></tr>
+<tr><th scope="row"><code>repair</code></th><td><a href="#vault-repair" aria-label="repair · vault">✓</a></td><td>—</td><td>—</td><td>Critical</td><td>Fix LUKS header or reencryption metadata</td></tr>
 <tr><th scope="row"><code>listKeys</code></th><td>—</td><td>—</td><td><a href="#file-listKeys" aria-label="listKeys · file">✓</a></td><td>High</td><td>List public encryption keys</td></tr>
 <tr><th scope="row"><code>exportRecipient</code></th><td>—</td><td>—</td><td><a href="#file-exportRecipient" aria-label="exportRecipient · file">✓</a></td><td>High</td><td>Export public recipient material</td></tr>
 <tr><th scope="row"><code>setRecipients</code></th><td>—</td><td>—</td><td><a href="#file-setRecipients" aria-label="setRecipients · file">✓</a></td><td>High</td><td>Re-encrypt for selected recipients</td></tr>
@@ -149,6 +150,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <ul>
 <li><code>open</code> unlocks a vault temporarily. Vault <code>encrypt</code> and <code>decrypt</code> require <code>--in-place</code> to change protection permanently. File operations write a separate output.</li>
 <li><code>close</code> refuses busy storage by default. <code>--force</code> requests a native forced close where supported. Unsaved writes can be lost.</li>
+<li>Save a binary copy of the original header before running <code>repair</code>. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use <code>metadataRestore</code> to restore a known-good backup.</li>
 <li><code>generateKeyFile</code> and <code>generatePassphrase</code> need no method. <code>generateKeyPair</code> requires <code>--method age|gnupg|openssl</code>. CMS recipients also need a matching X.509 certificate.</li>
 </ul>
 <h3 id="2-main-actions-by-encryption-method">2. Main actions by encryption method</h3>
@@ -180,6 +182,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>testKey</code></th><td>LUKS, VC (tcplay), APFS, GELI</td><td>PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>metadataBackup</code></th><td>LUKS, VC, GELI, CGD, RAID1C⁴</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>metadataRestore</code></th><td>LUKS, VC, GELI, CGD, RAID1C⁴</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>repair</code></th><td>LUKS</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>listKeys</code></th><td>—</td><td>—</td><td>GnuPG</td></tr>
 <tr><th scope="row"><code>exportRecipient</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>setRecipients</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
@@ -249,7 +252,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>disableEncryption</code></th><td>LUKS2, APFS</td><td><code>decrypt --in-place</code></td></tr>
 </tbody>
 </table></div>
-<h4 id="excluded-from-the-cli-6">Excluded from the CLI (6)</h4>
+<h4 id="excluded-from-the-cli-5">Excluded from the CLI (5)</h4>
 <div class="table-wrap retired" role="region" aria-label="Excluded actions" tabindex="0">
 <table>
 <thead>
@@ -261,7 +264,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>exportRecoveryKey</code></th><td>Cryptomator</td><td>Provider-specific recovery</td></tr>
 <tr><th scope="row"><code>translatePath</code></th><td>gocryptfs</td><td>Filename diagnostics</td></tr>
 <tr><th scope="row"><code>setLabel</code></th><td>LUKS2</td><td>Volume label management</td></tr>
-<tr><th scope="row"><code>repair</code></th><td>LUKS</td><td>Specialized metadata recovery</td></tr>
 </tbody>
 </table></div>
 </div>
@@ -269,7 +271,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <div class="controls"><label for="filter">Find an action, method or option</label><input id="filter" type="search" placeholder="e.g. dump, pefs testKey, --recipient" autocomplete="off"><span id="filter-status" role="status" aria-live="polite"></span></div>
 <div class="legend"><span><strong>[ ]</strong> Optional argument</span><span><strong>1. 2.</strong> Run in order, continuing only on success</span><span><strong>Lurker</strong> Managed by Lurker</span><span><strong>—</strong> Action does not apply</span></div>
 <section id="disk">
-<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="30">30 actions · 9 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
+<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="31">31 actions · 9 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
 <p class="section-note">Use <code>open</code> for an unlocked device or <code>mount</code> for a plaintext filesystem. Both <code>unmount</code> and <code>close</code> return a mounted vault to Closed.</p>
 <details>
 <summary>Command placeholders, encryption methods and shared options</summary>
@@ -633,6 +635,22 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong><small>Restore the original parameters for this backing device. Generating a new salt changes the derived key.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><strong>Lurker</strong><small>Restore the descriptor for the matching members. This cannot rebuild the mirror.</small></td>
+</tr>
+<tr id="vault-repair">
+<th scope="row"><code>repair</code><small>LUKS metadata</small></th>
+<td class="syntax">
+<code>lurker repair [--method luks1|luks2] SOURCE</code>
+<p>Save a binary copy of the original header before attempting in-place repair. Confirm the target and format. Repair uses the remaining metadata and cannot recover destroyed key material.</p>
+</td>
+<td class="method"><code>cryptsetup repair --type luks1 DEV</code><small>Correct certain header errors such as invalid offsets for unused keyslots.</small></td>
+<td class="method"><code>cryptsetup repair --type luks2 DEV</code><small>Recover a damaged header from its valid counterpart or recover interrupted reencryption so it can resume. Reencryption recovery requires a passphrase or keyfile.</small></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
 <tr id="vault-sessionClose">
 <th scope="row"><code>sessionClose</code><small>Linux or BSD</small></th>
