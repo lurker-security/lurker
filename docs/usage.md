@@ -410,7 +410,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 **41 public actions · 31 main and 10 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
 
-[Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
+[Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
 
 ✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.
 
@@ -418,7 +418,6 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 | Action | Vault | Directory | File | Value | Purpose |
 | --- | :---: | :---: | :---: | :---: | --- |
-| `listMethods` | ✓ | ✓ | ✓ | High | Show methods and capabilities |
 | `create` | ✓ | ✓ | — | Critical | Initialize encrypted storage |
 | `open` | ✓ | — | — | High | Unlock without mounting |
 | `close` | ✓ | — | — | Critical | Unmount if needed, then lock |
@@ -428,33 +427,34 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `decrypt` | → mount | → mount | ✓ | Critical | Mount encrypted storage or decrypt a file |
 | `enableEncryption` | ✓ | — | — | High | Encrypt existing storage in place |
 | `disableEncryption` | ✓ | — | — | High | Remove encryption from existing storage |
-| `list` | ✓ | ✓ | — | High | List active sessions |
-| `status` | ✓ | ✓ | — | High | Show one session |
-| `dump` | ✓ | ✓ | ✓ | High | Read metadata and keyslots |
-| `check` | ✓ | ✓ | ✓ | High | Validate integrity, backups or keys |
-| `generatePassphrase` | ✓ | ✓ | ✓ | Medium | Generate a random password |
-| `generateKeyFile` | ✓ | ✓ | ✓ | High | Write 32 random bytes to a new file |
-| `generateKeyPair` | — | — | ✓ | High | Generate an asymmetric key pair |
+| `sessionList` | ✓ | ✓ | — | High | List active sessions |
+| `sessionStatus` | ✓ | ✓ | — | High | Show one session |
+| `sessionClose` | ✓ | ✓ | — | High | Close a session at shutdown |
 | `addKey` | ✓ | — | — | High | Enroll a new credential |
 | `removeKey` | ✓ | — | — | High | Remove a slot, preserving access |
 | `changeKey` | ✓ | ✓ | — | High | Replace or upgrade a credential |
 | `testKey` | ✓ | ✓ | — | High | Authenticate without opening a session |
+| `generatePassphrase` | ✓ | ✓ | ✓ | Medium | Generate a random password |
+| `generateKeyFile` | ✓ | ✓ | ✓ | High | Write 32 random bytes to a new file |
+| `generateKeyPair` | — | — | ✓ | High | Generate an asymmetric key pair |
+| `metadataDump` | ✓ | ✓ | ✓ | High | Read metadata and keyslots |
 | `metadataBackup` | ✓ | ✓ | — | Critical | Save recovery metadata only |
 | `metadataRestore` | ✓ | ✓ | — | Critical | Restore metadata to closed storage |
-| `repair` | ✓ | — | — | Critical | Fix LUKS header or reencryption metadata |
-| `listKeys` | — | — | ✓ | High | List public encryption keys |
-| `exportRecipient` | — | — | ✓ | High | Export public recipient material |
-| `setRecipients` | — | — | ✓ | High | Re-encrypt for selected recipients |
-| `sign` | — | — | ✓ | High | Create a detached signature |
-| `verify` | — | — | ✓ | High | Verify the expected signer |
-| `sessionClose` | ✓ | ✓ | — | High | Close a session at shutdown |
-| `benchmark` | ✓ | ✓ | ✓ | High | Compare encryption performance |
+| `metadataRepair` | ✓ | — | — | Critical | Fix LUKS header or reencryption metadata |
+| `recipientList` | — | — | ✓ | High | List public encryption keys |
+| `recipientExport` | — | — | ✓ | High | Export public recipient material |
+| `recipientSet` | — | — | ✓ | High | Re-encrypt for selected recipients |
+| `signatureCreate` | — | — | ✓ | High | Create a detached signature |
+| `signatureVerify` | — | — | ✓ | High | Verify the expected signer |
+| `methodList` | ✓ | ✓ | ✓ | High | Show methods and capabilities |
+| `methodBenchmark` | ✓ | ✓ | ✓ | High | Compare encryption performance |
+| `check` | ✓ | ✓ | ✓ | High | Validate integrity, backups or keys |
 
 - For vaults and directories, `encrypt` runs `create` with the same options and overwrite rules. It initializes empty storage. Use `enableEncryption` to encrypt existing data in place on LUKS2 or APFS.
 - For vaults and directories, `decrypt` runs `mount` with `SOURCE MOUNTPOINT`. The source stays encrypted. Use `unmount` to end access. To unlock a vault without mounting, use `open`.
 - For individual files, `encrypt` and `decrypt` take `INPUT OUTPUT` and write a separate file. If `decrypt` cannot distinguish a file from a vault or directory, specify `--method`.
 - `close` refuses busy storage by default. `--force` requests a native forced close where supported. Unsaved writes can be lost.
-- Save a binary copy of the original header before running `repair`. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use `metadataRestore` to restore a known-good backup.
+- Save a binary copy of the original header before running `metadataRepair`. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use `metadataRestore` to restore a known-good backup.
 - `generateKeyFile` and `generatePassphrase` need no method. `generateKeyPair` requires `--method age|gnupg|openssl`. CMS recipients also need a matching X.509 certificate.
 
 ### 2. Main actions by encryption method
@@ -463,7 +463,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 
 | Action | Vault | Directory | File |
 | --- | --- | --- | --- |
-| `listMethods` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `create` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `open` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | — | — |
 | `close` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | — | — |
@@ -473,33 +472,34 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `decrypt` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `enableEncryption` | LUKS2, APFS | — | — |
 | `disableEncryption` | LUKS2, APFS | — | — |
-| `list` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `status` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `dump` | LUKS, VC¹, DMG, APFS, GELI, CGD² | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
-| `check` | LUKS, VC, DMG, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
-| `generatePassphrase` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
-| `generateKeyFile` | LUKS, VC, GELI | PEFS | CMS |
-| `generateKeyPair` | — | — | age, GnuPG, CMS |
+| `sessionList` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `sessionStatus` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `sessionClose` | LUKS, VC, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `addKey` | LUKS, GELI | — | — |
 | `removeKey` | LUKS, GELI | — | — |
 | `changeKey` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, Cryptomator³ | — |
 | `testKey` | LUKS, VC (tcplay), APFS, GELI | PEFS | — |
+| `generatePassphrase` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `generateKeyFile` | LUKS, VC, GELI | PEFS | CMS |
+| `generateKeyPair` | — | — | age, GnuPG, CMS |
+| `metadataDump` | LUKS, VC¹, DMG, APFS, GELI, CGD² | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `metadataBackup` | LUKS, VC, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `metadataRestore` | LUKS, VC, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `repair` | LUKS | — | — |
-| `listKeys` | — | — | GnuPG |
-| `exportRecipient` | — | — | age, GnuPG, CMS |
-| `setRecipients` | — | — | age, GnuPG, CMS |
-| `sign` | — | — | GnuPG, CMS |
-| `verify` | — | — | GnuPG, CMS |
-| `sessionClose` | LUKS, VC, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `benchmark` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `metadataRepair` | LUKS | — | — |
+| `recipientList` | — | — | GnuPG |
+| `recipientExport` | — | — | age, GnuPG, CMS |
+| `recipientSet` | — | — | age, GnuPG, CMS |
+| `signatureCreate` | — | — | GnuPG, CMS |
+| `signatureVerify` | — | — | GnuPG, CMS |
+| `methodList` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `methodBenchmark` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `check` | LUKS, VC, DMG, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 
 ¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.
 
 `enableEncryption` and `disableEncryption` change existing storage in place. LUKS2 uses `cryptsetup reencrypt --encrypt` or `--decrypt`. APFS uses `diskutil apfs encryptVolume` or `decryptVolume`. See the [encryption](usage.html#vault-enableEncryption) and [decryption](usage.html#vault-disableEncryption) parameters.
 
-`check` covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. `sessionClose` targets Linux and BSD. `benchmark` measures Lurker workflows across methods.
+`check` covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. `sessionClose` targets Linux and BSD. `methodBenchmark` measures Lurker workflows across methods.
 
 ### 3. Additional actions
 
@@ -531,7 +531,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `protectKey` | — | — | age, GnuPG, CMS |
 | `addRecipient` | — | — | GnuPG |
 
-`addRecipient` retains the content key and requires a GnuPG message with only public-key recipients. `setRecipients` uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.
+`addRecipient` retains the content key and requires a GnuPG message with only public-key recipients. `recipientSet` uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.
 
 ### 5. Removed actions
 
