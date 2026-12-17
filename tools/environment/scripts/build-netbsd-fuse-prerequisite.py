@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build separately installed NetBSD FUSE host prerequisites, never Lurker payloads."""
+"""Build NetBSD FUSE libraries, optionally with the isolated package relay."""
 import argparse
 import hashlib
 import json
@@ -16,6 +16,15 @@ ROOT = Path(__file__).resolve().parents[3]
 REVISION = "4299530ca04c23eff6e740a3d97d29bca16c22fe"
 PATCH = ROOT / "lurker/native/netbsd/fuse-access.patch"
 PATCH_SHA256 = "4a4a17aded6be53dfac0776546bb01478d55100c284136b1272dde464ff5e6c2"
+RELAY_PATCH = PATCH.with_name("perfuse-private.patch")
+RELAY_PATCH_SHA256 = "4aa83d2590a06d3dfca26fa693c895f74157b8c6ff6edfa83031606ce35e1434"
+RELAY_SOURCES = {
+    "usr.sbin/perfused/perfused.c": "4fc81abae5e5e797838ae640018d655b9c75115f5996d6bde90fff59fa26205e",
+    "usr.sbin/perfused/perfused.h": "d1bb05bd8fb6b51b58184272732015686856adbf74eed6fbf89454c892d14a57",
+    "usr.sbin/perfused/msg.c": "7ca48768e2e4a4e63cb544d1e8dca8c96e8984eff635cb1b6fa7edc0121c36e3",
+    "usr.sbin/perfused/debug.c": "fbfe7e53e5e97c633f09ea5f6d9342ec074320970aa76e7367d53f7e8552df70",
+}
+RELAY_PATCHED = {"lib/libperfuse/perfuse.c": "568f89ed94ad6d0afc036fb7d466ebd6fdae4648b634d01f8a845fed6929dd4c"}
 SOURCE_SHA256 = {
     "lib/libperfuse/Makefile": "cde968417fd9aee9c7baaf05fe955f7829e213c10743242b59a632fdc39f7cee",
     "lib/libperfuse/debug.c": "f5fc464350adaffab6b07e99ce7fee33f8fd6609c38bb3bbed98b7d70d5697a6",
@@ -138,10 +147,10 @@ def run(argv, log, *, cwd=None, env=None):
         raise ValueError(f"native command failed ({result.returncode}); inspect {log}")
 
 
-def acquire(cache):
+def acquire(cache, sources):
     source = cache / REVISION
     source.mkdir(parents=True, exist_ok=True)
-    for name, expected in SOURCE_SHA256.items():
+    for name, expected in sources.items():
         path = source / name
         if path.is_symlink():
             raise ValueError("source cache symlink: " + str(path))
@@ -164,7 +173,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--private", action="store_true", help="Build the per-mount relay for the NetBSD package")
     args = parser.parse_args()
+    sources, patched = SOURCE_SHA256.copy(), PATCHED_SHA256.copy()
+    if args.private:
+        if RELAY_PATCH.is_symlink() or digest(RELAY_PATCH) != RELAY_PATCH_SHA256:
+            parser.error("private perfuse patch checksum differs")
+        sources.update(RELAY_SOURCES)
+        patched.update(RELAY_PATCHED)
     if platform.system() != "NetBSD" or platform.release().split(".")[0] != "11":
         parser.error("this source/ABI prerequisite targets native NetBSD 11")
     output = args.output.absolute()
@@ -180,18 +196,23 @@ def main():
         parser.error("installed public puffs ABI header differs from the pinned native source")
     cache = args.cache.absolute()
     cache.mkdir(parents=True, exist_ok=True)
-    source = acquire(cache)
+    source = acquire(cache, sources)
     with tempfile.TemporaryDirectory(prefix=".netbsd-fuse-", dir=parent) as temporary:
         work = Path(temporary)
         build_source = work / "source"
-        shutil.copytree(source, build_source)
-        for name, expected in SOURCE_SHA256.items():
-            if digest(build_source / name) != expected:
+        for name, expected in sources.items():
+            target = build_source / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / name, target)
+            if digest(target) != expected:
                 raise ValueError("copied native source checksum differs: " + name)
         log = work / "build.log"
         run(["/usr/bin/patch", "--batch", "--forward", "--fuzz=0", "-p1", "-i", str(PATCH)],
             log, cwd=build_source)
-        for name, expected in PATCHED_SHA256.items():
+        if args.private:
+            run(["/usr/bin/patch", "--batch", "--forward", "--fuzz=0", "-p1", "-i", str(RELAY_PATCH)],
+                log, cwd=build_source)
+        for name, expected in patched.items():
             if digest(build_source / name) != expected:
                 raise ValueError("patched native source checksum differs: " + name)
         objects = work / "objects"
@@ -214,6 +235,12 @@ def main():
         for name in FEATURES:
             shutil.copyfile(objects / name, published / name)
             (published / name).chmod(0o755)
+        if args.private:
+            relay = build_source / "usr.sbin/perfused"
+            run(["/usr/bin/cc", "-O2", "-D_KERNTYPES", "-o", str(published / "perfused"),
+                 "perfused.c", "msg.c", "debug.c", str(objects / "libperfuse.so.0"),
+                 str(objects / "libpuffs.so.2")], log, cwd=relay)
+            (published / "perfused").chmod(0o755)
         # A separate native process ensures its dependencies load from this exact
         # build, independently of libraries already mapped by the builder.
         probe = ("import ctypes,json; p=" + repr(str(published)) + "; names=" + repr(FEATURES) + "; versions=" + repr(VERSIONS)
@@ -233,6 +260,9 @@ def main():
                     "compiler": subprocess.check_output(["/usr/bin/cc", "--version"], text=True).splitlines()[0],
                     "sdk_headers": {name: digest(name) for name in ["/usr/include/puffs.h", "/usr/include/fs/puffs/puffs_msgif.h", "/usr/include/sys/vnode.h", "/usr/include/sys/stat.h"]},
                     "libraries": {name: digest(published / name) for name in FEATURES}}
+        if args.private:
+            manifest.update(kind="netbsd-private-fuse", original_sources=sources, patched_sources=patched,
+                            relay_patch_sha256=RELAY_PATCH_SHA256, perfused_sha256=digest(published / "perfused"))
         (published / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
         published.rename(output)
     print(json.dumps({"status": "built-host-prerequisite", "output": str(output),
