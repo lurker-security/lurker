@@ -23,16 +23,32 @@ pub(in super::super) fn validate_filesystem(
         CreateFilesystem::Ext4 | CreateFilesystem::Exfat => {
             super::super::netbsd_access::require_refuse()
         }
+        CreateFilesystem::Hammer2 => require_hammer2(),
         CreateFilesystem::Ufs1
         | CreateFilesystem::Ufs2
         | CreateFilesystem::Fat32
-        | CreateFilesystem::Hammer2
         | CreateFilesystem::Zfs => Ok(()),
         other => Err(AppError::new(format!(
             "{} has no qualified NetBSD formatter/mount route.",
             other.as_str()
         ))),
     }
+}
+
+fn require_hammer2() -> AppResult<()> {
+    for path in ["/usr/pkg/sbin/newfs_hammer2", "/usr/pkg/sbin/mount_hammer2"] {
+        crate::trusted_privileged_executable(Path::new(path))?;
+    }
+    let modules = exec("/sbin/modstat", &[], None)?;
+    if !modules.lines().any(|line| {
+        let mut fields = line.split_whitespace();
+        fields.next() == Some("hammer2") && fields.next() == Some("vfs")
+    }) {
+        return Err(AppError::new(
+            "Load the packaged HAMMER2 module matching the running NetBSD kernel first.",
+        ));
+    }
+    Ok(())
 }
 
 fn validate_ntfs_socket_limit(value: &str) -> AppResult<()> {
@@ -157,7 +173,7 @@ pub(in super::super) fn make_selected_filesystem(
                 ));
             }
             exec(
-                "/usr/local/sbin/newfs_hammer2",
+                "/usr/pkg/sbin/newfs_hammer2",
                 &args(&["-L", "DATA", "-s", &format!("{mib}M"), &inner]),
                 None,
             )?;
@@ -302,6 +318,7 @@ pub(in super::super) fn mount_filesystem(
 ) -> AppResult<()> {
     let (device, kind) = probe(mapped)?;
     match kind.as_str() {
+        "hammer2" => require_hammer2()?,
         "ntfs" => super::super::netbsd_access::require_perfuse()?,
         "ext2fs" | "exfat" => super::super::netbsd_access::require_refuse()?,
         _ => {}
@@ -351,7 +368,7 @@ pub(in super::super) fn mount_filesystem(
         "hammer2" => {
             argv = args(&["-o", mode]);
             argv.extend([format!("{device}@DATA").into(), target.as_os_str().into()]);
-            exec("/usr/local/sbin/mount_hammer2", &argv, None)?;
+            exec("/usr/pkg/sbin/mount_hammer2", &argv, None)?;
             return Ok(());
         }
         "zfs" => {

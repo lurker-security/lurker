@@ -170,7 +170,7 @@ class NetBSDCgdChainTests(unittest.TestCase):
                  ' d:   2113536         0     unused\n')
         fsid = '60ad1d0c-bda5-4f66-85a8-650506737544'
         cluster = '16090bab-3419-46e8-9334-570c56efa04f'
-        tool = '/usr/local/sbin/hammer2'
+        tool = '/usr/pkg/sbin/hammer2'
         responses = {('/sbin/disklabel', '/dev/rcgd0d'): label,
                      (tool, '-s', '/work/mnt', 'pfs-fsid', 'DATA'): fsid + '\n',
                      (tool, '-s', '/work/mnt', 'pfs-clid', 'DATA'): cluster + '\n'}

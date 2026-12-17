@@ -27,7 +27,7 @@ CGD_REFUSE_FILESYSTEMS = ('ext4', 'exfat')
 CGD_EXTENT_CHECK_FILESYSTEMS = ('ntfs', 'zfs', *CGD_REFUSE_FILESYSTEMS)
 CGD_HAMMER2_FILE_MIB = 1032
 CGD_HAMMER2_MIN_BYTES = 1025 * 1024**2
-NETBSD_HAMMER2_TOOLS = ('/usr/local/sbin/newfs_hammer2', '/usr/local/sbin/mount_hammer2', '/usr/local/sbin/hammer2')
+NETBSD_HAMMER2_TOOLS = ('/usr/pkg/sbin/newfs_hammer2', '/usr/pkg/sbin/mount_hammer2', '/usr/pkg/sbin/hammer2')
 NETBSD_EXT4_TOOLS = ('/usr/pkg/sbin/mke2fs', '/usr/pkg/bin/fuse-ext2')
 NETBSD_EXFAT_TOOLS = ('/usr/pkg/sbin/mkexfatfs', '/usr/pkg/sbin/mount.exfat')
 NETBSD_CGD_ZFS_TOOLS = ('/sbin/zpool', '/sbin/zfs', '/sbin/mount_zfs', '/usr/sbin/zdb')
@@ -154,7 +154,7 @@ def cgd_hammer2_identity(boot, raw, provider_bytes, mountpoint, output):
     if len(boot) != 512 or int.from_bytes(boot[:8], 'little') not in {0x48414D3205172011, 0x11201705324D4148}:
         raise ValueError('NetBSD CGD slice lacks the native HAMMER2 volume signature')
     slice_bytes = cgd_slice_extent(raw, provider_bytes, 'unknown', output)
-    tool = ['/usr/local/sbin/hammer2', '-s', mountpoint]
+    tool = ['/usr/pkg/sbin/hammer2', '-s', mountpoint]
     identifiers = {field: output([*tool, command, 'DATA']).strip() for field, command in
                    (('filesystem_id', 'pfs-fsid'), ('cluster_uuid', 'pfs-clid'))}
     if any(re.fullmatch(HAMMER2_UUID, value) is None or not int(value.replace('-', ''), 16)
