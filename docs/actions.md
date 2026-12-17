@@ -4,11 +4,11 @@ The [CLI action reference](usage.md#cli-action-reference) defines 41 public acti
 
 ## Main actions
 
-[29 actions and their purpose](usage.md#1-main-actions) · [Coverage by encryption method](usage.md#2-main-actions-by-encryption-method)
+[31 actions and their purpose](usage.md#1-main-actions) · [Coverage by encryption method](usage.md#2-main-actions-by-encryption-method)
 
 ## Additional actions
 
-[12 actions and their purpose](usage.md#3-additional-actions) · [Coverage by encryption method](usage.md#4-additional-actions-by-encryption-method)
+[10 actions and their purpose](usage.md#3-additional-actions) · [Coverage by encryption method](usage.md#4-additional-actions-by-encryption-method)
 
 ## Removed actions
 

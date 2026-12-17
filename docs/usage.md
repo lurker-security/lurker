@@ -408,7 +408,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 ## CLI action reference
 
-**41 public actions · 29 main and 12 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
+**41 public actions · 31 main and 10 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
 
 [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
 
@@ -426,6 +426,8 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `unmount` | ✓ | ✓ | — | Critical | Unmount and lock |
 | `encrypt` | → create | → create | ✓ | Critical | Create encrypted storage or encrypt a file |
 | `decrypt` | → mount | → mount | ✓ | Critical | Mount encrypted storage or decrypt a file |
+| `enableEncryption` | ✓ | — | — | High | Encrypt existing storage in place |
+| `disableEncryption` | ✓ | — | — | High | Remove encryption from existing storage |
 | `list` | ✓ | ✓ | — | High | List active sessions |
 | `status` | ✓ | ✓ | — | High | Show one session |
 | `dump` | ✓ | ✓ | ✓ | High | Read metadata and keyslots |
@@ -469,6 +471,8 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `unmount` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `encrypt` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `decrypt` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `enableEncryption` | LUKS2, APFS | — | — |
+| `disableEncryption` | LUKS2, APFS | — | — |
 | `list` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `status` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `dump` | LUKS, VC¹, DMG, APFS, GELI, CGD² | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
@@ -493,6 +497,8 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 
 ¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.
 
+`enableEncryption` and `disableEncryption` change existing storage in place. LUKS2 uses `cryptsetup reencrypt --encrypt` or `--decrypt`. APFS uses `diskutil apfs encryptVolume` or `decryptVolume`. See the [encryption](usage.html#vault-enableEncryption) and [decryption](usage.html#vault-disableEncryption) parameters.
+
 `check` covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. `sessionClose` targets Linux and BSD. `benchmark` measures Lurker workflows across methods.
 
 ### 3. Additional actions
@@ -504,8 +510,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `resize` | ✓ | — | — | High | Change storage capacity |
 | `compact` | ✓ | — | — | Medium | Reclaim unused image space |
 | `convert` | ✓ | — | — | Medium | Change storage format |
-| `enableEncryption` | ✓ | — | — | High | Encrypt existing storage in place |
-| `disableEncryption` | ✓ | — | — | High | Remove encryption from existing storage |
 | `reencrypt` | ✓ | — | ✓ | High | Replace the data key or cipher |
 | `migrate` | ✓ | ✓ | — | High | Migrate between encryption methods |
 | `upgrade` | — | ✓ | — | Medium | Upgrade the directory format |
@@ -521,15 +525,11 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `resize` | LUKS, DMG, GELI | — | — |
 | `compact` | Apple sparse image | — | — |
 | `convert` | LUKS, DMG | — | — |
-| `enableEncryption` | LUKS2, APFS | — | — |
-| `disableEncryption` | LUKS2, APFS | — | — |
 | `reencrypt` | LUKS | — | age, GnuPG, CMS |
 | `migrate` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `upgrade` | — | CryFS, Cryptomator³ | — |
 | `protectKey` | — | — | age, GnuPG, CMS |
 | `addRecipient` | — | — | GnuPG |
-
-`enableEncryption` and `disableEncryption` change existing storage in place. LUKS2 uses `cryptsetup reencrypt --encrypt` or `--decrypt`. APFS uses `diskutil apfs encryptVolume` or `decryptVolume`. See the [encryption](usage.html#vault-enableEncryption) and [decryption](usage.html#vault-disableEncryption) parameters.
 
 `addRecipient` retains the content key and requires a GnuPG message with only public-key recipients. `setRecipients` uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.
 
