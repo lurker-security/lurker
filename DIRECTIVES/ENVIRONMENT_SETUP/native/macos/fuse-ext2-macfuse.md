@@ -27,8 +27,8 @@ otool -L fuse-ext2/fuse-ext2
 Build the CLI target only; the historical optional Objective-C installer is not
 needed. Install the reviewed executable separately as
 `/usr/local/libexec/lurker-filesystems/fuse-ext2-macfuse`, owned by root:wheel,
-mode 0755. Never execute the user-writable build with sudo or bundle the driver
-with Lurker. The macFUSE kernel extension remains a host prerequisite.
+mode 0755. Never execute the user-writable build with sudo.
+The current recipe installs the driver separately. The macFUSE kernel extension remains a host prerequisite.
 
 For a newly created disposable filesystem, e2fsprogs can initialize the root's
 login-user ownership with `-E root_owner=UID:GID` and a private empty `-d` seed.

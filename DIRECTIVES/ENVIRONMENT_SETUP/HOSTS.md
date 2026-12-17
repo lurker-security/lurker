@@ -30,7 +30,7 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   When the ports and kmods catalogs disagree, match the `FreeBSD_version` annotation of `pefs-kmod` and `hammer2` to `sysctl -n kern.osreldate`. Keep exactly one matching version of each. The guardian builder can reuse the verified LKL distfile from the FreeBSD ports mirror.
   Install the native `libfsapfs` package for the read-only APFS import case.
   Install `exfat-utils` to format the disposable exFAT backing for the CryFS case.
-- **NetBSD.** Install the X11 sets and pkgsrc tools. Use the [pinned puffs, perfuse and ReFUSE libraries](native/netbsd/README.md), permit user mounts and grant the intended group access to puffs. Provide CGD, FFS with WAPBL, and the drivers for each selected filesystem. On the assigned N06 guest, install the [ZFS shutdown hook](native/netbsd/README.md#zfs-shutdown-hook-for-n06) to export the test pool before CGD teardown. Preserve existing shutdown hooks.
+- **NetBSD.** Install the X11 sets and pkgsrc tools. Check the [puffs, perfuse and ReFUSE capabilities](native/netbsd/README.md), permit user mounts and grant the intended group access to puffs. Do not replace base libraries to qualify stable support. Provide CGD, FFS with WAPBL, and the drivers for each selected filesystem. On the assigned N06 guest, install the [ZFS shutdown hook](native/netbsd/README.md#zfs-shutdown-hook-for-n06) to export the test pool before CGD teardown. Preserve existing shutdown hooks.
   On 11.1, Apply supplies missing X11 headers, Xvfb and fonts, prepares `/tmp/.X11-unix` and raises `kern.sbmax` to at least 4194304 for libperfuse. Run Apply after a reboot if the temporary X11 directory disappeared.
 - **OpenBSD.** Install the matching X sets, sudo, package tools and FUSE. Setup installs the native `uv` package for the CryFS build. Verify bioctl, vnconfig and softraid, administrator-owned CryFS and its helper. Assign two distinct scratch members for RAID1C. Package removal tests use native `procmap` to find mapped files, including files with no open descriptor. Setup preserves `/etc/sysctl.conf` and sets `kern.allowkmem=1` for startup. Setup reports a blocked capability until this value is active. Assign the VM with `allow_reboot=true`, use the managed reboot command, then verify setup. Do not lower the securelevel. See https://man.openbsd.org/procmap and https://man.openbsd.org/sysctl.conf and https://man.openbsd.org/securelevel.
   Install `pcsc-lite` for the VeraCrypt package build. The base system supplies FUSE and its pkg-config data.
@@ -72,7 +72,7 @@ Do not substitute lexical version ordering for pkgin policy.
 Record the repository configuration and optional `preferred.conf` content and hashes.
 Read root-private configuration with native administrator tools. Keep its permissions.
 
-For Linux, provide the separate host filesystem driver for the two private VeraCrypt transport components.
+Current Linux packages use the [separately installed filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md) for unprivileged VeraCrypt.
 Install the native PC/SC development headers and `libpcsclite` pkg-config metadata for these builds.
 Use `pcsclite` on Arch, `libpcsclite-dev` on Debian and Ubuntu, `pcsc-lite-devel` on Fedora and openSUSE,
 and `sys-apps/pcsc-lite` on Gentoo. Keep these packages explicit in the setup profiles.

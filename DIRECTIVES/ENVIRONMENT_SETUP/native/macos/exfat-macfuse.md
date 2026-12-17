@@ -42,7 +42,6 @@ Verify the linked macFUSE and system libraries. Install the executable using the
 program as `/usr/local/libexec/lurker-filesystems/fuse-exfat-macfuse`, owned by
 root:wheel, mode 0755. Include the license with the host prerequisite.
 Do not run a user-writable build with sudo. Install macFUSE separately.
-Lurker does not package FUSE or a filesystem driver.
 
 For an already identified, disposable, login-user-owned raw filesystem image,
 `mkfs/mkexfatfs IMAGE` creates an exFAT filesystem. The tested mount command is:

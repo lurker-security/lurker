@@ -2,8 +2,7 @@
 
 This patch applies to the external BSD-2-Clause fuse-ufs/rufs userspace driver.
 It changes no kernel, embedded kernel, ABI, filesystem format or encryption
-profile. Filesystem drivers remain external host prerequisites and are not
-bundled in the Lurker package. `LICENSE.fuse-ufs` preserves the upstream BSD
+profile. This recipe installs the driver separately. `LICENSE.fuse-ufs` preserves the upstream BSD
 notice for the separately retained driver artifact.
 
 Upstream: https://github.com/realchonk/fuse-ufs

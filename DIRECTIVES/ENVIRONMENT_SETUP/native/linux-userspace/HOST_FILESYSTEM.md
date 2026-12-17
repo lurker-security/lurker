@@ -1,9 +1,9 @@
 # Linux host filesystem prerequisite
 
-Unprivileged VeraCrypt uses two independent facilities. Lurker privately packages
-its file-only VeraCrypt crypto engine and restricted native creator. A separately
-installed `lurker-fs` runs filesystem code locally through LKL and host FUSE.
-Neither LKL filesystem code nor the FUSE library belongs in a Lurker package.
+The current Linux build packages the private VeraCrypt engine and creator.
+This recipe installs `lurker-fs` separately. It runs filesystem code locally
+through LKL and host FUSE. The [packaging policy](../../../BUILD_AND_PACKAGING/packaging/unix-packaging.md#filesystem-components)
+also allows a private helper with the same protocol and permission checks.
 There is no VM, network transport, loop device or device mapper in this route.
 
 Keep at least 2 GiB free throughout preparation and compilation; allow roughly

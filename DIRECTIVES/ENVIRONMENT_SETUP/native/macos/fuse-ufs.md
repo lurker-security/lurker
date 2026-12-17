@@ -2,8 +2,8 @@
 
 This development adapter combines a free formatter and a free writable driver.
 UFS2Tool creates the filesystem; fuse-ufs mounts it. Both are BSD-2-Clause.
-macFUSE is installed and approved separately. VeraCrypt can use the explicitly
-selected native macFUSE build; FUSE-T remains the default build option.
+The packaged VeraCrypt engine uses native macFUSE, installed and approved
+separately. Network-backed FUSE-T builds are excluded.
 There is one mount/unmount action, with no selectable access mode.
 
 The upstream writer is **very experimental** and warns of data loss. Passing
@@ -90,10 +90,9 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1
   -c Release -o /absolute/private/ufs2tool-runtime
 ```
 
-Install these host prerequisites separately under
-`/usr/local/libexec/lurker-filesystems/`; Lurker does not package filesystem tools
-or discover them relative to its CLI/app. Stage the following files in a private
-build directory, then copy them into that administrator-owned host directory:
+The current resolver looks under `/usr/local/libexec/lurker-filesystems/`.
+Stage the following files in a private build directory, then copy them into
+that administrator-owned host directory:
 
 - `fuse-ufs`: the patched release executable, mode 0755.
 - `ufs2tool`: `lurker/native/macos/ufs2tool.sh`, copied with mode 0755.

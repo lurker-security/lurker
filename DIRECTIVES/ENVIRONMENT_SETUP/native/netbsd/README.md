@@ -1,8 +1,10 @@
 # NetBSD native FUSE access prerequisite
 
-These are host libraries, installed separately from Lurker. Never place them in
-Lurker's private backend directory or include them in its packages. The pinned
+The current NetBSD resolver checks the libraries in `/usr/lib`. The pinned
 NetBSD 11 source and correction were natively qualified on NetBSD 11.1 amd64.
+The installation below describes that lab setup. Stable packages must leave
+base libraries intact. Use a compatible OS provider or a [private provider](../../../BUILD_AND_PACKAGING/packaging/bsd-packaging.md)
+once the resolver and all affected consumers support it.
 
 `lurker/native/netbsd/fuse-access.patch` corrects the userland access boundary without changing the
 kernel, cache flags, flush behavior or encryption profiles. It accepts native and
@@ -34,7 +36,7 @@ the build log, the applied patch and the exact source tree with its notices.
 The builder does not modify the host installation. Do not run a user-writable
 builder or library as an elevated Lurker backend.
 
-An administrator installs the libraries as a host prerequisite:
+The existing lab installation procedure is retained for reference only.
 
 1. Close every FUSE/PUFFS mount normally and verify its daemons have exited.
 2. Preserve the current native library files, symlinks, permissions and SHA-256
