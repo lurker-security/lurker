@@ -44,7 +44,7 @@ LF or CRLF. age has no shared key file option.
   The external `age` executable is unnecessary.
 - [GnuPG](../../lurker/crates/lurker-core/src/file_crypto/gpg.rs) uses the installed
   `gpg`. The read-only key list shows encryption-capable keys and full
-  fingerprints. Encryption additionally requires a recipient compatible
+  fingerprints. Public-key encryption requires a recipient compatible
   with `--require-pqc-encryption`. Recipient files go directly to
   `--recipient-file` without import. Automatic key retrieval, implicit
   recipients from `gpg.conf` and output compression are disabled.
@@ -57,9 +57,13 @@ LF or CRLF. age has no shared key file option.
   ML-KEM-768 and ML-KEM-1024. Private-key decryption uses the OpenSSL CLI,
   which can prompt for a protected key through its terminal.
 
-The selected backend determines the external dependencies. Missing GnuPG
-or OpenSSL does not prevent an age operation. Shared secrets stay out of
-command arguments, environment variables and logs.
+Post-quantum recipient support is optional for vault builds and use.
+It remains mandatory for new public-key file encryption. If the selected
+backend lacks that support, reject the request without dropping recipients
+or switching to classical keys or passphrase-only encryption. Check shared
+credentials and decryption independently. Missing GnuPG or OpenSSL does
+not prevent an age operation. Shared secrets stay out of command arguments,
+environment variables and logs.
 
 ## Output and failure behavior
 

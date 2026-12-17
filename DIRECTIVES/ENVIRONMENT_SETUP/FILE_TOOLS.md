@@ -2,6 +2,15 @@
 
 The CLI embeds age. Install GnuPG and a compatible OpenSSL executable and libcrypto for the GnuPG and CMS cases. Select the tools under the same login environment as the installed CLI. Keep the user's own keys outside test fixtures.
 
+Missing post-quantum support blocks only the operations and tests that
+require it. Keep GnuPG recipient support and the OpenSSL 3.6 minimum for
+CMS certificate encryption out of baseline package resolution and vault
+readiness. Do not require a private provider build to prepare vaults.
+
+**Current tooling.** Apply still probes both backends during general setup.
+The OpenBSD profile still sets a global OpenSSL 3.6 minimum. These checks
+can block setup even when vault prerequisites are available.
+
 Apply checks for GnuPG's `--require-pqc-encryption`, Kyber key protection
 (2.5.14 and later) and OpenSSL CMS's `-recip_kdf`. For missing features it builds the corresponding
 [pinned provider](../../tools/environment/src/lurker_lab/environment/crypto_sdk.py)
@@ -19,7 +28,7 @@ and the package tests can use the cached tools without building anything.
 | Gentoo | Use Portage `app-crypt/gnupg` and `dev-libs/openssl`. |
 | FreeBSD | Install `gnupg` with pkg. Use a compatible native OpenSSL and matching library. |
 | NetBSD | Install pkgsrc `gnupg2`. Check `/usr/pkg/bin` and the native OpenSSL and library selection. |
-| OpenBSD | Use `gnupg` and OpenSSL 3.6 or later. Query all branches with `pkg_info -a -Q openssl`. The 4.0 port supplies `/usr/local/bin/eopenssl40` alongside the 3.5 branch. |
+| OpenBSD | Use `gnupg`. CMS certificate encryption requires OpenSSL 3.6 or later. Query all branches with `pkg_info -a -Q openssl`. The 4.0 port supplies `/usr/local/bin/eopenssl40` alongside the 3.5 branch. |
 | DragonFly BSD | Keep the native GnuPG and OpenSSL packages. Use the private CMS provider when the system version lacks ML-KEM. |
 | macOS | Use Homebrew GnuPG and OpenSSL. Select the executable in the installed openssl@3 or openssl@4 prefix and matching libcrypto. |
 

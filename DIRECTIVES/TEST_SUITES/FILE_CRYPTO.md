@@ -25,8 +25,11 @@ Never use an operator keyring, network key lookup, private key dump or recorded 
 
 `tools/qa/cases/test-file-encryption-cli.py` supplies the existing PDF, terminal and multiple-recipient controls.
 Pass the installed binary explicitly. Its global prerequisite check can stop all three backends.
-In the new suite, attach each capability check to its own cases. A missing CMS provider blocks E07 and E08.
-It cannot cancel E01. Record the actual executable and matching library versions for each external backend.
+In the suite, missing GnuPG post-quantum support blocks E04 and E05.
+Missing CMS ML-KEM support blocks E07 and E08. Neither blocks vault tests,
+embedded age or independently supported shared-credential cases. Keep mixed
+recipient cases blocked until all requested credentials work. Record the
+actual executable and matching library versions for each external backend.
 
 ## E02 implementation and tool controls
 

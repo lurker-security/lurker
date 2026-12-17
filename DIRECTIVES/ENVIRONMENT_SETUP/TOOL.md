@@ -113,12 +113,13 @@ Supply the approval outside the operation before requesting a resume.
 | --- | --- |
 | 0 | All selected hosts are ready. |
 | 1 | At least one setup operation failed. |
-| 2 | At least one host or capability is blocked, and no operation failed. |
+| 2 | At least one host or required capability is blocked, and no operation failed. |
 | 64 | The input is invalid. |
 
-Read each blocked capability's `action` field. A missing optional file backend
-does not remove the records for other capabilities. A ready setup receipt does
-not give installed-product or filesystem qualification credit.
+Read each blocked capability's `action` field. Report missing [file
+capabilities](FILE_TOOLS.md) separately. Missing post-quantum recipient
+support alone must not block vault setup or change its exit code. A ready
+setup receipt does not give installed-product or filesystem qualification credit.
 
 ## Continue an interrupted operation
 
@@ -234,6 +235,9 @@ macOS product test results.
 - Run Doctor before Apply. Check that the host has no new checkout or setup
   state. Compare missing and incompatible packages with the native transaction.
   Check an alternate tool provider and a newer compatible package version.
+- With all vault prerequisites present, check that missing GnuPG
+  post-quantum support or CMS ML-KEM leaves vault setup ready. Require
+  the affected recipient checks to report the missing capability.
 - Repeat Apply after editing the checkout. Require zero changes and preservation
   of the edit. On a disposable host, remove a managed prerequisite. Require
   Verify to detect it and Apply to restore it.
