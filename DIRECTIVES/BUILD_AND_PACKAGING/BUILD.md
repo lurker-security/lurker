@@ -62,6 +62,12 @@ Keep the eleven-host inventory. Use the assigned physical Mac. Operate only
 inside the supplied SSH hosts. Never install prerequisites, repair a machine,
 create or manage a VM, resize storage or change persistent host configuration.
 
+Keep experimental sources and patches in the repository. Current builds,
+including local builds and source checks, must leave them inactive. Do not
+apply their patches, compile their code or include their artifacts in a
+package. There is no experimental release target. Patched userspace helpers
+that meet the [stable release policy](../SPECS/DEVELOPMENT.md) are eligible.
+
 ## Build procedure
 
 Keep the normal path short. Check the target, prepare one checkout,
@@ -113,7 +119,9 @@ installed notice bytes against the RPM file digests.
 For Linux host libraries, check the ELF class, architecture and OS ABI.
 If a 32-bit provider comes first, continue the search for the native provider.
 Apply this rule to direct dependencies and libraries in JAR files. Reject an
-incompatible bundled library. Fail if no compatible host provider is available.
+incompatible bundled library. Require a compatible host provider for each
+dependency declared external. Apply the [filesystem packaging rules](packaging/unix-packaging.md#filesystem-components)
+to private helpers and their libraries.
 
 On the physical Mac, honor the selected LLVM path. Keep compiled VeraCrypt
 and wxWidgets objects separate when the compiler, architecture or SDK changes.
