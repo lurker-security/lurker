@@ -1,12 +1,12 @@
 # Lurker CLI actions
 
-The [CLI action reference](usage.md#cli-action-reference) defines 40 public actions across vaults, directories and files.
+The [CLI action reference](usage.md#cli-action-reference) defines 39 public actions across vaults, directories and files.
 
 ## Main actions
 
 | Group | Actions |
 | --- | --- |
-| Core | `create`, `open`, `close`, `mount`, `unmount`, `encrypt`, `decrypt`, `suspend`, `resume`, `resize` |
+| Core | `create`, `open`, `close`, `mount`, `unmount`, `encrypt`, `decrypt`, `suspend`, `resume`, `resize`, `convert` |
 | Encryption | `enableEncryption`, `disableEncryption`, `replaceEncryption`, `migrateEncryption` |
 | Sessions | `sessionList`, `sessionStatus`, `sessionClose` |
 | Keys | `addKey`, `removeKey`, `changeKey`, `testKey` |
@@ -17,15 +17,15 @@ The [CLI action reference](usage.md#cli-action-reference) defines 40 public acti
 | Methods | `methodList`, `methodBenchmark` |
 | Validation | `check` |
 
-[36 actions and their purpose](usage.md#1-main-actions) · [Coverage by encryption method](usage.md#2-main-actions-by-encryption-method)
+[37 actions and their purpose](usage.md#1-main-actions) · [Coverage by encryption method](usage.md#2-main-actions-by-encryption-method)
 
 ## Additional actions
 
-[4 actions and their purpose](usage.md#3-additional-actions) · [Coverage by encryption method](usage.md#4-additional-actions-by-encryption-method)
+[2 actions and their purpose](usage.md#3-additional-actions) · [Coverage by encryption method](usage.md#4-additional-actions-by-encryption-method)
 
 ## Removed actions
 
-[Five replacements and seven exclusions](usage.md#5-removed-actions)
+[Six replacements and seven exclusions](usage.md#5-removed-actions)
 
 ## Command reference
 

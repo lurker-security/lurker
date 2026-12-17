@@ -106,7 +106,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>40 public actions · 36 main and 4 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
+<p><strong>39 public actions · 37 main and 2 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
 <p><a href="actions.md#main-actions">Actions by group</a> · <a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-additional-actions">Additional actions</a> · <a href="#4-additional-actions-by-encryption-method">Additional methods</a> · <a href="#5-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
@@ -126,6 +126,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>suspend</code></th><td><a href="#vault-suspend" aria-label="suspend · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Block I/O and evict keys</td></tr>
 <tr><th scope="row"><code>resume</code></th><td><a href="#vault-resume" aria-label="resume · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Reauthenticate and resume I/O</td></tr>
 <tr><th scope="row"><code>resize</code></th><td><a href="#vault-resize" aria-label="resize · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Change storage capacity</td></tr>
+<tr><th scope="row"><code>convert</code></th><td><a href="#vault-convert" aria-label="convert · vault">✓</a></td><td><a href="#directory-convert" aria-label="convert · directory">✓</a></td><td>—</td><td>Medium</td><td>Change storage format or version</td></tr>
 <tr><th scope="row"><code>enableEncryption</code></th><td><a href="#vault-enableEncryption" aria-label="enableEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Encrypt existing storage in place</td></tr>
 <tr><th scope="row"><code>disableEncryption</code></th><td><a href="#vault-disableEncryption" aria-label="disableEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Remove encryption from existing storage</td></tr>
 <tr><th scope="row"><code>replaceEncryption</code></th><td><a href="#vault-replaceEncryption" aria-label="replaceEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Rotate the LUKS volume key in place</td></tr>
@@ -158,6 +159,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <li>For vaults and directories, <code>encrypt</code> runs <code>create</code> with the same options and overwrite rules. It initializes empty storage. Use <code>enableEncryption</code> to encrypt existing data in place on LUKS2 or APFS.</li>
 <li>For vaults and directories, <code>decrypt</code> runs <code>mount</code> with <code>SOURCE MOUNTPOINT</code>. The source stays encrypted. Use <code>unmount</code> to end access. To unlock a vault without mounting, use <code>open</code>.</li>
 <li>For individual files, <code>encrypt</code> and <code>decrypt</code> take <code>INPUT OUTPUT</code> and write a separate file. If <code>decrypt</code> cannot distinguish a file from a vault or directory, specify <code>--method</code>.</li>
+<li><a href="#vault-convert"><code>convert</code></a> changes a compatible LUKS header in place or writes a new Apple disk image. Use <a href="#directory-convert"><code>convert DIRECTORY --upgrade</code></a> to upgrade a closed CryFS or Cryptomator directory.</li>
 <li><code>close</code> refuses busy storage by default. <code>--force</code> requests a native forced close where supported. Unsaved writes can be lost.</li>
 <li>Save a binary copy of the original header before running <code>metadataRepair</code>. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use <code>metadataRestore</code> to restore a known-good backup.</li>
 <li><code>generateKeyFile</code> and <code>generatePassphrase</code> need no method. <code>generateKeyPair</code> requires <code>--method age|gnupg|openssl</code>. CMS recipients also need a matching X.509 certificate.</li>
@@ -180,6 +182,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>suspend</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>resume</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>resize</code></th><td>LUKS, DMG, GELI</td><td>—</td><td>—</td></tr>
+<tr><th scope="row"><code>convert</code></th><td>LUKS, DMG</td><td>CryFS, Cryptomator³</td><td>—</td></tr>
 <tr><th scope="row"><code>enableEncryption</code></th><td>LUKS2, APFS</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>disableEncryption</code></th><td>LUKS2, APFS</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>replaceEncryption</code></th><td>LUKS</td><td>—</td><td>—</td></tr>
@@ -218,8 +221,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="col">Action</th><th scope="col">Vault</th><th scope="col">Directory</th><th scope="col">File</th><th scope="col">Value</th><th scope="col">Purpose</th></tr>
 </thead>
 <tbody>
-<tr><th scope="row"><code>convert</code></th><td><a href="#vault-convert" aria-label="convert · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Change storage format</td></tr>
-<tr><th scope="row"><code>upgrade</code></th><td>—</td><td><a href="#directory-upgrade" aria-label="upgrade · directory">✓</a></td><td>—</td><td>Medium</td><td>Upgrade the directory format</td></tr>
 <tr><th scope="row"><code>protectKey</code></th><td>—</td><td>—</td><td><a href="#file-protectKey" aria-label="protectKey · file">✓</a></td><td>Medium</td><td>Change private key protection</td></tr>
 <tr><th scope="row"><code>addRecipient</code></th><td>—</td><td>—</td><td><a href="#file-addRecipient" aria-label="addRecipient · file">✓</a></td><td>Medium</td><td>Add a recipient without rewriting the payload</td></tr>
 </tbody>
@@ -231,21 +232,20 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="col">Action</th><th scope="col">Vault</th><th scope="col">Directory</th><th scope="col">File</th></tr>
 </thead>
 <tbody>
-<tr><th scope="row"><code>convert</code></th><td>LUKS, DMG</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>upgrade</code></th><td>—</td><td>CryFS, Cryptomator³</td><td>—</td></tr>
 <tr><th scope="row"><code>protectKey</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>addRecipient</code></th><td>—</td><td>—</td><td>GnuPG</td></tr>
 </tbody>
 </table></div>
 <p><code>addRecipient</code> retains the content key and requires a GnuPG message with only public-key recipients. <code>recipientSet</code> uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.</p>
 <h3 id="5-removed-actions">5. Removed actions</h3>
-<h4 id="consolidated-into-other-actions-7">Consolidated into other actions (5)</h4>
+<h4 id="consolidated-into-other-actions-6">Consolidated into other actions (6)</h4>
 <div class="table-wrap retired" role="region" aria-label="Consolidated actions" tabindex="0">
 <table>
 <thead>
 <tr><th scope="col">Action</th><th scope="col">Methods</th><th scope="col">Replacement</th></tr>
 </thead>
 <tbody>
+<tr><th scope="row"><code>upgrade</code></th><td>CryFS, Cryptomator³</td><td><code>convert DIRECTORY --upgrade</code></td></tr>
 <tr><th scope="row"><code>upgradeKey</code></th><td>LUKS2</td><td><code>changeKey --upgrade-kdf</code></td></tr>
 <tr><th scope="row"><code>resetPassword</code></th><td>gocryptfs, Cryptomator³</td><td><code>changeKey --recovery-key</code></td></tr>
 <tr><th scope="row"><code>checkBackup</code></th><td>Methods supporting <code>metadataBackup</code></td><td><code>check --backup</code></td></tr>
@@ -441,6 +441,23 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>hdiutil resize -size SIZE IMAGE</code><small>Detach first. Check image and filesystem limits.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><code>geli resize -s OLD_BYTES PROVIDER</code><small>Use the previous byte count after backing growth if metadata still needs relocation. Grow the filesystem separately.</small></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+</tr>
+<tr id="vault-convert">
+<th scope="row"><code>convert</code><small>Storage format</small></th>
+<td class="syntax">
+<code>lurker convert SOURCE --method luks1|luks2</code>
+<code>lurker convert SOURCE --format FORMAT --output OUTPUT</code>
+<p>Convert a compatible closed LUKS header in place after backup. For Apple images, write a separate encrypted image in the destination format.</p>
+</td>
+<td class="method"><code>cryptsetup convert --type luks2 DEV</code><small>Back up the header and close the mapping first.</small></td>
+<td class="method"><code>cryptsetup convert --type luks1 DEV</code><small>Close first. Requires a backed-up header with compatible keyslots and features.</small></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method"><code>hdiutil convert IMAGE -format FORMAT -encryption AES-256 -o OUTPUT</code><small>Use a supported destination format and a new output path.</small></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
@@ -770,23 +787,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><strong>Lurker</strong><small>Match the descriptor to the mirror members. This does not test payload recovery.</small></td>
 </tr>
-<tr id="vault-convert">
-<th scope="row"><code>convert</code><small>Storage format</small></th>
-<td class="syntax">
-<code>lurker convert SOURCE --method luks1|luks2</code>
-<code>lurker convert SOURCE --format FORMAT --output OUTPUT</code>
-<p>Convert a compatible closed LUKS header in place after backup. For Apple images, write a separate encrypted image in the destination format.</p>
-</td>
-<td class="method"><code>cryptsetup convert --type luks2 DEV</code><small>Back up the header and close the mapping first.</small></td>
-<td class="method"><code>cryptsetup convert --type luks1 DEV</code><small>Close first. Requires a backed-up header with compatible keyslots and features.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>hdiutil convert IMAGE -format FORMAT -encryption AES-256 -o OUTPUT</code><small>Use a supported destination format and a new output path.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
 </tbody></table></div></section>
 <section id="directory">
 <div class="section-heading"><h2>Directory encryption</h2><span class="count" data-total="18">18 actions · 4 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
@@ -844,6 +844,17 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>cryfs-unmount MOUNTPOINT</code><small>Wait for completion. The native --immediate option returns early.</small></td>
 <td class="method"><code>Ctrl+C</code><small>In the terminal running unlock, request shutdown. Confirm the mount disappeared before treating it as closed.</small></td>
 <td class="method"><code>pefs unmount MOUNTPOINT</code><small>Keep keys loaded until normal unmount succeeds.</small></td>
+</tr>
+<tr id="directory-convert">
+<th scope="row"><code>convert</code><small>Directory format</small></th>
+<td class="syntax">
+<code>lurker convert DIRECTORY --upgrade</code>
+<p>Report the source and destination format versions and client compatibility. Require confirmation and a verified backup before upgrading a closed directory.</p>
+</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method"><ol><li><code>cryfs --allow-filesystem-upgrade DIRECTORY TEMP</code></li><li><code>cryfs-unmount TEMP</code></li></ol><small>Use an existing CryFS directory and an empty private mountpoint.</small></td>
+<td class="method"><strong>Lurker</strong><small>Use the Cryptomator library’s migration path for the detected format version.</small></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
 <tr id="directory-migrateEncryption">
 <th scope="row"><code>migrateEncryption</code><small>New destination</small></th>
@@ -999,17 +1010,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong><small>Check the backup for the matching <code>cryfs.config</code>.</small></td>
 <td class="method"><strong>Lurker</strong><small>Check that the saved configuration refers to the matching master key file.</small></td>
 <td class="method"><strong>Lurker</strong><small>Validate the saved configuration link and verifier database together.</small></td>
-</tr>
-<tr id="directory-upgrade">
-<th scope="row"><code>upgrade</code><small>Directory format</small></th>
-<td class="syntax">
-<code>lurker upgrade DIRECTORY</code>
-<p>Report the source and destination format versions and client compatibility. Require confirmation and a verified backup before upgrading a closed directory.</p>
-</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><ol><li><code>cryfs --allow-filesystem-upgrade DIRECTORY TEMP</code></li><li><code>cryfs-unmount TEMP</code></li></ol><small>Use an existing CryFS directory and an empty private mountpoint.</small></td>
-<td class="method"><strong>Lurker</strong><small>Use the Cryptomator library’s migration path for the detected format version.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
 </tbody></table></div></section>
 <section id="file">

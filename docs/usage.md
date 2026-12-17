@@ -408,7 +408,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 ## CLI action reference
 
-**40 public actions · 36 main and 4 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
+**39 public actions · 37 main and 2 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
 
 [Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
 
@@ -428,6 +428,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `suspend` | ✓ | — | — | Medium | Block I/O and evict keys |
 | `resume` | ✓ | — | — | Medium | Reauthenticate and resume I/O |
 | `resize` | ✓ | — | — | High | Change storage capacity |
+| `convert` | ✓ | ✓ | — | Medium | Change storage format or version |
 | `enableEncryption` | ✓ | — | — | High | Encrypt existing storage in place |
 | `disableEncryption` | ✓ | — | — | High | Remove encryption from existing storage |
 | `replaceEncryption` | ✓ | — | — | High | Rotate the LUKS volume key in place |
@@ -458,6 +459,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 - For vaults and directories, `encrypt` runs `create` with the same options and overwrite rules. It initializes empty storage. Use `enableEncryption` to encrypt existing data in place on LUKS2 or APFS.
 - For vaults and directories, `decrypt` runs `mount` with `SOURCE MOUNTPOINT`. The source stays encrypted. Use `unmount` to end access. To unlock a vault without mounting, use `open`.
 - For individual files, `encrypt` and `decrypt` take `INPUT OUTPUT` and write a separate file. If `decrypt` cannot distinguish a file from a vault or directory, specify `--method`.
+- [`convert`](usage.html#vault-convert) changes a compatible LUKS header in place or writes a new Apple disk image. Use [`convert DIRECTORY --upgrade`](usage.html#directory-convert) to upgrade a closed CryFS or Cryptomator directory.
 - `close` refuses busy storage by default. `--force` requests a native forced close where supported. Unsaved writes can be lost.
 - Save a binary copy of the original header before running `metadataRepair`. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use `metadataRestore` to restore a known-good backup.
 - `generateKeyFile` and `generatePassphrase` need no method. `generateKeyPair` requires `--method age|gnupg|openssl`. CMS recipients also need a matching X.509 certificate.
@@ -478,6 +480,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `suspend` | LUKS, GELI | — | — |
 | `resume` | LUKS, GELI | — | — |
 | `resize` | LUKS, DMG, GELI | — | — |
+| `convert` | LUKS, DMG | CryFS, Cryptomator³ | — |
 | `enableEncryption` | LUKS2, APFS | — | — |
 | `disableEncryption` | LUKS2, APFS | — | — |
 | `replaceEncryption` | LUKS | — | — |
@@ -515,8 +518,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 
 | Action | Vault | Directory | File | Value | Purpose |
 | --- | :---: | :---: | :---: | :---: | --- |
-| `convert` | ✓ | — | — | Medium | Change storage format |
-| `upgrade` | — | ✓ | — | Medium | Upgrade the directory format |
 | `protectKey` | — | — | ✓ | Medium | Change private key protection |
 | `addRecipient` | — | — | ✓ | Medium | Add a recipient without rewriting the payload |
 
@@ -524,8 +525,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 
 | Action | Vault | Directory | File |
 | --- | --- | --- | --- |
-| `convert` | LUKS, DMG | — | — |
-| `upgrade` | — | CryFS, Cryptomator³ | — |
 | `protectKey` | — | — | age, GnuPG, CMS |
 | `addRecipient` | — | — | GnuPG |
 
@@ -533,10 +532,11 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 
 ### 5. Removed actions
 
-#### Consolidated into other actions (5)
+#### Consolidated into other actions (6)
 
 | Action | Methods | Replacement |
 | --- | --- | --- |
+| `upgrade` | CryFS, Cryptomator³ | `convert DIRECTORY --upgrade` |
 | `upgradeKey` | LUKS2 | `changeKey --upgrade-kdf` |
 | `resetPassword` | gocryptfs, Cryptomator³ | `changeKey --recovery-key` |
 | `checkBackup` | Methods supporting `metadataBackup` | `check --backup` |
