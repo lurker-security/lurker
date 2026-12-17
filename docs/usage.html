@@ -212,7 +212,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>resume</code></th><td><a href="#vault-resume" aria-label="resume · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Reauthenticate and resume I/O</td></tr>
 <tr><th scope="row"><code>resize</code></th><td><a href="#vault-resize" aria-label="resize · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Change storage capacity</td></tr>
 <tr><th scope="row"><code>convert</code></th><td><a href="#vault-convert" aria-label="convert · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Change storage format</td></tr>
-<tr><th scope="row"><code>reencrypt</code></th><td><a href="#vault-reencrypt" aria-label="reencrypt · vault">✓</a></td><td>—</td><td><a href="#file-reencrypt" aria-label="reencrypt · file">✓</a></td><td>High</td><td>Replace the data key or cipher</td></tr>
+<tr><th scope="row"><code>reencrypt</code></th><td><a href="#vault-reencrypt" aria-label="reencrypt · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Rotate the LUKS volume key in place</td></tr>
 <tr><th scope="row"><code>migrate</code></th><td><a href="#vault-migrate" aria-label="migrate · vault">✓</a></td><td><a href="#directory-migrate" aria-label="migrate · directory">✓</a></td><td>—</td><td>High</td><td>Migrate between encryption methods</td></tr>
 <tr><th scope="row"><code>upgrade</code></th><td>—</td><td><a href="#directory-upgrade" aria-label="upgrade · directory">✓</a></td><td>—</td><td>Medium</td><td>Upgrade the directory format</td></tr>
 <tr><th scope="row"><code>protectKey</code></th><td>—</td><td>—</td><td><a href="#file-protectKey" aria-label="protectKey · file">✓</a></td><td>Medium</td><td>Change private key protection</td></tr>
@@ -230,7 +230,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>resume</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>resize</code></th><td>LUKS, DMG, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>convert</code></th><td>LUKS, DMG</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>reencrypt</code></th><td>LUKS</td><td>—</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>reencrypt</code></th><td>LUKS</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>migrate</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>upgrade</code></th><td>—</td><td>CryFS, Cryptomator³</td><td>—</td></tr>
 <tr><th scope="row"><code>protectKey</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
@@ -1013,7 +1013,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </tr>
 </tbody></table></div></section>
 <section id="file">
-<div class="section-heading"><h2>File encryption</h2><span class="count" data-total="17">17 actions · 3 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
+<div class="section-heading"><h2>File encryption</h2><span class="count" data-total="16">16 actions · 3 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
 <p class="section-note">File actions finish without a mount or a session. Choose <code>encrypt</code> or <code>decrypt</code> for confidentiality. Use <code>signatureCreate</code> and <code>signatureVerify</code> for a separate signature that identifies a signer.</p>
 <details>
 <summary>File paths, recipients and output safety</summary>
@@ -1187,16 +1187,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong><small>Authenticate the full file, validate hybrid recipients or derive the public recipient with <code>age-keygen -y IDENTITY</code> for comparison.</small></td>
 <td class="method"><strong>Lurker</strong><small>Verify the message integrity or inspect the fingerprint, encryption subkey and secret key availability in the local keyring.</small></td>
 <td class="method"><strong>Lurker</strong><small>Check the authentication tag or validate the key and certificate. Compare public keys when both are supplied.</small></td>
-</tr>
-<tr id="file-reencrypt">
-<th scope="row"><code>reencrypt</code><small>New content key</small></th>
-<td class="syntax">
-<code>lurker reencrypt --method METHOD [CREDENTIAL] CREDENTIALS INPUT OUTPUT</code>
-<p>Authenticate the input and encrypt a new copy with a fresh content key. Supply the original access policy using the encryption options, including <code>--recipient</code> for each public recipient. Require explicit choices for hidden recipients.</p>
-</td>
-<td class="method"><strong>Lurker</strong><small>Authenticate and decrypt with age, then encrypt for the selected access policy with a fresh content key. Publish only the verified result.</small></td>
-<td class="method"><strong>Lurker</strong><small>Authenticate and decrypt with GnuPG, then encrypt for the selected access policy with a fresh content key. Publish only the verified result.</small></td>
-<td class="method"><strong>Lurker</strong><small>Authenticate and decrypt with OpenSSL CMS, then encrypt for the selected access policy with a fresh content key. Publish only the verified result.</small></td>
 </tr>
 <tr id="file-protectKey">
 <th scope="row"><code>protectKey</code><small>Private key protection</small></th>

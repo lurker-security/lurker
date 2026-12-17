@@ -509,7 +509,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `resume` | ✓ | — | — | Medium | Reauthenticate and resume I/O |
 | `resize` | ✓ | — | — | High | Change storage capacity |
 | `convert` | ✓ | — | — | Medium | Change storage format |
-| `reencrypt` | ✓ | — | ✓ | High | Replace the data key or cipher |
+| `reencrypt` | ✓ | — | — | High | Rotate the LUKS volume key in place |
 | `migrate` | ✓ | ✓ | — | High | Migrate between encryption methods |
 | `upgrade` | — | ✓ | — | Medium | Upgrade the directory format |
 | `protectKey` | — | — | ✓ | Medium | Change private key protection |
@@ -523,7 +523,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `resume` | LUKS, GELI | — | — |
 | `resize` | LUKS, DMG, GELI | — | — |
 | `convert` | LUKS, DMG | — | — |
-| `reencrypt` | LUKS | — | age, GnuPG, CMS |
+| `reencrypt` | LUKS | — | — |
 | `migrate` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `upgrade` | — | CryFS, Cryptomator³ | — |
 | `protectKey` | — | — | age, GnuPG, CMS |
