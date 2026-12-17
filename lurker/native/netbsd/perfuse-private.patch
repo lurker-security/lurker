@@ -38,3 +38,13 @@
 +		_exit(127);
  		/* NOTREACHED */
  		break;
+@@ -554,7 +541,2 @@
+-	/*
+-	 * Do not lookuo .. 
+-	 * That means we keep all parent vnode active
+-	 */
+-#ifdef PUFFS_KFLAG_CACHE_DOTDOT
+-	puffs_flags |= PUFFS_KFLAG_CACHE_DOTDOT;
+-#endif
++	/* Let NTFS-3G resolve "..". Pinning every parent vnode can leave a
++	 * closed CryFS directory tree busy during the first normal unmount. */

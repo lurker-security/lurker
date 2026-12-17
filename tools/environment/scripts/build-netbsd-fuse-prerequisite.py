@@ -17,14 +17,14 @@ REVISION = "4299530ca04c23eff6e740a3d97d29bca16c22fe"
 PATCH = ROOT / "lurker/native/netbsd/fuse-access.patch"
 PATCH_SHA256 = "4a4a17aded6be53dfac0776546bb01478d55100c284136b1272dde464ff5e6c2"
 RELAY_PATCH = PATCH.with_name("perfuse-private.patch")
-RELAY_PATCH_SHA256 = "4aa83d2590a06d3dfca26fa693c895f74157b8c6ff6edfa83031606ce35e1434"
+RELAY_PATCH_SHA256 = "880004b45c18b41c03e30dece929035b9e5ba3428f4ed3ce59ba6bf44495bd00"
 RELAY_SOURCES = {
     "usr.sbin/perfused/perfused.c": "4fc81abae5e5e797838ae640018d655b9c75115f5996d6bde90fff59fa26205e",
     "usr.sbin/perfused/perfused.h": "d1bb05bd8fb6b51b58184272732015686856adbf74eed6fbf89454c892d14a57",
     "usr.sbin/perfused/msg.c": "7ca48768e2e4a4e63cb544d1e8dca8c96e8984eff635cb1b6fa7edc0121c36e3",
     "usr.sbin/perfused/debug.c": "fbfe7e53e5e97c633f09ea5f6d9342ec074320970aa76e7367d53f7e8552df70",
 }
-RELAY_PATCHED = {"lib/libperfuse/perfuse.c": "568f89ed94ad6d0afc036fb7d466ebd6fdae4648b634d01f8a845fed6929dd4c"}
+RELAY_PATCHED = {"lib/libperfuse/perfuse.c": "b4c519eeb4fd6e2196e6ac472e34d92a21f664088e1d1a3e48ecd890ce7bd18e"}
 SOURCE_SHA256 = {
     "lib/libperfuse/Makefile": "cde968417fd9aee9c7baaf05fe955f7829e213c10743242b59a632fdc39f7cee",
     "lib/libperfuse/debug.c": "f5fc464350adaffab6b07e99ce7fee33f8fd6609c38bb3bbed98b7d70d5697a6",
