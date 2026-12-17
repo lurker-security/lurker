@@ -43,15 +43,9 @@ table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 
 ### Lurker-provided support
 
-| Encryption method | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD |
-| --- | --- | --- | --- | --- | --- | --- |
-| VeraCrypt | Unprivileged files | — | — | — | — | Private tcplay |
-
-### Experimental support
-
-| Encryption method | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD |
-| --- | --- | --- | --- | --- | --- | --- |
-| *None* | — | — | — | — | — | — |
+| Encryption method | Linux | DragonFly BSD |
+| --- | --- | --- |
+| VeraCrypt | Unprivileged files | Private tcplay |
 
 ## Folder encryption
 
@@ -59,28 +53,28 @@ table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 
 ### Platform or upstream support
 
-| Encryption method | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD |
-| --- | --- | --- | --- | --- | --- | --- |
-| gocryptfs | ✓ | — | ✓ | — | — | — |
-| CryFS 1.x | ✓ | ✓ | ✓ | — | — | — |
-| Cryptomator | ✓ | ✓ | — | — | — | — |
-| PEFS | — | — | ✓ | — | — | — |
+| Encryption method | Linux | macOS | FreeBSD |
+| --- | --- | --- | --- |
+| gocryptfs | ✓ | — | ✓ |
+| CryFS 1.x | ✓ | ✓ | ✓ |
+| Cryptomator | ✓ | ✓ | — |
+| PEFS | — | — | ✓ |
 
 ### Lurker-provided support
 
-| Encryption method | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD |
-| --- | --- | --- | --- | --- | --- | --- |
-| gocryptfs | — | FUSE-T FSKit | Timestamp fix | — | — | — |
-| CryFS 1.x | — | FUSE-T FSKit | — | Native FUSE | Pending | — |
-| Cryptomator | — | — | FUSE3 | — | — | — |
+| Encryption method | macOS | FreeBSD | OpenBSD | NetBSD |
+| --- | --- | --- | --- | --- |
+| gocryptfs | FUSE-T FSKit | Timestamp fix | — | — |
+| CryFS 1.x | FUSE-T FSKit | — | Native FUSE | Pending |
+| Cryptomator | — | FUSE3 | — | — |
 
 ### Experimental support
 
-| Encryption method | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD |
-| --- | --- | --- | --- | --- | --- | --- |
-| gocryptfs | — | — | — | — | — | 6.5 development |
-| CryFS 1.x | — | — | — | — | — | 6.5 development |
-| Cryptomator | — | — | — | — | — | 6.5 development |
+| Encryption method | DragonFly BSD |
+| --- | --- |
+| gocryptfs | 6.5 development |
+| CryFS 1.x | 6.5 development |
+| Cryptomator | 6.5 development |
 
 ## Single-file encryption
 
@@ -94,18 +88,6 @@ shared secrets, public-key encryption and decryption.
 | age | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | GnuPG (OpenPGP) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | OpenSSL CMS | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-
-### Lurker-provided support
-
-| Encryption method | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD |
-| --- | --- | --- | --- | --- | --- | --- |
-| *None* | — | — | — | — | — | — |
-
-### Experimental support
-
-| Encryption method | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD |
-| --- | --- | --- | --- | --- | --- | --- |
-| *None* | — | — | — | — | — | — |
 
 ## Filesystems
 
@@ -131,14 +113,14 @@ affected operation only.
 
 ### Lurker-provided support
 
-| Filesystem | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD |
-| --- | --- | --- | --- | --- | --- | --- |
-| ext4 | Unprivileged RW | — | — | — | — | — |
-| Btrfs | Unprivileged RW | RW | RW | — | — | — |
-| XFS | Unprivileged RW | RW | RW | — | — | — |
-| NTFS | Unprivileged RW | — | — | — | Pending | — |
-| exFAT | Unprivileged RW | — | — | — | Pending | — |
-| FAT32 | Unprivileged RW | — | — | — | — | — |
+| Filesystem | Linux | macOS | FreeBSD | NetBSD |
+| --- | --- | --- | --- | --- |
+| ext4 | Unprivileged RW | — | — | — |
+| Btrfs | Unprivileged RW | RW | RW | — |
+| XFS | Unprivileged RW | RW | RW | — |
+| NTFS | Unprivileged RW | — | — | Pending |
+| exFAT | Unprivileged RW | — | — | Pending |
+| FAT32 | Unprivileged RW | — | — | — |
 
 ### Experimental support
 
