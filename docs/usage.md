@@ -412,7 +412,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
 
-✓ means at least one method applies. — means none. Value estimates user benefit. Coverage depends on the host and provider.
+✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.
 
 ### 1. Main actions
 
@@ -424,8 +424,8 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `close` | ✓ | — | — | Critical | Unmount if needed, then lock |
 | `mount` | ✓ | ✓ | — | Critical | Expose a plaintext view |
 | `unmount` | ✓ | ✓ | — | Critical | Unmount and lock |
-| `encrypt` | — | — | ✓ | Critical | Encrypt a file |
-| `decrypt` | — | — | ✓ | Critical | Decrypt a file |
+| `encrypt` | → create | → create | ✓ | Critical | Create encrypted storage or encrypt a file |
+| `decrypt` | → mount | → mount | ✓ | Critical | Mount encrypted storage or decrypt a file |
 | `list` | ✓ | ✓ | — | High | List active sessions |
 | `status` | ✓ | ✓ | — | High | Show one session |
 | `dump` | ✓ | ✓ | ✓ | High | Read metadata and keyslots |
@@ -448,7 +448,9 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `sessionClose` | ✓ | ✓ | — | High | Close a session at shutdown |
 | `benchmark` | ✓ | ✓ | ✓ | High | Compare encryption performance |
 
-- `encrypt` and `decrypt` read one file and write a separate output file. Use `open` or `mount` for temporary access to a vault.
+- For vaults and directories, `encrypt` runs `create` with the same options and overwrite rules. It initializes empty storage. Use `enableEncryption` to encrypt existing data in place on LUKS2 or APFS.
+- For vaults and directories, `decrypt` runs `mount` with `SOURCE MOUNTPOINT`. The source stays encrypted. Use `unmount` to end access. To unlock a vault without mounting, use `open`.
+- For individual files, `encrypt` and `decrypt` take `INPUT OUTPUT` and write a separate file. If `decrypt` cannot distinguish a file from a vault or directory, specify `--method`.
 - `close` refuses busy storage by default. `--force` requests a native forced close where supported. Unsaved writes can be lost.
 - Save a binary copy of the original header before running `repair`. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use `metadataRestore` to restore a known-good backup.
 - `generateKeyFile` and `generatePassphrase` need no method. `generateKeyPair` requires `--method age|gnupg|openssl`. CMS recipients also need a matching X.509 certificate.
@@ -465,8 +467,8 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `close` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | — | — |
 | `mount` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `unmount` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `encrypt` | — | — | age, GnuPG, CMS |
-| `decrypt` | — | — | age, GnuPG, CMS |
+| `encrypt` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `decrypt` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `list` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `status` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `dump` | LUKS, VC¹, DMG, APFS, GELI, CGD² | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |

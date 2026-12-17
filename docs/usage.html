@@ -94,7 +94,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <header>
 <div class="eyebrow">Command reference · 2026-12-18</div>
 <h1>Lurker CLI actions</h1>
-<p>Select a check mark to see the Lurker command and its native equivalents. Method headings link to the tool references.</p>
+<p>Select a check mark or alias to see the Lurker command and its native equivalents. Method headings link to the tool references.</p>
 <nav aria-label="CLI reference">
 <a href="#cli-action-reference">Actions by category</a>
 <a href="#commands">Search commands</a>
@@ -108,7 +108,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <h2 id="cli-action-reference">Action overview</h2>
 <p><strong>41 public actions · 29 main and 12 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
 <p><a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-additional-actions">Additional actions</a> · <a href="#4-additional-actions-by-encryption-method">Additional methods</a> · <a href="#5-removed-actions">Removed actions</a></p>
-<p>✓ means at least one method applies. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
+<p>✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
 <div class="table-wrap actions" role="region" aria-label="Main actions" tabindex="0">
 <table>
@@ -122,8 +122,8 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>close</code></th><td><a href="#vault-close" aria-label="close · vault">✓</a></td><td>—</td><td>—</td><td>Critical</td><td>Unmount if needed, then lock</td></tr>
 <tr><th scope="row"><code>mount</code></th><td><a href="#vault-mount" aria-label="mount · vault">✓</a></td><td><a href="#directory-mount" aria-label="mount · directory">✓</a></td><td>—</td><td>Critical</td><td>Expose a plaintext view</td></tr>
 <tr><th scope="row"><code>unmount</code></th><td><a href="#vault-unmount" aria-label="unmount · vault">✓</a></td><td><a href="#directory-unmount" aria-label="unmount · directory">✓</a></td><td>—</td><td>Critical</td><td>Unmount and lock</td></tr>
-<tr><th scope="row"><code>encrypt</code></th><td>—</td><td>—</td><td><a href="#file-encrypt" aria-label="encrypt · file">✓</a></td><td>Critical</td><td>Encrypt a file</td></tr>
-<tr><th scope="row"><code>decrypt</code></th><td>—</td><td>—</td><td><a href="#file-decrypt" aria-label="decrypt · file">✓</a></td><td>Critical</td><td>Decrypt a file</td></tr>
+<tr><th scope="row"><code>encrypt</code></th><td><a href="#vault-create" aria-label="encrypt · vault alias for create">→ create</a></td><td><a href="#directory-create" aria-label="encrypt · directory alias for create">→ create</a></td><td><a href="#file-encrypt" aria-label="encrypt · file">✓</a></td><td>Critical</td><td>Create encrypted storage or encrypt a file</td></tr>
+<tr><th scope="row"><code>decrypt</code></th><td><a href="#vault-mount" aria-label="decrypt · vault alias for mount">→ mount</a></td><td><a href="#directory-mount" aria-label="decrypt · directory alias for mount">→ mount</a></td><td><a href="#file-decrypt" aria-label="decrypt · file">✓</a></td><td>Critical</td><td>Mount encrypted storage or decrypt a file</td></tr>
 <tr><th scope="row"><code>list</code></th><td><a href="#vault-list" aria-label="list · vault">✓</a></td><td><a href="#directory-list" aria-label="list · directory">✓</a></td><td>—</td><td>High</td><td>List active sessions</td></tr>
 <tr><th scope="row"><code>status</code></th><td><a href="#vault-status" aria-label="status · vault">✓</a></td><td><a href="#directory-status" aria-label="status · directory">✓</a></td><td>—</td><td>High</td><td>Show one session</td></tr>
 <tr><th scope="row"><code>dump</code></th><td><a href="#vault-dump" aria-label="dump · vault">✓</a></td><td><a href="#directory-dump" aria-label="dump · directory">✓</a></td><td><a href="#file-dump" aria-label="dump · file">✓</a></td><td>High</td><td>Read metadata and keyslots</td></tr>
@@ -148,7 +148,9 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </tbody>
 </table></div>
 <ul>
-<li><code>encrypt</code> and <code>decrypt</code> read one file and write a separate output file. Use <code>open</code> or <code>mount</code> for temporary access to a vault.</li>
+<li>For vaults and directories, <code>encrypt</code> runs <code>create</code> with the same options and overwrite rules. It initializes empty storage. Use <code>enableEncryption</code> to encrypt existing data in place on LUKS2 or APFS.</li>
+<li>For vaults and directories, <code>decrypt</code> runs <code>mount</code> with <code>SOURCE MOUNTPOINT</code>. The source stays encrypted. Use <code>unmount</code> to end access. To unlock a vault without mounting, use <code>open</code>.</li>
+<li>For individual files, <code>encrypt</code> and <code>decrypt</code> take <code>INPUT OUTPUT</code> and write a separate file. If <code>decrypt</code> cannot distinguish a file from a vault or directory, specify <code>--method</code>.</li>
 <li><code>close</code> refuses busy storage by default. <code>--force</code> requests a native forced close where supported. Unsaved writes can be lost.</li>
 <li>Save a binary copy of the original header before running <code>repair</code>. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use <code>metadataRestore</code> to restore a known-good backup.</li>
 <li><code>generateKeyFile</code> and <code>generatePassphrase</code> need no method. <code>generateKeyPair</code> requires <code>--method age|gnupg|openssl</code>. CMS recipients also need a matching X.509 certificate.</li>
@@ -167,8 +169,8 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>close</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>mount</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>unmount</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>encrypt</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>decrypt</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>encrypt</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>decrypt</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>list</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>status</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>dump</code></th><td>LUKS, VC¹, DMG, APFS, GELI, CGD²</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
@@ -322,10 +324,11 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong></td>
 </tr>
 <tr id="vault-create">
-<th scope="row"><code>create</code><small>Initialization</small></th>
+<th scope="row"><code>create</code><small>Alias <code class="alias">encrypt</code></small><small>Initialization</small></th>
 <td class="syntax">
 <code>lurker create <span>[--method METHOD]</span> [OPTIONS] FILE <span>--size SIZE</span> <span>[--force]</span></code>
 <code>lurker create <span>[--method METHOD]</span> [OPTIONS] DEVICE --force</code>
+<p>Both forms accept <code>encrypt</code> with the same options. For example, <code>lurker encrypt --method luks2 vault.img --size 4GiB</code> creates an empty vault. Creating a vault on a device erases its contents.</p>
 <p>Initialize the vault and its filesystem. Specify a file size such as <code>4GiB</code> or <code>512MiB</code>. Device creation uses the entire selected device or partition. <code>--force</code> permits replacement of an eligible unmounted file.</p>
 <p>Choose the encryption method with <code>--method</code>, for example <code>--method luks2</code> or <code>--method veracrypt</code>. Select the algorithm with <code>--cipher aes|serpent|twofish</code> and the inner filesystem with <code>--filesystem NAME</code>. Use <code>--key-file FILE</code> for keyfile authentication.</p>
 <p>The host supplies the default method and filesystem. Cipher selection applies to LUKS and VeraCrypt, with AES as the default. OpenBSD RAID1C requires <code>--member PATH</code>.</p>
@@ -376,9 +379,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
 </tr>
 <tr id="vault-mount">
-<th scope="row"><code>mount</code><small>Closed → Mounted</small></th>
+<th scope="row"><code>mount</code><small>Alias <code class="alias">decrypt</code></small><small>Closed → Mounted</small></th>
 <td class="syntax">
 <code>lurker mount <span>[--method METHOD]</span> [OPTIONS] SOURCE MOUNTPOINT</code>
+<p><code>lurker decrypt --method luks2 vault.img view/</code> mounts the vault at <code>view/</code>. The image stays encrypted.</p>
 <p>Unlock the vault and mount its filesystem at the given directory. The driver determines write access.</p>
 <p>Use <code>--method METHOD</code> to require a specific encryption method, <code>--key-file FILE</code> for a keyfile or <code>--tag TAG</code> to name a Linux LUKS mapping.</p>
 <p>OpenBSD RAID1C accepts <code>--member PATH</code>. Use <code>--degraded</code> explicitly to recover an existing mirror from one survivor.</p>
@@ -834,9 +838,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong></td>
 </tr>
 <tr id="directory-create">
-<th scope="row"><code>create</code><small>New → Closed</small></th>
+<th scope="row"><code>create</code><small>Alias <code class="alias">encrypt</code></small><small>New → Closed</small></th>
 <td class="syntax">
 <code>lurker create <span>--method METHOD</span> <span>[--key-file FILE]</span> DIRECTORY</code>
+<p><code>lurker encrypt --method gocryptfs private/</code> creates an empty store. Mount it and copy files into the plaintext view to encrypt them.</p>
 <p>Initialize a new encrypted directory and leave it closed. Require an unused destination and an explicit method. The directory grows on its backing filesystem.</p>
 <p>Choose <code>gocryptfs</code>, <code>cryfs</code>, <code>cryptomator</code> or <code>pefs</code>. Each has a fixed encryption profile. Only PEFS accepts a binary keyfile.</p>
 </td>
@@ -846,9 +851,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>mkdir -m 700 DIRECTORY</code></li><li><code>ln -s aes256-xts:600000 DIRECTORY/.pefs.conf</code></li><li><code>pefs addchain <span>-fZ</span> <span>-a aes256-xts</span> <span>-i 600000</span> <span>[-p -k FILE]</span> DIRECTORY</code></li></ol><small>Set the profile and create a verifier in .pefs.db before loading any key.</small></td>
 </tr>
 <tr id="directory-mount">
-<th scope="row"><code>mount</code><small>Closed → Mounted</small></th>
+<th scope="row"><code>mount</code><small>Alias <code class="alias">decrypt</code></small><small>Closed → Mounted</small></th>
 <td class="syntax">
 <code>lurker mount <span>[--method METHOD]</span> <span>[--key-file FILE]</span> DIRECTORY MOUNTPOINT</code>
+<p><code>lurker decrypt --method gocryptfs private/ view/</code> exposes files at <code>view/</code> until you unmount. The files in <code>private/</code> stay encrypted.</p>
 <p>Detect the directory format, authenticate and expose plaintext at an empty mountpoint. Use <code>--method</code> to require a match. A PEFS mount must load the verified key before it counts as Mounted.</p>
 </td>
 <td class="method"><code>gocryptfs DIRECTORY MOUNTPOINT</code></td>
@@ -1253,9 +1259,10 @@ const sections = [...document.querySelectorAll('main section')].map(section => {
   const rows = [...section.querySelectorAll('tbody tr')].map(row => {
     const methods = headings.filter((_, i) => !row.cells[i + 2].classList.contains('empty'));
     const action = row.querySelector('th code').textContent.toLowerCase();
+    const alias = row.querySelector('th .alias')?.textContent.toLowerCase();
     const content = [section.querySelector('h2'), ...row.cells, ...methods.map(method => method.cell)]
       .map(cell => cell.textContent).join(' ').toLowerCase();
-    return { row, action, content, names: methods.flatMap(method => method.names) };
+    return { row, action, alias, content, names: methods.flatMap(method => method.names) };
   });
   return { id: section.id, rows, count: section.querySelector('.count'), methods: headings.length };
 });
@@ -1267,10 +1274,10 @@ function filterRows() {
   const shown = new Set();
   for (const { id, rows, count, methods } of sections) {
     let visible = 0;
-    for (const { row, action, content, names } of rows) {
+    for (const { row, action, alias, content, names } of rows) {
       row.hidden = !terms.every(term => {
         if (scopes.has(term)) return scopes.get(term) === id;
-        if (actions.has(term)) return term === action;
+        if (actions.has(term)) return term === action || term === alias;
         if (methodNames.has(term)) return names.includes(term);
         return content.includes(term);
       });
