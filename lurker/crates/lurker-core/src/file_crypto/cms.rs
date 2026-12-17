@@ -12,9 +12,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 pub(super) fn run(request: &FileRequest, staged: &Path) -> AppResult<()> {
-    let certificate_encryption =
-        request.operation == FileOperation::Encrypt && !request.public_keys.is_empty();
-    let openssl = Openssl::find(certificate_encryption, request.private_key.is_some())?;
+    // Prefer a KEM-capable reader for existing envelopes, including older
+    // Lurker files, without imposing that requirement on new certificates.
+    let openssl = Openssl::find(request.private_key.is_some())?;
     if request.operation == FileOperation::Encrypt
         || request.passphrase.is_some()
         || request.key_file.is_some()
@@ -56,13 +56,15 @@ struct Openssl {
 }
 
 impl Openssl {
-    fn find(require_kem: bool, prefer_kem: bool) -> AppResult<Self> {
+    fn find(prefer_kem: bool) -> AppResult<Self> {
         let path = env::var_os("PATH").unwrap_or_default();
         let candidates = env::split_paths(&path)
             .filter(|directory| directory.is_absolute())
             .map(|directory| directory.join("openssl"))
             .chain([
                 PathBuf::from("/usr/local/bin/eopenssl"),
+                PathBuf::from("/usr/local/bin/eopenssl40"),
+                PathBuf::from("/usr/local/bin/eopenssl35"),
                 PathBuf::from("/opt/homebrew/opt/openssl@4/bin/openssl"),
                 PathBuf::from("/usr/local/opt/openssl@4/bin/openssl"),
                 PathBuf::from("/opt/homebrew/opt/openssl@3/bin/openssl"),
@@ -90,21 +92,17 @@ impl Openssl {
                         executable,
                         version,
                     };
-                    if (!require_kem && !prefer_kem) || cms_kem_version(&openssl.version) {
+                    if !prefer_kem || cms_kem_version(&openssl.version) {
                         return Ok(openssl);
                     }
-                    if !require_kem {
-                        fallback.get_or_insert(openssl);
-                    }
+                    fallback.get_or_insert(openssl);
                 }
             }
         }
         fallback.ok_or_else(|| {
-            AppError::new(if require_kem {
-                "CMS certificate encryption requires OpenSSL 3.6 or newer with ML-KEM support."
-            } else {
+            AppError::new(
                 "OpenSSL 3 or newer is required for CMS. Install OpenSSL or add its executable to PATH."
-            })
+            )
         })
     }
 

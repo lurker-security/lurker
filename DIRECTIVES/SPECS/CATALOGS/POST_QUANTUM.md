@@ -91,9 +91,9 @@ still offer quantum-resistant encryption with a strong random credential.
    offers `openssl41`, which conflicts with other OpenSSL ports.
    https://openssl-library.org/post/2026-11-01-eol34-36/
    https://raw.githubusercontent.com/freebsd/freebsd-ports/main/security/openssl41/Makefile
-3. **OpenBSD** supplies `/usr/local/bin/eopenssl40`. Setup selects it
-   explicitly. The [CLI resolver](../../../lurker/crates/lurker-core/src/file_crypto/cms.rs)
-   checks `openssl` and `eopenssl` and can miss the versioned executable.
+3. **OpenBSD** supplies `/usr/local/bin/eopenssl40` alongside the 3.5 branch.
+   CMS ML-KEM requires the 4.0 package. The [CLI resolver](../../../lurker/crates/lurker-core/src/file_crypto/cms.rs)
+   recognizes the versioned executables.
 4. **DragonFly BSD** offers `openssl40` with CMS ML-KEM, but it conflicts
    with the default `openssl` 3.5 package. The default installation lacks
    PQ certificate encryption.
@@ -126,38 +126,30 @@ compliance or NSA approval.
   key size remains unverified.
 - **age** uses hybrid ML-KEM-768 recipients and ChaCha20-Poly1305 for data.
   Neither matches the corresponding CNSA 2.0 requirement.
-- **GnuPG** with `--require-pqc-encryption` enforces AES-256 and PQ
-  recipients but accepts subkeys other than ML-KEM-1024.
-- **OpenSSL CMS** uses AES-256-GCM and accepts ML-KEM-768 or ML-KEM-1024.
-  Only the latter matches the key establishment requirement. Even then,
+- **GnuPG** uses AES-256. Lurker does not enforce ML-KEM-1024.
+- **OpenSSL CMS** uses AES-256-GCM. Of the two ML-KEM variants in the
+  provider tests, only ML-KEM-1024 matches the key establishment requirement. Even then,
   the [tested CMS profile](../../TEST_SUITES/FILE_CRYPTO.md#e07-implementation-and-tool-controls)
   uses HKDF-SHA256. The draft CNSA 2.0 S/MIME profile specifies HKDF
   with SHA-384 or SHA-512.
 
 ## Recipient requirements
 
-The current CLI still requires post-quantum cryptography (PQC) for all
-three backends when encrypting to public keys. GnuPG and OpenSSL CMS
-therefore differ from the [release policy](#single-file-encryption).
-If the provider or any recipient
-lacks support, Lurker rejects the whole request and leaves the destination
-unchanged. It never drops a recipient, switches to a classical key or
-falls back to a passphrase alone.
-
-This rule also applies when the user includes a shared credential alongside
-public keys. [Shared credentials and decryption](FILES.md#credentials) work
-independently of the requirement for new recipients. Vault builds, vault
-operations and folder encryption do not require PQC.
+Only age requires PQ recipients for new encryption. GnuPG and OpenSSL CMS
+accept classical recipients. If the backend rejects any recipient, Lurker
+fails the whole operation and leaves the destination unchanged, even when
+the user also supplies a [shared credential](FILES.md#credentials).
 
 - Lurker embeds **age** on all eleven platforms and accepts hybrid native
   (`age1pq1…`) and tagged (`age1tagpq1…`) recipients. Lurker checks every
   recipient line in every supplied file.
-- **GnuPG** receives `--require-pqc-encryption`. Every recipient needs a
-  usable PQ encryption subkey, whether supplied by fingerprint or public
-  key file.
-- **OpenSSL CMS** requires OpenSSL 3.6 or later and matching `libcrypto`
-  with CMS support for the recipient's ML-KEM-768 or ML-KEM-1024 X.509
-  public key.
+- **GnuPG** selects a usable encryption key for each supplied fingerprint
+  or public key file. Lurker does not pass `--require-pqc-encryption`.
+- **OpenSSL CMS** accepts X.509 recipients supported by the selected
+  OpenSSL 3 or newer and matching `libcrypto`, including RSA and EC.
+
+Decryption, vault builds, vault operations and folder encryption have no
+general PQ requirement.
 
 ## Setup and test coverage
 

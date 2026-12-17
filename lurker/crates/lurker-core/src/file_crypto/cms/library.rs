@@ -16,6 +16,7 @@ use std::sync::OnceLock;
 const CMS_BINARY: c_uint = 0x80;
 const CMS_STREAM: c_uint = 0x1000;
 const CMS_PARTIAL: c_uint = 0x4000;
+const CMS_KEY_PARAM: c_uint = 0x40000;
 const BIO_NOCLOSE: c_int = 0;
 const AES_KEY_BYTES: usize = 32;
 // OpenSSL's CMS PWRI parameters use PBKDF2-HMAC-SHA1 with RFC 3211 wrapping.
@@ -29,6 +30,7 @@ enum Cipher {}
 enum Certificate {}
 enum PublicKey {}
 enum Recipient {}
+enum KeyContext {}
 
 macro_rules! openssl_api {
     ($( $field:ident : $name:literal => $ty:ty ),* $(,)?) => {
@@ -53,6 +55,8 @@ openssl_api! {
     cms_read: "d2i_CMS_bio" => unsafe extern "C" fn(*mut Bio, *mut *mut Cms) -> *mut Cms,
     cms_write: "i2d_CMS_bio_stream" => unsafe extern "C" fn(*mut Bio, *mut Cms, *mut Bio, c_int) -> c_int,
     add_certificate: "CMS_add1_recipient_cert" => unsafe extern "C" fn(*mut Cms, *mut Certificate, c_uint) -> *mut Recipient,
+    recipient_context: "CMS_RecipientInfo_get0_pkey_ctx" => unsafe extern "C" fn(*mut Recipient) -> *mut KeyContext,
+    key_option: "EVP_PKEY_CTX_ctrl_str" => unsafe extern "C" fn(*mut KeyContext, *const c_char, *const c_char) -> c_int,
     add_key: "CMS_add0_recipient_key" => unsafe extern "C" fn(*mut Cms, c_int, *mut u8, usize, *mut u8, usize, *mut c_void, *mut c_void, *mut c_void) -> *mut Recipient,
     add_password: "CMS_add0_recipient_password" => unsafe extern "C" fn(*mut Cms, c_int, c_int, c_int, *mut u8, isize, *const Cipher) -> *mut Recipient,
     select_key: "CMS_decrypt_set1_key" => unsafe extern "C" fn(*mut Cms, *mut u8, usize, *const u8, usize) -> c_int,
@@ -153,6 +157,36 @@ pub(super) fn run(openssl: &Openssl, request: &FileRequest, staged: &Path) -> Ap
 }
 
 impl Api {
+    fn add_recipient(&self, cms: *mut Cms, path: &Path) -> AppResult<()> {
+        let certificate = self.certificate(path)?;
+        let key = unsafe { (self.certificate_pubkey)(certificate.as_ptr()) };
+        if key.is_null() {
+            return Err(self.error(&format!("Read CMS recipient public key {}", path.display())));
+        }
+        // Request a configurable context for RSA to avoid CMS's default
+        // PKCS#1 v1.5 key transport. OpenSSL selects transport for other keys.
+        let rsa = unsafe { (self.pubkey_is_a)(key, c"RSA".as_ptr()) == 1 };
+        let flags = if rsa { CMS_KEY_PARAM } else { 0 };
+        let recipient = unsafe { (self.add_certificate)(cms, certificate.as_ptr(), flags) };
+        if recipient.is_null() {
+            return Err(self.error(&format!("Add CMS recipient certificate {}", path.display())));
+        }
+        if rsa {
+            // The recipient owns this context until the envelope is finalized.
+            let context = unsafe { (self.recipient_context)(recipient) };
+            if context.is_null() {
+                return Err(self.error("Get CMS RSA recipient context"));
+            }
+            for (option, value) in [(c"rsa_padding_mode", c"oaep"), (c"rsa_oaep_md", c"sha256")] {
+                self.require(
+                    unsafe { (self.key_option)(context, option.as_ptr(), value.as_ptr()) },
+                    "Configure CMS RSA-OAEP with SHA-256",
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     fn encrypt(&self, request: &FileRequest, input: *mut Bio, output: *mut Bio) -> AppResult<()> {
         let flags = CMS_BINARY | CMS_STREAM;
         let cipher = unsafe { (self.aes_gcm)() };
@@ -162,27 +196,7 @@ impl Api {
         let cms = self.owned(pointer, self.cms_free, "Create AES-256-GCM CMS envelope")?;
 
         for path in &request.public_keys {
-            let path = Path::new(path);
-            let certificate = self.certificate(path)?;
-            // Check the same parsed certificate that will be added to the envelope.
-            let public_key = unsafe { (self.certificate_pubkey)(certificate.as_ptr()) };
-            let post_quantum = !public_key.is_null()
-                && unsafe {
-                    (self.pubkey_is_a)(public_key, c"ML-KEM-768".as_ptr()) == 1
-                        || (self.pubkey_is_a)(public_key, c"ML-KEM-1024".as_ptr()) == 1
-                };
-            if !post_quantum {
-                return Err(AppError::new(format!(
-                    "CMS recipient {} requires an ML-KEM-768 or ML-KEM-1024 public key.",
-                    path.display()
-                )));
-            }
-            if unsafe { (self.add_certificate)(cms.as_ptr(), certificate.as_ptr(), 0) }.is_null() {
-                return Err(self.error(&format!(
-                    "Add CMS recipient certificate {} (requires OpenSSL CMS ML-KEM support)",
-                    path.display()
-                )));
-            }
+            self.add_recipient(cms.as_ptr(), Path::new(path))?;
         }
 
         if let Some(path) = &request.key_file {

@@ -152,7 +152,7 @@ pub(super) fn run(request: &FileRequest, staged: &Path) -> AppResult<()> {
         return Ok(());
     }
     let message = if has_status("INV_RECP") {
-        "GnuPG rejected a recipient. Select a trusted key with a usable post-quantum encryption subkey."
+        "GnuPG rejected a recipient. Select a trusted key usable for encryption."
     } else if passphrase.is_some() && has_status("DECRYPTION_FAILED") {
         "GnuPG could not decrypt the file with the supplied passphrase."
     } else if key_decryption && has_status("NEED_PASSPHRASE_SYM") && !has_status("DECRYPTION_KEY") {
@@ -163,7 +163,7 @@ pub(super) fn run(request: &FileRequest, staged: &Path) -> AppResult<()> {
         "GnuPG could not decrypt the file. Check the credential and encrypted input."
     } else {
         let context = if !decrypting && !request.public_keys.is_empty() {
-            "GnuPG public-key encryption requires a build supporting --require-pqc-encryption and post-quantum recipients"
+            "GnuPG public-key encryption failed"
         } else {
             "GnuPG file operation failed"
         };
@@ -196,7 +196,14 @@ fn execute(
     }
     match request.operation {
         FileOperation::Encrypt => {
-            command.args(["--compress-algo", "none", "--set-filename", ""]);
+            command.args([
+                "--compress-algo",
+                "none",
+                "--set-filename",
+                "",
+                "--cipher-algo",
+                "AES256",
+            ]);
             if passphrase.is_some() {
                 command.args([
                     "--symmetric",
@@ -209,12 +216,9 @@ fn execute(
                     "--s2k-count",
                     "65011712",
                 ]);
-                if request.public_keys.is_empty() {
-                    command.args(["--cipher-algo", "AES256"]);
-                }
             }
             if !request.public_keys.is_empty() {
-                command.args(["--require-pqc-encryption", "--encrypt"]);
+                command.arg("--encrypt");
                 for recipient in &request.public_keys {
                     add_recipient(&mut command, recipient)?;
                 }

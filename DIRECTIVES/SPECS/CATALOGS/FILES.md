@@ -15,13 +15,14 @@ and uses installed GnuPG and OpenSSL. The fixed profiles use upstream
 formats. There is no additional Lurker-specific format or experimental
 backend.
 
-The [post-quantum policy](POST_QUANTUM.md) defines the required recipient
-keys and provider capabilities for new public-key encryption.
+Only age requires [post-quantum recipients](POST_QUANTUM.md#recipient-requirements)
+for new public-key encryption.
 
 - **age** uses its standard payload and passphrase profiles.
-- **GnuPG** passphrase encryption uses AES-256 and iterated, salted SHA-512
-  S2K with a count of 65011712.
-- **OpenSSL CMS** creates AES-256-GCM envelopes.
+- **GnuPG** uses AES-256. Passphrase encryption uses iterated, salted
+  SHA-512 S2K with a count of 65011712.
+- **OpenSSL CMS** creates AES-256-GCM envelopes with OpenSSL 3 or newer
+  and matching libcrypto. RSA recipients use OAEP with SHA-256.
 
 ## Commands
 

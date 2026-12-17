@@ -16,9 +16,10 @@ pub const HELP: &str = "\nFile encryption:\n\
   --private-key FILE       Decrypt with an age or OpenSSL private key\n\
   --certificate FILE       Optional OpenSSL certificate matching --private-key\n\
   -F, --force              Replace an existing regular output file\n\n\
-  age: use a passphrase or public keys.\n\
+  age: use a passphrase or post-quantum public keys.\n\
   GnuPG: use a passphrase or key file, public keys, or both credential types.\n\
   OpenSSL CMS: combine a passphrase, shared AES key file, and public certificates.\n\
+  GnuPG and OpenSSL CMS do not require post-quantum recipients.\n\
   Encrypt or decrypt one file at a time.\n";
 
 enum Action {

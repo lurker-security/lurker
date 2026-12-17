@@ -33,8 +33,6 @@ def main():
     age_keygen = shutil.which("age-keygen")
     if age_keygen is None:
         raise RuntimeError("Upstream age-keygen with -pq support is required")
-    if b"--require-pqc-encryption" not in subprocess.check_output([gpg, "--dump-options"], timeout=15).splitlines():
-        raise RuntimeError("GnuPG with --require-pqc-encryption is required")
     openssl = find_openssl()
     versions = {"gpg": tool_version(gpg, "--version"), "openssl": tool_version(openssl, "version")}
     results = []
@@ -60,17 +58,18 @@ def find_openssl():
     for candidate in (
         shutil.which("openssl"),
         shutil.which("eopenssl"),
+        "/usr/local/bin/eopenssl40",
+        "/usr/local/bin/eopenssl35",
         "/opt/homebrew/opt/openssl@4/bin/openssl",
         "/opt/homebrew/opt/openssl@3/bin/openssl",
         "/usr/local/bin/openssl",
         "/usr/pkg/bin/openssl",
     ):
         if candidate and os.access(candidate, os.X_OK):
-            if tool_version(candidate, "version")["version"].startswith("OpenSSL "):
-                help_output = subprocess.run([candidate, "cms", "-help"], capture_output=True, timeout=15)
-                if b"-recip_kdf" in help_output.stderr + help_output.stdout:
-                    return candidate
-    raise RuntimeError("OpenSSL with CMS ML-KEM support is required")
+            version = tool_version(candidate, "version")["version"]
+            if version.startswith("OpenSSL ") and int(version.split()[1].split(".")[0]) >= 3:
+                return candidate
+    raise RuntimeError("OpenSSL 3 or newer is required")
 
 
 def run_cases(directory, cli, age_keygen, gpg, openssl, pdf, logs, terminal, results):
@@ -153,9 +152,11 @@ def run_cases(directory, cli, age_keygen, gpg, openssl, pdf, logs, terminal, res
             homes.append(home)
             os.environ["GNUPGHOME"] = str(home)
             fixture(gpg, "--batch", "--pinentry-mode", "loopback", "--passphrase", "",
-                    "--quick-generate-key", f"{person} <{person.lower()}@lurker.test>", "pqc", "default", "0")
+                    "--quick-generate-key", f"{person} <{person.lower()}@lurker.test>", "ed25519", "cert", "0")
             keys = fixture(gpg, "--batch", "--with-colons", "--list-keys").decode().splitlines()
             fingerprint = next(line.split(":")[9] for line in keys if line.startswith("fpr:"))
+            fixture(gpg, "--batch", "--pinentry-mode", "loopback", "--passphrase", "",
+                    "--quick-add-key", fingerprint, "cv25519", "encr", "0")
             fingerprints.append(fingerprint)
             public = directory / f"{person}.asc"
             public.write_bytes(fixture(gpg, "--batch", "--armor", "--export", fingerprint))
@@ -181,16 +182,11 @@ def run_cases(directory, cli, age_keygen, gpg, openssl, pdf, logs, terminal, res
 
     cms_public = []
     cms_private = []
-    fixture(openssl, "req", "-new", "-x509", "-newkey", "ML-DSA-65", "-noenc",
-            "-subj", "/CN=Lurker fixture CA", "-keyout", "ca.key", "-out", "ca.crt")
-    for serial, person in enumerate(("Alice", "Bob"), 1):
+    for person, key_args in (("Alice", ["rsa:2048"]), ("Bob", ["ec", "-pkeyopt", "ec_paramgen_curve:prime256v1"])):
         keyfile = directory / f"{person}.key"
         certificate = directory / f"{person}.crt"
-        public = directory / f"{person}.pub"
-        fixture(openssl, "genpkey", "-algorithm", "ML-KEM-1024", "-out", keyfile)
-        fixture(openssl, "pkey", "-in", keyfile, "-pubout", "-out", public)
-        fixture(openssl, "x509", "-new", "-force_pubkey", public, "-subj", f"/CN={person}",
-                "-CA", "ca.crt", "-CAkey", "ca.key", "-set_serial", serial, "-out", certificate)
+        fixture(openssl, "req", "-new", "-x509", "-newkey", *key_args, "-noenc",
+                "-subj", f"/CN={person}", "-keyout", keyfile, "-out", certificate)
         cms_public.extend(["--public-key", certificate])
         cms_private.append((["--private-key", keyfile, "--certificate", certificate], None))
     cms_key = ["--key-file", shared_key]
