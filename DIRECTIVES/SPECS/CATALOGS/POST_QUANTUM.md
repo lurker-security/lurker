@@ -71,8 +71,15 @@ require writable FUSE from the 6.5 development kernel.
 | GnuPG (OpenPGP) | ○ | ○ | ○ | ○ | △¹ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | OpenSSL CMS | ✓ | ○ | ✓ | ✓ | ○ | ○ | ✓ | ✓² | △³ | ✓² | △⁴ |
 
-The platform symbols here rate **new public-key encryption**. GnuPG 2.4
-lacks `--require-pqc-encryption`. OpenSSL 3.5 lacks ML-KEM support in CMS.
+> **December 2026 release policy**
+>
+> Stable Lurker neither supports nor requires post-quantum encryption for
+> **GnuPG** or **OpenSSL CMS**. Their ratings show what the platform
+> packages can do. **age** still requires PQ recipients for new public-key
+> encryption.
+
+The symbols assess new public-key encryption. GnuPG 2.4 lacks
+`--require-pqc-encryption`. OpenSSL 3.5 lacks ML-KEM support in CMS.
 Where **○** appears, the [shared-secret modes](FILES.md#encryption-profiles)
 still offer quantum-resistant encryption with a strong random credential.
 
@@ -119,8 +126,8 @@ compliance or NSA approval.
   key size remains unverified.
 - **age** uses hybrid ML-KEM-768 recipients and ChaCha20-Poly1305 for data.
   Neither matches the corresponding CNSA 2.0 requirement.
-- **GnuPG** enforces AES-256 and PQ recipients but accepts subkeys other
-  than ML-KEM-1024.
+- **GnuPG** with `--require-pqc-encryption` enforces AES-256 and PQ
+  recipients but accepts subkeys other than ML-KEM-1024.
 - **OpenSSL CMS** uses AES-256-GCM and accepts ML-KEM-768 or ML-KEM-1024.
   Only the latter matches the key establishment requirement. Even then,
   the [tested CMS profile](../../TEST_SUITES/FILE_CRYPTO.md#e07-implementation-and-tool-controls)
@@ -129,8 +136,10 @@ compliance or NSA approval.
 
 ## Recipient requirements
 
-Lurker requires post-quantum cryptography (PQC) for **every public-key
-recipient of a newly encrypted file**. If the provider or any recipient
+The current CLI still requires post-quantum cryptography (PQC) for all
+three backends when encrypting to public keys. GnuPG and OpenSSL CMS
+therefore differ from the [release policy](#single-file-encryption).
+If the provider or any recipient
 lacks support, Lurker rejects the whole request and leaves the destination
 unchanged. It never drops a recipient, switches to a classical key or
 falls back to a passphrase alone.
