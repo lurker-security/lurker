@@ -44,14 +44,28 @@ with that package; a scoped native package lock can protect the intended artifac
 
 For FreeBSD and DragonFly BSD CryFS packaging, provide the license directory for each native package that supplies a linked or staged library. Use `pkg which -q` on the library path to identify the full package name and version. Supply that package's license files in `/usr/local/share/licenses/PACKAGE-VERSION/` from the native package or its matching source. If the package build reports a missing license, check the installed revision and its license directory before you repeat the build.
 
-Current NetBSD builds of CryFS and the CGD NTFS, exFAT and ext4 adapters require the separately
-installed native FUSE permission corrections in `DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md`.
-That guide covers the pinned host-library build, administrator installation,
-backups and native caller-access checks. Lurker requires puffs access ABI 1,
-perfuse access-cache 1 for NTFS, and ReFUSE access policy 2 for CryFS/exFAT/ext4;
-the ext4 adapter requests `default_permissions`. Stock libraries lacking these
-capabilities are refused before the affected filesystem operation. A [private library](unix-packaging.md#filesystem-components)
-must meet the same requirements in both the checker and the mounted backend.
+## NetBSD
+
+`build-unix.py` runs the pinned NetBSD FUSE builder with `--private`.
+Manual staging takes the resulting directory via `--netbsd-fuse`.
+The pkgsrc package installs `libpuffs.so.2`, `librefuse.so.2`,
+`libperfuse.so.0` and `perfused` under `/usr/pkg/libexec/lurker/netbsd`.
+Only the affected children receive that loader path. The NTFS relay uses
+its own socket pair and releases parent directories on close. Package
+dependencies include `fuse-exfat`, `fuse-ntfs-3g` and `ntfsprogs`.
+See [host settings](../../ENVIRONMENT_SETUP/native/netbsd/README.md).
+
+Build the optional HAMMER2 binary package as an ordinary user on NetBSD
+11.1 GENERIC amd64. The recipe checks the release source sets and
+upstream archive, then builds the module and tools in a temporary tree.
+Users install the resulting package and load its module. They need no
+kernel sources or compiler.
+
+```sh
+python3 tools/build/backends/build-netbsd-hammer2.py --output-dir /path/to/packages
+```
+
+## Other BSD engines
 
 The BSD VeraCrypt build ships both the wxWidgets exception and its full
 Library GPL text from the pinned wxWidgets archive. The backend manifest

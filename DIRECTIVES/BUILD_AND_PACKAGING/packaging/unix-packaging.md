@@ -72,9 +72,9 @@ library. Declare which components ship and which the host provides. Check
 the libraries the backend actually loads. Keep the Linux protocol 5 checks
 and system `fusermount3` in either layout.
 
-Current Unix staging and package validation still reject bundled filesystem
-helpers and FUSE libraries. The Linux resolver currently expects a separate
-helper in normal installations. The instructions below describe that layout.
+Unix staging permits the [NetBSD private providers](bsd-packaging.md#netbsd)
+at their fixed package paths. Other FUSE libraries and filesystem helpers
+remain external. The Linux resolver expects a separate helper.
 
 ## Portable Unix archives
 
@@ -98,7 +98,7 @@ share/lurker/provenance/
 share/lurker/manifest.json
 ```
 
-Only explicitly selected applicable backends ship. Selection does not claim runtime qualification. Native LUKS/GELI/CGD/softraid/PEFS facilities remain host dependencies; private third-party runtimes must be supplied for selected VeraCrypt, gocryptfs, CryFS and Cryptomator operations. Missing required tools, runtimes, notices, provenance or shared libraries block packaging. CryFS 1.x specifically needs FUSE 2 (`libfuse.so.2` plus `fusermount`); Cryptomator and the Linux VeraCrypt userspace stack need FUSE 3 / `fusermount3`. gocryptfs accepts either Linux mount helper and uses `mount_fusefs` on FreeBSD. These are recorded per backend, rather than treating the two FUSE ABIs as interchangeable.
+Only explicitly selected applicable backends ship. Selection does not claim runtime qualification. Native LUKS/GELI/CGD/softraid/PEFS facilities remain host dependencies; private third-party runtimes must be supplied for selected VeraCrypt, gocryptfs, CryFS and Cryptomator operations. Missing required tools, runtimes, notices, provenance or shared libraries block packaging. On Linux, CryFS 1.x needs FUSE 2 (`libfuse.so.2` plus `fusermount`); Cryptomator and the Linux VeraCrypt userspace stack need FUSE 3 / `fusermount3`. gocryptfs accepts either Linux mount helper and uses `mount_fusefs` on FreeBSD. These are recorded per backend, rather than treating the two FUSE ABIs as interchangeable.
 
 The Linux desktop requires a working X11 or Wayland session and at least one
 readable font indexed by Fontconfig. The package embeds its UI fonts, and the

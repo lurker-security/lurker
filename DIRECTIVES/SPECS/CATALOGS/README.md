@@ -19,8 +19,7 @@ BitLocker, EFS and securefs.
   retained work, including drivers that require a development OS.
 
 **✓** marks a method in scope. **RW** includes creation, reading and writing.
-**RO** covers existing volumes only. **Pending** means a stable installation
-path is still missing. **—** means no entry in that category. Read each
+**RO** covers existing volumes only. **—** means no entry in that category. Read each
 table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 
 ## Vault encryption
@@ -65,7 +64,7 @@ table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 | Encryption method | macOS | FreeBSD | OpenBSD | NetBSD |
 | --- | --- | --- | --- | --- |
 | gocryptfs | FUSE-T FSKit | Timestamp fix | — | — |
-| CryFS 1.x | FUSE-T FSKit | — | Native FUSE | Pending |
+| CryFS 1.x | FUSE-T FSKit | — | Native FUSE | Private ReFUSE |
 | Cryptomator | — | FUSE3 | — | — |
 
 ### Experimental support
@@ -105,7 +104,7 @@ affected operation only.
 | APFS | — | RW | — | — | — | — |
 | UFS1 / FFSv1 | — | — | RW | RW | RW | RW |
 | UFS2 / FFSv2 | — | — | RW | RW | RW | — |
-| HAMMER2 | — | — | — | — | Pending | RW |
+| HAMMER2 | — | — | — | — | — | RW |
 | NTFS | RW | RW | RW | RW | — | — |
 | exFAT | RW | RW | RW | RW | — | — |
 | FAT32 | RW | RW | — | — | RW | RW |
@@ -118,8 +117,9 @@ affected operation only.
 | ext4 | Unprivileged RW | — | — | — |
 | Btrfs | Unprivileged RW | RW | RW | — |
 | XFS | Unprivileged RW | RW | RW | — |
-| NTFS | Unprivileged RW | — | — | Pending |
-| exFAT | Unprivileged RW | — | — | Pending |
+| HAMMER2 | — | — | — | RW with module |
+| NTFS | Unprivileged RW | — | — | RW |
+| exFAT | Unprivileged RW | — | — | RW |
 | FAT32 | Unprivileged RW | — | — | — |
 
 ### Experimental support

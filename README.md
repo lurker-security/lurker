@@ -253,7 +253,7 @@ Protect disks, file containers and directories with the CLI or native desktop ap
 
 The included/wrapper icons identify the encryption integration with native lifecycle coverage, within the tested backend and source-kind scope. They do not qualify every filesystem, physical device, desktop flow or failure scenario. Windows, BitLocker, EFS and securefs remain planned within their approved scope.
 
-CryFS is qualified on all six Unix OSes; OpenBSD and NetBSD exclude exFAT backing. FreeBSD uses unmodified upstream CryFS. FreeBSD PEFS still excludes NTFS/exFAT. NetBSD CryFS needs the documented native puffs/ReFUSE corrections and user-mount permissions; SQLite WAL remains unsupported.
+CryFS is qualified on all six Unix OSes; OpenBSD and NetBSD exclude exFAT backing. FreeBSD uses unmodified upstream CryFS. FreeBSD PEFS still excludes NTFS/exFAT. NetBSD CryFS uses the packaged puffs and ReFUSE libraries and requires [user-mount permissions](DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md#cryfs). SQLite WAL remains unsupported.
 
 🛈 DragonFly LUKS1 has limited sudden-power-loss resilience. HAMMER2 data-loss, full-storage stall and kernel-panic risks remain documented; ordinary lifecycle/reboot passes do not resolve them. Latest DragonFly directory-engine qualification covers the CLI/helper; GUI storage interaction was excluded.
 
@@ -386,7 +386,7 @@ macOS uses local macFUSE for VeraCrypt and local FUSE-T FSKit for directory engi
 
 FreeBSD APFS and OpenBSD compatible ext4/XFS/APFS use automatic read-only import on VeraCrypt files. See the [reader fixtures](DIRECTIVES/TEST_SUITES/FIXTURES.md).
 
-FreeBSD ordinary-reboot results require the opt-in shutdown service and a correctly sized watchdog; stock shutdown is not qualified. NetBSD's ext4 profile, corrected native libraries and mandatory CGD recovery parameters also apply. The CryFS/PEFS backing restrictions listed above describe directory encryption separately from this disk/container benchmark.
+FreeBSD ordinary-reboot results require the opt-in shutdown service and a correctly sized watchdog; stock shutdown is not qualified. NetBSD CGD requires the recovery parameters. HAMMER2 needs the [matching module package](DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-hammer2). The CryFS/PEFS backing restrictions listed above describe directory encryption separately from this disk/container benchmark.
 
 Filesystem drivers and formatters are host prerequisites, separate from included encryption engines. See the [native filesystem cases](DIRECTIVES/TEST_SUITES/FILESYSTEMS.md).
 

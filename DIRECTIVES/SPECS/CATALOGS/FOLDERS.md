@@ -44,18 +44,11 @@ for platform coverage.
   size, alternate ciphers, keyfiles and replacement remain unsupported.
   Backing-filesystem limitations and final packaged qualification are separate
   from this native integration.
-- NetBSD CryFS is pending on stock systems. The lab uses host-provided
-  base ReFUSE API 29/puffs as the login user.
-  An administrator must enable native user mounts and grant scoped device
-  access; Lurker checks these prerequisites before changing vault data and never
-  configures them automatically. The host libraries also require the native
-  permission corrections in the [NetBSD prerequisite](../../ENVIRONMENT_SETUP/native/netbsd/README.md)
-  covering puffs access ABI version 1 and ReFUSE access policy version 2.
-  See [CGD filesystem requirements](FILESYSTEMS.md#netbsd) for other consumers.
-  Core checks administrator-controlled providers and capability-symbol ownership
-  before the affected create/mount operation. The current resolver requires
-  host libraries under `/usr/lib`. A private provider must preserve these
-  checks for every consumer without replacing base libraries.
+- NetBSD CryFS runs as the login user with packaged ReFUSE API 29 and puffs.
+  Before creation or mount, Lurker checks puffs access ABI 1, ReFUSE access
+  policy 2, native user mounts and scoped device access. See
+  [NetBSD prerequisites](../../ENVIRONMENT_SETUP/native/netbsd/README.md)
+  and [CGD filesystem requirements](FILESYSTEMS.md#netbsd).
   Native fsid and process birth identities govern
   session ownership. Ordinary PDF persistence and credential/duplicate/busy
   controls pass, but base ReFUSE rejects shared writable mappings, so SQLite WAL

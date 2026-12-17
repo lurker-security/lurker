@@ -68,16 +68,17 @@ CGD supports FFSv1 and FFSv2 with journaling, FAT32 and ZFS. Reboot
 coverage for ZFS requires [graceful export](../../ENVIRONMENT_SETUP/native/netbsd/README.md#zfs-shutdown-hook-for-n06).
 Keep the CGD recovery parameters with each image.
 
-- **NTFS and exFAT pending.** NTFS needs puffs access ABI 1 and perfuse
-  access-cache version 1. exFAT needs puffs ABI 1 and ReFUSE access policy
-  version 2. The experimental ext4 path also needs the latter pair and
-  explicit `default_permissions`. The resolver currently checks system
-  libraries. Supply a verified private provider
-  or equivalent OS fixes before enabling these paths on a stock install.
-  NTFS uses fixed caller ownership and modes without named ACL changes.
-- **HAMMER2 pending.** The tested writable module needs a matching
-  installable package or an automatic package build. A manually built
-  module on a development host cannot establish stable availability.
+- **NTFS** uses pkgsrc NTFS-3G with Lurker's private perfuse relay and
+  access-cache version 1. Lurker checks the socket limit before formatting
+  and reads the mounted root attributes before handing it to the caller.
+  Ownership and modes are fixed. Named ACL changes are unsupported.
+- **exFAT** uses pkgsrc fuse-exfat with private ReFUSE access policy 2.
+  The formatter sees a sparse file sized to the disklabel slice. Lurker
+  copies the initialized metadata, checks it with read-only exfatfsck and
+  refuses mounts whose volume or cluster heap exceeds the slice.
+- **HAMMER2** uses the optional [module and tools package](../../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#netbsd)
+  for NetBSD 11.1 GENERIC amd64. Load the matching module before selecting
+  HAMMER2. The data filesystem is `@DATA`.
   https://github.com/kusumi/netbsd_hammer2
 
 ### DragonFly BSD

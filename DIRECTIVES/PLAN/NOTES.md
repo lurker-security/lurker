@@ -2,33 +2,13 @@
 
 Status — TODO
 
-## Pending support on stock NetBSD
+## Remaining NetBSD qualification
 
-The [support catalog](../SPECS/CATALOGS/README.md) marks four entries as
-pending. Qualify each through a normal package install on stable NetBSD.
-For CryFS, NTFS and exFAT, use a compatible OS provider or package the
-[FUSE access fixes](../ENVIRONMENT_SETUP/native/netbsd/README.md) privately.
-Leave base libraries intact. Verify that the prerequisite check and the
-running backend load the same trusted provider with puffs access ABI 1.
-
-- [ ] **CryFS 1.x** — Require ReFUSE access policy 2. Check user mounts and
-  scoped device access before creating a vault. Test folder operations as
-  the login user on plain backing filesystems, including cross-directory
-  rename and reopen. Keep exFAT backing and SQLite WAL out of scope.
-- [ ] **HAMMER2** — Supply a writable module matching the installed kernel
-  through a package or automatic package build. Verify the mounted `@DATA`
-  filesystem and cluster UUIDs across CGD close and reopen.
-- [ ] **NTFS** — Require perfuse access-cache version 1 and check the socket
-  buffer limit before creation. Verify fixed caller ownership and modes,
-  denial of named ACL changes, and clean first close after CryFS exits.
-- [ ] **exFAT** — Require ReFUSE access policy 2. Verify the filesystem fits
-  the CGD data slice before writing. Check the serial, caller access and
-  saved data after reopening.
-
-Use the [NetBSD cases](../TEST_SUITES/platforms/NETBSD.md) for acceptance.
-Run V02 for CryFS and V01 for each filesystem on both a CGD image and a
-checked GPT data partition. Create, write, close normally, reopen, verify,
-append and verify again after another reopen.
+- [ ] Run the [NetBSD cases](../TEST_SUITES/platforms/NETBSD.md) on a clean
+  11.1 GENERIC amd64 installation with the packaged providers and HAMMER2
+  module. Cover V02 for CryFS and V01 for NTFS, exFAT and HAMMER2 on both
+  file containers and checked GPT data partitions. Retain N03 and N04 for
+  caller access and the first normal NTFS close after CryFS exits.
 
 ## CGD keyfile authentication
 
