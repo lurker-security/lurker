@@ -1,50 +1,25 @@
 # Vault encryption
 
-These profiles cover encrypted disks, volumes and file containers. See also
-[folder encryption](FOLDERS.md) and [single-file encryption](FILES.md).
+See the [vault tables](README.md#vault-encryption) for platform coverage,
+[filesystem rules](FILESYSTEMS.md) for inner volumes and
+[planned integrations](PLATFORMS.md#planned-integrations) for future work.
+[Folder](FOLDERS.md) and [single-file](FILES.md) encryption have their own
+credential and format profiles.
 
-The global filesystem goal is **Create + Read/Write**, with one mount/unmount
-workflow and no user-selectable read-only mode. Ordinary mount uses read/write
-when an eligible driver supports it, otherwise it uses the available reader
-automatically without an additional warning, prompt or special notice. Creation
-requires writable support. Reader-only or import-only support does not complete
-Create + Read/Write, but remains available through the ordinary mount action.
-The README filesystem benchmark uses VeraCrypt or native OS disk/container
-encryption; directory-engine backing limits remain separate. Routine host
-prerequisites alone do not lower a cell. Follow [architecture](../ARCHITECTURE.md).
+## Vault support
 
-## Approved Backend Scope
+VeraCrypt provides upstream releases for Linux, macOS, FreeBSD and OpenBSD.
+The ordinary Linux path uses authorized kernel mappings. Lurker adds
+[unprivileged regular files](#linux-unprivileged-veracrypt) on Linux and
+a private `lurker-tcplay` adapter for files and guarded GPT data partitions
+on DragonFly BSD. The latter uses the native device mapper and works
+independently of the development kernel's FUSE support.
+https://veracrypt.io/en/Supported%20Operating%20Systems.html
 
-✅ implemented with packaged native CLI lifecycle coverage; 🟦 selected, native qualification incomplete; — outside approved scope. These are backend/format names, not cipher algorithms. A tick does not establish desktop, security-audit or complete fault/release qualification.
-
-Stable availability also depends on the [host requirements](../DEVELOPMENT.md#kernel-integration-boundary), including writable FUSE for DragonFly directory vaults.
-
-| Backend / format | macOS | Linux | FreeBSD | DragonFly BSD | Windows | NetBSD | OpenBSD |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Apple Encrypted Disk Image | ✅ | — | — | — | — | — | — |
-| APFS Encrypted | ✅ | — | — | — | — | — | — |
-| LUKS2 | 🟦 | ✅ | 🟦 | 🟦 | — | 🟦 | 🟦 |
-| VeraCrypt | ✅ | ✅ | ✅ | ✅ | 🟦 | 🟦 | ✅ |
-| CryFS stable 1.x | ✅ | ✅ | ✅ | ✅ | 🟦 | ✅ | ✅ |
-| gocryptfs | ✅ | ✅ | ✅ | ✅ | 🟦 | 🟦 | 🟦 |
-| GELI | — | — | ✅ | — | — | — | — |
-| CGD | — | — | — | — | — | ✅ | — |
-| softraid CRYPTO | — | — | — | — | — | — | ✅ |
-| softraid RAID1C | — | — | — | — | — | — | ✅ |
-| PEFS | — | — | ✅ | — | — | — | — |
-| Cryptomator | ✅ | ✅ | ✅ | ✅ | 🟦 | 🟦 | 🟦 |
-| LUKS1 | 🟦 | ✅ | 🟦 | ✅ | — | 🟦 | 🟦 |
-| securefs | 🟦 | 🟦 | 🟦 | — | 🟦 | 🟦 | 🟦 |
-
-- Do not add other backend/OS pairs without an explicit scope change. EncFS, fscrypt, OpenZFS, plain dm-crypt, Loop-AES, TCG Opal, commercial-only backends, encrypted archives, backups and rclone crypt are excluded. LUKS still uses dm-crypt internally. Research availability is not approval to integrate.
-- macOS uses native macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines. FreeBSD CryFS uses upstream 1.0.3. OpenBSD and NetBSD CryFS exclude exFAT. NetBSD CryFS also lacks shared writable mappings.
-- FreeBSD APFS and OpenBSD compatible ext4/XFS/APFS support automatic readers on VeraCrypt file containers.
-- DragonFly gocryptfs and Cryptomator use login-user engine I/O with authorized native mount/close. CryFS runs its trusted engine with the upstream allocator. Cryptomator uses pinned jFUSE 0.7.3, upstream jextract bindings and stock libfuse2.
-- Prefer LUKS2 for new Linux volumes; LUKS1 adds compatibility and the DragonFly native path. Do not apply LUKS2/Argon2id format arguments to LUKS1. Qualify DragonFly cryptsetup versions, patches, profiles and disk/file-container behavior before release; selection is not security approval. PEFS needs a matching FreeBSD kernel module. Cryptomator requires create/mount/credential API and application-filesystem validation.
-- Existing profiles below remain authoritative. Select and document profiles for new backends during implementation; do not apply LUKS/VeraCrypt cipher options to folder backends automatically.
-
-The [integration plan](../../PLAN/BACKEND_INTEGRATIONS.md) lists outstanding
-targets and the Windows and BitLocker scope.
+Prefer LUKS2 for new Linux volumes. Keep LUKS1 for compatibility and
+DragonFly BSD. Qualify DragonFly cryptsetup versions, patches, profiles
+and file and device behavior separately. A successful native CLI lifecycle
+does not establish security or recovery qualification.
 
 ## Physical-device setup scope
 
@@ -56,7 +31,6 @@ targets and the Windows and BitLocker scope.
 
 - Applies to create flows only.
 - `--filesystem` selects the inner filesystem of a file container or a supported device where supported by the native adapter and installed filesystem tools. Native macOS APFS data partitions may explicitly select APFS. It does not select a different encryption engine or alter cipher/KDF profiles. Omitting it preserves existing native defaults. Directory engines do not accept this option; native APFS encryption accepts APFS only.
-- Linux UFS1 uses `makefs-freebsd` and the native `44bsd` driver. Writable creation requires a matching module built with upstream `CONFIG_UFS_FS_WRITE`; stock distribution modules commonly omit it. LUKS2 creation selects 512-byte logical sectors for UFS1 because the driver's initial probe requires them. This hardcoded filesystem geometry overrides Twofish's usual 4096-byte sectors and leaves every cipher, key size and KDF cost unchanged. Other filesystems retain their existing sector policy; unlocking existing volumes preserves their geometry.
 - Supported `--cipher` values: `aes`, `serpent`, `twofish` for LUKS/VeraCrypt. Apple images accept only `aes`.
 - No cascades.
 - No user-tunable low-level crypto knobs.
@@ -64,8 +38,8 @@ targets and the Windows and BitLocker scope.
 
 ## LUKS2 Profiles (Linux)
 
-All three profiles use `--sector-size 512` when creating UFS1, as required by
-the native driver's probe. The defaults below apply to other filesystems.
+See the [experimental UFS1 geometry exception](FILESYSTEMS.md#experimental-paths).
+The defaults below apply to stable creation.
 
 - `aes`
   - label: `AES`
@@ -120,14 +94,13 @@ the native driver's probe. The defaults below apply to other filesystems.
 ## Native BSD create profiles
 
 - FreeBSD GELI: AES-XTS with 256-bit component keys (512-bit combined XTS), PBKDF2 with 600000 iterations for passwords, UFS2 inside by default. Encrypted sectors remain 4096 bytes except explicit Btrfs/XFS creation, which uses 512 bytes for the separately installed native LKL filesystem driver. This geometry exception preserves the cipher, key size and password KDF. Password or binary keyfile, never both. Existing volumes retain their recorded geometry.
-- Explicit FreeBSD GELI XFS/Btrfs file containers and guarded data partitions use the existing fixed AES-XTS/password-or-keyfile profile with 512-byte sectors and the external native guardian marker5. Native formatters operate on the new decrypted provider; production initialization assigns its new root to the caller through a journaled mount. Existing roots retain their metadata. Writable mount/cleanup requires the live persisted guardian contract. The private VeraCrypt file-container and guarded data-partition routes use its existing fixed cipher/hash/PIM/credential profile and native512 md transport, binding the saved encrypted source and auxiliary-generation recovery proof to the live guardian. Physical leases additionally bind the GPT/serial/geometry proof and revalidate it before recovery. VeraCrypt devices require the private native device-flush protocol1 runtime. Native/core qualification covers all twelve GELI/VeraCrypt XFS/Btrfs device cycles. The mountpoint must be an empty caller-owned0700 leaf below administrator-controlled, non-writable, traversable ancestors; see `DIRECTIVES/ENVIRONMENT_SETUP/native/freebsd/lkl/README.md`. Installed product/package/frontend qualification remains separate from these admission conditions.
+- Explicit FreeBSD GELI XFS/Btrfs file containers and guarded data partitions use the existing fixed AES-XTS/password-or-keyfile profile with 512-byte sectors and the external native guardian marker5. Native formatters operate on the new decrypted provider; production initialization assigns its new root to the caller through a journaled mount. Existing roots retain their metadata. Writable mount/cleanup requires the live persisted guardian contract. The private VeraCrypt file-container and guarded data-partition routes use its existing fixed cipher/hash/PIM/credential profile and native512 md transport, binding the saved encrypted source and auxiliary-generation recovery proof to the live guardian. Physical leases additionally bind the GPT/serial/geometry proof and revalidate it before recovery. VeraCrypt devices require the private native device-flush protocol1 runtime. Native/core qualification covers all twelve GELI/VeraCrypt XFS/Btrfs device cycles. The mountpoint must be an empty caller-owned `0700` leaf below administrator-controlled, non-writable, traversable ancestors; see `DIRECTIVES/ENVIRONMENT_SETUP/native/freebsd/lkl/README.md`. Installed product/package/frontend qualification remains separate from these admission conditions.
 - NetBSD CGD: AES-XTS512, Argon2id v19 (262144 KiB, 3 iterations, parallelism 2), FFSv2 inside by default. Explicit non-FFS selections use a generated disklabel and a data partition. Writable FFS mounts require active NetBSD FFS journaling (WAPBL), which requests backing-device cache flushes at journal commits. Password only. The mandatory `<image>.cgdparams` sidecar contains salt/KDF/recovery parameters; back it up with the image. Only the strict generated profile with the `ffs` verifier (FFS) or `disklabel` verifier (other selected filesystems) is accepted; arbitrary executable `shell_cmd` parameters are rejected.
 - OpenBSD softraid CRYPTO and RAID1C: native AES-XTS and password KDF with FFS inside. Both are password-only. Native keydisks differ from regular keyfiles. RAID1C creates a mirror of two independent regular files and publishes a `.raid1c.json` descriptor after both members. Explicit degraded recovery can unlock an existing array from one surviving member. Both formats refuse read-only crypto attachment.
 - DragonFly LUKS1: AES/Serpent/Twofish XTS/plain64 with 512-bit keys, PBKDF2/SHA-256 and 5000 ms iteration time, native UFS inside. Accepts either a password or a binary keyfile. Its cryptsetup 1.1.2-derived implementation has different compatibility constraints from modern Linux; native functional tests do not replace security/maintenance qualification.
 - DragonFly unlock validates the LUKS1 header and keyslot geometry for those profiles. It copies at most 16 MiB of metadata into the root-private session registry. The stock `dm_target_linear` module presents that metadata to cryptsetup while the payload stays in the original file. Existing images keep their ownership and on-disk layout.
 - Native BSD disk adapters accept regular file containers through root-authorized native file devices. FreeBSD GELI additionally accepts checked GEOM data providers, and NetBSD CGD accepts checked GPT data wedges. Physical providers use the same identity-checked session journal without an owned vnode lease. Filesystem repair remains manual.
 
-- Profiles describe implementation policy, not completed platform qualification. Keep matrix entries marked selected until packaged native lifecycle tests pass.
 - Newly created Linux/BSD container files and recovery metadata belong to the authorized invoking user (mode 0600); newly formatted filesystem roots are private to that user (0700). Linux initializes Btrfs root metadata through an empty `mkfs.btrfs --rootdir` seed; BSD uses a journaled private initialization mount. Never change ownership while unlocking existing storage.
 
 ## LUKS Keyslot Management (Linux)
@@ -183,7 +156,7 @@ the native driver's probe. The defaults below apply to other filesystems.
 ### DragonFly VeraCrypt file containers
 
 - Select `veracrypt` explicitly for create. LUKS1 remains the native default. Auto open keeps a recognized LUKS signature on the LUKS path and authenticates other regular files through the private wrapper.
-- Create normal, fully initialized volumes with AES, Serpent, or Twofish in XTS mode. The wrapper uses `SHA512-VC` (PBKDF2-HMAC-SHA-512, 500,000 iterations, PIM 0) and 512-byte sectors. Candidate creation defaults to native HAMMER2 with the `DATA` label. The adapter also accepts UFS1, ext4, NTFS and exFAT with the required tools. Select FAT32 for exchange. The HAMMER2 and FAT32 profiles require at least 260 MiB. FAT32 uses clusters of at least 4 KiB and a 4 KiB-aligned data region. Imports must match the header profile and a recognized filesystem profile.
+- Create normal, fully initialized volumes with AES, Serpent, or Twofish in XTS mode. The wrapper uses `SHA512-VC` (PBKDF2-HMAC-SHA-512, 500,000 iterations, PIM 0) and 512-byte sectors. Candidate creation defaults to native HAMMER2 with the `DATA` label. UFS1 is also available. Select FAT32 for exchange. Keep [ext4, NTFS and exFAT](FILESYSTEMS.md#experimental-paths) inactive on stable DragonFly BSD. The HAMMER2 and FAT32 profiles require at least 260 MiB. FAT32 uses clusters of at least 4 KiB and a 4 KiB-aligned data region. Imports must match the header profile and a recognized filesystem profile.
 - Creation sizes each FAT explicitly to cover the data clusters and the two reserved entries. Imports must also have enough FAT entries for their declared data region.
 - The core writes and syncs random data through the private staging file descriptor before vnode attachment. The private wrapper creates the VeraCrypt header on the attached, fully initialized file.
 - Accept a nonempty password of up to 64 UTF-8 bytes or one nonempty binary keyfile. VeraCrypt uses up to the first 1 MiB of keyfile contents. Both credentials enter the wrapper through its inherited input pipe.
@@ -214,7 +187,7 @@ the native driver's probe. The defaults below apply to other filesystems.
 ## Linux Unprivileged VeraCrypt
 
 - Same normal-volume AES/Serpent/Twofish, SHA-512, PIM 0, password-or-keyfile profiles as the privileged route. Full initialization; no quick-format file default.
-- Create the VeraCrypt file with `--filesystem=none`, expose its decrypted image through the file-only userspace helper, then run the selected formatter on that regular FUSE file. Btrfs is the default. Verify the selected filesystem helper and formatter. This route excludes APFS, HAMMER2, UFS2 and ZFS.
+- Create the VeraCrypt file with `--filesystem=none`, expose its decrypted image through the file-only userspace helper, then run the selected formatter on that regular FUSE file. Btrfs is the default. Verify the selected filesystem helper and formatter. Use only the [listed userspace filesystems](FILESYSTEMS.md#linux).
 - Btrfs is mounted through the LKL filesystem helper with `compress=zstd`. New filesystem ownership belongs to the login user; existing container permissions are preserved.
 - The userspace helper reads passwords from stdin with a newline terminator, in a UTF-8 locale. Preserve spaces and reject embedded NUL/newlines.
 - Preserve internal write-protection and mount-state checks without exposing a selectable read-only mode. Ordinary mount chooses the eligible writable route, otherwise the available reader, without an additional warning, prompt or special notice.
@@ -239,12 +212,12 @@ If cipher choices change, also update:
 
 - Create defaults to `apple` on macOS; Linux defaults to `luks`.
 - Native default: `hdiutil create -type UDIF -fs APFS -volname Lurker -encryption AES-256 -stdinpass`; explicit exFAT or FAT32 uses the same fixed crypto profile.
-- Explicit ext4, NTFS and ZFS use the profile from `workflow.rs`: `hdiutil create -srcdevice <identified-zero-only-virtual-disk> -format UDRW -encryption AES-256 -stdinpass`, then authenticate the encrypted image and format its identified virtual device with native host tools. No existing plaintext or credentials enter the blank source. Filesystem drivers/tools are installed separately; native attachment, process/mount and ZFS GUID identities govern recovery and normal close. See [Apple filesystems](../../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
+- NTFS and ZFS use the following profile from `workflow.rs`. The inactive ext4 adapter shares it. `hdiutil create -srcdevice <identified-zero-only-virtual-disk> -format UDRW -encryption AES-256 -stdinpass`, then authenticate the encrypted image and format its identified virtual device with native host tools. No existing plaintext or credentials enter the blank source. Filesystem drivers/tools are installed separately; native attachment, process/mount and ZFS GUID identities govern recovery and normal close. See [Apple filesystems](../../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
 - Size is specified in MiB. File containers only, minimum 32 MiB for native defaults and 384 MiB for ext4/NTFS/ZFS. Password only; keyfiles are rejected.
 - Encryption protects the virtual disk image; the selected inner filesystem is not separately encrypted. APFS remains the default.
 - AES-256 is fixed. Reject Serpent/Twofish instead of silently ignoring the selected cipher.
 - Mount uses `hdiutil attach -stdinpass`; any access restriction follows the actual storage/driver capability rather than a user-selectable mode. Unmount detaches the virtual disk without force.
-- macOS VeraCrypt retains the existing cipher names, SHA-512, PIM 0, password-or-keyfile authentication and full initialization. Its default inner filesystem is exFAT; explicit APFS/FAT32/ext4/NTFS/UFS2/ZFS use qualified host-native routes. Explicit XFS/Btrfs regular-file containers use the separately installed native guardian prerequisites described above; that route refuses Apple/mapped/physical and read-only providers and never selects the legacy VM transport.
+- macOS VeraCrypt retains the existing cipher names, SHA-512, PIM 0, password-or-keyfile authentication and full initialization. Its default inner filesystem is exFAT. Explicit APFS, FAT32, NTFS and ZFS use host drivers. The [ext4 and UFS2 writers](FILESYSTEMS.md#experimental-paths) remain experimental. Explicit XFS/Btrfs regular-file containers use the separately installed native guardian prerequisites described above; that route refuses Apple/mapped/physical and read-only providers and never selects the legacy VM transport.
 
 ## Native APFS encrypted data volumes (macOS)
 

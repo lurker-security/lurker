@@ -1,9 +1,68 @@
-# Cross-platform storage behavior
+# Platforms and storage behavior
 
 The CLI and Slint desktop use the same storage model in `lurker-core`.
 The desktop sends requests to `lurker-helper`. The CLI calls the core directly.
 Applications use the mounted filesystem for the duration of the session.
 [Single-file encryption](FILES.md) has a separate CLI interface.
+
+## Stable installation
+
+The [support catalog](README.md#platforms) covers eleven build targets on
+six OS families. Use the latest stable release or the current stable
+packages of a rolling distribution. The [reference machines](../../TEST_SUITES/SCOPE.md#upstream-test-machines)
+record the systems used for testing. See [host prerequisites](../../ENVIRONMENT_SETUP/HOSTS.md)
+for package names and OS configuration.
+
+Classify the capability a user gains, including any change in privilege,
+source type or access mode.
+
+- **Platform or upstream support** includes OS facilities, platform
+  packages (including Debian `contrib`) and stable upstream releases users
+  can install directly. Shipping an upstream engine privately preserves
+  this classification.
+- **Lurker-provided support** requires an adapter, helper or patch that
+  adds an operation on the stable OS. It can ship with Lurker or as
+  a dependency. A pending entry stays unavailable until the dependency
+  works through a normal install.
+- **Experimental support** includes development OS releases, unsafe
+  drivers and changes users would have to make to kernel sources or
+  system libraries. Retain the work without building, installing,
+  running, testing or shipping it in current workflows.
+
+OS-supported configuration is eligible. This includes enabling user
+mounts, approving macFUSE, selecting Reduced Security in macOS Recovery,
+loading a matching module and adding hooks or modules to `mkinitcpio`.
+The [kernel policy](../DEVELOPMENT.md#kernel-integration-boundary)
+also permits automatic package builds of matching modules.
+Use local FUSE, FSKit or embedded LKL. Keep guest VMs, microVMs, WSL
+and network transports such as loopback SMB, NFS and SSHFS out of the
+storage path.
+
+The tables describe stable scope and retained experiments. Check the
+[encryption cases](../../TEST_SUITES/ENCRYPTION.md) and
+[filesystem cases](../../TEST_SUITES/FILESYSTEMS.md) for the packaged
+workflows on each host. CLI results do not establish desktop coverage,
+fault recovery or every possible method and filesystem combination.
+
+## Planned integrations
+
+These targets still need implementation or qualification. Keep them
+separate from working routes and retained experiments.
+
+- **Vaults** — LUKS1 and LUKS2 on macOS, FreeBSD, OpenBSD and NetBSD,
+  LUKS2 on DragonFly BSD, VeraCrypt on NetBSD, and existing BitLocker
+  volume access on Linux, macOS and FreeBSD.
+- **Folders** — securefs on Linux, macOS, FreeBSD, OpenBSD and NetBSD,
+  plus gocryptfs and Cryptomator on OpenBSD and NetBSD.
+- **Windows** — VeraCrypt, BitLocker including BitLocker To Go, EFS,
+  gocryptfs via cppcryptfs, CryFS, Cryptomator and securefs. Windows
+  filesystem support is also planned.
+
+Follow the [integration plan](../../PLAN/BACKEND_INTEGRATIONS.md) for order
+and outstanding work. Other method and OS pairs require an explicit scope
+change. Exclusions include EncFS, fscrypt, native OpenZFS encryption,
+plain dm-crypt, Loop-AES, TCG Opal, commercial-only backends, encrypted
+archives, backups and rclone crypt. ZFS remains an eligible inner filesystem.
 
 ## Request routing
 
@@ -28,9 +87,7 @@ differ. The [Linux tool resolver](../../../lurker/crates/lurker-core/src/system.
 requires cryptsetup on the kernel route. It selects the formatter, mount or
 unmount tool and the VeraCrypt creator according to the operation.
 
-The [backend matrix](VAULTS.md#approved-backend-scope) distinguishes
-selected targets from native CLI coverage. The [device rules](VAULTS.md#physical-device-setup-scope)
-define which operations apply to physical media. Support for a file container
+The [device rules](VAULTS.md#physical-device-setup-scope) define which operations apply to physical media. Support for a file container
 alone gives no assurance about a device.
 
 ## Formats and access
@@ -56,7 +113,7 @@ without a separate prompt or notice. Each applicable layer enforces the
 restriction. There is no access-mode selector.
 
 A system that can unlock a container also needs a driver for its inner
-filesystem. The README comparison measures container or native disk access.
+filesystem. The [filesystem catalog](FILESYSTEMS.md) covers container and native disk access.
 Routine prerequisites alone do not reduce a rating. Directory engines have
 separate limits for backing filesystems, filenames, permissions and locking.
 

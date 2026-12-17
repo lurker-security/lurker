@@ -1,5 +1,8 @@
 # Encryption support cases
 
+Use the [support catalog](../SPECS/CATALOGS/README.md) for release scope.
+These case lists include retained experiments. Run only eligible methods.
+
 Exercise one selected encryption method per fixture. For disk methods run V01, V04–V10 on the admitted source kinds. For directory methods run V02 and the applicable credential, lifecycle and worker checks on an unencrypted native filesystem. V09 inspects the configured cipher and key derivation. Use the [vault](../SPECS/CATALOGS/VAULTS.md) and [folder](../SPECS/CATALOGS/FOLDERS.md) profiles for exact parameters and the linked host profile for permissions and credential combinations.
 
 | Build hosts | Disk/container cases | Directory cases |

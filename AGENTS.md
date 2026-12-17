@@ -4,14 +4,14 @@ Read these before editing:
 
 1. `DIRECTIVES/SPECS/ARCHITECTURE.md`
 2. `DIRECTIVES/SPECS/DEVELOPMENT.md` for development policy
-3. `DIRECTIVES/SPECS/CATALOGS/VAULTS.md` if the task touches create defaults, ciphers, crypto flags, or related docs
+3. `DIRECTIVES/SPECS/CATALOGS/README.md` and the relevant profiles for platform, encryption or filesystem changes
 4. `README.md` only for current user-facing build/install wording
 
 The Rust workspace is in `lurker/`. Run Cargo there or pass `--manifest-path lurker/Cargo.toml` from the repository root. Run repository scripts from the repository root.
 
 Non-negotiables:
 
-- Linux, macOS and the four BSDs follow the approved matrix in `DIRECTIVES/SPECS/CATALOGS/VAULTS.md`. Physical-device encryption setup is in scope on all six OSes where feasible. Check the device adapter scope and native qualification for each OS.
+- Linux, macOS and the four BSDs follow the support catalog in `DIRECTIVES/SPECS/CATALOGS/README.md`. Physical-device encryption setup is in scope on all six OSes where feasible. Check the device adapter scope and native qualification for each OS.
 - First-class products are `lurker` CLI and `lurker-desktop`, both on top of `lurker-core`.
 - `lurker-helper` is internal. The desktop app uses it; the desktop app must not shell out to the CLI.
 - Use native system facilities for kernel crypto/filesystem operations (`cryptsetup`, formatters, mount tools, BSD base commands, macOS `hdiutil`/`diskutil`). Package third-party encryption engines privately; follow `DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md`. Never elevate a user-writable private executable. macOS FUSE remains a separately installed prerequisite.

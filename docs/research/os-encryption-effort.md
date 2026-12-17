@@ -10,7 +10,7 @@ not measured probabilities or quotations of earlier provisional ratings. They
 supersede optimistic estimates that treated a missing native port as ordinary
 integration. No new backend build or storage test was run for this document.
 Approved scope and profiles are in
-[vault profiles](../../DIRECTIVES/SPECS/CATALOGS/VAULTS.md). This assessment does not change
+the [support catalog](../../DIRECTIVES/SPECS/CATALOGS/README.md). This assessment does not change
 README support cells or the separately frozen filesystem-support scores.
 
 Only local native routes qualify: free/open-source software, completely free

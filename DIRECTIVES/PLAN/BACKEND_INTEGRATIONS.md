@@ -5,8 +5,8 @@ Status — TODO
 ## Desired outcome
 
 Each selected backend works on its target OS through the native package.
-The [support matrix](../SPECS/CATALOGS/VAULTS.md#approved-backend-scope) records
-native CLI coverage. An entry stays unqualified until the packaged
+The [support catalog](../SPECS/CATALOGS/README.md) distinguishes stable
+and experimental paths. A target stays unqualified until the packaged
 implementation passes the applicable [native cases](../TEST_SUITES/README.md).
 
 ## Integration order
@@ -27,7 +27,7 @@ LUKS2 default.
 
 ## Windows and BitLocker
 
-- Package and qualify the Windows targets in the matrix. Use `cppcryptfs`
+- Package and qualify the [planned Windows targets](../SPECS/CATALOGS/PLATFORMS.md#planned-integrations). Use `cppcryptfs`
   for the gocryptfs format.
 - Integrate BitLocker, including BitLocker To Go, and EFS on Windows.
 - Support opening existing BitLocker volumes on Linux, macOS and FreeBSD.

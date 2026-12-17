@@ -1,5 +1,8 @@
 # Filesystem support cases
 
+Use the [filesystem catalog](../SPECS/CATALOGS/FILESYSTEMS.md) to select
+eligible paths. Keep experimental cases inactive in stable workflows.
+
 Run the applicable profile independently on each named build host. The platform tables enumerate each filesystem, backend and source kind. A writable disk case (V01) creates a filesystem inside one encrypted file or assigned device. A directory case (V02) exercises one encrypted directory on a plain native filesystem. A reader case (V03) opens a seeded existing volume and checks native access flags and readback.
 
 | Hosts | Native filesystem cases | Additional selection |

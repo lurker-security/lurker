@@ -32,7 +32,9 @@ identifiers such as `CommandAction` retain their existing names.
 
 ## Cross-platform Architecture
 
-[Cross-platform storage behavior](CATALOGS/PLATFORMS.md) describes request routing, native adapters, shared backend policy and the limits of native qualification.
+Use the [support catalog](CATALOGS/README.md) for platform, encryption and
+filesystem scope. [Platform requirements](CATALOGS/PLATFORMS.md) cover
+request routing, native adapters, packaging and qualification.
 
 Use one shared core and reusable backend integrations with small OS-specific adapters. Share upstream encryption code and backend policy; isolate native mounts, devices, authorization and discovery. All six Linux distributions use the same Linux integration code, with differences handled through packaging and demonstrated tool capabilities. Do not copy entire workflows per OS or reimplement encryption primitives. The [host profiles](../ENVIRONMENT_SETUP/HOSTS.md) identify the native build and test targets.
 
@@ -115,7 +117,7 @@ check out or rebuild Lurker.
 
 - **The product goal is Create + Read/Write for every targeted OS/filesystem pair.** Cannot create, cannot mount, or can only read does not complete that goal. An available reader remains usable through ordinary mount.
 - **There is one mount action and one unmount action.** Do not add a user-selectable read-only/read-write mode, CLI flag, API option or desktop toggle. Ordinary mount uses read/write when an eligible filesystem/driver route supports it; otherwise it automatically uses the available read-only route, without an additional warning, prompt or special notice. Preserve the access restriction at every applicable layer. Creation still requires a writable route. Document reader-only capability in support tables; do not disable an existing reader merely because it cannot satisfy Create + Read/Write.
-- **The README filesystem table benchmarks VeraCrypt or native OS disk/container encryption.** Qualify directory-encryption backing filesystems separately; their engine-specific limitations do not lower a disk/container filesystem cell. Routine packages, drivers, configuration and matching kernel modules are prerequisites, not filesystem limitations by themselves.
+- Use the [filesystem catalog](CATALOGS/FILESYSTEMS.md) for encrypted volumes. Apply [folder backing limits](CATALOGS/FOLDERS.md#backing-filesystem-limits) separately.
 - Qualify filesystem support with the ordinary create, mount, write, normal close, reopen, verify, append and reopen flow. Research establishes the expected filesystem/driver capabilities; a successful representative Lurker flow with no discovered blocker can fulfill that expectation without an exhaustive filesystem-feature audit. Record every shortcoming against Create + Read/Write, including any historical promise limited to imports or reading.
 - Use the [filesystem qualification benchmark](../TEST_SUITES/SUPPORT.md) when assessing support.
 - Use the [device adapter scope](CATALOGS/VAULTS.md#physical-device-setup-scope) for current device routes. Qualify each route separately. BSD physical providers use the identity-checked session journal without vnode detach ownership.
