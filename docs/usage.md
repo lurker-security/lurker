@@ -408,7 +408,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 ## CLI action reference
 
-**39 public actions · 27 main and 12 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
+**39 public actions · 28 main and 11 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
 
 [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
 
@@ -445,6 +445,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `sign` | — | — | ✓ | High | Create a detached signature |
 | `verify` | — | — | ✓ | High | Verify the expected signer |
 | `sessionClose` | ✓ | ✓ | — | High | Close a session at shutdown |
+| `benchmark` | ✓ | ✓ | ✓ | High | Compare encryption performance |
 
 - `open` unlocks a vault temporarily. Vault `encrypt` and `decrypt` require `--in-place` to change protection permanently. File operations write a separate output.
 - `close` refuses busy storage by default. `--force` requests a native forced close where supported. Unsaved writes can be lost.
@@ -483,10 +484,11 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `sign` | — | — | GnuPG, CMS |
 | `verify` | — | — | GnuPG, CMS |
 | `sessionClose` | LUKS, VC, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `benchmark` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 
 ¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.
 
-`check` covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. `sessionClose` targets Linux and BSD.
+`check` covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. `sessionClose` targets Linux and BSD. `benchmark` measures Lurker workflows across methods.
 
 ### 3. Additional actions
 
@@ -502,7 +504,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `upgrade` | — | ✓ | — | Medium | Upgrade the directory format |
 | `protectKey` | — | — | ✓ | Medium | Change private key protection |
 | `addRecipient` | — | — | ✓ | Medium | Add a recipient without rewriting the payload |
-| `benchmark` | ✓ | ✓ | ✓ | High | Compare encryption performance |
 | `selfTest` | ✓ | — | — | Medium | Test the cryptographic implementation |
 
 ### 4. Additional actions by encryption method
@@ -519,10 +520,9 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `upgrade` | — | CryFS, Cryptomator³ | — |
 | `protectKey` | — | — | age, GnuPG, CMS |
 | `addRecipient` | — | — | GnuPG |
-| `benchmark` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `selfTest` | VC | — | — |
 
-`benchmark` measures Lurker workflows across methods. `selfTest` runs VeraCrypt’s internal tests. `addRecipient` retains the content key and requires a GnuPG message with only public-key recipients. `setRecipients` uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.
+`selfTest` runs VeraCrypt’s internal tests. `addRecipient` retains the content key and requires a GnuPG message with only public-key recipients. `setRecipients` uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.
 
 ### 5. Removed actions
 

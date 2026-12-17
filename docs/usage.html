@@ -106,7 +106,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>39 public actions · 27 main and 12 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
+<p><strong>39 public actions · 28 main and 11 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
 <p><a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-additional-actions">Additional actions</a> · <a href="#4-additional-actions-by-encryption-method">Additional methods</a> · <a href="#5-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
@@ -143,6 +143,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>sign</code></th><td>—</td><td>—</td><td><a href="#file-sign" aria-label="sign · file">✓</a></td><td>High</td><td>Create a detached signature</td></tr>
 <tr><th scope="row"><code>verify</code></th><td>—</td><td>—</td><td><a href="#file-verify" aria-label="verify · file">✓</a></td><td>High</td><td>Verify the expected signer</td></tr>
 <tr><th scope="row"><code>sessionClose</code></th><td><a href="#vault-sessionClose" aria-label="sessionClose · vault">✓</a></td><td><a href="#directory-sessionClose" aria-label="sessionClose · directory">✓</a></td><td>—</td><td>High</td><td>Close a session at shutdown</td></tr>
+<tr><th scope="row"><code>benchmark</code></th><td><a href="#vault-benchmark" aria-label="benchmark · vault">✓</a></td><td><a href="#directory-benchmark" aria-label="benchmark · directory">✓</a></td><td><a href="#file-benchmark" aria-label="benchmark · file">✓</a></td><td>High</td><td>Compare encryption performance</td></tr>
 </tbody>
 </table></div>
 <ul>
@@ -185,10 +186,11 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>sign</code></th><td>—</td><td>—</td><td>GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>verify</code></th><td>—</td><td>—</td><td>GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>sessionClose</code></th><td>LUKS, VC, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>benchmark</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 </tbody>
 </table></div>
 <p>¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.</p>
-<p><code>check</code> covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. <code>sessionClose</code> targets Linux and BSD.</p>
+<p><code>check</code> covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. <code>sessionClose</code> targets Linux and BSD. <code>benchmark</code> measures Lurker workflows across methods.</p>
 <h3 id="3-additional-actions">3. Additional actions</h3>
 <div class="table-wrap actions" role="region" aria-label="Additional actions" tabindex="0">
 <table>
@@ -206,7 +208,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>upgrade</code></th><td>—</td><td><a href="#directory-upgrade" aria-label="upgrade · directory">✓</a></td><td>—</td><td>Medium</td><td>Upgrade the directory format</td></tr>
 <tr><th scope="row"><code>protectKey</code></th><td>—</td><td>—</td><td><a href="#file-protectKey" aria-label="protectKey · file">✓</a></td><td>Medium</td><td>Change private key protection</td></tr>
 <tr><th scope="row"><code>addRecipient</code></th><td>—</td><td>—</td><td><a href="#file-addRecipient" aria-label="addRecipient · file">✓</a></td><td>Medium</td><td>Add a recipient without rewriting the payload</td></tr>
-<tr><th scope="row"><code>benchmark</code></th><td><a href="#vault-benchmark" aria-label="benchmark · vault">✓</a></td><td><a href="#directory-benchmark" aria-label="benchmark · directory">✓</a></td><td><a href="#file-benchmark" aria-label="benchmark · file">✓</a></td><td>High</td><td>Compare encryption performance</td></tr>
 <tr><th scope="row"><code>selfTest</code></th><td><a href="#vault-selfTest" aria-label="selfTest · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Test the cryptographic implementation</td></tr>
 </tbody>
 </table></div>
@@ -227,11 +228,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>upgrade</code></th><td>—</td><td>CryFS, Cryptomator³</td><td>—</td></tr>
 <tr><th scope="row"><code>protectKey</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>addRecipient</code></th><td>—</td><td>—</td><td>GnuPG</td></tr>
-<tr><th scope="row"><code>benchmark</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>selfTest</code></th><td>VC</td><td>—</td><td>—</td></tr>
 </tbody>
 </table></div>
-<p><code>benchmark</code> measures Lurker workflows across methods. <code>selfTest</code> runs VeraCrypt’s internal tests. <code>addRecipient</code> retains the content key and requires a GnuPG message with only public-key recipients. <code>setRecipients</code> uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.</p>
+<p><code>selfTest</code> runs VeraCrypt’s internal tests. <code>addRecipient</code> retains the content key and requires a GnuPG message with only public-key recipients. <code>setRecipients</code> uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.</p>
 <h3 id="5-removed-actions">5. Removed actions</h3>
 <h4 id="consolidated-into-other-actions-7">Consolidated into other actions (7)</h4>
 <div class="table-wrap retired" role="region" aria-label="Consolidated actions" tabindex="0">
@@ -650,6 +650,22 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 </tr>
+<tr id="vault-benchmark">
+<th scope="row"><code>benchmark</code><small>Performance</small></th>
+<td class="syntax">
+<code>lurker benchmark [--method METHOD] [--json]</code>
+<p>Time equivalent operations on disposable test data. Report the host, method, workload, elapsed time and throughput. Native cipher timings measure only part of the operation.</p>
+</td>
+<td class="method"><code>cryptsetup benchmark</code><small>Cipher and derivation tests only. Lurker also times the full workflow.</small></td>
+<td class="method"><code>cryptsetup benchmark</code><small>Cipher and derivation tests only. Lurker also times the full workflow.</small></td>
+<td class="method"><strong>Lurker</strong><small>Time the full workflow. For cipher throughput, use Tools → Benchmark in the VeraCrypt desktop app.</small></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+</tr>
 <tr id="vault-suspend">
 <th scope="row"><code>suspend</code><small>Pause access</small></th>
 <td class="syntax">
@@ -757,22 +773,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-</tr>
-<tr id="vault-benchmark">
-<th scope="row"><code>benchmark</code><small>Performance</small></th>
-<td class="syntax">
-<code>lurker benchmark [--method METHOD] [--json]</code>
-<p>Time equivalent operations on disposable test data. Report the host, method, workload, elapsed time and throughput. Native cipher timings measure only part of the operation.</p>
-</td>
-<td class="method"><code>cryptsetup benchmark</code><small>Cipher and derivation tests only. Lurker also times the full workflow.</small></td>
-<td class="method"><code>cryptsetup benchmark</code><small>Cipher and derivation tests only. Lurker also times the full workflow.</small></td>
-<td class="method"><strong>Lurker</strong><small>Time the full workflow. For cipher throughput, use Tools → Benchmark in the VeraCrypt desktop app.</small></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
@@ -985,6 +985,17 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 </tr>
+<tr id="directory-benchmark">
+<th scope="row"><code>benchmark</code><small>Performance</small></th>
+<td class="syntax">
+<code>lurker benchmark [--method METHOD] [--json]</code>
+<p>Time equivalent operations on disposable test data. Report the host, method, workload, elapsed time and throughput. Native cipher timings measure only part of the operation.</p>
+</td>
+<td class="method"><code>gocryptfs -speed</code><small>Cipher speed only. Lurker also times the full workflow.</small></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+</tr>
 <tr id="directory-migrate">
 <th scope="row"><code>migrate</code><small>New destination</small></th>
 <td class="syntax">
@@ -1006,17 +1017,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>cryfs --allow-filesystem-upgrade DIRECTORY TEMP</code></li><li><code>cryfs-unmount TEMP</code></li></ol><small>Use an existing CryFS directory and an empty private mountpoint.</small></td>
 <td class="method"><strong>Lurker</strong><small>Use the Cryptomator library’s migration path for the detected format version.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
-<tr id="directory-benchmark">
-<th scope="row"><code>benchmark</code><small>Performance</small></th>
-<td class="syntax">
-<code>lurker benchmark [--method METHOD] [--json]</code>
-<p>Time equivalent operations on disposable test data. Report the host, method, workload, elapsed time and throughput. Native cipher timings measure only part of the operation.</p>
-</td>
-<td class="method"><code>gocryptfs -speed</code><small>Cipher speed only. Lurker also times the full workflow.</small></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
 </tr>
 </tbody></table></div></section>
 <section id="file">
@@ -1185,6 +1185,16 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>gpg <span>--assert-signer FPR</span> <span>--verify</span> SIGNATURE INPUT</code><small>Requires --assert-signer support. GnuPG takes the signature first.</small></td>
 <td class="method"><code>openssl cms <span>-verify</span> <span>-binary</span> <span>-verify_retcode</span> <span>-inform DER</span> <span>-in SIGNATURE</span> <span>-content INPUT</span> <span>-nointern</span> <span>-certfile CERT</span> <span>-CAfile ROOTS</span> <span>-no-CApath</span> <span>-no-CAstore</span> <span>-out /dev/null</span></code><small>Supply only the expected signer in CERT. The native tool discards the verified content here.</small></td>
 </tr>
+<tr id="file-benchmark">
+<th scope="row"><code>benchmark</code><small>Performance</small></th>
+<td class="syntax">
+<code>lurker benchmark [--method METHOD] [--json]</code>
+<p>Time equivalent operations on disposable test data. Report the host, method, workload, elapsed time and throughput. Native cipher timings measure only part of the operation.</p>
+</td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><code>openssl speed -evp aes-256-gcm</code><small>AES-GCM throughput only. Lurker also times the full workflow.</small></td>
+</tr>
 <tr id="file-reencrypt">
 <th scope="row"><code>reencrypt</code><small>New content key</small></th>
 <td class="syntax">
@@ -1216,16 +1226,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><code>gpg --add-recipients --recipient FPR --output OUTPUT INPUT</code><small>Requires a supporting GnuPG version. Check for public-key-only access first. This operation discards symmetric session-key packets.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
-<tr id="file-benchmark">
-<th scope="row"><code>benchmark</code><small>Performance</small></th>
-<td class="syntax">
-<code>lurker benchmark [--method METHOD] [--json]</code>
-<p>Time equivalent operations on disposable test data. Report the host, method, workload, elapsed time and throughput. Native cipher timings measure only part of the operation.</p>
-</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><code>openssl speed -evp aes-256-gcm</code><small>AES-GCM throughput only. Lurker also times the full workflow.</small></td>
 </tr>
 </tbody></table></div></section>
 </main>
