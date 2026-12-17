@@ -408,7 +408,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 ## CLI action reference
 
-**39 public actions · 29 main and 10 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
+**41 public actions · 29 main and 12 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
 
 [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
 
@@ -424,8 +424,8 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `close` | ✓ | — | — | Critical | Unmount if needed, then lock |
 | `mount` | ✓ | ✓ | — | Critical | Expose a plaintext view |
 | `unmount` | ✓ | ✓ | — | Critical | Unmount and lock |
-| `encrypt` | ✓ | — | ✓ | Critical | Encrypt a file or existing storage |
-| `decrypt` | ✓ | — | ✓ | Critical | Decrypt a file or existing storage |
+| `encrypt` | — | — | ✓ | Critical | Encrypt a file |
+| `decrypt` | — | — | ✓ | Critical | Decrypt a file |
 | `list` | ✓ | ✓ | — | High | List active sessions |
 | `status` | ✓ | ✓ | — | High | Show one session |
 | `dump` | ✓ | ✓ | ✓ | High | Read metadata and keyslots |
@@ -448,7 +448,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `sessionClose` | ✓ | ✓ | — | High | Close a session at shutdown |
 | `benchmark` | ✓ | ✓ | ✓ | High | Compare encryption performance |
 
-- `open` unlocks a vault temporarily. Vault `encrypt` and `decrypt` require `--in-place` to change protection permanently. File operations write a separate output.
+- `encrypt` and `decrypt` read one file and write a separate output file. Use `open` or `mount` for temporary access to a vault.
 - `close` refuses busy storage by default. `--force` requests a native forced close where supported. Unsaved writes can be lost.
 - Save a binary copy of the original header before running `repair`. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use `metadataRestore` to restore a known-good backup.
 - `generateKeyFile` and `generatePassphrase` need no method. `generateKeyPair` requires `--method age|gnupg|openssl`. CMS recipients also need a matching X.509 certificate.
@@ -465,8 +465,8 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `close` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | — | — |
 | `mount` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `unmount` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `encrypt` | LUKS2, APFS | — | age, GnuPG, CMS |
-| `decrypt` | LUKS2, APFS | — | age, GnuPG, CMS |
+| `encrypt` | — | — | age, GnuPG, CMS |
+| `decrypt` | — | — | age, GnuPG, CMS |
 | `list` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `status` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `dump` | LUKS, VC¹, DMG, APFS, GELI, CGD² | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
@@ -502,6 +502,8 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `resize` | ✓ | — | — | High | Change storage capacity |
 | `compact` | ✓ | — | — | Medium | Reclaim unused image space |
 | `convert` | ✓ | — | — | Medium | Change storage format |
+| `enableEncryption` | ✓ | — | — | High | Encrypt existing storage in place |
+| `disableEncryption` | ✓ | — | — | High | Remove encryption from existing storage |
 | `reencrypt` | ✓ | — | ✓ | High | Replace the data key or cipher |
 | `migrate` | ✓ | ✓ | — | High | Migrate between encryption methods |
 | `upgrade` | — | ✓ | — | Medium | Upgrade the directory format |
@@ -517,17 +519,21 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `resize` | LUKS, DMG, GELI | — | — |
 | `compact` | Apple sparse image | — | — |
 | `convert` | LUKS, DMG | — | — |
+| `enableEncryption` | LUKS2, APFS | — | — |
+| `disableEncryption` | LUKS2, APFS | — | — |
 | `reencrypt` | LUKS | — | age, GnuPG, CMS |
 | `migrate` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `upgrade` | — | CryFS, Cryptomator³ | — |
 | `protectKey` | — | — | age, GnuPG, CMS |
 | `addRecipient` | — | — | GnuPG |
 
+`enableEncryption` and `disableEncryption` change existing storage in place. LUKS2 uses `cryptsetup reencrypt --encrypt` or `--decrypt`. APFS uses `diskutil apfs encryptVolume` or `decryptVolume`. See the [encryption](usage.html#vault-enableEncryption) and [decryption](usage.html#vault-disableEncryption) parameters.
+
 `addRecipient` retains the content key and requires a GnuPG message with only public-key recipients. `setRecipients` uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.
 
 ### 5. Removed actions
 
-#### Consolidated into other actions (7)
+#### Consolidated into other actions (5)
 
 | Action | Methods | Replacement |
 | --- | --- | --- |
@@ -536,8 +542,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `checkBackup` | Methods supporting `metadataBackup` | `check --backup` |
 | `checkRecipient` | age, GnuPG, CMS | `check --recipient` |
 | `checkKey` | age, GnuPG, CMS | `check --private-key` |
-| `enableEncryption` | LUKS2, APFS | `encrypt --in-place` |
-| `disableEncryption` | LUKS2, APFS | `decrypt --in-place` |
 
 #### Excluded from the CLI (6)
 
