@@ -217,7 +217,8 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=False
         present = ready = loaded('before')
         if not present:
             guard_owner(owner)
-            result = netbsd_fixture_query(journal, 'load', [str(root_path('/sbin/modload')), filesystem])
+            module = str(root_path('/usr/pkg/lib/modules/amd64/11.1/hammer2.kmod')) if hammer2 else filesystem
+            result = netbsd_fixture_query(journal, 'load', [str(root_path('/sbin/modload')), module])
             ready = loaded('after') and result['exit'] == 0 and not result['stderr']
         guard_owner(owner)
         return {'schema': 1, 'transaction': transaction, 'filesystem': filesystem,
@@ -313,7 +314,13 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=False
                 else:
                     tool = str(root_path(NETBSD_PLAIN_EXT4_MOUNT))
                     options = 'rw+,default_permissions'
-                if query([tool, '-o', options, device, str(backing)])['exit'] != 0:
+                argv = [tool, '-o', options, device, str(backing)]
+                if ntfs:
+                    providers = root_path('/usr/pkg/libexec/lurker/netbsd', True)
+                    for name in ('libpuffs.so.2', 'libperfuse.so.0', 'perfused'):
+                        root_path(providers / name)
+                    argv = [str(root_path('/usr/bin/env')), 'LD_LIBRARY_PATH=' + str(providers), *argv]
+                if query(argv)['exit'] != 0:
                     raise ValueError(f'NetBSD plain {filesystem} mount failed')
                 deadline = time.monotonic() + 5
                 while plain_ffs_mount(claim, output(['/sbin/mount'])) is None and time.monotonic() < deadline:

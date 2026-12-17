@@ -29,7 +29,7 @@ CGD_HAMMER2_FILE_MIB = 1032
 CGD_HAMMER2_MIN_BYTES = 1025 * 1024**2
 NETBSD_HAMMER2_TOOLS = ('/usr/pkg/sbin/newfs_hammer2', '/usr/pkg/sbin/mount_hammer2', '/usr/pkg/sbin/hammer2')
 NETBSD_EXT4_TOOLS = ('/usr/pkg/sbin/mke2fs', '/usr/pkg/bin/fuse-ext2')
-NETBSD_EXFAT_TOOLS = ('/usr/pkg/sbin/mkexfatfs', '/usr/pkg/sbin/mount.exfat')
+NETBSD_EXFAT_TOOLS = ('/usr/pkg/sbin/mkexfatfs', '/usr/pkg/sbin/exfatfsck', '/usr/pkg/sbin/mount.exfat-fuse')
 NETBSD_CGD_ZFS_TOOLS = ('/sbin/zpool', '/sbin/zfs', '/sbin/mount_zfs', '/usr/sbin/zdb')
 
 
@@ -38,15 +38,14 @@ def require_netbsd_cgd_tools(case, filesystem):
              'zfs': NETBSD_CGD_ZFS_TOOLS}[filesystem]
     try:
         for tool in map(Path, tools):
-            # pkgsrc can supply mount.exfat as a link to mount.exfat-fuse.
             root_path(tool.parent, True)
             if not os.access(root_path(tool.resolve(strict=True)), os.X_OK):
                 raise ValueError(f'NetBSD {filesystem} requires executable native tools')
-        if filesystem == 'zfs':
+        if filesystem in {'zfs', 'hammer2'}:
             result = subprocess.run([root_path('/sbin/modstat')], stdin=subprocess.DEVNULL, capture_output=True,
                                     timeout=10, env={'LC_ALL': 'C'})
-            if result.returncode or result.stderr or not re.search(rb'^zfs\s+vfs\s', result.stdout, re.M):
-                raise ValueError('NetBSD requires the native ZFS filesystem module')
+            if result.returncode or result.stderr or not re.search(b'^' + filesystem.encode() + rb'\s+vfs\s', result.stdout, re.M):
+                raise ValueError(f'NetBSD requires the loaded {filesystem} filesystem module')
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         case.block('setup', {'capability': f'netbsd.{filesystem}-tools', 'problem': str(error)})
 

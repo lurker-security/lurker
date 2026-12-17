@@ -73,5 +73,6 @@ class NetBSDPlainModuleTests(unittest.TestCase):
                     self.assertGreaterEqual(guard.call_count, 2)
                     expected = [['/sbin/modstat']]
                     if not present:
-                        expected.extend([['/sbin/modload', filesystem], ['/sbin/modstat']])
+                        module = '/usr/pkg/lib/modules/amd64/11.1/hammer2.kmod' if filesystem == 'hammer2' else filesystem
+                        expected.extend([['/sbin/modload', module], ['/sbin/modstat']])
                     self.assertEqual(commands, expected)
