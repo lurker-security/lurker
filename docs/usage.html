@@ -23,12 +23,21 @@
 .proposal dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 20px; margin: 14px 0; }
 .proposal dt { font-weight: 650; }
 .proposal dd { margin: 0; }
-.proposal dd code { display: block; font-size: 12px; }
+.proposal dd > code, .proposal th code { display: block; font-size: 12px; }
+.proposal code span { white-space: nowrap; }
+.proposal table { min-width: 0; width: min(100%, 670px); }
+#disk .proposal :is(th,td) {
+ position: static; width: auto; min-width: 0; max-width: none;
+ padding: 5px 6px; background: transparent; color: inherit;
+ border: 0; border-bottom: 1px solid #e2cf9d; font-size: 12px;
+}
+#disk .proposal th:first-child { width: 62%; padding-left: 0; }
 @media (max-width: 700px) {
  #disk { --label: 108px; --explain: 152px; }
  #disk td.suggested { min-width: min(300px, 100vw - 146px); width: min(300px, 100vw - 146px); }
  .proposal dl { display: block; }
  .proposal dt { margin-top: 8px; }
+ #disk .proposal th:first-child { width: 48%; }
 }
 @media print {
  #disk td:is(.method,.lurker,.suggested) { width: auto; min-width: 0; }
@@ -40,8 +49,8 @@
 <a href="#file">File encryption</a>
 <a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/README.md">Research index</a></nav></header><main><div class="controls"><label for="filter">Find a function or parameter</label><input id="filter" type="search" placeholder="e.g. hash, password, signature, --cipher" autocomplete="off"><span id="filter-status" role="status" aria-live="polite"></span></div><div class="legend"><span><strong>Fixed / no selector</strong> — implemented, but not user-tunable here.</span><span><strong>—</strong> — no corresponding CLI control in the researched scope.</span><span><strong>External / development</strong> — outside the released tool interface.</span></div>
 <section id="disk">
-<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="44">9 methods · 44 groups</span></div>
-<p class="section-note">The <strong>Lurker suggested</strong> column proposes a common vocabulary for LUKS1, LUKS2 and VeraCrypt. Read <strong>Lurker CLI</strong> for existing syntax. Each suggestion explains whether to keep, extend or add a command, leave a setting fixed, or omit a control.</p>
+<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="46">9 methods · 46 groups</span></div>
+<p class="section-note">The <strong>Lurker suggested</strong> column proposes a common vault lifecycle across all nine methods, using cryptsetup and VeraCrypt as naming references. Read <strong>Lurker CLI</strong> for existing syntax. Each suggestion explains whether to keep, extend or add a command, leave a setting fixed, or omit a control.</p>
 <details class="proposal">
 <summary>Suggested vault subcommands · review the proposed syntax</summary>
 <p>Design proposal only. Start with <code>lurker</code> and a verb. Use hyphens for compound verbs and long options. Put paths in the order users act on them. Brackets mark optional arguments and a vertical bar separates alternatives.</p>
@@ -49,9 +58,19 @@
 <dt>Create</dt>
 <dd><code>lurker create [--type TYPE] [--cipher CIPHER] [--filesystem NAME] FILE --size SIZE</code>
 <code>lurker create [--type TYPE] [--cipher CIPHER] [--filesystem NAME] DEVICE --force</code></dd>
-<dt>Mount and close</dt>
-<dd><code>lurker mount [--type TYPE] SOURCE MOUNTPOINT</code>
-<code>lurker unmount [--type TYPE] TARGET</code></dd>
+<dt>Vault lifecycle</dt>
+<dd>
+<table aria-label="Proposed vault state transitions">
+<thead><tr><th scope="col">Action</th><th scope="col">Initial state</th><th scope="col">Final state</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>lurker open <span>[--type TYPE]</span> SOURCE</code></th><td>Closed</td><td>Unlocked</td></tr>
+<tr><th scope="row"><code>lurker close <span>[--type TYPE]</span> SOURCE</code></th><td>Unlocked</td><td>Closed</td></tr>
+<tr><th scope="row"><code>lurker mount <span>[--type TYPE]</span> SOURCE MOUNTPOINT</code></th><td>Closed</td><td>Mounted</td></tr>
+<tr><th scope="row"><code>lurker unmount <span>[--type TYPE]</span> TARGET</code></th><td>Mounted</td><td>Closed</td></tr>
+</tbody>
+</table>
+<p>Choose one pair. Use <code>open</code> and <code>close</code> for access to decrypted storage with the filesystem unmounted. Use <code>mount</code> and <code>unmount</code> for access to files. Each action requires the initial state shown. To switch workflows, return to Closed first.</p>
+</dd>
 <dt>Inspect</dt>
 <dd><code>lurker list</code>
 <code>lurker status TARGET</code>
@@ -68,10 +87,10 @@
 <dd><code>lurker backup-header SOURCE --output FILE</code>
 <code>lurker restore-header SOURCE --input FILE</code></dd>
 <dt>Linux/BSD shutdown hook</dt>
-<dd><code>lurker session-close --type TYPE [--timeout SECONDS] ABSOLUTE_SOURCE</code></dd>
+<dd><code>lurker session-close --type TYPE <span>[--timeout SECONDS]</span> ABSOLUTE_SOURCE</code></dd>
 </dl>
 <p><strong>Paths.</strong> <code>SOURCE</code> is the encrypted file or device. <code>TARGET</code> identifies one active vault by its source or mountpoint. Use <code>--type luks1</code>, <code>--type luks2</code> or <code>--type veracrypt</code> where supported.</p>
-<p><strong>Credentials.</strong> “Key” in a subcommand means a password or keyfile. Use <code>--key-file FILE</code> in place of a password prompt on create, mount, add, test, change or removal. Use <code>--new-key-file FILE</code> for the new credential on add or change.</p>
+<p><strong>Credentials.</strong> “Key” in a subcommand means a password or keyfile. Use <code>--key-file FILE</code> in place of a password prompt on create, open, mount, add, test, change or removal. Use <code>--new-key-file FILE</code> for the new credential on add or change.</p>
 <p><strong>Compatibility.</strong> Keep <code>keyslots</code> as an alias for <code>list-keyslots</code>. Preserve <code>--slot</code> as <code>--new-key-slot</code> on add and <code>--key-slot</code> on removal. Reject conflicting spellings. Existing scripts can keep positional file sizes.</p>
 </details>
 <p class="section-note">Modern cryptsetup 2.8.9 is the LUKS baseline. DragonFly’s 1.1.2-derived LUKS1 interface is older; do not assume modern flags there. VeraCrypt cells describe the Unix CLI; tcplay differences are called out. Apple commands are scoped to macOS 27.2.1. GELI and CGD settings follow the OS versions recorded in their references.</p><p class="scroll-hint">Scroll across for methods and down for parameter groups. Vault headings link to the archived tool references.</p><div class="table-wrap" role="region" aria-label="Vault CLI comparison" tabindex="0"><table><caption>Current and suggested Lurker vault syntax compared with upstream tools</caption><thead><tr><th scope="col">Parameter group</th><th scope="col">Brief explanation</th><th scope="col" class="lurker">Lurker CLI<small>Current subcommands and options</small></th>
@@ -98,11 +117,11 @@
 <td class="method"><code>-c C -l CHUNK softraid0</code></td>
 <td class="method"><code>-c 1C -l CHUNKS softraid0</code></td>
 </tr>
-<tr id="disk-2"><th scope="row">Unlock / activate</th><td>Authenticate and expose decrypted storage; filesystem mounting may be separate.</td><td class="lurker"><code>lurker mount [--type TYPE] SOURCE MOUNTPOINT</code>. Omitted type means auto-detect; no generic open-without-mount action.</td>
-<td class="suggested"><span class="decision">Keep</span><code>mount [--type TYPE] SOURCE MOUNTPOINT</code><p>Unlock and mount in one step as VeraCrypt does. Require the directory to make the destination explicit. A cryptsetup <code>open</code> alone leaves the filesystem unmounted.</p></td>
+<tr id="disk-2"><th scope="row">Open without mounting</th><td>Expose decrypted storage while leaving the filesystem unmounted.</td><td class="lurker">— No standalone <code>open</code> subcommand.</td>
+<td class="suggested"><span class="decision">New</span><code>open [--type TYPE] SOURCE</code><p><strong>Closed → Unlocked</strong>Authenticate and report the decrypted device or volume path. This lets maintenance tools access the storage without mounting its filesystem.</p></td>
 <td class="method"><code>open DEV NAME --type luks</code> creates the mapping. Mount its filesystem separately.</td>
 <td class="method"><code>open DEV NAME --type luks</code> creates the mapping. Mount its filesystem separately.</td>
-<td class="method"><code>--mount VOLUME [MOUNTPOINT]</code> or <code>VOLUME [MOUNTPOINT]</code>. tcplay uses <code>--map NAME --device DEV</code>.</td>
+<td class="method"><code>--filesystem=none VOLUME</code> skips filesystem mounting. tcplay uses <code>--map NAME --device DEV</code>.</td>
 <td class="method"><code>attach</code>; <code>-nomount</code> exposes device only</td>
 <td class="method"><code>unlockVolume</code>; <code>-nomount</code>; then <code>diskutil mount</code></td>
 <td class="method"><code>attach</code> exposes <code>.eli</code></td>
@@ -110,20 +129,44 @@
 <td class="method">Same <code>-c C</code> action assembles existing metadata</td>
 <td class="method">Same <code>-c 1C</code> action assembles existing metadata</td>
 </tr>
-<tr id="disk-3"><th scope="row">Close / deactivate</th><td>Remove decrypted access after filesystem users are finished.</td><td class="lurker"><code>lurker unmount [--type TYPE] TARGET</code>; <code>umount</code> is an alias. <code>session-close</code> is a Linux/BSD shutdown hook, not suspend.</td>
-<td class="suggested"><span class="decision">Keep</span><code>unmount [--type TYPE] TARGET</code><p>Unmount the filesystem before closing its mapping. Require one target so omission can never close every volume as in VeraCrypt. Retain <code>umount</code> as an alias.</p></td>
-<td class="method">Unmount the filesystem first, then <code>close NAME</code> removes the mapping.</td>
-<td class="method">Unmount the filesystem first, then <code>close NAME</code> removes the mapping.</td>
-<td class="method"><code>--unmount TARGET</code>; omission closes all. tcplay: <code>--unmap NAME</code></td>
-<td class="method"><code>detach DEVICE</code>; <code>unmount</code> only unmounts the filesystem</td>
-<td class="method"><code>lockVolume</code> unmounts and locks</td>
+<tr id="disk-3"><th scope="row">Close an unlocked vault</th><td>Release decrypted storage after maintenance.</td><td class="lurker">— No standalone <code>close</code> subcommand. <code>session-close</code> is a Linux/BSD shutdown hook.</td>
+<td class="suggested"><span class="decision">New</span><code>close [--type TYPE] SOURCE</code><p><strong>Unlocked → Closed</strong>Identify the session by the same source used for <code>open</code>. Refuse to close a mounted or busy device so active users keep their access.</p></td>
+<td class="method"><code>close NAME</code> removes the mapping.</td>
+<td class="method"><code>close NAME</code> removes the mapping.</td>
+<td class="method"><code>--unmount TARGET</code> releases the virtual device. tcplay uses <code>--unmap NAME</code>.</td>
+<td class="method"><code>detach DEVICE</code></td>
+<td class="method"><code>lockVolume</code></td>
 <td class="method"><code>detach</code> / <code>stop</code></td>
 <td class="method"><code>-u CGD</code>; <code>-U</code> for a list</td>
 <td class="method"><code>-d VOLUME</code></td>
 <td class="method"><code>-d VOLUME</code></td>
 </tr>
+<tr id="disk-mount"><th scope="row">Mount a vault</th><td>Unlock the vault and mount its filesystem in one action.</td><td class="lurker"><code>lurker mount [--type TYPE] SOURCE MOUNTPOINT</code>. Omit the type for automatic detection.</td>
+<td class="suggested"><span class="decision">Keep</span><code>mount [--type TYPE] SOURCE MOUNTPOINT</code><p><strong>Closed → Mounted</strong>Require a destination directory. Starting from Closed lets this command own the full session, including the mapping that <code>unmount</code> will release.</p></td>
+<td class="method"><code>open</code> then mount the mapped filesystem.</td>
+<td class="method"><code>open</code> then mount the mapped filesystem.</td>
+<td class="method"><code>--mount VOLUME [MOUNTPOINT]</code> or <code>VOLUME [MOUNTPOINT]</code>. With tcplay, mount separately after mapping.</td>
+<td class="method"><code>attach</code> with filesystem mounting enabled.</td>
+<td class="method"><code>unlockVolume</code> normally mounts the volume.</td>
+<td class="method"><code>attach</code> then mount the filesystem on the decrypted provider.</td>
+<td class="method">Configure the CGD device, then mount its filesystem.</td>
+<td class="method">Assemble the encrypted volume, then mount its filesystem.</td>
+<td class="method">Assemble the encrypted mirror, then mount its filesystem.</td>
+</tr>
+<tr id="disk-unmount"><th scope="row">Unmount a vault</th><td>Unmount the filesystem and release decrypted storage.</td><td class="lurker"><code>lurker unmount [--type TYPE] TARGET</code>. Alias <code>umount</code>.</td>
+<td class="suggested"><span class="decision">Keep</span><code>unmount [--type TYPE] TARGET</code><p><strong>Mounted → Closed</strong>Require one target. Finish only after both filesystem unmount and vault closure succeed. No separate <code>close</code> is needed. Keep the <code>umount</code> alias.</p></td>
+<td class="method">Unmount the filesystem, then <code>close NAME</code>.</td>
+<td class="method">Unmount the filesystem, then <code>close NAME</code>.</td>
+<td class="method"><code>--unmount TARGET</code> handles both steps. Omitting the target closes all volumes. With tcplay, unmount before <code>--unmap NAME</code>.</td>
+<td class="method"><code>detach DEVICE</code> unmounts and detaches the image.</td>
+<td class="method"><code>lockVolume</code> unmounts and locks the volume.</td>
+<td class="method">Unmount, then <code>detach</code> the provider.</td>
+<td class="method">Unmount, then <code>cgdconfig -u CGD</code>.</td>
+<td class="method">Unmount, then <code>bioctl -d VOLUME</code>.</td>
+<td class="method">Unmount, then <code>bioctl -d VOLUME</code>.</td>
+</tr>
 <tr id="disk-4"><th scope="row">Inspect / identify</th><td>Read format metadata, active state, or available algorithms.</td><td class="lurker"><code>lurker keyslots SOURCE</code> inspects Linux LUKS slots. <code>lurker list</code> lists active native BSD volumes only. No general dump or format-test command.</td>
-<td class="suggested"><span class="decision">Extend</span><code>list</code><code>status TARGET</code><code>inspect SOURCE</code><p>Extend BSD <code>list</code> to enumerate active vaults. Add <code>status</code> for one session and <code>inspect</code> for stored LUKS metadata. Show VeraCrypt properties only for an unlocked session. A failed LUKS probe cannot identify VeraCrypt.</p></td>
+<td class="suggested"><span class="decision">Extend</span><code>list</code><code>status TARGET</code><code>inspect SOURCE</code><p>Extend BSD <code>list</code> to show Unlocked and Mounted vaults. Use <code>status</code> for one session and <code>inspect</code> for stored LUKS metadata. Show VeraCrypt properties only for active sessions. A failed LUKS probe cannot identify VeraCrypt.</p></td>
 <td class="method"><code>status NAME</code> for a mapping. <code>isLuks DEV</code>, <code>luksDump DEV</code> and <code>luksUUID DEV</code> for metadata.</td>
 <td class="method"><code>status NAME</code> for a mapping. <code>isLuks DEV</code>, <code>luksDump DEV</code> and <code>luksUUID DEV</code> for metadata. JSON via <code>luksDump --dump-json-metadata</code>.</td>
 <td class="method"><code>--list</code> enumerates mounts. <code>--volume-properties MOUNTED</code> describes an unlocked volume. tcplay offers <code>--info</code> and <code>--info-mapped</code>.</td>
@@ -387,7 +430,7 @@
 <td class="method empty" aria-label="No corresponding CLI control">—</td>
 </tr>
 <tr id="disk-26"><th scope="row">Format version / compatibility</th><td>Select or convert metadata formats independently of the cipher.</td><td class="lurker"><code>--type luks1</code> selects LUKS1; <code>--type luks</code> creates LUKS2 on Linux. Note: <code>--type luks2</code> is not accepted. No format-convert action.</td>
-<td class="suggested"><span class="decision">Extend</span><code>--type luks1|luks2|veracrypt</code><p>Match cryptsetup’s version names. On Linux, retain <code>luks</code> for LUKS2 creation and either version on mount. Explicit versions must match. Omit the type for host defaults on create or detection on mount. Never convert on mount.</p></td>
+<td class="suggested"><span class="decision">Extend</span><code>--type luks1|luks2|veracrypt</code><p>Match cryptsetup’s version names. On Linux, retain <code>luks</code> for LUKS2 creation and either version on open or mount. Omit the type for host defaults on create or detection on open and mount. Reject explicit version mismatches without converting.</p></td>
 <td class="method"><code>--type luks1</code>; <code>convert --type luks2</code> subject to constraints</td>
 <td class="method"><code>convert --type luks1</code> only for compatible metadata/PBKDF2 slots</td>
 <td class="method">Normal/hidden layout; tcplay PRF suffix <code>-VC</code> selects VeraCrypt header family</td>
@@ -531,7 +574,7 @@
 <td class="method">Mirroring is redundancy, not a sector MAC</td>
 </tr>
 <tr id="disk-38"><th scope="row">Volume labels / identity / hints</th><td>Change human-readable names, UUIDs or password reminders.</td><td class="lurker"><code>mount/unmount -t TAG</code> names a Linux LUKS mapper. Note: this is not a persistent label/UUID; no password-hint control.</td>
-<td class="suggested"><span class="decision">Extend</span><code>mount --tag TAG</code><code>unmount --tag TAG</code><p>Give <code>-t</code> a long spelling for the Linux LUKS mapper suffix. The tag lasts for the mapping. Reserve label and UUID terminology for persistent metadata.</p></td>
+<td class="suggested"><span class="decision">Extend</span><code>open|close --tag TAG</code><code>mount|unmount --tag TAG</code><p>Give <code>-t</code> a long spelling for the Linux LUKS mapper suffix. The tag lasts for the mapping. Reserve label and UUID terminology for persistent metadata.</p></td>
 <td class="method"><code>luksUUID --uuid UUID</code></td>
 <td class="method">Same; <code>config --label --subsystem</code></td>
 <td class="method empty" aria-label="No corresponding CLI control">—</td>
@@ -591,7 +634,7 @@
 <td class="method">Same</td>
 </tr>
 <tr id="disk-43"><th scope="row">Exceptional close / force</th><td>Bypass ordinary safeguards or defer deactivation; action-specific.</td><td class="lurker"><code>create -F/--force</code> permits replacement/device creation only. Note: it cannot force mount/unmount; normal close can refuse busy volumes.</td>
-<td class="suggested"><span class="decision">Keep</span><code>create --force</code><p>Limit force to permitted file replacement or explicit device initialization. Retain target checks. Fail on busy unmounts so callers know the vault is still in use.</p></td>
+<td class="suggested"><span class="decision">Keep</span><code>create --force</code><p>Limit force to permitted file replacement or explicit device initialization. Retain target checks. Refuse to force a busy <code>close</code> or <code>unmount</code>.</p></td>
 <td class="method"><code>close --deferred|--cancel-deferred</code></td>
 <td class="method">Same</td>
 <td class="method"><code>--force</code>; Linux <code>--emergency-unmount</code></td>
@@ -1027,7 +1070,7 @@ const sections=[...document.querySelectorAll('main section')];
 function filterRows(){
  const terms=input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);let total=0,shown=0;
  for(const section of sections){
-  const rows=[...section.querySelectorAll('tbody tr')];let visible=0;
+  const rows=[...section.querySelectorAll('.table-wrap tbody tr')];let visible=0;
   for(const row of rows){const content=row.textContent.toLowerCase();row.hidden=!terms.every(term=>content.includes(term));if(!row.hidden)visible++;}
   total+=rows.length;shown+=visible;
   section.querySelector('.count').textContent=`${rows[0].querySelectorAll('td.method').length} methods · ${visible} / ${rows.length} groups`;
