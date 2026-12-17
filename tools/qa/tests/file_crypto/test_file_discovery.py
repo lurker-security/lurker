@@ -24,6 +24,8 @@ class FileDiscoveryControls(unittest.TestCase):
     def test_openssl_includes_eopenssl_and_all_versioned_homebrew_fallbacks(self):
         paths = discovery_candidates('openssl', '/private/tools:/usr/bin')
         self.assertEqual(paths[0], '/private/tools/openssl')
+        for name in ('eopenssl', 'eopenssl40', 'eopenssl35'):
+            self.assertIn('/usr/local/bin/' + name, paths)
         self.assertTrue(set(OPENSSL_FALLBACKS).issubset(paths))
         self.assertEqual(len(paths), len(set(paths)))
 

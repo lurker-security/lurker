@@ -4,7 +4,8 @@ import posixpath
 
 
 GPG_DIRECTORIES = ('/opt/homebrew/bin', '/usr/pkg/bin', '/usr/local/bin', '/usr/bin')
-OPENSSL_FALLBACKS = ('/usr/local/bin/eopenssl', '/opt/homebrew/opt/openssl@4/bin/openssl',
+OPENSSL_FALLBACKS = ('/usr/local/bin/eopenssl', '/usr/local/bin/eopenssl40', '/usr/local/bin/eopenssl35',
+                     '/opt/homebrew/opt/openssl@4/bin/openssl',
                      '/usr/local/opt/openssl@4/bin/openssl', '/opt/homebrew/opt/openssl@3/bin/openssl',
                      '/usr/local/opt/openssl@3/bin/openssl', '/usr/local/bin/openssl',
                      '/usr/pkg/bin/openssl', '/usr/bin/openssl')
