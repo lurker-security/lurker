@@ -6,7 +6,7 @@ Homebrew on macOS and components shipped with Lurker. They exclude the AUR,
 third-party repositories, testing branches and private development builds.
 
 **December 2026** · Arch Linux, Debian 13, Ubuntu 26.10, Fedora 45,
-openSUSE Leap 16.1, Gentoo stable, macOS 27, FreeBSD 15.2, OpenBSD 8.0,
+openSUSE 16.1, Gentoo stable, macOS 27, FreeBSD 15.2, OpenBSD 8.0,
 NetBSD 11.1 and DragonFly BSD 6.4.2.
 
 **Legend**
@@ -22,7 +22,7 @@ resistance of symmetric ciphers.
 
 ## Vault encryption
 
-| Method | Arch | Debian | Ubuntu | Fedora | Leap | Gentoo | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly |
+| Method | Arch | Debian | Ubuntu | Fedora | openSUSE | Gentoo | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | VeraCrypt | S | S | S | S | S | S | S | S | S | - | S |
 | LUKS2 | S | S | S | S | S | S | - | - | - | - | - |
@@ -39,7 +39,7 @@ Both Linux VeraCrypt privilege modes use the same encryption profile.
 
 ## Directory encryption
 
-| Method | Arch | Debian | Ubuntu | Fedora | Leap | Gentoo | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly |
+| Method | Arch | Debian | Ubuntu | Fedora | openSUSE | Gentoo | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | gocryptfs | S | S | S | S | S | S | S | S | - | - | - |
 | CryFS 1.x | S | S | S | S | S | S | S | S | S | S | - |
@@ -51,7 +51,7 @@ require writable FUSE from the 6.5 development kernel.
 
 ## Single-file encryption
 
-| Method | Arch | Debian | Ubuntu | Fedora | Leap | Gentoo | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly |
+| Method | Arch | Debian | Ubuntu | Fedora | openSUSE | Gentoo | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | age | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | GnuPG (OpenPGP) | ○ | ○ | ○ | ○ | △¹ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -61,7 +61,7 @@ Lurker embeds age on all eleven platforms. GnuPG 2.4 lacks
 `--require-pqc-encryption`. OpenSSL 3.5 lacks ML-KEM support in CMS.
 Where **○** appears, users can still encrypt with shared credentials.
 
-1. **openSUSE Leap** ships GnuPG 2.5.5. It exposes the PQ option but fails
+1. **openSUSE** ships GnuPG 2.5.5. It exposes the PQ option but fails
    protected Kyber key generation. GnuPG 2.5.14 adds the required agent support.
    https://lists.gnupg.org/pipermail/gnupg-announce/2025q4/000499.html
 2. **FreeBSD and NetBSD** have working OpenSSL 3.6.5 packages. Upstream
@@ -84,9 +84,9 @@ These are the platform packages on the [build targets](PLATFORMS.md#stable-insta
 Recheck capabilities after upgrades.
 
 - **GnuPG** · 2.4.7 on Debian, 2.4.9 on Arch, Ubuntu and Fedora, 2.5.5 on
-  Leap, 2.5.22 on NetBSD and 2.5.24 on Gentoo, macOS, FreeBSD, OpenBSD and
+  openSUSE, 2.5.22 on NetBSD and 2.5.24 on Gentoo, macOS, FreeBSD, OpenBSD and
   DragonFly BSD.
-- **OpenSSL** · 3.5.0 on Leap, 3.5.9 on DragonFly BSD, 3.5.10 on Debian
+- **OpenSSL** · 3.5.0 on openSUSE, 3.5.9 on DragonFly BSD, 3.5.10 on Debian
   and Gentoo, 3.6.5 on FreeBSD and NetBSD, 4.0.3 on Ubuntu and OpenBSD,
   4.0.4 on Fedora and 4.1.1 on Arch and macOS.
 
