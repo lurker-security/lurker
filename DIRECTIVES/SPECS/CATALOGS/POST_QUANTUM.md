@@ -23,33 +23,25 @@ uses 32 random bytes for a passphrase or keyfile.
 - **○** The method is available, but the indicated operation lacks PQ support.
 - **`-`** Lurker does not offer this method on the platform.
 
-**CNSA 2.0** compares the algorithms with the NSA's Commercial National
-Security Algorithm Suite 2.0. It specifies AES-256 for encryption,
-ML-KEM-1024 for public-key establishment and SHA-384 or SHA-512 for hashing.
-**Cipher only** confirms AES-256 for data. **Partial** means the recipient
-profile matches some requirements but does not enforce all of them.
-Lurker makes no claim of full suite compliance or NSA approval.
-
 ## Vault encryption
 
-| Method | Arch | Debian | Ubuntu | Fedora | openSUSE | Gentoo | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly | CNSA 2.0 |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | --- |
-| VeraCrypt | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | ✓ | Cipher only |
-| LUKS2 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | - | - | - | - | Cipher only |
-| LUKS1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | - | - | - | ✓ | Cipher only |
-| Apple Encrypted Disk Image | - | - | - | - | - | - | △ | - | - | - | - | Cipher only |
-| APFS Encrypted | - | - | - | - | - | - | △ | - | - | - | - | Unverified |
-| GELI | - | - | - | - | - | - | - | ✓ | - | - | - | Cipher only |
-| softraid CRYPTO | - | - | - | - | - | - | - | - | ✓ | - | - | Cipher only |
-| softraid RAID1C | - | - | - | - | - | - | - | - | ✓ | - | - | Cipher only |
-| CGD | - | - | - | - | - | - | - | - | - | ✓ | - | Cipher only |
+| Method | Arch | Debian | Ubuntu | Fedora | openSUSE | Gentoo | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| VeraCrypt | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | ✓ |
+| LUKS2 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | - | - | - | - |
+| LUKS1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | - | - | - | ✓ |
+| Apple Encrypted Disk Image | - | - | - | - | - | - | △ | - | - | - | - |
+| APFS Encrypted | - | - | - | - | - | - | △ | - | - | - | - |
+| GELI | - | - | - | - | - | - | - | ✓ | - | - | - |
+| softraid CRYPTO | - | - | - | - | - | - | - | - | ✓ | - | - |
+| softraid RAID1C | - | - | - | - | - | - | - | - | ✓ | - | - |
+| CGD | - | - | - | - | - | - | - | - | - | ✓ | - |
 
 The [vault ratings](VAULTS.md) cover **AES-256** with a strong password
 or supported keyfile. These profiles protect the volume key without a
 public-key exchange. For AES-XTS, a 512-bit key pair contains two 256-bit
-keys. For VeraCrypt and LUKS, the ticks apply to the AES option. The
-alternative Serpent and Twofish ciphers fall outside CNSA 2.0. Both Linux
-VeraCrypt privilege modes use the same encryption profile.
+keys. For VeraCrypt and LUKS, the ticks apply to the AES option. Both
+Linux VeraCrypt privilege modes use the same encryption profile.
 
 - **Apple Encrypted Disk Image** requests AES-256 from `hdiutil`. Lurker
   does not verify how macOS wraps the image key under the password.
@@ -59,12 +51,12 @@ VeraCrypt privilege modes use the same encryption profile.
 
 ## Directory encryption
 
-| Method | Arch | Debian | Ubuntu | Fedora | openSUSE | Gentoo | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly | CNSA 2.0 |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | --- |
-| gocryptfs | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | - | - | Cipher only |
-| CryFS 1.x | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | Cipher only |
-| Cryptomator | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | - | - | Cipher only |
-| PEFS | - | - | - | - | - | - | - | ✓ | - | - | - | Cipher only |
+| Method | Arch | Debian | Ubuntu | Fedora | openSUSE | Gentoo | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| gocryptfs | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | - | - |
+| CryFS 1.x | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - |
+| Cryptomator | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | - | - |
+| PEFS | - | - | - | - | - | - | - | ✓ | - | - | - |
 
 The [directory profiles](FOLDERS.md#directory-create-profiles) use AES-256
 for file contents. gocryptfs, CryFS and Cryptomator use scrypt for password
@@ -73,26 +65,16 @@ require writable FUSE from the 6.5 development kernel.
 
 ## Single-file encryption
 
-| Method | Arch | Debian | Ubuntu | Fedora | openSUSE | Gentoo | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly | CNSA 2.0 |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | --- |
-| age | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | No match |
-| GnuPG (OpenPGP) | ○ | ○ | ○ | ○ | △¹ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Partial |
-| OpenSSL CMS | ✓ | ○ | ✓ | ✓ | ○ | ○ | ✓ | ✓² | △³ | ✓² | △⁴ | Partial |
+| Method | Arch | Debian | Ubuntu | Fedora | openSUSE | Gentoo | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| age | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GnuPG (OpenPGP) | ○ | ○ | ○ | ○ | △¹ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| OpenSSL CMS | ✓ | ○ | ✓ | ✓ | ○ | ○ | ✓ | ✓² | △³ | ✓² | △⁴ |
 
 The platform symbols here rate **new public-key encryption**. GnuPG 2.4
 lacks `--require-pqc-encryption`. OpenSSL 3.5 lacks ML-KEM support in CMS.
 Where **○** appears, the [shared-secret modes](FILES.md#encryption-profiles)
 still offer quantum-resistant encryption with a strong random credential.
-
-- **age** uses hybrid ML-KEM-768 recipients and ChaCha20-Poly1305 for data.
-  Lurker embeds it on all eleven platforms.
-- **GnuPG** enforces PQ recipients and AES-256 but accepts multiple PQ
-  subkey types. It does not require ML-KEM-1024 for every recipient.
-- **OpenSSL CMS** pairs AES-256-GCM with ML-KEM-768 or ML-KEM-1024.
-  Only 1024 matches the CNSA key establishment parameter. Even with 1024,
-  the [tested CMS profile](../../TEST_SUITES/FILE_CRYPTO.md#e07-implementation-and-tool-controls)
-  uses HKDF-SHA256. The draft CNSA 2.0 S/MIME profile specifies HKDF
-  with SHA-384 or SHA-512.
 
 1. **openSUSE** ships GnuPG 2.5.5. It exposes the PQ option but fails
    protected Kyber key generation. GnuPG 2.5.14 adds the required agent support.
@@ -125,6 +107,26 @@ Recheck capabilities after upgrades.
 
 </details>
 
+## Note on NSA CNSA 2.0
+
+The NSA's Commercial National Security Algorithm Suite 2.0 specifies
+AES-256 for encryption, ML-KEM-1024 for public-key establishment and
+SHA-384 or SHA-512 for hashing. A PQ tick does not establish CNSA 2.0
+compliance or NSA approval.
+
+- **Vaults and directories** match the cipher requirement when they use
+  AES-256. Serpent and Twofish fall outside the suite. The native APFS
+  key size remains unverified.
+- **age** uses hybrid ML-KEM-768 recipients and ChaCha20-Poly1305 for data.
+  Neither matches the corresponding CNSA 2.0 requirement.
+- **GnuPG** enforces AES-256 and PQ recipients but accepts subkeys other
+  than ML-KEM-1024.
+- **OpenSSL CMS** uses AES-256-GCM and accepts ML-KEM-768 or ML-KEM-1024.
+  Only the latter matches the key establishment requirement. Even then,
+  the [tested CMS profile](../../TEST_SUITES/FILE_CRYPTO.md#e07-implementation-and-tool-controls)
+  uses HKDF-SHA256. The draft CNSA 2.0 S/MIME profile specifies HKDF
+  with SHA-384 or SHA-512.
+
 ## Recipient requirements
 
 Lurker requires post-quantum cryptography (PQC) for **every public-key
@@ -138,9 +140,9 @@ public keys. [Shared credentials and decryption](FILES.md#credentials) work
 independently of the requirement for new recipients. Vault builds, vault
 operations and folder encryption do not require PQC.
 
-- **age** embeds support for hybrid native (`age1pq1…`) and tagged
-  (`age1tagpq1…`) recipients. Lurker checks every recipient line in every
-  supplied file.
+- Lurker embeds **age** on all eleven platforms and accepts hybrid native
+  (`age1pq1…`) and tagged (`age1tagpq1…`) recipients. Lurker checks every
+  recipient line in every supplied file.
 - **GnuPG** receives `--require-pqc-encryption`. Every recipient needs a
   usable PQ encryption subkey, whether supplied by fingerprint or public
   key file.
