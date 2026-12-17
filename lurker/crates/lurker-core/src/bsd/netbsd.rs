@@ -6,6 +6,7 @@
 //! operation and never clears a device it did not successfully configure.
 use super::{args, exec, Credential, Registry, Session};
 use crate::{AppError, AppResult, CreateCipher, CreateFilesystem};
+mod exfat;
 mod filesystems;
 mod physical;
 pub(super) use filesystems::{

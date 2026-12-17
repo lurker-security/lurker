@@ -72,7 +72,7 @@ fn ensure_ntfs_socket_limit() -> AppResult<()> {
     let value = exec("/sbin/sysctl", &args(&["-n", "kern.sbmax"]), None)?;
     validate_ntfs_socket_limit(&value)
 }
-fn raw(device: &str) -> String {
+pub(super) fn raw(device: &str) -> String {
     format!("/dev/r{}", device.trim_start_matches("/dev/"))
 }
 fn partition(device: &str) -> AppResult<String> {
@@ -149,7 +149,7 @@ pub(in super::super) fn make_selected_filesystem(
             )?;
         }
         CreateFilesystem::Exfat => {
-            exec("/usr/pkg/sbin/mkexfatfs", &args(&[&inner]), None)?;
+            super::exfat::format(device, &inner)?;
         }
         CreateFilesystem::Ntfs => {
             exec("/usr/pkg/sbin/mkntfs", &args(&["-F", "-Q", &inner]), None)?;
@@ -333,8 +333,9 @@ pub(in super::super) fn mount_filesystem(
             "/sbin/mount_ffs"
         }
         "exfat" => {
+            super::exfat::verify(mapped, &device)?;
             argv = args(&["-o", &options]);
-            "/usr/pkg/sbin/mount.exfat"
+            "/usr/pkg/sbin/mount.exfat-fuse"
         }
         "ntfs" => {
             ensure_ntfs_socket_limit()?;

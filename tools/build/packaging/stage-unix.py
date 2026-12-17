@@ -48,7 +48,7 @@ TOOLS = {
                 "pefs": ["pefs", "mount", "umount"], "gocryptfs": ["mount_fusefs"],
                 "cryfs": ["mount_fusefs", "umount"], "cryptomator": ["mount_fusefs"]},
     "NetBSD": {"cgd": ["cgdconfig", "vnconfig", "newfs", "mount", "umount",
-                       "mkntfs", "ntfs-3g", "mkexfatfs", "mount.exfat-fuse"],
+                       "mkntfs", "ntfs-3g", "mkexfatfs", "exfatfsck", "mount.exfat-fuse"],
                "cryfs": ["umount"]},
     "OpenBSD": {"softraid": ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount"],
                 "raid1c": ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount"],
