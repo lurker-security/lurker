@@ -15,11 +15,13 @@ read/write, close it normally and reopen it with the data intact.
   restrictions do not lower a disk/container filesystem cell. Routine packages,
   drivers, configuration and matching kernel modules are prerequisites, not
   filesystem limitations by themselves.
-- Use eligible OS-native facilities and established external tools/drivers.
-  Filesystem drivers remain host prerequisites; independent encryption engines
-  are packaged privately according to the product architecture.
-- Document required packages, versions, configuration and established patches.
-  Reproducible configured kernel builds are allowed under the [kernel integration policy](../SPECS/DEVELOPMENT.md); Lurker-invented kernel code is excluded.
+- Qualify the packaged workflow on a stable OS using its documented
+  prerequisites. Follow the [kernel integration policy](../SPECS/DEVELOPMENT.md#kernel-integration-boundary).
+  Report the packages and OS settings needed. A pass that depends on users
+  patching or rebuilding the host kernel cannot qualify stable support.
+- Exclude combinations with demonstrated corruption or data loss until a
+  fix passes the affected checks. Keep the exclusion specific to the failing
+  combination.
 - Use the approved profiles and variations in the [product encryption profiles](../SPECS/ENCRYPTION.md). A round's brief
   defines its host inventory, device samples and resource limits; it does not
   weaken this acceptance benchmark.

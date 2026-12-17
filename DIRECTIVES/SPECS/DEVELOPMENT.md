@@ -4,74 +4,34 @@ Use the [environment setup](../ENVIRONMENT_SETUP/README.md), [build and packagin
 
 ## First-release technique boundary
 
-Use practical, proven upstream/OS capabilities and established integration
-practices. Do not introduce an unproven Lurker invention to make an unsupported
-capability appear supported. This applies to userspace security/allocator,
-provider and lifecycle designs as well as kernel work. Describe experimental designs
-in the [roadmap](../ROADMAP/README.md). Link to inactive source samples and
-their manifests in [research](../../docs/research/). Keep experiments and
-their dependencies out of current product, build, packaging and normal test
-workflows. Reconsideration requires an explicit user decision, separate
-review and qualification.
+Target the latest stable release of each OS. Assess each feature as if users
+installed Lurker and its dependencies through the platform's package manager.
+Debian `contrib` is eligible. Lurker can ship its own userspace helpers and patches
+under the [packaging rules](CROSS_PLATFORMS.md#integration-and-release-requirements).
+
+Keep existing experimental work, including kernel and system modifications,
+in the repository. An experimental Lurker release could use it in the future.
+No such release is defined. For now, do not apply, build, install, run, test
+or ship experimental work. Keep its dependencies out of current workflows.
+Preserve [research samples](../../docs/research/) and their
+[roadmap references](../ROADMAP/README.md) until explicitly reconsidered.
 
 ## Kernel integration boundary
 
-Lurker integrates established kernel capabilities; it does not act as an
-experimental kernel developer. Judge a change by its provenance, maturity and
-technical effect, not whether it is needed specifically to make Lurker work.
-The phrase "Lurker-specific kernel patch" is not a reliable scope distinction.
+Stable Lurker may require configuration through mechanisms the OS provides.
+Examples include approving macFUSE and choosing Reduced Security in macOS
+Recovery, loading a packaged module, or adding a hook or module to
+`mkinitcpio` and regenerating the initramfs. A distribution package can
+build its matching module automatically.
 
-**"Novel" means kernel code or behavior invented by Lurker. Applying an
-established pre-made patch does not count as injecting novel code**, even when
-that patch changes kernel code or is applied specifically to enable Lurker.
-Selecting existing kernel parameters or configuration options, including before
-building a kernel, is generally allowed. This is not a blanket ban on patches
-or on newly written ordinary Lurker userspace code.
+A stable feature must not require users to fetch or apply a kernel patch,
+build a custom kernel or manually compile a replacement kernel module.
+This applies even to a published upstream patch. A patch already integrated
+by the OS vendor is fine. If only an experimental system change provides a
+capability, leave that feature unavailable on the affected stable OS.
 
-**Building a customized kernel to support Lurker is allowed.** Its differences
-may consist of existing parameter/configuration selections and established
-pre-made patches or documented guidelines associated with upstream/mainstream
-projects. Provide the exact configuration changes, patch provenance and build
-instructions so a competent OS user can inspect the settings, apply the same
-established inputs and build the kernel themselves. Users must not need to
-review, adopt or maintain kernel code invented by Lurker to use that route.
-The distinction is established inputs versus Lurker-invented kernel code, not
-stock versus customized kernel or whether source files are patched.
-
-The distribution goal is ordinary downloadable software suitable for mainstream
-Linux distribution and BSD repositories. Prefer setup that a technically
-competent user of that OS can reproduce with established tools and instructions.
-Selecting existing supported parameters and configuration options is generally
-in scope. A reproducible customized configuration is acceptable; do not make
-installation depend on maintaining kernel code invented by Lurker or getting
-our new kernel behavior/interface accepted upstream.
-Patch size alone does not establish suitability: a few lines can change an ABI
-or shutdown ordering and create a lasting maintenance obligation. Routine Lurker
-userspace fixes remain in scope; an established external filesystem capability
-must supply the kernel behavior they use.
-
-- **Allowed:** apply pre-made patches, or follow established patch/configuration
-  guidance, for specific well-known upstream or mainstream kernel, driver or
-  OS projects. Applying such a change for Lurker is still in scope. Building
-  and testing that established configuration to verify Lurker integration is
-  also in scope, subject to the round's host and scheduling restrictions.
-- **Out of scope:** invent unproven, unknown or novel kernel code, kernel ABI
-  changes, lifecycle hooks or experimental ports, then use this project to
-  develop and validate that kernel work. A small patch or a passing local test
-  does not make novel kernel development eligible. Newly publishing our own
-  experimental patch does not turn it into an established upstream solution.
-
-This boundary covers host boot kernels, kernel modules and kernels embedded in
-native userspace tools such as LKL. Calling an embedded kernel a library does
-not exempt its kernel changes. Conversely, ordinary userspace integration is
-not automatically kernel development merely because it uses kernel APIs or
-builds an established kernel-based tool.
-
-Record the existing patch or relevant documented procedure, its upstream or
-mainstream project, and the evidence that the approach is already established
-and tested. Evaluate build, header and linker changes by what they do; neither
-their pathname nor implementation language settles the classification. If a
-route requires novel kernel development and no established alternative is
-available, report the capability limitation and continue other in-scope work.
-Eligible kernel-build work remains deferred until ordinary-route assessment is
-finished unless the user explicitly starts a deferred job. Authorization to build a kernel does not authorize experimental kernel development.
+LKL linked into a userspace helper runs inside that process. Lurker may
+develop and ship its own changes to this embedded code without changing
+the host kernel. The same functional, permission and data integrity checks
+apply to patched and unmodified helpers. This permission does not activate
+archived prototypes.
