@@ -7,7 +7,7 @@ Use the [environment setup](../ENVIRONMENT_SETUP/README.md), [build and packagin
 Target the latest stable release of each OS. Assess each feature as if users
 installed Lurker and its dependencies through the platform's package manager.
 Debian `contrib` is eligible. Lurker can ship its own userspace helpers and patches
-under the [packaging rules](CROSS_PLATFORMS.md#integration-and-release-requirements).
+under the [packaging rules](CATALOGS/PLATFORMS.md#integration-and-release-requirements).
 
 Keep existing experimental work, including kernel and system modifications,
 in the repository. An experimental Lurker release could use it in the future.

@@ -5,7 +5,7 @@ Status — TODO
 ## Desired outcome
 
 Each selected backend works on its target OS through the native package.
-The [support matrix](../SPECS/ENCRYPTION.md#approved-backend-scope) records
+The [support matrix](../SPECS/CATALOGS/VAULTS.md#approved-backend-scope) records
 native CLI coverage. An entry stays unqualified until the packaged
 implementation passes the applicable [native cases](../TEST_SUITES/README.md).
 

@@ -56,7 +56,7 @@ indicates incomplete work. Exit 64 indicates invalid input.
 | [Coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements), [inventory](../ENVIRONMENT_SETUP/INVENTORY.md#site-file) and [host profiles](../ENVIRONMENT_SETUP/HOSTS.md) | SSH, passwordless sudo, native identity, host assignments and tools. Record additional coordinator requirements there. |
 | [Package interface](packaging/package-interface.md) | The complete file exchange with QA. Implement one writer and one reader against these examples. |
 | [Build checks](CHECKS.md) and [capacity estimates](CHECKS.md#build-stages-and-capacity) | Preserve the existing source, release and package checks. Separate them from installation. |
-| [Development policy](../SPECS/DEVELOPMENT.md) and [cross-platform policy](../SPECS/CROSS_PLATFORMS.md) | Approved native backends, platform boundaries and builder restrictions. |
+| [Development policy](../SPECS/DEVELOPMENT.md) and [cross-platform policy](../SPECS/CATALOGS/PLATFORMS.md) | Approved native backends, platform boundaries and builder restrictions. |
 
 Keep the eleven-host inventory. Use the assigned physical Mac. Operate only
 inside the supplied SSH hosts. Never install prerequisites, repair a machine,

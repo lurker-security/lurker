@@ -17,7 +17,7 @@ This note records source research and proposed checks. No QEMU/LUKS native
 build, mount, interoperability or fault test was executed for this assessment.
 It does not change support tables, create profiles or authorize implementation.
 The approved scope and profiles remain in
-[ENCRYPTION.md](../../DIRECTIVES/SPECS/ENCRYPTION.md). See the roadmap for
+[vault profiles](../../DIRECTIVES/SPECS/CATALOGS/VAULTS.md). See the roadmap for
 [macOS and Linux interoperability](../../DIRECTIVES/ROADMAP/MACOS_LINUX_INTEROPERABILITY/README.md).
 
 ## Eligible implementations

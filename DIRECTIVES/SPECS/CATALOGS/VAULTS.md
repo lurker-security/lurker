@@ -1,6 +1,7 @@
-# Lurker Encryption Scope and Profiles
+# Vault encryption
 
-Use this file as the source of truth for selected encryption backends and create-time cipher policy.
+These profiles cover encrypted disks, volumes and file containers. See also
+[folder encryption](FOLDERS.md) and [single-file encryption](FILES.md).
 
 The global filesystem goal is **Create + Read/Write**, with one mount/unmount
 workflow and no user-selectable read-only mode. Ordinary mount uses read/write
@@ -10,13 +11,13 @@ requires writable support. Reader-only or import-only support does not complete
 Create + Read/Write, but remains available through the ordinary mount action.
 The README filesystem benchmark uses VeraCrypt or native OS disk/container
 encryption; directory-engine backing limits remain separate. Routine host
-prerequisites alone do not lower a cell. Follow `ARCHITECTURE.md`.
+prerequisites alone do not lower a cell. Follow [architecture](../ARCHITECTURE.md).
 
 ## Approved Backend Scope
 
 ✅ implemented with packaged native CLI lifecycle coverage; 🟦 selected, native qualification incomplete; — outside approved scope. These are backend/format names, not cipher algorithms. A tick does not establish desktop, security-audit or complete fault/release qualification.
 
-Stable availability also depends on the [host requirements](DEVELOPMENT.md#kernel-integration-boundary), including writable FUSE for DragonFly directory vaults.
+Stable availability also depends on the [host requirements](../DEVELOPMENT.md#kernel-integration-boundary), including writable FUSE for DragonFly directory vaults.
 
 | Backend / format | macOS | Linux | FreeBSD | DragonFly BSD | Windows | NetBSD | OpenBSD |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -42,12 +43,8 @@ Stable availability also depends on the [host requirements](DEVELOPMENT.md#kerne
 - Prefer LUKS2 for new Linux volumes; LUKS1 adds compatibility and the DragonFly native path. Do not apply LUKS2/Argon2id format arguments to LUKS1. Qualify DragonFly cryptsetup versions, patches, profiles and disk/file-container behavior before release; selection is not security approval. PEFS needs a matching FreeBSD kernel module. Cryptomator requires create/mount/credential API and application-filesystem validation.
 - Existing profiles below remain authoritative. Select and document profiles for new backends during implementation; do not apply LUKS/VeraCrypt cipher options to folder backends automatically.
 
-The [integration plan](../PLAN/BACKEND_INTEGRATIONS.md) lists outstanding
+The [integration plan](../../PLAN/BACKEND_INTEGRATIONS.md) lists outstanding
 targets and the Windows and BitLocker scope.
-
-## Single-file CLI encryption
-
-Age, GnuPG OpenPGP, and OpenSSL CMS are approved for one-file encryption and decryption in the CLI. Age uses the bundled Rust library and its standard payload and passphrase profiles. New recipient encryption requires hybrid post-quantum native or tagged age keys. GnuPG uses installed tooling and the user's existing keyring. Recipient encryption requires `--require-pqc-encryption`. Passphrase encryption uses AES-256 and iterated, salted SHA-512 S2K with a count of 65011712. OpenSSL CMS uses installed OpenSSL and creates AES-256-GCM recipient envelopes. Certificate encryption accepts ML-KEM-768 and ML-KEM-1024 recipient keys. The file commands run without elevation. The [file encryption specification](FILE_ENCRYPTION.md) records the supported credentials and native validation scope.
 
 ## Physical-device setup scope
 
@@ -130,56 +127,6 @@ the native driver's probe. The defaults below apply to other filesystems.
 - DragonFly unlock validates the LUKS1 header and keyslot geometry for those profiles. It copies at most 16 MiB of metadata into the root-private session registry. The stock `dm_target_linear` module presents that metadata to cryptsetup while the payload stays in the original file. Existing images keep their ownership and on-disk layout.
 - Native BSD disk adapters accept regular file containers through root-authorized native file devices. FreeBSD GELI additionally accepts checked GEOM data providers, and NetBSD CGD accepts checked GPT data wedges. Physical providers use the same identity-checked session journal without an owned vnode lease. Filesystem repair remains manual.
 
-## Directory create profiles
-
-- gocryptfs 2.7: native AES-256-GCM contents, EME names and HKDF; explicit scrypt `N=2^16` for password wrapping.
-- CryFS stable 1.0.3: AES-256-GCM, 16384-byte blocks and the stable upstream scrypt configuration. CryFS 2.x alpha is excluded.
-- DragonFly CryFS uses administrator authorization for the trusted private engine,
-  retaining upstream key allocation and memory locking. Stock libfuse's inherited
-  descriptor interface shares the existing native held-target mount/close path.
-  Creation initializes in protected root storage and reuses the shared invoking-user
-  publication code; the published vault is private to that account. Upstream
-  integrity state persists per caller under `/var/db/lurker-cryfs/`. Block-publication
-  durability and the 180-second startup allowance remain enabled. No custom locked
-  allocator/bootstrap is included. Verify the packaged lifecycle separately.
-- NetBSD CryFS uses host-provided base ReFUSE API 29/puffs as the login user.
-  An administrator must enable native user mounts and grant scoped device
-  access; Lurker checks these prerequisites before changing vault data and never
-  configures them automatically. The host libraries also require the native
-  permission corrections documented in `DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md`: puffs access
-  ABI version 1 and ReFUSE access policy version 2. The CGD NTFS adapter requires
-  puffs version 1 and perfuse access-cache version 1; exFAT/ext4 require the
-  ReFUSE contract, with explicit `default_permissions` for ext4. Core checks
-  administrator-controlled native providers and capability-symbol ownership
-  before the affected create/mount operation. The current resolver requires
-  host libraries under `/usr/lib`. A private provider must preserve these
-  checks for every consumer without replacing base libraries.
-  Native fsid and process birth identities govern
-  session ownership. Ordinary PDF persistence and credential/duplicate/busy
-  controls pass, but base ReFUSE rejects shared writable mappings, so SQLite WAL
-  remains unsupported. Do not weaken cache or durability behavior to hide that
-  host limitation. Packaged and full backing-filesystem qualification remain
-  separate gates.
-- OpenBSD CryFS uses its native base FUSE through administrator authorization.
-  The trusted private engine applies and locks `unveil` after exec using held
-  source/mount/state directory descriptors. Ordinary ciphertext/state I/O uses
-  the invoking account; root is regained only for native mount setup and dropped
-  permanently before filesystem initialization. Creation initializes privately
-  and publishes ciphertext as the caller through held directory descriptors.
-  Per-caller root-controlled records bind source inode, process birth and kernel
-  fsid for discovery and normal close. The fixed CryFS profile is unchanged;
-  size, alternate ciphers, keyfiles and replacement remain unsupported.
-  Backing-filesystem limitations and final packaged qualification are separate
-  from this native integration.
-- Cryptomator format 8: upstream `SIV_GCM` suite (AES-SIV names, AES-GCM contents), with upstream scrypt key wrapping.
-- FreeBSD Cryptomator uses the private native Java runtime and genuine FreeBSD/amd64
-  FUSE3 provider as the login user. It requires managed close protocol 1: a
-  correlated native FSID normal-unmount worker receipt and natural FUSE loop
-  completion precede adapter/CryptoFS disposal. Busy or uncertain close retains
-  the JVM and session. FUSE3 and the fusefs module remain external host
-  prerequisites. See the [FreeBSD test profile](../TEST_SUITES/platforms/FREEBSD.md).
-- gocryptfs, CryFS and Cryptomator accept a password and their fixed format profile. They take no size, keyfile, alternate `--cipher` or destructive replacement option. PEFS has a separate native FreeBSD profile and module qualification.
-- FreeBSD PEFS: AES-256-XTS with PBKDF2/600000, a verifier chain in `.pefs.db` and profile metadata in `.pefs.conf`; password or binary keyfile. Requires the matching kernel module and native utility. Preserve these metadata files with the encrypted directory.
 - Profiles describe implementation policy, not completed platform qualification. Keep matrix entries marked selected until packaged native lifecycle tests pass.
 - Newly created Linux/BSD container files and recovery metadata belong to the authorized invoking user (mode 0600); newly formatted filesystem roots are private to that user (0700). Linux initializes Btrfs root metadata through an empty `mkfs.btrfs --rootdir` seed; BSD uses a journaled private initialization mount. Never change ownership while unlocking existing storage.
 
@@ -213,7 +160,7 @@ the native driver's probe. The defaults below apply to other filesystems.
     Cipher/hash/PIM/keyfile profiles are unchanged. New roots are caller-owned
     0700; ordinary open preserves existing metadata. Apple/mapped/physical and
     read-only providers are not admitted by this route. See
-    [the guardian contract](../../lurker/native/macos/guardian-service.md).
+    [the guardian contract](../../../lurker/native/macos/guardian-service.md).
   - `--random-source=/dev/urandom`
   - `--pim=0`
   - `-k ""` for password authentication, or `-k <keyfile>` with an empty password for keyfile-only authentication
@@ -292,7 +239,7 @@ If cipher choices change, also update:
 
 - Create defaults to `apple` on macOS; Linux defaults to `luks`.
 - Native default: `hdiutil create -type UDIF -fs APFS -volname Lurker -encryption AES-256 -stdinpass`; explicit exFAT or FAT32 uses the same fixed crypto profile.
-- Explicit ext4, NTFS and ZFS use the profile from `workflow.rs`: `hdiutil create -srcdevice <identified-zero-only-virtual-disk> -format UDRW -encryption AES-256 -stdinpass`, then authenticate the encrypted image and format its identified virtual device with native host tools. No existing plaintext or credentials enter the blank source. Filesystem drivers/tools are installed separately; native attachment, process/mount and ZFS GUID identities govern recovery and normal close. See [Apple filesystems](../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
+- Explicit ext4, NTFS and ZFS use the profile from `workflow.rs`: `hdiutil create -srcdevice <identified-zero-only-virtual-disk> -format UDRW -encryption AES-256 -stdinpass`, then authenticate the encrypted image and format its identified virtual device with native host tools. No existing plaintext or credentials enter the blank source. Filesystem drivers/tools are installed separately; native attachment, process/mount and ZFS GUID identities govern recovery and normal close. See [Apple filesystems](../../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
 - Size is specified in MiB. File containers only, minimum 32 MiB for native defaults and 384 MiB for ext4/NTFS/ZFS. Password only; keyfiles are rejected.
 - Encryption protects the virtual disk image; the selected inner filesystem is not separately encrypted. APFS remains the default.
 - AES-256 is fixed. Reject Serpent/Twofish instead of silently ignoring the selected cipher.
@@ -301,7 +248,7 @@ If cipher choices change, also update:
 
 ## Native APFS encrypted data volumes (macOS)
 
-- See [macOS cases](../TEST_SUITES/platforms/MACOS.md) for image and assigned partition coverage.
+- See [macOS cases](../../TEST_SUITES/platforms/MACOS.md) for image and assigned partition coverage.
 - Explicit `apfs` uses `/usr/sbin/diskutil apfs` and its native encryption profile. Password only.
 - File vaults use a plain GUID-partitioned disk image carrying one encrypted APFS volume. The password unlocks the APFS volume.
 - New volumes are encrypted from creation with `addVolume -stdinpassphrase`. File creation stages and publishes through the existing atomic image workflow.

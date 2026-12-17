@@ -66,7 +66,7 @@ passwordless elevation nor loads kernel modules.
 
 ## Filesystem components
 
-Under the [packaging policy](../../SPECS/CROSS_PLATFORMS.md#integration-and-release-requirements),
+Under the [packaging policy](../../SPECS/CATALOGS/PLATFORMS.md#integration-and-release-requirements),
 a package may supply `lurker-fs` and any required private userspace FUSE
 library. Declare which components ship and which the host provides. Check
 the libraries the backend actually loads. Keep the Linux protocol 5 checks

@@ -242,7 +242,7 @@ AES-XTS/password profile. Existing volumes keep their geometry. See the [FreeBSD
 
 DragonFly uses the stock `dm_target_linear` module. Unlock accepts the
 DragonFly LUKS1 cipher and keyslot profiles in
-`DIRECTIVES/SPECS/ENCRYPTION.md` and uses a private metadata copy during each
+`DIRECTIVES/SPECS/CATALOGS/VAULTS.md` and uses a private metadata copy during each
 session. Preserve the complete original container as usual.
 
 ### DragonFly BSD VeraCrypt file containers
@@ -346,9 +346,9 @@ VeraCrypt command reference: https://veracrypt.io/en/Command%20Line%20Usage%20fo
 - `create` defaults to `luks` on Linux and `apple` on macOS. Use `--type veracrypt` or `createvc` for VeraCrypt creation.
 - `create` defaults to `--cipher aes`. The only supported single-cipher create profiles are `aes`, `serpent`, and `twofish`.
 - The create profiles are intentionally hardcoded and opinionated. They are defined in the code, not in an external config file.
-- AES uses the updated LUKS2 + Argon2id profile from `ENCRYPTION.md`.
-- Serpent uses the heavier Argon2id profile from `ENCRYPTION.md`.
-- Twofish uses the `ENCRYPTION.md` sector-size tuning and automatically applies the documented open-time perf flags when a Twofish LUKS header is detected.
+- AES uses the updated LUKS2 + Argon2id profile from `VAULTS.md`.
+- Serpent uses the heavier Argon2id profile from `VAULTS.md`.
+- Twofish uses the `VAULTS.md` sector-size tuning and automatically applies the documented open-time perf flags when a Twofish LUKS header is detected.
 - VeraCrypt create supports the same three single-cipher choices and keeps `SHA-512` fixed. Device creation uses the full device size detected by VeraCrypt, with quick format.
 - On Linux, `mount` recognizes LUKS metadata first; other sources are authenticated as VeraCrypt when opening. Encrypted VeraCrypt headers cannot be identified without the unlock credential. `unmount` reads the active mapper type. Use `--type` to pin the format.
 - Privileged Linux VeraCrypt mounts use `cryptsetup --type tcrypt --veracrypt`, with the same `lurker_*` mapper naming, active-volume listing, filesystem handling, and cleanup as LUKS. Unprivileged mode uses the file-only userspace helpers.

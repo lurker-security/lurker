@@ -35,7 +35,7 @@ On DragonFly 6.4.2, Lurker invokes the base `/sbin/cryptsetup` over a
 file-backed vnode disk and formats UFS inside the mapping. The approved
 AES, Serpent and Twofish profiles use XTS/plain64, 512-bit combined keys
 and PBKDF2/SHA-256. See the
-[encryption specification](../../DIRECTIVES/SPECS/ENCRYPTION.md) for the complete profiles.
+[encryption specification](../../DIRECTIVES/SPECS/CATALOGS/VAULTS.md) for the complete profiles.
 
 The upstream release tree records a 1.1.2 import and local changes for libdm,
 memory locking, LibreSSL compatibility, and an encrypted-disk I/O hang in

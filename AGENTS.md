@@ -4,23 +4,23 @@ Read these before editing:
 
 1. `DIRECTIVES/SPECS/ARCHITECTURE.md`
 2. `DIRECTIVES/SPECS/DEVELOPMENT.md` for development policy
-3. `DIRECTIVES/SPECS/ENCRYPTION.md` if the task touches create defaults, ciphers, crypto flags, or related docs
+3. `DIRECTIVES/SPECS/CATALOGS/VAULTS.md` if the task touches create defaults, ciphers, crypto flags, or related docs
 4. `README.md` only for current user-facing build/install wording
 
 The Rust workspace is in `lurker/`. Run Cargo there or pass `--manifest-path lurker/Cargo.toml` from the repository root. Run repository scripts from the repository root.
 
 Non-negotiables:
 
-- Linux, macOS and the four BSDs follow the approved matrix in `DIRECTIVES/SPECS/ENCRYPTION.md`. Physical-device encryption setup is in scope on all six OSes where feasible. Check the device adapter scope and native qualification for each OS.
+- Linux, macOS and the four BSDs follow the approved matrix in `DIRECTIVES/SPECS/CATALOGS/VAULTS.md`. Physical-device encryption setup is in scope on all six OSes where feasible. Check the device adapter scope and native qualification for each OS.
 - First-class products are `lurker` CLI and `lurker-desktop`, both on top of `lurker-core`.
 - `lurker-helper` is internal. The desktop app uses it; the desktop app must not shell out to the CLI.
-- Use native system facilities for kernel crypto/filesystem operations (`cryptsetup`, formatters, mount tools, BSD base commands, macOS `hdiutil`/`diskutil`). Package third-party encryption engines privately; follow `DIRECTIVES/SPECS/CROSS_PLATFORMS.md`. Never elevate a user-writable private executable. macOS FUSE remains a separately installed prerequisite.
-- Single-file CLI encryption embeds age and uses installed GnuPG and OpenSSL as unprivileged optional dependencies. Follow `DIRECTIVES/SPECS/FILE_ENCRYPTION.md` for these backends.
+- Use native system facilities for kernel crypto/filesystem operations (`cryptsetup`, formatters, mount tools, BSD base commands, macOS `hdiutil`/`diskutil`). Package third-party encryption engines privately; follow `DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md`. Never elevate a user-writable private executable. macOS FUSE remains a separately installed prerequisite.
+- Single-file CLI encryption embeds age and uses installed GnuPG and OpenSSL as unprivileged optional dependencies. Follow `DIRECTIVES/SPECS/CATALOGS/FILES.md` for these backends.
 - Do not reintroduce Tauri, Electron, or any WebView stack.
 - The desktop app is Slint + winit + software renderer.
 - `lurker/crates/lurker-desktop/build.rs` intentionally uses Slint `material`; do not switch styles casually.
 - Create profiles are hardcoded and opinionated. Do not move them into an external config file.
-- If create cipher behavior changes, update `lurker/crates/lurker-core/src/workflow.rs`, `DIRECTIVES/SPECS/ENCRYPTION.md`, and any user-facing docs together.
+- If create cipher behavior changes, update `lurker/crates/lurker-core/src/workflow.rs`, `DIRECTIVES/SPECS/CATALOGS/VAULTS.md`, and any user-facing docs together.
 
 ## Directive lifecycle
 

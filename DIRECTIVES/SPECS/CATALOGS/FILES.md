@@ -1,11 +1,15 @@
 # Single-file encryption
 
 `lurker` reads one regular input file and produces one output file. The
-[CLI](../../lurker/crates/lurker-cli/src/file_cli.rs) calls the
-[file encryption module](../../lurker/crates/lurker-core/src/file_crypto/mod.rs)
+[CLI](../../../lurker/crates/lurker-cli/src/file_cli.rs) calls the
+[file encryption module](../../../lurker/crates/lurker-core/src/file_crypto/mod.rs)
 as the invoking user. The operation does not mount a volume, start the
 desktop helper or request elevation. An archive is an opaque byte stream.
 The file commands do not pack, unpack or compress archives.
+
+## Encryption profiles
+
+Age, GnuPG OpenPGP, and OpenSSL CMS are approved for one-file encryption and decryption in the CLI. Age uses the bundled Rust library and its standard payload and passphrase profiles. New recipient encryption requires hybrid post-quantum native or tagged age keys. GnuPG uses installed tooling and the user's existing keyring. Recipient encryption requires `--require-pqc-encryption`. Passphrase encryption uses AES-256 and iterated, salted SHA-512 S2K with a count of 65011712. OpenSSL CMS uses installed OpenSSL and creates AES-256-GCM recipient envelopes. Certificate encryption accepts ML-KEM-768 and ML-KEM-1024 recipient keys. The file commands run without elevation.
 
 ## Commands
 
@@ -37,20 +41,20 @@ LF or CRLF. age has no shared key file option.
 
 ## Backend behavior
 
-- [age](../../lurker/crates/lurker-core/src/file_crypto/age_backend.rs) streams data
+- [age](../../../lurker/crates/lurker-core/src/file_crypto/age_backend.rs) streams data
   through the embedded Rust library. New recipient encryption accepts native
   and tagged post-quantum recipients. Decryption also accepts compatible
   legacy and SSH identities. Protected identities can prompt for a passphrase.
   The external `age` executable is unnecessary.
-- [GnuPG](../../lurker/crates/lurker-core/src/file_crypto/gpg.rs) uses the installed
+- [GnuPG](../../../lurker/crates/lurker-core/src/file_crypto/gpg.rs) uses the installed
   `gpg`. The read-only key list shows encryption-capable keys and full
   fingerprints. Public-key encryption requires a recipient compatible
   with `--require-pqc-encryption`. Recipient files go directly to
   `--recipient-file` without import. Automatic key retrieval, implicit
   recipients from `gpg.conf` and output compression are disabled.
   GnuPG receives shared passphrases through a pipe.
-- [OpenSSL CMS](../../lurker/crates/lurker-core/src/file_crypto/cms.rs) uses
-  [libcrypto](../../lurker/crates/lurker-core/src/file_crypto/cms/library.rs) for
+- [OpenSSL CMS](../../../lurker/crates/lurker-core/src/file_crypto/cms.rs) uses
+  [libcrypto](../../../lurker/crates/lurker-core/src/file_crypto/cms/library.rs) for
   encryption and shared-credential decryption. The AES-256-GCM
   `AuthEnvelopedData` envelope has independent recipient entries. Password
   recipients use 1,400,000 PBKDF2 iterations. Certificate encryption accepts
@@ -78,7 +82,6 @@ After success the core synchronizes that file, checks the destination again
 and publishes the result. A backend error discards the staged output.
 The input and any pre-existing destination remain intact.
 
-The [encryption profiles](ENCRYPTION.md#single-file-cli-encryption) define
-the algorithm settings. The [host requirements](../ENVIRONMENT_SETUP/FILE_TOOLS.md)
-and [file cases](../TEST_SUITES/FILE_CRYPTO.md) cover external tools,
+The [host requirements](../../ENVIRONMENT_SETUP/FILE_TOOLS.md)
+and [file cases](../../TEST_SUITES/FILE_CRYPTO.md) cover external tools,
 interoperability, credential refusal and output preservation.

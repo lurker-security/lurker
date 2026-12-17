@@ -22,7 +22,7 @@ read/write, close it normally and reopen it with the data intact.
 - Exclude combinations with demonstrated corruption or data loss until a
   fix passes the affected checks. Keep the exclusion specific to the failing
   combination.
-- Use the approved profiles and variations in the [product encryption profiles](../SPECS/ENCRYPTION.md). A round's brief
+- Use the approved profiles and variations in the [product encryption profiles](../SPECS/CATALOGS/VAULTS.md). A round's brief
   defines its host inventory, device samples and resource limits; it does not
   weaken this acceptance benchmark.
 

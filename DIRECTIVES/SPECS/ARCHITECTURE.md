@@ -32,7 +32,7 @@ identifiers such as `CommandAction` retain their existing names.
 
 ## Cross-platform Architecture
 
-[Cross-platform storage behavior](CROSS_PLATFORMS.md) describes request routing, native adapters, shared backend policy and the limits of native qualification.
+[Cross-platform storage behavior](CATALOGS/PLATFORMS.md) describes request routing, native adapters, shared backend policy and the limits of native qualification.
 
 Use one shared core and reusable backend integrations with small OS-specific adapters. Share upstream encryption code and backend policy; isolate native mounts, devices, authorization and discovery. All six Linux distributions use the same Linux integration code, with differences handled through packaging and demonstrated tool capabilities. Do not copy entire workflows per OS or reimplement encryption primitives. The [host profiles](../ENVIRONMENT_SETUP/HOSTS.md) identify the native build and test targets.
 
@@ -105,7 +105,7 @@ check out or rebuild Lurker.
 
 ## Core Invariants
 
-- Use native OS facilities or [private userspace helpers](CROSS_PLATFORMS.md#integration-and-release-requirements)
+- Use native OS facilities or [private userspace helpers](CATALOGS/PLATFORMS.md#integration-and-release-requirements)
   for formatting, mounting and closing filesystems. Host kernel features,
   device access and mount authorization remain OS responsibilities.
 - Keep vault operations on the target OS. Exclude guest VMs, microVMs, WSL
@@ -118,7 +118,7 @@ check out or rebuild Lurker.
 - **The README filesystem table benchmarks VeraCrypt or native OS disk/container encryption.** Qualify directory-encryption backing filesystems separately; their engine-specific limitations do not lower a disk/container filesystem cell. Routine packages, drivers, configuration and matching kernel modules are prerequisites, not filesystem limitations by themselves.
 - Qualify filesystem support with the ordinary create, mount, write, normal close, reopen, verify, append and reopen flow. Research establishes the expected filesystem/driver capabilities; a successful representative Lurker flow with no discovered blocker can fulfill that expectation without an exhaustive filesystem-feature audit. Record every shortcoming against Create + Read/Write, including any historical promise limited to imports or reading.
 - Use the [filesystem qualification benchmark](../TEST_SUITES/SUPPORT.md) when assessing support.
-- Use the [device adapter scope](ENCRYPTION.md#physical-device-setup-scope) for current device routes. Qualify each route separately. BSD physical providers use the identity-checked session journal without vnode detach ownership.
+- Use the [device adapter scope](CATALOGS/VAULTS.md#physical-device-setup-scope) for current device routes. Qualify each route separately. BSD physical providers use the identity-checked session journal without vnode detach ownership.
 - Container defaults: Linux `luks` (LUKS2), macOS `apple`, FreeBSD `geli`, NetBSD `cgd`, OpenBSD `softraid`, DragonFly `luks1`. Explicit Linux `luks1` preserves its compatible PBKDF2 profile. Directory backends are explicit selections with no size or generic cipher option.
 - Apple image encryption is fixed AES-256 at the disk-image layer, with APFS by default and native host-tool routes for explicit exFAT/ext4/NTFS/ZFS. Its profiles remain in `workflow.rs`; it is distinct from FileVault and native APFS-volume encryption.
 - Supported create ciphers: `aes`, `serpent`, `twofish`.
@@ -127,7 +127,7 @@ check out or rebuild Lurker.
 - Linux Btrfs mounts use `compress=zstd`.
 - OpenBSD mounts writable FFS synchronously on CRYPTO, RAID1C, and VeraCrypt. Filesystem repair remains a manual native operation.
 - VeraCrypt tags are unsupported.
-- Do not implement VeraCrypt authentication requiring a password and keyfile together: losing either required credential can lose access to the data. This decision does not prohibit keyfile-only authentication; see the authentication decision in `ENCRYPTION.md`.
+- Do not implement VeraCrypt authentication requiring a password and keyfile together: losing either required credential can lose access to the data. This decision does not prohibit keyfile-only authentication; see the authentication decision in `CATALOGS/VAULTS.md`.
 - The desktop app never invokes the installed CLI binary. Check helper capability flags before sending keyfile or keyslot requests so older helpers cannot ignore credential fields.
 - The helper is an implementation detail for desktop privilege escalation. Protocol 3 covers directory-backend capability negotiation. Directory engines normally run as the login user even when an older request supplies the default privileged mode. PEFS and OpenBSD CryFS use native authorization. OpenBSD CryFS confines vault/state I/O to the invoking account, regains root only for native FUSE setup, and permanently drops privilege before filesystem initialization. Its supervisor and per-caller session registry remain root controlled. Privileged operations require the protocol-3 trusted-tool capability, including plain password requests. Protocol 2 remains accepted only for compatible login-session credential operations. Additive capabilities require supervised directory lifecycle (`folder_supervision_protocol: 1`), owned Linux loop leases (`linux_loop_lease_protocol: 1`), OpenBSD mirror members (`raid1c_members`), authorized BSD native discovery (`native_volume_listing: 1`), macOS Cryptomator underlay fencing (`cryptomator_fence_protocol: 1`), and DragonFly caller-owned directory lifecycle hooks (`dragonfly_directory_protocol: 1`). The Cryptomator fence contract also gates every macOS Auto request so source/session detection cannot bypass an older helper's missing protection. FreeBSD uses the additive `cryptomator_managed_close_protocol: 1` capability for explicit Cryptomator and every Auto request, preventing an older helper from applying generic teardown to a managed JVM session before format/session detection. For native guardian sessions, require protocol 3 and version 1 of `freebsd_native_guardian_protocol` or `macos_native_guardian_protocol` on the corresponding OS. Selecting the DragonFly VeraCrypt filesystem requires `dragonfly_veracrypt_filesystem`. Check these capabilities before sending the request.
 - File-backed create uses same-directory temp files, atomic no-clobber publication without force, and atomic rename with force.
@@ -157,7 +157,7 @@ check out or rebuild Lurker.
 - Change desktop validation/form semantics in `lurker/crates/lurker-desktop/src/logic.rs` and `ui/app-window.slint`.
 - Change desktop helper lookup/spawn behavior in `lurker/crates/lurker-desktop/src/helper.rs`.
 - Change desktop privilege escalation behavior in `lurker/crates/lurker-helper/src/main.rs`.
-- Change cipher profiles only after reading `DIRECTIVES/SPECS/ENCRYPTION.md`.
+- Change cipher profiles only after reading `DIRECTIVES/SPECS/CATALOGS/VAULTS.md`.
 
 ## UI Rules
 
@@ -173,7 +173,7 @@ check out or rebuild Lurker.
 When changing create cipher profiles or create-time crypto defaults, update all of:
 
 - `lurker/crates/lurker-core/src/workflow.rs`
-- `DIRECTIVES/SPECS/ENCRYPTION.md`
+- `DIRECTIVES/SPECS/CATALOGS/VAULTS.md`
 - `README.md` if user-visible behavior changed
 
 If you add or remove a supported create cipher, also update:

@@ -3,11 +3,11 @@
 The CLI and Slint desktop use the same storage model in `lurker-core`.
 The desktop sends requests to `lurker-helper`. The CLI calls the core directly.
 Applications use the mounted filesystem for the duration of the session.
-[Single-file encryption](FILE_ENCRYPTION.md) has a separate CLI interface.
+[Single-file encryption](FILES.md) has a separate CLI interface.
 
 ## Request routing
 
-[Core dispatch](../../lurker/crates/lurker-core/src/lib.rs) checks credentials and
+[Core dispatch](../../../lurker/crates/lurker-core/src/lib.rs) checks credentials and
 platform support first. The shared directory workflow handles eligible folder
 requests before the OS dispatch. Native directory operations such as FreeBSD
 PEFS use the OS adapter. The remaining requests go to the macOS, Linux or BSD
@@ -24,12 +24,12 @@ implementation compiled for the target.
 
 Arch Linux, Debian, Fedora, Gentoo, openSUSE and Ubuntu share one Linux
 implementation. Dependency names, packaging and installed capabilities can
-differ. The [Linux tool resolver](../../lurker/crates/lurker-core/src/system.rs)
+differ. The [Linux tool resolver](../../../lurker/crates/lurker-core/src/system.rs)
 requires cryptsetup on the kernel route. It selects the formatter, mount or
 unmount tool and the VeraCrypt creator according to the operation.
 
-The [backend matrix](ENCRYPTION.md#approved-backend-scope) distinguishes
-selected targets from native CLI coverage. The [device rules](ENCRYPTION.md#physical-device-setup-scope)
+The [backend matrix](VAULTS.md#approved-backend-scope) distinguishes
+selected targets from native CLI coverage. The [device rules](VAULTS.md#physical-device-setup-scope)
 define which operations apply to physical media. Support for a file container
 alone gives no assurance about a device.
 
@@ -47,7 +47,7 @@ credential and format rules. The packages for eligible targets supply
 gocryptfs, stable CryFS 1.x or a Cryptomator helper with CryptoFS and a
 private reduced Java runtime. On macOS, directory engines use local FUSE-T
 with FSKit. The gocryptfs helper requires FUSE-T 1.2.9. The user installs
-the required [macOS FUSE runtime](../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
+the required [macOS FUSE runtime](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
 separately.
 
 Creation needs writable storage. The single mount action selects a writable
@@ -109,7 +109,7 @@ debugger access, memory dumps, swap or hibernation.
   require negotiation before use. Unsupported combinations remain unavailable.
   An additional backend and OS pair requires an explicit scope decision.
 - Packages use target-native builds. Unix layouts include `libexec/lurker/backends`.
-  The [Linux userspace resolver](../../lurker/crates/lurker-core/src/userspace.rs)
+  The [Linux userspace resolver](../../../lurker/crates/lurker-core/src/userspace.rs)
   also recognizes the legacy `userspace` directory. The Mac bundle uses
   `Contents/Helpers`, `Contents/Frameworks` and `Contents/Resources`.
 - Lurker may ship userspace filesystem helpers, formatters and drivers,
@@ -122,7 +122,7 @@ debugger access, memory dumps, swap or hibernation.
   Development overrides apply only to unprivileged execution. Elevated code
   requires administrator-controlled executables, libraries and search paths.
   Installation grants no blanket device access or passwordless sudo rule.
-- [Packaging](../BUILD_AND_PACKAGING/BUILD.md) requires verified source pins,
+- [Packaging](../../BUILD_AND_PACKAGING/BUILD.md) requires verified source pins,
   archive and patch digests, target and build options, dependency inventory,
   ABI checks and licenses. Shared inputs apply where compatible. Target
   patches require a documented reason. Build caches stay outside tracked
@@ -133,7 +133,7 @@ debugger access, memory dumps, swap or hibernation.
   dependencies, Java modules and Cryptomator/CryptoFS each have separate
   terms. Attribution remains separate from Lurker's GPL text. The package
   neither redistributes nor downloads macOS FUSE runtimes.
-- [Native qualification](../TEST_SUITES/README.md) covers shared contracts,
+- [Native qualification](../../TEST_SUITES/README.md) covers shared contracts,
   lifecycle, recovery and packaging per target and source type. Specific
   risks include CryFS crash and storage exhaustion, gocryptfs permissions
   on macOS and FreeBSD, PEFS kernel compatibility and DragonFly native

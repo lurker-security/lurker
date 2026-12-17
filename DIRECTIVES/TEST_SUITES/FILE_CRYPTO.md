@@ -18,7 +18,7 @@ Record the input length and SHA-256. Compare the restored file byte for byte.
 | E10 | Truncated ciphertext from each backend | Require a decryption error. Require an absent destination and no partial plaintext. Check that the source digest is unchanged. |
 | E11 | Missing GnuPG, then missing OpenSSL in isolated tool configurations | The affected backend returns its dependency error. Embedded age still restores its payload. |
 
-Check the AES-256-GCM CMS envelope, the GnuPG packet profile and the age recipient type against `../SPECS/ENCRYPTION.md`.
+Check the AES-256-GCM CMS envelope, the GnuPG packet profile and the age recipient type against [single-file profiles](../SPECS/CATALOGS/FILES.md#encryption-profiles).
 Use structured metadata or an independent decoder for these assertions. Never compare randomized ciphertext to fixed bytes.
 Verify private output permissions. Verify absence of new output and temporary plaintext after each expected rejection.
 Never use an operator keyring, network key lookup, private key dump or recorded terminal password.

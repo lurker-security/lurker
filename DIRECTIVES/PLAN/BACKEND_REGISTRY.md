@@ -21,5 +21,5 @@ Each request checks only the tools its operation needs.
 4. Verify that removing an unrelated tool leaves other operations usable
    and that an incompatible helper rejects a request before execution.
 
-The [current dispatch and integration rules](../SPECS/CROSS_PLATFORMS.md)
+The [current dispatch and integration rules](../SPECS/CATALOGS/PLATFORMS.md)
 define the behavior that the change must preserve.
