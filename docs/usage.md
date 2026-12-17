@@ -408,7 +408,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 ## CLI action reference
 
-**40 public actions · 29 main and 11 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
+**39 public actions · 29 main and 10 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
 
 [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
 
@@ -507,7 +507,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `upgrade` | — | ✓ | — | Medium | Upgrade the directory format |
 | `protectKey` | — | — | ✓ | Medium | Change private key protection |
 | `addRecipient` | — | — | ✓ | Medium | Add a recipient without rewriting the payload |
-| `selfTest` | ✓ | — | — | Medium | Test the cryptographic implementation |
 
 ### 4. Additional actions by encryption method
 
@@ -523,9 +522,8 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `upgrade` | — | CryFS, Cryptomator³ | — |
 | `protectKey` | — | — | age, GnuPG, CMS |
 | `addRecipient` | — | — | GnuPG |
-| `selfTest` | VC | — | — |
 
-`selfTest` runs VeraCrypt’s internal tests. `addRecipient` retains the content key and requires a GnuPG message with only public-key recipients. `setRecipients` uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.
+`addRecipient` retains the content key and requires a GnuPG message with only public-key recipients. `setRecipients` uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.
 
 ### 5. Removed actions
 
@@ -541,7 +539,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `enableEncryption` | LUKS2, APFS | `encrypt --in-place` |
 | `disableEncryption` | LUKS2, APFS | `decrypt --in-place` |
 
-#### Excluded from the CLI (5)
+#### Excluded from the CLI (6)
 
 | Action | Methods | Reason |
 | --- | --- | --- |
@@ -550,6 +548,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `exportRecoveryKey` | Cryptomator | Provider-specific recovery |
 | `translatePath` | gocryptfs | Filename diagnostics |
 | `setLabel` | LUKS2 | Volume label management |
+| `selfTest` | VeraCrypt | Provider-specific diagnostics |
 
 ## License
 

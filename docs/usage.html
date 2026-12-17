@@ -106,7 +106,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>40 public actions · 29 main and 11 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
+<p><strong>39 public actions · 29 main and 10 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
 <p><a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-additional-actions">Additional actions</a> · <a href="#4-additional-actions-by-encryption-method">Additional methods</a> · <a href="#5-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
@@ -211,7 +211,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>upgrade</code></th><td>—</td><td><a href="#directory-upgrade" aria-label="upgrade · directory">✓</a></td><td>—</td><td>Medium</td><td>Upgrade the directory format</td></tr>
 <tr><th scope="row"><code>protectKey</code></th><td>—</td><td>—</td><td><a href="#file-protectKey" aria-label="protectKey · file">✓</a></td><td>Medium</td><td>Change private key protection</td></tr>
 <tr><th scope="row"><code>addRecipient</code></th><td>—</td><td>—</td><td><a href="#file-addRecipient" aria-label="addRecipient · file">✓</a></td><td>Medium</td><td>Add a recipient without rewriting the payload</td></tr>
-<tr><th scope="row"><code>selfTest</code></th><td><a href="#vault-selfTest" aria-label="selfTest · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Test the cryptographic implementation</td></tr>
 </tbody>
 </table></div>
 <h3 id="4-additional-actions-by-encryption-method">4. Additional actions by encryption method</h3>
@@ -231,10 +230,9 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>upgrade</code></th><td>—</td><td>CryFS, Cryptomator³</td><td>—</td></tr>
 <tr><th scope="row"><code>protectKey</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>addRecipient</code></th><td>—</td><td>—</td><td>GnuPG</td></tr>
-<tr><th scope="row"><code>selfTest</code></th><td>VC</td><td>—</td><td>—</td></tr>
 </tbody>
 </table></div>
-<p><code>selfTest</code> runs VeraCrypt’s internal tests. <code>addRecipient</code> retains the content key and requires a GnuPG message with only public-key recipients. <code>setRecipients</code> uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.</p>
+<p><code>addRecipient</code> retains the content key and requires a GnuPG message with only public-key recipients. <code>setRecipients</code> uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.</p>
 <h3 id="5-removed-actions">5. Removed actions</h3>
 <h4 id="consolidated-into-other-actions-7">Consolidated into other actions (7)</h4>
 <div class="table-wrap retired" role="region" aria-label="Consolidated actions" tabindex="0">
@@ -252,7 +250,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>disableEncryption</code></th><td>LUKS2, APFS</td><td><code>decrypt --in-place</code></td></tr>
 </tbody>
 </table></div>
-<h4 id="excluded-from-the-cli-5">Excluded from the CLI (5)</h4>
+<h4 id="excluded-from-the-cli-6">Excluded from the CLI (6)</h4>
 <div class="table-wrap retired" role="region" aria-label="Excluded actions" tabindex="0">
 <table>
 <thead>
@@ -264,6 +262,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>exportRecoveryKey</code></th><td>Cryptomator</td><td>Provider-specific recovery</td></tr>
 <tr><th scope="row"><code>translatePath</code></th><td>gocryptfs</td><td>Filename diagnostics</td></tr>
 <tr><th scope="row"><code>setLabel</code></th><td>LUKS2</td><td>Volume label management</td></tr>
+<tr><th scope="row"><code>selfTest</code></th><td>VeraCrypt</td><td>Provider-specific diagnostics</td></tr>
 </tbody>
 </table></div>
 </div>
@@ -271,7 +270,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <div class="controls"><label for="filter">Find an action, method or option</label><input id="filter" type="search" placeholder="e.g. dump, pefs testKey, --recipient" autocomplete="off"><span id="filter-status" role="status" aria-live="polite"></span></div>
 <div class="legend"><span><strong>[ ]</strong> Optional argument</span><span><strong>1. 2.</strong> Run in order, continuing only on success</span><span><strong>Lurker</strong> Managed by Lurker</span><span><strong>—</strong> Action does not apply</span></div>
 <section id="disk">
-<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="31">31 actions · 9 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
+<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="30">30 actions · 9 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
 <p class="section-note">Use <code>open</code> for an unlocked device or <code>mount</code> for a plaintext filesystem. Both <code>unmount</code> and <code>close</code> return a mounted vault to Closed.</p>
 <details>
 <summary>Command placeholders, encryption methods and shared options</summary>
@@ -797,22 +796,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
-</tr>
-<tr id="vault-selfTest">
-<th scope="row"><code>selfTest</code><small>VeraCrypt</small></th>
-<td class="syntax">
-<code>lurker selfTest --method veracrypt</code>
-<p>Run the VeraCrypt implementation’s internal cryptographic tests and report the result. No vault or credential is required.</p>
-</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>veracrypt -t --test</code><small>Use the VeraCrypt text interface.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
 </tbody></table></div></section>
 <section id="directory">
