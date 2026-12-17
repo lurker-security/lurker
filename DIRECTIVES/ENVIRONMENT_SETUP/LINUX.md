@@ -22,8 +22,15 @@ upstream binary for the workspace. It preserves existing denials.
 
 ## Kernel and filesystem preparation
 
-Use Linux 7.3 with matching headers for the pinned HAMMER2 and OpenZFS
-builders. HAMMER2 requires 7.3 or newer and OpenZFS 2.4.5 supports through
+For stable support use the distribution kernel and packages available to
+users, including Debian `contrib`. [Supported configuration](../SPECS/DEVELOPMENT.md#kernel-integration-boundary)
+includes enabling modules and regenerating the initramfs. The version pins
+and source builds below describe lab prerequisites. Leave any recipe that
+requires an experimental kernel or manual kernel patch inactive. A locally
+compiled module alone cannot establish stable availability.
+
+The pinned HAMMER2 and OpenZFS builders target Linux 7.3 with matching
+headers. HAMMER2 requires 7.3 or newer and OpenZFS 2.4.5 supports through
 7.3. Keep the previous boot entry when installing a second kernel. Check the
 new image and initramfs, then use the [guest reboot command](TOOL.md)
 with the expected release before running Apply. Setup works against
@@ -59,12 +66,13 @@ kernel release and architecture. It verifies the installed header release marker
 after installation. If the exact package is unavailable, setup reports the
 blocked header capability. Verify reads the installed marker without running DNF.
 
-On Gentoo, accept `~amd64` only for `=sys-kernel/gentoo-kernel-bin-7.3.9`
-and `=virtual/dist-kernel-7.3.9` in a separate `package.accept_keywords` file.
-Check the plan with `emerge --pretend --usepkg --getbinpkg --oneshot --autounmask=n =sys-kernel/gentoo-kernel-bin-7.3.9`.
-Install without `--pretend`. If installkernel has no GRUB hook, regenerate
-`/boot/grub/grub.cfg` with `grub-mkconfig` and verify both entries with
-`grub-script-check`. The new slot supplies its own prepared module headers.
+> **Inactive Gentoo testing reference.** Keep this recipe out of stable setup.
+> The `~amd64` recipe selects `=sys-kernel/gentoo-kernel-bin-7.3.9`
+> and `=virtual/dist-kernel-7.3.9` in a separate `package.accept_keywords` file.
+> Check the plan with `emerge --pretend --usepkg --getbinpkg --oneshot --autounmask=n =sys-kernel/gentoo-kernel-bin-7.3.9`.
+> Install without `--pretend`. If installkernel has no GRUB hook, regenerate
+> `/boot/grub/grub.cfg` with `grub-mkconfig` and verify both entries with
+> `grub-script-check`. The new slot supplies its own prepared module headers.
 
 For Leap 16.1, the signed backport repository is
 https://download.opensuse.org/repositories/Kernel:/stable:/Backport/16.0/

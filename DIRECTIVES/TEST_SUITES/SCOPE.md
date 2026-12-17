@@ -65,7 +65,7 @@ A test result applies only to the machine and release recorded for that run.
 | `freebsd` | FreeBSD 15.1 | amd64 |
 | `netbsd` | NetBSD 11.1 | amd64 |
 | `openbsd` | OpenBSD 8.0 | amd64 |
-| `dragonflybsd` | DragonFly BSD 6.5-DEVELOPMENT | x86_64 |
+| `dragonflybsd` | DragonFly BSD 6.4.2 | x86_64 |
 | `macos` | Physical Mac with Apple silicon | arm64 |
 
 Record the observed OS, architecture, kernel release and Linux distribution

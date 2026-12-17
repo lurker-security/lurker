@@ -1,6 +1,10 @@
 # DragonFly BSD cases
 
-Use the installed native package. Use the normal kernel storage settings.
+Use the installed native package and normal kernel storage settings.
+On 6.4.2, leave cases requiring writable FUSE inactive, including directory
+vaults. Preserve the case definitions below. Do not upgrade the OS or count
+a result from a development kernel toward stable coverage. Assess each
+native disk workflow independently.
 Record the native kernel, private wrapper, private engine and patch digests.
 Keep disk encryption, ciphertext backing and plaintext FUSE mount identities in separate fields.
 

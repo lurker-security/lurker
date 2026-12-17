@@ -12,7 +12,7 @@
 | freebsd | pkg, then native package add | GEOM, GELI, PEFS module, FUSE, marker5 guardian and correct 512-byte provider support |
 | netbsd | pkgin or pkg_add, then native package add | CGD, WAPBL, ReFUSE/puffs permissions and the corrected native libraries |
 | openbsd | pkg_add | bioctl, vnconfig, two independent mirror members, native readers and trusted CryFS |
-| dragonflybsd | pkg, then native package add | Native cryptsetup, dmsetup, HAMMER2, stock FUSE, Go adapters and private tcplay |
+| dragonflybsd | pkg, then native package add | Native cryptsetup, dmsetup, HAMMER2 and private tcplay. Check writable FUSE separately. |
 | macos | Xcode command line tools and Homebrew, then app copy from DMG | Native arm64 tools, external macFUSE, FUSE-T FSKit, guardian and graphical login session |
 
 For a disposable VM that retains repeated native builds, use 80 GiB as an
@@ -39,12 +39,17 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   Install `libfsapfs` and `libfsxfs` from the native package repository. These packages supply the read-only APFS and XFS mount tools for V03 and O05. Use the base `mount_ext2fs` for compatible ext4 images.
   Setup installs `ntfs_3g` and `exfat-fuse` for writable NTFS and exFAT. These packages supply `mkntfs`, `ntfs-3g`, `mkexfatfs`, and `mount.exfat-fuse`.
   Check the build account's per-process data limit with `ulimit -Hd`. On OpenBSD 8.0 the default 1536 MiB limit can exhaust memory while compiling the desktop app. The stock `build` class provides 2560 MiB. For a dedicated build login using the default class, run `sudo /usr/sbin/usermod -L build "$(id -un)"` in that account. Reconnect over SSH and check `id -c` and `ulimit -Hd` (2621440 KiB) before Apply. Setup records both limits in bytes and leaves login classes under administrator control.
-- **DragonFly BSD.** Install repository Rust, Python, cryptsetup, dmsetup, HAMMER2 tools and stock libfuse2. Install `fusefs-exfat` for exFAT mounts and `exfat-utils` for the exFAT formatter. Build the private tcplay wrapper, patched gocryptfs/Go-FUSE, CryFS and private Cryptomator runtime with the project builders. Keep normal kernel storage settings.
-  Use the [6.5-DEVELOPMENT target](../TEST_SUITES/SCOPE.md) for writable stock FUSE. A 6.4.2 host can build and use native LUKS1/UFS1 but lacks the required `fuse.ko`. If pkg lacks age or direnv, Apply builds the pinned tools with native Go and its public checksum database in the login user's SDK cache.
-  For an existing guest, update the GENERIC kernel and base system together. DragonFly source revision `9f0e625c6f` includes FUSE. Follow https://www.dragonflybsd.org/docs/handbook/Upgrading/ with that revision in `/usr/src`. Run `make build-all` and check the result before `make install-all`. Keep a recovery copy and arrange console access before replacing the OS.
-  After installation run `lurker-env reboot --host dragonflybsd --expected-release 6.5-DEVELOPMENT`, then `lurker-env apply --host dragonflybsd --repo . --commit HEAD` and `lurker-env verify --host dragonflybsd`. Apply loads the stock module, persists it for boot and enables access to `/dev/fuse`.
+- **DragonFly BSD.** Use the stable [reference system](../TEST_SUITES/SCOPE.md).
+  Install repository Rust, Python, cryptsetup, dmsetup and HAMMER2 tools.
+  Build the private tcplay wrapper. Keep normal kernel storage settings.
+  The current build profile also pulls in libfuse2, fusefs-exfat, exfat-utils
+  and native `jextract` for Cryptomator's Java bindings.
+  On 6.4.2, native LUKS1/UFS1 works but `fuse.ko` is absent. Leave operations
+  requiring writable FUSE unavailable. Setup currently flags the missing
+  module. Do not follow its suggestion to switch to a development OS.
+  If pkg lacks age or direnv, Apply builds the pinned tools with native Go
+  and its public checksum database in the login user's SDK cache.
   Supply SQLite for the selected Python. For example, Python 3.14 uses `py314-sqlite3`. Setup reuses a working binding. Install `patch` from the native repository. Setup gives its GNU executable the command name `patch` in the lab workspace for source tests and native builds.
-  Install native `jextract` for Cryptomator. Setup checks that the executable runs before the build tool generates its Java bindings.
   Setup checks `/dev/mapper/control` and the `crypt` and `linear` device-mapper targets. Apply loads the stock `dm`, `dm_target_crypt`, and `dm_target_linear` modules if they are necessary. Verify checks the current boot. If the targets are missing after a reboot, apply setup again before the LUKS1 and VeraCrypt tests.
   For login-user Xvfb tests, provide `/tmp/.X11-unix` as a directory owned by root and wheel, with mode `01777`.
   Setup creates this standard directory or corrects its ownership and mode. Preserve its contents. Reject a symlink or another file type.
@@ -80,6 +85,23 @@ After package installation, OpenBSD selects the native `eopenssl` alias or the
 available `eopenssl40` or `eopenssl35` program. An explicit site path takes priority.
 Record the selected program and matching libcrypto in the setup receipt.
 Test each optional tool's actual operation. A matching executable name or version string alone is insufficient.
+
+## DragonFly writable FUSE reference (inactive)
+
+Keep this configuration for research only. Do not build or use it for
+current releases. DragonFly 6.5-DEVELOPMENT revision `9f0e625c6f` includes
+`fuse.ko` and requires a matching GENERIC kernel and base system. The
+upgrade procedure at https://www.dragonflybsd.org/docs/handbook/Upgrading/
+uses `make build-all` and `make install-all` from `/usr/src` with a recovery
+copy and console access. The retained workflow covers patched gocryptfs/Go-FUSE,
+CryFS and the private Cryptomator runtime. Apply loads and persists the module
+and enables access to `/dev/fuse`.
+
+```text
+lurker-env reboot --host dragonflybsd --expected-release 6.5-DEVELOPMENT
+lurker-env apply --host dragonflybsd --repo . --commit HEAD
+lurker-env verify --host dragonflybsd
+```
 
 ## macOS tools and FUSE runtimes
 
