@@ -44,14 +44,14 @@ with that package; a scoped native package lock can protect the intended artifac
 
 For FreeBSD and DragonFly BSD CryFS packaging, provide the license directory for each native package that supplies a linked or staged library. Use `pkg which -q` on the library path to identify the full package name and version. Supply that package's license files in `/usr/local/share/licenses/PACKAGE-VERSION/` from the native package or its matching source. If the package build reports a missing license, check the installed revision and its license directory before you repeat the build.
 
-NetBSD CryFS and the CGD NTFS, exFAT and ext4 adapters require the separately
+Current NetBSD builds of CryFS and the CGD NTFS, exFAT and ext4 adapters require the separately
 installed native FUSE permission corrections in `DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md`.
 That guide covers the pinned host-library build, administrator installation,
 backups and native caller-access checks. Lurker requires puffs access ABI 1,
 perfuse access-cache 1 for NTFS, and ReFUSE access policy 2 for CryFS/exFAT/ext4;
 the ext4 adapter requests `default_permissions`. Stock libraries lacking these
-capabilities are refused before the affected filesystem operation. FUSE runtime
-libraries and filesystem drivers stay on the host, outside the Lurker package.
+capabilities are refused before the affected filesystem operation. A [private library](unix-packaging.md#filesystem-components)
+must meet the same requirements in both the checker and the mounted backend.
 
 The BSD VeraCrypt build ships both the wxWidgets exception and its full
 Library GPL text from the pinned wxWidgets archive. The backend manifest

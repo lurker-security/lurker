@@ -15,7 +15,7 @@ implementation compiled for the target.
 
 | Target | Native storage and private engines |
 | --- | --- |
-| Linux | The kernel route uses cryptsetup for LUKS and for opening VeraCrypt. VeraCrypt creation uses a private creator. The separate unprivileged file route uses FUSE, private crypto helpers and a host filesystem driver based on LKL. It refuses root. |
+| Linux | The kernel route uses cryptsetup for LUKS and for opening VeraCrypt. VeraCrypt creation uses a private creator. The separate unprivileged file route uses FUSE, private crypto helpers and the LKL userspace helper `lurker-fs`. It refuses root. |
 | macOS | Apple disk images use `hdiutil`. Encrypted APFS device operations use `diskutil`. VeraCrypt uses a private backend and native macFUSE with its kernel extension. |
 | FreeBSD | GELI uses native device tools. PEFS needs its utility and a matching kernel module. VeraCrypt uses a private build. |
 | NetBSD | CGD uses native device tools. |
@@ -112,6 +112,12 @@ debugger access, memory dumps, swap or hibernation.
   The [Linux userspace resolver](../../lurker/crates/lurker-core/src/userspace.rs)
   also recognizes the legacy `userspace` directory. The Mac bundle uses
   `Contents/Helpers`, `Contents/Frameworks` and `Contents/Resources`.
+- Lurker may ship userspace filesystem helpers, formatters and drivers,
+  including patched LKL, privately or as package dependencies. Prefer system
+  FUSE libraries. A backend may include a private, patched userspace library
+  when needed. Scope it to that backend and leave system libraries intact.
+  Both layouts must meet the same ABI, access, shutdown and integrity checks.
+  Kernel drivers, FUSE devices and privileged system mount tools stay on the host.
 - Private tools use resolved paths and argument lists without shell evaluation.
   Development overrides apply only to unprivileged execution. Elevated code
   requires administrator-controlled executables, libraries and search paths.

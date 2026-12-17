@@ -16,6 +16,8 @@ prerequisites alone do not lower a cell. Follow `ARCHITECTURE.md`.
 
 ✅ implemented with packaged native CLI lifecycle coverage; 🟦 selected, native qualification incomplete; — outside approved scope. These are backend/format names, not cipher algorithms. A tick does not establish desktop, security-audit or complete fault/release qualification.
 
+Stable availability also depends on the [host requirements](DEVELOPMENT.md#kernel-integration-boundary), including writable FUSE for DragonFly directory vaults.
+
 | Backend / format | macOS | Linux | FreeBSD | DragonFly BSD | Windows | NetBSD | OpenBSD |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Apple Encrypted Disk Image | ✅ | — | — | — | — | — | — |
@@ -149,8 +151,9 @@ the native driver's probe. The defaults below apply to other filesystems.
   puffs version 1 and perfuse access-cache version 1; exFAT/ext4 require the
   ReFUSE contract, with explicit `default_permissions` for ext4. Core checks
   administrator-controlled native providers and capability-symbol ownership
-  before the affected create/mount operation. These libraries remain host
-  prerequisites and are never packaged with Lurker.
+  before the affected create/mount operation. The current resolver requires
+  host libraries under `/usr/lib`. A private provider must preserve these
+  checks for every consumer without replacing base libraries.
   Native fsid and process birth identities govern
   session ownership. Ordinary PDF persistence and credential/duplicate/busy
   controls pass, but base ReFUSE rejects shared writable mappings, so SQLite WAL
@@ -264,7 +267,7 @@ the native driver's probe. The defaults below apply to other filesystems.
 ## Linux Unprivileged VeraCrypt
 
 - Same normal-volume AES/Serpent/Twofish, SHA-512, PIM 0, password-or-keyfile profiles as the privileged route. Full initialization; no quick-format file default.
-- Create the VeraCrypt file with `--filesystem=none`, expose its decrypted image through the file-only userspace helper, then run the selected formatter on that regular FUSE file. Btrfs is the default. Verify the host driver and formatter for the selected filesystem. This route excludes APFS, HAMMER2, UFS2 and ZFS.
+- Create the VeraCrypt file with `--filesystem=none`, expose its decrypted image through the file-only userspace helper, then run the selected formatter on that regular FUSE file. Btrfs is the default. Verify the selected filesystem helper and formatter. This route excludes APFS, HAMMER2, UFS2 and ZFS.
 - Btrfs is mounted through the LKL filesystem helper with `compress=zstd`. New filesystem ownership belongs to the login user; existing container permissions are preserved.
 - The userspace helper reads passwords from stdin with a newline terminator, in a UTF-8 locale. Preserve spaces and reject embedded NUL/newlines.
 - Preserve internal write-protection and mount-state checks without exposing a selectable read-only mode. Ordinary mount chooses the eligible writable route, otherwise the available reader, without an additional warning, prompt or special notice.

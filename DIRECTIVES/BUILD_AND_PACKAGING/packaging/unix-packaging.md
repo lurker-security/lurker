@@ -64,6 +64,18 @@ dependencies for current Debian and Ubuntu releases. Mount authorization and
 the kernel's device support depend on the host. Installation neither grants
 passwordless elevation nor loads kernel modules.
 
+## Filesystem components
+
+Under the [packaging policy](../../SPECS/CROSS_PLATFORMS.md#integration-and-release-requirements),
+a package may supply `lurker-fs` and any required private userspace FUSE
+library. Declare which components ship and which the host provides. Check
+the libraries the backend actually loads. Keep the Linux protocol 5 checks
+and system `fusermount3` in either layout.
+
+Current Unix staging and package validation still reject bundled filesystem
+helpers and FUSE libraries. The Linux resolver currently expects a separate
+helper in normal installations. The instructions below describe that layout.
+
 ## Portable Unix archives
 
 `tools/build/packaging/stage-unix.py` stages Linux, FreeBSD, DragonFly BSD, NetBSD and OpenBSD artifacts. It does not build, install, elevate, run a payload, qualify encryption operations or change host permissions. macOS uses `tools/build/packaging/build-macos-dmg.py` instead.
@@ -110,7 +122,7 @@ Record mode is a build-caller attestation linking hashes to the verified clean s
 
 Backend build entry points (no installation):
 
-- Linux VeraCrypt uses `tools/build/backends/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone. Install the [filesystem driver](../../ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md) separately. Staging rejects bundled filesystem drivers.
+- Linux VeraCrypt uses `tools/build/backends/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone. For the current layout, install the [filesystem helper](../../ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md) separately.
 - gocryptfs and stable CryFS: `tools/build/backends/build-folder-backends.py`.
 - Cryptomator and reduced private JRE: `tools/build/backends/build-cryptomator.py`.
 - DragonFly VeraCrypt uses `tools/build/backends/build-dragonfly-tcplay.py` to supply `lurker-tcplay`.
