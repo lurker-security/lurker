@@ -211,10 +211,10 @@
 <td class="method empty" aria-label="No equivalent native action">—</td>
 <td class="method empty" aria-label="No equivalent native action">—</td>
 </tr>
-<tr id="vault-add-key">
-<th scope="row"><code>add-key</code><small>Linux LUKS</small></th>
+<tr id="vault-addKey">
+<th scope="row"><code>addKey</code><small>Linux LUKS</small></th>
 <td class="suggested">
-<code>lurker add-key SOURCE <span>[--new-key-slot N]</span></code>
+<code>lurker addKey SOURCE <span>[--new-key-slot N]</span></code>
 <p>Enroll an independent credential in a free slot. Specify N to choose its destination. Occupied slots cannot be overwritten.</p>
 <p>Use <code>--key-file FILE</code> for authorization and <code>--new-key-file FILE</code> for enrollment. Each defaults to a password prompt.</p>
 </td>
@@ -228,10 +228,10 @@
 <td class="method empty" aria-label="No equivalent native action">—</td>
 <td class="method empty" aria-label="No equivalent native action">—</td>
 </tr>
-<tr id="vault-test-key">
-<th scope="row"><code>test-key</code><small>Linux LUKS</small></th>
+<tr id="vault-testKey">
+<th scope="row"><code>testKey</code><small>Linux LUKS</small></th>
 <td class="suggested">
-<code>lurker test-key SOURCE <span>[--key-slot N]</span> <span>[--key-file FILE]</span></code>
+<code>lurker testKey SOURCE <span>[--key-slot N]</span> <span>[--key-file FILE]</span></code>
 <p>Verify a credential without opening or mounting the vault. Specify N to test only that LUKS slot.</p>
 </td>
 <td class="method"><code>cryptsetup open <span>--type</span> luks <span>--test-passphrase</span> <span>--key-slot</span> N DEV</code><small>Omit --key-slot N to try any eligible slot.</small></td>
@@ -244,11 +244,11 @@
 <td class="method empty" aria-label="No equivalent native action">—</td>
 <td class="method empty" aria-label="No equivalent native action">—</td>
 </tr>
-<tr id="vault-change-key">
-<th scope="row"><code>change-key</code><small>Linux LUKS or VeraCrypt</small></th>
+<tr id="vault-changeKey">
+<th scope="row"><code>changeKey</code><small>Linux LUKS or VeraCrypt</small></th>
 <td class="suggested">
-<code>lurker change-key SOURCE --key-slot N</code>
-<code>lurker change-key --method veracrypt SOURCE</code>
+<code>lurker changeKey SOURCE --key-slot N</code>
+<code>lurker changeKey --method veracrypt SOURCE</code>
 <p>Linux LUKS verifies the replacement in a spare slot before retiring N and reports the replacement ID. The operation requires a free slot. VeraCrypt replaces the header credential directly. Both preserve the payload key.</p>
 <p>Use <code>--key-file FILE</code> for authorization and <code>--new-key-file FILE</code> for enrollment. Each defaults to a password prompt.</p>
 </td>
@@ -262,10 +262,10 @@
 <td class="method"><code>bioctl -P DISK</code></td>
 <td class="method"><code>bioctl -P DISK</code></td>
 </tr>
-<tr id="vault-remove-key">
-<th scope="row"><code>remove-key</code><small>Linux LUKS</small></th>
+<tr id="vault-killSlot">
+<th scope="row"><code>killSlot</code><small>Linux LUKS</small></th>
 <td class="suggested">
-<code>lurker remove-key SOURCE <span>--key-slot N</span> <span>[--key-file FILE]</span></code>
+<code>lurker killSlot SOURCE <span>--key-slot N</span> <span>[--key-file FILE]</span></code>
 <p>Remove slot N after authentication through a surviving slot. Refuse to remove the last usable credential.</p>
 </td>
 <td class="method"><code>cryptsetup luksKillSlot <span>--verify-passphrase</span> DEV N</code><small>Authenticate with a different usable slot.</small></td>
@@ -278,10 +278,10 @@
 <td class="method empty" aria-label="No equivalent native action">—</td>
 <td class="method empty" aria-label="No equivalent native action">—</td>
 </tr>
-<tr id="vault-backup-header">
-<th scope="row"><code>backup-header</code><small>Linux LUKS</small></th>
+<tr id="vault-headerBackup">
+<th scope="row"><code>headerBackup</code><small>Linux LUKS</small></th>
 <td class="suggested">
-<code>lurker backup-header SOURCE --output FILE</code>
+<code>lurker headerBackup SOURCE --output FILE</code>
 <p>Save the header and keyslots in a separate file. The backup excludes the encrypted payload.</p>
 </td>
 <td class="method"><code>cryptsetup luksHeaderBackup DEV <span>--header-backup-file</span> FILE</code></td>
@@ -294,10 +294,10 @@
 <td class="method empty" aria-label="No equivalent native action">—</td>
 <td class="method empty" aria-label="No equivalent native action">—</td>
 </tr>
-<tr id="vault-restore-header">
-<th scope="row"><code>restore-header</code><small>Linux LUKS · Closed</small></th>
+<tr id="vault-headerRestore">
+<th scope="row"><code>headerRestore</code><small>Linux LUKS · Closed</small></th>
 <td class="suggested">
-<code>lurker restore-header SOURCE --input FILE</code>
+<code>lurker headerRestore SOURCE --input FILE</code>
 <p>Replace the header and keyslots of a Closed vault after confirmation. An older backup can reactivate revoked credentials.</p>
 </td>
 <td class="method"><code>cryptsetup luksHeaderRestore DEV <span>--header-backup-file</span> FILE</code></td>
@@ -310,10 +310,10 @@
 <td class="method empty" aria-label="No equivalent native action">—</td>
 <td class="method empty" aria-label="No equivalent native action">—</td>
 </tr>
-<tr id="vault-session-close">
-<th scope="row"><code>session-close</code><small>Linux or BSD</small></th>
+<tr id="vault-sessionClose">
+<th scope="row"><code>sessionClose</code><small>Linux or BSD</small></th>
 <td class="suggested">
-<code>lurker session-close <span>--method METHOD</span> <span>[--timeout SECONDS]</span> ABSOLUTE_SOURCE</code>
+<code>lurker sessionClose <span>--method METHOD</span> <span>[--timeout SECONDS]</span> ABSOLUTE_SOURCE</code>
 <p>Close a specific vault at shutdown using its absolute source path. The timeout bounds the shutdown operation to 1–300 seconds.</p>
 </td>
 <td class="method empty" aria-label="No equivalent native action">—</td>
