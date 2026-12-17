@@ -106,8 +106,8 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>38 public actions · 37 main and 1 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
-<p><a href="actions.md#main-actions">Actions by group</a> · <a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-additional-actions">Additional actions</a> · <a href="#4-additional-actions-by-encryption-method">Additional methods</a> · <a href="#5-removed-actions">Removed actions</a></p>
+<p><strong>37 public actions.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
+<p><a href="actions.md#main-actions">Actions by group</a> · <a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
 <div class="table-wrap actions" role="region" aria-label="Main actions" tabindex="0">
@@ -147,7 +147,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>metadataRepair</code></th><td><a href="#vault-metadataRepair" aria-label="metadataRepair · vault">✓</a></td><td>—</td><td>—</td><td>Critical</td><td>Fix LUKS header or reencryption metadata</td></tr>
 <tr><th scope="row"><code>recipientList</code></th><td>—</td><td>—</td><td><a href="#file-recipientList" aria-label="recipientList · file">✓</a></td><td>High</td><td>List public encryption keys</td></tr>
 <tr><th scope="row"><code>recipientExport</code></th><td>—</td><td>—</td><td><a href="#file-recipientExport" aria-label="recipientExport · file">✓</a></td><td>High</td><td>Export public recipient material</td></tr>
-<tr><th scope="row"><code>recipientSet</code></th><td>—</td><td>—</td><td><a href="#file-recipientSet" aria-label="recipientSet · file">✓</a></td><td>High</td><td>Re-encrypt for selected recipients</td></tr>
+<tr><th scope="row"><code>recipientSet</code></th><td>—</td><td>—</td><td><a href="#file-recipientSet" aria-label="recipientSet · file">✓</a></td><td>High</td><td>Replace recipients or add a GnuPG recipient</td></tr>
 <tr><th scope="row"><code>signatureCreate</code></th><td>—</td><td>—</td><td><a href="#file-signatureCreate" aria-label="signatureCreate · file">✓</a></td><td>High</td><td>Create a detached signature</td></tr>
 <tr><th scope="row"><code>signatureVerify</code></th><td>—</td><td>—</td><td><a href="#file-signatureVerify" aria-label="signatureVerify · file">✓</a></td><td>High</td><td>Verify the expected signer</td></tr>
 <tr><th scope="row"><code>methodList</code></th><td><a href="#vault-methodList" aria-label="methodList · vault">✓</a></td><td><a href="#directory-methodList" aria-label="methodList · directory">✓</a></td><td><a href="#file-methodList" aria-label="methodList · file">✓</a></td><td>High</td><td>Show methods and capabilities</td></tr>
@@ -214,36 +214,17 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <p>¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.</p>
 <p><a href="#vault-enableEncryption"><code>enableEncryption</code></a> and <a href="#vault-disableEncryption"><code>disableEncryption</code></a> change existing storage in place. LUKS2 uses <code>cryptsetup reencrypt --encrypt</code> or <code>--decrypt</code>. APFS uses <code>diskutil apfs encryptVolume</code> or <code>decryptVolume</code>. <a href="#vault-replaceEncryption"><code>replaceEncryption</code></a> uses <code>cryptsetup reencrypt</code> to rotate the volume key on LUKS1 or LUKS2. <code>migrateEncryption</code> copies data to a new <a href="#vault-migrateEncryption">vault</a> or <a href="#directory-migrateEncryption">directory</a> using the selected encryption method, verifies the copy and leaves the source intact.</p>
 <p><a href="#file-changeKey"><code>changeKey --private-key</code></a> sets or changes the passphrase protecting a private key. For age and OpenSSL, use <code>--output</code> to write a new protected file. GnuPG updates the keyring entry selected by fingerprint.</p>
+<p><a href="#file-recipientSet"><code>recipientSet</code></a> writes a new copy for the specified recipients with a fresh content key. For a GnuPG message with only public-key recipients, <code>recipientSet --add</code> keeps the existing recipients, content key and encrypted payload. Earlier copies remain readable with their original credentials.</p>
 <p><code>check</code> covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. <code>sessionClose</code> targets Linux and BSD. <code>methodBenchmark</code> measures Lurker workflows across methods.</p>
-<h3 id="3-additional-actions">3. Additional actions</h3>
-<div class="table-wrap actions" role="region" aria-label="Additional actions" tabindex="0">
-<table>
-<thead>
-<tr><th scope="col">Action</th><th scope="col">Vault</th><th scope="col">Directory</th><th scope="col">File</th><th scope="col">Value</th><th scope="col">Purpose</th></tr>
-</thead>
-<tbody>
-<tr><th scope="row"><code>addRecipient</code></th><td>—</td><td>—</td><td><a href="#file-addRecipient" aria-label="addRecipient · file">✓</a></td><td>Medium</td><td>Add a recipient without rewriting the payload</td></tr>
-</tbody>
-</table></div>
-<h3 id="4-additional-actions-by-encryption-method">4. Additional actions by encryption method</h3>
-<div class="table-wrap coverage" role="region" aria-label="Additional actions by encryption method" tabindex="0">
-<table>
-<thead>
-<tr><th scope="col">Action</th><th scope="col">Vault</th><th scope="col">Directory</th><th scope="col">File</th></tr>
-</thead>
-<tbody>
-<tr><th scope="row"><code>addRecipient</code></th><td>—</td><td>—</td><td>GnuPG</td></tr>
-</tbody>
-</table></div>
-<p><code>addRecipient</code> retains the content key and requires a GnuPG message with only public-key recipients. <code>recipientSet</code> uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.</p>
-<h3 id="5-removed-actions">5. Removed actions</h3>
-<h4 id="consolidated-into-other-actions-7">Consolidated into other actions (7)</h4>
+<h3 id="3-removed-actions">3. Removed actions</h3>
+<h4 id="consolidated-into-other-actions-8">Consolidated into other actions (8)</h4>
 <div class="table-wrap retired" role="region" aria-label="Consolidated actions" tabindex="0">
 <table>
 <thead>
 <tr><th scope="col">Action</th><th scope="col">Methods</th><th scope="col">Replacement</th></tr>
 </thead>
 <tbody>
+<tr><th scope="row"><code>addRecipient</code></th><td>GnuPG</td><td><code>recipientSet --add</code></td></tr>
 <tr><th scope="row"><code>protectKey</code></th><td>age, GnuPG, CMS</td><td><code>changeKey --private-key</code></td></tr>
 <tr><th scope="row"><code>upgrade</code></th><td>CryFS, Cryptomator³</td><td><code>convert DIRECTORY --upgrade</code></td></tr>
 <tr><th scope="row"><code>upgradeKey</code></th><td>LUKS2</td><td><code>changeKey --upgrade-kdf</code></td></tr>
@@ -1013,7 +994,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </tr>
 </tbody></table></div></section>
 <section id="file">
-<div class="section-heading"><h2>File encryption</h2><span class="count" data-total="16">16 actions · 3 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
+<div class="section-heading"><h2>File encryption</h2><span class="count" data-total="15">15 actions · 3 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
 <p class="section-note">File actions finish without a mount or a session. Choose <code>encrypt</code> or <code>decrypt</code> for confidentiality. Use <code>signatureCreate</code> and <code>signatureVerify</code> for a separate signature that identifies a signer.</p>
 <details>
 <summary>File paths, recipients and output safety</summary>
@@ -1137,13 +1118,15 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>openssl x509 <span>-in CERT</span> <span>-outform PEM</span> <span>-out OUTPUT</span></code><small>Use the whole certificate. A bare public key lacks the CMS recipient identifier.</small></td>
 </tr>
 <tr id="file-recipientSet">
-<th scope="row"><code>recipientSet</code><small>Replace access</small></th>
+<th scope="row"><code>recipientSet</code><small>Replace or add recipients</small></th>
 <td class="syntax">
 <code>lurker recipientSet --method METHOD [CREDENTIAL] --recipient RECIPIENT INPUT OUTPUT</code>
-<p>Authenticate the input with an existing decryption credential. Repeat <code>--recipient</code> for each new recipient. Re-encrypt with a fresh content key and write a separate file. Old copies remain readable with their original credentials.</p>
+<p>Authenticate the input and repeat <code>--recipient</code> for everyone who needs access to the new copy. Re-encrypt with a fresh content key. The original file and its recipients stay unchanged.</p>
+<code>lurker recipientSet --add --method gnupg --recipient FPR INPUT OUTPUT</code>
+<p>Use an existing decryption key to add a recipient to a new copy. Keep the original recipients, content key and encrypted payload. Reject passphrase-only and mixed messages.</p>
 </td>
 <td class="method"><strong>Lurker</strong><small>Authenticate and decrypt with age, then encrypt for the replacement recipients with a fresh content key. Publish only the verified result.</small></td>
-<td class="method"><strong>Lurker</strong><small>Authenticate and decrypt with GnuPG, then encrypt for the replacement recipients with a fresh content key. Publish only the verified result.</small></td>
+<td class="method" data-exclusive-option="--add"><strong>Replace · Lurker</strong><small>Decrypt with GnuPG, then encrypt for the replacement recipients with a fresh content key. Publish only the verified result.</small><strong>Add · --add</strong><code>gpg --add-recipients --recipient FPR --output OUTPUT INPUT</code><small>Requires a supporting GnuPG version. Check for public-key-only access first because GnuPG drops symmetric session-key packets.</small></td>
 <td class="method"><strong>Lurker</strong><small>Authenticate and decrypt with OpenSSL CMS, then encrypt for the replacement recipients with a fresh content key. Publish only the verified result.</small></td>
 </tr>
 <tr id="file-signatureCreate">
@@ -1200,16 +1183,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong><small>Verify the message integrity or inspect the fingerprint, encryption subkey and secret key availability in the local keyring.</small></td>
 <td class="method"><strong>Lurker</strong><small>Check the authentication tag or validate the key and certificate. Compare public keys when both are supplied.</small></td>
 </tr>
-<tr id="file-addRecipient">
-<th scope="row"><code>addRecipient</code><small>Retain content key</small></th>
-<td class="syntax">
-<code>lurker addRecipient --method gnupg --recipient FPR INPUT OUTPUT</code>
-<p>Add an eligible recipient to an OpenPGP message using an existing decryption key. Preserve the encrypted payload and prior recipients. Refuse passphrase or mixed access. Use <code>recipientSet</code> for a fresh content key.</p>
-</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>gpg --add-recipients --recipient FPR --output OUTPUT INPUT</code><small>Requires a supporting GnuPG version. Check for public-key-only access first. This operation discards symmetric session-key packets.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
 </tbody></table></div></section>
 </main>
 <footer><div class="footnotes">
@@ -1235,7 +1208,10 @@ const sections = [...document.querySelectorAll('main section')].map(section => {
     const alias = row.querySelector('th .alias')?.textContent.toLowerCase();
     const content = [section.querySelector('h2'), ...row.cells, ...methods.map(method => method.cell)]
       .map(cell => cell.textContent).join(' ').toLowerCase();
-    return { row, action, alias, content, names: methods.flatMap(method => method.names) };
+    const exclusiveOptions = new Map([...row.querySelectorAll('td[data-exclusive-option]')].map(cell =>
+      [cell.dataset.exclusiveOption, headings[cell.cellIndex - 2].names]
+    ));
+    return { row, action, alias, content, exclusiveOptions, names: methods.flatMap(method => method.names) };
   });
   return { id: section.id, rows, count: section.querySelector('.count'), methods: headings.length };
 });
@@ -1247,11 +1223,13 @@ function filterRows() {
   const shown = new Set();
   for (const { id, rows, count, methods } of sections) {
     let visible = 0;
-    for (const { row, action, alias, content, names } of rows) {
+    for (const { row, action, alias, content, names, exclusiveOptions } of rows) {
+      const option = terms.find(term => exclusiveOptions.has(term));
+      const eligibleMethods = exclusiveOptions.get(option) || names;
       row.hidden = !terms.every(term => {
         if (scopes.has(term)) return scopes.get(term) === id;
         if (actions.has(term)) return term === action || term === alias;
-        if (methodNames.has(term)) return names.includes(term);
+        if (methodNames.has(term)) return eligibleMethods.includes(term);
         return content.includes(term);
       });
       if (!row.hidden) {

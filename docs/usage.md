@@ -408,9 +408,9 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 ## CLI action reference
 
-**38 public actions · 37 main and 1 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
+**37 public actions.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
 
-[Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
+[Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Removed actions](#3-removed-actions)
 
 ✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.
 
@@ -449,7 +449,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `metadataRepair` | ✓ | — | — | Critical | Fix LUKS header or reencryption metadata |
 | `recipientList` | — | — | ✓ | High | List public encryption keys |
 | `recipientExport` | — | — | ✓ | High | Export public recipient material |
-| `recipientSet` | — | — | ✓ | High | Re-encrypt for selected recipients |
+| `recipientSet` | — | — | ✓ | High | Replace recipients or add a GnuPG recipient |
 | `signatureCreate` | — | — | ✓ | High | Create a detached signature |
 | `signatureVerify` | — | — | ✓ | High | Verify the expected signer |
 | `methodList` | ✓ | ✓ | ✓ | High | Show methods and capabilities |
@@ -514,28 +514,17 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 
 [`changeKey --private-key`](usage.html#file-changeKey) sets or changes the passphrase protecting a private key. For age and OpenSSL, use `--output` to write a new protected file. GnuPG updates the keyring entry selected by fingerprint.
 
+[`recipientSet`](usage.html#file-recipientSet) writes a new copy for the specified recipients with a fresh content key. For a GnuPG message with only public-key recipients, `recipientSet --add` keeps the existing recipients, content key and encrypted payload. Earlier copies remain readable with their original credentials.
+
 `check` covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. `sessionClose` targets Linux and BSD. `methodBenchmark` measures Lurker workflows across methods.
 
-### 3. Additional actions
+### 3. Removed actions
 
-| Action | Vault | Directory | File | Value | Purpose |
-| --- | :---: | :---: | :---: | :---: | --- |
-| `addRecipient` | — | — | ✓ | Medium | Add a recipient without rewriting the payload |
-
-### 4. Additional actions by encryption method
-
-| Action | Vault | Directory | File |
-| --- | --- | --- | --- |
-| `addRecipient` | — | — | GnuPG |
-
-`addRecipient` retains the content key and requires a GnuPG message with only public-key recipients. `recipientSet` uses a fresh key for a new copy. Earlier copies remain readable with the original credentials.
-
-### 5. Removed actions
-
-#### Consolidated into other actions (7)
+#### Consolidated into other actions (8)
 
 | Action | Methods | Replacement |
 | --- | --- | --- |
+| `addRecipient` | GnuPG | `recipientSet --add` |
 | `protectKey` | age, GnuPG, CMS | `changeKey --private-key` |
 | `upgrade` | CryFS, Cryptomator³ | `convert DIRECTORY --upgrade` |
 | `upgradeKey` | LUKS2 | `changeKey --upgrade-kdf` |
