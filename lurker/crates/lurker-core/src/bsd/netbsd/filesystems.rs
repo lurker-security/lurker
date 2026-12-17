@@ -474,6 +474,17 @@ pub(in super::super) fn mount_filesystem(
                     && m.source == Path::new(&device)
                     && m.filesystem == "puffs|perfuse|fuseblk"
             }) {
+                // perfuse seeds the root with synthetic attributes. A GETATTR
+                // must populate its access cache before the first user lookup.
+                let root = std::fs::symlink_metadata(target)
+                    .map_err(|e| AppError::io("Read NTFS root attributes", e))?;
+                if !root.is_dir()
+                    || root.uid() != owner.uid
+                    || root.gid() != owner.gid
+                    || root.mode() & 0o077 != 0
+                {
+                    return Err(AppError::new("Unexpected NetBSD NTFS root access policy."));
+                }
                 break;
             }
             if std::time::Instant::now() >= deadline {
