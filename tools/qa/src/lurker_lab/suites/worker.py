@@ -102,9 +102,9 @@ def required_capabilities(recipe):
     if recipe['operation'] in {'netbsd-cryfs-mapping', 'netbsd-preferences', NETBSD_DIRECTORY_REBOOT} or recipe.get('id') in {'N03', 'N04'}:
         return {'host.netbsd-fuse'}
     if recipe['operation'] == NETBSD_CGD_PARTITION:
-        return {'host.netbsd-fuse'} if recipe['parameters'].get('filesystem') in CGD_REFUSE_FILESYSTEMS else set()
+        return {'host.netbsd-fuse'} if recipe['parameters'].get('filesystem') in ('ntfs', *CGD_REFUSE_FILESYSTEMS) else set()
     if (recipe['operation'] == 'cli-storage' and recipe['host'] == 'netbsd'
-            and recipe['parameters'].get('filesystem_option') in CGD_REFUSE_FILESYSTEMS):
+            and recipe['parameters'].get('filesystem_option') in ('ntfs', *CGD_REFUSE_FILESYSTEMS)):
         return {'host.netbsd-fuse'}
     if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'openbsd':
         return {'setting.openbsd.memory-maps'}
@@ -319,6 +319,8 @@ def prepare_workspace(host, profile, identity, roots, facts, job, checkout, sour
     private_directory(facts / "evidence")
     tools = set().union(*(required_tools(recipe) for recipe in recipes))
     required = set().union(*(required_capabilities(recipe) for recipe in recipes))
+    # Private providers are available only after the candidate is installed.
+    required.discard("host.netbsd-fuse")
     building = any(recipe["operation"] == "release-build" for recipe in recipes)
     observed = observe_inputs(host, profile, identity, roots, owner, job, python, tools, required, building)
     if profile is not None:
@@ -620,6 +622,9 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                 required = required - {"setting.dragonfly.device-mapper"}
             if required:
                 capabilities = {item['id']: item['status'] for item in observed['capabilities']}
+                if 'host.netbsd-fuse' in required:
+                    from lurker_lab.common.checks import netbsd_fuse_probe
+                    capabilities['host.netbsd-fuse'] = netbsd_fuse_probe.probe(host, environment, current.work)['status']
                 unavailable = {name: capabilities.get(name, 'missing') for name in sorted(required)
                                if capabilities.get(name) != 'ready'}
                 if unavailable:

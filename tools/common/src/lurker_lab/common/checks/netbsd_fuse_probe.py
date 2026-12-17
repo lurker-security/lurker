@@ -50,7 +50,7 @@ def mapped_symbol(output, address, expected):
     return matches[0]
 
 
-def native(directory="/usr/lib", *, administrator=True):
+def native(directory="/usr/pkg/libexec/lurker/netbsd", *, administrator=True):
     if platform.system() != "NetBSD":
         raise ValueError("the native FUSE library check requires NetBSD")
     libraries, functions = {}, {}
@@ -58,6 +58,8 @@ def native(directory="/usr/lib", *, administrator=True):
         path = Path(directory) / name
         if administrator:
             trusted_path(path)
+            if path.resolve(strict=True) != path:
+                raise ValueError("NetBSD package providers must not be redirected")
         elif path.is_symlink() or not path.is_file() or path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o022:
             raise ValueError("private NetBSD library must be a regular builder-owned file")
         library = ctypes.CDLL(str(path))
@@ -90,7 +92,7 @@ def probe(host, environment, journal):
             observed = json.loads(result.stdout)
         record = capability("host.netbsd-fuse", {"access_policy_versions": {name: version for name, (_, version) in LIBRARIES.items()},
                                                  "native_mappings_verified": True}, {"libraries": observed}, observed is not None,
-                            "Apply the pinned NetBSD puffs, perfuse, and ReFUSE host prerequisite installation.")
+                            "Install the Lurker package with its private NetBSD providers.")
         atomic_json(Path(journal) / "netbsd-fuse-probe.json", {"schema": 1, "capability": record, "commands": trace.records})
     return record
 

@@ -341,6 +341,6 @@ class NetBsdPartitionControls(unittest.TestCase):
             self.assertEqual('ntfs-prerequisites-ready' in steps, filesystem == 'ntfs')
             self.assertIn('verify-original-wedge-mounted', steps)
             self.assertIn(f"filesystem={filesystem!r}", administrator_wedge_source(filesystem))
-            self.assertEqual(required_capabilities(recipe), {'host.netbsd-fuse'} if filesystem in {'ext4', 'exfat'} else set())
+            self.assertEqual(required_capabilities(recipe), {'host.netbsd-fuse'} if filesystem in {'ntfs', 'ext4', 'exfat'} else set())
         with self.assertRaises(ValueError):
             netbsd_partition_recipe(filesystem='ufs1')

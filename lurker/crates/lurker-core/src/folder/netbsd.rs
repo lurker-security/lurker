@@ -1,4 +1,4 @@
-//! Native ReFUSE is an administrator-configured host prerequisite.
+//! Check packaged ReFUSE and NetBSD's user-mount policy before changing a vault.
 use crate::{AppError, AppResult};
 use std::os::unix::fs::FileTypeExt;
 
