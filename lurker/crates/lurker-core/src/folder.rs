@@ -844,6 +844,8 @@ fn backend_command(kind: VolumeType, executable: &Path) -> Command {
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     if kind == VolumeType::Cryfs {
+        #[cfg(target_os = "netbsd")]
+        command.env("LD_LIBRARY_PATH", crate::bsd::netbsd_access::PROVIDERS);
         command
             .env("CRYFS_FRONTEND", "noninteractive")
             .env("CRYFS_NO_UPDATE_CHECK", "1");

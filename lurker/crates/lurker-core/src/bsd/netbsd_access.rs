@@ -1,4 +1,4 @@
-//! Capability checks for separately installed native NetBSD FUSE libraries.
+//! Capability checks for the private NetBSD FUSE providers used by Lurker mounts.
 use crate::{AppError, AppResult};
 use std::ffi::CStr;
 use std::fs::{self, File};
@@ -6,18 +6,20 @@ use std::io::Read;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
+pub(crate) const PROVIDERS: &str = "/usr/pkg/libexec/lurker/netbsd";
+
 fn prerequisite(detail: &str) -> AppError {
     AppError::new(format!(
-        "NetBSD native FUSE permission support is unavailable ({detail}). Install the host prerequisite described in DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md before retrying; no filesystem driver was started."
+        "NetBSD native FUSE permission support is unavailable ({detail}). Reinstall the NetBSD Lurker package before retrying."
     ))
 }
 
 fn trusted_library(path: &Path) -> AppResult<PathBuf> {
     let canonical =
         fs::canonicalize(path).map_err(|_| prerequisite("native library is missing"))?;
-    if !canonical.starts_with("/usr/lib") {
+    if canonical != path || canonical.parent() != Some(Path::new(PROVIDERS)) {
         return Err(prerequisite(
-            "library is outside the native system directory",
+            "provider must be a regular file in the private package directory",
         ));
     }
     let metadata =
@@ -46,9 +48,21 @@ fn trusted_library(path: &Path) -> AppResult<PathBuf> {
     Ok(canonical)
 }
 
-fn require_marker(path: &Path, symbol: &CStr, expected: libc::c_uint) -> AppResult<()> {
+#[derive(Debug)]
+struct Library(*mut libc::c_void);
+impl Drop for Library {
+    fn drop(&mut self) {
+        // SAFETY: this is the live dlopen handle owned by this guard.
+        unsafe { libc::dlclose(self.0) };
+    }
+}
+
+fn require_marker(path: &Path, symbol: &CStr, expected: libc::c_uint) -> AppResult<Library> {
+    probe_marker(trusted_library(path)?, symbol, expected)
+}
+
+fn probe_marker(canonical: PathBuf, symbol: &CStr, expected: libc::c_uint) -> AppResult<Library> {
     use std::os::unix::ffi::OsStrExt;
-    let canonical = trusted_library(path)?;
     let name = std::ffi::CString::new(canonical.as_os_str().as_bytes())
         .map_err(|_| prerequisite("native library path is invalid"))?;
     // Only an administrator-controlled ELF reaches the native loader, which
@@ -57,20 +71,13 @@ fn require_marker(path: &Path, symbol: &CStr, expected: libc::c_uint) -> AppResu
     if handle.is_null() {
         return Err(prerequisite("cannot load native access capability"));
     }
-    struct Library(*mut libc::c_void);
-    impl Drop for Library {
-        fn drop(&mut self) {
-            // SAFETY: this is the live dlopen handle owned by this guard.
-            unsafe { libc::dlclose(self.0) };
-        }
-    }
     let library = Library(handle);
     // SAFETY: the NUL-terminated symbol name is valid for this live handle.
     let address = unsafe { libc::dlsym(library.0, symbol.as_ptr()) };
     if address.is_null() {
         return Err(prerequisite(&format!(
             "{} lacks {}",
-            path.display(),
+            canonical.display(),
             symbol.to_string_lossy()
         )));
     }
@@ -98,33 +105,40 @@ fn require_marker(path: &Path, symbol: &CStr, expected: libc::c_uint) -> AppResu
     if unsafe { version() } != expected {
         return Err(prerequisite("native access capability version differs"));
     }
-    Ok(())
+    Ok(library)
 }
 
-fn require_puffs() -> AppResult<()> {
+// Keep this handle alive while the dependent provider is being loaded.
+fn require_puffs() -> AppResult<Library> {
     require_marker(
-        Path::new("/usr/lib/libpuffs.so.2"),
+        &Path::new(PROVIDERS).join("libpuffs.so.2"),
         c"puffs_access_abi_version",
         1,
     )
 }
 
 pub(crate) fn require_perfuse() -> AppResult<()> {
-    require_puffs()?;
+    let _puffs = require_puffs()?;
     require_marker(
-        Path::new("/usr/lib/libperfuse.so.0"),
+        &Path::new(PROVIDERS).join("libperfuse.so.0"),
         c"perfuse_access_cache_version",
         1,
-    )
+    )?;
+    let relay = Path::new(PROVIDERS).join("perfused");
+    if crate::trusted_privileged_executable(&relay)? != relay {
+        return Err(prerequisite("unexpected perfused path"));
+    }
+    Ok(())
 }
 
 pub(crate) fn require_refuse() -> AppResult<()> {
-    require_puffs()?;
+    let _puffs = require_puffs()?;
     require_marker(
-        Path::new("/usr/lib/librefuse.so.2"),
+        &Path::new(PROVIDERS).join("librefuse.so.2"),
         c"refuse_access_policy_version",
         2,
-    )
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -132,9 +146,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn system_provider_cannot_substitute_for_the_packaged_library() {
+        assert!(trusted_library(Path::new("/usr/lib/librefuse.so.2")).is_err());
+    }
+
+    #[test]
     fn native_library_without_the_required_capability_is_rejected() {
-        let error = require_marker(
-            Path::new("/usr/lib/librefuse.so.2"),
+        let error = probe_marker(
+            Path::new("/usr/lib/librefuse.so.2").canonicalize().unwrap(),
             c"lurker_deliberately_absent_native_access_capability",
             1,
         )
@@ -148,7 +167,12 @@ mod tests {
 
     #[test]
     fn a_symbol_from_a_native_dependency_is_not_provider_qualification() {
-        let error = require_marker(Path::new("/usr/lib/librefuse.so.2"), c"getpid", 1).unwrap_err();
+        let error = probe_marker(
+            Path::new("/usr/lib/librefuse.so.2").canonicalize().unwrap(),
+            c"getpid",
+            1,
+        )
+        .unwrap_err();
         assert!(
             error.message.contains("capability provider differs"),
             "{}",

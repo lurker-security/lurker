@@ -414,10 +414,23 @@ pub(in super::super) fn mount_filesystem(
         _ => return Err(AppError::new("Unsupported NetBSD inner filesystem.")),
     };
     argv.extend([device.as_str().into(), target.as_os_str().into()]);
-    if kind == "ntfs" {
+    if matches!(kind.as_str(), "ntfs" | "exfat") {
         // NetBSD's libperfuse NTFS daemon retains inherited output descriptors.
         // Pipes would keep exec's drain threads blocked until filesystem close.
         let executable = crate::trusted_privileged_executable(Path::new(tool))?;
+        // NetBSD ignores loader settings for set-id programs. Never silently
+        // route through the system providers on those installations.
+        if executable
+            .metadata()
+            .map_err(|e| AppError::io("Inspect mount helper", e))?
+            .mode()
+            & 0o6000
+            != 0
+        {
+            return Err(AppError::new(
+                "NetBSD FUSE mount helper must not be set-id.",
+            ));
+        }
         let mut command = std::process::Command::new(executable);
         // The daemon must outlive the short-lived CLI's controlling terminal.
         // SAFETY: setsid is async-signal-safe and touches no shared Rust state.
@@ -432,6 +445,7 @@ pub(in super::super) fn mount_filesystem(
         let status = command
             .args(&argv)
             .env_clear()
+            .env("LD_LIBRARY_PATH", super::super::netbsd_access::PROVIDERS)
             .env(
                 "PATH",
                 "/sbin:/bin:/usr/sbin:/usr/bin:/usr/pkg/sbin:/usr/pkg/bin",
@@ -442,11 +456,14 @@ pub(in super::super) fn mount_filesystem(
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status()
-            .map_err(|e| AppError::io("Launch NetBSD NTFS mount", e))?;
+            .map_err(|e| AppError::io("Launch NetBSD FUSE mount", e))?;
         if !status.success() {
             return Err(AppError::new(format!(
-                "NetBSD NTFS mount failed ({status})."
+                "NetBSD FUSE mount failed ({status})."
             )));
+        }
+        if kind == "exfat" {
+            return Ok(());
         }
         // perfuse completes its mount asynchronously after ntfs-3g's parent
         // exits. Wait for the exact native mount before the shared journal reads it.
@@ -460,7 +477,7 @@ pub(in super::super) fn mount_filesystem(
                 break;
             }
             if std::time::Instant::now() >= deadline {
-                return Err(AppError::new("NetBSD NTFS mount did not become ready."));
+                return Err(AppError::new("NetBSD FUSE mount did not become ready."));
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
