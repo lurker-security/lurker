@@ -110,20 +110,23 @@
 <td class="method"><code>bioctl -c 1C -l CHUNK,PEER softraid0</code></td>
 </tr>
 <tr id="vault-close">
-<th scope="row"><code>close</code><small>Unlocked → Closed</small></th>
+<th scope="row"><code>close</code><small>Unlocked or Mounted → Closed</small></th>
 <td class="suggested">
-<code>lurker close <span>[--method METHOD]</span> SOURCE</code>
-<p>Release the unlocked vault by its original encrypted source. Refuse a mounted or busy device. Linux LUKS accepts <code>--tag TAG</code>.</p>
+<code>lurker close <span>[--method METHOD]</span> <span>[--force]</span> SOURCE</code>
+<p>Close one vault by its encrypted source. If mounted, unmount the filesystem first. Linux LUKS accepts <code>--tag TAG</code>.</p>
+<p>By default, stop if the filesystem or device is busy. With <code>--force</code>, try the native force operation if available. Forced unmounts can interrupt writes and lose unsaved data.</p>
+<p>Report success only after the mount and decrypted mapping are gone. If closure fails, report the remaining state. A successful unmount followed by a busy mapping leaves the vault Unlocked.</p>
+<p>In the native steps, skip the unmount for an Unlocked vault. Bracketed force options apply only on a busy retry. Never detach a device while its filesystem remains mounted.</p>
 </td>
-<td class="method"><code>cryptsetup close NAME</code></td>
-<td class="method"><code>cryptsetup close NAME</code></td>
-<td class="method"><strong>VeraCrypt Unix</strong><code>veracrypt -t <span>--unmount</span> VOLUME</code><strong>DragonFly tcplay</strong><code>tcplay <span>--unmap</span> NAME</code></td>
-<td class="method"><code>hdiutil detach DEVICE</code></td>
-<td class="method"><code>diskutil apfs lockVolume VOLUME</code></td>
-<td class="method"><code>geli detach PROVIDER</code></td>
-<td class="method"><code>cgdconfig -u CGD</code></td>
-<td class="method"><code>bioctl -d DISK</code></td>
-<td class="method"><code>bioctl -d DISK</code></td>
+<td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>cryptsetup close NAME</code></li></ol><small>Force depends on filesystem support. A busy mapping can still block closure. Deferred removal does not count as Closed.</small></td>
+<td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>cryptsetup close NAME</code></li></ol><small>Force depends on filesystem support. A busy mapping can still block closure. Deferred removal does not count as Closed.</small></td>
+<td class="method"><strong>VeraCrypt Unix</strong><code>veracrypt -t <span>[--force]</span> <span>--unmount</span> VOLUME</code><strong>DragonFly tcplay</strong><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>tcplay <span>--unmap</span> NAME</code></li></ol></td>
+<td class="method"><code>hdiutil detach DEVICE [-force]</code></td>
+<td class="method"><code>diskutil apfs lockVolume VOLUME</code><strong>Busy mount with --force</strong><ol><li><code>diskutil unmount force VOLUME</code></li><li><code>diskutil apfs lockVolume VOLUME</code></li></ol></td>
+<td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>geli detach [-f] PROVIDER</code></li></ol></td>
+<td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>cgdconfig -u CGD</code></li></ol></td>
+<td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
+<td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
 </tr>
 <tr id="vault-mount">
 <th scope="row"><code>mount</code><small>Closed → Mounted</small></th>
