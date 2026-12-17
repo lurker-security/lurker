@@ -45,7 +45,7 @@
 <div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="15">15 actions · 9 methods</span></div>
 <p class="section-note">Each row maps one proposed Lurker action to native command templates. Replace the placeholders defined below with your values. Follow numbered steps in order, continuing only on success. A dash means the tool has no equivalent action.</p>
 <details>
-<summary>Command placeholders, prerequisites and shared options</summary>
+<summary>Command placeholders, encryption methods and shared options</summary>
 <p><strong>Native examples.</strong> Use a prepared backing device or image with the required privileges and filesystem tools. Creation initializes new storage. The examples use representative filesystems and native defaults. For an existing vault, use its actual filesystem. Supply passwords at the tool’s prompt. Uppercase tokens such as APFS, AES and SHA-512 that name formats or algorithms are literal.</p>
 <p><strong>Common arguments.</strong> <code>DEV</code> is the encrypted backing path, <code>NAME</code> a mapping name and <code>MOUNTPOINT</code> an existing directory. <code>FILE</code> is a header backup path. <code>N</code> and <code>K</code> are distinct slot IDs. <code>SIZE</code> uses the named tool’s units, for example <code>4G</code> in VeraCrypt or <code>4g</code> in hdiutil.</p>
 <p><strong>VeraCrypt and macOS.</strong> <code>VOLUME</code> is the VeraCrypt file or device, or the APFS volume identifier in diskutil. <code>CONTAINER</code> is an APFS container and <code>LABEL</code> a volume name. <code>IMAGE</code> is the disk image file and <code>DEVICE</code> its attached disk path. DragonFly tcplay requires a device, including for an image attached as a virtual disk.</p>
@@ -53,7 +53,7 @@
 <p><strong>NetBSD.</strong> <code>CGD</code> is the mapping name. For example, on amd64, <code>cgd0</code> corresponds to <code>RAW_CGD</code> at <code>/dev/rcgd0d</code> and <code>BLOCK_CGD</code> at <code>/dev/cgd0d</code>. <code>PARAMS</code> and <code>NEW_PARAMS</code> are separate private parameter files for the same backing device.</p>
 <p><strong>OpenBSD.</strong> <code>CHUNK</code> and <code>PEER</code> are RAID partitions. The same bioctl command creates or assembles a volume, so verify existing members before unlocking. <code>DISK</code> is the resulting virtual disk name. For a virtual disk named <code>sdN</code>, partition a has raw path <code>/dev/rsdNa</code> (<code>RAW_PART</code>) and block path <code>/dev/sdNa</code> (<code>PART</code>).</p>
 <p><strong>Paths.</strong> <code>SOURCE</code> is the encrypted file or device. <code>TARGET</code> identifies an active vault by its source or mountpoint. Brackets mark optional arguments and a vertical bar separates alternatives.</p>
-<p><strong>Types.</strong> <code>--type</code> accepts <code>luks1</code>, <code>luks2</code>, <code>veracrypt</code>, <code>apple</code>, <code>apfs</code>, <code>geli</code>, <code>cgd</code>, <code>softraid</code> and <code>raid1c</code> where supported. An existing vault’s type is detected automatically unless specified. An explicit mismatch fails without conversion.</p>
+<p><strong>Encryption methods.</strong> <code>--method METHOD</code> accepts <code>luks1</code>, <code>luks2</code>, <code>veracrypt</code>, <code>apple</code>, <code>apfs</code>, <code>geli</code>, <code>cgd</code>, <code>softraid</code> and <code>raid1c</code> where supported. Lurker detects the encryption method on existing vaults unless a method is specified. An explicit mismatch fails without conversion.</p>
 <p><strong>Credentials.</strong> Each credential is a prompted password or one binary keyfile where supported. <code>--key-file FILE</code> supplies the initial or authorizing credential. <code>--new-key-file FILE</code> supplies the credential being enrolled. Neither option accepts a raw volume key.</p>
 <p><strong>Linux.</strong> Vault operations default to <code>--privileged</code>. Only regular VeraCrypt files support <code>--unprivileged</code>. A LUKS <code>--tag TAG</code> identifies a mapping for the lifetime of the session.</p>
 <p><strong>Output.</strong> <code>--json</code> returns structured results without color or secrets. <code>--color auto|always|never</code> controls human-readable output. <code>--help</code> displays command usage.</p>
@@ -77,11 +77,11 @@
 <tr id="vault-create">
 <th scope="row"><code>create</code><small>Initialization</small></th>
 <td class="suggested">
-<code>lurker create [OPTIONS] FILE <span>--size SIZE</span> <span>[--force]</span></code>
-<code>lurker create [OPTIONS] DEVICE --force</code>
+<code>lurker create <span>[--method METHOD]</span> [OPTIONS] FILE <span>--size SIZE</span> <span>[--force]</span></code>
+<code>lurker create <span>[--method METHOD]</span> [OPTIONS] DEVICE --force</code>
 <p>Initialize the vault and its filesystem. Specify a file size such as <code>4GiB</code> or <code>512MiB</code>. Device creation uses the entire selected device or partition. <code>--force</code> permits replacement of an eligible unmounted file.</p>
-<p>Select the format with <code>--type TYPE</code>, the algorithm with <code>--cipher aes|serpent|twofish</code> and the filesystem with <code>--filesystem NAME</code>. Use <code>--key-file FILE</code> for keyfile authentication.</p>
-<p>The host supplies the default type and filesystem. Cipher selection applies to LUKS and VeraCrypt, with AES as the default. OpenBSD RAID1C requires <code>--member PATH</code>.</p>
+<p>Choose the encryption method with <code>--method</code>, for example <code>--method luks2</code> or <code>--method veracrypt</code>. Select the algorithm with <code>--cipher aes|serpent|twofish</code> and the inner filesystem with <code>--filesystem NAME</code>. Use <code>--key-file FILE</code> for keyfile authentication.</p>
+<p>The host supplies the default method and filesystem. Cipher selection applies to LUKS and VeraCrypt, with AES as the default. OpenBSD RAID1C requires <code>--member PATH</code>.</p>
 </td>
 <td class="method"><ol><li><code>cryptsetup luksFormat <span>--type</span> luks1 DEV</code></li><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mkfs.btrfs /dev/mapper/NAME</code></li><li><code>cryptsetup close NAME</code></li></ol></td>
 <td class="method"><ol><li><code>cryptsetup luksFormat <span>--type</span> luks2 DEV</code></li><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mkfs.btrfs /dev/mapper/NAME</code></li><li><code>cryptsetup close NAME</code></li></ol></td>
@@ -96,7 +96,7 @@
 <tr id="vault-open">
 <th scope="row"><code>open</code><small>Closed → Unlocked</small></th>
 <td class="suggested">
-<code>lurker open <span>[--type TYPE]</span> <span>[--key-file FILE]</span> SOURCE</code>
+<code>lurker open <span>[--method METHOD]</span> <span>[--key-file FILE]</span> SOURCE</code>
 <p>Unlock without mounting. Print the decrypted device or volume path for maintenance. Linux LUKS accepts <code>--tag TAG</code>.</p>
 </td>
 <td class="method"><code>cryptsetup open <span>--type</span> luks DEV NAME</code></td>
@@ -112,7 +112,7 @@
 <tr id="vault-close">
 <th scope="row"><code>close</code><small>Unlocked → Closed</small></th>
 <td class="suggested">
-<code>lurker close <span>[--type TYPE]</span> SOURCE</code>
+<code>lurker close <span>[--method METHOD]</span> SOURCE</code>
 <p>Release the unlocked vault by its original encrypted source. Refuse a mounted or busy device. Linux LUKS accepts <code>--tag TAG</code>.</p>
 </td>
 <td class="method"><code>cryptsetup close NAME</code></td>
@@ -128,9 +128,9 @@
 <tr id="vault-mount">
 <th scope="row"><code>mount</code><small>Closed → Mounted</small></th>
 <td class="suggested">
-<code>lurker mount [OPTIONS] SOURCE MOUNTPOINT</code>
+<code>lurker mount <span>[--method METHOD]</span> [OPTIONS] SOURCE MOUNTPOINT</code>
 <p>Unlock the vault and mount its filesystem at the given directory. The driver determines write access.</p>
-<p>Use <code>--type TYPE</code> to require a format, <code>--key-file FILE</code> for a keyfile or <code>--tag TAG</code> to name a Linux LUKS mapping.</p>
+<p>Use <code>--method METHOD</code> to require a specific encryption method, <code>--key-file FILE</code> for a keyfile or <code>--tag TAG</code> to name a Linux LUKS mapping.</p>
 <p>OpenBSD RAID1C accepts <code>--member PATH</code>. Use <code>--degraded</code> explicitly to recover an existing mirror from one survivor.</p>
 </td>
 <td class="method"><ol><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mount /dev/mapper/NAME MOUNTPOINT</code></li></ol></td>
@@ -146,7 +146,7 @@
 <tr id="vault-unmount">
 <th scope="row"><code>unmount</code><small>Mounted → Closed</small></th>
 <td class="suggested">
-<code>lurker unmount <span>[--type TYPE]</span> TARGET</code>
+<code>lurker unmount <span>[--method METHOD]</span> TARGET</code>
 <p>Unmount one filesystem and release decrypted storage. Both steps must succeed. Linux LUKS accepts <code>--tag TAG</code>. A busy filesystem blocks unmounting.</p>
 </td>
 <td class="method"><ol><li><code>umount MOUNTPOINT</code></li><li><code>cryptsetup close NAME</code></li></ol></td>
@@ -245,7 +245,7 @@
 <th scope="row"><code>change-key</code><small>Linux LUKS or VeraCrypt</small></th>
 <td class="suggested">
 <code>lurker change-key SOURCE --key-slot N</code>
-<code>lurker change-key --type veracrypt SOURCE</code>
+<code>lurker change-key --method veracrypt SOURCE</code>
 <p>Linux LUKS verifies the replacement in a spare slot before retiring N and reports the replacement ID. The operation requires a free slot. VeraCrypt replaces the header credential directly. Both preserve the payload key.</p>
 <p>Use <code>--key-file FILE</code> for authorization and <code>--new-key-file FILE</code> for enrollment. Each defaults to a password prompt.</p>
 </td>
@@ -310,7 +310,7 @@
 <tr id="vault-session-close">
 <th scope="row"><code>session-close</code><small>Linux or BSD</small></th>
 <td class="suggested">
-<code>lurker session-close <span>--type TYPE</span> <span>[--timeout SECONDS]</span> ABSOLUTE_SOURCE</code>
+<code>lurker session-close <span>--method METHOD</span> <span>[--timeout SECONDS]</span> ABSOLUTE_SOURCE</code>
 <p>Close a specific vault at shutdown using its absolute source path. The timeout bounds the shutdown operation to 1–300 seconds.</p>
 </td>
 <td class="method empty" aria-label="No equivalent native action">—</td>
