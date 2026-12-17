@@ -7,7 +7,7 @@ The [CLI action reference](usage.md#cli-action-reference) defines 40 public acti
 | Group | Actions |
 | --- | --- |
 | Core | `create`, `open`, `close`, `mount`, `unmount`, `encrypt`, `decrypt`, `suspend`, `resume`, `resize` |
-| Encryption | `enableEncryption`, `disableEncryption`, `replaceEncryption` |
+| Encryption | `enableEncryption`, `disableEncryption`, `replaceEncryption`, `migrateEncryption` |
 | Sessions | `sessionList`, `sessionStatus`, `sessionClose` |
 | Keys | `addKey`, `removeKey`, `changeKey`, `testKey` |
 | Generation | `generatePassphrase`, `generateKeyFile`, `generateKeyPair` |
@@ -17,11 +17,11 @@ The [CLI action reference](usage.md#cli-action-reference) defines 40 public acti
 | Methods | `methodList`, `methodBenchmark` |
 | Validation | `check` |
 
-[35 actions and their purpose](usage.md#1-main-actions) · [Coverage by encryption method](usage.md#2-main-actions-by-encryption-method)
+[36 actions and their purpose](usage.md#1-main-actions) · [Coverage by encryption method](usage.md#2-main-actions-by-encryption-method)
 
 ## Additional actions
 
-[5 actions and their purpose](usage.md#3-additional-actions) · [Coverage by encryption method](usage.md#4-additional-actions-by-encryption-method)
+[4 actions and their purpose](usage.md#3-additional-actions) · [Coverage by encryption method](usage.md#4-additional-actions-by-encryption-method)
 
 ## Removed actions
 

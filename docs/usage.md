@@ -408,7 +408,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 ## CLI action reference
 
-**40 public actions · 35 main and 5 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
+**40 public actions · 36 main and 4 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
 
 [Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
 
@@ -431,6 +431,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `enableEncryption` | ✓ | — | — | High | Encrypt existing storage in place |
 | `disableEncryption` | ✓ | — | — | High | Remove encryption from existing storage |
 | `replaceEncryption` | ✓ | — | — | High | Rotate the LUKS volume key in place |
+| `migrateEncryption` | ✓ | ✓ | — | High | Migrate between encryption methods |
 | `sessionList` | ✓ | ✓ | — | High | List active sessions |
 | `sessionStatus` | ✓ | ✓ | — | High | Show one session |
 | `sessionClose` | ✓ | ✓ | — | High | Close a session at shutdown |
@@ -480,6 +481,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `enableEncryption` | LUKS2, APFS | — | — |
 | `disableEncryption` | LUKS2, APFS | — | — |
 | `replaceEncryption` | LUKS | — | — |
+| `migrateEncryption` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `sessionList` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `sessionStatus` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `sessionClose` | LUKS, VC, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
@@ -505,7 +507,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 
 ¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.
 
-[`enableEncryption`](usage.html#vault-enableEncryption) and [`disableEncryption`](usage.html#vault-disableEncryption) change existing storage in place. LUKS2 uses `cryptsetup reencrypt --encrypt` or `--decrypt`. APFS uses `diskutil apfs encryptVolume` or `decryptVolume`. [`replaceEncryption`](usage.html#vault-replaceEncryption) uses `cryptsetup reencrypt` to rotate the volume key on LUKS1 or LUKS2.
+[`enableEncryption`](usage.html#vault-enableEncryption) and [`disableEncryption`](usage.html#vault-disableEncryption) change existing storage in place. LUKS2 uses `cryptsetup reencrypt --encrypt` or `--decrypt`. APFS uses `diskutil apfs encryptVolume` or `decryptVolume`. [`replaceEncryption`](usage.html#vault-replaceEncryption) uses `cryptsetup reencrypt` to rotate the volume key on LUKS1 or LUKS2. `migrateEncryption` copies data to a new [vault](usage.html#vault-migrateEncryption) or [directory](usage.html#directory-migrateEncryption) using the selected encryption method, verifies the copy and leaves the source intact.
 
 `check` covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. `sessionClose` targets Linux and BSD. `methodBenchmark` measures Lurker workflows across methods.
 
@@ -514,7 +516,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | Action | Vault | Directory | File | Value | Purpose |
 | --- | :---: | :---: | :---: | :---: | --- |
 | `convert` | ✓ | — | — | Medium | Change storage format |
-| `migrate` | ✓ | ✓ | — | High | Migrate between encryption methods |
 | `upgrade` | — | ✓ | — | Medium | Upgrade the directory format |
 | `protectKey` | — | — | ✓ | Medium | Change private key protection |
 | `addRecipient` | — | — | ✓ | Medium | Add a recipient without rewriting the payload |
@@ -524,7 +525,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | Action | Vault | Directory | File |
 | --- | --- | --- | --- |
 | `convert` | LUKS, DMG | — | — |
-| `migrate` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `upgrade` | — | CryFS, Cryptomator³ | — |
 | `protectKey` | — | — | age, GnuPG, CMS |
 | `addRecipient` | — | — | GnuPG |

@@ -106,7 +106,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>40 public actions · 35 main and 5 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
+<p><strong>40 public actions · 36 main and 4 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
 <p><a href="actions.md#main-actions">Actions by group</a> · <a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-additional-actions">Additional actions</a> · <a href="#4-additional-actions-by-encryption-method">Additional methods</a> · <a href="#5-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
@@ -129,6 +129,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>enableEncryption</code></th><td><a href="#vault-enableEncryption" aria-label="enableEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Encrypt existing storage in place</td></tr>
 <tr><th scope="row"><code>disableEncryption</code></th><td><a href="#vault-disableEncryption" aria-label="disableEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Remove encryption from existing storage</td></tr>
 <tr><th scope="row"><code>replaceEncryption</code></th><td><a href="#vault-replaceEncryption" aria-label="replaceEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Rotate the LUKS volume key in place</td></tr>
+<tr><th scope="row"><code>migrateEncryption</code></th><td><a href="#vault-migrateEncryption" aria-label="migrateEncryption · vault">✓</a></td><td><a href="#directory-migrateEncryption" aria-label="migrateEncryption · directory">✓</a></td><td>—</td><td>High</td><td>Migrate between encryption methods</td></tr>
 <tr><th scope="row"><code>sessionList</code></th><td><a href="#vault-sessionList" aria-label="sessionList · vault">✓</a></td><td><a href="#directory-sessionList" aria-label="sessionList · directory">✓</a></td><td>—</td><td>High</td><td>List active sessions</td></tr>
 <tr><th scope="row"><code>sessionStatus</code></th><td><a href="#vault-sessionStatus" aria-label="sessionStatus · vault">✓</a></td><td><a href="#directory-sessionStatus" aria-label="sessionStatus · directory">✓</a></td><td>—</td><td>High</td><td>Show one session</td></tr>
 <tr><th scope="row"><code>sessionClose</code></th><td><a href="#vault-sessionClose" aria-label="sessionClose · vault">✓</a></td><td><a href="#directory-sessionClose" aria-label="sessionClose · directory">✓</a></td><td>—</td><td>High</td><td>Close a session at shutdown</td></tr>
@@ -182,6 +183,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>enableEncryption</code></th><td>LUKS2, APFS</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>disableEncryption</code></th><td>LUKS2, APFS</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>replaceEncryption</code></th><td>LUKS</td><td>—</td><td>—</td></tr>
+<tr><th scope="row"><code>migrateEncryption</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>sessionList</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>sessionStatus</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>sessionClose</code></th><td>LUKS, VC, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
@@ -207,7 +209,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </tbody>
 </table></div>
 <p>¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.</p>
-<p><a href="#vault-enableEncryption"><code>enableEncryption</code></a> and <a href="#vault-disableEncryption"><code>disableEncryption</code></a> change existing storage in place. LUKS2 uses <code>cryptsetup reencrypt --encrypt</code> or <code>--decrypt</code>. APFS uses <code>diskutil apfs encryptVolume</code> or <code>decryptVolume</code>. <a href="#vault-replaceEncryption"><code>replaceEncryption</code></a> uses <code>cryptsetup reencrypt</code> to rotate the volume key on LUKS1 or LUKS2.</p>
+<p><a href="#vault-enableEncryption"><code>enableEncryption</code></a> and <a href="#vault-disableEncryption"><code>disableEncryption</code></a> change existing storage in place. LUKS2 uses <code>cryptsetup reencrypt --encrypt</code> or <code>--decrypt</code>. APFS uses <code>diskutil apfs encryptVolume</code> or <code>decryptVolume</code>. <a href="#vault-replaceEncryption"><code>replaceEncryption</code></a> uses <code>cryptsetup reencrypt</code> to rotate the volume key on LUKS1 or LUKS2. <code>migrateEncryption</code> copies data to a new <a href="#vault-migrateEncryption">vault</a> or <a href="#directory-migrateEncryption">directory</a> using the selected encryption method, verifies the copy and leaves the source intact.</p>
 <p><code>check</code> covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. <code>sessionClose</code> targets Linux and BSD. <code>methodBenchmark</code> measures Lurker workflows across methods.</p>
 <h3 id="3-additional-actions">3. Additional actions</h3>
 <div class="table-wrap actions" role="region" aria-label="Additional actions" tabindex="0">
@@ -217,7 +219,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </thead>
 <tbody>
 <tr><th scope="row"><code>convert</code></th><td><a href="#vault-convert" aria-label="convert · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Change storage format</td></tr>
-<tr><th scope="row"><code>migrate</code></th><td><a href="#vault-migrate" aria-label="migrate · vault">✓</a></td><td><a href="#directory-migrate" aria-label="migrate · directory">✓</a></td><td>—</td><td>High</td><td>Migrate between encryption methods</td></tr>
 <tr><th scope="row"><code>upgrade</code></th><td>—</td><td><a href="#directory-upgrade" aria-label="upgrade · directory">✓</a></td><td>—</td><td>Medium</td><td>Upgrade the directory format</td></tr>
 <tr><th scope="row"><code>protectKey</code></th><td>—</td><td>—</td><td><a href="#file-protectKey" aria-label="protectKey · file">✓</a></td><td>Medium</td><td>Change private key protection</td></tr>
 <tr><th scope="row"><code>addRecipient</code></th><td>—</td><td>—</td><td><a href="#file-addRecipient" aria-label="addRecipient · file">✓</a></td><td>Medium</td><td>Add a recipient without rewriting the payload</td></tr>
@@ -231,7 +232,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </thead>
 <tbody>
 <tr><th scope="row"><code>convert</code></th><td>LUKS, DMG</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>migrate</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>upgrade</code></th><td>—</td><td>CryFS, Cryptomator³</td><td>—</td></tr>
 <tr><th scope="row"><code>protectKey</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>addRecipient</code></th><td>—</td><td>—</td><td>GnuPG</td></tr>
@@ -492,6 +492,22 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
+</tr>
+<tr id="vault-migrateEncryption">
+<th scope="row"><code>migrateEncryption</code><small>New destination</small></th>
+<td class="syntax">
+<code>lurker migrateEncryption --method METHOD SOURCE DESTINATION</code>
+<p>Choose the destination method. Copy the plaintext tree into fresh encrypted storage, verify the copy and close temporary sessions. Keep the source intact. Supply creation options such as <code>--size SIZE</code> for a new file vault.</p>
+</td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
 </tr>
 <tr id="vault-sessionList">
 <th scope="row"><code>sessionList</code><small>Active vaults</small></th>
@@ -771,22 +787,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
-<tr id="vault-migrate">
-<th scope="row"><code>migrate</code><small>New destination</small></th>
-<td class="syntax">
-<code>lurker migrate --method METHOD SOURCE DESTINATION</code>
-<p>Choose the destination method. Copy the plaintext tree into fresh encrypted storage, verify the copy and close temporary sessions. Keep the source intact. Supply creation options such as <code>--size SIZE</code> for a new file vault.</p>
-</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-</tr>
 </tbody></table></div></section>
 <section id="directory">
 <div class="section-heading"><h2>Directory encryption</h2><span class="count" data-total="18">18 actions · 4 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
@@ -844,6 +844,17 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>cryfs-unmount MOUNTPOINT</code><small>Wait for completion. The native --immediate option returns early.</small></td>
 <td class="method"><code>Ctrl+C</code><small>In the terminal running unlock, request shutdown. Confirm the mount disappeared before treating it as closed.</small></td>
 <td class="method"><code>pefs unmount MOUNTPOINT</code><small>Keep keys loaded until normal unmount succeeds.</small></td>
+</tr>
+<tr id="directory-migrateEncryption">
+<th scope="row"><code>migrateEncryption</code><small>New destination</small></th>
+<td class="syntax">
+<code>lurker migrateEncryption --method METHOD SOURCE DESTINATION</code>
+<p>Choose the destination method. Copy the plaintext tree into fresh encrypted storage, verify the copy and close temporary sessions. Keep the source intact. Supply creation options such as <code>--size SIZE</code> for a new file vault.</p>
+</td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
+<td class="method"><strong>Lurker</strong></td>
 </tr>
 <tr id="directory-sessionList">
 <th scope="row"><code>sessionList</code><small>Active sessions</small></th>
@@ -988,17 +999,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong><small>Check the backup for the matching <code>cryfs.config</code>.</small></td>
 <td class="method"><strong>Lurker</strong><small>Check that the saved configuration refers to the matching master key file.</small></td>
 <td class="method"><strong>Lurker</strong><small>Validate the saved configuration link and verifier database together.</small></td>
-</tr>
-<tr id="directory-migrate">
-<th scope="row"><code>migrate</code><small>New destination</small></th>
-<td class="syntax">
-<code>lurker migrate --method METHOD SOURCE DESTINATION</code>
-<p>Choose the destination method. Copy the plaintext tree into fresh encrypted storage, verify the copy and close temporary sessions. Keep the source intact. Supply creation options such as <code>--size SIZE</code> for a new file vault.</p>
-</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
 </tr>
 <tr id="directory-upgrade">
 <th scope="row"><code>upgrade</code><small>Directory format</small></th>
