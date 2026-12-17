@@ -408,7 +408,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 ## CLI action reference
 
-**41 public actions · 31 main and 10 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
+**40 public actions · 31 main and 9 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
 
 [Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
 
@@ -508,7 +508,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `suspend` | ✓ | — | — | Medium | Block I/O and evict keys |
 | `resume` | ✓ | — | — | Medium | Reauthenticate and resume I/O |
 | `resize` | ✓ | — | — | High | Change storage capacity |
-| `compact` | ✓ | — | — | Medium | Reclaim unused image space |
 | `convert` | ✓ | — | — | Medium | Change storage format |
 | `reencrypt` | ✓ | — | ✓ | High | Replace the data key or cipher |
 | `migrate` | ✓ | ✓ | — | High | Migrate between encryption methods |
@@ -523,7 +522,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `suspend` | LUKS, GELI | — | — |
 | `resume` | LUKS, GELI | — | — |
 | `resize` | LUKS, DMG, GELI | — | — |
-| `compact` | Apple sparse image | — | — |
 | `convert` | LUKS, DMG | — | — |
 | `reencrypt` | LUKS | — | age, GnuPG, CMS |
 | `migrate` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
@@ -545,7 +543,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `checkRecipient` | age, GnuPG, CMS | `check --recipient` |
 | `checkKey` | age, GnuPG, CMS | `check --private-key` |
 
-#### Excluded from the CLI (6)
+#### Excluded from the CLI (7)
 
 | Action | Methods | Reason |
 | --- | --- | --- |
@@ -555,6 +553,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `translatePath` | gocryptfs | Filename diagnostics |
 | `setLabel` | LUKS2 | Volume label management |
 | `selfTest` | VeraCrypt | Provider-specific diagnostics |
+| `compact` | Apple sparse images | Lurker creates fixed-size images |
 
 ## License
 
