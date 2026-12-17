@@ -1,133 +1,131 @@
-# Lurker CLI action proposal
+# Lurker CLI actions
 
 [Main actions](#main-actions) · [Main methods](#main-actions-by-method) · [Additional actions](#additional-actions) · [Additional methods](#additional-actions-by-method)
 
-**✓** means at least one method applies. **—** means none. Value estimates user benefit. Method coverage is proposed and depends on the host and tool version.
+Proposed coverage varies by host. ✓ applies to one or more methods. — means none.
 
-The [detailed comparison](usage.html) calls the two recovery actions `headerBackup` and `headerRestore`. Here, `metadataBackup` and `metadataRestore` also cover external configuration files.
+`metadataBackup` and `metadataRestore` expand the [header actions](usage.html) to external configuration files.
 
 ## Main actions
 
 | Action | Vault | Directory | File | Value | Purpose |
 | --- | :---: | :---: | :---: | :---: | --- |
-| `listMethods` | ✓ | ✓ | ✓ | High | Show available methods, actions and requirements. |
-| `create` | ✓ | ✓ | — | Critical | Initialize encrypted storage. |
-| `open` | ✓ | — | — | High | Unlock a vault without mounting it. |
-| `close` | ✓ | — | — | Critical | Unmount if needed and release the unlocked vault. |
-| `mount` | ✓ | ✓ | — | Critical | Unlock storage and expose a plaintext view. |
-| `unmount` | ✓ | ✓ | — | Critical | Remove the plaintext view and close storage. |
-| `encrypt` | — | — | ✓ | Critical | Write an encrypted file. |
-| `decrypt` | — | — | ✓ | Critical | Recover a plaintext file. |
-| `list` | ✓ | ✓ | — | High | List active sessions. |
-| `status` | ✓ | ✓ | — | High | Show one session’s state and mountpoint. |
-| `dump` | ✓ | ✓ | ✓ | High | Read available metadata, slots or recipient hints. |
-| `check` | ✓ | ✓ | ✓ | High | Check content integrity or a stored image checksum. |
-| `generateKeyFile` | ✓ | ✓ | ✓ | High | Create a random binary credential. |
-| `addKey` | ✓ | — | — | High | Enroll an independent credential in a free slot. |
-| `removeKey` | ✓ | — | — | High | Remove a slot after verifying another usable slot. |
-| `changeKey` | ✓ | ✓ | — | High | Replace a credential while retaining the data key. |
-| `testKey` | ✓ | ✓ | — | High | Test a credential without opening a session. |
-| `metadataBackup` | ✓ | ✓ | — | Critical | Save recovery metadata separately from the data. |
-| `metadataRestore` | ✓ | ✓ | — | Critical | Restore recovery metadata to closed storage. |
-| `generateKey` | — | — | ✓ | High | Generate an asymmetric recipient key pair. |
-| `listKeys` | — | — | ✓ | High | List local public encryption keys. |
-| `exportRecipient` | — | — | ✓ | High | Export a public recipient, key or certificate. |
-| `setRecipients` | — | — | ✓ | High | Write a new encrypted copy for a replacement recipient set. |
-| `sign` | — | — | ✓ | High | Create a detached signature. |
-| `verify` | — | — | ✓ | High | Verify a signature against the expected signer. |
-| `sessionClose` | ✓ | ✓ | — | High | Close a managed session at shutdown. |
+| `listMethods` | ✓ | ✓ | ✓ | High | Show methods and requirements |
+| `create` | ✓ | ✓ | — | Critical | Initialize encrypted storage |
+| `open` | ✓ | — | — | High | Unlock without mounting |
+| `close` | ✓ | — | — | Critical | Unmount if needed, then lock |
+| `mount` | ✓ | ✓ | — | Critical | Expose a plaintext view |
+| `unmount` | ✓ | ✓ | — | Critical | Unmount and lock |
+| `encrypt` | — | — | ✓ | Critical | Encrypt a file |
+| `decrypt` | — | — | ✓ | Critical | Recover a plaintext file |
+| `list` | ✓ | ✓ | — | High | List active sessions |
+| `status` | ✓ | ✓ | — | High | Show one session |
+| `dump` | ✓ | ✓ | ✓ | High | Read metadata and keyslots |
+| `check` | ✓ | ✓ | ✓ | High | Check integrity or image checksum |
+| `generateKeyFile` | ✓ | ✓ | ✓ | High | Generate a binary credential |
+| `addKey` | ✓ | — | — | High | Enroll a new credential |
+| `removeKey` | ✓ | — | — | High | Remove a slot, preserving access |
+| `changeKey` | ✓ | ✓ | — | High | Replace an unlock credential |
+| `testKey` | ✓ | ✓ | — | High | Test a credential without mounting |
+| `metadataBackup` | ✓ | ✓ | — | Critical | Save recovery metadata only |
+| `metadataRestore` | ✓ | ✓ | — | Critical | Restore metadata to closed storage |
+| `generateKey` | — | — | ✓ | High | Generate a recipient key pair |
+| `listKeys` | — | — | ✓ | High | List public encryption keys |
+| `exportRecipient` | — | — | ✓ | High | Export public recipient material |
+| `setRecipients` | — | — | ✓ | High | Re-encrypt for selected recipients |
+| `sign` | — | — | ✓ | High | Create a detached signature |
+| `verify` | — | — | ✓ | High | Verify the expected signer |
+| `sessionClose` | ✓ | ✓ | — | High | Close a session at shutdown |
 
 ### Main actions by method
 
 | Action | Vault | Directory | File |
 | --- | --- | --- | --- |
-| `listMethods` | LUKS1/2, VeraCrypt, Apple image, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, OpenSSL CMS |
-| `create` | LUKS1/2, VeraCrypt, Apple image, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `open` | LUKS1/2, VeraCrypt, Apple image, APFS, GELI, CGD, CRYPTO, RAID1C | — | — |
-| `close` | LUKS1/2, VeraCrypt, Apple image, APFS, GELI, CGD, CRYPTO, RAID1C | — | — |
-| `mount` | LUKS1/2, VeraCrypt, Apple image, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `unmount` | LUKS1/2, VeraCrypt, Apple image, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `encrypt` | — | — | age, GnuPG, OpenSSL CMS |
-| `decrypt` | — | — | age, GnuPG, OpenSSL CMS |
-| `list` | LUKS1/2, VeraCrypt, Apple image, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `status` | LUKS1/2, VeraCrypt, Apple image, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `dump` | LUKS1/2, VeraCrypt (active or tcplay), Apple image, APFS, GELI, CGD (parameters) | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, OpenSSL CMS |
-| `check` | Apple image (checksum) | gocryptfs | age, GnuPG, OpenSSL CMS |
-| `generateKeyFile` | LUKS1/2, VeraCrypt, GELI | PEFS | OpenSSL CMS |
+| `listMethods` | LUKS1/2, VeraCrypt, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `create` | LUKS1/2, VeraCrypt, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `open` | LUKS1/2, VeraCrypt, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | — | — |
+| `close` | LUKS1/2, VeraCrypt, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | — | — |
+| `mount` | LUKS1/2, VeraCrypt, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `unmount` | LUKS1/2, VeraCrypt, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `encrypt` | — | — | age, GnuPG, CMS |
+| `decrypt` | — | — | age, GnuPG, CMS |
+| `list` | LUKS1/2, VeraCrypt, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `status` | LUKS1/2, VeraCrypt, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `dump` | LUKS1/2, VeraCrypt (active or tcplay), DMG, APFS, GELI, CGD (parameters) | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `check` | DMG (checksum) | gocryptfs | age, GnuPG, CMS |
+| `generateKeyFile` | LUKS1/2, VeraCrypt, GELI | PEFS | CMS |
 | `addKey` | LUKS1/2, GELI | — | — |
 | `removeKey` | LUKS1/2, GELI | — | — |
-| `changeKey` | LUKS1/2, VeraCrypt, Apple image, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, Cryptomator¹ | — |
+| `changeKey` | LUKS1/2, VeraCrypt, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, Cryptomator¹ | — |
 | `testKey` | LUKS1/2, VeraCrypt (tcplay), APFS, GELI | PEFS | — |
 | `metadataBackup` | LUKS1/2, VeraCrypt, GELI, CGD, RAID1C (descriptor) | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `metadataRestore` | LUKS1/2, VeraCrypt, GELI, CGD, RAID1C (descriptor) | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `generateKey` | — | — | age, GnuPG, OpenSSL CMS |
+| `generateKey` | — | — | age, GnuPG, CMS |
 | `listKeys` | — | — | GnuPG |
-| `exportRecipient` | — | — | age, GnuPG, OpenSSL CMS |
-| `setRecipients` | — | — | age, GnuPG, OpenSSL CMS |
-| `sign` | — | — | GnuPG, OpenSSL CMS |
-| `verify` | — | — | GnuPG, OpenSSL CMS |
+| `exportRecipient` | — | — | age, GnuPG, CMS |
+| `setRecipients` | — | — | age, GnuPG, CMS |
+| `sign` | — | — | GnuPG, CMS |
+| `verify` | — | — | GnuPG, CMS |
 | `sessionClose` | LUKS1/2, VeraCrypt, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 
-LUKS1/2 covers both versions. Apple image means an encrypted Apple disk image. CRYPTO and RAID1C are OpenBSD softraid profiles. `sessionClose` targets Linux and BSD.
-
-¹ Cryptomator needs library or desktop integration for these operations. Metadata backups exclude file contents. A RAID1C descriptor records member identity only.
+DMG = Apple disk image · CRYPTO and RAID1C = softraid · CMS = OpenSSL CMS · ¹ Requires Cryptomator library or desktop integration.
 
 ## Additional actions
 
-`checkBackup` and `checkRecipient` can run as part of backup and encryption. High-value operations here serve narrower workflows.
+`checkBackup` and `checkRecipient` can run automatically.
 
 | Action | Vault | Directory | File | Value | Purpose |
 | --- | :---: | :---: | :---: | :---: | --- |
-| `generatePassphrase` | ✓ | ✓ | ✓ | Medium | Generate a random text password. |
-| `checkBackup` | ✓ | ✓ | — | Medium | Check a backup without restoring it. |
-| `checkRecipient` | — | — | ✓ | Medium | Check recipient compatibility before encryption. |
-| `upgradeKey` | ✓ | — | — | High | Upgrade key derivation while retaining the password. |
-| `suspend` | ✓ | — | — | Medium | Block storage I/O and evict active encryption keys. |
-| `resume` | ✓ | — | — | Medium | Reauthenticate and resume suspended storage. |
-| `resize` | ✓ | — | — | High | Change capacity on supported storage layers. |
-| `compact` | ✓ | — | — | Medium | Reclaim unused space in a sparse image. |
-| `convert` | ✓ | — | — | Medium | Convert a LUKS version or Apple image format. |
-| `reencrypt` | ✓ | — | ✓ | High | Rewrite data under a new key or cipher. |
-| `migrate` | ✓ | ✓ | — | High | Copy and verify a tree in a new encrypted destination. |
-| `upgrade` | — | ✓ | — | Medium | Upgrade a directory’s encryption format. |
-| `repair` | ✓ | — | — | High | Repair supported encryption metadata damage. |
-| `replaceMember` | ✓ | — | — | High | Replace a failed mirror member and start rebuilding. |
-| `enableEncryption` | ✓ | — | — | High | Encrypt existing storage in place. |
-| `disableEncryption` | ✓ | — | — | High | Permanently remove encryption from existing storage. |
-| `importKey` | — | — | ✓ | Medium | Import a public key into the local keyring. |
-| `protectKey` | — | — | ✓ | Medium | Change how a private identity is protected. |
-| `checkKey` | — | — | ✓ | Medium | Check a private identity against its public material. |
-| `exportRecoveryKey` | — | ✓ | — | High | Export a vault recovery secret. |
-| `resetPassword` | — | ✓ | — | High | Set a new password using independent recovery material. |
-| `addRecipient` | — | — | ✓ | Medium | Add a recipient while retaining the content key. |
-| `translatePath` | — | ✓ | — | Low | Translate between plaintext and encrypted paths. |
-| `setLabel` | ✓ | — | — | Low | Change the stored volume label. |
-| `benchmark` | ✓ | ✓ | — | Low | Measure cipher or key derivation performance. |
-| `selfTest` | ✓ | — | — | Low | Run the provider’s internal cryptographic tests. |
+| `generatePassphrase` | ✓ | ✓ | ✓ | Medium | Generate a random password |
+| `checkBackup` | ✓ | ✓ | — | Medium | Validate without restoring |
+| `checkRecipient` | — | — | ✓ | Medium | Check recipient compatibility |
+| `upgradeKey` | ✓ | — | — | High | Upgrade password derivation |
+| `suspend` | ✓ | — | — | Medium | Block I/O and evict keys |
+| `resume` | ✓ | — | — | Medium | Reauthenticate and resume I/O |
+| `resize` | ✓ | — | — | High | Change storage capacity |
+| `compact` | ✓ | — | — | Medium | Reclaim unused image space |
+| `convert` | ✓ | — | — | Medium | Change format or version |
+| `reencrypt` | ✓ | — | ✓ | High | Replace data key or cipher |
+| `migrate` | ✓ | ✓ | — | High | Copy and verify encrypted storage |
+| `upgrade` | — | ✓ | — | Medium | Upgrade the directory format |
+| `repair` | ✓ | — | — | High | Repair encryption metadata |
+| `replaceMember` | ✓ | — | — | High | Replace and rebuild a mirror member |
+| `enableEncryption` | ✓ | — | — | High | Encrypt existing storage in place |
+| `disableEncryption` | ✓ | — | — | High | Remove encryption permanently |
+| `importKey` | — | — | ✓ | Medium | Import a public key |
+| `protectKey` | — | — | ✓ | Medium | Change private key protection |
+| `checkKey` | — | — | ✓ | Medium | Match private and public keys |
+| `exportRecoveryKey` | — | ✓ | — | High | Export a recovery secret |
+| `resetPassword` | — | ✓ | — | High | Reset using recovery material |
+| `addRecipient` | — | — | ✓ | Medium | Add access, retain content key |
+| `translatePath` | — | ✓ | — | Low | Translate encrypted and plaintext paths |
+| `setLabel` | ✓ | — | — | Low | Change the volume label |
+| `benchmark` | ✓ | ✓ | — | Low | Measure cipher or derivation performance |
+| `selfTest` | ✓ | — | — | Low | Test provider algorithms |
 
 ### Additional actions by method
 
 | Action | Vault | Directory | File |
 | --- | --- | --- | --- |
-| `generatePassphrase` | LUKS1/2, VeraCrypt, Apple image, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, OpenSSL CMS |
+| `generatePassphrase` | LUKS1/2, VeraCrypt, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `checkBackup` | LUKS1/2, VeraCrypt, GELI, CGD, RAID1C (descriptor) | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `checkRecipient` | — | — | age, GnuPG, OpenSSL CMS |
+| `checkRecipient` | — | — | age, GnuPG, CMS |
 | `upgradeKey` | LUKS2 | — | — |
 | `suspend` | LUKS1/2, GELI | — | — |
 | `resume` | LUKS1/2, GELI | — | — |
-| `resize` | LUKS1/2, Apple image, GELI | — | — |
+| `resize` | LUKS1/2, DMG, GELI | — | — |
 | `compact` | Apple sparse image | — | — |
-| `convert` | LUKS1/2, Apple image | — | — |
-| `reencrypt` | LUKS1/2 | — | age, GnuPG, OpenSSL CMS |
-| `migrate` | LUKS1/2, VeraCrypt, Apple image, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `convert` | LUKS1/2, DMG | — | — |
+| `reencrypt` | LUKS1/2 | — | age, GnuPG, CMS |
+| `migrate` | LUKS1/2, VeraCrypt, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `upgrade` | — | CryFS, Cryptomator¹ | — |
 | `repair` | LUKS1/2 | — | — |
 | `replaceMember` | RAID1C | — | — |
 | `enableEncryption` | LUKS2, APFS | — | — |
 | `disableEncryption` | LUKS2, APFS | — | — |
 | `importKey` | — | — | GnuPG |
-| `protectKey` | — | — | age, GnuPG, OpenSSL CMS |
-| `checkKey` | — | — | age, GnuPG, OpenSSL CMS |
+| `protectKey` | — | — | age, GnuPG, CMS |
+| `checkKey` | — | — | age, GnuPG, CMS |
 | `exportRecoveryKey` | — | Cryptomator¹ | — |
 | `resetPassword` | — | gocryptfs, Cryptomator¹ | — |
 | `addRecipient` | — | — | GnuPG |
@@ -136,4 +134,4 @@ LUKS1/2 covers both versions. Apple image means an encrypted Apple disk image. C
 | `benchmark` | LUKS1/2 | gocryptfs | — |
 | `selfTest` | VeraCrypt | — | — |
 
-`setRecipients` uses a fresh content key. Existing copies retain their original access. Restrict `addRecipient` to public-key-only messages because GnuPG’s `--add-recipients` drops passphrase access.
+`addRecipient` excludes mixed passphrase access. `setRecipients` leaves older copies usable.
