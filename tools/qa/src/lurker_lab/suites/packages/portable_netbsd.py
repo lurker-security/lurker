@@ -21,14 +21,15 @@ from lurker_lab.common.formats.netbsd_metadata import PREFIX, inspect_build_info
 from lurker_lab.common.formats.netbsd_package import CONTROLS, archive_inventory
 from lurker_lab.common.recipes.pkg_inputs import DISPLAY
 from lurker_lab.suites.schema import digest, evidence_path, fields
-from lurker_lab.common.formats.unix_stage import MANIFEST, PRODUCTS
+from lurker_lab.common.formats.unix_stage import (MANIFEST, PRODUCTS, NETBSD_LIBS, NETBSD_PRIVATE,
+                                                  NETBSD_PROVIDERS, NETBSD_NOTICE, check_netbsd_providers)
 
 
 LOADER = '/usr/libexec/ld.elf_so'
 LIBRARIES = {'/lib', '/usr/lib', '/usr/pkg/lib', '/usr/X11R7/lib'}
 
 
-def executable_dependencies(data):
+def executable_dependencies(data, soname=None):
     """Read the ELF interpreter and search paths alongside the actual DT_NEEDED set."""
     libraries = elf_library_names(data)
     if (not libraries or not libraries['needed'] or data[7] not in (0, 2)
@@ -54,6 +55,10 @@ def executable_dependencies(data):
                     strings[tag] = value
                 if tag in (15, 29):
                     paths.append(value)
+    if soname is not None:
+        if interpreters or paths or libraries['soname'] != soname or int.from_bytes(data[16:18], 'little') != 3:
+            raise ValueError('invalid private NetBSD provider ELF')
+        return set(libraries['needed'])
     if interpreters != [LOADER.encode() + b'\0']:
         raise ValueError('NetBSD executable requires its native interpreter')
     if paths:
@@ -66,13 +71,23 @@ def executable_dependencies(data):
 
 
 CRYFS = 'libexec/lurker/backends/cryfs'
-PROGRAMS = {'bin/' + name for name in PRODUCTS} | {CRYFS}
+PROGRAMS = {'bin/' + name for name in PRODUCTS} | {CRYFS, NETBSD_PRIVATE + 'perfused'}
+PROVIDERS = {NETBSD_PRIVATE + name for name in NETBSD_LIBS}
+BINARIES = PROGRAMS | PROVIDERS
+PRIVATE_LINKS = {
+    CRYFS: {'librefuse.so.2', 'libpuffs.so.2'},
+    NETBSD_PRIVATE + 'perfused': {'libperfuse.so.0', 'libpuffs.so.2'},
+    NETBSD_PRIVATE + 'librefuse.so.2': {'libpuffs.so.2'},
+    NETBSD_PRIVATE + 'libperfuse.so.0': {'libpuffs.so.2'},
+}
 RUST = 'share/lurker/provenance/rust-binaries.json'
 ENGINE = 'share/lurker/provenance/cryfs.json'
 LICENSES = 'share/lurker/licenses/'
 NOTICES = LICENSES + 'rust/packages.json'
 HOST_TOOLS = {name: '/sbin/' + name for name in ('cgdconfig', 'mount', 'newfs', 'umount')}
 HOST_TOOLS['vnconfig'] = '/usr/sbin/vnconfig'
+HOST_TOOLS['ntfs-3g'] = '/usr/pkg/bin/ntfs-3g'
+HOST_TOOLS.update({name: '/usr/pkg/sbin/' + name for name in ('mkntfs', 'mkexfatfs', 'exfatfsck', 'mount.exfat-fuse')})
 
 
 def check_runtime(manifest, programs):
@@ -83,11 +98,18 @@ def check_runtime(manifest, programs):
     for item in manifest['native_dependencies']:
         fields(item, 'file bundled dependencies')
         name = item['file']
-        if name in declared or item['bundled'] is not (name in PROGRAMS) or not isinstance(item['dependencies'], list):
+        if name in declared or item['bundled'] is not (name in BINARIES) or not isinstance(item['dependencies'], list):
             raise ValueError('NetBSD runtime inventory repeats or misidentifies a binary')
         declared[name] = set()
         for dep in item['dependencies']:
             library, path = dep['name'], dep['path']
+            if library in NETBSD_LIBS:
+                if (library not in PRIVATE_LINKS.get(name, set()) or library in declared[name]
+                        or dep['bundled'] is not True or path != NETBSD_PRIVATE + library
+                        or dep['sha256'] != manifest['files'][path]['sha256']):
+                    raise ValueError('unexpected NetBSD private library binding')
+                declared[name].add(library)
+                continue
             if dep['bundled'] is not False or library in declared[name]:
                 raise ValueError('unexpected bundled or duplicate NetBSD library')
             if library == LOADER:
@@ -101,9 +123,9 @@ def check_runtime(manifest, programs):
                 raise ValueError('conflicting NetBSD runtime library records')
             declared[name].add(library)
     for name, needed in programs.items():
-        if declared.get(name) != needed:
+        if declared.get(name) != needed or (needed & NETBSD_LIBS) != PRIVATE_LINKS.get(name, set()):
             raise ValueError('NetBSD dependency inventory differs from ELF requirements for ' + name)
-    for name in declared.keys() - PROGRAMS:
+    for name in declared.keys() - BINARIES:
         library = LOADER if name == LOADER else Path(name).name
         if library not in external or name != (LOADER if library == LOADER else str(Path(external[library][0]).parent / library)):
             raise ValueError('NetBSD dependency closure has an unexpected library')
@@ -127,7 +149,7 @@ def check_provenance(manifest, rust, engine, notices, inventory):
             or engine['sha256'] != inventory[CRYFS]['sha256'] or native['fuse_api'] != 29
             or native['fuse_provider'] != 'NetBSD base ReFUSE' or native['fuse_entrypoint'] != '__fuse_main'):
         raise ValueError('NetBSD CryFS provenance differs from the required engine')
-    expected = {RUST, ENGINE, LICENSES + 'LURKER-LICENSE', LICENSES + 'fonts/README.md',
+    expected = {RUST, ENGINE, NETBSD_PROVIDERS, NETBSD_NOTICE, LICENSES + 'LURKER-LICENSE', LICENSES + 'fonts/README.md',
                 LICENSES + 'fonts/InterTight-OFL.txt', LICENSES + 'fonts/JetBrainsMono-OFL.txt'}
     rust_files = rust['rust_notices']['files']
     if set(rust_files) != {'packages.json'} | {pkg['name'] + '-' + pkg['version'] + '/' + name
@@ -145,7 +167,7 @@ def check_provenance(manifest, rust, engine, notices, inventory):
         if inventory[path]['sha256'] != digest(sha):
             raise ValueError('NetBSD CryFS license differs from its provenance')
         expected.add(path)
-    if inventory.keys() != expected | PROGRAMS:
+    if inventory.keys() != expected | BINARIES:
         raise ValueError('NetBSD payload differs from the approved program and notice set')
     return next(iter(commits), None)
 
@@ -160,10 +182,10 @@ def inspect_archive(path):
             if (not member.isfile() or member.sparse is not None or member.linkname
                     or not 0 < member.size <= 512 * 1024**2 or total > 8 * 1024**3 or index >= 250004):
                 raise ValueError('invalid NetBSD archive member type or size for ' + name)
-            if name in PROGRAMS:
+            if name in BINARIES:
                 with source.extractfile(member) as stream:
-                    programs[name] = executable_dependencies(stream.read())
-            elif name in {MANIFEST, RUST, ENGINE, NOTICES}:
+                    programs[name] = executable_dependencies(stream.read(), Path(name).name if name in PROVIDERS else None)
+            elif name in {MANIFEST, RUST, ENGINE, NOTICES, NETBSD_PROVIDERS}:
                 if member.size > 16 * 1024**2:
                     raise ValueError('oversized NetBSD metadata ' + name)
                 with source.extractfile(member) as stream:
@@ -176,7 +198,7 @@ def inspect_archive(path):
     manifest = metadata[MANIFEST]
     if (type(manifest['schema']) is not int or manifest['schema'] != 1 or manifest['os'] != 'NetBSD'
             or manifest['architecture'] != 'amd64' or sorted(manifest['selected_backends']) != ['cgd', 'cryfs']
-            or manifest['bundled_artifacts'] != ['cryfs'] or programs.keys() != PROGRAMS):
+            or manifest['bundled_artifacts'] != ['cryfs'] or programs.keys() != BINARIES):
         raise ValueError('NetBSD package requires the amd64 CGD and CryFS profile')
     inventory = manifest['files']
     if any(record['executable'] is not (name in PROGRAMS) for name, record in inventory.items()):
@@ -194,6 +216,7 @@ def inspect_archive(path):
     version = rows[0].removeprefix('@name lurker-')
     dependencies = sorted(line[8:] for line in rows if line.startswith('@pkgdep '))
     inspect_plist(controls['+CONTENTS'], files, version, dependencies, actual['native_md5'])
+    check_netbsd_providers(manifest, metadata[NETBSD_PROVIDERS])
     check_runtime(manifest, programs)
     commit = check_provenance(manifest, metadata[RUST], metadata[ENGINE], metadata[NOTICES], inventory)
     return version, files, commit, manifest, build, dependencies

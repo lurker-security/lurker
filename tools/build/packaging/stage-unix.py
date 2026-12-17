@@ -612,7 +612,7 @@ def verify_cryptomator_patches(root, manifest, source, lock):
 LINUX_SYSTEM_ELF = re.compile(r"^(?:ld(?:-linux[^/]*|64)?\.so(?:\..*)?|lib(?:c|m|pthread|dl|rt|resolv|util|anl|nss_[^/]+|BrokenLocale)\.so(?:\..*)?)$")
 LINUX_CXX_RUNTIME_ELF = re.compile(r"^lib(?:stdc\+\+|gcc_s)\.so(?:\..*)?$")
 # FUSE and the BSD puffs framework are host facilities, including user libraries.
-HOST_FUSE_LIBRARY = re.compile(r"^lib(?:fuse(?:3|-t)?|osxfuse|refuse|puffs)(?:\.so(?:\.[0-9]+)*|(?:\.[0-9]+)*\.dylib)$")
+HOST_FUSE_LIBRARY = re.compile(r"^lib(?:fuse(?:3|-t)?|osxfuse|refuse|perfuse|puffs)(?:\.so(?:\.[0-9]+)*|(?:\.[0-9]+)*\.dylib)$")
 LINUX_HOST_FUSE = re.compile(r"^libfuse(?:3)?\.so\.[0-9]+(?:\.[0-9]+)*$")
 LINUX_HOST_LIBRARY_DIRS = tuple(Path(path) for path in (
     "/lib", "/lib64", "/usr/lib", "/usr/lib64", "/usr/local/lib",

@@ -46,14 +46,30 @@ class ArchiveTests(unittest.TestCase):
         self.addCleanup(self.fixture.doCleanups)
         self.data = {}
         self.records = []
-        libraries = {'libc.so.12': '/lib/libc.so.12.224', reader.LOADER: '/libexec/ld.elf_so',
-                     'librefuse.so.2': '/usr/lib/librefuse.so.2.0'}
-        for name in sorted(reader.PROGRAMS):
-            needed = ['libc.so.12'] + (['librefuse.so.2'] if name == reader.CRYFS else [])
-            self.data[name] = executable(*needed)
-            deps = [{'bundled': False, 'name': lib, 'path': libraries[lib], 'sha256': 'b' * 64}
-                    for lib in [*needed, reader.LOADER]]
+        libraries = {'libc.so.12': '/lib/libc.so.12.224', reader.LOADER: '/libexec/ld.elf_so'}
+        for name in sorted(reader.BINARIES):
+            needed = ['libc.so.12', *sorted(reader.PRIVATE_LINKS.get(name, set()))]
+            if name in reader.PROVIDERS:
+                data = bytearray(elf_fixture(needed, Path(name).name))
+                data[7] = 2
+                self.data[name] = bytes(data)
+            else:
+                self.data[name] = executable(*needed)
+                needed.append(reader.LOADER)
+            deps = [{'bundled': lib in reader.NETBSD_LIBS, 'name': lib,
+                     'path': libraries.get(lib, reader.NETBSD_PRIVATE + lib), 'sha256': 'b' * 64} for lib in needed]
             self.records.append({'file': name, 'bundled': True, 'dependencies': deps})
+        for record in self.records:
+            for dep in record['dependencies']:
+                if dep['bundled']:
+                    dep['sha256'] = sha(self.data[dep['path']])
+        self.data[reader.NETBSD_PROVIDERS] = json.dumps({
+            'kind': 'netbsd-private-fuse', 'os': 'NetBSD', 'architecture': 'amd64',
+            'features': {'puffs_access_abi_version': 1, 'perfuse_access_cache_version': 1, 'refuse_access_policy_version': 2},
+            'libraries': {Path(name).name: sha(self.data[name]) for name in reader.PROVIDERS},
+            'perfused_sha256': sha(self.data[reader.NETBSD_PRIVATE + 'perfused']),
+        }).encode()
+        self.data[reader.NETBSD_NOTICE] = b'notice'
         for name, path in libraries.items():
             self.records.append({'file': str(Path(path).parent / name), 'bundled': False, 'dependencies': []})
         for name in ('LURKER-LICENSE', 'fonts/README.md', 'fonts/InterTight-OFL.txt', 'fonts/JetBrainsMono-OFL.txt',
@@ -95,6 +111,16 @@ class ArchiveTests(unittest.TestCase):
         version, files, commit, _, build, deps = reader.inspect_archive(self.package())
         self.assertEqual((version, commit, build['release'], deps), ('0.1.0', self.rev, '11.1', ['sudo-1.9.17p1']))
         self.assertEqual(files, self.fixture.files)
+
+    def test_rejects_system_substitution_and_modified_private_libraries(self):
+        dep = next(d for record in self.records if record['file'] == reader.CRYFS
+                   for d in record['dependencies'] if d['name'] == 'librefuse.so.2')
+        with patch.dict(dep, bundled=False, path='/usr/lib/librefuse.so.2.0'):
+            with self.assertRaisesRegex(ValueError, 'private library binding'):
+                reader.inspect_archive(self.package())
+        self.data[reader.NETBSD_PRIVATE + 'librefuse.so.2'] += b'changed'
+        with self.assertRaisesRegex(ValueError, 'provider differs'):
+            reader.inspect_archive(self.package())
 
     def test_rejects_untrusted_manifest_claims(self):
         for mutate in (lambda m: m.update(os='FreeBSD'), lambda m: m.update(source_commit='e' * 40),

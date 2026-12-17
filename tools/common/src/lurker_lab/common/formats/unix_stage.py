@@ -14,7 +14,27 @@ from lurker_lab.common.validation import digest, evidence_path, fields, sequence
 
 MANIFEST = "share/lurker/manifest.json"
 PRODUCTS = ("lurker", "lurker-helper", "lurker-desktop")
-HOST_FUSE = re.compile(r"lib(?:fuse(?:3|-t)?|osxfuse|refuse|puffs)(?:\.so(?:\.[0-9]+)*|(?:\.[0-9]+)*\.dylib|\.a)")
+HOST_FUSE = re.compile(r"lib(?:fuse(?:3|-t)?|osxfuse|refuse|perfuse|puffs)(?:\.so(?:\.[0-9]+)*|(?:\.[0-9]+)*\.dylib|\.a)")
+
+
+NETBSD_PRIVATE = "libexec/lurker/netbsd/"
+NETBSD_LIBS = {"librefuse.so.2", "libpuffs.so.2", "libperfuse.so.0"}
+NETBSD_PROVIDERS = "share/lurker/provenance/netbsd-fuse.json"
+NETBSD_NOTICE = "share/lurker/licenses/NetBSD-FUSE"
+
+
+def check_netbsd_providers(manifest, record):
+    files = manifest["files"]
+    if (record.get("kind") != "netbsd-private-fuse" or record.get("os") != "NetBSD"
+            or record.get("architecture") != manifest["architecture"] or set(record["libraries"]) != NETBSD_LIBS
+            or NETBSD_NOTICE not in files or files[NETBSD_NOTICE].get("executable") is not False
+            or record.get("features") != {"puffs_access_abi_version": 1, "perfuse_access_cache_version": 1,
+                                          "refuse_access_policy_version": 2}):
+        raise ValueError("invalid private NetBSD FUSE provider metadata")
+    expected = record["libraries"] | {"perfused": record["perfused_sha256"]}
+    for name, sha in expected.items():
+        if files.get(NETBSD_PRIVATE + name) != {"sha256": digest(sha), "executable": name == "perfused"}:
+            raise ValueError("NetBSD provider differs from its private build: " + name)
 
 
 def link_target(name, target):
@@ -132,6 +152,8 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
         inventory = manifest["files"]
         if not isinstance(inventory, dict) or set(inventory) != {name for name, member in members.items() if not member.isdir() and name != MANIFEST}:
             raise ValueError("staged manifest does not cover the complete payload")
+        if system == "NetBSD" and (manifest["selected_backends"] or NETBSD_PROVIDERS in inventory):
+            check_netbsd_providers(manifest, metadata(NETBSD_PROVIDERS))
         for name, expected in inventory.items():
             member = members[name]
             if member.issym():
@@ -145,6 +167,8 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
                 actual = hashlib.file_digest(source.extractfile(member), "sha256").hexdigest()
                 if actual != digest(expected["sha256"]):
                     raise ValueError("staged file bytes differ from their inventory")
+            if system == "NetBSD" and NETBSD_PROVIDERS in inventory and name in {NETBSD_PRIVATE + lib for lib in NETBSD_LIBS}:
+                continue
             if HOST_FUSE.fullmatch(PurePosixPath(name).name) or PurePosixPath(name).name in {"lurker-fs", "lklfuse"}:
                 raise ValueError("application payload bundles an external filesystem prerequisite")
         for product in PRODUCTS:
@@ -198,8 +222,7 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
         dependency_products = {item.get("file") for item in manifest["native_dependencies"] if item.get("bundled") is True}
         if not {"bin/" + name for name in PRODUCTS}.issubset(dependency_products):
             raise ValueError("native dependency inventory omits a shipped product")
-        library_roots = [Path(name).resolve() for name in ("/lib", "/lib64", "/usr/lib", "/usr/lib64", "/usr/local/lib", "/usr/pkg/lib",
-                                                          "/usr/local/share/lurker-lab/netbsd-fuse")]
+        library_roots = [Path(name).resolve() for name in ("/lib", "/lib64", "/usr/lib", "/usr/lib64", "/usr/local/lib", "/usr/pkg/lib")]
         system_loader = {"FreeBSD": "/libexec/ld-elf.so.1", "NetBSD": "/libexec/ld.elf_so",
                          "OpenBSD": "/usr/libexec/ld.so", "DragonFly": "/libexec/ld-elf.so.2"}.get(system)
         directories = {str(parent) for name in members for parent in PurePosixPath(name).parents}
