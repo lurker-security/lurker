@@ -106,7 +106,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>40 public actions · 31 main and 9 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
+<p><strong>40 public actions · 32 main and 8 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
 <p><a href="actions.md#main-actions">Actions by group</a> · <a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-additional-actions">Additional actions</a> · <a href="#4-additional-actions-by-encryption-method">Additional methods</a> · <a href="#5-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
@@ -125,6 +125,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>decrypt</code></th><td><a href="#vault-mount" aria-label="decrypt · vault alias for mount">→ mount</a></td><td><a href="#directory-mount" aria-label="decrypt · directory alias for mount">→ mount</a></td><td><a href="#file-decrypt" aria-label="decrypt · file">✓</a></td><td>Critical</td><td>Mount encrypted storage or decrypt a file</td></tr>
 <tr><th scope="row"><code>enableEncryption</code></th><td><a href="#vault-enableEncryption" aria-label="enableEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Encrypt existing storage in place</td></tr>
 <tr><th scope="row"><code>disableEncryption</code></th><td><a href="#vault-disableEncryption" aria-label="disableEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Remove encryption from existing storage</td></tr>
+<tr><th scope="row"><code>replaceEncryption</code></th><td><a href="#vault-replaceEncryption" aria-label="replaceEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Rotate the LUKS volume key in place</td></tr>
 <tr><th scope="row"><code>sessionList</code></th><td><a href="#vault-sessionList" aria-label="sessionList · vault">✓</a></td><td><a href="#directory-sessionList" aria-label="sessionList · directory">✓</a></td><td>—</td><td>High</td><td>List active sessions</td></tr>
 <tr><th scope="row"><code>sessionStatus</code></th><td><a href="#vault-sessionStatus" aria-label="sessionStatus · vault">✓</a></td><td><a href="#directory-sessionStatus" aria-label="sessionStatus · directory">✓</a></td><td>—</td><td>High</td><td>Show one session</td></tr>
 <tr><th scope="row"><code>sessionClose</code></th><td><a href="#vault-sessionClose" aria-label="sessionClose · vault">✓</a></td><td><a href="#directory-sessionClose" aria-label="sessionClose · directory">✓</a></td><td>—</td><td>High</td><td>Close a session at shutdown</td></tr>
@@ -174,6 +175,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>decrypt</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>enableEncryption</code></th><td>LUKS2, APFS</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>disableEncryption</code></th><td>LUKS2, APFS</td><td>—</td><td>—</td></tr>
+<tr><th scope="row"><code>replaceEncryption</code></th><td>LUKS</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>sessionList</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>sessionStatus</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>sessionClose</code></th><td>LUKS, VC, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
@@ -199,7 +201,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </tbody>
 </table></div>
 <p>¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.</p>
-<p><code>enableEncryption</code> and <code>disableEncryption</code> change existing storage in place. LUKS2 uses <code>cryptsetup reencrypt --encrypt</code> or <code>--decrypt</code>. APFS uses <code>diskutil apfs encryptVolume</code> or <code>decryptVolume</code>. See the <a href="#vault-enableEncryption">encryption</a> and <a href="#vault-disableEncryption">decryption</a> parameters.</p>
+<p><a href="#vault-enableEncryption"><code>enableEncryption</code></a> and <a href="#vault-disableEncryption"><code>disableEncryption</code></a> change existing storage in place. LUKS2 uses <code>cryptsetup reencrypt --encrypt</code> or <code>--decrypt</code>. APFS uses <code>diskutil apfs encryptVolume</code> or <code>decryptVolume</code>. <a href="#vault-replaceEncryption"><code>replaceEncryption</code></a> uses <code>cryptsetup reencrypt</code> to rotate the volume key on LUKS1 or LUKS2.</p>
 <p><code>check</code> covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. <code>sessionClose</code> targets Linux and BSD. <code>methodBenchmark</code> measures Lurker workflows across methods.</p>
 <h3 id="3-additional-actions">3. Additional actions</h3>
 <div class="table-wrap actions" role="region" aria-label="Additional actions" tabindex="0">
@@ -212,7 +214,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>resume</code></th><td><a href="#vault-resume" aria-label="resume · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Reauthenticate and resume I/O</td></tr>
 <tr><th scope="row"><code>resize</code></th><td><a href="#vault-resize" aria-label="resize · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Change storage capacity</td></tr>
 <tr><th scope="row"><code>convert</code></th><td><a href="#vault-convert" aria-label="convert · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Change storage format</td></tr>
-<tr><th scope="row"><code>reencrypt</code></th><td><a href="#vault-reencrypt" aria-label="reencrypt · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Rotate the LUKS volume key in place</td></tr>
 <tr><th scope="row"><code>migrate</code></th><td><a href="#vault-migrate" aria-label="migrate · vault">✓</a></td><td><a href="#directory-migrate" aria-label="migrate · directory">✓</a></td><td>—</td><td>High</td><td>Migrate between encryption methods</td></tr>
 <tr><th scope="row"><code>upgrade</code></th><td>—</td><td><a href="#directory-upgrade" aria-label="upgrade · directory">✓</a></td><td>—</td><td>Medium</td><td>Upgrade the directory format</td></tr>
 <tr><th scope="row"><code>protectKey</code></th><td>—</td><td>—</td><td><a href="#file-protectKey" aria-label="protectKey · file">✓</a></td><td>Medium</td><td>Change private key protection</td></tr>
@@ -230,7 +231,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>resume</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>resize</code></th><td>LUKS, DMG, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>convert</code></th><td>LUKS, DMG</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>reencrypt</code></th><td>LUKS</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>migrate</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>upgrade</code></th><td>—</td><td>CryFS, Cryptomator³</td><td>—</td></tr>
 <tr><th scope="row"><code>protectKey</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
@@ -423,6 +423,22 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><code>diskutil apfs decryptVolume VOLUME -user disk</code><small>Unlock first, then authenticate again with the disk user or an existing crypto user UUID. Check <code>diskutil apfs list</code> until decryption completes.</small></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+</tr>
+<tr id="vault-replaceEncryption">
+<th scope="row"><code>replaceEncryption</code><small>Volume key</small></th>
+<td class="syntax">
+<code>lurker replaceEncryption SOURCE [--cipher CIPHER]</code>
+<p>Rewrite the LUKS volume in place with a new volume key. Use <code>--cipher</code> to change the cipher at the same time. Verify a full backup before starting. Keep power and storage available until completion.</p>
+</td>
+<td class="method"><code>cryptsetup reencrypt DEV</code><small>Use the offline LUKS1 workflow and retain the working files until completion.</small></td>
+<td class="method"><code>cryptsetup reencrypt DEV</code><small>Rotate the volume key. Preserve access to every required keyslot credential.</small></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
@@ -749,22 +765,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>cryptsetup convert --type luks1 DEV</code><small>Close first. Requires a backed-up header with compatible keyslots and features.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><code>hdiutil convert IMAGE -format FORMAT -encryption AES-256 -o OUTPUT</code><small>Use a supported destination format and a new output path.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
-<tr id="vault-reencrypt">
-<th scope="row"><code>reencrypt</code><small>Payload key</small></th>
-<td class="syntax">
-<code>lurker reencrypt SOURCE [--cipher CIPHER]</code>
-<p>Rewrite the encrypted payload with a fresh data key. Optionally select a compatible cipher. Verify a full backup before starting. Keep power and storage available until completion.</p>
-</td>
-<td class="method"><code>cryptsetup reencrypt DEV</code><small>Use the offline LUKS1 workflow and retain the working files until completion.</small></td>
-<td class="method"><code>cryptsetup reencrypt DEV</code><small>Rotate the volume key. Preserve access to every required keyslot credential.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>

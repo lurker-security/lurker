@@ -408,7 +408,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 
 ## CLI action reference
 
-**40 public actions · 31 main and 9 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
+**40 public actions · 32 main and 8 additional.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
 
 [Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Additional actions](#3-additional-actions) · [Additional methods](#4-additional-actions-by-encryption-method) · [Removed actions](#5-removed-actions)
 
@@ -427,6 +427,7 @@ Auto detection supports these vaults. The outer image attaches without credentia
 | `decrypt` | → mount | → mount | ✓ | Critical | Mount encrypted storage or decrypt a file |
 | `enableEncryption` | ✓ | — | — | High | Encrypt existing storage in place |
 | `disableEncryption` | ✓ | — | — | High | Remove encryption from existing storage |
+| `replaceEncryption` | ✓ | — | — | High | Rotate the LUKS volume key in place |
 | `sessionList` | ✓ | ✓ | — | High | List active sessions |
 | `sessionStatus` | ✓ | ✓ | — | High | Show one session |
 | `sessionClose` | ✓ | ✓ | — | High | Close a session at shutdown |
@@ -472,6 +473,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `decrypt` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `enableEncryption` | LUKS2, APFS | — | — |
 | `disableEncryption` | LUKS2, APFS | — | — |
+| `replaceEncryption` | LUKS | — | — |
 | `sessionList` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `sessionStatus` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `sessionClose` | LUKS, VC, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
@@ -497,7 +499,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 
 ¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.
 
-`enableEncryption` and `disableEncryption` change existing storage in place. LUKS2 uses `cryptsetup reencrypt --encrypt` or `--decrypt`. APFS uses `diskutil apfs encryptVolume` or `decryptVolume`. See the [encryption](usage.html#vault-enableEncryption) and [decryption](usage.html#vault-disableEncryption) parameters.
+[`enableEncryption`](usage.html#vault-enableEncryption) and [`disableEncryption`](usage.html#vault-disableEncryption) change existing storage in place. LUKS2 uses `cryptsetup reencrypt --encrypt` or `--decrypt`. APFS uses `diskutil apfs encryptVolume` or `decryptVolume`. [`replaceEncryption`](usage.html#vault-replaceEncryption) uses `cryptsetup reencrypt` to rotate the volume key on LUKS1 or LUKS2.
 
 `check` covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. `sessionClose` targets Linux and BSD. `methodBenchmark` measures Lurker workflows across methods.
 
@@ -509,7 +511,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `resume` | ✓ | — | — | Medium | Reauthenticate and resume I/O |
 | `resize` | ✓ | — | — | High | Change storage capacity |
 | `convert` | ✓ | — | — | Medium | Change storage format |
-| `reencrypt` | ✓ | — | — | High | Rotate the LUKS volume key in place |
 | `migrate` | ✓ | ✓ | — | High | Migrate between encryption methods |
 | `upgrade` | — | ✓ | — | Medium | Upgrade the directory format |
 | `protectKey` | — | — | ✓ | Medium | Change private key protection |
@@ -523,7 +524,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `resume` | LUKS, GELI | — | — |
 | `resize` | LUKS, DMG, GELI | — | — |
 | `convert` | LUKS, DMG | — | — |
-| `reencrypt` | LUKS | — | — |
 | `migrate` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `upgrade` | — | CryFS, Cryptomator³ | — |
 | `protectKey` | — | — | age, GnuPG, CMS |
