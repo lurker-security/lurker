@@ -106,7 +106,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>40 public actions · 32 main and 8 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
+<p><strong>40 public actions · 35 main and 5 additional.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
 <p><a href="actions.md#main-actions">Actions by group</a> · <a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-additional-actions">Additional actions</a> · <a href="#4-additional-actions-by-encryption-method">Additional methods</a> · <a href="#5-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
@@ -123,6 +123,9 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>unmount</code></th><td><a href="#vault-unmount" aria-label="unmount · vault">✓</a></td><td><a href="#directory-unmount" aria-label="unmount · directory">✓</a></td><td>—</td><td>Critical</td><td>Unmount and lock</td></tr>
 <tr><th scope="row"><code>encrypt</code></th><td><a href="#vault-create" aria-label="encrypt · vault alias for create">→ create</a></td><td><a href="#directory-create" aria-label="encrypt · directory alias for create">→ create</a></td><td><a href="#file-encrypt" aria-label="encrypt · file">✓</a></td><td>Critical</td><td>Create encrypted storage or encrypt a file</td></tr>
 <tr><th scope="row"><code>decrypt</code></th><td><a href="#vault-mount" aria-label="decrypt · vault alias for mount">→ mount</a></td><td><a href="#directory-mount" aria-label="decrypt · directory alias for mount">→ mount</a></td><td><a href="#file-decrypt" aria-label="decrypt · file">✓</a></td><td>Critical</td><td>Mount encrypted storage or decrypt a file</td></tr>
+<tr><th scope="row"><code>suspend</code></th><td><a href="#vault-suspend" aria-label="suspend · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Block I/O and evict keys</td></tr>
+<tr><th scope="row"><code>resume</code></th><td><a href="#vault-resume" aria-label="resume · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Reauthenticate and resume I/O</td></tr>
+<tr><th scope="row"><code>resize</code></th><td><a href="#vault-resize" aria-label="resize · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Change storage capacity</td></tr>
 <tr><th scope="row"><code>enableEncryption</code></th><td><a href="#vault-enableEncryption" aria-label="enableEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Encrypt existing storage in place</td></tr>
 <tr><th scope="row"><code>disableEncryption</code></th><td><a href="#vault-disableEncryption" aria-label="disableEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Remove encryption from existing storage</td></tr>
 <tr><th scope="row"><code>replaceEncryption</code></th><td><a href="#vault-replaceEncryption" aria-label="replaceEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Rotate the LUKS volume key in place</td></tr>
@@ -173,6 +176,9 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>unmount</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>encrypt</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>decrypt</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>suspend</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
+<tr><th scope="row"><code>resume</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
+<tr><th scope="row"><code>resize</code></th><td>LUKS, DMG, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>enableEncryption</code></th><td>LUKS2, APFS</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>disableEncryption</code></th><td>LUKS2, APFS</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>replaceEncryption</code></th><td>LUKS</td><td>—</td><td>—</td></tr>
@@ -210,9 +216,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="col">Action</th><th scope="col">Vault</th><th scope="col">Directory</th><th scope="col">File</th><th scope="col">Value</th><th scope="col">Purpose</th></tr>
 </thead>
 <tbody>
-<tr><th scope="row"><code>suspend</code></th><td><a href="#vault-suspend" aria-label="suspend · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Block I/O and evict keys</td></tr>
-<tr><th scope="row"><code>resume</code></th><td><a href="#vault-resume" aria-label="resume · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Reauthenticate and resume I/O</td></tr>
-<tr><th scope="row"><code>resize</code></th><td><a href="#vault-resize" aria-label="resize · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Change storage capacity</td></tr>
 <tr><th scope="row"><code>convert</code></th><td><a href="#vault-convert" aria-label="convert · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Change storage format</td></tr>
 <tr><th scope="row"><code>migrate</code></th><td><a href="#vault-migrate" aria-label="migrate · vault">✓</a></td><td><a href="#directory-migrate" aria-label="migrate · directory">✓</a></td><td>—</td><td>High</td><td>Migrate between encryption methods</td></tr>
 <tr><th scope="row"><code>upgrade</code></th><td>—</td><td><a href="#directory-upgrade" aria-label="upgrade · directory">✓</a></td><td>—</td><td>Medium</td><td>Upgrade the directory format</td></tr>
@@ -227,9 +230,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="col">Action</th><th scope="col">Vault</th><th scope="col">Directory</th><th scope="col">File</th></tr>
 </thead>
 <tbody>
-<tr><th scope="row"><code>suspend</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>resume</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>resize</code></th><td>LUKS, DMG, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>convert</code></th><td>LUKS, DMG</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>migrate</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>upgrade</code></th><td>—</td><td>CryFS, Cryptomator³</td><td>—</td></tr>
@@ -395,6 +395,55 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>umount MOUNTPOINT</code></li><li><code>cgdconfig -u CGD</code></li></ol></td>
 <td class="method"><ol><li><code>umount MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
 <td class="method"><ol><li><code>umount MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
+</tr>
+<tr id="vault-suspend">
+<th scope="row"><code>suspend</code><small>Pause access</small></th>
+<td class="syntax">
+<code>lurker suspend TARGET</code>
+<p>Block I/O and evict the active keys while keeping the mapping. Keep the tools and credentials for <code>resume</code> accessible outside the vault. Cached plaintext can persist.</p>
+</td>
+<td class="method"><code>cryptsetup luksSuspend NAME</code><small>Keep the resume tools outside the suspended mapping.</small></td>
+<td class="method"><code>cryptsetup luksSuspend NAME</code><small>Keep the resume tools outside the suspended mapping.</small></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method"><code>geli suspend PROVIDER</code><small>Requires a persistent provider.</small></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+</tr>
+<tr id="vault-resume">
+<th scope="row"><code>resume</code><small>Restore access</small></th>
+<td class="syntax">
+<code>lurker resume TARGET</code>
+<p>Authenticate to reload keys and resume I/O on the suspended mapping.</p>
+</td>
+<td class="method"><code>cryptsetup luksResume NAME</code></td>
+<td class="method"><code>cryptsetup luksResume NAME</code></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method"><code>geli resume PROVIDER</code></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+</tr>
+<tr id="vault-resize">
+<th scope="row"><code>resize</code><small>Capacity</small></th>
+<td class="syntax">
+<code>lurker resize TARGET --size SIZE</code>
+<code>lurker resize SOURCE --old-size BYTES</code>
+<p>Grow an eligible mapping or image. For GELI, specify the previous provider size in bytes after backing storage grows. Report the backing, mapping and filesystem sizes separately.</p>
+</td>
+<td class="method"><code>cryptsetup resize NAME --size SECTORS</code><small>Grow the backing device first. Only the active mapping changes. Specify 512-byte sectors.</small></td>
+<td class="method"><code>cryptsetup resize NAME --size SECTORS</code><small>Grow the backing device first. Only the active mapping changes. Specify 512-byte sectors.</small></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method"><code>hdiutil resize -size SIZE IMAGE</code><small>Detach first. Check image and filesystem limits.</small></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method"><code>geli resize -s OLD_BYTES PROVIDER</code><small>Use the previous byte count after backing growth if metadata still needs relocation. Grow the filesystem separately.</small></td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
 <tr id="vault-enableEncryption">
 <th scope="row"><code>enableEncryption</code><small>Permanent change</small></th>
@@ -704,55 +753,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong><small>Check the saved parameters against the original configuration where available. A valid parameter file alone cannot prove access.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><strong>Lurker</strong><small>Match the descriptor to the mirror members. This does not test payload recovery.</small></td>
-</tr>
-<tr id="vault-suspend">
-<th scope="row"><code>suspend</code><small>Pause access</small></th>
-<td class="syntax">
-<code>lurker suspend TARGET</code>
-<p>Block I/O and evict the active keys while keeping the mapping. Keep the tools and credentials for <code>resume</code> accessible outside the vault. Cached plaintext can persist.</p>
-</td>
-<td class="method"><code>cryptsetup luksSuspend NAME</code><small>Keep the resume tools outside the suspended mapping.</small></td>
-<td class="method"><code>cryptsetup luksSuspend NAME</code><small>Keep the resume tools outside the suspended mapping.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>geli suspend PROVIDER</code><small>Requires a persistent provider.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
-<tr id="vault-resume">
-<th scope="row"><code>resume</code><small>Restore access</small></th>
-<td class="syntax">
-<code>lurker resume TARGET</code>
-<p>Authenticate to reload keys and resume I/O on the suspended mapping.</p>
-</td>
-<td class="method"><code>cryptsetup luksResume NAME</code></td>
-<td class="method"><code>cryptsetup luksResume NAME</code></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>geli resume PROVIDER</code></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
-<tr id="vault-resize">
-<th scope="row"><code>resize</code><small>Capacity</small></th>
-<td class="syntax">
-<code>lurker resize TARGET --size SIZE</code>
-<code>lurker resize SOURCE --old-size BYTES</code>
-<p>Grow an eligible mapping or image. For GELI, specify the previous provider size in bytes after backing storage grows. Report the backing, mapping and filesystem sizes separately.</p>
-</td>
-<td class="method"><code>cryptsetup resize NAME --size SECTORS</code><small>Grow the backing device first. Only the active mapping changes. Specify 512-byte sectors.</small></td>
-<td class="method"><code>cryptsetup resize NAME --size SECTORS</code><small>Grow the backing device first. Only the active mapping changes. Specify 512-byte sectors.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>hdiutil resize -size SIZE IMAGE</code><small>Detach first. Check image and filesystem limits.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>geli resize -s OLD_BYTES PROVIDER</code><small>Use the previous byte count after backing growth if metadata still needs relocation. Grow the filesystem separately.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
 <tr id="vault-convert">
 <th scope="row"><code>convert</code><small>Storage format</small></th>
