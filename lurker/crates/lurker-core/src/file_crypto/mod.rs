@@ -1,4 +1,4 @@
-mod operations;
+pub(crate) mod operations;
 mod age_backend;
 mod cms;
 mod gpg;

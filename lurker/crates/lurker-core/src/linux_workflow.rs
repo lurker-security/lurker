@@ -1054,7 +1054,7 @@ fn detect_source_volume_type(
     requested_type: VolumeType,
 ) -> AppResult<VolumeType> {
     // VeraCrypt headers are encrypted and cannot be identified without a password.
-    // Identify LUKS first; otherwise authenticate as TCRYPT during open, once.
+    // A failed LUKS probe never identifies an encrypted format.
     let source = absolute_path(source_path)?;
     if is_luks_source(ctx, &source)? {
         resolve_volume_type(
@@ -1087,8 +1087,10 @@ fn detect_source_volume_type(
         )
     } else if matches!(requested_type, VolumeType::Luks | VolumeType::Luks1) {
         Err(AppError::new("Source is not a LUKS container."))
-    } else {
+    } else if requested_type == VolumeType::Veracrypt {
         Ok(VolumeType::Veracrypt)
+    } else {
+        Err(AppError::new("Unknown format. Select --method veracrypt for a VeraCrypt volume."))
     }
 }
 

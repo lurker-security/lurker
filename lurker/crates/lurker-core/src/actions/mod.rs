@@ -1,5 +1,7 @@
 //! The UI and CLI share the same command contract. Paths stay native OS
 //! strings and secrets are supplied separately, never as command arguments.
+mod route;
+pub use route::{matches_session, Route};
 pub(crate) mod common;
 pub use common::Secrets;
 mod catalog;

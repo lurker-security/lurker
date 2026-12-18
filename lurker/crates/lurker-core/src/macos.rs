@@ -791,7 +791,7 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
             ));
         }
         (VolumeType::Auto, Some(true)) => VolumeType::Apple,
-        (VolumeType::Auto, None) => VolumeType::Veracrypt,
+        (VolumeType::Auto, None) => return Err(AppError::new("Unidentified source. Use --method veracrypt for a VeraCrypt volume.")),
         (VolumeType::Apple, None) => {
             return Err(AppError::new(
                 "Source is not an Apple encrypted disk image.",

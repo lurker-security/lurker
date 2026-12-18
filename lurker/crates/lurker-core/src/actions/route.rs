@@ -1,0 +1,396 @@
+use super::{
+    common::io_error, method_name, on_platform, size_gib, volume_type, Action, Request, Secrets,
+};
+use crate::{
+    file_crypto::{self, FileBackend},
+    *,
+};
+use std::{
+    fs::{self, File},
+    io::Read,
+    os::unix::fs::{FileTypeExt, MetadataExt},
+    path::{Path, PathBuf},
+};
+
+pub enum Route {
+    Storage(CommandAction),
+    Shutdown(UnmountCommand),
+    Sessions,
+    Generate,
+    File(FileBackend),
+    Methods,
+    Native(VolumeType),
+}
+
+pub fn matches_session(v: &ActiveVolume, target: &Path) -> bool {
+    let same = |p: &Path| {
+        p == target
+            || fs::metadata(p).is_ok_and(|a| {
+                fs::metadata(target).is_ok_and(|b| a.dev() == b.dev() && a.ino() == b.ino())
+            })
+    };
+    v.source_path.as_deref().is_some_and(same)
+        || v.mountpoint.as_deref().is_some_and(same)
+        || same(&v.mapper_path)
+        || target == Path::new(&v.mapper_name)
+}
+
+fn storage_kind(path: &Path) -> AppResult<SourceKind> {
+    match fs::symlink_metadata(path){
+        Ok(m) if m.file_type().is_block_device()||(!cfg!(target_os="linux")&&m.file_type().is_char_device()) => Ok(SourceKind::Block),
+        Ok(m) if m.is_file()=>Ok(SourceKind::File),
+        Ok(_)=>Err(AppError::new("Choose a regular file or native device. Directory creation requires a directory method.")),
+        Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Ok(SourceKind::File),
+        Err(e)=>Err(io_error(e))
+    }
+}
+
+pub(crate) fn luks_header(path: &Path) -> Option<VolumeType> {
+    let mut header = [0; 8];
+    File::open(path).ok()?.read_exact(&mut header).ok()?;
+    match &header {
+        b"LUKS\xba\xbe\0\x01" => Some(VolumeType::Luks1),
+        b"LUKS\xba\xbe\0\x02" => Some(VolumeType::Luks),
+        _ => None,
+    }
+}
+
+fn use_user_vc(file: bool, supported_fs: bool, root: bool, ready: impl FnOnce() -> bool) -> bool {
+    file && supported_fs && !root && ready()
+}
+fn access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<PrivilegeMode> {
+    #[cfg(target_os = "linux")]
+    {
+        if matches!(
+            req.action,
+            Action::Close | Action::Unmount | Action::SessionClose
+        ) && matches!(kind, VolumeType::Veracrypt | VolumeType::Auto)
+            && effective_uid() != 0
+        {
+            if crate::userspace::list_active_volumes()?
+                .iter()
+                .any(|v| matches_session(v, source))
+            {
+                return Ok(PrivilegeMode::Unprivileged);
+            }
+        } else if kind == VolumeType::Veracrypt
+            && matches!(
+                req.action,
+                Action::Create | Action::Encrypt | Action::Mount | Action::Open | Action::Decrypt
+            )
+        {
+            let file = if matches!(req.action, Action::Create | Action::Encrypt) {
+                storage_kind(source)? == SourceKind::File
+            } else {
+                source.is_file()
+            };
+            let fs = matches!(
+                req.text("filesystem"),
+                None | Some("ext4" | "btrfs" | "exfat" | "fat32" | "xfs" | "ntfs")
+            );
+            if use_user_vc(file, fs, effective_uid() == 0, || {
+                unprivileged_veracrypt_readiness().is_ok()
+            }) {
+                return Ok(PrivilegeMode::Unprivileged);
+            }
+        }
+    }
+    let _ = (req, kind, source);
+    Ok(PrivilegeMode::Privileged)
+}
+
+impl Request {
+    pub fn sessions(&self, mut list: Vec<ActiveVolume>) -> AppResult<String> {
+        if let Some(target) = self.paths.first() {
+            list.retain(|v| matches_session(v, target));
+            if list.len() != 1 {
+                return Err(AppError::new(
+                    "Target must identify exactly one active session.",
+                ));
+            }
+        }
+        let state = |v: &ActiveVolume| {
+            if v.mountpoint.is_some() {
+                "Mounted"
+            } else {
+                "Unlocked"
+            }
+        };
+        if self.has("json") {
+            let mut rows = vec![];
+            for v in list {
+                let mut row = serde_json::to_value(&v)
+                    .map_err(|_| AppError::new("Session path cannot be expressed in JSON."))?;
+                row["state"] = state(&v).into();
+                rows.push(row);
+            }
+            return Ok(if self.action == Action::SessionStatus {
+                rows.remove(0).to_string()
+            } else {
+                serde_json::Value::Array(rows).to_string()
+            });
+        }
+        if list.is_empty() {
+            return Ok("No active sessions.".into());
+        }
+        Ok(list
+            .iter()
+            .map(|v| {
+                format!(
+                    "{}\t{}\t{}",
+                    state(v),
+                    v.source_path.as_deref().unwrap_or(&v.mapper_path).display(),
+                    v.mountpoint.as_deref().unwrap_or(&v.mapper_path).display()
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n"))
+    }
+
+    pub fn route(&self, secrets: &Secrets) -> AppResult<Route> {
+        use Action::*;
+        let action = self.action;
+        match action {
+            SessionList | SessionStatus => return Ok(Route::Sessions),
+            GeneratePassphrase | GenerateKeyFile => return Ok(Route::Generate),
+            MethodList | MethodBenchmark => return Ok(Route::Methods),
+            _ => (),
+        }
+        if let Some(backend) = self.method().and_then(FileBackend::parse) {
+            return Ok(Route::File(backend));
+        }
+        let source = self
+            .paths
+            .first()
+            .ok_or_else(|| AppError::new("Supply a source or choose a file method."))?;
+        let create = matches!(action, Create | Encrypt);
+        let mount = matches!(action, Mount | Decrypt | Open);
+        let close = matches!(action, Unmount | Close | SessionClose);
+        if action == Encrypt && self.paths.len() == 2 {
+            return Err(AppError::new(
+                "File encryption requires --method age, gnupg or openssl.",
+            ));
+        }
+        let mut kind = self.method().and_then(volume_type).unwrap_or_else(|| {
+            if create {
+                VolumeType::default_create()
+            } else {
+                VolumeType::Auto
+            }
+        });
+        if !create && !close && action != EnableEncryption {
+            if kind == VolumeType::Auto && source.is_dir() {
+                kind = crate::folder::detect_type(source)?;
+            } else if source.is_file() {
+                if let Some(actual) = luks_header(source) {
+                    if kind != VolumeType::Auto && kind != actual && action != MigrateEncryption {
+                        return Err(AppError::new(
+                            "Requested method conflicts with the LUKS header.",
+                        ));
+                    }
+                    if action != MigrateEncryption {
+                        kind = actual
+                    }
+                } else if kind == VolumeType::Auto
+                    && matches!(action, Decrypt | MetadataDump | Check)
+                {
+                    if let Some(backend) =
+                        file_crypto::operations::detect(source)?.and_then(FileBackend::parse)
+                    {
+                        return Ok(Route::File(backend));
+                    }
+                }
+                if kind == VolumeType::Auto && cfg!(target_os = "linux") {
+                    return Err(AppError::new("Unidentified source. Select --method veracrypt for a VeraCrypt vault or specify the file method."));
+                }
+            }
+        }
+        if kind != VolumeType::Auto {
+            let name = method_name(kind);
+            if !action.spec().supports(name) || !on_platform(name, std::env::consts::OS) {
+                return Err(AppError::new(format!(
+                    "{} with {name} is unavailable on this host.",
+                    action.spec().name
+                )));
+            }
+        }
+        if action == Open && source.is_dir() {
+            return Err(AppError::new("Use mount for a directory."));
+        }
+        if action == Close && source.is_dir() {
+            return Err(AppError::new(
+                "Use close with the vault source or unmount with a mountpoint.",
+            ));
+        }
+        if action == SessionClose && cfg!(target_os = "macos") {
+            return Err(AppError::new("sessionClose is available on Linux and BSD."));
+        }
+        let privilege_mode = access(self, kind, source)?;
+        let tag = self.text("tag").map(str::to_owned);
+        let keyfile = self.path("key-file").map(Path::to_owned);
+        let peer_sources = self
+            .path("member")
+            .map(Path::to_owned)
+            .into_iter()
+            .collect::<Vec<_>>();
+        let force = self.has("force");
+        let command = if create {
+            if kind.is_directory() {
+                self.only("method key-file")?
+            } else {
+                self.only("method force size filesystem member key-file cipher")?
+            }
+            let source_kind = if kind.is_directory() {
+                SourceKind::Directory
+            } else {
+                storage_kind(source)?
+            };
+            let size_gb = self.text("size").map(size_gib).transpose()?;
+            match source_kind {
+                SourceKind::Block if !force || size_gb.is_some() => {
+                    return Err(AppError::new(
+                        "Device creation requires --force and no size.",
+                    ))
+                }
+                SourceKind::File if size_gb.is_none() => {
+                    return Err(AppError::new("File creation requires --size SIZE."))
+                }
+                SourceKind::File if !force && source.exists() => {
+                    return Err(AppError::new(
+                        "File exists. Use --force only for an intentional replacement.",
+                    ))
+                }
+                _ => (),
+            }
+            if self.has("cipher")
+                && !matches!(
+                    kind,
+                    VolumeType::Luks | VolumeType::Luks1 | VolumeType::Veracrypt
+                )
+            {
+                return Err(AppError::new("This method uses its native cipher."));
+            }
+            CommandAction::Create(CreateCommand {
+                target: source.clone(),
+                privilege_mode,
+                force,
+                volume_type: kind,
+                source_kind,
+                peer_sources,
+                size_gb,
+                cipher: self
+                    .text("cipher")
+                    .and_then(CreateCipher::parse)
+                    .unwrap_or_default(),
+                filesystem: self.text("filesystem").and_then(CreateFilesystem::parse),
+                passphrase: secrets.new.clone(),
+                keyfile,
+            })
+        } else if mount {
+            self.only("method key-file tag member degraded")?;
+            if kind.is_directory() && tag.is_some() {
+                return Err(AppError::new("Tags require LUKS."));
+            }
+            if !source.exists() && !(kind == VolumeType::Raid1c && self.has("degraded")) {
+                return Err(AppError::new("Source does not exist."));
+            }
+            CommandAction::Mount(MountCommand {
+                open_only: action == Open,
+                source: source.clone(),
+                mountpoint: self.paths.get(1).cloned().unwrap_or_default(),
+                privilege_mode,
+                allow_degraded: self.has("degraded"),
+                volume_type: kind,
+                peer_sources,
+                tag,
+                passphrase: secrets.current.clone(),
+                keyfile,
+                readonly: false,
+            })
+        } else if close {
+            let close = UnmountCommand {
+                target: source.clone(),
+                tag,
+                volume_type: kind,
+                privilege_mode,
+                force,
+            };
+            if action == SessionClose {
+                return Ok(Route::Shutdown(close));
+            }
+            CommandAction::Unmount(close)
+        } else if matches!(action, AddKey | RemoveKey)
+            && matches!(kind, VolumeType::Luks | VolumeType::Luks1)
+        {
+            let operation = if action == AddKey {
+                KeyslotOperation::Add
+            } else {
+                KeyslotOperation::Remove
+            };
+            CommandAction::Keyslots(KeyslotsCommand {
+                source: source.clone(),
+                privilege_mode,
+                operation,
+                slot: self
+                    .text("key-slot")
+                    .or_else(|| self.text("new-key-slot"))
+                    .and_then(|v| v.parse().ok()),
+                passphrase: secrets.current.clone(),
+                keyfile,
+                new_passphrase: secrets.new.clone(),
+                new_keyfile: self.path("new-key-file").map(PathBuf::from),
+            })
+        } else {
+            return Ok(Route::Native(kind));
+        };
+        crate::validate_platform(&command)?;
+        crate::credentials::validate_request(&command)?;
+        Ok(Route::Storage(command))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn route(args: &[&str]) -> AppResult<Route> {
+        Request::parse(&args.iter().map(Into::into).collect::<Vec<_>>())?.route(&Secrets::default())
+    }
+    #[test]
+    fn authority_selection_is_lazy_and_least_privileged() {
+        assert!(use_user_vc(true, true, false, || true));
+        assert!(!use_user_vc(true, true, false, || false));
+        for (file, fs, root) in [
+            (false, true, false),
+            (true, false, false),
+            (true, true, true),
+        ] {
+            assert!(!use_user_vc(file, fs, root, || panic!("ineligible probe")));
+        }
+    }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn alias_and_unlock_routes_are_distinct() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("container");
+        let path = file.to_str().unwrap();
+        for spelling in ["create", "encrypt"] {
+            assert!(matches!(
+                route(&[spelling, "--size", "64MiB", path]).unwrap(),
+                Route::Storage(CommandAction::Create(_))
+            ));
+        }
+        fs::write(path, b"LUKS\xba\xbe\0\x01").unwrap();
+        assert!(
+            matches!(route(&["open",path]).unwrap(),Route::Storage(CommandAction::Mount(c)) if c.open_only&&c.volume_type==VolumeType::Luks1)
+        );
+        assert!(route(&["mount", path]).is_err());
+        assert!(route(&["open", "--method", "luks2", path]).is_err());
+        for spelling in ["mount", "decrypt"] {
+            assert!(
+                matches!(route(&[spelling,path,"mnt"]).unwrap(),Route::Storage(CommandAction::Mount(c)) if !c.open_only)
+            );
+        }
+        fs::write(path, b"unidentified").unwrap();
+        assert!(route(&["open", path]).is_err());
+    }
+}

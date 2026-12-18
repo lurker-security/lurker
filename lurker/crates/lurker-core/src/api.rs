@@ -55,7 +55,7 @@ impl CommandAction {
             Self::Create(c) => {
                 if backend != VolumeType::Raid1c || peers.len() != 1 {
                     return reject(
-                        "RAID1C create requires --type raid1c and exactly one --member path (two members).",
+                        "RAID1C create requires --method raid1c and exactly one --member path (two members).",
                     );
                 }
                 if !matches!(

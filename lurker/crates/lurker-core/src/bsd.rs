@@ -377,18 +377,17 @@ fn mount_backend(kind: VolumeType, source: &Path) -> AppResult<VolumeType> {
     let backend = check_backend(kind)?;
     #[cfg(target_os = "freebsd")]
     if kind == VolumeType::Auto {
-        // GELI metadata is identifiable without a credential. An absent native
-        // header selects authentication with the private VeraCrypt engine;
-        // malformed recognized native metadata is an error, never a fallback.
-        return Ok(if native::probe_image(source)?.is_some() {
-            VolumeType::Geli
-        } else {
-            VolumeType::Veracrypt
-        });
+        if native::probe_image(source)?.is_some() {
+            return Ok(VolumeType::Geli);
+        }
+        return Err(AppError::new("Unknown format. Use --method veracrypt for a VeraCrypt volume."));
     }
     #[cfg(target_os = "dragonfly")]
     if kind == VolumeType::Auto {
-        return dragonfly_vc::classify(source);
+        return match dragonfly_vc::classify(source)? {
+            VolumeType::Veracrypt => Err(AppError::new("Select --method veracrypt for a VeraCrypt volume.")),
+            other => Ok(other),
+        };
     }
     let _ = source;
     Ok(backend)
@@ -1144,23 +1143,7 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
             if c.volume_type == VolumeType::Auto
                 && !native::probe_crypto_header(session.backing.as_deref().unwrap())?
             {
-                // Inspect the existing native partition through its kernel
-                // layout, without invoking bioctl on an unknown format. Release
-                // that owned vnode before the authenticated VeraCrypt route.
-                openbsd::detach_backing(&registry, &mut session)?;
-                veracrypt::ensure_source_available_with_managed(
-                    &source,
-                    &managed_veracrypt(&registry)?,
-                )?;
-                session.backend = VolumeType::Veracrypt;
-                registry.save(&session)?;
-                session.mapped = Some(veracrypt::unlock_with_managed(
-                    &source,
-                    c.readonly,
-                    &credential,
-                    &managed_veracrypt(&registry)?,
-                )?);
-                capture_veracrypt_recovery(&registry, &mut session)?;
+                return Err(AppError::new("Unknown format. Use --method veracrypt for a VeraCrypt volume."));
             }
             if session.mapped.is_none() {
                 #[cfg(target_os = "netbsd")]
