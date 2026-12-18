@@ -13,7 +13,7 @@ mod luks;
 mod metadata;
 mod native;
 mod route;
-pub use route::{matches_session, Route};
+pub use route::{file_method_hint, matches_session, Route};
 pub(crate) mod common;
 pub use common::Secrets;
 mod catalog;
