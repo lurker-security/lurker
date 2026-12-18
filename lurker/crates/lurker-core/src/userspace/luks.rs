@@ -286,6 +286,104 @@ pub(super) fn confirm_stop(dir: &Path, identity: &ProcessIdentity) -> AppResult<
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Development control only. Exercise the private implementation before
+    /// admitting a new public route. Never use the operator's session registry.
+    #[test]
+    #[ignore = "requires an assigned disposable Linux guest, FUSE, LKL and a private empty test directory"]
+    fn disposable_user_btrfs_round_trip() {
+        let root = PathBuf::from(std::env::var_os("LURKER_DISPOSABLE_VAULT_TEST").unwrap());
+        require_login_user(crate::effective_uid()).unwrap();
+        assert_eq!(root.canonicalize().unwrap(), root);
+        let m = root.symlink_metadata().unwrap();
+        assert!(m.is_dir() && m.uid() == crate::effective_uid() && m.mode() & 0o777 == 0o700);
+        assert!(root.read_dir().unwrap().next().is_none());
+        let kind = match std::env::var("LURKER_TEST_METHOD").unwrap().as_str() {
+            "luks1" => VolumeType::Luks1,
+            "luks2" => VolumeType::Luks,
+            _ => panic!("choose one LUKS version"),
+        };
+        let tools = Tools::for_operation(kind, true, true).unwrap();
+        let runtime = Runtime {
+            path: root.clone(),
+            _lock: File::open(&root).unwrap(),
+        };
+        let image = root.join("disposable.luks");
+        let view = root.join("plain");
+        let key = root.join("credential");
+        let mut binary = Zeroizing::new([0u8; 64]);
+        File::open("/dev/urandom")
+            .unwrap()
+            .read_exact(binary.as_mut())
+            .unwrap();
+        binary[4..6].copy_from_slice(b"\0\n");
+        let mut file = OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .mode(0o600)
+            .open(&key)
+            .unwrap();
+        file.write_all(binary.as_ref()).unwrap();
+        drop(file);
+        drop(binary);
+        let mode = PrivilegeMode::Unprivileged;
+        let create_cmd = serde_json::from_value(serde_json::json!({
+            "target": image, "size_gb":"0.5", "force":false, "source_kind":"file",
+            "volume_type": kind, "keyfile":key, "privilege_mode":mode
+        }))
+        .unwrap();
+        create(&runtime, &tools, create_cmd, Output::silent()).unwrap();
+        assert_eq!(crate::actions::file_method_hint(&image), Some(kind));
+        let close = || {
+            let cmd = UnmountCommand {
+                target: image.clone(),
+                tag: None,
+                volume_type: kind,
+                force: false,
+                privilege_mode: mode,
+            };
+            unmount(&runtime, &tools, cmd, Output::silent(), true).unwrap();
+            assert!(runtime.sessions().unwrap().is_empty());
+            assert!(!view.exists());
+        };
+        for round in 0..3 {
+            let cmd = MountCommand {
+                source: image.clone(),
+                mountpoint: view.clone(),
+                volume_type: kind,
+                privilege_mode: mode,
+                tag: None,
+                allow_degraded: false,
+                peer_sources: vec![],
+                passphrase: None,
+                keyfile: Some(key.clone()),
+                open_only: round == 0,
+                readonly: false,
+            };
+            mount(&runtime, &tools, cmd, Output::silent()).unwrap();
+            let records = runtime.sessions().unwrap();
+            assert_eq!(records.len(), 1);
+            let session = &records[0].1;
+            assert_eq!(session.provider.method(), kind);
+            assert!(session.crypto_process.as_ref().is_some_and(process_alive));
+            assert!(crate::linux_source::lock_file_source(&image).is_err());
+            let payload = view.join("payload");
+            if round == 0 {
+                assert!(!view.exists());
+                assert!(session.filesystem_mount_id.is_none());
+            } else if round == 1 {
+                assert_eq!(view.metadata().unwrap().uid(), crate::effective_uid());
+                fs::write(&payload, b"independent reopen").unwrap();
+                File::open(&payload).unwrap().sync_all().unwrap();
+            } else {
+                assert_eq!(fs::read(&payload).unwrap(), b"independent reopen");
+            }
+            close();
+        }
+        fs::remove_file(key).unwrap();
+        fs::remove_file(image).unwrap();
+        assert!(root.read_dir().unwrap().next().is_none());
+    }
+
     #[test]
     fn binary_credentials_and_shutdown_records_are_exact() {
         let d = tempfile::tempdir().unwrap();
