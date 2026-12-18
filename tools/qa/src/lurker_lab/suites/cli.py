@@ -17,6 +17,7 @@ from lurker_lab.suites.freebsd.freebsd_shutdown import resume_shutdown, run_shut
 from lurker_lab.suites.freebsd.freebsd_shutdown_payload import SHUTDOWN_CASES
 from lurker_lab.suites.reports.full_report import publish_full_report
 from lurker_lab.suites.macos.macos_recovery import recover_macos
+from lurker_lab.suites.packages.gentoo_recovery import recover_gentoo
 from lurker_lab.suites.reports.publication import replay_snapshot
 from lurker_lab.suites.storage.reader_seeds import prepare_reader_seeds
 from .snapshots import exit_code
@@ -88,10 +89,10 @@ def main(argv=None):
     add_site_argument(collect)
     collect.add_argument("--round", required=True)
     collect.add_argument("--no-wait", action="store_true")
-    recover = commands.add_parser("recover", help="release a verified terminal Mac prelaunch lock")
+    recover = commands.add_parser("recover", help="release a verified Mac prelaunch or Gentoo pre-install lock")
     add_site_argument(recover)
     recover.add_argument("--round", required=True)
-    recover.add_argument("--host", choices=("macos",), required=True)
+    recover.add_argument("--host", choices=("macos", "gentoo"), required=True)
     args = parser.parse_args(argv)
     try:
         if args.action == "compare":
@@ -170,7 +171,8 @@ def main(argv=None):
             if len(available) != 1:
                 raise ValueError("round archive is missing or ambiguous")
             if args.action == "recover":
-                sys.stdout.write(json_bytes(recover_macos(available[0], site)).decode())
+                recover = {"macos": recover_macos, "gentoo": recover_gentoo}[args.host]
+                sys.stdout.write(json_bytes(recover(available[0], site)).decode())
                 return 0
             result = collect_round(available[0], site, wait=not args.no_wait, resume_only=True)
             print("qualification_report=" + str(available[0] / "reports" / str(result["revision"]) / "index.html"), flush=True)

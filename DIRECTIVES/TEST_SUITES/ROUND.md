@@ -309,6 +309,15 @@ Use a UTC timestamp and a random 128-bit suffix for the round ID.
 Generate the suffix once. Reuse the recorded ID for collect and report.
 Keep the selected release available across an SSH interruption.
 
+### Recover Gentoo before package preparation
+
+Use `lurker-test recover --host gentoo --round ROUND_ID` only after a
+collected installation attempt failed checking an absent `/etc/machine-id`.
+The command verifies the original request, package query, audit, boot and
+machine lock. It requires a completed preparation failure and no transaction
+directory, protected candidate or preparation process. Any other result
+keeps the lock. It records recovery separately and leaves the verdict intact.
+
 ### Recover an unstarted Mac build
 
 Use this procedure only for historical build rounds. Collect the original terminal evidence before recovery. Use the current site file and original round ID.
