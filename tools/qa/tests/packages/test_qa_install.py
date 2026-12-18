@@ -22,6 +22,21 @@ class DirectInstallationTests(unittest.TestCase):
         self.existing = self.enterContext(patch(prefix + "existing_installation"))
         self.install = self.enterContext(patch(prefix + "native_install"))
 
+    def test_mac_audit_resolves_only_the_system_alias(self):
+        from tempfile import TemporaryDirectory
+        from lurker_lab.suites.packages.qa_install import mac_site_directory
+        with TemporaryDirectory() as directory:
+            base = Path(directory).resolve()
+            (base / 'site').mkdir()
+            (base / 'linked').symlink_to(base / 'site')
+            resolve = Path.resolve
+            def aliased(path, **kwargs):
+                return base if path == Path('/srv') else resolve(path, **kwargs)
+            with patch.object(Path, 'resolve', aliased):
+                self.assertEqual(mac_site_directory(Path('/srv/site')), base / 'site')
+                with self.assertRaises(ValueError):
+                    mac_site_directory(Path('/srv/linked'))
+
     def test_absent_uses_inspected_file(self):
         self.existing.return_value = {}, {"bytes_match": False, "admin_owned": False}
         install_assignment(self.case, self.context)

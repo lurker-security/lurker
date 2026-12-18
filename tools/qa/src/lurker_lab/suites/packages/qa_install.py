@@ -12,6 +12,17 @@ from lurker_lab.common.formats.deb_package import PackageProbeTimeout
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 
 
+def mac_site_directory(path):
+    # macOS can expose /srv via synthetic.conf. Resolve just this system
+    # alias. The site directories and every package entry must remain real.
+    prefix = Path("/srv")
+    if path.is_relative_to(prefix):
+        path = prefix.resolve(strict=True) / path.relative_to(prefix)
+    if not path.is_absolute() or path != path.resolve(strict=True) or not path.is_dir():
+        raise ValueError("linked or invalid native Mac audit directory")
+    return path
+
+
 def install_assignment(case, context):
     assignment = context["assignment"]
     if "problem" in assignment:
@@ -20,6 +31,9 @@ def install_assignment(case, context):
     root = Path(context["packages"])
     scratch = case.work / "inspection"
     try:
+        if identity.host_id == "macos":
+            root = mac_site_directory(root)
+            scratch = mac_site_directory(case.work) / "inspection"
         package = inspect_assignment(root, assignment, identity, scratch)
     except (NativeProbeTimeout, PackageProbeTimeout, RetainedAttachment) as error:
         case.cleanup = "unknown"
