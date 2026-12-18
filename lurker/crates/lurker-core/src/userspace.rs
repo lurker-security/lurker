@@ -26,6 +26,7 @@ const READY_TIMEOUT: Duration = Duration::from_secs(45);
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Session {
     version: u32,
     #[serde(default)]
@@ -309,44 +310,57 @@ fn sessions_in(path: &Path) -> AppResult<Vec<(PathBuf, Session)>> {
         }
         let record = OpenOptions::new()
             .read(true)
-            .custom_flags(libc::O_NOFOLLOW)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
             .open(dir.join("session.json"));
         let record = match record {
             Ok(record) => record,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
             Err(e) => return Err(AppError::io("Failed to open userspace session", e)),
         };
-        let session: Session = serde_json::from_reader(record.take(65536)).map_err(|e| {
-            AppError::new(format!("Invalid userspace session {}: {e}", dir.display()))
-        })?;
-        match session.version {
-            1 if session.provider == Provider::Veracrypt4 && session.owner_uid.is_none()
-                && session.crypto_process.is_none() => {}
-            2 if session.owner_uid == Some(crate::effective_uid()) => {}
-            _ => return Err(AppError::new("Unknown userspace session version or owner.")),
-        }
-        sessions.push((dir, session));
+        sessions.push((dir, read_session(record)?));
     }
     Ok(sessions)
+}
+
+fn read_session(record: File) -> AppResult<Session> {
+    const LIMIT: u64 = 65_536;
+    let invalid = || AppError::new("Invalid or unsupported login-user session record.");
+    let meta = record.metadata().map_err(|_| invalid())?;
+    if !meta.is_file() || meta.nlink() != 1 || meta.mode() & 0o077 != 0
+        || meta.uid() != crate::effective_uid() || meta.len() > LIMIT {
+        return Err(invalid());
+    }
+    let mut bytes = Vec::new();
+    record.take(LIMIT + 1).read_to_end(&mut bytes).map_err(|_| invalid())?;
+    if bytes.len() as u64 != meta.len() { return Err(invalid()); }
+    // Decode the typed record first so duplicate keys and unknown fields fail.
+    let s: Session = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
+    let encoded: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
+    match s.version {
+        1 if s.provider == Provider::Veracrypt4 && s.owner_uid.is_none()
+            && s.crypto_process.is_none() => {}
+        2 if encoded.get("provider").is_some() && s.owner_uid == Some(crate::effective_uid())
+            && (s.provider != Provider::Veracrypt4 || s.crypto_process.is_none())
+            && (s.provider == Provider::Veracrypt4 || s.raw_mount_id.is_none() || s.crypto_process.is_some()) => {}
+        _ => return Err(invalid()),
+    }
+    Ok(s)
 }
 
 fn save_session(dir: &Path, session: &Session) -> AppResult<()> {
     let bytes = serde_json::to_vec(session)
         .map_err(|e| AppError::new(format!("Failed to encode userspace session: {e}")))?;
-    let temporary = dir.join("session.tmp");
-    let mut file = OpenOptions::new()
-        .create(true)
-        .truncate(true)
-        .write(true)
-        .mode(0o600)
-        .custom_flags(libc::O_NOFOLLOW)
-        .open(&temporary)
-        .map_err(|e| AppError::io("Failed to write userspace session", e))?;
+    // Never truncate a pre-existing name (including a hard link). A durable
+    // rename requires syncing both the contents and the directory entry.
+    let mut file = tempfile::NamedTempFile::new_in(dir)
+        .map_err(|e| AppError::io("Reserve private session journal", e))?;
     file.write_all(&bytes)
-        .and_then(|_| file.sync_all())
+        .and_then(|_| file.as_file().sync_all())
         .map_err(|e| AppError::io("Failed to sync userspace session", e))?;
-    fs::rename(&temporary, dir.join("session.json"))
-        .map_err(|e| AppError::io("Failed to publish userspace session", e))
+    file.persist(dir.join("session.json"))
+        .map_err(|e| AppError::io("Failed to publish userspace session", e.error))?;
+    File::open(dir).and_then(|d| d.sync_all())
+        .map_err(|e| AppError::io("Failed to sync session directory", e))
 }
 
 fn executable(path: &Path) -> bool {
@@ -411,6 +425,40 @@ mod split_helper_tests {
             assert_eq!(p.raw(Path::new("s")) == Path::new("s/raw/volume"), kind != VolumeType::Veracrypt);
         }
         assert!(Provider::for_method(VolumeType::Auto).is_err());
+    }
+
+    #[test]
+    fn only_legacy_records_can_infer_a_provider_and_writes_never_follow_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("session.json");
+        let load = || read_session(File::open(&path).unwrap());
+        let mut value = serde_json::json!({"version":1,"source":"file","source_device":1,
+            "source_inode":2,"mountpoint":"mnt","created_mountpoint":false,"readonly":false});
+        fs::write(&path, value.to_string()).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        let mut session = load().unwrap();
+        assert_eq!(session.provider, Provider::Veracrypt4);
+        value["version"] = 2.into();
+        value["owner_uid"] = crate::effective_uid().into();
+        fs::write(&path, value.to_string()).unwrap();
+        assert!(load().is_err());
+        session.version = 2;
+        session.owner_uid = Some(crate::effective_uid());
+        session.provider = Provider::Luks2V1;
+        let other = dir.path().join("other");
+        fs::write(&other,b"untouched").unwrap();
+        fs::hard_link(&other, dir.path().join("session.tmp")).unwrap();
+        save_session(dir.path(), &session).unwrap();
+        assert_eq!(fs::read(&other).unwrap(), b"untouched");
+        assert_eq!(load().unwrap().provider, Provider::Luks2V1);
+        fs::hard_link(&path, dir.path().join("alias")).unwrap();
+        assert!(load().is_err());
+        save_session(dir.path(), &session).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(load().is_err());
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        fs::write(&path, vec![b' '; 65537]).unwrap();
+        assert!(load().is_err());
     }
 
     #[test]
