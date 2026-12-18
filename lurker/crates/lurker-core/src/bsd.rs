@@ -21,6 +21,10 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 mod filesystems;
+#[cfg(target_os = "netbsd")]
+pub(crate) fn check_cgd_filesystem(fs: crate::CreateFilesystem) -> AppResult<()> {
+    filesystems::validate(Some(fs), VolumeType::Cgd)
+}
 mod physical;
 mod staging;
 

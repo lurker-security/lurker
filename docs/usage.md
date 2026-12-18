@@ -95,6 +95,10 @@ The original stays intact. Use fresh output paths. `--force` permits replacing a
 
 Choose **Vault**, **Directory** or **File**, then an action and method. The sidebar follows the [CLI groups](actions.md). The File tab accepts one dropped regular file or a file picked in the form. Choose an output path and credential. Credentials are cleared after submission. Use the zoom controls for text sizing.
 
+For **Vault → Create** and **Migrate encryption**, open **Advanced options → Filesystem**. The menu marks the default for the destination and shows which filesystems the platform and encryption method support. Greyed-out entries explain what is missing. After installing a prerequisite, close and reopen Advanced options to refresh the list. The backend checks the actual target and size before formatting.
+
+Use the sun or moon beside **Lurker** to switch between light and dark. Open the adjacent menu and choose **System** to follow the desktop theme. Lurker starts in dark mode and remembers your choice across launches. Switching themes leaves the current form intact.
+
 ### Linux VeraCrypt access
 
 ```sh

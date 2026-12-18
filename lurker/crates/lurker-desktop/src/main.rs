@@ -1,4 +1,6 @@
+mod appearance;
 mod devices;
+mod filesystems;
 mod helper;
 mod logic;
 
@@ -24,6 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .renderer_name("software".into())
         .select()?;
     let window = MainWindow::new()?;
+    appearance::install(&window);
     bind(&window);
     switch(&window, 0);
     install_drop(&window);
@@ -165,6 +168,9 @@ fn update(window: &MainWindow, index: usize, path: &str) {
     if let Some(mut field) = fields.row_data(index) {
         field.value = path.into();
         fields.set_row_data(index, field);
+        if index == 0 && window.get_action() == "create" {
+            filesystems::refresh(window, false);
+        }
     }
 }
 fn dropped(window: &MainWindow, paths: &[PathBuf]) {
@@ -259,13 +265,24 @@ fn picker(kind: &str) -> Result<Option<String>, String> {
 }
 fn bind(window: &MainWindow) {
     let w = window.as_weak();
+    window.on_destination_edited(move || {
+        if let Some(w) = w.upgrade() {
+            filesystems::refresh(&w, false);
+        }
+    });
+    let w = window.as_weak();
     window.on_more(move || {
         if let Some(w) = w.upgrade() {
             let open = !w.get_advanced();
             w.set_advanced(open);
-            if !open {
+            if open {
+                filesystems::refresh(&w, true);
+            } else {
                 let fields = w.get_fields();
                 for (index, mut f) in fields.iter().enumerate().skip(w.get_basic_count() as usize) {
+                    if f.key == "filesystem" {
+                        continue;
+                    }
                     f.value = f.choices.row_data(0).unwrap_or_default();
                     fields.set_row_data(index, f);
                 }
@@ -435,7 +452,7 @@ mod tests {
         window
     }
 
-    fn render(window: &Rc<MinimalSoftwareWindow>) {
+    fn render(window: &Rc<MinimalSoftwareWindow>) -> Vec<Rgb565Pixel> {
         let events = std::mem::take(&mut *TEST_EVENTS.lock().unwrap());
         for event in events {
             event();
@@ -443,12 +460,13 @@ mod tests {
         slint::platform::update_timers_and_animations();
         slint::private_unstable_api::re_exports::ChangeTracker::run_change_handlers();
         window.request_redraw();
-        let _ = window.draw_if_needed(|renderer| {
-            let mut buffer = vec![Rgb565Pixel::default(); 1280 * 900];
-            renderer.render(buffer.as_mut_slice(), 1280);
+        let mut buffer = vec![Rgb565Pixel::default(); 1280 * 900];
+        window.draw_if_needed(|renderer| {
+            renderer.render(&mut buffer, 1280);
         });
         slint::platform::update_timers_and_animations();
         slint::private_unstable_api::re_exports::ChangeTracker::run_change_handlers();
+        buffer
     }
 
     fn snapshot(window: &Rc<MinimalSoftwareWindow>, name: &str) {
@@ -476,6 +494,137 @@ mod tests {
         assert!(logic::drop_path(std::slice::from_ref(&file)).is_ok());
         assert!(logic::drop_path(&[file.clone(), file.clone()]).is_err());
         assert!(logic::drop_path(&[file.parent().unwrap().into()]).is_err());
+    }
+
+    fn click(w: &MainWindow, x: f32, y: f32) {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        let position = slint::LogicalPosition::new(x, y);
+        let button = PointerEventButton::Left;
+        w.window()
+            .dispatch_event(WindowEvent::PointerMoved { position });
+        w.window()
+            .dispatch_event(WindowEvent::PointerPressed { position, button });
+        w.window()
+            .dispatch_event(WindowEvent::PointerReleased { position, button });
+    }
+
+    #[test]
+    fn dropdown_clicks_apply_method_and_credential() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        // Exercise real popup rows. Calling the Rust callbacks directly
+        // would skip the popup teardown that used to lose the selection.
+        w.invoke_change_tab(0);
+        for action in ["create", "open"] {
+            w.invoke_choose_action(action.into());
+            render(&surface);
+            let Some(index) = w.get_methods().iter().position(|m| m == "veracrypt") else {
+                continue;
+            };
+            click(&w, 1060., 216.);
+            render(&surface);
+            click(&w, 1060., 255. + index as f32 * 38.);
+            render(&surface);
+            assert_eq!(w.get_method(), "veracrypt");
+            assert_eq!(w.get_auth(), "Passphrase");
+            click(&w, 1060., 273.);
+            render(&surface);
+            click(&w, 1060., 351.);
+            render(&surface);
+            assert_eq!(w.get_auth(), "Key file");
+            assert!(w.get_fields().iter().any(|f| f.key == "key-file"));
+            assert!(!w.get_fields().iter().any(|f| f.kind == "secret"));
+        }
+        w.invoke_change_tab(2);
+        render(&surface);
+        assert_eq!(w.get_method(), "age");
+        click(&w, 1060., 304.);
+        render(&surface);
+        click(&w, 1060., 380.);
+        render(&surface);
+        assert_eq!(w.get_method(), "gnupg");
+        assert_eq!(w.get_auth(), "Recipient");
+        click(&w, 1060., 362.);
+        render(&surface);
+        click(&w, 1060., 440.);
+        render(&surface);
+        assert_eq!(w.get_auth(), "Passphrase");
+        assert!(w.get_fields().iter().any(|f| f.kind == "secret"));
+        w.hide().unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn filesystem_popup_ignores_disabled_rows_and_applies_enabled_choices() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(0);
+        w.invoke_choose_action("create".into());
+        // Deterministic installation fixture, independent of the host's tools.
+        w.set_advanced(true);
+        let fields = w.get_fields();
+        let (index, mut fs) = fields
+            .iter()
+            .enumerate()
+            .find(|(_, f)| f.key == "filesystem")
+            .unwrap();
+        assert_eq!(fs.value, "Btrfs");
+        fs.reasons = logic::strings(["", "", "", "Missing mkntfs", "", "", "Missing zpool"]);
+        fields.set_row_data(index, fs);
+        render(&surface);
+        click(&w, 815., 696.);
+        render(&surface);
+        click(&w, 815., 543.);
+        render(&surface);
+        assert_eq!(fields.row_data(index).unwrap().value, "Btrfs");
+        click(&w, 815., 466.);
+        render(&surface);
+        assert_eq!(fields.row_data(index).unwrap().value, "ext4");
+        w.invoke_more();
+        assert_eq!(fields.row_data(index).unwrap().value, "ext4");
+        w.hide().unwrap();
+    }
+
+    #[test]
+    fn theme_button_changes_only_the_workspace_on_all_tabs() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        let toggle = || click(&w, 190., 36.);
+        for tab in 0..3 {
+            w.invoke_change_tab(tab);
+            let action = w.get_action();
+            let method = w.get_method();
+            update(&w, 0, "draft".into());
+            let dark = render(&surface);
+            assert_eq!(w.get_appearance(), Appearance::Dark);
+            toggle();
+            let light = render(&surface);
+            assert_eq!(w.get_appearance(), Appearance::Light);
+            let red = |pixels: &[Rgb565Pixel], x: usize| {
+                let rgb: slint::Rgb8Pixel = pixels[120 * 1280 + x].into();
+                rgb.r
+            };
+            // Sample the rail and the empty workspace gutter, away from text.
+            assert!(red(&dark, 2) < 40 && red(&light, 2) < 40);
+            assert!(red(&dark, 260) < 40 && red(&light, 260) > 230);
+            toggle();
+            render(&surface);
+            assert_eq!(w.get_appearance(), Appearance::Dark);
+            assert_eq!(w.get_tab(), tab);
+            assert_eq!(w.get_method(), method);
+            assert_eq!(w.get_action(), action);
+            assert_eq!(w.get_fields().row_data(0).unwrap().value, "draft");
+        }
+        w.hide().unwrap();
     }
 
     #[test]

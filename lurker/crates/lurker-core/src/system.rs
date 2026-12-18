@@ -446,7 +446,7 @@ fn writable_ntfs_description(description: &str) -> bool {
         .any(|line| line.trim() == "NTFS read-write filesystem driver")
 }
 
-fn native_filesystem_available(name: &str) -> bool {
+pub(crate) fn native_filesystem_available(name: &str) -> bool {
     if fs::read_to_string("/proc/filesystems").is_ok_and(|text| {
         text.lines()
             .any(|line| line.split_whitespace().last() == Some(name))
@@ -757,7 +757,7 @@ pub fn trim_stdout(output: &ProcessOutput) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_string()
 }
 
-fn require_command(name: &str) -> AppResult<PathBuf> {
+pub(crate) fn require_command(name: &str) -> AppResult<PathBuf> {
     find_executable(name)
         .ok_or_else(|| AppError::new(format!("Required command not found: {name}")))
 }

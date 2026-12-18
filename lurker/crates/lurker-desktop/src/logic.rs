@@ -223,16 +223,25 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
 pub fn set_auth(window: &MainWindow, auth: &str) {
     let a = Action::parse(&window.get_action()).unwrap();
     let mut fields = form(a, window.get_tab(), &window.get_method());
+    let was_advanced = window.get_advanced();
+    let mut refresh_filesystem = false;
     for field in fields
         .iter_mut()
-        .filter(|f| matches!(f.key.as_str(), "@source" | "@dest" | "size"))
+        .filter(|f| matches!(f.key.as_str(), "@source" | "@dest" | "size" | "filesystem"))
     {
         if let Some(old) = window.get_fields().iter().find(|f| f.key == field.key) {
+            if field.key == "filesystem" {
+                refresh_filesystem = old.reasons.row_count() > 0;
+            }
             field.value = old.value
         }
     }
     window.set_auth(auth.into());
     apply_fields(window, fields, auth);
+    if refresh_filesystem {
+        crate::filesystems::refresh(window, true);
+        window.set_advanced(was_advanced);
+    }
 }
 
 fn apply_fields(window: &MainWindow, mut fields: Vec<Field>, auth: &str) {
@@ -255,6 +264,8 @@ fn apply_fields(window: &MainWindow, mut fields: Vec<Field>, auth: &str) {
     fields.sort_by_key(advanced);
     window.set_basic_count(fields.iter().take_while(|f| !advanced(f)).count() as i32);
     window.set_advanced(false);
+    window.set_filesystem_revision(window.get_filesystem_revision().wrapping_add(1));
+    window.set_filesystem_device(false);
     window.set_fields(model(fields));
 }
 fn field(key: &str, label: &str, kind: &str, hint: &str) -> Field {
@@ -507,8 +518,8 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             },
         ))
     }
-    if !directory && matches!(a, Create | MigrateEncryption) && m != "apfs" {
-        fields.push(field("filesystem", "Filesystem", "text", "Host default"))
+    if tab == 0 && matches!(a, Create | MigrateEncryption) {
+        fields.extend(crate::filesystems::initial(m));
     }
     let current = if (directory
         && (a == Convert || (a == Check && matches!(m, "Automatic" | "gocryptfs"))))
@@ -637,6 +648,12 @@ pub fn prepare(
         args.push("--passphrase".into())
     }
     for f in fields {
+        if f.key == "filesystem" {
+            if let Some(name) = crate::filesystems::argument(&f)? {
+                args.extend(["--filesystem".to_owned(), name.to_owned()]);
+            }
+            continue;
+        }
         let mut value = f.value.to_string();
         if f.kind == "secret" || value.is_empty() || (f.kind == "select" && value == "Default") {
             continue;
@@ -701,6 +718,66 @@ mod tests {
             ("dragonfly", "luks1"),
         ] {
             assert_eq!(methods(Create.spec(), 0, os).first(), Some(&method), "{os}");
+        }
+    }
+
+    #[test]
+    fn vault_filesystem_choices_preserve_defaults_and_reject_unavailable_formats() {
+        let method = lurker_core::actions::method_name(lurker_core::VolumeType::default_create());
+        for action in [Create, MigrateEncryption] {
+            let mut fields = form(action, 0, method);
+            let i = fields.iter().position(|f| f.key == "filesystem").unwrap();
+            assert_eq!(fields[i].kind, "select");
+            assert_eq!(crate::filesystems::argument(&fields[i]), Ok(None));
+            for choice in fields[i].choices.clone().iter().skip(1) {
+                fields[i].value = choice.clone();
+                let name = crate::filesystems::argument(&fields[i]).unwrap().unwrap();
+                assert_eq!(
+                    lurker_core::CreateFilesystem::parse(&choice.to_ascii_lowercase())
+                        .unwrap()
+                        .as_str(),
+                    name
+                );
+            }
+            fields[i].value = fields[i].choices.row_data(0).unwrap();
+            fields[i].reasons = strings(["Missing formatter"]);
+            assert!(crate::filesystems::argument(&fields[i])
+                .unwrap_err()
+                .contains("Missing formatter"));
+            fields[i].value = "anything".into();
+            assert!(crate::filesystems::argument(&fields[i]).is_err());
+            assert!(!form(action, 1, "gocryptfs")
+                .iter()
+                .any(|f| f.key == "filesystem"));
+        }
+        assert!(!form(Open, 0, method).iter().any(|f| f.key == "filesystem"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn filesystem_choice_reaches_create_and_migration_arguments() {
+        for (action, name) in [(Create, "create"), (MigrateEncryption, "migrateEncryption")] {
+            let mut fields = form(action, 0, "luks2");
+            for f in &mut fields {
+                f.value = match f.key.as_str() {
+                    "@source" => "input".into(),
+                    "@dest" => "output".into(),
+                    "$new" | "$confirm" => "fixture".into(),
+                    "size" => "1GiB".into(),
+                    _ => continue,
+                };
+            }
+            let (args, _) = prepare(name, "luks2", fields.clone(), false).unwrap();
+            assert!(!args.iter().any(|arg| arg == "--filesystem"));
+            fields
+                .iter_mut()
+                .find(|f| f.key == "filesystem")
+                .unwrap()
+                .value = "exFAT".into();
+            let (args, _) = prepare(name, "luks2", fields, false).unwrap();
+            assert!(args
+                .windows(2)
+                .any(|pair| pair == ["--filesystem", "exfat"]));
         }
     }
 

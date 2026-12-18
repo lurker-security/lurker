@@ -1,4 +1,7 @@
-import { ScrollView, Palette } from "std-widgets.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Style, Appearance } from "theme.slint";
+import { AppearanceSwitch } from "appearance-switch.slint";
+export { Appearance }
 import "fonts/InterTight-Regular.ttf";
 import "fonts/InterTight-Medium.ttf";
 import "fonts/InterTight-SemiBold.ttf";
@@ -7,18 +10,7 @@ import "fonts/JetBrainsMono-Regular.ttf";
 import "fonts/JetBrainsMono-Medium.ttf";
 
 export struct Entry { group: string, name: string, title: string, icon: image }
-export struct Field { key: string, label: string, value: string, hint: string, kind: string, choices: [string] }
-
-global Style {
-    in-out property <float> z: 1;
-    out property <color> ink: #f7f6f5;
-    out property <color> accent: oklch(49%, 47%, 23deg);
-    out property <color> highlight: oklch(74%, 42%, 23deg);
-    out property <color> secondary: #bab8b8;
-    out property <color> edge: #323235;
-    out property <color> paper: #1d1d1f;
-    out property <string> mono: "JetBrains Mono";
-}
+export struct Field { key: string, label: string, value: string, hint: string, kind: string, choices: [string], reasons: [string] }
 
 component Small inherits Text {
     font-family: Style.mono; font-size: 11px * Style.z; font-weight: 500;
@@ -36,39 +28,73 @@ component Press inherits Rectangle {
     height: 44px * Style.z;
     border-radius: 9px * Style.z;
     border-width: 1px;
-    border-color: root.primary ? Style.accent : #434145;
-    background: !root.enabled ? #444347 : root.primary ? (touch.has-hover ? #de3f43 : #bd2531) : (touch.has-hover ? #424244 : #303032);
+    property <color> label-color: root.primary && (root.enabled || !Style.light) ? white : Style.ink;
+    border-color: root.primary && (root.enabled || !Style.light) ? Style.accent : Style.button-edge;
+    background: !root.enabled ? Style.disabled : root.primary ? (touch.has-hover ? Style.primary-hover : Style.primary) : (touch.has-hover ? Style.button-hover : Style.button);
     accessible-role: button; accessible-label: root.label;
     HorizontalLayout {
         alignment: center; spacing: 10px * Style.z;
-        if root.has-icon: Image { width: 17px * Style.z; source: root.icon; colorize: root.primary ? white : Style.ink; image-fit: contain; }
-        Text { text: root.label; color: root.primary ? white : Style.ink; font-weight: 600; font-size: 15px * Style.z; vertical-alignment: center; }
+        if root.has-icon: Image { width: 17px * Style.z; source: root.icon; colorize: root.label-color; image-fit: contain; }
+        Text { text: root.label; color: root.label-color; font-weight: 600; font-size: 15px * Style.z; vertical-alignment: center; }
     }
     touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 component Selector inherits Rectangle {
     in property <string> value;
     in property <[string]> items;
+    in property <[string]> reasons;
+    in property <bool> filesystem: false;
+    property <bool> is-default: filesystem && items.length > 0 && value == items[0];
+    property <string> default-reason: is-default && reasons.length > 0 ? reasons[0] : "";
     callback choose(string);
     height: 37px * Style.z; border-radius: 8px * Style.z;
-    background: #404044; border-color: touch.has-hover ? #727278 : #535357; border-width: 1px;
+    background: Style.selector; border-color: touch.has-hover ? Style.selector-hover : Style.selector-edge; border-width: 1px;
     accessible-role: combobox; accessible-label: root.value;
     HorizontalLayout { padding-left: 14px * Style.z; padding-right: 13px * Style.z;
         Text { text: root.value == "luks2" ? "LUKS2" : root.value == "luks1" ? "LUKS1" : root.value == "veracrypt" ? "VeraCrypt" : root.value == "openssl" ? "OpenSSL CMS" : root.value == "gnupg" ? "GnuPG" : root.value; font-size: 15px * Style.z; font-weight: 500; color: Style.ink; vertical-alignment: center; overflow: elide; }
+        if root.is-default: Text {
+            text: root.default-reason != "" ? root.default-reason : "Default";
+            color: root.default-reason != "" ? Style.hint : Style.secondary;
+            font-size: 13px * Style.z; vertical-alignment: center; overflow: elide;
+            horizontal-alignment: right;
+        }
+        if root.is-default: Rectangle { width: 10px * Style.z; }
         Image { source: @image-url("icons/chevron-down.svg"); width: 16px * Style.z; colorize: Style.secondary; image-fit: contain; }
     }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+    touch := TouchArea { enabled: root.items.length > 0; mouse-cursor: self.enabled ? pointer : default; clicked => { menu.show(); } }
     menu := PopupWindow {
-        y: root.height + 2px; width: root.width; height: min(7, root.items.length) * 38px * Style.z + 2px;
+        y: root.filesystem ? -self.height - 2px : root.height + 2px; width: root.width; height: min(7, root.items.length) * 38px * Style.z + 2px;
         close-policy: close-on-click-outside;
-        Rectangle { background: #101012; border-color: Style.edge; border-width: 1px; border-radius: 8px * Style.z; drop-shadow-blur: 12px; drop-shadow-color: #000000aa; }
+        Rectangle { background: Style.popover; border-color: Style.edge; border-width: 1px; border-radius: 8px * Style.z; drop-shadow-blur: 12px; drop-shadow-color: Style.popover-shadow; }
         ScrollView {
             VerticalLayout { padding: 1px;
-                for item in root.items: Rectangle {
+                for item[i] in root.items: row := Rectangle {
                     height: 38px * Style.z;
-                    background: option.has-hover ? #343337 : item == root.value ? #402120 : transparent;
-                    Text { x: 14px * Style.z; text: item; color: Style.ink; font-size: 15px * Style.z; vertical-alignment: center; }
-                    option := TouchArea { mouse-cursor: pointer; clicked => { menu.close(); root.choose(item); } }
+                    property <string> reason: i < root.reasons.length ? root.reasons[i] : "";
+                    property <bool> available: reason == "";
+                    background: !available ? transparent : option.has-hover ? Style.option-hover : item == root.value ? Style.option-selected : transparent;
+                    accessible-role: list-item;
+                    accessible-label: item + (reason != "" ? " · " + reason : "");
+                    accessible-enabled: available;
+                    HorizontalLayout {
+                        padding-left: 14px * Style.z; padding-right: 16px * Style.z; spacing: 12px * Style.z;
+                        Text { text: item; color: row.available ? Style.ink : Style.muted-option; font-size: 15px * Style.z; vertical-alignment: center; }
+                        if root.filesystem: Text {
+                            text: row.reason != "" ? row.reason : i == 0 ? "Default" : "";
+                            color: row.available ? Style.secondary : Style.muted-option;
+                            horizontal-stretch: 1; horizontal-alignment: right; vertical-alignment: center;
+                            font-size: 13px * Style.z; overflow: elide;
+                        }
+                    }
+                    option := TouchArea {
+                        enabled: parent.available;
+                        mouse-cursor: self.enabled ? pointer : default;
+                        clicked => {
+                            // Closing the popup disposes this row and its selected value.
+                            if item != root.value { root.choose(item); }
+                            menu.close();
+                        }
+                    }
                 }
             }
         }
@@ -88,23 +114,23 @@ component Editor inherits Rectangle {
     property <bool> secret: field.kind == "secret";
     property <bool> browseable: field.kind == "file" || field.kind == "save" || field.kind == "folder";
     height: 39px * Style.z;
-    if field.kind == "select": Selector { items: root.field.choices; value: root.field.value; choose(v) => { root.edit(v); } }
+    if field.kind == "select": Selector { items: root.field.choices; filesystem: root.field.key == "filesystem"; reasons: root.field.reasons; value: root.field.value; choose(v) => { root.edit(v); } }
     if field.kind == "flag": HorizontalLayout {
         spacing: 12px * Style.z; alignment: start;
-        Rectangle { y: 13px * Style.z; width: 19px * Style.z; height: self.width; border-color: #666466; border-width: 1px; border-radius: 8px * Style.z;
-            background: root.field.value == "yes" ? Style.accent : #101012;
+        Rectangle { y: 13px * Style.z; width: 19px * Style.z; height: self.width; border-color: Style.flag-edge; border-width: 1px; border-radius: 8px * Style.z;
+            background: root.field.value == "yes" ? Style.accent : Style.popover;
             if root.field.value == "yes": Image { source: @image-url("icons/check.svg"); colorize: white; }
         }
         Text { text: root.field.hint; color: Style.secondary; font-size: 14px * Style.z; vertical-alignment: center; }
     }
     if field.kind == "flag": TouchArea { mouse-cursor: pointer; clicked => { root.edit(root.field.value == "yes" ? "" : "yes"); } }
     if field.kind != "flag" && field.kind != "select": Rectangle {
-        background: #1d1d1f; border-color: input.has-focus ? Style.highlight : #424245; border-width: input.has-focus ? 2px : 1px;
+        background: Style.field; border-color: input.has-focus ? Style.highlight : Style.field-edge; border-width: input.has-focus ? 2px : 1px;
         border-radius: 8px * Style.z;
         HorizontalLayout { padding-left: 13px * Style.z; padding-right: 4px * Style.z; spacing: 5px * Style.z;
             Rectangle {
                 clip: true;
-                if input.text == "": Text { width: parent.width; horizontal-alignment: left; text: root.field.hint; vertical-alignment: center; color: #928f90; font-size: 14px * Style.z; overflow: elide; }
+                if input.text == "": Text { width: parent.width; horizontal-alignment: left; text: root.field.hint; vertical-alignment: center; color: Style.hint; font-size: 14px * Style.z; overflow: elide; }
                 input := TextInput {
                     width: parent.width; height: parent.height; horizontal-alignment: left; text <=> root.content; font-size: 15px * Style.z; color: Style.ink; vertical-alignment: center; single-line: true;
                     input-type: root.secret && !root.reveal ? InputType.password : InputType.text;
@@ -124,7 +150,8 @@ component Editor inherits Rectangle {
 
 export component MainWindow inherits Window {
     title: "Lurker";
-    init => { Palette.color-scheme = ColorScheme.dark; }
+    in-out property <Appearance> appearance <=> Style.appearance;
+    callback save-appearance(Appearance);
     preferred-width: 1160px; preferred-height: 820px;
     min-width: 920px * Style.z; min-height: 620px * Style.z;
     background: Style.paper; default-font-family: "Inter Tight";
@@ -134,6 +161,9 @@ export component MainWindow inherits Window {
     in-out property <bool> advanced;
     in-out property <int> basic-count;
     callback more;
+    callback destination-edited;
+    in-out property <bool> filesystem-device;
+    in-out property <int> filesystem-revision;
     callback credential(string);
     in-out property <[string]> credentials;
     in-out property <string> auth;
@@ -184,28 +214,33 @@ export component MainWindow inherits Window {
     changed method => { form.viewport-y = 0; }
 
     VerticalLayout {
-        Rectangle { height: 72px * Style.z; background: #19191b;
-            Rectangle { x: 0; width: root.rail; background: #151517;
+        Rectangle { height: 72px * Style.z; background: Style.bar;
+            Rectangle { x: 0; width: root.rail; background: Style.rail;
                 Rectangle { x: 24px * Style.z; y: 18px * Style.z; width: 36px * Style.z; height: self.width; border-radius: 10px * Style.z;
                     background: #bc2530;
                     border-width: 1px; border-color: #ffffff1c;
                     Image { source: @image-url("icons/shield.svg"); width: 20px * Style.z; height: self.width; x: (parent.width - self.width)/2; y: self.x; image-fit: contain; colorize: white; }
                 }
                 Text { x: 72px * Style.z; text: "Lurker"; font-size: 24px * Style.z; letter-spacing: -0.7px * Style.z; font-weight: 700; color: white; vertical-alignment: center; }
-                Rectangle { x: parent.width - 1px; width: 1px; background: Style.edge; }
+                AppearanceSwitch {
+                    x: parent.width - self.width - 16px * Style.z;
+                    enabled: !root.busy && root.message == "" && root.device-names.length == 0;
+                    choose(value) => { root.appearance = value; root.save-appearance(value); }
+                }
+                Rectangle { x: parent.width - 1px; width: 1px; background: Style.rail-edge; }
             }
             Rectangle { x: (parent.width + root.rail - self.width) / 2 - 40px * Style.z; y: 15px * Style.z;
                 width: 414px * Style.z; height: 42px * Style.z; border-radius: 12px * Style.z;
-                background: #0f0f10; border-width: 1px; border-color: #2e2e31;
+                background: Style.tabs; border-width: 1px; border-color: Style.tabs-edge;
                 HorizontalLayout { padding: 4px * Style.z; spacing: 2px * Style.z;
                     for item[i] in ["Vault","Directory","File"]: Rectangle {
                         border-radius: 8px * Style.z;
-                        background: root.tab == i ? #414145 : tt.has-hover ? #28282a : transparent;
-                        border-width: 1px; border-color: root.tab == i ? #57575c : transparent;
+                        background: root.tab == i ? Style.tab : tt.has-hover ? Style.tab-hover : transparent;
+                        border-width: 1px; border-color: root.tab == i ? Style.tab-edge : transparent;
                         accessible-role: button; accessible-label: item;
                         HorizontalLayout { spacing: 8px * Style.z; alignment: center;
-                            Image { width: 17px * Style.z; image-fit: contain; source: i == 0 ? @image-url("icons/drive.svg") : i == 1 ? @image-url("icons/folder.svg") : @image-url("icons/file.svg"); colorize: root.tab == i ? white : #aaaab0; }
-                            Text { text: item; color: root.tab == i ? white : #bebec4; vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; }
+                            Image { width: 17px * Style.z; image-fit: contain; source: i == 0 ? @image-url("icons/drive.svg") : i == 1 ? @image-url("icons/folder.svg") : @image-url("icons/file.svg"); colorize: root.tab == i ? Style.tab-ink : Style.tab-icon; }
+                            Text { text: item; color: root.tab == i ? Style.tab-ink : Style.tab-label; vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; }
                         }
                         tt := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.change-tab(i); } }
                     }
@@ -214,15 +249,15 @@ export component MainWindow inherits Window {
             HorizontalLayout { x: parent.width - self.width - 24px * Style.z; width: 108px * Style.z; spacing: 4px * Style.z;
                 for label[i] in ["−","100%","+"]: Rectangle {
                     y: 21px * Style.z; height: 30px * Style.z; width: (i == 1 ? 44px : 28px) * Style.z;
-                    background: zt.has-hover ? #363638 : transparent; border-radius: 7px;
-                    Text { text: i == 1 ? round(Style.z * 100) + "%" : label; font-weight: 500; font-size: (i == 1 ? 13px : 19px) * Style.z; color: #c7c7cb; horizontal-alignment: center; vertical-alignment: center; }
+                    background: zt.has-hover ? Style.zoom-hover : transparent; border-radius: 7px;
+                    Text { text: i == 1 ? round(Style.z * 100) + "%" : label; font-weight: 500; font-size: (i == 1 ? 13px : 19px) * Style.z; color: Style.zoom; horizontal-alignment: center; vertical-alignment: center; }
                     zt := TouchArea { mouse-cursor: pointer; clicked => { Style.z = i == 1 ? 1 : min(1.4,max(0.8,Style.z + (i == 0 ? -0.1 : 0.1))); } }
                 }
             }
             Rule { x: root.rail; width: parent.width - root.rail; y: parent.height - 1px; }
         }
         HorizontalLayout {
-            Rectangle { width: root.rail; background: #151517;
+            Rectangle { width: root.rail; background: Style.rail;
 
                 nav := ScrollView {
                     x: 12px * Style.z; width: parent.width - 14px * Style.z;
@@ -235,14 +270,14 @@ export component MainWindow inherits Window {
                                 background: root.action == item.name ? #891e29 : hit.has-hover ? #252427 : transparent;
                                 HorizontalLayout { padding-left: 15px * Style.z; spacing: 12px * Style.z;
                                     Image { width: 16px * Style.z; source: item.icon; colorize: root.action == item.name ? white : #a9a9af; image-fit: contain; }
-                                    Text { font-size: 15px * Style.z; font-weight: root.action == item.name ? 600 : 500; text: item.title; color: root.action == item.name ? #ffffff : Style.ink; vertical-alignment: center; overflow: elide; }
+                                    Text { font-size: 15px * Style.z; font-weight: root.action == item.name ? 600 : 500; text: item.title; color: root.action == item.name ? white : Style.rail-ink; vertical-alignment: center; overflow: elide; }
                                 }
                                 hit := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.choose-action(item.name); } }
                             }
                         }
                     }
                 }
-                Rectangle { x: parent.width - 1px; width: 1px; background: Style.edge; }
+                Rectangle { x: parent.width - 1px; width: 1px; background: Style.rail-edge; }
             }
             VerticalLayout {
                 form := ScrollView {
@@ -255,7 +290,7 @@ export component MainWindow inherits Window {
                             }
                         }
                         if root.can-drop: Rectangle { height: 86px * Style.z;
-                            Rectangle { y: 0; height: 68px * Style.z; background: root.dragging ? #521923 : #321d21; border-radius: 12px * Style.z; border-color: root.dragging ? Style.highlight : #64343a; border-width: 1px;
+                            Rectangle { y: 0; height: 68px * Style.z; background: root.dragging ? Style.drop-active : Style.drop; border-radius: 12px * Style.z; border-color: root.dragging ? Style.highlight : Style.drop-edge; border-width: 1px;
                                 HorizontalLayout { alignment: center; spacing: 12px * Style.z;
                                     Image { source: @image-url("icons/file.svg"); colorize: Style.highlight; width: 22px * Style.z; image-fit: contain; }
                                     Text { color: Style.highlight; text: root.dragging ? "Release to select this file" : "Drop one file here or choose a file"; vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; }
@@ -264,7 +299,7 @@ export component MainWindow inherits Window {
                             }
                         }
                         if root.methods.length > 0: Rectangle {
-                            background: #2b2b2e; border-radius: 13px * Style.z; border-width: 1px; border-color: #39393c;
+                            background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
                             height: (root.credentials.length > 0 ? 114px : 58px) * Style.z;
                             VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z;
                         HorizontalLayout { height: 57px * Style.z;
@@ -272,7 +307,7 @@ export component MainWindow inherits Window {
                             Rectangle { horizontal-stretch: 1; }
                             Selector { width: 241px * Style.z; y: 10px * Style.z; items: root.methods; value: root.method; choose(v) => { root.choose-method(v); } }
                         }
-                        if root.credentials.length > 0: Rule { background: #3b3b3e; }
+                        if root.credentials.length > 0: Rule { background: Style.divider; }
                         if root.credentials.length > 0: HorizontalLayout { height: 57px * Style.z;
                             Text { text: "Credential"; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
                             Rectangle { horizontal-stretch: 1; }
@@ -282,10 +317,10 @@ export component MainWindow inherits Window {
                         }
                         if root.methods.length > 0 && root.fields.length > 0: Rectangle { height: 18px * Style.z; }
                         if root.fields.length > 0: Rectangle {
-                            background: #2b2b2e; border-radius: 13px * Style.z; border-width: 1px; border-color: #39393c;
+                            background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
                             VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z; padding-top: 5px * Style.z; padding-bottom: 5px * Style.z;
                         for f[i] in root.fields: VerticalLayout {
-                            if i > 0 && (i <= root.basic-count || root.advanced): Rule { background: #3b3b3e; }
+                            if i > 0 && (i <= root.basic-count || root.advanced): Rule { background: Style.divider; }
                             if i == root.basic-count: Rectangle { height: 54px * Style.z;
                                 HorizontalLayout { spacing: 10px * Style.z;
                                     Image { source: root.advanced ? @image-url("icons/chevron-up.svg") : @image-url("icons/chevron-down.svg"); width: 15px * Style.z; image-fit: contain; colorize: Style.secondary; }
@@ -297,7 +332,10 @@ export component MainWindow inherits Window {
                             if i < root.basic-count || root.advanced: HorizontalLayout {
                                 height: (f.kind == "flag" ? 46px : 57px) * Style.z;
                                 Text { text: f.label; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
-                                Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f; edit(v) => { f.value = v; } browse => { root.browse(i); } }
+                                Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f; edit(v) => {
+                                    f.value = v;
+                                    if f.key == "@source" && root.action == "create" { root.destination-edited(); }
+                                } browse => { root.browse(i); } }
                             }
                         }
                             }
@@ -310,7 +348,7 @@ export component MainWindow inherits Window {
                     }
                 }
                 Rule {}
-                Rectangle { height: 78px * Style.z; background: #19191b;
+                Rectangle { height: 78px * Style.z; background: Style.bar;
                     HorizontalLayout { padding-left: root.gutter; padding-right: root.gutter; spacing: 12px * Style.z;
                         Text { text: "lurker " + root.action; color: Style.secondary; font-size: 13px * Style.z; font-family: Style.mono; vertical-alignment: center; overflow: elide; }
                         Press { y: 17px * Style.z; label: "Reset"; width: 95px * Style.z; enabled: !root.busy; clicked => { root.reset(); } }
@@ -320,15 +358,15 @@ export component MainWindow inherits Window {
             }
         }
     }
-    if root.busy: Rectangle { background: #101012a0; TouchArea { } }
+    if root.busy: Rectangle { background: Style.busy-overlay; TouchArea { } }
     if root.message != "" || root.device-names.length > 0: Rectangle {
-        background: #050506c9; TouchArea { }
+        background: Style.overlay; TouchArea { }
         Rectangle {
             x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
             width: min(parent.width - 100px,660px * Style.z); height: (root.short-message && root.device-names.length == 0 ? 258px : 386px) * Style.z;
-            background: Style.paper; border-radius: 17px; border-color: #47474b; border-width: 1px; drop-shadow-color: #000000bb; drop-shadow-blur: 22px;
+            background: Style.dialog; border-radius: 17px; border-color: Style.dialog-edge; border-width: 1px; drop-shadow-color: Style.dialog-shadow; drop-shadow-blur: 22px;
             VerticalLayout { padding: 30px * Style.z; spacing: 20px * Style.z;
-                Small { text: root.device-names.length > 0 ? "SELECT DEVICE" : root.confirm ? "CONFIRM OPERATION" : root.error ? "ACTION STOPPED" : "RESULT"; color: root.error || root.confirm ? #ff796b : Style.highlight; }
+                Small { text: root.device-names.length > 0 ? "SELECT DEVICE" : root.confirm ? "CONFIRM OPERATION" : root.error ? "ACTION STOPPED" : "RESULT"; color: root.error || root.confirm ? Style.warning : Style.highlight; }
                 Text { text: root.heading; color: Style.ink; font-weight: 600; font-size: 25px * Style.z; }
                 ScrollView {
                     VerticalLayout { alignment: start;

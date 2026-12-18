@@ -1,0 +1,105 @@
+import { Style, Appearance } from "theme.slint";
+
+export component AppearanceSwitch inherits Rectangle {
+    callback choose(Appearance);
+    in property <bool> enabled: true;
+    property <[Appearance]> choices: [Appearance.system, Appearance.light, Appearance.dark];
+    property <[string]> labels: ["System", "Light", "Dark"];
+    property <int> cursor;
+    width: 60px * Style.z;
+    height: 34px * Style.z;
+    border-radius: 9px * Style.z;
+    border-width: 1px;
+    border-color: keys.has-focus ? #e3e3e6 : #3b3b3f;
+    background: toggle.has-hover || more.has-hover ? #333337 : #222225;
+
+    function open-menu() {
+        root.cursor = Style.appearance == Appearance.system ? 0 : Style.light ? 1 : 2;
+        menu.show();
+    }
+    function select(index: int) {
+        menu.close();
+        root.choose(root.choices[index]);
+    }
+    keys := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                toggle.clicked();
+                return accept;
+            }
+            if event.text == Key.DownArrow {
+                root.open-menu();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    Rectangle {
+        x: 0; width: 36px * Style.z;
+        accessible-role: button;
+        accessible-label: Style.light ? "Switch to dark mode" : "Switch to light mode";
+        accessible-action-default => { if root.enabled { toggle.clicked(); } }
+        Image {
+            width: 17px * Style.z; height: self.width;
+            source: Style.light ? @image-url("icons/moon.svg") : @image-url("icons/sun.svg");
+            colorize: toggle.has-hover ? white : #e2e2e5;
+        }
+        toggle := TouchArea {
+            enabled: root.enabled; mouse-cursor: pointer;
+            clicked => { root.choose(Style.light ? Appearance.dark : Appearance.light); }
+        }
+    }
+    Rectangle { x: 36px * Style.z; width: 1px; height: 16px * Style.z; background: #48484c; }
+    Rectangle {
+        x: 36px * Style.z; width: parent.width - self.x;
+        accessible-role: button; accessible-label: "Choose appearance";
+        accessible-action-default => { if root.enabled { root.open-menu(); } }
+        Image {
+            width: 14px * Style.z; height: self.width;
+            source: @image-url("icons/chevron-down.svg"); colorize: more.has-hover ? white : #bebec4;
+        }
+        more := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.open-menu(); } }
+    }
+
+    menu := PopupWindow {
+        x: root.width - self.width; y: root.height + 6px * Style.z;
+        width: 162px * Style.z; height: 121px * Style.z;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: #242427; border-width: 1px; border-color: #444448;
+            border-radius: 11px * Style.z; drop-shadow-blur: 14px; drop-shadow-color: #00000077;
+        }
+        FocusScope {
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if event.text == Key.Escape { menu.close(); return accept; }
+                if event.text == Key.UpArrow { root.cursor = max(0, root.cursor - 1); return accept; }
+                if event.text == Key.DownArrow { root.cursor = min(2, root.cursor + 1); return accept; }
+                if event.text == Key.Return || event.text == Key.Space { root.select(root.cursor); return accept; }
+                return reject;
+            }
+        }
+        VerticalLayout { padding: 5px * Style.z;
+            for title[i] in root.labels: Rectangle {
+                border-radius: 7px * Style.z;
+                background: root.cursor == i ? #3c3c41 : transparent;
+                accessible-role: button; accessible-label: title;
+                accessible-action-default => { root.select(i); }
+                Text {
+                    x: 11px * Style.z; text: title; color: Style.rail-ink;
+                    font-size: 15px * Style.z; font-weight: 500; vertical-alignment: center;
+                }
+                if Style.appearance == root.choices[i]: Image {
+                    x: parent.width - 27px * Style.z; width: 16px * Style.z; height: self.width;
+                    source: @image-url("icons/check.svg"); colorize: white;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    changed has-hover => { if self.has-hover { root.cursor = i; } }
+                    clicked => { root.select(i); }
+                }
+            }
+        }
+    }
+}
