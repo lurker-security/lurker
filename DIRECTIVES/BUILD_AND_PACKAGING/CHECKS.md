@@ -184,7 +184,10 @@ Run `tools/build/checks/test-linux-userspace.sh --luks1` and
 `tools/build/checks/test-linux-userspace.sh --luks2` separately as the
 assigned login user on disposable guests. Set `LURKER_USERSPACE_DIR`
 to the private provider directory and `LURKER_FILESYSTEM_HELPER` to
-the verified host worker. The explicit development control uses a new
+the verified host worker. On guests without a login runtime directory,
+set `XDG_RUNTIME_DIR` to the absolute path of an assigned private test
+directory owned by the test account with permissions 0700. The script
+rejects links and shared runtime directories. The development control uses a new
 private test directory and Btrfs image. It runs all three ciphers with a
 passphrase and a binary keyfile, and checks each published header with
 stock cryptsetup after the final close. It checks

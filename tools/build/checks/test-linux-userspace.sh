@@ -21,8 +21,12 @@ if [[ ${1:-} == --luks1 || ${1:-} == --luks2 ]]; then
         echo 'Choose one LUKS version and supply its private engine and filesystem prerequisite.' >&2
         exit 1
     fi
-    runtime=/run/user/$EUID
-    [[ $(realpath -- "$runtime") == "$runtime" && $(stat -c %u:%a -- "$runtime") == "$EUID:700" ]]
+    runtime=${XDG_RUNTIME_DIR:-/run/user/$EUID}
+    if [[ ! -d $runtime || $(realpath -- "$runtime") != "$runtime" ||
+          $(stat -c %u:%a -- "$runtime") != "$EUID:700" ]]; then
+        echo 'Set XDG_RUNTIME_DIR to an assigned, absolute, private directory owned by the test account (0700).' >&2
+        exit 1
+    fi
     umask 077
     export LURKER_TEST_METHOD=${1#--}
     LURKER_DISPOSABLE_VAULT_TEST=$(mktemp -d "$runtime/lurker-vault-test.XXXXXXXX")
