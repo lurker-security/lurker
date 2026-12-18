@@ -85,7 +85,7 @@ def linux_create_policy(case, inputs, identity, state):
         case.check("fixture-ready", original_key.get("valid") is True and original_key.get("mode") == 0o100600
                    and original_key.get("links") == 1 and original_key.get("bytes") == 32
                    and original_sentinel.get("valid") is True and not os.path.lexists(target))
-        argv = [binary, "create", "--unprivileged", "--method", "veracrypt", "--cipher", "aes",
+        argv = [binary, "create", "--method", "veracrypt", "--cipher", "aes",
                 "--filesystem", expected["parameters"]["filesystem"], "--key-file", str(key), str(target), "--size=512MiB"]
         result = case.private_operation("refuse", argv, case.work, environment, inputs, timeout_seconds=30)
         terminal_check(case, "refuse-terminal-protocol", result)

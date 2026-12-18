@@ -58,12 +58,12 @@ class LinuxCreatePolicyControls(unittest.TestCase):
 
     def refuse(self, case, argv, environment):
         self.calls.append(argv)
-        self.assertEqual(argv[:8], ["/usr/lib/lurker/bin/lurker", "create", "--unprivileged", "--method",
+        self.assertEqual(argv[:7], ["/usr/lib/lurker/bin/lurker", "create", "--method",
                                   "veracrypt", "--cipher", "aes", "--filesystem"])
-        self.assertEqual(argv[8], case.recipe["parameters"]["filesystem"])
-        self.assertEqual(argv[9], "--key-file")
+        self.assertEqual(argv[7], case.recipe["parameters"]["filesystem"])
+        self.assertEqual(argv[8], "--key-file")
         self.assertEqual(argv[-1], "--size=512MiB")
-        key = Path(argv[10])
+        key = Path(argv[9])
         self.assertEqual((key.stat().st_mode & 0o777, key.stat().st_size), (0o600, 32))
         runtime = Path(environment["TMPDIR"]) / ("lurker-userspace-" + str(os.getuid()))
         runtime.mkdir(mode=0o700)
@@ -88,7 +88,7 @@ class LinuxCreatePolicyControls(unittest.TestCase):
             self.assertEqual([step["id"] for step in case.steps], case.planned["assertions"])
             self.assertEqual((case.status, case.cleanup, case.retained), ("PASS", "clean", []))
             self.assertFalse((case.work / "payload").exists())
-            self.assertEqual(case.recipe["parameters"]["private_diagnostics"], {"refuse": {"policy": REFUSAL}})
+            self.assertEqual(case.recipe["parameters"]["private_diagnostics"], {"refuse": {"policy": REFUSAL.format(filesystem)}})
             self.assertFalse(case.recipe["parameters"]["device_case_included"])
 
     def test_nonzero_exit_without_the_policy_diagnostic_fails_and_preserves_its_first_assertion(self):
@@ -110,7 +110,7 @@ class LinuxCreatePolicyControls(unittest.TestCase):
             self.assertTrue((case.work / "payload").is_dir())
 
     def test_changed_native_inventory_cannot_be_cleaned_or_reported_as_pass(self):
-        case = self.make_case("zfs")
+        case = self.make_case("ufs1")
         self.after = {"valid": True, "mounts": ["unexpected"]}
         with self.assertRaises(CaseFailed):
             self.run_case(case)

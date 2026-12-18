@@ -26,7 +26,7 @@ Record HAMMER2 and OpenZFS module compatibility separately. A missing cohort blo
 | L05 | Run the namespace sequence on UFS2 separately through LUKS2 and each directory engine on plain UFS2. | Each unlink, rename, directory listing and normal close succeeds. The driver exits normally. All five reopened hashes match. |
 | L06 | Open a tagged LUKS mapping. Inspect its native identity. Close it by its supported identifier. | The tag selects only the test mapping. A separate control mapping remains available. |
 | L07 | Run the installed desktop on a private Wayland display. | The expected login-user process maps a software-rendered window. Native input and normal window close succeed. |
-| L08 | Request login-user VeraCrypt creation on APFS, UFS2, HAMMER2 and ZFS. Request login-user device creation. | Each request fails without a new session or a write to the device. |
+| L08 | Request VeraCrypt creation on APFS, UFS1, UFS2 and HAMMER2. Check rejection of the removed `--unprivileged` device option. | Each request fails without a new session or a write to the device. |
 
 Use `tools/qa/cases/test-linux-cross-mode.py`, `tools/qa/cases/test-linux-loop-lease.py`, `tools/qa/cases/test-credentials.py` and `tools/qa/cases/test-linux-force-package.py` for controls.
 Use [the create policy contract](../LINUX_CREATE_POLICY.md) for the four L08 file variants and the owned-loop device refusal.

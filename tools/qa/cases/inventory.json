@@ -193,7 +193,7 @@
       "The expected login-user process maps a software-rendered window. Native input and normal window close succeed."
     ],
     "L08": [
-      "Request login-user VeraCrypt creation on APFS, UFS2, HAMMER2 and ZFS. Request login-user device creation.",
+      "Request VeraCrypt creation on APFS, UFS1, UFS2 and HAMMER2. Check rejection of the removed --unprivileged device option.",
       "Each request fails without a new session or a write to the device."
     ],
     "D01": [

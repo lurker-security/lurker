@@ -3,14 +3,14 @@
 Use this contract for the file and device requests in L08 in platforms/LINUX.md.
 Passing these refusal cases gives no filesystem support or physical-device qualification credit.
 
-Use `linux_create_policy_recipe()` for APFS, UFS2, HAMMER2, and ZFS on each Linux host.
+Use `linux_create_policy_recipe()` for APFS, UFS1, UFS2 and HAMMER2 on each Linux host.
 Each variant requires the [verified installation](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs) of the supplied package.
 Require the ready `host.linux-filesystem` capability from the current preflight. Check the private case filesystem space before dispatch.
 Run as the login user. Use VeraCrypt, AES, the selected filesystem, and a new 0.5 GiB file target.
-Use a private random 32-byte keyfile. Keep its bytes and digest out of evidence.
+Use `--method veracrypt --size=512MiB` with a private random 32-byte keyfile. Keep its bytes and digest out of evidence.
 Do not supply force, a device path, or a development backend override.
 
-Require the fixed unsupported-filesystem diagnostic and a nonzero exit.
+Require the selected filesystem name followed by ` is unavailable in stable builds on linux.` and a nonzero exit.
 A failed command alone is insufficient. Withhold command output through the private channel.
 Require the target to remain absent. Preserve a separate sentinel and the original keyfile.
 Inspect the private userspace registry. Permit an empty private operation lock only.
@@ -44,11 +44,10 @@ Use protected OS Python with isolated startup and frozen standard-library code f
 
 Run the installed CLI as the login user with VeraCrypt, AES, a private random keyfile, and `--force`.
 Use the owned loop as the creation target. Omit the size argument; a block-device request has no file-size argument.
-Omit `--filesystem`. Filesystem selection rejects a login-user device before
-the specific file-container-only policy can run. Use `none` for the filesystem
-dimension of this device-policy case.
-Force tests the device refusal with the normal destructive-create flag present.
-Require a nonzero exit and the exact diagnostic: `Unprivileged mode supports file containers only. Use Privileged for disks and partitions.`
+Supply the removed `--unprivileged` flag to test rejection of an obsolete request.
+Keep the `none` filesystem dimension and require a nonzero exit with
+`Invalid option --unprivileged.` This check covers argument rejection only.
+Do not retry the destructive command without that flag.
 This policy runs before filesystem-helper discovery. Keep a missing filesystem helper independent from this device refusal.
 Require unchanged source bytes, node identity, write counters, keyfile, sentinel, and private session state.
 Include discard and flush counters when the kernel exposes them. Reject pending device I/O.

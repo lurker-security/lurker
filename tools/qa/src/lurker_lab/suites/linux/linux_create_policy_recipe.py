@@ -4,8 +4,8 @@ from lurker_lab.suites.planning.catalog import DIMENSIONS, LINUX, assertion, key
 from lurker_lab.suites.schema import case_key
 
 
-FILESYSTEMS = ("apfs", "ufs2", "hammer2", "zfs")
-REFUSAL = "Invalid option --unprivileged."
+FILESYSTEMS = ("apfs", "ufs2", "hammer2", "ufs1")
+REFUSAL = "{} is unavailable in stable builds on linux."
 
 
 def linux_create_policy_recipe(host, filesystem):
@@ -30,5 +30,5 @@ def linux_create_policy_recipe(host, filesystem):
             "phase": "exercise", "cleanup": "private-files-removed",
             "parameters": {"filesystem": filesystem, "source": "file", "size_gb": "0.5",
                            "credential": "private-random-keyfile", "scope": "file-filesystem-refusal",
-                           "device_case_included": False, "private_diagnostics": {"refuse": {"policy": REFUSAL}}},
+                           "device_case_included": False, "private_diagnostics": {"refuse": {"policy": REFUSAL.format(filesystem)}}},
             "assertions": assertions}
