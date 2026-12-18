@@ -75,6 +75,18 @@ class StoragePromptControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_linux_prompt_context(context | {'filesystem': 'fat32'})
 
+    def test_native_veracrypt_cannot_select_login_user_by_default(self):
+        binary = '/usr/lib/lurker/bin/lurker'
+        for phase in ('write', 'append', 'verify'):
+            context = self.context('open-' + phase) | {
+                'open_backend': 'veracrypt', 'lease_tools': {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64},
+            }
+            command = storage_prompt_command(validate_linux_prompt_context(context), binary)
+            self.assertEqual(command, [binary, 'mount', '--mode', 'privileged', '--method', 'veracrypt',
+                                       self.image, self.mountpoint])
+        with self.assertRaises(ValueError):
+            storage_cli_command('ubuntu', binary, 'create', self.image, self.mountpoint, login_user=True)
+
     def test_explicit_cross_mode_prompts_bind_native_profile_and_lease(self):
         binary = '/usr/lib/lurker/bin/lurker'
         tools = {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}

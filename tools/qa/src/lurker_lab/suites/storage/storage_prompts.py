@@ -118,7 +118,7 @@ def storage_prompt_command(context, binary):
     argv = storage_cli_command(context['host'], binary, context['action'], context['image'], context['mountpoint'],
                                filesystem=context.get('filesystem'), create_profile=context.get('create_profile'),
                                open_backend=context.get('open_backend'), replace_existing='replace_source' in context)
-    if method is not None:
+    if method is not None and method != 'veracrypt':
         argv[2:2] = ['--mode', 'privileged']
     return argv
 
