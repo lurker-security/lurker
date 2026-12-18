@@ -12,7 +12,8 @@ def helper_capabilities(system):
     if system not in SYSTEMS:
         raise ValueError('unknown native helper protocol profile')
     linux, mac = system == 'Linux', system == 'Darwin'
-    return {'protocol_version': 3, 'directory_backends': True, 'folder_supervision_protocol': 1,
+    return {'protocol_version': 3, 'unlock_protocol': 1, 'maintenance_protocol': 1,
+            'directory_backends': True, 'folder_supervision_protocol': 1,
             'native_volume_listing': 1 if system in SYSTEMS - {'Linux', 'Darwin'} else None,
             'dragonfly_directory_protocol': 1 if system == 'DragonFly' else None,
             'cryptomator_fence_protocol': 1 if mac else None,

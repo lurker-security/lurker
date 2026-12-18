@@ -18,7 +18,8 @@ Read no more than 65,537 output bytes. The JSON limit is 65,536 bytes.
 Reject invalid UTF-8, duplicate keys, non-finite numbers, trailing data, and a response that is not an object.
 Require every field in the frozen native profile. Reject added or missing fields and incorrect types.
 A Boolean cannot replace an integer protocol number.
-Require protocol 3, directory supervision protocol 1, and keyfile authentication.
+Require protocol 3 and keyfile authentication. Require version 1 for each of
+`unlock_protocol`, `maintenance_protocol` and `folder_supervision_protocol`.
 Match native listing and the Linux, Apple, FreeBSD, OpenBSD, and DragonFly fields to the selected OS.
 Require null readiness and readiness-error fields. This command must not request a backend readiness probe.
 

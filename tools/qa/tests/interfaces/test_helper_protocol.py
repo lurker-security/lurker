@@ -11,6 +11,7 @@ class HelperProtocolControls(unittest.TestCase):
             expected = helper_capabilities(system)
             self.assertTrue(capabilities_match(helper_json(json.dumps(expected).encode()), expected))
             self.assertEqual((expected['protocol_version'], expected['folder_supervision_protocol']), (3, 1))
+            self.assertEqual((expected['unlock_protocol'], expected['maintenance_protocol']), (1, 1))
             self.assertIsNone(expected['userspace_backend_ready'])
             self.assertIsNone(expected['userspace_backend_error'])
             self.assertEqual(expected['native_volume_listing'], None if system in {'Linux','Darwin'} else 1)
@@ -23,6 +24,7 @@ class HelperProtocolControls(unittest.TestCase):
     def test_wrong_os_missing_added_or_wrongly_typed_capability_is_rejected(self):
         expected = helper_capabilities('Linux')
         for value in (helper_capabilities('FreeBSD'), expected | {'protocol_version': True},
+                      expected | {'unlock_protocol': True}, expected | {'maintenance_protocol': 0},
                       expected | {'linux_loop_lease_protocol': True}, expected | {'keyfile_authentication': 1},
                       expected | {'userspace_backend_ready': True}, expected | {'unfrozen': True},
                       {k:v for k,v in expected.items() if k != 'luks_keyslots'}, None, []):
