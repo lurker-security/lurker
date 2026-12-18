@@ -51,6 +51,10 @@ public final class Main {
                 System.out.println("{\"protocol\":1,\"init\":true,\"mount\":true,\"readonly\":true,\"password_stdin\":true,\"fenced_mountpoint_protocol\":" + fence + ",\"managed_close_protocol\":" + managed + "}");
                 return;
             }
+            if (args.length == 2 && (args[0].equals("changeKey") || args[0].equals("upgrade"))) {
+                maintain(Path.of(args[1]), args[0].equals("upgrade"));
+                return;
+            }
             if (args.length < 2 || (!args[0].equals("init") && !args[0].equals("mount"))) {
                 throw new IllegalArgumentException("Expected init DIRECTORY or mount VAULT MOUNTPOINT [--readonly]");
             }
@@ -131,6 +135,56 @@ public final class Main {
             return result;
         } finally {
             Arrays.fill(bytes, (byte) 0);
+        }
+    }
+
+    private static void maintain(Path vault, boolean upgrade) throws Exception {
+        var key = vault.resolve("masterkey.cryptomator");
+        var config = vault.resolve("vault.cryptomator");
+        if (!Files.isRegularFile(key, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(config)) {
+            throw new IOException("Invalid Cryptomator metadata");
+        }
+        char[] old = readPassword();
+        try {
+            if (upgrade) {
+                var migrators = org.cryptomator.cryptofs.migration.Migrators.get();
+                String configName = config.getFileName().toString();
+                String keyName = key.getFileName().toString();
+                if (!migrators.needsMigration(vault, configName, keyName)) {
+                    System.out.println("Vault format is current.");
+                    return;
+                }
+                migrators.migrate(vault, configName, keyName, CharBuffer.wrap(old), (state, progress) -> {},
+                        org.cryptomator.cryptofs.migration.api.MigrationContinuationListener.CANCEL_ALWAYS);
+                if (migrators.needsMigration(vault, configName, keyName)) {
+                    throw new IOException("Further migration required");
+                }
+                System.out.println("Vault format upgraded.");
+                return;
+            }
+            char[] next = readPassword();
+            try {
+                var access = new MasterkeyFileAccess(PEPPER, new SecureRandom());
+                byte[] original = Files.readAllBytes(key);
+                byte[] updated = access.changePassphrase(original, CharBuffer.wrap(old), CharBuffer.wrap(next));
+                var stage = Files.createTempFile(vault, ".lurker-", ".key");
+                try {
+                    Files.write(stage, updated, java.nio.file.StandardOpenOption.SYNC);
+                    try (var verified = access.load(stage, CharBuffer.wrap(next))) {
+                        if (!Arrays.equals(original, Files.readAllBytes(key))) {
+                            throw new IOException("Key changed during update");
+                        }
+                        Files.move(stage, key, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    }
+                } finally {
+                    Files.deleteIfExists(stage);
+                }
+            } finally {
+                Arrays.fill(next, '\0');
+            }
+        } finally {
+            Arrays.fill(old, '\0');
         }
     }
 
