@@ -1,3 +1,6 @@
+import hashlib
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import call, patch
 from urllib.error import HTTPError
@@ -25,6 +28,28 @@ class OpenBSDInputTests(TestCase):
             with self.assertRaises(type(error)):
                 inputs.fetch_source(inputs.GNU_BC, 'cache')
             self.sleep.assert_not_called()
+
+    def test_private_download_is_rechecked_without_network_or_shared_mutation(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        shared = root / 'downloads'
+        shared.mkdir(mode=0o700)
+        record = {'sha256': hashlib.sha256(b'abc').hexdigest(), 'bytes': 3}
+        source = shared / record['sha256']
+        source.write_bytes(b'abc')
+        output = inputs.source_input(record, root / 'first', shared)
+        self.assertEqual(output.read_bytes(), b'abc')
+        self.assertFalse(source.samefile(output))
+        source.write_bytes(b'bad')
+        with self.assertRaisesRegex(ValueError, 'digest'):
+            inputs.source_input(record, root / 'second', shared)
+        source.unlink()
+        source.symlink_to(output)
+        with self.assertRaisesRegex(ValueError, 'link'):
+            inputs.source_input(record, root / 'third', shared)
+        self.fetch.assert_not_called()
+        source.unlink()
+        inputs.source_input(record, root / 'fourth', shared)
+        self.fetch.assert_called_once_with(record, root / 'fourth')
 
     def test_persistent_rate_limit_still_blocks(self):
         self.fetch.side_effect = HTTPError('url', 429, '', {}, None)

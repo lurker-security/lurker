@@ -71,7 +71,7 @@ def workspace_tests(case, inputs):
         case.check('bounded-close-control-observed', observed['bounded_close_control_observed'])
 
 
-def script_tests(case, inputs):
+def script_tests(case, inputs, *, downloads=None):
     source_clean(case, inputs)
     if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
         raise ValueError("script test helper differs from the frozen suite archive")
@@ -111,7 +111,7 @@ def script_tests(case, inputs):
         environment = freebsd_script_inputs(case, inputs, environment)
     elif case.recipe['host'] == 'openbsd' and any(
             (directory / 'test_build_openbsd_lkl.py').is_file() for directory in script_test_directories(inputs.source)):
-        environment = openbsd_script_inputs(case, inputs, environment)
+        environment = openbsd_script_inputs(case, inputs, environment, downloads)
     case.command("unittest-exit", argv, inputs.source, environment, collect=collect)
     case.check("test-count", observed["executed"])
     case.check("unexpected-skips", observed["unexpected_skips"])
