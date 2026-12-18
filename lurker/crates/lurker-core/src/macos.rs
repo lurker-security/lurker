@@ -14,6 +14,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output as ProcessOutput, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
+use zeroize::Zeroizing;
 
 mod apfs;
 mod authority;
@@ -211,20 +212,24 @@ fn require_no_tag(tag: Option<&str>) -> AppResult<()> {
     }
 }
 
-fn secret(supplied: Option<&str>, create: bool) -> AppResult<Vec<u8>> {
+fn secret(supplied: Option<&str>, create: bool) -> AppResult<Zeroizing<Vec<u8>>> {
     let pass = if let Some(pass) = supplied {
-        pass.to_string()
+        Zeroizing::new(pass.to_string())
     } else {
         if !std::io::stdin().is_terminal() {
             return Err(AppError::new(
                 "Passphrase entry requires a terminal or the desktop app.",
             ));
         }
-        let pass = crate::credentials::prompt_passphrase("Passphrase: ")
-            .map_err(|e| AppError::io("Failed to read passphrase", e))?;
+        let pass = Zeroizing::new(
+            crate::credentials::prompt_passphrase("Passphrase: ")
+                .map_err(|e| AppError::io("Failed to read passphrase", e))?,
+        );
         if create {
-            let confirm = crate::credentials::prompt_passphrase("Confirm passphrase: ")
-                .map_err(|e| AppError::io("Failed to read confirmation", e))?;
+            let confirm = Zeroizing::new(
+                crate::credentials::prompt_passphrase("Confirm passphrase: ")
+                    .map_err(|e| AppError::io("Failed to read confirmation", e))?,
+            );
             if pass != confirm {
                 return Err(AppError::new("Passphrase confirmation does not match."));
             }
@@ -236,7 +241,11 @@ fn secret(supplied: Option<&str>, create: bool) -> AppResult<Vec<u8>> {
             "Passphrase must be non-empty and contain no NUL or newline characters.",
         ));
     }
-    Ok(pass.into_bytes())
+    // Reserve the protocol delimiter now. Extending a full secret buffer
+    // could leave its previous allocation uncleared.
+    let mut input = Zeroizing::new(Vec::with_capacity(pass.len() + 1));
+    input.extend_from_slice(pass.as_bytes());
+    Ok(input)
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -569,7 +578,7 @@ fn assert_target(path: &Path, force: bool) -> AppResult<()> {
     }
 }
 
-fn create(c: CreateCommand, output: Output) -> AppResult<()> {
+fn create(mut c: CreateCommand, output: Output) -> AppResult<()> {
     require_type(c.volume_type)?;
     if c.volume_type == VolumeType::Auto {
         return Err(AppError::new(
@@ -579,6 +588,7 @@ fn create(c: CreateCommand, output: Output) -> AppResult<()> {
     if c.source_kind == SourceKind::Block && c.volume_type == VolumeType::Veracrypt {
         return veracrypt_device::create(c, output);
     }
+    let supplied = Zeroizing::new(c.passphrase.take());
     if c.source_kind != SourceKind::File {
         return Err(AppError::new("macOS create supports file containers only."));
     }
@@ -640,10 +650,11 @@ fn create(c: CreateCommand, output: Output) -> AppResult<()> {
         "container.hc"
     });
     let mut pass = if c.keyfile.is_some() {
-        Vec::new()
+        Zeroizing::new(Vec::new())
     } else {
-        secret(c.passphrase.as_deref(), true)?
+        secret(supplied.as_deref(), true)?
     };
+    drop(supplied);
     output.msg2(&format!("Creating {} container", c.volume_type));
     let program = if c.volume_type == VolumeType::Apple {
         pass.push(0);
@@ -760,7 +771,8 @@ fn same_path(left: &Path, right: &Path) -> bool {
         == fs::canonicalize(right).unwrap_or_else(|_| right.into())
 }
 
-fn mount(c: MountCommand, output: Output) -> AppResult<()> {
+fn mount(mut c: MountCommand, output: Output) -> AppResult<()> {
+    let supplied = Zeroizing::new(c.passphrase.take());
     require_type(c.volume_type)?;
     require_no_tag(c.tag.as_deref())?;
     let source = existing(&c.source)?;
@@ -839,10 +851,11 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
         ));
     }
     let mut pass = if c.keyfile.is_some() {
-        Vec::new()
+        Zeroizing::new(Vec::new())
     } else {
-        secret(c.passphrase.as_deref(), false)?
+        secret(supplied.as_deref(), false)?
     };
+    drop(supplied);
     if kind == VolumeType::Veracrypt && device.is_none() {
         pass.push(b'\n');
         if c.open_only {
@@ -1240,6 +1253,10 @@ mod tests {
         for pass in ["", "a\0b", "a\nb", "a\rb"] {
             assert!(secret(Some(pass), false).is_err());
         }
-        assert_eq!(secret(Some("  secret  "), false).unwrap(), b"  secret  ");
+        let mut input = secret(Some("  secret  "), false).unwrap();
+        let buffer = input.as_ptr();
+        input.push(b'\n');
+        assert_eq!(buffer, input.as_ptr());
+        assert_eq!(input.as_slice(), b"  secret  \n");
     }
 }

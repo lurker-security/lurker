@@ -393,7 +393,7 @@ pub(super) fn create(c: CreateCommand, output: Output) -> AppResult<()> {
         crate::credentials::ensure_distinct_target(&target, keyfile)?;
     }
     let mut pass = if c.keyfile.is_some() {
-        Vec::new()
+        Zeroizing::new(Vec::new())
     } else {
         secret(c.passphrase.as_deref(), true)?
     };
