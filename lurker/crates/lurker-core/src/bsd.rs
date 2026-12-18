@@ -53,6 +53,48 @@ use dragonfly as native;
 #[cfg(target_os = "dragonfly")]
 use dragonfly::veracrypt as dragonfly_vc;
 
+#[cfg(target_os = "freebsd")]
+pub(crate) fn geli_maintenance(
+    req: &crate::actions::Request,
+    secrets: &crate::actions::Secrets,
+) -> AppResult<String> {
+    use crate::actions::Action::*;
+    let path = req.paths[0]
+        .canonicalize()
+        .map_err(|e| AppError::io("Resolve GELI source", e))?;
+    if matches!(req.action, Suspend | Resume) {
+        if !path.starts_with("/dev") {
+            return Err(AppError::new("Select an active GELI provider under /dev."));
+        }
+        return req.geli_provider(&path, secrets);
+    }
+    if !path.is_file() {
+        native::physical_device(&path)?;
+        if matches!(
+            req.action,
+            AddKey | RemoveKey | ChangeKey | Resize | MetadataRestore
+        ) {
+            native::ensure_physical_idle(&path)?;
+        }
+        return req.geli_provider(&path, secrets);
+    }
+    if list_active_volumes()?
+        .iter()
+        .any(|v| crate::actions::matches_session(v, &path))
+    {
+        return Err(AppError::new("Close the GELI image first."));
+    }
+    let sector =
+        native::probe_image(&path)?.ok_or_else(|| AppError::new("Unrecognized GELI image."))?;
+    let readonly = matches!(req.action, MetadataDump | MetadataBackup | Check | TestKey);
+    let provider = native::attach_file_with_sector(&path, readonly, sector)?;
+    native::verify_backing(&provider, &path)?;
+    let result = req.geli_provider(Path::new(&provider), secrets);
+    native::verify_backing(&provider, &path)?;
+    native::detach_file(&provider)?;
+    result
+}
+
 const STATE: &str = "/var/run/lurker-bsd";
 
 pub(super) struct PhysicalDevice {

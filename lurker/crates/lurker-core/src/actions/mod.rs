@@ -1,6 +1,8 @@
 //! The UI and CLI share the same command contract. Paths stay native OS
 //! strings and secrets are supplied separately, never as command arguments.
 mod apple;
+#[cfg(any(target_os = "freebsd", test))]
+mod freebsd;
 mod workflows;
 pub use workflows::availability;
 #[cfg(target_os = "linux")]

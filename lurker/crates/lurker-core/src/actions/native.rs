@@ -80,6 +80,14 @@ impl Request {
         if matches!(kind, VolumeType::Apple | VolumeType::Apfs) {
             return self.apple(kind, secrets);
         }
+        #[cfg(target_os = "freebsd")]
+        if kind == VolumeType::Geli {
+            return crate::bsd::geli_maintenance(self, secrets);
+        }
+        #[cfg(target_os = "freebsd")]
+        if kind == VolumeType::Pefs && self.action == TestKey {
+            return self.pefs_test(secrets);
+        }
         #[cfg(target_os = "linux")]
         if matches!(
             kind,
