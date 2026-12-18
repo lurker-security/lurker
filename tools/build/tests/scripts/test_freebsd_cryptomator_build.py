@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import select
 import sys
 import tempfile
 import unittest
@@ -25,10 +26,17 @@ spec.loader.exec_module(builder)
 
 class NativeBuilderGuards(unittest.TestCase):
     def test_cancel_outer_build_reaps_the_private_compiler_session(self):
-        with tempfile.TemporaryFile() as log, self.assertRaises(KeyboardInterrupt):
-            command = [sys.executable, '-c', 'import time; time.sleep(60)']
+        # OpenBSD disallows getpgid across sessions. Have the fixture report
+        # its own group through the child's private stdout before cancellation.
+        reader, writer = os.pipe()
+        with (os.fdopen(reader, 'rb') as observation, os.fdopen(writer, 'wb') as log,
+              self.assertRaises(KeyboardInterrupt)):
+            command = [sys.executable, '-I', '-S', '-c',
+                       'import os,time; os.write(1, str(os.getpgrp()).encode()); time.sleep(60)']
             with builder.native_child(command, ROOT, os.environ, log) as child:
-                self.assertEqual(os.getpgid(child.pid), child.pid)
+                log.close()
+                self.assertTrue(select.select([observation], [], [], 5)[0])
+                self.assertEqual(os.read(reader, 32), str(child.pid).encode())
                 raise KeyboardInterrupt
         self.assertEqual(child.returncode, -builder.signal.SIGKILL)
 
