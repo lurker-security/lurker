@@ -38,7 +38,9 @@ SOURCES = {
 # forbid both mapping fallbacks, and require protected secret allocations.
 # Upstream 2.8.9 still selects gcrypt Argon2 by header detection even with
 # --disable-gcrypt-argon2. The patch honors external libargon2 consistently.
-PATCH_HASH = "01a6eac4566ffefe0cd2ae901952bcfce87d49b06ff4e63423258e0668fd9d33"
+# Use the provider's 256 KiB secure pool for the upstream vector binary too.
+# The default 16 KiB pool can exhaust on secure Twofish XTS contexts.
+PATCH_HASH = "53c035aeeb3b1f6eec3cb906e641f075987f4fe4116b33da7fc3a970cf91b86f"
 OPTIONS = [
     "--enable-option-checking=fatal", "--with-crypto_backend=gcrypt",
     "--disable-kernel_crypto", "--enable-libargon2", "--disable-gcrypt-argon2",
@@ -112,8 +114,9 @@ def signed_source(cache, work, offline, run):
 def check_vectors(output):
     required = ["[aes-xts,512bits]", "[serpent-xts,512bits]", "[twofish-xts,512bits]",
                 "argon2id [OK]", "pbkdf2-sha512 [OK]"]
-    if any(label not in output for label in required):
-        raise RuntimeError("Missing required cryptsetup known-answer test")
+    missing = [label for label in required if label not in output]
+    if missing:
+        raise RuntimeError("Missing required cryptsetup known-answer test: " + ", ".join(missing))
 
 
 def compile_provider(work, tree, run):

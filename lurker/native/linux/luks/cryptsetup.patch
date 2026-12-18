@@ -1,5 +1,8 @@
 --- a/lib/crypto_backend/crypto_gcrypt.c
 +++ b/lib/crypto_backend/crypto_gcrypt.c
+@@ -113 +113 @@
+-		gcry_control (GCRYCTL_INIT_SECMEM, 16384, 0);
++		gcry_control (GCRYCTL_INIT_SECMEM, 256 * 1024, 0);
 @@ -149 +149 @@
 -#if HAVE_DECL_GCRY_KDF_ARGON2 && !USE_INTERNAL_ARGON2
 +#if HAVE_DECL_GCRY_KDF_ARGON2 && !USE_INTERNAL_ARGON2 && !HAVE_ARGON2_H
