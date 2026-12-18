@@ -4,7 +4,7 @@
 
 **For Linux, MacOS, FreeBSD, OpenBSD, NetBSD and DragonFly BSD.**
 
-Protect disks, containers, directories and individual files with the CLI or the native desktop app. Choose Vault, Directory or File on the desktop. Drop one file into the File tab to get started.
+Protect disks, containers, directories and individual files with the CLI or the native desktop app. Choose Vault, Directory or File for encryption. [Shredder](docs/usage.md#desktop-app) overwrites one file and optionally deletes it.
 
 ## Encryption support
 
