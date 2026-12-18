@@ -33,6 +33,14 @@ The harness checks competing locks, wrong credentials, damage to either
 header, sticky sync failure, aligned and partial writes at three locations,
 unchanged headers and a fresh process reopening the modified bytes.
 
+The control dispatches through the installed FUSE 2 stacking API on a
+descriptorless channel. The callbacks provide a single fixed-size
+`/volume` file with direct I/O and one active handle. The control supplies
+synthetic request identities to check denied opens, stale handles, bounds,
+flush, fsync and release. Kernel credentials, mount flags, access from
+actual peer processes and the lifecycle of a live FUSE device require
+separate native tests.
+
 ## Scope of the patch
 
 - Upstream SecureBuffer uses dedicated non-core mappings with checked memory
