@@ -52,6 +52,10 @@ class LuksBuildTests(unittest.TestCase):
 
     def test_delta_and_backend_choices_are_pinned(self):
         b = self.builder
+        # Gentoo's hardened compiler predefines the macro. Replace the
+        # existing definition explicitly and retain level three with -Werror.
+        index = b.CFLAGS.index("-D_FORTIFY_SOURCE=3")
+        self.assertEqual(b.CFLAGS[index - 1], "-U_FORTIFY_SOURCE")
         delta = (b.NATIVE / "cryptsetup.patch").read_bytes()
         self.assertEqual(b.sha(delta), b.PATCH_HASH)
         with self.assertRaisesRegex(RuntimeError, "mismatch"):

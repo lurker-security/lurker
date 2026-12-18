@@ -49,7 +49,7 @@ OPTIONS = [
     "--disable-blkid", "--disable-nls", "--disable-asciidoc", "--disable-cryptsetup",
     "--disable-veritysetup", "--disable-integritysetup", "--enable-static", "--disable-shared",
 ]
-CFLAGS = ["-O2", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=3", "-fPIE",
+CFLAGS = ["-O2", "-fstack-protector-strong", "-U_FORTIFY_SOURCE", "-D_FORTIFY_SOURCE=3", "-fPIE",
           "-ffunction-sections", "-fdata-sections"]
 LDFLAGS = ["-pie", "-Wl,--gc-sections,-z,relro,-z,now,-z,noexecstack"]
 LIBRARIES = ["libgcrypt", "libargon2", "json-c", "uuid", "devmapper", "fuse3"]
