@@ -160,8 +160,11 @@ def fedora_go_notices(src: Path, goroot: Path, directory: Path, destination: Pat
 def go_runtime_notices(src: Path, destination: Path) -> dict[str, str]:
     goroot = Path(capture(["go", "env", "GOROOT"], src))
     # Binary distro packages may relocate the top-level Go license.
-    candidates = [goroot, goroot.parent, goroot.parent.parent / "share/licenses/go",
-                  Path("/usr/share/doc/golang-go")]
+    candidates = [goroot, goroot.parent, goroot.parent.parent / "share/licenses/go"]
+    # Only use Debian's relocated notice for the matching toolchain prefix.
+    # An unrelated system copyright cannot stand in for Fedora RPM evidence.
+    if goroot.parent.name == "lib" and (goroot.name == "go" or goroot.name.startswith("go-")):
+        candidates.append(goroot.parent.parent / "share/doc/golang-go")
     if os.environ.get("LURKER_GO_LICENSE_DIR"):
         candidates.insert(0, Path(os.environ["LURKER_GO_LICENSE_DIR"]))
     destination.mkdir(parents=True, exist_ok=True)
