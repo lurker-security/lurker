@@ -64,6 +64,14 @@ class DesktopRecovery(unittest.TestCase):
                 path.touch()
                 self.assertNotEqual(probe().returncode, 0)
                 path.unlink()
+            (watch / 'ready.json').write_text(json.dumps(dict(state='ready', guardian=dict(pid=27),
+                    observer=dict(pid=pid, boot='boot'))))
+            self.assertNotEqual(probe().returncode, 0)
+            (watch / 'before.json').write_text(json.dumps(dict(process=dict(pid=pid-1, ppid=27, boot='boot'))))
+            self.assertEqual(probe().returncode, 0)
+            (watch / 'after.json').touch()
+            self.assertNotEqual(probe().returncode, 0)
+            (watch / 'after.json').unlink()
             (watch / 'eventual.json').unlink()
             self.assertNotEqual(probe().returncode, 0)
 

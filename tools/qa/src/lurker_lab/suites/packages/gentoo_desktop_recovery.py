@@ -1,4 +1,4 @@
-"""Reconcile an S07 Gentoo observer refusal before any input or helper control."""
+"""Reconcile an S07 Gentoo observer refusal before any private input."""
 
 import hashlib
 from pathlib import Path
@@ -79,20 +79,42 @@ for directory in (root, root/'display', home, watch):
     info = directory.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise ValueError('unsafe private desktop directory')
-for entry in [root/'negative-target', watch/'ready.json', *(Path('/proc')/str(p) for p in pids)]:
+def absent(entry):
     try:
         entry.lstat()
     except FileNotFoundError:
-        continue
-    raise ValueError('original process, target or observer readiness still present')
+        return True
+    return False
+
+if not absent(root/'negative-target'):
+    raise ValueError('the original target directory exists')
+if any(not absent(Path('/proc')/str(p)) for p in pids):
+    raise ValueError('a recorded desktop or observer PID is still present')
 if list(home.iterdir()):
     raise ValueError('retained private home is not empty')
+if not all(absent(watch/name) for name in ('after.json', 'after-terminal.json', 'completed.json')):
+    raise ValueError('observer advanced past the initial control')
+
 def record(name):
     with os.fdopen(os.open(watch/name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), 'rb') as stream:
         info = os.fstat(stream.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1 or info.st_size > 65536:
             raise ValueError('invalid observer record')
         return json.loads(stream.read(65537))
+if not absent(watch/'ready.json'):
+    # A gated capabilities control may have been registered before the
+    # observer refused. Require both native processes to have exited.
+    ready = record('ready.json')
+    control = record('before.json')['process']
+    if (ready['state'] != 'ready' or control['ppid'] != ready['guardian']['pid']
+            or control['boot'] != ready['observer']['boot']):
+        raise ValueError('initial gated control has no original observer')
+    for process in (control, ready['observer']):
+        number = process['pid']
+        if type(number) is not int or number <= 1 or not absent(Path('/proc')/str(number)):
+            raise ValueError('the observer or its gated control has not retired')
+elif not all(absent(watch/name) for name in ('before.json', 'before-terminal.json')):
+    raise ValueError('control without an admitted observer')
 end = record('eventual.json')
 refusal = record('refused.json')
 if (end['process']['pid'] != pid or end['controls_reaped'] is not True or end['exit'] != 1
