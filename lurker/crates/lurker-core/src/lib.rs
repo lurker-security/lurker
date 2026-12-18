@@ -34,6 +34,7 @@ mod model;
 mod new_filesystem;
 mod output;
 mod sha256;
+pub mod shredder;
 mod size;
 #[cfg(target_os = "linux")]
 mod system;
