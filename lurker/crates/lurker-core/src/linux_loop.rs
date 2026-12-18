@@ -676,10 +676,19 @@ mod tests {
         drop(received);
         drop(client);
         drop(server);
-        assert_eq!(
-            unsafe { libc::flock(rival.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) },
-            0
-        );
+        // A parallel test can fork while the lease is held. Its inherited
+        // descriptor disappears at exec, so allow that short interval only
+        // when checking release. The exclusion check above stays immediate.
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while unsafe { libc::flock(rival.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+            let error = std::io::Error::last_os_error();
+            assert_eq!(error.kind(), std::io::ErrorKind::WouldBlock, "{error}");
+            assert!(
+                Instant::now() < deadline,
+                "transferred source stayed locked"
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
         drop(rival);
         fs::remove_file(path).unwrap();
     }
