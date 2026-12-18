@@ -402,18 +402,41 @@ mod tests {
     fn mounted_ack_is_published_before_stdout_closes_and_only_after_a_complete_message() {
         let dir = std::env::temp_dir().join(format!("lurker-supervisor-ready-{}", nonce()));
         secure_dir(&dir).unwrap();
-        let (reader, mut writer) = std::os::unix::net::UnixStream::pair().unwrap();
+        // At each read boundary the previous bytes have been processed, even
+        // if a slow filesystem made the durable readiness write take longer.
+        struct Observed {
+            pipe: std::os::unix::net::UnixStream,
+            progress: std::sync::mpsc::Sender<usize>,
+            consumed: usize,
+        }
+        impl Read for Observed {
+            fn read(&mut self, bytes: &mut [u8]) -> std::io::Result<usize> {
+                self.progress.send(self.consumed).unwrap();
+                let n = self.pipe.read(bytes)?;
+                self.consumed += n;
+                Ok(n)
+            }
+        }
+        let (pipe, mut writer) = std::os::unix::net::UnixStream::pair().unwrap();
+        let (progress, reads) = std::sync::mpsc::channel();
+        let reader = Observed { pipe, progress, consumed: 0 };
         let destination = dir.clone();
         let collector = std::thread::spawn(move || collect(reader, Some(destination)));
-        writer.write_all(b"{\"protocol\":1,\"status\":\"mounted\"}").unwrap();
-        std::thread::sleep(Duration::from_millis(20));
+        let message = br#"{"protocol":1,"status":"mounted"}"#;
+        writer.write_all(message).unwrap();
+        let await_read = |expected| loop {
+            // A watchdog for a wedged reader, separate from the ordering assertion.
+            let n = reads.recv_timeout(Duration::from_secs(60)).unwrap();
+            if n >= expected {
+                assert_eq!(n, expected);
+                break;
+            }
+        };
+        await_read(message.len());
         assert!(read_record::<bool>(&dir, "backend-ready.json").unwrap().is_none());
         writer.write_all(b"\n").unwrap();
-        let started = Instant::now();
-        while read_record::<bool>(&dir, "backend-ready.json").unwrap() != Some(true) {
-            assert!(started.elapsed() < Duration::from_secs(5));
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        await_read(message.len() + 1);
+        assert_eq!(read_record::<bool>(&dir, "backend-ready.json").unwrap(), Some(true));
         assert!(!collector.is_finished(), "Readiness must be visible while the daemon is alive");
         writer.write_all(b"{\"protocol\":1,\"status\":\"closed\"}\n").unwrap();
         drop(writer);
