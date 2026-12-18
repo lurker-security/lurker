@@ -101,12 +101,50 @@ For **Vault → Create** and **Migrate encryption**, open **Advanced options →
 
 Use the sun or moon beside **Lurker** to switch between light and dark. Open the adjacent menu and choose **System** to follow the desktop theme. Lurker starts in dark mode and remembers your choice across launches. Switching themes leaves the current form intact.
 
+### Choosing a vault mode
+
+Select a LUKS or VeraCrypt regular file on the Vault tab. The two buttons
+show which modes are available and explain disabled choices. Use
+`lurker methodList --json` to inspect the same policy by action.
+
+`--mode` accepts `privileged` or `unprivileged`, with a space or an equals
+sign. It applies to `create`, `open`, `mount` and vault `encrypt` or
+`decrypt`. A mode supplied to `close`, `unmount` or a supported
+`sessionClose` must match the active owner. Omit it for normal teardown.
+A clean close is required before switching modes. The choice does not
+change the vault format or convert the encrypted data.
+
+```sh
+lurker create --method luks2 --mode privileged --size 1GiB work.luks
+lurker open --method luks2 --mode=privileged work.luks
+lurker close work.luks
+```
+
+Linux defaults to privileged LUKS1 and LUKS2. Login-user LUKS remains
+disabled while qualification is incomplete. Linux VeraCrypt prefers a
+ready login-user route for eligible files. macOS uses only the upstream
+login session for VeraCrypt files. FreeBSD and OpenBSD VeraCrypt and
+DragonFly BSD LUKS1 and VeraCrypt use the privileged native path.
+
+Run Unprivileged as the login user. Raw open performs no filesystem
+work. Mount can identify the inner filesystem only after unlock. A
+missing or unsupported filesystem route can therefore stop a mount
+after the vault password has been accepted. Lurker never retries failed
+user cryptography as an administrator. If a choice becomes unavailable,
+review the reason and select a supported configuration explicitly.
+
+For existing vaults, omit `--mode` to keep automatic routing. Close
+sessions with the installation that opened them before replacing helpers.
+An unknown owner is a reason to verify the active session before acting.
+Close after saving changes. Lurker never holds up shutdown or reboot.
+A power cut can lose pending writes even though the vault stays encrypted.
+
 ### Linux VeraCrypt access
 
 ```sh
 lurker create --method veracrypt vault.hc --size 1GiB
 mkdir private
-lurker mount --method veracrypt vault.hc private
+lurker mount --method veracrypt --mode unprivileged vault.hc private
 lurker unmount private
 ```
 

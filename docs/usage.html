@@ -260,6 +260,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <section id="disk">
 <div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="29">29 actions · 9 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
 <p class="section-note">Use <code>open</code> for an unlocked device or <code>mount</code> for a plaintext filesystem. Both <code>unmount</code> and <code>close</code> return a mounted vault to Closed.</p>
+<p class="section-note">For eligible LUKS and VeraCrypt regular files, <code>--mode privileged</code> or <code>--mode unprivileged</code> selects the route for create, open, mount and vault encrypt or decrypt. On close, unmount and supported session close it asserts the active owner. Run <code>lurker methodList --json</code> to check availability. Login-user LUKS is disabled pending qualification.</p>
 <details>
 <summary>Command placeholders, encryption methods and shared options</summary>
 <p><strong>Native examples.</strong> Use a prepared backing device or image with the required privileges and filesystem tools. Creation initializes new storage. The examples use representative filesystems and native defaults. For an existing vault, use its actual filesystem. Supply passwords at the tool’s prompt. Uppercase tokens such as APFS, AES and SHA-512 that name formats or algorithms are literal.</p>

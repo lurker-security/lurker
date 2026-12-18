@@ -2,6 +2,8 @@
 
 The [CLI action reference](usage.md#cli-action-reference) defines 39 public actions across vaults, directories and files.
 
+For LUKS and VeraCrypt regular-file vaults, [choose the execution mode](usage.md#choosing-a-vault-mode) with `--mode privileged` or `--mode unprivileged`. A close operation can only assert the live owner.
+
 ## Main actions
 
 | Group | Actions |
