@@ -39,7 +39,10 @@ impl Request {
             }
             VolumeType::Pefs | VolumeType::Geli | VolumeType::Softraid | VolumeType::Raid1c => true,
             VolumeType::Cryfs => cfg!(target_os = "openbsd") && self.action == Convert,
-            VolumeType::Cgd => self.action == ChangeKey,
+            VolumeType::Cgd => {
+                matches!(self.action, ChangeKey | MetadataRestore)
+                    || self.paths.first().is_some_and(|p| !p.is_file())
+            }
             _ => false,
         }
     }
@@ -73,6 +76,16 @@ impl Request {
                 || self.has("backup"))
         {
             return self.metadata(kind);
+        }
+        #[cfg(target_os = "netbsd")]
+        if kind == VolumeType::Cgd && self.action == ChangeKey {
+            self.only("method")?;
+            return crate::bsd::cgd_change_password(
+                &self.paths[0]
+                    .canonicalize()
+                    .map_err(super::common::io_error)?,
+                secrets,
+            );
         }
         if kind.is_directory() && kind != VolumeType::Pefs {
             return crate::folder::maintain(self, kind, secrets);

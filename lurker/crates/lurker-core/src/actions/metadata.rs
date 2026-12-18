@@ -40,6 +40,9 @@ fn paths(kind: VolumeType, root: &Path) -> AppResult<Vec<PathBuf>> {
         Cryfs => &["cryfs.config"],
         Cryptomator => &["vault.cryptomator", "masterkey.cryptomator"],
         Pefs => &[".pefs.conf", ".pefs.db"],
+        #[cfg(target_os = "netbsd")]
+        Cgd => return Ok(vec![crate::bsd::cgd_params(root)?]),
+        #[allow(unreachable_patterns)]
         Cgd | Raid1c => {
             let mut name = root.as_os_str().to_owned();
             name.push(if kind == Cgd {
@@ -132,6 +135,8 @@ fn validate(kind: VolumeType, files: &[Vec<u8>]) -> AppResult<Value> {
         }
         Cgd => {
             let text = std::str::from_utf8(data).map_err(|_| invalid())?;
+            #[cfg(target_os = "netbsd")]
+            super::cgd::validate_params(text)?;
             if !text.contains("keygen") || !text.contains("algorithm") {
                 return Err(invalid());
             }

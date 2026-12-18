@@ -103,9 +103,12 @@ pub(super) fn params_path(session: &Session) -> AppResult<std::path::PathBuf> {
     let Some(physical) = &session.physical else {
         return Ok(super::params_path(&session.source));
     };
-    let id = physical
-        .metadata_id
-        .as_deref()
+    cgd_path(physical.metadata_id.as_deref())
+}
+
+#[cfg(target_os = "netbsd")]
+pub(super) fn cgd_path(metadata_id: Option<&str>) -> AppResult<std::path::PathBuf> {
+    let id = metadata_id
         .filter(|id| {
             id.len() == 36
                 && id.bytes().enumerate().all(|(i, b)| {

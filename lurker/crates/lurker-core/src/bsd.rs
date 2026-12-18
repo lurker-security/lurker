@@ -35,6 +35,15 @@ use freebsd as native;
 #[cfg(target_os = "netbsd")]
 mod netbsd;
 #[cfg(target_os = "netbsd")]
+pub(crate) use netbsd::change_password as cgd_change_password;
+#[cfg(target_os = "netbsd")]
+pub(crate) fn cgd_params(path: &Path) -> AppResult<PathBuf> {
+    if path.is_file() {
+        return Ok(params_path(path));
+    }
+    physical::cgd_path(native::physical_device(path)?.metadata_id.as_deref())
+}
+#[cfg(target_os = "netbsd")]
 pub(crate) mod netbsd_access;
 #[cfg(target_os = "netbsd")]
 use netbsd as native;

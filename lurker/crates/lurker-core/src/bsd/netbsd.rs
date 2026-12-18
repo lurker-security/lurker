@@ -422,76 +422,79 @@ fn free_cgd(listing: &str) -> Option<String> {
         .map(String::from)
 }
 
-fn normalize_generated(value: &str) -> AppResult<String> {
-    let tokens = tokens(value);
-    if tokens.len() != 20
-        || tokens[0] != "algorithm"
-        || tokens[1] != "aes-xts"
-        || tokens[8] != "keygen"
-        || tokens[9] != "argon2id"
-        || tokens[18] != "salt"
-    {
-        return Err(AppError::new("Unexpected native CGD parameter output."));
-    }
-    let verifier = match tokens.get(7).copied() {
-        Some("ffs") => "ffs",
-        Some("disklabel") => "disklabel",
-        _ => return Err(AppError::new("Unsupported CGD verification method.")),
-    };
-    let result = format!("algorithm aes-xts;\niv-method encblkno1;\nkeylength 512;\nverify_method {verifier};\nkeygen argon2id {{\n iterations 3;\n memory 262144;\n parallelism 2;\n version 19;\n salt {};\n}};\n", tokens[19]);
-    validate_params(&result)?;
-    Ok(result)
-}
+use crate::actions::cgd::{normalize_generated, validate_params};
 
-fn tokens(value: &str) -> Vec<&str> {
-    value
-        .split(|c: char| c.is_ascii_whitespace() || matches!(c, '{' | '}' | ';'))
-        .filter(|s| !s.is_empty())
-        .collect()
-}
-
-fn validate_params(value: &str) -> AppResult<()> {
-    let parts = tokens(value);
-    let verifier = match parts.get(7).copied() {
-        Some("ffs") => "ffs",
-        Some("disklabel") => "disklabel",
-        _ => return Err(AppError::new("Unsupported CGD verification method.")),
-    };
-    let expected = [
-        "algorithm",
-        "aes-xts",
-        "iv-method",
-        "encblkno1",
-        "keylength",
-        "512",
-        "verify_method",
-        verifier,
-        "keygen",
-        "argon2id",
-        "iterations",
-        "3",
-        "memory",
-        "262144",
-        "parallelism",
-        "2",
-        "version",
-        "19",
-        "salt",
-    ];
-    if parts.len() != 20
-        || parts[..19] != expected
-        || parts[19].len() != 28
-        || !parts[19].starts_with("AAAAg")
-        || !parts[19].ends_with('=')
-        || !parts[19]
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
+pub(crate) fn change_password(path: &Path, secrets: &crate::actions::Secrets) -> AppResult<String> {
+    use crate::actions::common::io_error;
+    let params = super::cgd_params(path)?;
+    let current = ParametersSnapshot::new(&params)?;
+    if !fs::read_to_string(&current.path)
+        .map_err(io_error)?
+        .contains("verify_method ffs;")
     {
         return Err(AppError::new(
-            "CGD parameters do not match Lurker's safe AES-XTS/Argon2id profile.",
+            "CGD credential changes require FFS verification.",
         ));
     }
-    Ok(())
+    if super::list_active_volumes()?
+        .iter()
+        .any(|v| crate::actions::matches_session(v, path))
+    {
+        return Err(AppError::new("Close the CGD volume first."));
+    }
+    let old = Credential::Password(secrets.password(false)?.into_bytes());
+    let new = Credential::Password(secrets.password(true)?.into_bytes());
+    let mut input = password_input(&old, false)?;
+    input.extend(password_input(&new, false)?);
+    // -P selects a new salt with this application's exact Argon2id costs.
+    // -G appends a storedkey component to preserve the existing volume key.
+    let seed = current.directory.join("seed");
+    let profile = exec(
+        CGDCONFIG,
+        &args(&["-g", "-k", "argon2id", "-V", "ffs", "aes-xts", "512"]),
+        None,
+    )?;
+    fs::write(&seed, normalize_generated(&profile)?).map_err(io_error)?;
+    let mut argv = args(&["-G", "-p", "-P"]);
+    argv.push(seed.into_os_string());
+    argv.push(current.path.as_os_str().to_owned());
+    let converted = exec(CGDCONFIG, &argv, Some(&input))?;
+    let converted = crate::actions::cgd::converted_profile(&converted)?;
+    let mut candidate =
+        tempfile::NamedTempFile::new_in(params.parent().unwrap()).map_err(io_error)?;
+    candidate
+        .write_all(converted.as_bytes())
+        .and_then(|_| candidate.as_file().sync_all())
+        .map_err(io_error)?;
+    let device = if path.is_file() {
+        attach_file(path, true)?
+    } else {
+        ensure_physical_idle(path)?;
+        path.to_str()
+            .ok_or_else(|| AppError::new("Invalid device path."))?
+            .to_owned()
+    };
+    let result = unlock(&device, true, &new, candidate.path());
+    if let Ok(ref mapped) = result {
+        verify_mapping(mapped, &device)?;
+        close(mapped)?;
+    }
+    if path.is_file() {
+        verify_backing(&device, path)?;
+        detach_file(&device)?;
+    }
+    result?;
+    let check = ParametersSnapshot::new(&params)?;
+    if fs::read(check.path.as_path()).map_err(io_error)?
+        != fs::read(&current.path).map_err(io_error)?
+    {
+        return Err(AppError::new("CGD parameters changed concurrently."));
+    }
+    let owner = fs::symlink_metadata(&params).map_err(io_error)?;
+    std::os::unix::fs::fchown(candidate.as_file(), Some(owner.uid()), Some(owner.gid()))
+        .map_err(io_error)?;
+    candidate.persist(&params).map_err(|e| io_error(e.error))?;
+    Ok("Verified the replacement credential against FFS. Back up the new CGD parameters.".into())
 }
 
 #[cfg(test)]
