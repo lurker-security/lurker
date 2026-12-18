@@ -63,7 +63,16 @@ def credential_smoke(case, inputs, identity, state):
                                         case.work, environment, inputs)
         terminal_check(case, "keyfile-repeat-terminal-protocol", result)
         case.check("keyfile-repeat-exit", result["exit"])
-        case.check("keyfile-original-preserved", keyfile_snapshot(keyfile) == original)
+        repeated = keyfile_snapshot(keyfile)
+        # Record only comparisons. Neither bytes nor a key digest belong in receipts.
+        case.add_evidence("keyfile-preservation", {
+            "private_regular": repeated is not None,
+            "same_file": repeated is not None and original[0][:7] == repeated[0][:7],
+            "same_mtime": repeated is not None and original[0][7] == repeated[0][7],
+            "same_ctime": repeated is not None and original[0][8] == repeated[0][8],
+            "same_bytes": repeated is not None and original[1] == repeated[1],
+        })
+        case.check("keyfile-original-preserved", repeated == original)
         observed = installed_package_unchanged(state)
         case.add_evidence("installed-source-final", observed)
         case.check("installed-source-unchanged", observed.get("bytes_match") is True and observed.get("admin_owned") is True)
