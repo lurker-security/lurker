@@ -5,6 +5,8 @@ from pathlib import Path
 import runpy
 import subprocess
 import tarfile
+import time
+from urllib.error import HTTPError
 
 from lurker_lab.common.recipes import prerequisite_scripts
 from lurker_lab.common.downloads import fetch_pinned
@@ -17,6 +19,22 @@ GNU_BC = {'url': f'https://ftp.gnu.org/gnu/bc/{GNU_BC_NAME}.tar.gz', 'bytes': 45
           'sha256': 'ae470fec429775653e042015edc928d07c8c3b2fc59765172a330d3d87785f86'}
 
 
+def fetch_source(record, cache):
+    # Never retry an integrity error, change upstream or bypass a rate limit.
+    # A long or unrecognized Retry-After leaves the prerequisite blocked.
+    for delay in (30, 60, None):
+        try:
+            return fetch_pinned(record, cache)
+        except HTTPError as error:
+            error.close()
+            if error.code != 429 or delay is None:
+                raise
+            value = (error.headers or {}).get('Retry-After', str(delay))
+            if not value.isascii() or not value.isdecimal() or len(value) > 3 or int(value) > 90:
+                raise
+            time.sleep(max(delay, int(value)))
+
+
 def prepare(builder_path, work_path, make, cc):
     work = Path(work_path)
     work.mkdir(mode=0o700)
@@ -25,10 +43,10 @@ def prepare(builder_path, work_path, make, cc):
     inputs = {'lkl.tar.gz': {'url': builder['SOURCE_URL'], 'sha256': builder['SOURCE_SHA256'], 'bytes': 250488013},
               'glibc-2.42-elf.h': {'url': builder['ELF_HEADER_URL'], 'sha256': builder['ELF_HEADER_SHA256'], 'bytes': 195524}}
     for name, record in inputs.items():
-        os.link(fetch_pinned(record, cache), work / name)
+        os.link(fetch_source(record, cache), work / name)
 
     # Preserve the pinned release's generated files and their upstream times.
-    with tarfile.open(fetch_pinned(GNU_BC, cache), 'r:gz') as archive:
+    with tarfile.open(fetch_source(GNU_BC, cache), 'r:gz') as archive:
         archive.extractall(work, filter='data')
     source = work / GNU_BC_NAME
     build = work / 'bc-build'
