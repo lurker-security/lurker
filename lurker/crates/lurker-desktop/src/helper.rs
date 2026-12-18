@@ -190,8 +190,11 @@ fn run_helper_checked(
         lurker_core::VolumeType::Auto | lurker_core::VolumeType::Gocryptfs);
     // Directory requests have their own login-session capability. A row's
     // Unprivileged mode must not require Linux's separate VeraCrypt transport.
-    let unprivileged =
-        cfg!(target_os="linux") && !directory_backend && command.privilege_mode() == lurker_core::PrivilegeMode::Unprivileged;
+    let user_vault = !directory_backend && command.privilege_mode() == PrivilegeMode::Unprivileged;
+    if user_vault && !cfg!(any(target_os = "linux", target_os = "macos")) {
+        return Err("This platform does not support unprivileged file vaults.".into());
+    }
+    let unprivileged = cfg!(target_os = "linux") && user_vault;
     // Closing an owned userspace session needs its existing processes and
     // fusermount, even if package helpers have since been removed.
     let check_userspace_ready = unprivileged && command.volume_type() == lurker_core::VolumeType::Veracrypt
@@ -1171,7 +1174,7 @@ fi
         let helper = directory.join("old-helper");
         fs::write(
             &helper,
-            "#!/bin/sh\nif [ \"$1\" = run ]; then : > \"${0}.ran\"; fi\nexit 64\n",
+            "#!/bin/sh\n: > \"$0.called\"\nif [ \"$1\" = run ]; then : > \"${0}.ran\"; fi\nexit 64\n",
         )
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
@@ -1188,6 +1191,10 @@ fi
         assert!(run_helper(&helper, command)
             .unwrap_err()
             .contains("does not support unprivileged"));
+        assert_eq!(
+            directory.join("old-helper.called").exists(),
+            cfg!(any(target_os = "linux", target_os = "macos"))
+        );
         assert!(!directory.join("old-helper.ran").exists());
         fs::remove_dir_all(directory).unwrap();
     }
