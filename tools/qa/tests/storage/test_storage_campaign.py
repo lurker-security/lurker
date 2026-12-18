@@ -47,6 +47,22 @@ class StorageCampaignTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 stage_campaign(inputs, root, "full-storage")
 
+    def test_io_campaign_never_elevates_operator_python_or_reopens_user_files(self):
+        import base64
+        import hashlib
+        import json
+        from unittest.mock import patch
+        from lurker_lab.suites.campaigns import campaign_worker as worker
+
+        programs = {name: name.encode() for name in worker._IO_SCRIPTS}
+        with (patch.object(worker, 'script_bytes', return_value=programs.items()),
+              patch.object(worker, 'administrator_python', return_value='/usr/bin/python3.14')):
+            argv, packet = worker.io_program(None, '/usr/bin/sudo')
+        self.assertEqual(argv[:8], ['/usr/bin/sudo', '-n', '--', '/usr/bin/python3.14', '-I', '-S', '-B', '-c'])
+        compile(argv[8], 'io-administrator', 'exec')
+        self.assertEqual({name: base64.b64decode(data) for name, data in json.loads(packet).items()}, programs)
+        self.assertEqual(json.loads(argv[9]), {k: hashlib.sha256(v).hexdigest() for k, v in programs.items()})
+
     def test_fault_and_recovery_are_independent_of_the_reported_status(self):
         import errno
         import hashlib
