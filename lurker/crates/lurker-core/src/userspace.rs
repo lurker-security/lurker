@@ -843,20 +843,20 @@ fn checked(command: &mut Command, input: Option<&str>, temp_dir: Option<&Path>) 
     )))
 }
 
-fn passphrase(supplied: Option<&str>, create: bool) -> AppResult<String> {
+fn passphrase(supplied: Option<String>, create: bool) -> AppResult<Zeroizing<String>> {
     let secret = if let Some(s) = supplied {
-        s.to_owned()
+        Zeroizing::new(s)
     } else {
         if !std::io::stdin().is_terminal() {
             return Err(AppError::new(
                 "Passphrase entry requires a terminal or the desktop app.",
             ));
         }
-        let value = prompt_passphrase("Passphrase: ")
-            .map_err(|e| AppError::io("Failed to read passphrase", e))?;
+        let value = Zeroizing::new(prompt_passphrase("Passphrase: ")
+            .map_err(|e| AppError::io("Failed to read passphrase", e))?);
         if create {
-            let confirmed = prompt_passphrase("Confirm passphrase: ")
-                .map_err(|e| AppError::io("Failed to confirm passphrase", e))?;
+            let confirmed = Zeroizing::new(prompt_passphrase("Confirm passphrase: ")
+                .map_err(|e| AppError::io("Failed to confirm passphrase", e))?);
             if value != confirmed {
                 return Err(AppError::new("Passphrase confirmation does not match."));
             }
@@ -1298,14 +1298,14 @@ fn assert_unused(runtime: &Runtime, source: &Path) -> AppResult<()> {
     Ok(())
 }
 
-fn mount(runtime: &Runtime, tools: &Tools, c: MountCommand, output: Output) -> AppResult<()> {
+fn mount(runtime: &Runtime, tools: &Tools, mut c: MountCommand, output: Output) -> AppResult<()> {
     let source = validate_source(&c.source, c.volume_type)?;
     assert_unused(runtime, &source)?;
-    let secret = Zeroizing::new(if c.keyfile.is_some() {
-        String::new()
+    let secret = if c.keyfile.is_some() {
+        Zeroizing::new(String::new())
     } else {
-        passphrase(c.passphrase.as_deref(), false)?
-    });
+        passphrase(c.passphrase.take(), false)?
+    };
     if c.open_only {
         // No filesystem worker or recovery journal is needed for a raw view.
         let (dir, mut session) = runtime.reserve(&source, &runtime.path.join("unmounted"), c.readonly, false, Provider::for_method(c.volume_type)?)?;
@@ -1338,6 +1338,7 @@ fn mount(runtime: &Runtime, tools: &Tools, c: MountCommand, output: Output) -> A
     let (dir, mut session) = runtime.reserve(&source, &mountpoint, c.readonly, created, Provider::for_method(c.volume_type)?)?;
     let result = (|| {
         open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref())?;
+        drop(secret);
         start_filesystem(tools, &dir, &mut session, false)?;
         Ok(())
     })();
@@ -1451,12 +1452,12 @@ fn assert_create_target(target: &Path, force: bool) -> AppResult<()> {
     }
 }
 
-fn create(runtime: &Runtime, tools: &Tools, c: CreateCommand, output: Output) -> AppResult<()> {
-    let secret = Zeroizing::new(if c.keyfile.is_some() {
-        String::new()
+fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output) -> AppResult<()> {
+    let secret = if c.keyfile.is_some() {
+        Zeroizing::new(String::new())
     } else {
-        passphrase(c.passphrase.as_deref(), true)?
-    });
+        passphrase(c.passphrase.take(), true)?
+    };
     let size = crate::size::size_gb_to_mib(
         c.size_gb
             .as_deref()
@@ -1544,13 +1545,13 @@ fn create(runtime: &Runtime, tools: &Tools, c: CreateCommand, output: Output) ->
         fs::create_dir(&init_mount)
             .map_err(|e| AppError::io("Failed to reserve initial filesystem mount", e))?;
         let (dir, mut session) = runtime.reserve(&temporary, &init_mount, false, true, Provider::for_method(c.volume_type)?)?;
-        live_session = Some((dir.clone(), session.clone()));
         let prepared = (|| {
             if let Some(bytes) = credential.take() {
                 luks::serve(tools, &dir, &mut session, &bytes)?;
             } else {
                 open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref())?;
             }
+            drop(secret);
             // Keep the formatter's mount-table lookups inside our private session.
             let args = crate::system::linux_format_args(
                 filesystem,
