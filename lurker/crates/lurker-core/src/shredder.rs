@@ -67,11 +67,24 @@ impl Target {
         }
     }
 
-    pub fn scramble(self) -> AppResult<()> {
+    pub fn execute(self, action: crate::actions::Action) -> AppResult<String> {
+        use crate::actions::Action;
+        match action {
+            Action::Scramble => self
+                .scramble()
+                .map(|_| "File overwritten and verified.".into()),
+            Action::Shred => self
+                .shred()
+                .map(|_| "File overwritten, verified and deleted.".into()),
+            _ => Err(AppError::new("Choose Scramble or Shred.")),
+        }
+    }
+
+    fn scramble(self) -> AppResult<()> {
         self.run(false, &mut system_random()?)
     }
 
-    pub fn shred(self) -> AppResult<()> {
+    fn shred(self) -> AppResult<()> {
         self.run(true, &mut system_random()?)
     }
 

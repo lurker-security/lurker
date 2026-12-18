@@ -307,7 +307,7 @@ Auto detection supports these vaults. For APFS maintenance actions select the vo
 
 ## CLI action reference
 
-**37 public actions.** Both frontends use the same action catalog. See the [CLI examples](#cli) and run `lurker help` to inspect your build.
+**39 public actions.** Both frontends use the same action catalog. See the [CLI examples](#cli) and run `lurker help` to inspect your build.
 
 [Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Removed actions](#3-removed-actions)
 
@@ -354,6 +354,10 @@ Auto detection supports these vaults. For APFS maintenance actions select the vo
 | `methodList` | ✓ | ✓ | ✓ | High | Show methods and capabilities |
 | `methodBenchmark` | ✓ | ✓ | ✓ | High | Compare encryption performance |
 | `check` | ✓ | ✓ | ✓ | High | Validate integrity, backups or keys |
+| `scramble` | — | — | ✓ | High | Overwrite a file with random bytes and keep its original length |
+| `shred` | — | — | ✓ | High | Overwrite a file, verify it and delete it |
+
+- `lurker scramble FILE` and `lurker shred FILE` require typing the action name at a terminal. Both overwrite one regular file without an encryption method. Earlier copies may survive on SSDs, in snapshots or in backups.
 
 - For vaults and directories, `encrypt` runs `create` with the same options and overwrite rules. It initializes empty storage. Use `enableEncryption` to encrypt existing data in place on LUKS2 or APFS.
 - For vaults and directories, `decrypt` runs `mount` with `SOURCE MOUNTPOINT`. The source stays encrypted. Use `unmount` to end access. To unlock a vault without mounting, use `open`.

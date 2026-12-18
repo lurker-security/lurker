@@ -106,7 +106,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>37 public actions.</strong> Both frontends use the same action catalog. See the <a href="usage.md#cli">CLI examples</a> and run <code>lurker help</code> to inspect your build.</p>
+<p><strong>39 public actions.</strong> Both frontends use the same action catalog. See the <a href="usage.md#cli">CLI examples</a> and run <code>lurker help</code> to inspect your build.</p>
 <p><a href="actions.md#main-actions">Actions by group</a> · <a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
@@ -153,12 +153,15 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>methodList</code></th><td><a href="#vault-methodList" aria-label="methodList · vault">✓</a></td><td><a href="#directory-methodList" aria-label="methodList · directory">✓</a></td><td><a href="#file-methodList" aria-label="methodList · file">✓</a></td><td>High</td><td>Show methods and capabilities</td></tr>
 <tr><th scope="row"><code>methodBenchmark</code></th><td><a href="#vault-methodBenchmark" aria-label="methodBenchmark · vault">✓</a></td><td><a href="#directory-methodBenchmark" aria-label="methodBenchmark · directory">✓</a></td><td><a href="#file-methodBenchmark" aria-label="methodBenchmark · file">✓</a></td><td>High</td><td>Compare encryption performance</td></tr>
 <tr><th scope="row"><code>check</code></th><td><a href="#vault-check" aria-label="check · vault">✓</a></td><td><a href="#directory-check" aria-label="check · directory">✓</a></td><td><a href="#file-check" aria-label="check · file">✓</a></td><td>High</td><td>Validate integrity, backups or keys</td></tr>
+<tr><th scope="row"><code>scramble</code></th><td>—</td><td>—</td><td>✓</td><td>High</td><td>Overwrite a file with random bytes and keep its original length</td></tr>
+<tr><th scope="row"><code>shred</code></th><td>—</td><td>—</td><td>✓</td><td>High</td><td>Overwrite a file, verify it and delete it</td></tr>
 </tbody>
 </table></div>
 <ul>
 <li>For vaults and directories, <code>encrypt</code> runs <code>create</code> with the same options and overwrite rules. It initializes empty storage. Use <code>enableEncryption</code> to encrypt existing data in place on LUKS2 or APFS.</li>
 <li>For vaults and directories, <code>decrypt</code> runs <code>mount</code> with <code>SOURCE MOUNTPOINT</code>. The source stays encrypted. Use <code>unmount</code> to end access. To unlock a vault without mounting, use <code>open</code>.</li>
 <li>For individual files, <code>encrypt</code> and <code>decrypt</code> take <code>INPUT OUTPUT</code> and write a separate file. If <code>decrypt</code> cannot distinguish a file from a vault or directory, specify <code>--method</code>.</li>
+<li><code>lurker scramble FILE</code> and <code>lurker shred FILE</code> require typing the action name at a terminal. Both overwrite one regular file without an encryption method. Earlier copies may survive on SSDs, in snapshots or in backups.</li>
 <li><a href="#vault-convert"><code>convert</code></a> changes a compatible LUKS header in place or writes a new Apple disk image. Use <a href="#directory-convert"><code>convert DIRECTORY --upgrade</code></a> to upgrade a closed CryFS or Cryptomator directory.</li>
 <li><code>close</code> refuses busy storage by default. <code>--force</code> requests a native forced close where supported. Unsaved writes can be lost.</li>
 <li>Save a binary copy of the original header before running <code>metadataRepair</code>. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use <code>metadataRestore</code> to restore a known-good backup.</li>

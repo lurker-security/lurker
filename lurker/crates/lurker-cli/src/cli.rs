@@ -25,6 +25,10 @@ fn help(name: Option<&str>) -> AppResult<()> {
         let spec = Action::parse(name)
             .ok_or_else(|| AppError::new("Unknown action. Run lurker help."))?
             .spec();
+        if matches!(spec.action, Action::Scramble | Action::Shred) {
+            line!("lurker {} FILE\n{}\n{}\nType the action name at a terminal to confirm.", spec.name, spec.purpose, shredder::WARNING);
+            return Ok(());
+        }
         line!(
             "lurker {} [OPTIONS] {}\n{}\n\nMethods\n  {}\n\nOptions",
             spec.name, spec.operands, spec.purpose, spec.methods
@@ -65,7 +69,7 @@ fn help(name: Option<&str>) -> AppResult<()> {
         }
         return Ok(());
     }
-    line!("Lurker   ·   Vault / Directory / File\n\nUsage   lurker ACTION [OPTIONS] [--] OPERANDS\n        lurker ACTION --help");
+    line!("Lurker   ·   Vault / Directory / File / Shredder\n\nUsage   lurker ACTION [OPTIONS] [--] OPERANDS\n        lurker ACTION --help");
     let mut group = "";
     for spec in ACTIONS {
         if group != spec.group {
@@ -167,6 +171,12 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
             }
         }
         Route::File(backend) => req.run_file(backend, &secrets)?,
+        Route::Shredder => {
+            let target = shredder::Target::open(&req.paths[0])?;
+            eprintln!("{}", shredder::WARNING);
+            confirm(&req)?;
+            target.execute(req.action)?
+        }
         Route::Generate => req.generate()?,
         Route::Methods => req.methods(|cmd| lurker_core::run(cmd, Output::silent()))?,
         Route::Migrate => req.migrate(&secrets, |cmd| lurker_core::run(cmd, output.clone()))?,

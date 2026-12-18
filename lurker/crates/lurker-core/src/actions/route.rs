@@ -18,6 +18,7 @@ pub enum Route {
     Sessions,
     Generate,
     File(FileBackend),
+    Shredder,
     Methods,
     Migrate,
     Native(VolumeType),
@@ -307,6 +308,7 @@ impl Request {
         let action = self.action;
         match action {
             SessionList | SessionStatus => return Ok(Route::Sessions),
+            Scramble | Shred => return Ok(Route::Shredder),
             GeneratePassphrase | GenerateKeyFile => return Ok(Route::Generate),
             MethodList | MethodBenchmark => return Ok(Route::Methods),
             MigrateEncryption => return Ok(Route::Migrate),

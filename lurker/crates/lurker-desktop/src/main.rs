@@ -88,6 +88,7 @@ fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
         }
         Route::Native(kind) => req.run_native(kind, &secrets),
         Route::File(backend) => req.run_file(backend, &secrets),
+        Route::Shredder => Err(AppError::new("Shredder requires a confirmed file selection.")),
         Route::Sessions => {
             let helper = resolve_helper_path().ok();
             let sessions =

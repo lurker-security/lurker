@@ -411,7 +411,7 @@ mod tests {
     }
     #[test]
     fn exact_vocabulary() {
-        assert_eq!(ACTIONS.len(), 37);
+        assert_eq!(ACTIONS.len(), 39);
         for s in ACTIONS {
             assert_eq!(Action::parse(s.name), Some(s.action));
             assert_eq!(s.action.spec().name, s.name);

@@ -14,6 +14,8 @@ impl Request {
                 | Suspend
                 | Resize
                 | RemoveKey
+                | Scramble
+                | Shred
         ) || self.has("force")
     }
     pub fn native_authorization(&self, kind: VolumeType) -> bool {

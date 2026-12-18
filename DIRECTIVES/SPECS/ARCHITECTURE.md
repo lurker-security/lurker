@@ -2,7 +2,7 @@
 
 ## Product Model
 
-Lurker protects vaults, directories and individual files. The CLI and desktop share the [37 actions](../../docs/actions.md), routing, credential rules and storage workflows.
+Lurker protects vaults, directories and individual files. The CLI and desktop share the [39 actions](../../docs/actions.md), routing, credential rules and storage workflows.
 
 - `lurker`: CLI for terminal/scripting use
 - `lurker-desktop`: Slint desktop app with Vault, Directory and File tabs

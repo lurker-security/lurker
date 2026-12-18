@@ -113,4 +113,6 @@ catalog! {
         "luks1 luks2 veracrypt apple apfs geli cgd softraid raid1c gocryptfs cryfs cryptomator pefs age gnupg openssl"),
     Check => ("check", "Validation", "Validate integrity, backups or keys", "[SOURCE]", 0, 1, "method backup recipient private-key certificate passphrase passphrase-file key-file",
         "luks1 luks2 veracrypt apple geli cgd raid1c gocryptfs cryfs cryptomator pefs age gnupg openssl"),
+    Scramble => ("scramble", "Shredder", "Overwrite a file with random bytes and keep its original length.", "FILE", 1, 1, "", ""),
+    Shred => ("shred", "Shredder", "Overwrite a file with random bytes, verify it and delete it.", "FILE", 1, 1, "", ""),
 }
