@@ -21,6 +21,32 @@ DragonFly BSD. Qualify DragonFly cryptsetup versions, patches, profiles
 and file and device behavior separately. A successful native CLI lifecycle
 does not establish security or recovery qualification.
 
+## File vault authority
+
+`--mode privileged` and `--mode unprivileged` apply to regular-file vault
+create, open and mount, including vault encrypt and decrypt. A close,
+unmount or supported session close uses its existing owner. A mode on
+those operations asserts the owner. Device, directory, individual file,
+maintenance and migration operations have no mode selector.
+
+On Linux the default for both LUKS versions is Privileged. VeraCrypt
+prefers the login session when the operation has the required tools.
+A raw open needs no filesystem worker. Explicit Unprivileged rejects a
+root caller and never retries with elevation. macOS VeraCrypt files use
+the upstream login session. On FreeBSD and OpenBSD VeraCrypt uses the
+privileged route. DragonFly BSD has native privileged LUKS1 and tcplay
+VeraCrypt routes. These defaults do not imply that a particular host
+has all prerequisites.
+
+The Linux login-user LUKS worker uses the upstream cryptsetup storage
+implementation and a private raw FUSE view. The client refuses new
+login-user LUKS sessions pending independent qualification. Likewise
+the separate FreeBSD login-user transport has no enabled product route.
+No privileged filesystem broker is enabled for these candidates. Unknown
+filesystems require detection on the unlocked view. Unsupported user
+filesystems fail without substituting a privileged crypto session.
+Follow the [active qualification requirements](../../PLAN/VAULT_PRIVILEGE_MODES/QUALIFICATION.md).
+
 ## Physical-device setup scope
 
 - Support physical-device encryption setup where feasible on Linux, macOS, FreeBSD, DragonFly BSD, NetBSD and OpenBSD. Qualify each backend and device type on its native OS before advertising support.

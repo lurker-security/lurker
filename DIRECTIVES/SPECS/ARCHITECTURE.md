@@ -75,7 +75,8 @@ check out or rebuild Lurker.
   - `src/macos.rs`: hdiutil/VeraCrypt file-container workflows and native volume discovery
   - `src/macos/apfs.rs`: diskutil APFS encrypted data-volume lifecycle for image files and external partitions
   - `src/linux_workflow.rs`: Linux create/mount/unmount implementation
-  - `src/userspace.rs`: Linux unprivileged VeraCrypt file workflow and private session registry
+  - `src/vault_modes.rs` defines regular-file eligibility, prerequisite checks and the non-secret helper preflight.
+  - `src/userspace.rs` manages Linux login-user file workflows and private sessions. The LUKS integration in `src/userspace/luks.rs` remains gated pending qualification.
   - `src/size.rs`: shared size validation
   - `src/linux.rs`: mapper naming, path resolution, mountinfo parsing, target detection
   - `src/system.rs`: tool discovery, subprocess execution, privilege-aware context
@@ -85,7 +86,7 @@ check out or rebuild Lurker.
   - `src/main.rs`: parse -> run core
 - `lurker/crates/lurker-helper`
   - `src/main.rs`: desktop helper; reads `CommandAction` or restricted `Maintenance` JSON on stdin and writes `OperationResponse` JSON on stdout
-  - Privileged Linux/BSD requests rerun through a trusted helper via `pkexec` first, then `sudo`; without a TTY, `sudo -n` uses existing authorization without prompting. Login-user directory engines and macOS operations run directly.
+  - Privileged Linux/BSD requests rerun through a trusted helper using a single available broker, preferring `pkexec` over `sudo`. Without a TTY, `sudo -n` uses existing authorization without prompting. Login-user directory engines and macOS operations run directly.
   - BSD `list-native` uses the same authorization boundary to expose the native session namespace without making its root-owned registry readable. OpenBSD includes that caller's authorized CryFS records; other login-user directory rows are merged separately by the desktop.
 - `lurker/crates/lurker-desktop`
   - `src/main.rs`: UI callbacks, zoom state, background threading, refresh flow
@@ -136,7 +137,7 @@ check out or rebuild Lurker.
 - Unprivileged Linux supports VeraCrypt regular files, with the same cipher profiles and Btrfs/zstd default. It never invokes sudo, pkexec, mount, losetup, or device-mapper. No fallback to elevation is permitted.
 - The unprivileged crypto helper exposes a FUSE image. The filesystem helper `lurker-fs` runs Linux filesystem code inside LKL. It may ship with Lurker or come from a separate package. Both run as the login user. Standard user FUSE mounting uses the system's existing fusermount3 helper.
 - Linux helper protocol support and installed prerequisites are separate. `capabilities --userspace-readiness` reports `userspace_backend_ready` and its error only for a login-user query; ordinary or administrator capability queries do not execute configured probes. The desktop checks explicit readiness failures before sending create/mount secrets. Missing backend executables do not block closing an owned session through its existing processes and fusermount.
-- The helper JSON command and active-volume records carry a serde-defaulted `privilege_mode`; missing mode retains the original privileged behavior. The desktop chooses access automatically. macOS uses its native user-session route, including APFS encrypted files and external data partitions.
+- Old commands without `privilege_mode` retain the original default. Imported active rows without authority information report `unknown`. A session observation alone grants no authority. The desktop requests `vault-plan` protocol 1 for file operations before sending credentials, pins the displayed mode, and rejects a changed plan. A failed authorization ends that attempt. macOS uses its native user-session route, including APFS encrypted files and external data partitions.
 - Userspace state belongs to the current uid in a private runtime directory. Record source device/inode, mount IDs, and process start time; never close a replaced mount or reused process. Drain the filesystem before closing its crypto image. Preserve recoverable sessions on busy/failed unmounts.
 - New BSD/macOS external LKL routes require a live, correlated completion contract before admission. A persisted `drained` record and released file lock are supporting evidence, not sufficient success authority: final status sync/close can fail while valid-looking bytes remain visible. The external guardian must verify its owned worker's successful exit and all required source/status/mount identities before a positive reply; missing, failed or stale completion retains crypto and session state. Fence new leased sessions from legacy helpers before launching the worker.
 - Probe LUKS metadata before open; authenticate VeraCrypt during open instead of probing encrypted headers without a password.
