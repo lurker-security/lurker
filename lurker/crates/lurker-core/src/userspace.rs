@@ -21,6 +21,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const CRYPTO_HELPER_VERSION: &str = "lurker-userspace-4";
+const LUKS_HELPER_VERSION: &str = "lurker-luks-2";
 const FILESYSTEM_HELPER_VERSION: &str = "lurker-userspace-5";
 const READY_TIMEOUT: Duration = Duration::from_secs(45);
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
@@ -469,26 +470,31 @@ mod split_helper_tests {
 
     #[test]
     fn readiness_probes_bound_output_and_reject_old_protocols() {
-        let path = std::env::temp_dir().join(format!("lurker-probe-{}", std::process::id()));
-        for (body, valid) in [
-            ("printf 'lurker-userspace-4\\n'", true),
-            ("printf 'lurker-userspace-3\\n'", false),
-            ("exec /bin/sleep 10", false),
-            (
-                "while :; do printf xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx; done",
-                false,
-            ),
-        ] {
+        let dir = tempfile::tempdir().unwrap();
+        let checks = [
+            ("printf 'lurker-userspace-4\\n'", CRYPTO_HELPER_VERSION, true),
+            ("printf 'lurker-userspace-3\\n'", CRYPTO_HELPER_VERSION, false),
+            ("exec /bin/sleep 10", CRYPTO_HELPER_VERSION, false),
+            ("while :; do printf xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx; done", CRYPTO_HELPER_VERSION, false),
+            ("printf 'lurker-userspace-4\\n'", FILESYSTEM_HELPER_VERSION, false),
+            ("printf 'lurker-userspace-5\\n'", FILESYSTEM_HELPER_VERSION, true),
+            ("printf 'lurker-userspace-5\\n'", CRYPTO_HELPER_VERSION, false),
+            ("printf 'lurker-luks-1\\n'", LUKS_HELPER_VERSION, false),
+            ("printf 'lurker-luks-2\\n'", LUKS_HELPER_VERSION, true),
+            ("printf 'lurker-luks-2\\nextra\\n'", LUKS_HELPER_VERSION, false),
+        ];
+        for (index, (body, protocol, valid)) in checks.into_iter().enumerate() {
+            let path = dir.path().join(format!("probe-{index}"));
             fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
             fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
-            assert_eq!(probe_helper(&path, CRYPTO_HELPER_VERSION).is_ok(), valid);
+            let result = probe_helper(&path, protocol);
+            if valid {
+                result.unwrap_or_else(|e| panic!("{protocol} probe {index} failed: {}", e.message));
+            } else {
+                let message = result.unwrap_err().message;
+                assert!(message.contains(protocol), "{message}");
+            }
         }
-        fs::write(&path, "#!/bin/sh\nprintf 'lurker-userspace-4\\n'\n").unwrap();
-        assert!(probe_helper(&path, FILESYSTEM_HELPER_VERSION).is_err());
-        fs::write(&path, "#!/bin/sh\nprintf 'lurker-userspace-5\\n'\n").unwrap();
-        assert!(probe_helper(&path, FILESYSTEM_HELPER_VERSION).is_ok());
-        assert!(probe_helper(&path, CRYPTO_HELPER_VERSION).is_err());
-        fs::remove_file(path).unwrap();
     }
 
     #[test]
@@ -726,7 +732,7 @@ fn probe_helper(program: &Path, version: &str) -> AppResult<()> {
     if !valid {
         let _ = child.kill();
         let _ = child.wait();
-        return Err(AppError::new(format!("Incompatible or unresponsive userspace helper: {}. Expected {version}; install protocol-4 crypto and protocol-5 host filesystem components.", program.display())));
+        return Err(AppError::new(format!("Incompatible or unresponsive userspace helper: {}. Expected {version}. Install the matching component.", program.display())));
     }
     Ok(())
 }
@@ -766,7 +772,7 @@ impl Tools {
             directories.iter().map(|p| p.join("lurker-luks")).find(|p| executable(p))
                 .ok_or_else(|| AppError::new("Missing private LUKS sector provider."))?
         } else { crypto_path(&directories)? };
-        probe_helper(&crypto, if is_luks { "lurker-luks-2" } else { CRYPTO_HELPER_VERSION })?;
+        probe_helper(&crypto, if is_luks { LUKS_HELPER_VERSION } else { CRYPTO_HELPER_VERSION })?;
         if !needs_filesystem {
             return Ok(Self { crypto, filesystem: PathBuf::new(), fusermount });
         }
