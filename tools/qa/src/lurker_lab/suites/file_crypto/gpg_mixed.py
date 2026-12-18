@@ -54,9 +54,9 @@ def gpg_mixed(case, inputs, identity, state, fixture):
         case.check('keyfile-private', key_proof['private'])
         original = {path: sha256_file(path) for path in (source, keyfile, *recipients.public.values())}
         empty = recipients.realms['empty'].environment
-        result = case.private_operation('mixed-encrypt', [binary, 'encrypt', '--type', 'gnupg', '--public-key',
-                                        str(recipients.public['alice']), '--public-key', str(recipients.public['bob']),
-                                        '--key-file', str(keyfile), str(source), str(cipher)], case.work, empty, inputs)
+        result = case.private_operation('mixed-encrypt', [binary, 'encrypt', '--method', 'gnupg', '--recipient',
+                                        str(recipients.public['alice']), '--recipient', str(recipients.public['bob']),
+                                        '--passphrase-file', str(keyfile), str(source), str(cipher)], case.work, empty, inputs)
         terminal_check(case, 'mixed-encrypt-terminal-protocol', result)
         case.check('mixed-encrypt-exit', result['exit'])
         encrypted = file_observation(cipher)
@@ -76,10 +76,10 @@ def gpg_mixed(case, inputs, identity, state, fixture):
         for name in ('shared-file', 'shared-passphrase'):
             destination = payload / (name + '-restored.pdf')
             if name == 'shared-file':
-                result = case.private_operation(name + '-decrypt', [binary, 'decrypt', '--type', 'gnupg', '--key-file',
+                result = case.private_operation(name + '-decrypt', [binary, 'decrypt', '--method', 'gnupg', '--passphrase-file',
                                                 str(keyfile), str(cipher), str(destination)], case.work, empty, inputs)
             else:
-                result = case.private_terminal_operation(name + '-decrypt', [binary, 'decrypt', '--type', 'gnupg', '--passphrase',
+                result = case.private_terminal_operation(name + '-decrypt', [binary, 'decrypt', '--method', 'gnupg', '--passphrase',
                                                          str(cipher), str(destination)], case.work, empty, inputs,
                                                          ['Passphrase: '], [credentials[0]])
             terminal_check(case, name + '-decrypt-terminal-protocol', result)
@@ -96,7 +96,7 @@ def gpg_mixed(case, inputs, identity, state, fixture):
         restored_file(case, 'shared-reference-file', upstream, expected, data, 'shared-reference-byte-match', 'shared-reference-private')
         case.check('shared-reference-cipher-profile', any(value is True for value in result['diagnostics'].values()))
         destination = payload / 'wrong-passphrase.pdf'
-        result = case.private_terminal_operation('wrong-decrypt', [binary, 'decrypt', '--type', 'gnupg', '--passphrase',
+        result = case.private_terminal_operation('wrong-decrypt', [binary, 'decrypt', '--method', 'gnupg', '--passphrase',
                                                  str(cipher), str(destination)], case.work, empty, inputs,
                                                  ['Passphrase: '], [credentials[2]])
         terminal_check(case, 'wrong-decrypt-terminal-protocol', result)

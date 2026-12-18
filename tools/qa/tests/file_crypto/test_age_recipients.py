@@ -39,7 +39,7 @@ def public_key(path):
  return None
 if args[0]=='encrypt':
  source,destination=map(pathlib.Path,args[-2:])
- recipients=[public_key(pathlib.Path(args[i+1])) for i,value in enumerate(args) if value=='--public-key']
+ recipients=[public_key(pathlib.Path(args[i+1])) for i,value in enumerate(args) if value=='--recipient']
  if None in recipients:
   # LEAVE_REJECTED
   print(CLASSICAL_DIAGNOSTIC)

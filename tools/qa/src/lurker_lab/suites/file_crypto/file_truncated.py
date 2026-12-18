@@ -72,8 +72,8 @@ def file_truncated(case, inputs, identity, state, fixture):
         originals = {source: object_snapshot(source)}
         credential = secrets.token_urlsafe(32).encode('ascii')
         result = case.private_terminal_operation('encrypt',
-            [binary, 'encrypt', '--type', backend, '--passphrase', str(source), str(cipher)],
-            case.work, environment, inputs, ['Passphrase: ', 'Confirm passphrase: '], [credential, credential])
+            [binary, 'encrypt', '--method', backend, '--passphrase', str(source), str(cipher)],
+            case.work, environment, inputs, ['New passphrase: ', 'Confirm new passphrase: '], [credential, credential])
         terminal_check(case, 'encrypt-terminal-protocol', result)
         case.check('encrypt-exit', result['exit'])
         encrypted = object_snapshot(cipher)
@@ -85,7 +85,7 @@ def file_truncated(case, inputs, identity, state, fixture):
         if len(encoded) != encrypted['bytes'] or hashlib.sha256(encoded).hexdigest() != encrypted['sha256']:
             raise ValueError('baseline ciphertext changed before truncation')
         result = case.private_terminal_operation('baseline-decrypt',
-            [binary, 'decrypt', '--type', backend, '--passphrase', str(cipher), str(restored)],
+            [binary, 'decrypt', '--method', backend, '--passphrase', str(cipher), str(restored)],
             case.work, environment, inputs, ['Passphrase: '], [credential])
         terminal_check(case, 'baseline-decrypt-terminal-protocol', result)
         case.check('baseline-decrypt-exit', result['exit'])
@@ -106,7 +106,7 @@ def file_truncated(case, inputs, identity, state, fixture):
                        and 0 < length < len(encoded) and damaged.read_bytes() == encoded[:length] and not os.path.lexists(destination))
             originals[damaged] = observed
             result = case.private_terminal_operation(name + '-decrypt',
-                [binary, 'decrypt', '--type', backend, '--passphrase', str(damaged), str(destination)],
+                [binary, 'decrypt', '--method', backend, '--passphrase', str(damaged), str(destination)],
                 case.work, environment, inputs, ['Passphrase: '], [credential])
             terminal_check(case, name + '-decrypt-terminal-protocol', result)
             case.check(name + '-decrypt-exit', result['exit'])

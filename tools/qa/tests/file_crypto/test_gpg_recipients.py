@@ -22,7 +22,7 @@ import test_workspace as fixtures
 CLI = r'''import os,pathlib,shutil,subprocess,sys
 args=sys.argv[1:];gpg=shutil.which('gpg')
 # BYPASS_TOOL_WRAPPER
-if args[0]=='keys':
+if args[0]=='recipientList':
  result=subprocess.run([gpg,'--no-options','--batch','--with-colons','--with-fingerprint','--list-keys'],capture_output=True)
  if result.returncode:raise SystemExit(result.returncode)
  primary=False
@@ -38,7 +38,7 @@ command=[gpg,'--no-options','--batch','--no-auto-key-retrieve','--auto-key-locat
 if args[0]=='encrypt':
  command+=['--trust-model','always','--require-pqc-encryption','--cipher-algo','AES256','--compress-algo','none','--set-filename','']
  for index,value in enumerate(args):
-  if value=='--public-key':
+  if value=='--recipient':
    recipient=args[index+1];fingerprint=len(recipient) in (40,64) and all(c in '0123456789ABCDEF' for c in recipient)
    command+=['--recipient' if fingerprint else '--recipient-file',recipient]
  command+=['--encrypt']

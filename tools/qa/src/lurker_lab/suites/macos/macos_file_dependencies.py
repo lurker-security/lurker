@@ -74,7 +74,7 @@ def macos_file_dependencies(case, inputs, state, fixture, binary):
                    and copied['bytes'] == admitted['bytes'])
 
         credential = secrets.token_urlsafe(32).encode('ascii')
-        prompts = ['Passphrase: ', 'Confirm passphrase: ']
+        prompts = ([], ['Passphrase: '], ['New passphrase: ', 'Confirm new passphrase: '])
 
         def runtime_unchanged():
             try:
@@ -87,7 +87,7 @@ def macos_file_dependencies(case, inputs, state, fixture, binary):
                 case.add_evidence(label + '-runtime-check', {'unchanged': False})
                 case.check(label + '-terminal-protocol', False)
             result = case.private_terminal_operation(label, [*prefix, *argv], case.work, environment, inputs,
-                                                     prompts[:count], [credential] * count,
+                                                     prompts[count], [credential] * count,
                                                      timeout_seconds=30 if label == 'backend-version' else 60)
             terminal_check(case, label + '-terminal-protocol', result)
             case.check(label + '-exit', result['exit'])
@@ -96,18 +96,18 @@ def macos_file_dependencies(case, inputs, state, fixture, binary):
                 case.check(label + '-diagnostic', result['diagnostics'].get(diagnostic) is True)
 
         run('backend-version', [str(tool), '--version' if retained == 'gnupg' else 'version'], 0)
-        run('missing-backend', [str(cli), 'encrypt', '--type', missing, '--passphrase', str(source), str(failed)], 2)
+        run('missing-backend', [str(cli), 'encrypt', '--method', missing, '--passphrase', str(source), str(failed)], 2)
         staging = staging_observation(case)
         case.add_evidence('missing-backend-staging', staging)
         case.check('missing-output-absent', not os.path.lexists(failed) and staging['valid'] and staging['count'] == 0
                    and set(payload.iterdir()) == {cli, control, source} and object_snapshot(source) == original)
-        run('age-encrypt', [str(cli), 'encrypt', '--type', 'age', '--passphrase', str(source), str(cipher)], 2)
+        run('age-encrypt', [str(cli), 'encrypt', '--method', 'age', '--passphrase', str(source), str(cipher)], 2)
         encrypted = object_snapshot(cipher)
         case.add_evidence('age-cipher', encrypted)
         case.check('cipher-private', private_regular(encrypted))
         case.check('cipher-nonempty-and-distinct', 64 < encrypted['bytes'] <= 8 * 1024**2
                    and encrypted['sha256'] != expected['sha256'])
-        run('age-decrypt', [str(cli), 'decrypt', '--type', 'age', '--passphrase', str(cipher), str(restored)], 1)
+        run('age-decrypt', [str(cli), 'decrypt', '--method', 'age', '--passphrase', str(cipher), str(restored)], 1)
         case.check('runtime-unchanged', runtime_unchanged())
         case.check('input-unchanged', object_snapshot(source) == original and object_snapshot(cipher) == encrypted)
         plain = object_snapshot(restored)

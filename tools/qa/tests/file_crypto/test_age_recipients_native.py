@@ -14,7 +14,7 @@ tools=TOOLS
 args=sys.argv[1:]
 source,destination=args[-2:]
 if args[0]=='encrypt':
- recipients=[args[i+1] for i,value in enumerate(args) if value=='--public-key']
+ recipients=[args[i+1] for i,value in enumerate(args) if value=='--recipient']
  if any(not pathlib.Path(path).read_bytes().strip().startswith(b'age1pq1') for path in recipients):
   print(DIAGNOSTIC)
   raise SystemExit(7)

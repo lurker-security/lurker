@@ -60,10 +60,10 @@ def gpg_passphrase(case, inputs, identity, state, fixture):
         ciphers = {}
         for name, credential, reference_key in (('passphrase', credentials[0], entered), ('keyfile', credentials[1], keyfile)):
             cipher, restored, reference = [payload / (name + suffix) for suffix in ('.gpg', '-restored.pdf', '-reference.pdf')]
-            flags = ['--passphrase'] if name == 'passphrase' else ['--key-file', str(keyfile)]
+            flags = ['--passphrase'] if name == 'passphrase' else ['--passphrase-file', str(keyfile)]
             result = case.private_terminal_operation(name + '-encrypt',
-                [binary, 'encrypt', '--type', 'gnupg', *flags, str(source), str(cipher)], case.work, environment, inputs,
-                ['Passphrase: ', 'Confirm passphrase: '] if name == 'passphrase' else [],
+                [binary, 'encrypt', '--method', 'gnupg', *flags, str(source), str(cipher)], case.work, environment, inputs,
+                ['New passphrase: ', 'Confirm new passphrase: '] if name == 'passphrase' else [],
                 [credential, credential] if name == 'passphrase' else [])
             terminal_check(case, name + '-encrypt-terminal-protocol', result)
             case.check(name + '-encrypt-exit', result['exit'])
@@ -79,7 +79,7 @@ def gpg_passphrase(case, inputs, identity, state, fixture):
                 profile.get(key) == value for key, value in case.recipe['parameters']['gpg_profile'].items())
                 and (profile.get('encrypted_data_version') != 2 or profile.get('encrypted_data_cipher') == 9))
             result = case.private_terminal_operation(name + '-decrypt',
-                [binary, 'decrypt', '--type', 'gnupg', '--passphrase', str(cipher), str(restored)],
+                [binary, 'decrypt', '--method', 'gnupg', '--passphrase', str(cipher), str(restored)],
                 case.work, environment, inputs, ['Passphrase: '], [credential])
             terminal_check(case, name + '-decrypt-terminal-protocol', result)
             case.check(name + '-decrypt-exit', result['exit'])
@@ -97,7 +97,7 @@ def gpg_passphrase(case, inputs, identity, state, fixture):
             case.check(name + '-reference-cipher-profile', any(value is True for value in result['diagnostics'].values()))
         destination = payload / 'keyfile-restored-with-file.pdf'
         result = case.private_operation('keyfile-decrypt-file',
-            [binary, 'decrypt', '--type', 'gnupg', '--key-file', str(keyfile), str(ciphers['keyfile']), str(destination)],
+            [binary, 'decrypt', '--method', 'gnupg', '--passphrase-file', str(keyfile), str(ciphers['keyfile']), str(destination)],
             case.work, environment, inputs)
         terminal_check(case, 'keyfile-decrypt-file-terminal-protocol', result)
         case.check('keyfile-decrypt-file-exit', result['exit'])

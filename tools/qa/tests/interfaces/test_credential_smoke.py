@@ -13,7 +13,7 @@ import test_workspace as fixtures
 
 
 CLI = '''import base64,os,pathlib,sys
-if sys.argv[1]=='generate-passphrase':
+if sys.argv[1]=='generatePassphrase':
  print(base64.urlsafe_b64encode(bytes(range(32))).rstrip(b'=').decode());raise SystemExit(0)
 path=pathlib.Path(sys.argv[2])
 if path.exists():

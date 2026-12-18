@@ -25,13 +25,13 @@ def crypt(data,secret,action):
 
 CLI = r'''
 import os,pathlib,shutil,subprocess,sys,tempfile,termios
-args=sys.argv[1:];action=args[0];backend=args[args.index('--type')+1];source,destination=map(pathlib.Path,args[-2:])
+args=sys.argv[1:];action=args[0];backend=args[args.index('--method')+1];source,destination=map(pathlib.Path,args[-2:])
 os.umask(0o077)
 tty=open('/dev/tty','r+b',buffering=0)
 flags=termios.tcgetattr(tty);flags[3]&=~(termios.ECHO|termios.ECHONL);termios.tcsetattr(tty,termios.TCSANOW,flags)
-tty.write(b'Passphrase: ');secret=tty.readline().rstrip(b'\n');tty.write(b'\n')
+tty.write(b'New passphrase: ' if sys.argv[1]=='encrypt' else b'Passphrase: ');secret=tty.readline().rstrip(b'\n');tty.write(b'\n')
 if action=='encrypt':
- tty.write(b'Confirm passphrase: ');confirm=tty.readline().rstrip(b'\n');tty.write(b'\n')
+ tty.write(b'Confirm new passphrase: ');confirm=tty.readline().rstrip(b'\n');tty.write(b'\n')
  if confirm!=secret:raise SystemExit(2)
 def native():
  if backend=='gnupg':subprocess.run([shutil.which('gpg'),'--batch'],check=True,stdout=subprocess.DEVNULL)

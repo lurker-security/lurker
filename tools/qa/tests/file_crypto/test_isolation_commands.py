@@ -21,9 +21,9 @@ class IsolationCommandControls(unittest.TestCase):
 
     def test_missing_backend_exercises_the_real_cli_after_both_private_prompts(self):
         result = self.command('missing-backend')
-        self.assertEqual(result['argv'], ['/usr/lib/lurker/bin/lurker', 'encrypt', '--type', 'gnupg', '--passphrase',
+        self.assertEqual(result['argv'], ['/usr/lib/lurker/bin/lurker', 'encrypt', '--method', 'gnupg', '--passphrase',
                                          '/work/payload/input.pdf', '/work/payload/missing.out'])
-        self.assertEqual(result['prompts'], [b'Passphrase: ', b'Confirm passphrase: '])
+        self.assertEqual(result['prompts'], [b'New passphrase: ', b'Confirm new passphrase: '])
         self.assertEqual(result['diagnostics'], {'dependency': 'GnuPG is unavailable. Install gpg and make it available on PATH.'})
         self.selection.update(missing='openssl', present_backend='gnupg', present_candidates=['/usr/local/bin/gpg2'])
         result = self.command('missing-backend')
@@ -42,8 +42,8 @@ class IsolationCommandControls(unittest.TestCase):
     def test_embedded_age_uses_fixed_paths_and_no_external_age_dependency(self):
         encrypted = self.command('age-encrypt')
         restored = self.command('age-decrypt')
-        self.assertEqual(encrypted['argv'][1:5], ['encrypt', '--type', 'age', '--passphrase'])
-        self.assertEqual(restored['argv'][1:5], ['decrypt', '--type', 'age', '--passphrase'])
+        self.assertEqual(encrypted['argv'][1:5], ['encrypt', '--method', 'age', '--passphrase'])
+        self.assertEqual(restored['argv'][1:5], ['decrypt', '--method', 'age', '--passphrase'])
         self.assertEqual(encrypted['argv'][-1], restored['argv'][-2])
         self.assertEqual(restored['argv'][-1], '/work/payload/restored.pdf')
         self.assertEqual(restored['prompts'], [b'Passphrase: '])

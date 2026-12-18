@@ -128,7 +128,7 @@ def file_output(case, inputs, identity, state, fixture):
                 native_before = native_observation()
                 flags = [] if kind == 'existing' else ['--force']
                 result = case.private_operation(label,
-                    [binary, action, '--type', backend, '--passphrase', *flags, str(private_input), str(refused)],
+                    [binary, action, '--method', backend, '--passphrase', *flags, str(private_input), str(refused)],
                     case.work, environment, inputs, timeout_seconds=parameters['refusal_timeout_seconds'])
                 terminal_check(case, label + '-terminal-protocol', result)
                 case.check(label + '-exit', result['exit'])
@@ -152,9 +152,9 @@ def file_output(case, inputs, identity, state, fixture):
                          and original.get('links') == 1 and original.get('uid') == os.getuid()
                          and (original['device'], original['inode']) != (input_before['device'], input_before['inode']))
                 case.check(label + '-fixture-ready', ready)
-                prompts = ['Passphrase: ', 'Confirm passphrase: '] if action == 'encrypt' else ['Passphrase: ']
+                prompts = ['New passphrase: ', 'Confirm new passphrase: '] if action == 'encrypt' else ['Passphrase: ']
                 result = case.private_terminal_operation(label,
-                    [binary, action, '--type', backend, '--passphrase', '--force', str(incoming), str(destination)],
+                    [binary, action, '--method', backend, '--passphrase', '--force', str(incoming), str(destination)],
                     case.work, environment, inputs, prompts, [credential] * len(prompts))
                 terminal_check(case, label + '-terminal-protocol', result)
                 case.check(label + '-exit', result['exit'])

@@ -53,14 +53,14 @@ else:
  if '--passphrase' in a:
   mode='passphrase';tty=open('/dev/tty','r+b',buffering=0)
   flags=termios.tcgetattr(tty);flags[3]&=~(termios.ECHO|termios.ECHONL);termios.tcsetattr(tty,termios.TCSANOW,flags)
-  tty.write(b'Passphrase: ');secret=tty.readline().rstrip(b'\n');tty.write(b'\n')
+  tty.write(b'New passphrase: ' if sys.argv[1]=='encrypt' else b'Passphrase: ');secret=tty.readline().rstrip(b'\n');tty.write(b'\n')
   if action=='encrypt':
-   tty.write(b'Confirm passphrase: ');confirmation=tty.readline().rstrip(b'\n');tty.write(b'\n')
+   tty.write(b'Confirm new passphrase: ');confirmation=tty.readline().rstrip(b'\n');tty.write(b'\n')
    if confirmation!=secret:raise SystemExit(2)
  else:mode='key';secret=pathlib.Path(a[a.index('--key-file')+1]).read_bytes()
  if action=='encrypt':
   shared_key=pathlib.Path(a[a.index('--key-file')+1]).read_bytes()
-  certificates=[pathlib.Path(a[index+1]) for index,value in enumerate(a) if value=='--public-key']
+  certificates=[pathlib.Path(a[index+1]) for index,value in enumerate(a) if value=='--recipient']
   assert [path.stem for path in certificates]==['alice','bob']
  print(secret.hex(),flush=True)
  try:data=crypt(source.read_bytes(),secret,mode,action)

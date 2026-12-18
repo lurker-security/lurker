@@ -57,8 +57,8 @@ def cms_recipients(case, inputs, identity, state, fixture):
         atomic_bytes(source, data)
         recipients, original = certificate_fixtures(case, inputs, environment, selected, payload)
         original[source] = expected['sha256']
-        flags = [flag for person in ('alice', 'bob') for flag in ('--public-key', str(recipients[person]['certificate']))]
-        result = case.private_operation('encrypt', [binary, 'encrypt', '--type', 'openssl', *flags, str(source), str(cipher)],
+        flags = [flag for person in ('alice', 'bob') for flag in ('--recipient', str(recipients[person]['certificate']))]
+        result = case.private_operation('encrypt', [binary, 'encrypt', '--method', 'openssl', *flags, str(source), str(cipher)],
                                         case.work, environment, inputs)
         terminal_check(case, 'encrypt-terminal-protocol', result)
         case.check('encrypt-exit', result['exit'])
@@ -72,7 +72,7 @@ def cms_recipients(case, inputs, identity, state, fixture):
         case.check('cms-recipient-profile', recipient_profile_matches(profile, case.recipe['parameters'], len(data)))
         for person, credential in recipients.items():
             destination = payload / (person + '.pdf')
-            result = case.private_operation(person + '-decrypt', [binary, 'decrypt', '--type', 'openssl', '--private-key', str(credential['key']),
+            result = case.private_operation(person + '-decrypt', [binary, 'decrypt', '--method', 'openssl', '--private-key', str(credential['key']),
                 '--certificate', str(credential['certificate']), str(cipher), str(destination)], case.work, environment, inputs)
             terminal_check(case, person + '-decrypt-terminal-protocol', result)
             case.check(person + '-decrypt-exit', result['exit'])

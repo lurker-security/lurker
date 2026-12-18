@@ -20,12 +20,12 @@ if '--passphrase' in args:
  tty=open('/dev/tty','r+b',buffering=0)
  flags=termios.tcgetattr(tty);flags[3]&=~(termios.ECHO|termios.ECHONL)
  termios.tcsetattr(tty,termios.TCSANOW,flags)
- tty.write(b'Passphrase: ');credential=tty.readline().strip();tty.write(b'\n')
+ tty.write(b'New passphrase: ' if sys.argv[1]=='encrypt' else b'Passphrase: ');credential=tty.readline().strip();tty.write(b'\n')
  if args[0]=='encrypt':
-  tty.write(b'Confirm passphrase: ');confirmation=tty.readline().strip();tty.write(b'\n')
+  tty.write(b'Confirm new passphrase: ');confirmation=tty.readline().strip();tty.write(b'\n')
   if credential!=confirmation:raise SystemExit(4)
 else:
- key=pathlib.Path(args[args.index('--key-file')+1])
+ key=pathlib.Path(args[args.index('--passphrase-file')+1])
  credential=key.read_bytes().split(b'\n',1)[0]
  # WRONG_KEYFILE_READ
 print(credential.hex(),flush=True)
@@ -157,7 +157,7 @@ class GnuPGPassphraseCaseTests(unittest.TestCase):
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'gpg-invocations-confined'))
 
     def test_a_leftover_socket_retains_private_credentials_and_the_host_ownership(self):
-        fault = """if args[0]=='decrypt' and '--key-file' in args:
+        fault = """if args[0]=='decrypt' and '--passphrase-file' in args:
  import socket
  previous=os.getcwd();os.chdir(os.environ['TMPDIR'])
  s=socket.socket(socket.AF_UNIX);s.bind('S.fixture');s.close()

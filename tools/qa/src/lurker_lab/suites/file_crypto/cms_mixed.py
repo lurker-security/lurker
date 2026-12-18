@@ -67,9 +67,9 @@ def cms_mixed(case, inputs, identity, state, fixture):
         case.check('shared-credentials-private', all(item['private'] for item in observations) and len(key) == 32 and len(password) >= 16)
         original.update({source: expected['sha256'], raw_key: sha256_file(raw_key), password_file: sha256_file(password_file)})
         flags = ['--passphrase', '--key-file', str(raw_key)]
-        flags += [flag for person in ('alice', 'bob') for flag in ('--public-key', str(recipients[person]['certificate']))]
-        result = case.private_terminal_operation('encrypt', [binary, 'encrypt', '--type', 'openssl', *flags, str(source), str(cipher)],
-            case.work, environment, inputs, ['Passphrase: ', 'Confirm passphrase: '], [password, password])
+        flags += [flag for person in ('alice', 'bob') for flag in ('--recipient', str(recipients[person]['certificate']))]
+        result = case.private_terminal_operation('encrypt', [binary, 'encrypt', '--method', 'openssl', *flags, str(source), str(cipher)],
+            case.work, environment, inputs, ['New passphrase: ', 'Confirm new passphrase: '], [password, password])
         terminal_check(case, 'encrypt-terminal-protocol', result)
         case.check('encrypt-exit', result['exit'])
         encrypted = file_observation(cipher)
@@ -92,7 +92,7 @@ def cms_mixed(case, inputs, identity, state, fixture):
             else:
                 mode, credential = 'passphrase', password_file
                 flags, prompts, entered = ['--passphrase'], ['Passphrase: '], [password]
-            result = case.private_terminal_operation(name + '-decrypt', [binary, 'decrypt', '--type', 'openssl', *flags, str(cipher), str(destination)],
+            result = case.private_terminal_operation(name + '-decrypt', [binary, 'decrypt', '--method', 'openssl', *flags, str(cipher), str(destination)],
                                                      case.work, environment, inputs, prompts, entered)
             terminal_check(case, name + '-decrypt-terminal-protocol', result)
             case.check(name + '-decrypt-exit', result['exit'])
@@ -108,7 +108,7 @@ def cms_mixed(case, inputs, identity, state, fixture):
         if wrong == password:
             raise ValueError('private case credentials unexpectedly match')
         destination = payload / 'wrong.pdf'
-        result = case.private_terminal_operation('wrong-decrypt', [binary, 'decrypt', '--type', 'openssl', '--passphrase', str(cipher), str(destination)],
+        result = case.private_terminal_operation('wrong-decrypt', [binary, 'decrypt', '--method', 'openssl', '--passphrase', str(cipher), str(destination)],
                                                  case.work, environment, inputs, ['Passphrase: '], [wrong])
         terminal_check(case, 'wrong-decrypt-terminal-protocol', result)
         case.check('wrong-decrypt-exit', result['exit'])

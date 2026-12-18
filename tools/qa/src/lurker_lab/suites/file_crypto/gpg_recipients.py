@@ -54,7 +54,7 @@ def gpg_recipients(case, inputs, identity, state, fixture):
         alice = recipients.realms['alice'].environment
         listing = recipients.root / 'listed-keys'
         result = case.private_operation('keys-list', [inputs.tools['python'], '-c', PRIVATE_STDOUT, str(listing),
-                                        binary, 'keys', '--type', 'gnupg'], case.work, alice, inputs)
+                                        binary, 'recipientList', '--method', 'gnupg'], case.work, alice, inputs)
         terminal_check(case, 'keys-list-terminal-protocol', result)
         case.check('keys-list-exit', result['exit'])
         fingerprint = recipients.profiles['alice']['fingerprint']
@@ -67,10 +67,10 @@ def gpg_recipients(case, inputs, identity, state, fixture):
         original = {path: sha256_file(path) for path in (source, *recipients.public.values())}
         for run, people in (('fingerprint', ('alice',)), ('public-files', ('alice', 'bob'))):
             cipher = payload / (run + '.gpg')
-            flags = ['--public-key', fingerprint] if run == 'fingerprint' else [
-                '--public-key', str(recipients.public['alice']), '--public-key', str(recipients.public['bob'])]
+            flags = ['--recipient', fingerprint] if run == 'fingerprint' else [
+                '--recipient', str(recipients.public['alice']), '--recipient', str(recipients.public['bob'])]
             environment = alice if run == 'fingerprint' else recipients.realms['empty'].environment
-            result = case.private_operation(run + '-encrypt', [binary, 'encrypt', '--type', 'gnupg', *flags,
+            result = case.private_operation(run + '-encrypt', [binary, 'encrypt', '--method', 'gnupg', *flags,
                                             str(source), str(cipher)], case.work, environment, inputs)
             terminal_check(case, run + '-encrypt-terminal-protocol', result)
             case.check(run + '-encrypt-exit', result['exit'])

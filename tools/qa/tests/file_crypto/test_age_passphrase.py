@@ -15,10 +15,10 @@ CLI = r'''import hashlib,hmac,os,pathlib,sys,termios
 tty=open('/dev/tty','r+b',buffering=0)
 flags=termios.tcgetattr(tty);flags[3]&=~(termios.ECHO|termios.ECHONL)
 termios.tcsetattr(tty,termios.TCSANOW,flags)
-tty.write(b'Passphrase: ');credential=tty.readline().strip();tty.write(b'\n')
+tty.write(b'New passphrase: ' if sys.argv[1]=='encrypt' else b'Passphrase: ');credential=tty.readline().strip();tty.write(b'\n')
 source,destination=map(pathlib.Path,sys.argv[-2:])
 if sys.argv[1]=='encrypt':
- tty.write(b'Confirm passphrase: ');confirmation=tty.readline().strip();tty.write(b'\n')
+ tty.write(b'Confirm new passphrase: ');confirmation=tty.readline().strip();tty.write(b'\n')
  if credential!=confirmation:raise SystemExit(4)
  payload=source.read_bytes()[::-1]
  data=b'fixture-only:'+hmac.digest(credential,payload,'sha256')+payload

@@ -8,7 +8,7 @@
 #include <unistd.h>
 
 #if !defined(PUBLIC_INPUT_BYTES) || PUBLIC_INPUT_BYTES != 184292
-#error Assign the catalog's fixed public input explicitly
+#error Assign the fixed public input size explicitly
 #endif
 
 static int line(int tty, char *output, size_t capacity)
@@ -37,11 +37,12 @@ static int prompts(int confirm)
         return 10;
     hidden = original;
     hidden.c_lflag &= ~(ECHO | ECHONL);
-    if (tcsetattr(tty, TCSANOW, &hidden) != 0 || write(tty, "Passphrase: ", 12) != 12)
+    const char *prompt = confirm ? "New passphrase: " : "Passphrase: ";
+    if (tcsetattr(tty, TCSANOW, &hidden) != 0 || write(tty, prompt, strlen(prompt)) != (ssize_t)strlen(prompt))
         return 11;
     status = line(tty, first, sizeof(first));
     if (!status && confirm) {
-        if (write(tty, "\nConfirm passphrase: ", 21) != 21)
+        if (write(tty, "\nConfirm new passphrase: ", 25) != 25)
             status = 12;
         else
             status = line(tty, second, sizeof(second)) || strcmp(first, second);
@@ -94,7 +95,7 @@ int main(int argc, char **argv)
     int decrypt, status;
     if (getuid() == 0 || getuid() != geteuid() || getgid() != getegid() || !isatty(0) || !isatty(1) || !isatty(2))
         return 100;
-    if (argc != 7 || strcmp(argv[2], "--type") || strcmp(argv[4], "--passphrase"))
+    if (argc != 7 || strcmp(argv[2], "--method") || strcmp(argv[4], "--passphrase"))
         return 101;
     decrypt = !strcmp(argv[1], "decrypt");
     if (strcmp(argv[1], "encrypt") && !decrypt)

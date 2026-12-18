@@ -48,18 +48,18 @@ def credential_smoke(case, inputs, identity, state):
     case.cleanup = "unknown"
     ready = False
     try:
-        result = case.private_operation("keyfile-create", [binary, "generate-keyfile", str(keyfile)],
+        result = case.private_operation("keyfile-create", [binary, "generateKeyFile", str(keyfile)],
                                         case.work, environment, inputs)
         terminal_check(case, "keyfile-create-terminal-protocol", result)
         case.check("keyfile-create-exit", result["exit"])
         original = keyfile_snapshot(keyfile)
         case.check("keyfile-private-32-bytes", original is not None)
-        result = case.private_operation("passphrase", [binary, "generate-passphrase"], case.work, environment, inputs,
+        result = case.private_operation("passphrase", [binary, "generatePassphrase"], case.work, environment, inputs,
                                         output_profile="generated-passphrase")
         terminal_check(case, "passphrase-terminal-protocol", result)
         case.check("passphrase-exit", result["exit"])
         case.check("passphrase-format", result["generated_passphrase_valid"])
-        result = case.private_operation("keyfile-repeat", [binary, "generate-keyfile", str(keyfile)],
+        result = case.private_operation("keyfile-repeat", [binary, "generateKeyFile", str(keyfile)],
                                         case.work, environment, inputs)
         terminal_check(case, "keyfile-repeat-terminal-protocol", result)
         case.check("keyfile-repeat-exit", result["exit"])

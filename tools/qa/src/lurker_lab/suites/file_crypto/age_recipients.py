@@ -76,7 +76,7 @@ def age_recipients(case, inputs, identity, state, fixture):
         case.check('recipients-distinct', public_files[0]['sha256'] != public_files[1]['sha256']
                    and key_files[0]['sha256'] != key_files[1]['sha256'])
         original = {path: sha256_file(path) for path in [source, *identities, *recipients]}
-        argv = [binary, 'encrypt', '--type', 'age', '--public-key', str(recipients[0]), '--public-key', str(recipients[1]),
+        argv = [binary, 'encrypt', '--method', 'age', '--recipient', str(recipients[0]), '--recipient', str(recipients[1]),
                 str(source), str(cipher)]
         result = case.private_operation('age-encrypt', argv, case.work, environment, inputs)
         terminal_check(case, 'encrypt-terminal-protocol', result)
@@ -96,7 +96,7 @@ def age_recipients(case, inputs, identity, state, fixture):
                 destination = payload / (name + '-' + implementation + '.pdf')
                 if implementation == 'product':
                     result = case.private_operation(name + '-decrypt',
-                        [binary, 'decrypt', '--type', 'age', '--private-key', str(key), str(cipher), str(destination)],
+                        [binary, 'decrypt', '--method', 'age', '--private-key', str(key), str(cipher), str(destination)],
                         case.work, environment, inputs)
                     prefix, match, privacy = name + '-decrypt', name + '-restored-byte-match', name + '-restored-private'
                 else:
@@ -120,7 +120,7 @@ def age_recipients(case, inputs, identity, state, fixture):
                    and not public.startswith((b'age1pq1', b'age1tagpq1')))
         original.update({path: sha256_file(path) for path in (key, recipient)})
         result = case.private_operation('classical-encrypt',
-            [binary, 'encrypt', '--type', 'age', '--public-key', str(recipient), str(source), str(rejected)],
+            [binary, 'encrypt', '--method', 'age', '--recipient', str(recipient), str(source), str(rejected)],
             case.work, environment, inputs)
         terminal_check(case, 'classical-encrypt-terminal-protocol', result)
         case.check('classical-encrypt-exit', result['exit'])

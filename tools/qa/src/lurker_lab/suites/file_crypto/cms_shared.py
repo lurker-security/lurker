@@ -100,8 +100,8 @@ def cms_shared(case, inputs, identity, state, fixture):
                                                    ('raw-key', 'key', raw_key, ('raw', 'hex')), ('hex-key', 'key', hex_key, ('raw', 'hex'))):
             cipher = payload / (run + '.cms')
             flags = ['--passphrase'] if mode == 'passphrase' else ['--key-file', str(encryption_key)]
-            result = case.private_terminal_operation(run + '-encrypt', [binary, 'encrypt', '--type', 'openssl', *flags, str(source), str(cipher)],
-                case.work, environment, inputs, ['Passphrase: ', 'Confirm passphrase: '] if mode == 'passphrase' else [],
+            result = case.private_terminal_operation(run + '-encrypt', [binary, 'encrypt', '--method', 'openssl', *flags, str(source), str(cipher)],
+                case.work, environment, inputs, ['New passphrase: ', 'Confirm new passphrase: '] if mode == 'passphrase' else [],
                 [password, password] if mode == 'passphrase' else [])
             terminal_check(case, run + '-encrypt-terminal-protocol', result)
             case.check(run + '-encrypt-exit', result['exit'])
@@ -116,7 +116,7 @@ def cms_shared(case, inputs, identity, state, fixture):
             for credential in restores:
                 prefix, destination = run + '-' + credential, payload / (run + '-' + credential + '.pdf')
                 flags = ['--passphrase'] if credential == 'passphrase' else ['--key-file', str(raw_key if credential == 'raw' else hex_key)]
-                result = case.private_terminal_operation(prefix + '-decrypt', [binary, 'decrypt', '--type', 'openssl', *flags, str(cipher), str(destination)],
+                result = case.private_terminal_operation(prefix + '-decrypt', [binary, 'decrypt', '--method', 'openssl', *flags, str(cipher), str(destination)],
                     case.work, environment, inputs, ['Passphrase: '] if credential == 'passphrase' else [], [password] if credential == 'passphrase' else [])
                 terminal_check(case, prefix + '-decrypt-terminal-protocol', result)
                 case.check(prefix + '-decrypt-exit', result['exit'])
@@ -129,7 +129,7 @@ def cms_shared(case, inputs, identity, state, fixture):
             case.check(run + '-reference-proof', proof)
             restored_file(case, run + '-reference-file', destination, expected, data, run + '-reference-byte-match', run + '-reference-private')
         destination = payload / 'invalid-key.cms'
-        result = case.private_operation('invalid-key', [binary, 'encrypt', '--type', 'openssl', '--key-file', str(invalid_key), str(source), str(destination)],
+        result = case.private_operation('invalid-key', [binary, 'encrypt', '--method', 'openssl', '--key-file', str(invalid_key), str(source), str(destination)],
                                         case.work, environment, inputs)
         terminal_check(case, 'invalid-key-terminal-protocol', result)
         case.check('invalid-key-exit', result['exit'])

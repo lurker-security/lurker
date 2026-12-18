@@ -31,7 +31,7 @@ openssl=shutil.which('openssl')
 subprocess.run([openssl,'version'],check=True,stdout=subprocess.DEVNULL)
 if action=='encrypt':
  subprocess.run([openssl,'info','-modulesdir'],check=True,stdout=subprocess.DEVNULL)
- certificates=[pathlib.Path(a[index+1]) for index,value in enumerate(a) if value=='--public-key']
+ certificates=[pathlib.Path(a[index+1]) for index,value in enumerate(a) if value=='--recipient']
  assert [path.stem for path in certificates]==['alice','bob']
  secret=b''
  data=crypt(source.read_bytes(),secret,'recipient',action)

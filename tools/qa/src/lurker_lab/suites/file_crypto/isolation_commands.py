@@ -37,9 +37,9 @@ def isolation_command(claim, name):
         decrypt = name == 'age-decrypt'
         source = 'encrypted.age' if decrypt else 'input.pdf'
         destination = {'missing-backend': 'missing.out', 'age-encrypt': 'encrypted.age', 'age-decrypt': 'restored.pdf'}[name]
-        argv = [entry, 'decrypt' if decrypt else 'encrypt', '--type', backend, '--passphrase',
+        argv = [entry, 'decrypt' if decrypt else 'encrypt', '--method', backend, '--passphrase',
                 payload + source, payload + destination]
-        prompts = [b'Passphrase: '] if decrypt else [b'Passphrase: ', b'Confirm passphrase: ']
+        prompts = [b'Passphrase: '] if decrypt else [b'New passphrase: ', b'Confirm new passphrase: ']
         if name == 'missing-backend':
             diagnostics = {'dependency': DEPENDENCY_DIAGNOSTICS[backend]}
     return {'name': name, 'argv': argv, 'environment': environment, 'prompts': prompts,

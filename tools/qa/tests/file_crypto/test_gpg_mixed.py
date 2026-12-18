@@ -17,8 +17,8 @@ SECRETS = ['Private-E05-first-line-credential-49183726', 'Private-E05-ignored-ta
 CLI = r'''import os,pathlib,shutil,subprocess,sys,termios
 args=sys.argv[1:];source,destination=args[-2:];gpg=shutil.which('gpg');os.umask(0o077)
 credential=None
-if '--key-file' in args:
- key=pathlib.Path(args[args.index('--key-file')+1]);credential=key.read_bytes().split(b'\n',1)[0]
+if '--passphrase-file' in args:
+ key=pathlib.Path(args[args.index('--passphrase-file')+1]);credential=key.read_bytes().split(b'\n',1)[0]
  # WRONG_FIRST_LINE
 elif '--passphrase' in args:
  tty=open('/dev/tty','r+b',buffering=0);flags=termios.tcgetattr(tty);flags[3]&=~(termios.ECHO|termios.ECHONL)
@@ -31,7 +31,7 @@ if args[0]=='encrypt':
  command+=['--trust-model','always','--require-pqc-encryption','--compress-algo','none','--set-filename','',
            '--symmetric','--s2k-mode','3','--s2k-digest-algo','SHA512','--s2k-cipher-algo','AES256','--s2k-count','65011712']
  for index,value in enumerate(args):
-  if value=='--public-key':command+=['--recipient-file',args[index+1]]
+  if value=='--recipient':command+=['--recipient-file',args[index+1]]
  command+=['--encrypt']
 else:command+=['--decrypt']
 result=subprocess.run([*command,source],input=credential+b'\n' if credential is not None else None)

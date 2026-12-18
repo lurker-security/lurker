@@ -8,7 +8,7 @@ from .gpg_passphrase import restored_file
 def restore_recipient(case, inputs, binary, recipients, person, prefix, cipher, payload, expected, data):
     environment = recipients.realms[person].environment
     destination, upstream = [payload / (prefix + suffix) for suffix in ('-restored.pdf', '-reference.pdf')]
-    result = case.private_operation(prefix + '-decrypt', [binary, 'decrypt', '--type', 'gnupg',
+    result = case.private_operation(prefix + '-decrypt', [binary, 'decrypt', '--method', 'gnupg',
                                     str(cipher), str(destination)], case.work, environment, inputs)
     terminal_check(case, prefix + '-decrypt-terminal-protocol', result)
     case.check(prefix + '-decrypt-exit', result['exit'])

@@ -29,11 +29,19 @@ def file_observation(path):
     return record
 
 
+def private_entries(descriptor):
+    # Some filesystems snapshot the directory stream at open. Keep the
+    # original identity pinned but always enumerate a fresh stream.
+    current = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=descriptor)
+    try:
+        return os.listdir(current)
+    finally:
+        os.close(current)
+
+
 def remove_private_files(descriptor):
     removed, retained = 0, 0
-    with os.scandir(descriptor) as entries:
-        names = [entry.name for entry in entries]
-    for name in names:
+    for name in private_entries(descriptor):
         try:
             info = os.stat(name, dir_fd=descriptor, follow_symlinks=False)
             if stat.S_ISDIR(info.st_mode):
@@ -43,6 +51,7 @@ def remove_private_files(descriptor):
                 removed += 1
         except OSError:
             retained += 1
+    retained = max(retained, len(private_entries(descriptor)))
     # Report counts only. A candidate can put credential bytes in a filename.
     return {"clean": retained == 0, "removed": removed, "retained": retained}
 
@@ -79,15 +88,15 @@ def age_passphrase(case, inputs, identity, state, fixture):
             raise ValueError("pinned input changed before private staging")
         atomic_bytes(source, data)
         credential = secrets.token_urlsafe(32).encode("ascii")
-        result = case.private_terminal_operation("age-encrypt", [binary, "encrypt", "--type", "age", "--passphrase", str(source), str(cipher)],
-                                         case.work, environment, inputs, ["Passphrase: ", "Confirm passphrase: "], [credential, credential])
+        result = case.private_terminal_operation("age-encrypt", [binary, "encrypt", "--method", "age", "--passphrase", str(source), str(cipher)],
+                                         case.work, environment, inputs, ["New passphrase: ", "Confirm new passphrase: "], [credential, credential])
         terminal_check(case, "encrypt-terminal-protocol", result)
         case.check("encrypt-exit", result["exit"])
         encrypted = file_observation(cipher)
         case.add_evidence("encrypted-file", encrypted)
         case.check("cipher-private", encrypted["private"])
         case.check("ciphertext-nonempty-and-distinct", encrypted.get("bytes", 0) > 0 and encrypted.get("sha256") != expected["sha256"])
-        result = case.private_terminal_operation("age-decrypt", [binary, "decrypt", "--type", "age", "--passphrase", str(cipher), str(restored)],
+        result = case.private_terminal_operation("age-decrypt", [binary, "decrypt", "--method", "age", "--passphrase", str(cipher), str(restored)],
                                          case.work, environment, inputs, ["Passphrase: "], [credential])
         terminal_check(case, "correct-decrypt-terminal-protocol", result)
         case.check("correct-decrypt-exit", result["exit"])
@@ -99,7 +108,7 @@ def age_passphrase(case, inputs, identity, state, fixture):
         wrong_credential = secrets.token_urlsafe(32).encode("ascii")
         if wrong_credential == credential:
             raise ValueError("private case credentials unexpectedly match")
-        result = case.private_terminal_operation("age-wrong-decrypt", [binary, "decrypt", "--type", "age", "--passphrase", str(cipher), str(wrong)],
+        result = case.private_terminal_operation("age-wrong-decrypt", [binary, "decrypt", "--method", "age", "--passphrase", str(cipher), str(wrong)],
                                          case.work, environment, inputs, ["Passphrase: "], [wrong_credential])
         terminal_check(case, "wrong-decrypt-terminal-protocol", result)
         case.check("wrong-decrypt-completed", result["status"] == "completed")
