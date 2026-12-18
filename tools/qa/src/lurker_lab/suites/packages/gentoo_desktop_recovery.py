@@ -90,29 +90,6 @@ if not absent(root/'negative-target'):
     raise ValueError('the original target directory exists')
 if any(not absent(Path('/proc')/str(p)) for p in pids):
     raise ValueError('a recorded desktop or observer PID is still present')
-# Fontconfig can populate its login cache while the new window starts,
-# before the first observer request. Keep the cache and the failed case.
-def entries(directory):
-    for index, path in enumerate(directory.iterdir()):
-        if index >= 1024:
-            raise ValueError('unexpected desktop home entry count')
-        yield path, path.lstat()
-
-pending = [home]
-while pending:
-    folder = pending.pop()
-    for path, info in entries(folder):
-        name = path.relative_to(home).as_posix()
-        directory = name in {'.cache', '.cache/fontconfig'} and stat.S_ISDIR(info.st_mode)
-        font = (re.fullmatch(r'\.cache/fontconfig/(CACHEDIR\.TAG|[a-f0-9]{32}-le64\.cache-[0-9]+)', name)
-                and stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= 16777216)
-        if not (directory or font) or info.st_uid != os.getuid() or info.st_dev != home.lstat().st_dev:
-            label = '/'.join(part if part in {'.cache', '.config', 'fontconfig', '.local', 'share', '.dbus', 'lurker'} else '?' for part in path.relative_to(home).parts)
-            raise ValueError('unexpected private desktop home entry in ' + label)
-        if max(info.st_mtime_ns, info.st_ctime_ns) > (watch/'launch.json').lstat().st_mtime_ns:
-            raise ValueError('private S07 home changed after observer launch')
-        if directory:
-            pending.append(path)
 if not all(absent(watch/name) for name in ('after.json', 'after-terminal.json', 'completed.json')):
     raise ValueError('observer advanced past the initial control')
 
@@ -141,6 +118,33 @@ refusal = record('refused.json')
 if (end['process']['pid'] != pid or end['controls_reaped'] is not True or end['exit'] != 1
         or refusal['state'] != 'refused' or refusal['resources_closed'] is not True):
     raise ValueError('observer refusal has no terminal receipt')
+# Fontconfig can populate its login cache while the new window starts,
+# before the first observer request. Keep the cache and the failed case.
+def entries(directory):
+    for index, path in enumerate(directory.iterdir()):
+        if index >= 1024:
+            raise ValueError('unexpected desktop home entry count')
+        yield path, path.lstat()
+
+pending = [home]
+while pending:
+    folder = pending.pop()
+    for path, info in entries(folder):
+        name = path.relative_to(home).as_posix()
+        directory = name in {'.cache', '.cache/fontconfig'} and stat.S_ISDIR(info.st_mode)
+        font = (folder == home/'.cache/fontconfig' and (path.name == 'CACHEDIR.TAG'
+                or re.fullmatch(r'[a-fA-F0-9-]{32,64}-(?:le|be)(?:32|64)\.cache-[0-9]+', path.name))
+                and stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= 16777216)
+        if not (directory or font) or info.st_uid != os.getuid() or info.st_dev != home.lstat().st_dev:
+            label = '/'.join(part if part in {'.cache', '.config', 'fontconfig', '.local', 'share', '.dbus', 'lurker'} else '?' for part in path.relative_to(home).parts)
+            shape = re.sub('[A-Za-z]+', 'x', re.sub('[0-9]+', '0', path.name))
+            shape = re.sub('[^x0._-]', '?', shape)
+            raise ValueError(f'unexpected private desktop entry in {label}, pattern {shape[:96]}, '
+                             f'regular={stat.S_ISREG(info.st_mode)}, links={info.st_nlink}, owner={info.st_uid==os.getuid()}')
+        if max(info.st_mtime_ns, info.st_ctime_ns) > (watch/'launch.json').lstat().st_mtime_ns:
+            raise ValueError('private S07 home changed after observer launch')
+        if directory:
+            pending.append(path)
 print(json.dumps([refusal['error_type'], refusal['failure_site']]))
 """
 

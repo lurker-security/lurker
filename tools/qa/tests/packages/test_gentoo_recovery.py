@@ -68,6 +68,7 @@ class DesktopRecovery(unittest.TestCase):
             fonts.mkdir(parents=True)
             cache = fonts / ('a' * 32 + '-le64.cache-9')
             cache.write_bytes(b'font cache')
+            (fonts / 'ba17c59a-f486-46b8-8bcc-01156d1c9ebb-le64.cache-8').touch()
             (watch / 'launch.json').touch()
             self.assertEqual(probe().returncode, 0)
             (fonts / 'unexpected').touch()
