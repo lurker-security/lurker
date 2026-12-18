@@ -15,6 +15,15 @@ class SourceValidationTests(unittest.TestCase):
             names = list(validation.recipes(host, "a" * 64))
             self.assertEqual(names, ["B01", "B02", "B03"] + ([] if host == "macos" else ["R05"]))
 
+    def test_only_dragonfly_workspace_tests_require_the_native_observer(self):
+        for host in HOST_IDS:
+            for name, recipe in validation.recipes(host, "a" * 64).items():
+                checks = [item["id"] for item in recipe["assertions"]]
+                if (host, name) == ("dragonflybsd", "B02"):
+                    self.assertEqual(checks[:3], ["source-clean", "native-observer-ready", "cargo-test-exit"])
+                else:
+                    self.assertNotIn("native-observer-ready", checks)
+
     def test_independent_source_failure_and_block_are_retained(self):
         job = Path(self.enterContext(TemporaryDirectory()))
         report = {"stages": [], "retained": []}

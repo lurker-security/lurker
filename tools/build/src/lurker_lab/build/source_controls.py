@@ -7,6 +7,7 @@ from lurker_lab.common.recipes import script_test_directories
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from .source_check import source_clean
 from . import cargo_observations
+from .dragonfly_workspace import dragonfly_test_argv
 from .freebsd_script_inputs import freebsd_script_inputs
 from .openbsd_script_inputs import openbsd_script_inputs
 from lurker_lab.common.validation import fields
@@ -50,6 +51,8 @@ def workspace_tests(case, inputs):
         argv = cargo_argv(inputs, 'test', ('--package', 'lurker-cli', '--bin', 'lurker')) + [exact, '--', '--exact']
     else:
         argv = cargo_argv(inputs, 'test')
+        if case.recipe['host'] == 'dragonflybsd':
+            argv = dragonfly_test_argv(case, inputs, argv)
     observed = {}
 
     def collect(result):

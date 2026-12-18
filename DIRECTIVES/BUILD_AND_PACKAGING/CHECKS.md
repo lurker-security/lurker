@@ -19,6 +19,9 @@ in the checkout. Verify that the deadline expires while the worker is still
 alive. Record the worker observation. The CLI reserves exit code 124 for
 an unfinished close.
 
+For B02 on DragonFly BSD, compile and verify the native process and mount
+observer from the frozen source. Give only the workspace test command its
+private observer directory. Keep the observer out of the stable package.
 The stable DragonFly BSD profile excludes Y03 and the writable FUSE adapter.
 For historical reference, the nine native adapter controls live in
 `lurker/native/folder/gocryptfs/dragonfly/adapter_test.go`. Use the
