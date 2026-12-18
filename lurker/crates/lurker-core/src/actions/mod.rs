@@ -1,5 +1,6 @@
 //! The UI and CLI share the same command contract. Paths stay native OS
 //! strings and secrets are supplied separately, never as command arguments.
+mod apple;
 mod workflows;
 pub use workflows::availability;
 #[cfg(target_os = "linux")]

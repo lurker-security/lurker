@@ -77,6 +77,9 @@ impl Request {
         if kind.is_directory() && kind != VolumeType::Pefs {
             return crate::folder::maintain(self, kind, secrets);
         }
+        if matches!(kind, VolumeType::Apple | VolumeType::Apfs) {
+            return self.apple(kind, secrets);
+        }
         #[cfg(target_os = "linux")]
         if matches!(
             kind,
