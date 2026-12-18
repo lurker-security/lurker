@@ -1,9 +1,9 @@
 //! Vault authority preview. Only public form attributes leave the UI thread.
-use crate::{filesystems, MainWindow};
+use crate::{MainWindow, filesystems};
 use lurker_core::{
-    actions::{file_method_hint, volume_type, Action},
+    CreateCipher, CreateFilesystem as Fs, PrivilegeMode as Mode,
+    actions::{Action, file_method_hint, volume_type},
     vault_modes::{self, Choice},
-    CreateFilesystem as Fs, PrivilegeMode as Mode,
 };
 use slint::{ComponentHandle, Model};
 use std::{path::Path, time::Duration};
@@ -17,7 +17,14 @@ fn scope(tab: i32, action: Action, source: &Path) -> bool {
         && !source.starts_with("/dev")
 }
 
-fn preview(action: Action, method: &str, source: &Path, fs: Option<Fs>) -> Option<[Choice; 2]> {
+fn preview(
+    action: Action,
+    method: &str,
+    source: &Path,
+    fs: Option<Fs>,
+    credential: vault_modes::Credential,
+    cipher: Option<CreateCipher>,
+) -> Option<[Choice; 2]> {
     if !source.as_os_str().is_empty() && source.metadata().is_ok_and(|m| !m.is_file()) {
         return None;
     }
@@ -27,7 +34,8 @@ fn preview(action: Action, method: &str, source: &Path, fs: Option<Fs>) -> Optio
         volume_type(method)?
     };
     vault_modes::eligible(std::env::consts::OS, kind).then(|| {
-        [Mode::Privileged, Mode::Unprivileged].map(|m| vault_modes::choice(action, kind, m, fs))
+        [Mode::Privileged, Mode::Unprivileged]
+            .map(|m| vault_modes::choice(action, kind, m, fs).for_profile(credential, cipher))
     })
 }
 
@@ -102,6 +110,9 @@ pub fn refresh(w: &MainWindow) {
         return clear(w);
     }
     let fs = Fs::parse(&field("filesystem").to_ascii_lowercase());
+    let credential = vault_modes::Credential::from_keyfile(!field("key-file").is_empty());
+    let cipher = matches!(action, Action::Create | Action::Encrypt)
+        .then(|| CreateCipher::parse(&field("cipher").to_ascii_lowercase()).unwrap_or_default());
     w.set_mode_visible(typed);
     w.set_mode_blocked(true);
     w.set_admin_reason("Checking availability…".into());
@@ -116,7 +127,7 @@ pub fn refresh(w: &MainWindow) {
             return;
         }
         std::thread::spawn(move || {
-            let choices = preview(action, &method, Path::new(&source), fs);
+            let choices = preview(action, &method, Path::new(&source), fs, credential, cipher);
             let _ = weak.upgrade_in_event_loop(move |w| {
                 if revision != w.get_mode_revision() {
                     return;

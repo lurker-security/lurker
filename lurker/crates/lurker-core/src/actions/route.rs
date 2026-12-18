@@ -223,7 +223,10 @@ fn access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<Privilege
         {
             return Err(AppError::new("--tag requires a native Linux LUKS mapping."));
         }
-        return vault_modes::choice(req.action, kind, mode, fs).require();
+        let cipher = create.then(|| req.text("cipher").and_then(CreateCipher::parse).unwrap_or_default());
+        return vault_modes::choice(req.action, kind, mode, fs)
+            .for_profile(vault_modes::Credential::from_keyfile(req.has("key-file")), cipher)
+            .require();
     }
     if kind == VolumeType::Veracrypt {
         #[cfg(target_os = "macos")]

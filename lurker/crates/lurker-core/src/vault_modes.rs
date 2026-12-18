@@ -1,13 +1,31 @@
 //! Authority policy for regular-file vaults. Never execute a fallback here.
 //! A mode belongs to the cryptographic provider, independently of the filesystem.
 use crate::{
-    actions::{method_name, Action},
     AppError, AppResult, CreateFilesystem as Fs, PrivilegeMode as Mode, SourceKind,
     VolumeType as Kind,
+    actions::{Action, method_name},
 };
 use serde::Serialize;
 
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
+
+/// The plan carries only a credential category. Never copy a path, key or password.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Credential {
+    Passphrase,
+    Keyfile,
+}
+
+impl Credential {
+    pub fn from_keyfile(keyfile: bool) -> Self {
+        if keyfile {
+            Self::Keyfile
+        } else {
+            Self::Passphrase
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -25,7 +43,16 @@ pub enum Reason {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Choice {
+    pub platform: String,
+    pub build_version: &'static str,
+    pub operation: &'static str,
+    pub source_kind: SourceKind,
+    pub method: &'static str,
     pub mode: Mode,
+    pub credential: Option<Credential>,
+    pub cipher: Option<crate::CreateCipher>,
+    pub credential_classes: &'static [Credential],
+    pub create_ciphers: &'static [crate::CreateCipher],
     pub available: bool,
     pub reason_code: Reason,
     pub reason: String,
@@ -39,8 +66,32 @@ pub struct Choice {
 impl Choice {
     fn disabled(mut self, code: Reason, reason: impl Into<String>) -> Self {
         self.available = false;
+        self.credential_classes = &[];
+        self.create_ciphers = &[];
         self.reason_code = code;
         self.reason = reason.into();
+        self
+    }
+
+    pub fn for_profile(
+        mut self,
+        credential: Credential,
+        cipher: Option<crate::CreateCipher>,
+    ) -> Self {
+        self.credential = Some(credential);
+        self.cipher = cipher;
+        if self.available
+            && (!self.credential_classes.contains(&credential)
+                || match cipher {
+                    Some(cipher) => !self.create_ciphers.contains(&cipher),
+                    None => !self.create_ciphers.is_empty(),
+                })
+        {
+            return self.disabled(
+                Reason::Unsupported,
+                "Unsupported credential or cipher for this vault operation.",
+            );
+        }
         self
     }
 
@@ -75,7 +126,28 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
     let create = matches!(action, Create | Encrypt);
     let mount = matches!(action, Mount | Decrypt);
     let mut c = Choice {
+        platform: os.to_owned(),
+        build_version: env!("CARGO_PKG_VERSION"),
+        operation: action.spec().name,
+        source_kind: SourceKind::File,
+        method: method_name(kind),
         mode,
+        credential: None,
+        cipher: None,
+        credential_classes: if closing(action) {
+            &[]
+        } else {
+            &[Credential::Passphrase, Credential::Keyfile]
+        },
+        create_ciphers: if create {
+            &[
+                crate::CreateCipher::Aes,
+                crate::CreateCipher::Serpent,
+                crate::CreateCipher::Twofish,
+            ]
+        } else {
+            &[]
+        },
         available: true,
         reason_code: Reason::Ready,
         reason: String::new(),
@@ -111,7 +183,7 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
                 return c.disabled(
                     Reason::Unsupported,
                     "macOS runs VeraCrypt file vaults as the login user.",
-                )
+                );
             }
             ("macos", _, _) => "veracrypt-macfuse",
             ("linux", Kind::Veracrypt, Unprivileged) => "lurker-veracrypt",
@@ -135,7 +207,7 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
                 return c.disabled(
                     Reason::Unqualified,
                     "FreeBSD has no qualified login-user VeraCrypt transport.",
-                )
+                );
             }
             ("openbsd", _, Unprivileged) => return c.disabled(
                 Reason::Unsupported,
@@ -179,6 +251,12 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
             return c.disabled(
                 Reason::Unsupported,
                 "Unsupported filesystem for this vault.",
+            );
+        }
+        if os == "macos" && matches!(c.filesystem, Some(Fs::Xfs | Fs::Btrfs)) {
+            return c.disabled(
+                Reason::Unqualified,
+                "No qualified persistent macOS driver for this filesystem.",
             );
         }
         if user && c.filesystem == Some(Fs::Zfs) {
@@ -352,7 +430,8 @@ impl Preflight {
         {
             return Err(AppError::new("Invalid vault preflight."));
         }
-        let choice = choice(operation, self.method, self.mode, self.filesystem);
+        let choice = choice(operation, self.method, self.mode, self.filesystem)
+            .for_profile(Credential::from_keyfile(self.keyfile), self.cipher);
         if !choice.available {
             return Err(AppError::new(choice.reason));
         }
@@ -400,6 +479,68 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn compiled_creation_profiles_match_independent_file_vault_matrix() {
+        use crate::CreateCipher::{Aes, Serpent, Twofish};
+        use Credential::*;
+        use Fs::*;
+        use Kind::{Luks, Luks1, Veracrypt};
+        use Mode::{Privileged, Unprivileged};
+        let linux = &[Btrfs, Ext4, Xfs, Ntfs, Exfat, Fat32, Zfs][..];
+        let native = &[Ufs2, Ufs1, Ext4, Btrfs, Xfs, Ntfs, Exfat, Zfs][..];
+        let mut checked = 0;
+        for (os, kind, privileged, user) in [
+            ("linux", Luks1, linux, &[][..]),
+            ("linux", Luks, linux, &[]),
+            (
+                "linux",
+                Veracrypt,
+                linux,
+                &[Btrfs, Ext4, Xfs, Ntfs, Exfat, Fat32],
+            ),
+            ("macos", Veracrypt, &[], &[Exfat, Apfs, Fat32, Ntfs]),
+            ("freebsd", Veracrypt, native, &[]),
+            ("openbsd", Veracrypt, &[Ufs2, Ufs1, Ntfs, Exfat], &[]),
+            ("dragonfly", Luks1, &[Ufs1, Hammer2], &[]),
+            ("dragonfly", Veracrypt, &[Ufs1, Hammer2, Fat32], &[]),
+        ] {
+            for (mode, expected) in [(Privileged, privileged), (Unprivileged, user)] {
+                for action in [Action::Create, Action::Encrypt] {
+                    for fs in [
+                        Btrfs, Ext4, Xfs, Ntfs, Exfat, Fat32, Zfs, Ufs1, Ufs2, Hammer2, Apfs,
+                    ] {
+                        let base = policy(os, action, kind, mode, Some(fs), false);
+                        for credential in [Passphrase, Keyfile] {
+                            assert!(!base.clone().for_profile(credential, None).available);
+                            for cipher in [Aes, Serpent, Twofish] {
+                                let plan = base.clone().for_profile(credential, Some(cipher));
+                                assert_eq!(plan.available, expected.contains(&fs), "{plan:?}");
+                                assert_eq!(plan.cipher, Some(cipher));
+                                assert_eq!(plan.credential, Some(credential));
+                                if !plan.available {
+                                    assert!(plan.credential_classes.is_empty());
+                                    assert!(plan.create_ciphers.is_empty());
+                                }
+                                checked += 1;
+                            }
+                        }
+                    }
+                }
+                for action in [Action::Open, Action::Mount, Action::Decrypt] {
+                    let base = policy(os, action, kind, mode, None, false);
+                    for credential in [Passphrase, Keyfile] {
+                        assert_eq!(
+                            base.clone().for_profile(credential, None).available,
+                            !expected.is_empty()
+                        );
+                        assert!(!base.clone().for_profile(credential, Some(Aes)).available);
+                    }
+                }
+            }
+        }
+        assert_eq!(checked, 2112);
+    }
+
     #[test]
     fn dependencies_belong_to_one_action() {
         let vc = |action| {
