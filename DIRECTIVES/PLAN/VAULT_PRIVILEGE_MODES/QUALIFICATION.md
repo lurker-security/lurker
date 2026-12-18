@@ -33,6 +33,11 @@ mount each answer a different question. None proves a writable lifecycle.
   Keep DragonFly LUKS2 unavailable. Check for refusal before secret input,
   authorization, file creation, attachment or mutation. Update the expected
   result only with independent evidence for a new route.
+- [ ] On the assigned Apple silicon Mac, verify omitted mode and explicit
+  Unprivileged use the same VeraCrypt file workflow through close. Check
+  that discovery and the desktop keep Privileged unavailable. Reject the
+  explicit privileged request in both CLI and helper before any prompt
+  or state change, even with cached filesystem authorization.
 
 ## 2. Prove who does the work
 

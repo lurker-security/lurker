@@ -133,6 +133,12 @@ lurker unmount /home/alex/vault
   capabilities. Show the effective mode, backend and any filesystem
   authorization in human and JSON session results. Give CLI errors the
   same reasons as disabled controls. No secrets in discovery output.
+- [ ] For [macOS VeraCrypt file vaults](PLATFORMS.md#macos), keep
+  Unprivileged as the only mode. Omission and `--mode unprivileged`
+  use the same upstream login-session workflow. Grey out Privileged
+  and reject `--mode privileged` before requesting credentials. Explain
+  that macOS runs VeraCrypt file vaults as the login user. Any necessary
+  filesystem authorization leaves the vault mode unchanged.
 - [ ] In `lurker-desktop/src/logic.rs`, `main.rs` and `ui/app-window.slint`
   add two adjacent native Slint choices next to the vault method. Show
   them only for eligible file actions and a selected or identified LUKS or

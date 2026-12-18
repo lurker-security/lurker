@@ -15,7 +15,7 @@ lifecycle including raw open separately from a normal filesystem mount.
 | Linux × 6, LUKS2 | Existing dm-crypt | Candidate private cryptsetup storage backend | Stock dm-crypt exchanges 4 KiB-sector AES writes with the user engine |
 | Linux × 6, LUKS1 | Existing dm-crypt | Candidate same engine, separate format checks | Same test with PBKDF2 and 512-byte sectors |
 | Linux × 6, VeraCrypt | Existing cryptsetup TCRYPT | Existing private VeraCrypt and LKL | Both selectable by a non-root caller, sequential interoperability |
-| macOS, VeraCrypt | Candidate authorized native service | Existing login route, classify each filesystem step | Verify actual authority for exFAT, APFS and ZFS separately |
+| macOS, VeraCrypt | Unavailable by design | Upstream login-session route only | Verify filesystem authority for exFAT, APFS and ZFS separately |
 | FreeBSD, VeraCrypt | Existing private VeraCrypt and md | Candidate file-only engine with user FUSE or filesystem broker | Remove root crypto and prove user-sector persistence |
 | OpenBSD, VeraCrypt | Existing private VeraCrypt and vnd | Blocked with current engine, even for open only | Root handles credentials before the inner filesystem mount |
 | NetBSD, VeraCrypt | Candidate, engine missing | Candidate, engine missing | Establish a compatible maintained engine before either route |
@@ -155,11 +155,15 @@ broker can never supply missing user-level cryptography.
 
 ### macOS
 
-- [ ] Remove the Linux-only selector rejection for admitted files in
-  `lib.rs`. Stop reporting every row as privileged in `macos.rs`. Keep
-  normal file creation, native macFUSE, `hdiutil` attachment and busy-first
-  `diskutil` unmount in the login session. Check for implicit elevation
-  including upstream service subprocesses, especially during formatting.
+- [ ] Follow upstream for VeraCrypt file vaults. Keep creation, native
+  macFUSE, `hdiutil` attachment and busy-first `diskutil` unmount in the
+  login session. Do not add a privileged VeraCrypt service or reuse
+  physical-device authorization for files.
+- [ ] Allow explicit Unprivileged for eligible VeraCrypt files in
+  `lib.rs`. In `macos.rs`, report the effective mode for verified file
+  sessions instead of assigning every row `Privileged`. Preserve discovery
+  of external sessions and separate device checks.
+- [ ] Check for implicit elevation in upstream subprocesses during formatting.
   Split `--filesystem=none` from formatting if the combined operation
   would grant authority to the crypto engine.
 - [ ] Verify exFAT first, then FAT32, APFS, NTFS via the supported FSKit
@@ -167,14 +171,6 @@ broker can never supply missing user-level cryptography.
   including detection and export. An unavoidable authorized filesystem
   operation must be disclosed and scoped to the verified sole vdev.
   Do not run privileged ZFS detection opportunistically on other volumes.
-- [ ] For a distinct Privileged path, assess an administrator-installed,
-  signed helper with OS authorization, validated caller identity and
-  per-session scope. Prove genuine protected ownership and teardown of
-  the file-backed mapping without breaking login-session discovery or
-  user-only tools. If the only difference is adding sudo to the same
-  ordinary operation, leave Privileged disabled with a reason. Keep device
-  authorization separate. Test on the assigned Apple silicon Mac.
-  https://developer.apple.com/documentation/servicemanagement/smappservice
 
 ### FreeBSD
 

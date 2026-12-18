@@ -122,8 +122,9 @@ AC-6 and SC-39 give review criteria for least privilege and process isolation.
   descriptors, without disabling SELinux or AppArmor.
 - [ ] On FreeBSD evaluate Capsicum with pre-opened handles and reduced
   rights. On OpenBSD narrow `pledge` promises and lock `unveil` paths per
-  role. On macOS verify signed peer identity, narrow XPC services and
-  native authorization. On NetBSD and DragonFly verify native process,
+  role. On macOS verify the packaged engine's identity and confirm that
+  any filesystem authorization leaves VeraCrypt in the login session.
+  On NetBSD and DragonFly verify native process,
   descriptor, filesystem and resource restrictions individually. Record
   missing protections. Never equate embedded LKL's internal UID with
   host privilege isolation.
@@ -138,7 +139,6 @@ verification on the deployed system.
 - https://man.freebsd.org/cgi/man.cgi?query=capsicum&sektion=4
 - https://man.openbsd.org/pledge.2
 - https://man.openbsd.org/unveil.2
-- https://developer.apple.com/documentation/xpc
 - https://docs.kernel.org/userspace-api/landlock.html
 - https://docs.kernel.org/userspace-api/seccomp_filter.html
 - https://docs.kernel.org/userspace-api/no_new_privs.html
