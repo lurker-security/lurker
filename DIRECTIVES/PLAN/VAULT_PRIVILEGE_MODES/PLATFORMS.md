@@ -17,10 +17,11 @@ lifecycle including raw open separately from a normal filesystem mount.
 | Linux × 6, VeraCrypt | Existing cryptsetup TCRYPT | Existing private VeraCrypt and LKL | Both selectable by a non-root caller, sequential interoperability |
 | macOS, VeraCrypt | Candidate authorized native service | Existing login route, classify each filesystem step | Verify actual authority for exFAT, APFS and ZFS separately |
 | FreeBSD, VeraCrypt | Existing private VeraCrypt and md | Candidate file-only engine with user FUSE or filesystem broker | Remove root crypto and prove user-sector persistence |
-| OpenBSD, VeraCrypt | Existing private VeraCrypt and vnd | Candidate split with required filesystem authorization | Prove an independent user crypto provider and safe privileged filesystem attachment |
+| OpenBSD, VeraCrypt | Existing private VeraCrypt and vnd | Blocked with current engine, even for open only | Root handles credentials before the inner filesystem mount |
 | NetBSD, VeraCrypt | Candidate, engine missing | Candidate, engine missing | Establish a compatible maintained engine before either route |
 | DragonFly BSD, VeraCrypt | Existing private tcplay subset | Blocked with current engine and stable interfaces | No qualified user payload path independent of native mapping |
 | DragonFly BSD, LUKS1 | Existing legacy native adapter | Blocked with current adapter | Preserve existing behavior, no inference from Linux |
+| DragonFly BSD, LUKS2 | No native adapter | No user adapter | Outside the Linux LUKS2 target, keep unavailable |
 
 Other non-Linux LUKS ports remain in [native integration work](../BACKEND_INTEGRATIONS.md).
 Follow [stable eligibility](../../SPECS/DEVELOPMENT.md). Exclude custom host
@@ -192,8 +193,12 @@ broker can never supply missing user-level cryptography.
 
 - [ ] Preserve privileged native FFS synchronous writes, vnd identity,
   authenticated auxiliary generation, shutdown ordering and import limits.
-- [ ] Test a separate user-only VeraCrypt sector engine. Use an existing
-  local descriptor transport if available. Investigate whether a narrowly
+- [ ] Grey out Unprivileged, including when a user can authorize filesystem
+  work. Native FUSE mount and unmount require root. The current crypto
+  engine also requires root. Never offer a fully user-run FUSE route.
+- [ ] Revisit only if a separate user-only VeraCrypt sector engine can
+  unlock and serve the file independently of privileged FUSE setup.
+  Use an existing local descriptor transport if available. Investigate whether a narrowly
   authorized filesystem service can set up and release native FUSE while
   the data path stays under the user, then present only the clear view
   to the filesystem. Native `fuse_chan_fd` is evidence of a descriptor,
@@ -216,6 +221,10 @@ broker can never supply missing user-level cryptography.
 
 ### DragonFly BSD
 
+- [ ] Grey out Unprivileged for both LUKS1 and VeraCrypt. Report the
+  privileged encrypted-file attachment and mapper dependency, even for
+  raw open. Do not enable either based on FUSE presence, filesystem
+  authorization or group membership. Keep LUKS2 unavailable in both modes.
 - [ ] Keep the native privileged `lurker-tcplay` subset. Check the pinned
   source, wrapper, `SHA512-VC`, password/keyfile limits, native mapping
   identity, full initialization and final ciphertext sync. Test interchange

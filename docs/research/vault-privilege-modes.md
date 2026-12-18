@@ -191,14 +191,27 @@ daemon, permissions, persistence and close tests.
 - https://raw.githubusercontent.com/freebsd/freebsd-src/main/sbin/mount_fusefs/mount_fusefs.8
 - https://raw.githubusercontent.com/freebsd/freebsd-src/main/sys/kern/vfs_mount.c
 
-**OpenBSD.** The OS reserves native FUSE mount and unmount for the
-superuser. Upstream also configures `vnd` with `vnconfig`. Dropping
-privilege after setup is valuable but teardown still requires authority.
-The filesystem exception makes a separate broker worth studying. It would
-have to perform only filesystem operations while the key-bearing process
-stays unprivileged throughout. Upstream's elevated core cannot prove that.
+**OpenBSD 8.0.** A fully ordinary-user FUSE mount is ruled out. Both mount
+and unmount require the superuser. The kernel also checks privilege for
+`vnd` configuration. There are two mounts to distinguish here. VeraCrypt
+exports decrypted sectors through an auxiliary FUSE filesystem and attaches
+the image with `vnconfig` before Lurker mounts the user's inner filesystem.
+Even raw open uses that first stage. In the
+[BSD VeraCrypt adapter](../../lurker/crates/lurker-core/src/bsd/veracrypt.rs),
+`unlock_with_managed` passes credentials to `invoke` with
+`--filesystem=none`. The latter requires effective UID 0. The current
+engine therefore fails even the more permissive filesystem-only exception.
 
-- https://man.openbsd.org/fuse_mount.3
+An independently functioning user-owned sector service would change the
+question. A separate authorized process could be considered solely to
+attach the already decrypted view for filesystem work. This is unproven.
+Running the current core as root and dropping privilege later still fails.
+Keep Unprivileged disabled. A future split would still require administrator
+authority on every native FUSE mount and unmount.
+
+- https://man.openbsd.org/OpenBSD-8.0/fuse_mount.3
+- https://raw.githubusercontent.com/openbsd/src/master/sys/kern/vfs_syscalls.c#L109
+- https://raw.githubusercontent.com/openbsd/src/master/sys/dev/vnd.c#L385
 - https://raw.githubusercontent.com/veracrypt/VeraCrypt/7afc449f2bc69366e8b67b82ad66201325d318c3/src/Core/Unix/OpenBSD/CoreOpenBSD.cpp
 
 **NetBSD.** No current VeraCrypt adapter. PUFFS permits a useful
@@ -211,13 +224,29 @@ that a nested image path, cache flushing and writable operation will work.
 - https://man.netbsd.org/rump_ffs.8
 - https://www.usenix.org/legacy/event/usenix09/tech/full_papers/kantee/kantee_html/
 
-**DragonFly BSD.** The [private source manifest](../../lurker/native/dragonflybsd/tcplay/sources.json)
-pins DragonFly libtcplay. VeraCrypt compatibility depends on the
-wrapper's explicit header and credential subset. The stock 6.4 branch checks
-privilege in the vnode driver, restricts mapper control and disables FUSE
-writes. A successful privileged tcplay mount says little about a writable
-login-user route. The same OS constraints affect the existing LUKS1 path.
+**DragonFly BSD 6.4.2.** Keep both existing methods privileged only.
+In the [BSD file-open workflow](../../lurker/crates/lurker-core/src/bsd.rs),
+`attach_backing` associates the **encrypted** file with a vnode disk
+before either crypto activation and before the open-only return. The
+release branch checks `PRIV_ROOT` for `VNIOCATTACH`. The mapper control
+node defaults to root/operator 0640. The two engines then diverge.
 
+- [LUKS1](../../lurker/crates/lurker-core/src/bsd/dragonfly/linear.rs)
+  uses a protected metadata copy and a linear mapping, then native
+  cryptsetup. LUKS2 has no DragonFly adapter in the catalog.
+- The [tcplay wrapper](../../lurker/native/dragonflybsd/tcplay/wrapper.c)
+  accepts a vnode device for file vaults, checks its VeraCrypt subset,
+  and supplies the volume key to a device-mapper `crypt` target. The
+  [pinned library](../../lurker/native/dragonflybsd/tcplay/sources.json)
+  handling headers in userspace does not remove that dependency.
+
+Neither path qualifies for the filesystem exception. Independently,
+`fuse_vop_write` returns `EOPNOTSUPP` unconditionally in the stable branch.
+That blocks a straight port of Linux's writable FUSE design even with
+administrator approval. A future writable FUSE release alone would still
+leave both current crypto activation paths privileged.
+
+- https://www.dragonflybsd.org/download/
 - https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/ede102cd94449fe52fa9da25631d9f15af6d62ef/lib/libtcplay/tcplay.c
 - https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/DragonFly_RELEASE_6_4/sys/dev/disk/vn/vn.c
 - https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/DragonFly_RELEASE_6_4/sys/dev/disk/dm/device-mapper.c
