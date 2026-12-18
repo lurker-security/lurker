@@ -32,6 +32,8 @@ fn help(name: Option<&str>) -> AppResult<()> {
         for key in spec.options.split_whitespace() {
             let hint = match key {
                 _ if FLAGS.contains(&key) => String::new(),
+                "mode" if lurker_core::vault_modes::closing(spec.action) => " privileged|unprivileged (assert the owning mode)".into(),
+                "mode" => " privileged|unprivileged (LUKS or VeraCrypt file vault)".into(),
                 "cipher" => " aes|serpent|twofish".into(),
                 "recipient" => " RECIPIENT (repeatable)".into(),
                 "size" | "reduce-device-size" => " SIZE (512MiB, 4GiB)".into(),
@@ -72,7 +74,7 @@ fn help(name: Option<&str>) -> AppResult<()> {
         }
         line!("  {:<21} {}", spec.name, spec.purpose);
     }
-    line!("\nStorage   --method luks1|luks2|veracrypt|apple|apfs|geli|cgd|softraid|raid1c\nDirectory --method gocryptfs|cryfs|cryptomator|pefs\nFile      --method age|gnupg|openssl\n\n--cipher aes|serpent|twofish   --size 4GiB   --filesystem NAME\n--key-file FILE   --new-key-file FILE   --recipient RECIPIENT\n--color auto|always|never   --json where supported\nMount access follows filesystem and driver capabilities.");
+    line!("\nStorage   --method luks1|luks2|veracrypt|apple|apfs|geli|cgd|softraid|raid1c\nDirectory --method gocryptfs|cryfs|cryptomator|pefs\nFile      --method age|gnupg|openssl\n\n--mode privileged|unprivileged   LUKS and VeraCrypt file vaults only\n--cipher aes|serpent|twofish   --size 4GiB   --filesystem NAME\n--key-file FILE   --new-key-file FILE   --recipient RECIPIENT\n--color auto|always|never   --json where supported\nMount access follows filesystem and driver capabilities.");
     Ok(())
 }
 

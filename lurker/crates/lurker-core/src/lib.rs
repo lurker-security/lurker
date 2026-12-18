@@ -77,9 +77,6 @@ pub fn run(command: CommandAction, output: Output) -> AppResult<()> {
     }
     #[cfg(target_os = "macos")]
     {
-        if command.privilege_mode() == PrivilegeMode::Unprivileged {
-            return Err(AppError::new("The privilege mode selector is Linux-only. macOS already runs in your user session."));
-        }
         macos::run(command, output)
     }
     #[cfg(target_os = "linux")]
@@ -224,6 +221,20 @@ fn native_directory_request(command: &CommandAction) -> bool {
 }
 
 fn validate_platform(command: &CommandAction) -> AppResult<()> {
+    if command.privilege_mode() == PrivilegeMode::Unprivileged && !command.volume_type().is_directory() {
+        #[cfg(target_os = "macos")]
+        if !matches!(command,
+            CommandAction::Create(c) if c.volume_type == VolumeType::Veracrypt && c.source_kind == SourceKind::File
+        ) && !matches!(command,
+            CommandAction::Mount(c) if c.volume_type == VolumeType::Veracrypt && c.source.is_file()
+        ) && !matches!(command, CommandAction::Unmount(c) if matches!(c.volume_type, VolumeType::Veracrypt | VolumeType::Auto)) {
+            return Err(AppError::new("macOS login-user mode requires a VeraCrypt file vault."));
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        if !matches!(command.volume_type(), VolumeType::Auto) {
+            return Err(AppError::new("No qualified login-user file provider on this platform."));
+        }
+    }
     if command.privilege_mode() == PrivilegeMode::Unknown {
         return Err(AppError::new("Unknown session authority cannot authorize a command."));
     }

@@ -60,48 +60,137 @@ pub(crate) fn luks_header(path: &Path) -> Option<VolumeType> {
     }
 }
 
+#[cfg(any(test, target_os = "linux"))]
 fn use_user_vc(file: bool, supported_fs: bool, root: bool, ready: impl FnOnce() -> bool) -> bool {
     file && supported_fs && !root && ready()
 }
-fn access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<PrivilegeMode> {
+fn close_access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<PrivilegeMode> {
+    use PrivilegeMode::*;
+    let requested = req.requested_mode();
+    let mismatch = || AppError::new("Mode or method does not match the active file vault owner.");
+    #[allow(unused_mut)]
+    let mut owner = Privileged;
     #[cfg(target_os = "linux")]
-    {
-        if matches!(
-            req.action,
-            Action::Close | Action::Unmount | Action::SessionClose
-        ) && matches!(kind, VolumeType::Veracrypt | VolumeType::Auto)
-            && effective_uid() != 0
-        {
-            if crate::userspace::list_active_volumes()?
-                .iter()
-                .any(|v| matches_session(v, source))
-            {
-                return Ok(PrivilegeMode::Unprivileged);
+    if effective_uid() != 0 {
+        if let Some(actual) = crate::userspace::owner(source)? {
+            if (kind != VolumeType::Auto && kind != actual) || req.has("tag") {
+                return Err(mismatch());
             }
-        } else if kind == VolumeType::Veracrypt
-            && matches!(
-                req.action,
-                Action::Create | Action::Encrypt | Action::Mount | Action::Open | Action::Decrypt
-            )
-        {
-            let file = if matches!(req.action, Action::Create | Action::Encrypt) {
-                storage_kind(source)? == SourceKind::File
-            } else {
-                source.is_file()
-            };
-            let fs = matches!(
-                req.text("filesystem"),
-                None | Some("ext4" | "btrfs" | "exfat" | "fat32" | "xfs" | "ntfs")
-            );
-            if use_user_vc(file, fs, effective_uid() == 0, || {
-                crate::userspace::veracrypt_readiness(req.action != Action::Open).is_ok()
-            }) {
-                return Ok(PrivilegeMode::Unprivileged);
+            owner = Unprivileged;
+        }
+    }
+    #[cfg(target_os = "macos")]
+    if matches!(kind, VolumeType::Auto | VolumeType::Veracrypt) {
+        let sessions = crate::list_active_volumes()?;
+        let mut matches = sessions.iter().filter(|v| matches_session(v, source));
+        if let Some(row) = matches.next() {
+            if matches.next().is_some() {
+                return Err(mismatch());
+            }
+            if row.privilege_mode == Unprivileged
+                && row.source_path.as_ref().is_some_and(|p| p.is_file())
+            {
+                owner = Unprivileged;
+            }
+        }
+        if requested.is_some() && owner != Unprivileged {
+            return Err(mismatch());
+        }
+    }
+    if let Some(mode) = requested {
+        if mode != owner {
+            return Err(mismatch());
+        }
+        if owner == Privileged {
+            if !source.is_file() && !source.is_dir() {
+                return Err(mismatch());
+            }
+            #[cfg(target_os = "linux")]
+            {
+                let target = crate::linux::resolve_umount_target(source, req.text("tag"))?;
+                if !target.mapper_name.starts_with("lurker_") {
+                    return Err(mismatch());
+                }
+                // For a mountpoint require a single loop backing. File targets
+                // are also checked against the live loop inode during teardown.
+                if target.target_kind == ResolvedTargetKind::Mountpoint {
+                    let mapper = fs::canonicalize(target.mapper_path).map_err(|_| mismatch())?;
+                    let slaves = Path::new("/sys/class/block")
+                        .join(mapper.file_name().ok_or_else(mismatch)?)
+                        .join("slaves");
+                    let mut entries = fs::read_dir(slaves).map_err(|_| mismatch())?;
+                    let dev = entries.next().and_then(Result::ok).ok_or_else(mismatch)?;
+                    if entries.next().is_some() || !dev.path().join("loop/backing_file").is_file() {
+                        return Err(mismatch());
+                    }
+                }
+            }
+            #[cfg(not(target_os = "linux"))]
+            if !matches!(
+                kind,
+                VolumeType::Veracrypt | VolumeType::Luks1 | VolumeType::Auto
+            ) || !matches!(std::env::consts::OS, "freebsd" | "openbsd" | "dragonfly")
+            {
+                return Err(mismatch());
             }
         }
     }
-    let _ = (req, kind, source);
-    Ok(PrivilegeMode::Privileged)
+    Ok(owner)
+}
+
+fn access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<PrivilegeMode> {
+    use PrivilegeMode::*;
+    if vault_modes::closing(req.action) {
+        if req.requested_mode().is_some()
+            || matches!(
+                kind,
+                VolumeType::Auto | VolumeType::Luks | VolumeType::Luks1 | VolumeType::Veracrypt
+            )
+        {
+            return close_access(req, kind, source);
+        }
+        return Ok(Privileged);
+    }
+    if !matches!(
+        req.action,
+        Action::Create | Action::Encrypt | Action::Mount | Action::Open | Action::Decrypt
+    ) {
+        return Ok(Privileged);
+    }
+    let create = matches!(req.action, Action::Create | Action::Encrypt);
+    let file = if create {
+        !kind.is_directory() && storage_kind(source)? == SourceKind::File
+    } else {
+        source.is_file()
+    };
+    let fs = req.text("filesystem").and_then(CreateFilesystem::parse);
+    if let Some(mode) = req.requested_mode() {
+        if !file {
+            return Err(AppError::new("--mode requires a regular file vault."));
+        }
+        if req.has("tag")
+            && (mode != Privileged || !matches!(kind, VolumeType::Luks | VolumeType::Luks1))
+        {
+            return Err(AppError::new("--tag requires a native Linux LUKS mapping."));
+        }
+        return vault_modes::choice(req.action, kind, mode, fs).require();
+    }
+    if kind == VolumeType::Veracrypt {
+        #[cfg(target_os = "macos")]
+        if file {
+            return Ok(Unprivileged);
+        }
+        #[cfg(target_os = "linux")]
+        if use_user_vc(
+            file,
+            fs != Some(CreateFilesystem::Zfs),
+            effective_uid() == 0,
+            || crate::userspace::veracrypt_readiness(req.action != Action::Open).is_ok(),
+        ) {
+            return Ok(Unprivileged);
+        }
+    }
+    Ok(Privileged)
 }
 
 impl Request {
@@ -206,6 +295,11 @@ impl Request {
                     if let Some(backend) =
                         file_crypto::operations::detect(source)?.and_then(FileBackend::parse)
                     {
+                        if self.has("mode") {
+                            return Err(AppError::new(
+                                "--mode does not apply to single-file encryption.",
+                            ));
+                        }
                         return Ok(Route::File(backend));
                     }
                 }
@@ -244,6 +338,15 @@ impl Request {
             return Err(AppError::new("sessionClose is available on Linux and BSD."));
         }
         let privilege_mode = access(self, kind, source)?;
+        if self.has("tag")
+            && (privilege_mode == PrivilegeMode::Unprivileged
+                || !matches!(
+                    kind,
+                    VolumeType::Luks | VolumeType::Luks1 | VolumeType::Auto
+                ))
+        {
+            return Err(AppError::new("--tag requires a native Linux LUKS mapping."));
+        }
         let tag = self.text("tag").map(str::to_owned);
         let keyfile = self.path("key-file").map(Path::to_owned);
         let peer_sources = self
@@ -256,7 +359,7 @@ impl Request {
             if kind.is_directory() {
                 self.only("method key-file")?
             } else {
-                self.only("method force size filesystem member key-file cipher")?
+                self.only("method mode force size filesystem member key-file cipher")?
             }
             let source_kind = if kind.is_directory() {
                 SourceKind::Directory
@@ -305,7 +408,7 @@ impl Request {
                 keyfile,
             })
         } else if mount {
-            self.only("method key-file tag member degraded")?;
+            self.only("method mode key-file tag member degraded")?;
             if kind.is_directory() && tag.is_some() {
                 return Err(AppError::new("Tags require LUKS."));
             }
@@ -372,6 +475,37 @@ mod tests {
     use super::*;
     fn route(args: &[&str]) -> AppResult<Route> {
         Request::parse(&args.iter().map(Into::into).collect::<Vec<_>>())?.route(&Secrets::default())
+    }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn explicit_mode_refuses_before_credentials_and_mutation() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = dir.path().join("new");
+        let path = vault.to_str().unwrap();
+        for kind in ["luks1", "luks2"] {
+            assert!(route(&[
+                "create",
+                "--method",
+                kind,
+                "--mode=unprivileged",
+                "--size",
+                "1GiB",
+                path
+            ])
+            .is_err());
+            assert!(!vault.exists());
+        }
+        assert!(route(&[
+            "open",
+            "--method",
+            "veracrypt",
+            "--mode",
+            "privileged",
+            dir.path().to_str().unwrap()
+        ])
+        .is_err());
+        assert!(route(&["close", "--mode", "unprivileged", path]).is_err());
+        assert!(route(&["close", "--mode", "privileged", path]).is_err());
     }
     #[test]
     fn authority_selection_is_lazy_and_least_privileged() {

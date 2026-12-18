@@ -1430,6 +1430,29 @@ fn create(runtime: &Runtime, tools: &Tools, c: CreateCommand, output: Output) ->
     Ok(())
 }
 
+/// Resolve a live or recoverable login-user session by exact target or inode.
+/// Never infer authority from a display name, a UUID, or current helper readiness.
+pub(crate) fn owner(source: &Path) -> AppResult<Option<VolumeType>> {
+    let path = runtime_path()?;
+    if !path.exists() { return Ok(None); }
+    secure_directory(&path)?;
+    let target = absolute_path(source).unwrap_or_else(|_| source.to_owned());
+    let id = fs::metadata(&target).ok().map(|m| (m.dev(), m.ino()));
+    let mut owner = None;
+    for (dir, s) in sessions_in(&path)? {
+        let identity = (s.source_device, s.source_inode);
+        if s.source == target && id.is_some_and(|current| current != identity) {
+            return Err(AppError::new("Container was replaced. Refusing ambiguous close."));
+        }
+        if s.source == target || id == Some(identity) || s.mountpoint == target || raw_path(&dir) == target {
+            if owner.replace(VolumeType::Veracrypt).is_some() {
+                return Err(AppError::new("Target matches multiple login-user vaults."));
+            }
+        }
+    }
+    Ok(owner)
+}
+
 pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     if crate::effective_uid() == 0 {
         return Ok(Vec::new());
