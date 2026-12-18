@@ -69,7 +69,7 @@ def run_signature(case, context):
         case.block("setup", {"capability": "signature-storage", "path": "/tmp", "required": needed, "available": available})
     scripts = dict(script_bytes(inputs, "signatures", SCRIPTS))
     argv, control = protected_program(identity.sudo, administrator_python(), scripts)
-    argv.extend(["--worker", "--disposable", str(path)])
+    argv.extend(["--worker", "--disposable", "--sha256", record["sha256"], str(path)])
     env = private_environment(case, inputs)
     case.cleanup = "unknown"
     result = case.operation("native-signatures", argv, case.work, env, timeout_seconds=2000, control_input=control)
