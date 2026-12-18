@@ -1,0 +1,98 @@
+--- a/lib/crypto_backend/crypto_gcrypt.c
++++ b/lib/crypto_backend/crypto_gcrypt.c
+@@ -149 +149 @@
+-#if HAVE_DECL_GCRY_KDF_ARGON2 && !USE_INTERNAL_ARGON2
++#if HAVE_DECL_GCRY_KDF_ARGON2 && !USE_INTERNAL_ARGON2 && !HAVE_ARGON2_H
+@@ -257 +257 @@
+-	if (gcry_md_open(&h->hd, h->hash_id, flags)) {
++	if (gcry_md_open(&h->hd, h->hash_id, flags | GCRY_MD_FLAG_SECURE)) {
+@@ -325 +325 @@
+-	if (gcry_md_open(&h->hd, h->hash_id, flags)) {
++	if (gcry_md_open(&h->hd, h->hash_id, flags | GCRY_MD_FLAG_SECURE)) {
+@@ -416 +416 @@
+-#if HAVE_DECL_GCRY_KDF_ARGON2 && !USE_INTERNAL_ARGON2
++#if HAVE_DECL_GCRY_KDF_ARGON2 && !USE_INTERNAL_ARGON2 && !HAVE_ARGON2_H
+@@ -554 +554 @@
+-#if HAVE_DECL_GCRY_KDF_ARGON2 && !USE_INTERNAL_ARGON2
++#if HAVE_DECL_GCRY_KDF_ARGON2 && !USE_INTERNAL_ARGON2 && !HAVE_ARGON2_H
+@@ -590 +590 @@
+-	if (gcry_cipher_open(hd, cipher_id, mode_id, 0))
++	if (gcry_cipher_open(hd, cipher_id, mode_id, GCRY_CIPHER_SECURE))
+--- a/lib/utils_safe_memory.c
++++ b/lib/utils_safe_memory.c
+@@ -15 +14,0 @@
+-	bool locked;
+@@ -49,2 +48,3 @@
+-	alloc = malloc(size + OVERHEAD);
+-	if (!alloc)
++	alloc = mmap(NULL, size + OVERHEAD, PROT_READ | PROT_WRITE,
++		     MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++	if (alloc == MAP_FAILED)
+@@ -56,3 +56,6 @@
+-	/* Ignore failure if it is over limit. */
+-	if (!mlock(alloc, size + OVERHEAD))
+-		alloc->locked = true;
++	/* No page sharing with a shorter lived allocation. Fail closed. */
++	if (madvise(alloc, size + OVERHEAD, MADV_DONTDUMP) ||
++	    mlock(alloc, size + OVERHEAD)) {
++		munmap(alloc, size + OVERHEAD);
++		return NULL;
++	}
+@@ -67 +70 @@
+-	volatile size_t *s;
++	size_t len;
+@@ -78,8 +81,2 @@
+-	if (alloc->locked) {
+-		munlock(alloc, alloc->size + OVERHEAD);
+-		alloc->locked = false;
+-	}
+-
+-	s = (volatile size_t *)&alloc->size;
+-	*s = 0x55aa55aa;
+-	free(alloc);
++	len = alloc->size + OVERHEAD;
++	munmap(alloc, len);
+--- a/lib/luks1/keyencryption.c
++++ b/lib/luks1/keyencryption.c
+@@ -53 +53,2 @@
+-	log_dbg(ctx, "Using dmcrypt to access keyslot area.");
++	/* Private provider never creates a temporary mapping. */
++	return -ENOTSUP;
+--- a/lib/utils_storage_wrappers.c
++++ b/lib/utils_storage_wrappers.c
+@@ -154,0 +155 @@
++	flags |= CSW_DISABLE_DMCRYPT | CSW_DISABLE_KCAPI;
+--- a/lib/luks2/luks2_disk_metadata.c
++++ b/lib/luks2/luks2_disk_metadata.c
+@@ -212 +212,4 @@
+-	/* FIXME: sanity check checksum alg. */
++	if (hdr_size != LUKS2_HDR_16K_LEN ||
++	    (strncmp(hdr->checksum_alg, "sha256", sizeof(hdr->checksum_alg)) &&
++	     strncmp(hdr->checksum_alg, "sha512", sizeof(hdr->checksum_alg))))
++		return -EINVAL;
+@@ -536,8 +538,0 @@
+-	if (r) {
+-		log_dbg(cd, "Repairing JSON metadata.");
+-		/* try to correct known glitches */
+-		LUKS2_hdr_repair(cd, jobj_hdr);
+-
+-		/* run validation again */
+-		r = LUKS2_hdr_validate(cd, jobj_hdr, length);
+-	}
+@@ -704,0 +700,16 @@
++	/* Refuse repair and ambiguous copies, including duplicate JSON keys. */
++	if (state_hdr1 != HDR_OK || state_hdr2 != HDR_OK ||
++	    memcmp(hdr_disk1.uuid, hdr_disk2.uuid, sizeof(hdr_disk1.uuid)) ||
++	    memcmp(hdr_disk1.label, hdr_disk2.label, sizeof(hdr_disk1.label)) ||
++	    memcmp(hdr_disk1.subsystem, hdr_disk2.subsystem, sizeof(hdr_disk1.subsystem)) ||
++	    memcmp(hdr_disk1.checksum_alg, hdr_disk2.checksum_alg, sizeof(hdr_disk1.checksum_alg)) ||
++	    memcmp(json_area1, json_area2, LUKS2_HDR_16K_LEN - LUKS2_HDR_BIN_LEN)) {
++		r = -EINVAL;
++		goto err;
++	}
++	const char *encoded = crypt_jobj_to_string_on_disk(jobj_hdr1);
++	if (!encoded || strlen(encoded) != json_area_end1 || memcmp(encoded, json_area1, json_area_end1)) {
++		r = -EINVAL;
++		goto err;
++	}
++
