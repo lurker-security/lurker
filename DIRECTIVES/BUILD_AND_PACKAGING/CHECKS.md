@@ -18,7 +18,9 @@ On Linux and BSD, R05 runs `session_close::tests::timeout_leaves_worker_alive_to
 in the checkout. Verify that the deadline expires while the worker is still
 alive. Record the worker observation. The CLI reserves exit code 124 for
 an unfinished close.
-On DragonFly BSD, Y03 runs the nine named native controls in
+
+The stable DragonFly BSD profile excludes Y03 and the writable FUSE adapter.
+For historical reference, the nine native adapter controls live in
 `lurker/native/folder/gocryptfs/dragonfly/adapter_test.go`. Use the
 [pinned Go inputs](../ENVIRONMENT_SETUP/HOSTS.md#dragonfly-native-go-component-inputs)
 and [Y03 expectations](../TEST_SUITES/platforms/DRAGONFLYBSD.md).
@@ -51,7 +53,7 @@ dependent work if the proof is missing or mismatched. Leave the driver unchanged
 
 ### Native development scripts
 
-DragonFly Y03 uses `freeze.py` and `build.py` in
+The inactive DragonFly Y03 recipe uses `freeze.py` and `build.py` in
 `tools/build/backends/dragonfly/`. The native adapter, patches,
 ABI probe and Go tests stay in `lurker/native/folder/gocryptfs/dragonfly/`.
 

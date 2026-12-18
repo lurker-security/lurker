@@ -3,16 +3,16 @@
 
 | Target | Bootstrap and native install | Required profile checks |
 | --- | --- | --- |
-| archlinux | pacman, then pacman package install | Matching kernel headers, write-enabled UFS, FUSE2/FUSE3 and Fontconfig fonts |
-| debian | APT, then local DEB install | dpkg-deb, matching kernel modules, corrected UFS2 driver and X11/Wayland dependencies |
-| ubuntu | APT, then local DEB install | dpkg-deb, booted UFS write module, corrected UFS2 and session-authorized user FUSE |
-| fedora | DNF, then local RPM install | rpmbuild, matching kernel-devel, filesystem drivers and user FUSE |
-| opensuse | Zypper, then local RPM install | Leap package identity, rpmbuild, UFS module configuration and native UFS2 driver |
+| archlinux | pacman, then pacman package install | makepkg, FUSE2/FUSE3 and Fontconfig fonts |
+| debian | APT, then local DEB install | dpkg-deb, user FUSE and X11/Wayland dependencies |
+| ubuntu | APT, then local DEB install | dpkg-deb and session-authorized user FUSE |
+| fedora | DNF, then local RPM install | rpmbuild, native filesystem drivers and user FUSE |
+| opensuse | Zypper, then local RPM install | Leap package identity, rpmbuild and FUSE development libraries |
 | gentoo | Portage, then merge the local repository package | Verified distfile, package keywords, USE flags and running kernel configuration |
 | freebsd | pkg, then native package add | GEOM, GELI, PEFS module, FUSE, marker5 guardian and correct 512-byte provider support |
 | netbsd | pkgin or pkg_add, then native package add | CGD, WAPBL, user mounts, puffs permissions and the NTFS socket limit |
 | openbsd | pkg_add | bioctl, vnconfig, two independent mirror members, native readers and trusted CryFS |
-| dragonflybsd | pkg, then native package add | Native cryptsetup, dmsetup, HAMMER2 and private tcplay. Check writable FUSE separately. |
+| dragonflybsd | pkg, then native package add | Native cryptsetup, dmsetup, HAMMER2 and private tcplay. |
 | macos | Xcode command line tools and Homebrew, then app copy from DMG | Native arm64 tools, external macFUSE, FUSE-T FSKit, guardian and graphical login session |
 
 For a disposable VM that retains repeated native builds, use 80 GiB as an
@@ -27,8 +27,8 @@ and [QA estimates](../TEST_SUITES/PACKAGE_INSTALLATION.md#test-stages-and-capaci
 Use the [six Linux distribution setup profiles](LINUX.md) for package names, kernel/module configuration and host driver installation.
 
 - **FreeBSD.** Install X11, sudo, FUSE, PEFS matching the running kernel and the [external guardian](native/freebsd/lkl/README.md) for XFS/Btrfs. Enable the user mount sysctl and device permissions. Install the `patch`, `yasm`, and `pcsc-lite` packages for source tests and native VeraCrypt builds. Supply SQLite for the selected Python. Setup checks the import and selects the matching binding, such as `py315-sqlite3` for Python 3.15. The native source tests use the guardian client source and generated headers from the setup cache. Configure the [optional shutdown service](native/freebsd/README.md) only for its assigned cohort.
-  When the ports and kmods catalogs disagree, match the `FreeBSD_version` annotation of `pefs-kmod` and `hammer2` to `sysctl -n kern.osreldate`. Keep exactly one matching version of each. The guardian builder can reuse the verified LKL distfile from the FreeBSD ports mirror.
-  Install the native `libfsapfs` package for the read-only APFS import case.
+  When the ports and kmods catalogs disagree, match the `FreeBSD_version` annotation of `pefs-kmod` to `sysctl -n kern.osreldate`. Keep exactly one matching version. The guardian builder can reuse the verified LKL distfile from the FreeBSD ports mirror.
+  Leave the experimental APFS reader inactive.
   Install `exfat-utils` to format the disposable exFAT backing for the CryFS case.
 - **NetBSD.** Install the X11 sets and pkgsrc tools. Check the [puffs, perfuse and ReFUSE capabilities](native/netbsd/README.md), permit user mounts and grant the intended group access to puffs. Do not replace base libraries to qualify stable support. Provide CGD, FFS with WAPBL, and the drivers for each selected filesystem. On the assigned N06 guest, install the [ZFS shutdown hook](native/netbsd/README.md#zfs-shutdown-hook-for-n06) to export the test pool before CGD teardown. Preserve existing shutdown hooks.
   On 11.1, Apply supplies missing X11 headers, Xvfb and fonts, prepares `/tmp/.X11-unix` and raises `kern.sbmax` to at least 4194304 for libperfuse. Run Apply after a reboot if the temporary X11 directory disappeared.
@@ -36,17 +36,14 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   Install `pcsc-lite` for the VeraCrypt package build. The base system supplies FUSE and its pkg-config data.
   Install `gpatch`. Setup selects `/usr/local/bin/gpatch` as `patch` in the lab workspace for source tests.
   Install `gcc`, `binutils`, `gsed` and `coreutils` for the OpenBSD LKL tool check. It compiles one object with `egcc` and reads the object format with GNU `objdump`.
-  Install `libfsapfs` and `libfsxfs` from the native package repository. These packages supply the read-only APFS and XFS mount tools for V03 and O05. Use the base `mount_ext2fs` for compatible ext4 images.
+  Use the native readers selected by the stable profile. Leave the experimental import tools inactive.
   Setup installs `ntfs_3g` and `exfat-fuse` for writable NTFS and exFAT. These packages supply `mkntfs`, `ntfs-3g`, `mkexfatfs`, and `mount.exfat-fuse`.
   Check the build account's per-process data limit with `ulimit -Hd`. On OpenBSD 8.0 the default 1536 MiB limit can exhaust memory while compiling the desktop app. The stock `build` class provides 2560 MiB. For a dedicated build login using the default class, run `sudo /usr/sbin/usermod -L build "$(id -un)"` in that account. Reconnect over SSH and check `id -c` and `ulimit -Hd` (2621440 KiB) before Apply. Setup records both limits in bytes and leaves login classes under administrator control.
 - **DragonFly BSD.** Use the stable [reference system](../TEST_SUITES/SCOPE.md).
   Install repository Rust, Python, cryptsetup, dmsetup and HAMMER2 tools.
   Build the private tcplay wrapper. Keep normal kernel storage settings.
-  The current build profile also pulls in libfuse2, fusefs-exfat, exfat-utils
-  and native `jextract` for Cryptomator's Java bindings.
-  On 6.4.2, native LUKS1/UFS1 works but `fuse.ko` is absent. Leave operations
-  requiring writable FUSE unavailable. Setup currently flags the missing
-  module. Do not follow its suggestion to switch to a development OS.
+  Stay on 6.4 with LUKS1 and VeraCrypt. The stable profile omits directory
+  engines, writable FUSE and the development kernel upgrade.
   If pkg lacks age or direnv, Apply builds the pinned tools with native Go
   and its public checksum database in the login user's SDK cache.
   Supply SQLite for the selected Python. For example, Python 3.14 uses `py314-sqlite3`. Setup reuses a working binding. Install `patch` from the native repository. Setup gives its GNU executable the command name `patch` in the lab workspace for source tests and native builds.

@@ -226,7 +226,7 @@ Confirm that cleanup leaves shared files and recovery evidence intact.
 
 ## Native checks to retain
 
-Keep B01–B03, R05 and DragonFly Y03 in explicit source validation only.
+Keep B01–B03 and R05 in explicit source validation only.
 Preserve their applicability, assertions, skip rules and logs. For `all`,
 run B04 and the applicable package creation and audit part of B05 once.
 Verify the staged inventory independently. Compare the native package with
@@ -258,8 +258,8 @@ lurker-build validate --repo . --commit PRODUCT_COMMIT
 ```
 
 The command checks out the selected commit. It runs B01, B02 and B03 on
-all targets. It runs R05 on Linux and BSD. It runs Y03 only on DragonFly
-BSD. Use the [source check requirements](CHECKS.md#source-validation) for
+all targets. It runs R05 on Linux and BSD. DragonFly 6.4 skips the development-only
+Y03 adapter checks. Use the [source check requirements](CHECKS.md#source-validation) for
 native tools and pinned inputs.
 
 The command prints the paths to the JSON and HTML

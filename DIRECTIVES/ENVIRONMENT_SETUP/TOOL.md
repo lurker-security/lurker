@@ -39,8 +39,9 @@ Keep the four remote roots separate. Keep credentials and device assignments
 outside Git. Never assign a shared system disk as scratch storage.
 The [profiles](../../tools/environment/src/lurker_lab/environment/profiles/)
 give the reference releases. Setup checks the actual prerequisites on the
-selected release. The NetBSD FUSE recipe requires NetBSD 11. Kernel headers
-and modules must match the running kernel where specified.
+selected release. The NetBSD FUSE recipe requires NetBSD 11. On Linux, check the
+[stable kernel capabilities](LINUX.md#kernel-and-filesystem-preparation)
+using the running distribution kernel.
 
 ## Run setup
 
