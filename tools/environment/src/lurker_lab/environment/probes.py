@@ -60,8 +60,6 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
         definitions.pop("go")
     if "cryptomator" not in engines:
         definitions.pop("maven")
-    elif identity.system == "DragonFly":
-        definitions["jextract"] = ["--version"]
     if profile["rust"] == "rustup":
         definitions["rustup"] = ["--version"]
     if identity.system == "Darwin":
@@ -106,7 +104,7 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
         if identity.system == "NetBSD":
             package_args = ["-V"]
         probes.append(tool_probe(native_package, host, environment, package_args))
-    if identity.system in ("Linux", "FreeBSD", "DragonFly"):
+    if identity.system in ("Linux", "FreeBSD"):
         ready = os.access("/dev/fuse", os.R_OK | os.W_OK)
         probes.append(capability("fuse.device-access", {"read": True, "write": True}, {"accessible": ready}, ready,
                                  "Enable the native FUSE device for the login account."))

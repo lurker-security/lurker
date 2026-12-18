@@ -40,7 +40,8 @@ def prepare(host, identity, profile, cache, journal, *, apply):
     if host.id != "dragonflybsd":
         return {}, [], []
     env = tool_environment(host, profile)
-    go = host.tools.get("go")
+    # The vault-only build no longer needs the gocryptfs Go SDK.
+    go = host.tools.get("go") or resolve_tool("go", host, env)
     paths, changes = {}, []
     native_age = resolve_tool("age", host, env) and supports_pq(resolve_tool("age-keygen", host, env), env)
     if not native_age and "age" not in host.tools and "age-keygen" not in host.tools:

@@ -77,17 +77,16 @@ class ProbeTests(unittest.TestCase):
             with self.subTest(host=host):
                 self.assertTrue(excluded.isdisjoint(load_profile(host)["packages"]))
 
-    def test_dragonfly_cryptomator_setup_installs_and_probes_native_jextract(self):
+    def test_dragonfly_stable_vault_setup_needs_no_writable_fuse_or_jdk(self):
         profile = load_profile("dragonflybsd")
-        self.assertIn("jextract", profile["packages"])
+        self.assertRegex("6.4.2-RELEASE", profile["release_pattern"])
+        self.assertEqual(profile["directory_engines"], [])
+        self.assertTrue({"jextract", "fusefs-ntfs", "fusefs-ext2", "fusefs-exfat"}.isdisjoint(profile["packages"]))
         identity = SimpleNamespace(system="DragonFly")
         with patch("lurker_lab.environment.probes.tool_probe", return_value={"observed": {}, "status": "ready"}) as probe:
-            probe_capabilities(self.host, identity, profile)
-            jextract, = [call.args for call in probe.call_args_list if call.args[0] == "jextract"]
-            self.assertEqual(jextract[-1], ["--version"])
-            probe.reset_mock()
-            probe_capabilities(self.host, identity, profile | {"directory_engines": ["cryfs"]})
-            self.assertNotIn("jextract", [call.args[0] for call in probe.call_args_list])
+            rows = probe_capabilities(self.host, identity, profile)
+            self.assertNotIn("fuse.device-access", [row.get("id") for row in rows])
+            self.assertTrue({"jextract", "java", "maven"}.isdisjoint(call.args[0] for call in probe.call_args_list))
 
     def test_linux_xkbcommon_does_not_hide_missing_x11_or_wayland_development_inputs(self):
         profile = {'manager': 'apt', 'rust': 'system', 'directory_engines': ['cryfs']}

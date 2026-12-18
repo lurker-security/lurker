@@ -98,7 +98,7 @@ class WorkerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
             root = Path(directory)
             host, identity, request = self.inputs(root, 'dragonflybsd')
-            identity = replace(identity, system='DragonFly', release='6.5-SYNTHETIC', distribution='', distribution_release='')
+            identity = replace(identity, system='DragonFly', release='6.4.2-RELEASE', distribution='', distribution_release='')
             request['identity'] = identity.record()
             native_lock = {'manager': 'pkg', 'packages': {}}
             atomic_json(root/'dependency-lock.json', native_lock)
@@ -115,7 +115,7 @@ class WorkerTests(unittest.TestCase):
                 stack.enter_context(patch('lurker_lab.environment.worker.'+name, return_value=value))
             stack.enter_context(patch('lurker_lab.environment.worker.report_runtime.prepare', return_value=(
                 {'site': '/private/report-site'}, [], {'id': 'report.runtime', 'status': 'ready'})))
-            stack.enter_context(patch.object(dragonfly, 'prepare', return_value=([], dragonfly.EXPECTED)))
+            stack.enter_context(patch.object(dragonfly, 'prepare', side_effect=AssertionError('development FUSE')))
             prepare = stack.enter_context(patch.object(x11_directory, 'prepare', return_value=([], x11_directory.EXPECTED)))
             mapper = stack.enter_context(patch.object(dragonfly_mapper, 'prepare', return_value=([], dragonfly_mapper.EXPECTED)))
             result = execute(request, root)

@@ -149,9 +149,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         native_changes, settings = freebsd.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
     if host.id == "dragonflybsd":
-        from . import dragonfly, dragonfly_mapper, x11_directory
-        native_changes, settings = dragonfly.prepare(identity, job, apply=request["action"] == "apply")
-        changes.extend(native_changes)
+        from . import dragonfly_mapper, x11_directory
         mapper_changes, mapper = dragonfly_mapper.prepare(identity, job, apply=request['action'] == 'apply')
         changes.extend(mapper_changes)
         capabilities.append(capability(
@@ -306,10 +304,6 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         if not python:
             python = next((item['observed'].get('path') for item in capabilities if item['id'] == 'tool.python'), None)
         capabilities.extend(macos.capabilities(identity, python))
-    if host.id == "dragonflybsd":
-        capabilities.append(capability(
-            "setting.dragonfly.stock-fuse", dragonfly.EXPECTED, settings, settings == dragonfly.EXPECTED,
-            "Use a DragonFly kernel with writable stock fuse.ko (6.5-DEVELOPMENT), then run Apply."))
     if host.id == "netbsd":
         capabilities.append(capability("setting.netbsd.puffs", netbsd.EXPECTED, settings,
                                        settings == netbsd.EXPECTED, "Apply the native NetBSD puffs setup settings."))
