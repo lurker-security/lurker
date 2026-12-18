@@ -8,7 +8,7 @@ The lower-level input flow alone leaves helper-action absence unverified.
 
 ## Fixed display profile
 
-Require one visible 1340 × 860 window and 100% scale on a private authenticated Xvfb.
+Require one visible 1160 × 820 window and 100% scale on a private authenticated Xvfb.
 Verify the original application and display before each command.
 Require a fresh reply from the original event loop at each checkpoint.
 For a field check, select all and copy. Compare the focused window's selection with the expected value in memory.
@@ -23,26 +23,24 @@ Use a printable ASCII path for this input profile. Refuse an existing target ent
 Generate two independent 32-character test values in memory. Require them to differ.
 Send all typed text through the private input pipe.
 
-| Field | Click point |
-| --- | --- |
-| Location | x=600, y=344 |
-| Filename | x=550, y=416 |
-| Passphrase | x=600, y=658 |
-| Confirmation | x=600, y=725 |
+Use Vault → Create. Enter the complete target path and `512MiB`.
+Select all before each edit. Click each field at its host-specific position.
 
-For each field, click, select all, and type the complete value.
-Set Location to the private target directory. Set Filename to `refused.luks`.
-Keep the default Linux file-container format and size.
-Use these steps on each host with its native coordinates.
+| Field | Linux, FreeBSD, DragonFly BSD | NetBSD, OpenBSD |
+| --- | --- | --- |
+| Destination | (600, 353) | (600, 297) |
+| Size | (550, 411) | (550, 355) |
+| New passphrase | (600, 468) | (600, 412) |
+| Confirm | (600, 526) | (600, 470) |
 
-1. Fill all four fields. Read back Passphrase, Confirmation, Location and Filename, in that order.
+1. Fill all four fields. Read back Passphrase, Confirmation, Destination and Size, in that order.
 2. Replace Confirmation with the first value and verify the match. Do not click Create.
 3. Restore the second value. Verify Confirmation and Passphrase again. Require different values.
-4. Check the original directory. Click Create once at x=1090, y=788.
+4. Check the original directory. Click Create once at (1004, 780). Dismiss the error with Escape.
 5. Verify the unequal Confirmation and original Passphrase after the click.
 
 Each comparison expects a different value from the previous comparison. Reject a stale selection.
-Require all 44 input actions in order. FreeBSD needs one additional scroll.
+Require all 45 input actions in order.
 Require the same empty target directory, device, inode, modification time and change time before and after the click.
 Require the independent helper and storage checks below to prove refusal.
 
@@ -90,9 +88,7 @@ This test checks the script mechanism only. It does not establish installed Lurk
 ## FreeBSD default file form and helper trace
 
 Use the stock GELI file form and the same display size and scale.
-Send ten downward wheel steps at x=1000, y=610 before the first edit.
-Click Location at x=600, y=366 and Filename at x=550, y=436. Name the private target `refused.geli`.
-Click Passphrase at x=600, y=660 and Confirmation at x=600, y=726.
+Use `refused.geli` under the private target directory.
 
 Use FreeBSD `ktrace` and `kdump` from the base system. Run the trace owner through the protected interpreter under the current machine lock. Verify the desktop and helper against the installed package. Bind tracing to the original desktop PID, parent, login account, native start signature, and executable. Trace system calls and pathname lookups. Keep argument contents, environment variables, and application I/O outside the trace.
 
@@ -103,7 +99,7 @@ https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+15.1-RELEASE&query=ktrace&se
 
 ## NetBSD default file form and helper trace
 
-Use the stock CGD file form at 1340 × 860, with 100 percent scale. Click Location at x=600, y=357 and Filename at x=550, y=442. Name the private target `refused.cgd`. Click Passphrase at x=600, y=644 and Confirmation at x=600, y=721. Use the same field checks and normal close.
+Use the CGD form and `refused.cgd` under the private target directory.
 
 Use the installed desktop and helper from the verified native package. Bind the desktop PID to its parent, login UID, native start time, and pathname from the NetBSD process sysctl. Check that the native `sudo` executable and its ancestors are administrator-controlled. The login account only needs execute access to `sudo`. Use the administrator-owned base `ktrace` and `kdump` tools. Record only system calls.
 
@@ -111,13 +107,13 @@ Use three private files for the first helper control, the desktop, and the secon
 
 ## DragonFly BSD default file form and helper trace
 
-Use the stock LUKS1 file form at 1340 × 860, with 100 percent scale. Click Location at x=600, y=344 and Filename at x=550, y=416. Name the private target `refused.luks`. Click Passphrase at x=600, y=658 and Confirmation at x=600, y=725. Use the same field checks and normal close.
+Use the LUKS1 form and `refused.luks` under the private target directory.
 
 Bind the installed desktop PID and executable with the native process sysctl. Verify the package bytes and use the base `ktrace` and `kdump` tools. Keep three private trace files, one for each helper control and one for the desktop. Parse DragonFly's combined process and thread field. Require the installed helper to record a successful execution and exit in each control. Require system call records through the desktop exit and reject every execution attempt in the desktop trace. Retire the private traces before package restoration.
 
 ## OpenBSD default file form and helper trace
 
-Use the stock softraid file form at 1340 × 860, with 100 percent scale. Click Location at x=600, y=357 and Filename at x=550, y=442. Name the private target `refused.softraid`. Click Passphrase at x=600, y=644 and Confirmation at x=600, y=721. Use the same field checks and normal close.
+Use the softraid form and `refused.softraid` under the private target directory.
 
 Match the desktop's PID, parent, login UID and start time. Use `fstat` with the installed executable path and require its exact text vnode. Use the administrator-owned `ktrace` and `kdump -H` commands. Keep separate private trace files for both helper controls and the desktop. Bind the OpenBSD process and thread field to the original PID. Require each control to record a successful installed helper execution and exit. Reject an additional execution or an unexpected process in the desktop trace. Verify the original normal exit, clear the traces, and verify cleanup before package restoration.
 
@@ -142,7 +138,7 @@ Select the Mac frontend S07 case after B05. Use the [Mac input checks](DESKTOP_I
 Use a private empty target directory and a private home. Record their initial identities and contents.
 Generate two different 32-character values in memory. Enter both in the default Apple image form.
 Replace the confirmation with the first value. Restore the second value before any submission.
-Attempt the same Create button as S06. Then use Command-Return to invoke form validation.
+Click the same Create button as S06 once.
 Require delivery to the focused original desktop. Close that window normally. Require a zero exit.
 
 Use `eslogger` for the installed desktop, helper and worker executable paths.

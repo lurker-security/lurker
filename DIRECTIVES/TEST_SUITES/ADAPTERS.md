@@ -42,8 +42,8 @@ Use an owned empty directory, private mountpoint and enough space for a 1 GiB fi
 The worker supplies each password prompt through its private terminal adapter.
 
 ```text
-lurker create --type luks --filesystem ext4 CASE/vault.img 1
-lurker mount --type luks CASE/vault.img CASE/mnt
+lurker create --method luks2 --filesystem ext4 CASE/vault.img --size 1GiB
+lurker mount --method luks2 CASE/vault.img CASE/mnt
 python tools/qa/cases/test-mounted-payload.py write CASE/mnt FIXTURES --third-paper transformer.pdf
 lurker unmount CASE/mnt
 lurker mount CASE/vault.img CASE/mnt

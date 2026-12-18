@@ -19,7 +19,7 @@ Record HAMMER2 and OpenZFS module compatibility separately. A missing cohort blo
 
 | ID | Procedure | Required result |
 | --- | --- | --- |
-| L01 | List, add and remove credentials on LUKS1 and LUKS2. Try an occupied slot, wrong survivor credential and last usable slot. | Only authorized changes occur. Each surviving slot opens the same data. A removed credential fails. Preserve the cipher and KDF profile. |
+| L01 | Run `metadataDump --json`, `addKey` and `removeKey` on LUKS1 and LUKS2. Try an occupied slot, wrong survivor credential and last usable slot. | Only authorized changes occur. Each surviving slot opens the same data. A removed credential fails. Preserve the cipher and KDF profile. |
 | L02 | Open one VeraCrypt file across privileged and login-user modes. Run the simultaneous-open control. | Only one owner obtains the source. Both modes reopen it sequentially. Verify bytes and the loop backing device/inode before release. |
 | L03 | Exercise `--force` on a closed test file and on an attached file. Test password and binary keyfile routes. | Replacement publishes only after successful creation. Refusal preserves the attached source and mount. |
 | L04 | Create a fresh NTFS root through LUKS2. Test owner and unrelated-user access through both opens. | Owner access succeeds. Unrelated access fails at the mounted root. Existing metadata survives reopen. |

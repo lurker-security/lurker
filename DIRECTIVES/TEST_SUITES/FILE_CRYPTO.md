@@ -9,7 +9,7 @@ Record the input length and SHA-256. Compare the restored file byte for byte.
 | E01 | age passphrase | Restore with the passphrase. Reject the wrong passphrase. |
 | E02 | Two age post-quantum recipient files | Restore once with each private identity. Reject a classical recipient for new encryption. |
 | E03 | GnuPG passphrase, then a passphrase file in a separate run | Restore each output with its passphrase. Restore the second output with the keyfile. Use only its first line. |
-| E04 | GnuPG fingerprint, then two public files | Check the fingerprint in `keys --type gnupg`. Restore with each enrolled keyring in isolation. |
+| E04 | GnuPG fingerprint, then two public files | Check the fingerprint in `recipientList --method gnupg`. Restore with each enrolled keyring in isolation. |
 | E05 | GnuPG with two recipients and a passphrase file | Restore with each recipient and with the shared credential. Reject the wrong passphrase. |
 | E06 | OpenSSL CMS passphrase, then shared key in a separate run | Restore with each matching credential. Test the 32-byte raw key and its 64-digit hex encoding. Reject an invalid key length. |
 | E07 | Two CMS recipient certificates | Use one ML-KEM-768 and one ML-KEM-1024 key. Restore independently with each private key and its certificate. |
@@ -166,7 +166,7 @@ Check private key file permissions. Keep an empty third keyring for public-file 
 Use a short private fixture root to meet the native BSD socket path limit.
 Bind that root to the case with its original device, inode, UID, and mode.
 
-Run `keys --type gnupg` in Alice's keyring. Require her complete primary fingerprint in a bounded private output file.
+Run `recipientList --method gnupg` in Alice's keyring. Require her complete primary fingerprint in a bounded private output file.
 Encrypt the pinned input with that fingerprint. Restore through the installed CLI and selected native GnuPG.
 Encrypt again with both exported public files from the empty keyring.
 Restore that output separately through Alice's and Bob's keyrings with both programs.

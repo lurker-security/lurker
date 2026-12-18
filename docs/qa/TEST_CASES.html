@@ -4408,7 +4408,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · regression</small></li>
 </ul></div></details>
 <details class="procedure" id="R04"><summary><span class="id">R04</span><span>Configured session close</span><span class="count">10</span></summary>
-<div class="body"><p class="action">On each Linux distribution and BSD, invoke session-close on the default native file backend. Supply its explicit type and absolute source.</p><p class="criterion"><strong>Expected</strong> With consumers stopped, the authorized hook exits zero without a prompt. A busy attempt gives an error and preserves the mount.</p><ul class="variants">
+<div class="body"><p class="action">On each Linux distribution and BSD, invoke sessionClose on the default native file backend. Supply its explicit method and absolute source.</p><p class="criterion"><strong>Expected</strong> With consumers stopped, the authorized hook exits zero without a prompt. A busy attempt gives an error and preserves the mount.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code>
 <div class="meta">Arch Linux · cli-storage · encrypted-file <button type="button" class="checks" data-list="35" aria-haspopup="dialog">125 checks</button></div>
 <small>Selected for package QA. Named suites · regression</small></li>
@@ -4629,7 +4629,7 @@ body:has(dialog[open]) { overflow:hidden; }
 </section>
 <section class="family" id="family-S"><div class="family-head"><h3>CLI, helper and desktop</h3><a href="../../DIRECTIVES/TEST_SUITES/FRONTENDS.md">Specification</a></div>
 <details class="procedure" id="S01"><summary><span class="id">S01</span><span>CLI help and invalid command</span><span class="count">11</span></summary>
-<div class="body"><p class="action">Run lurker --help. Run an unknown subcommand.</p><p class="criterion"><strong>Expected</strong> Help exits zero and lists create, mount, unmount, encrypt and decrypt. The unknown subcommand exits nonzero. Neither command changes storage.</p><ul class="variants">
+<div class="body"><p class="action">Run lurker --help. Run an unknown subcommand.</p><p class="criterion"><strong>Expected</strong> Help exits zero and lists all 37 actions in the frozen CLI catalog. The unknown subcommand exits nonzero. Neither command changes storage.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/S01/none/none/none/none/login-user/cli/none/none/default</code>
 <div class="meta">Arch Linux · cli-smoke · installed <button type="button" class="checks" data-list="40" aria-haspopup="dialog">6 checks</button></div>
 <small>Selected for package QA. Named suites · directory-metadata, distribution, file, frontend, implemented, linux-apfs, linux-btrfs, linux-create-refusal, linux-cross-mode, linux-directory, linux-exfat, linux-ext4, linux-force, linux-hammer2, linux-keyslots, linux-luks-metadata, linux-luks1, linux-ntfs, linux-preferences, linux-reboot, linux-tagged-mount, linux-ufs2-namespace, linux-userspace-veracrypt, linux-veracrypt-metadata, linux-wayland, linux-xfs, linux-zfs, policy, regression, smoke, storage, storage-options</small></li>
@@ -4809,7 +4809,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · frontend, implemented</small></li>
 </ul></div></details>
 <details class="procedure" id="S06"><summary><span class="id">S06</span><span>Desktop vault lifecycle</span><span class="count">11</span></summary>
-<div class="body"><p class="action">Use a fixed sequence of desktop input events to create, unlock and lock a vault. Reopen it in the desktop.</p><p class="criterion"><strong>Expected</strong> Verify each native storage transition and the volume list. Verify mounted bytes before final close. Observe the installed helper and its path.</p><ul class="variants">
+<div class="body"><p class="action">Use the Vault tab to create, mount and unmount an image. Repeat Mount and Unmount to verify persistence.</p><p class="criterion"><strong>Expected</strong> Verify each native storage transition and the volume list. Verify mounted bytes before final close. Observe the installed helper and its path.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/S06/luks/btrfs/container/file/mixed/desktop/passphrase/aes/x11-default</code>
 <div class="meta">Arch Linux · desktop-storage · encrypted-file <button type="button" class="checks" data-list="45" aria-haspopup="dialog">106 checks</button></div>
 <small>Selected for package QA. Named suites · frontend, implemented</small></li>
@@ -4881,7 +4881,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · frontend, implemented</small></li>
 </ul></div></details>
 <details class="procedure" id="S08"><summary><span class="id">S08</span><span>Credential generation</span><span class="count">11</span></summary>
-<div class="body"><p class="action">Create a keyfile with generate-keyfile. Run generate-passphrase through a private capture.</p><p class="criterion"><strong>Expected</strong> Require a private 32-byte file and 43 unpadded URL-safe Base64 characters that decode to 32 bytes. A second keyfile create at the same path preserves the original. Discard secret output.</p><ul class="variants">
+<div class="body"><p class="action">Create a keyfile with generateKeyFile. Run generatePassphrase through a private capture.</p><p class="criterion"><strong>Expected</strong> Require a private 32-byte file and 43 unpadded URL-safe Base64 characters that decode to 32 bytes. A second keyfile create at the same path preserves the original. Discard secret output.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/S08/none/none/none/none/login-user/cli/none/none/default</code>
 <div class="meta">Arch Linux · credential-smoke · installed <button type="button" class="checks" data-list="47" aria-haspopup="dialog">12 checks</button></div>
 <small>Selected for package QA. Named suites · frontend, implemented</small></li>
@@ -5027,7 +5027,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · file, implemented</small></li>
 </ul></div></details>
 <details class="procedure" id="E04"><summary><span class="id">E04</span><span>GnuPG public recipients</span><span class="count">11</span></summary>
-<div class="body"><p class="action">GnuPG fingerprint, then two public files</p><p class="criterion"><strong>Expected</strong> Check the fingerprint in keys --type gnupg. Restore with each enrolled keyring in isolation.</p><ul class="variants">
+<div class="body"><p class="action">GnuPG fingerprint, then two public files</p><p class="criterion"><strong>Expected</strong> Check the fingerprint in recipientList --method gnupg. Restore with each enrolled keyring in isolation.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/E04/gnupg/none/none/file/login-user/cli/recipients/none/default</code>
 <div class="meta">Arch Linux · gpg-recipients · bitcoin-pdf <button type="button" class="checks" data-list="10" aria-haspopup="dialog">49 checks</button></div>
 <small>Selected for package QA. Named suites · file, implemented</small></li>
@@ -5700,7 +5700,7 @@ body:has(dialog[open]) { overflow:hidden; }
 </section>
 <section class="family" id="family-L"><div class="family-head"><h3>Shared Linux procedures</h3><a href="../../DIRECTIVES/TEST_SUITES/platforms/LINUX.md">Specification</a></div>
 <details class="procedure" id="L01"><summary><span class="id">L01</span><span>LUKS credential slots</span><span class="count">24</span></summary>
-<div class="body"><p class="action">List, add and remove credentials on LUKS1 and LUKS2. Try an occupied slot, wrong survivor credential and last usable slot.</p><p class="criterion"><strong>Expected</strong> Only authorized changes occur. Each surviving slot opens the same data. A removed credential fails. Preserve the cipher and KDF profile.</p><ul class="variants">
+<div class="body"><p class="action">Run metadataDump --json, addKey and removeKey on LUKS1 and LUKS2. Try an occupied slot, wrong survivor credential and last usable slot.</p><p class="criterion"><strong>Expected</strong> Only authorized changes occur. Each surviving slot opens the same data. A removed credential fails. Preserve the cipher and KDF profile.</p><ul class="variants">
 <li class="variant" data-host="archlinux" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">archlinux/L01/luks/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload</code>
 <div class="meta">Arch Linux · linux-keyslot-payload · private-files <button type="button" class="checks" data-list="20" aria-haspopup="dialog">11 checks</button></div>
 <small>Selected for package QA. Named suites · linux-keyslots</small></li>

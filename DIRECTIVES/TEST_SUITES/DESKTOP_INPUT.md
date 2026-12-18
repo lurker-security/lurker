@@ -65,7 +65,7 @@ Stop further dispatch after a command fails or remains unresolved.
 
 For a scripted input workflow, discard application stdout and stderr from launch.
 Use window properties and protocol replies. Do not capture images.
-Call `checkpoint()` before scripted coordinates. Require the same 1340 × 860 window to answer a new ping.
+Call `checkpoint()` before scripted coordinates. Require the same 1160 × 820 window to answer a new ping.
 On the private S07 display only, copy the selected test field. Compare the UTF-8 selection with private stdin.
 Require the original window to have focus. The observer returns only window facts and a completion flag.
 Never copy a credential that can open a volume. Do not use a shared clipboard.
@@ -142,21 +142,22 @@ The stock DragonFly BSD kernel can end tracing when the helper's child executes 
 
 Use the [Mac session check](DESKTOP_WINDOW.md#macos-window-lifecycle) first.
 Use the installed desktop and its helper. Verify the package, process and executable.
-Require a 1340 by 860 point content area. Allow up to 80 more points for the title bar.
+Require a 1160 by 820 point content area. Allow up to 80 more points for the title bar.
 Before each event group, check the console, executable, original unique visible window and Accessibility focus.
 Use a passive event tap restricted to that PID. Give each posted event a private random tag.
 Require each tag in order. Reject a missing, foreign or repeated event. Never read the event text.
 Withhold private input and application output. Do not use the clipboard or capture the screen.
 
 The stock Slint build does not provide an Accessibility tree for the form.
-Use Tab and Command-A from the initial focus scope. Set Location, Filename, Size, Passphrase and Confirm in order.
-Use the installed Create button. Use Command-2 for Manage. Activate manual path entry.
-Set the source, passphrase and mount point. Use the installed unlock button.
-Use the sole Manage row for close. Recheck the mounted identity before each close.
+Use [the Vault controls](DESKTOP_MANAGE.md#input-and-synchronization).
+Offset content coordinates by the observed title bar height.
+For Create, set Destination, Size, New passphrase and Confirm at x=600
+with y=297, 355, 412 and 470. Use Command-A before replacing text.
+Recheck the mounted identity before each Unmount.
 Refuse other encrypted images, active APFS entries and VeraCrypt sessions.
 
 Use the kernel clock and audit tokens to bind each installed helper execution and exit to the original desktop.
-Require a desktop volume query at startup and after each successful action.
+Use independent native volume observations before and after each operation.
 Compare the native image and volume inventories. Verify payloads across each close and reopen.
 Retain uncertain resources. A delivered event alone cannot prove a storage action.
 See [the Mac refusal procedure](DESKTOP_CREATE_MISMATCH.md#macos-create-refusal) for S07.

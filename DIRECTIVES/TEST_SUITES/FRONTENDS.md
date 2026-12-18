@@ -5,14 +5,14 @@ Use the OS default file container for the storage cases. Supply a test password 
 
 | ID | Action | Pass condition |
 | --- | --- | --- |
-| S01 | Run `lurker --help`. Run an unknown subcommand. | Help exits zero and lists create, mount, unmount, encrypt and decrypt. The unknown subcommand exits nonzero. Neither command changes storage. |
+| S01 | Run `lurker --help`. Run an unknown subcommand. | Help exits zero and lists all 37 actions in the frozen CLI catalog. The unknown subcommand exits nonzero. Neither command changes storage. |
 | S02 | Run `lurker-helper capabilities`. Send one invalid JSON request to `lurker-helper run`. | The capabilities match this OS. The invalid request returns an operation error. No resource appears. |
 | S03 | Use the installed CLI to create, mount, write, close and reopen the default file container. | The native backend matches the OS default. The login user reads the original bytes after reopen. The final close releases only the test resources. |
 | S04 | Send create, mount and unmount actions to the installed helper through JSON on stdin. Repeat the mount and close. | Decode each `OperationResponse`. Require `ok=true` for each valid action. Match the native mount, payload and final inventory. |
 | S05 | Open the installed desktop in a native graphical session as the login user. | Observe a visible window from the expected PID and binary. Verify an X11 event loop reply or Mac Accessibility focus. Check the Slint software renderer. Close the window normally. |
-| S06 | Use a fixed sequence of desktop input events to create, unlock and lock a vault. Reopen it in the desktop. | Verify each native storage transition and the volume list. Verify mounted bytes before final close. Observe the installed helper and its path. |
+| S06 | Use the Vault tab to create, mount and unmount an image. Repeat Mount and Unmount to verify persistence. | Verify each native storage transition and the volume list. Verify mounted bytes before final close. Observe the installed helper and its path. |
 | S07 | Enter unequal password confirmation values in the desktop create form. Then cancel. | The form prevents creation. No target, create action or new session appears. |
-| S08 | Create a keyfile with `generate-keyfile`. Run `generate-passphrase` through a private capture. | Require a private 32-byte file and 43 unpadded URL-safe Base64 characters that decode to 32 bytes. A second keyfile create at the same path preserves the original. Discard secret output. |
+| S08 | Create a keyfile with `generateKeyFile`. Run `generatePassphrase` through a private capture. | Require a private 32-byte file and 43 unpadded URL-safe Base64 characters that decode to 32 bytes. A second keyfile create at the same path preserves the original. Discard secret output. |
 
 Use [the installed helper contract](HELPER_SMOKE.md) for the frozen S02 responses and native inventories.
 Use [the desktop window contract](DESKTOP_WINDOW.md) for S05 window observations, normal close, and current coverage limits.
