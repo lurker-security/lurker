@@ -1,4 +1,5 @@
 """Linux desktop integration paths in the native package."""
 
-ASSETS = {"assets/linux/io.lurker.desktop.desktop": "usr/share/applications/io.lurker.desktop.desktop",
-          "assets/linux/lurker.png": "usr/share/pixmaps/lurker.png"}
+from .desktop_assets import DESKTOP_ASSETS
+
+ASSETS = {source: "usr/" + path for source, path in DESKTOP_ASSETS.items()}

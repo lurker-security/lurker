@@ -3,6 +3,7 @@ import json
 import stat
 import unittest
 
+from lurker_lab.common.recipes.linux_assets import ASSETS
 from lurker_lab.common.formats.rpm_headers import DEPENDENCIES, HOOKS, IDENTITY, dependency_inventory, header_inventory
 
 
@@ -11,7 +12,7 @@ def files():
               for name in ('lurker', 'lurker-helper', 'lurker-desktop')}
     result.update({'usr/bin/' + name: {'symlink': '../lib/lurker/bin/' + name} for name in ('lurker', 'lurker-desktop')})
     result.update({name: {'sha256': 'b' * 64, 'executable': False} for name in (
-        'usr/lib/lurker/share/lurker/manifest.json', 'usr/share/applications/io.lurker.desktop.desktop', 'usr/share/pixmaps/lurker.png')})
+        'usr/lib/lurker/share/lurker/manifest.json', *ASSETS.values())})
     return result
 
 

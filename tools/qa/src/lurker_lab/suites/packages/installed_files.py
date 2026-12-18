@@ -9,7 +9,8 @@ def observe_files(expected, root="/", layout="linux"):
     import stat
 
     if layout == "linux":
-        public = {"usr/bin/lurker", "usr/bin/lurker-desktop", "usr/share/applications/io.lurker.desktop.desktop", "usr/share/pixmaps/lurker.png"}
+        prefix = "usr/"
+        public = {"usr/bin/lurker", "usr/bin/lurker-desktop"}
         private = ("usr/lib/lurker",)
     elif layout in {"pkg", "netbsd", "openbsd"}:
         prefix = "usr/pkg/" if layout == "netbsd" else "usr/local/"
@@ -17,6 +18,15 @@ def observe_files(expected, root="/", layout="linux"):
         private = (prefix + "libexec/lurker", prefix + "share/lurker")
     else:
         raise ValueError("unknown installed package layout")
+    # This verifier is embedded in isolated administrator scripts. Only the
+    # exact desktop files are ours, never their shared parent directories.
+    app_id = "io.lurker.desktop"
+    public.add(prefix + "share/applications/" + app_id + ".desktop")
+    theme = prefix + "share/icons/hicolor/"
+    public.add(theme + "scalable/apps/" + app_id + ".svg")
+    for size in ("16x16", "22x22", "24x24", "32x32", "48x48", "64x64", "96x96",
+                 "128x128", "256x256", "512x512", "512x512@2"):
+        public.add(theme + size + "/apps/" + app_id + ".png")
     if not isinstance(expected, dict) or not expected or len(expected) > 250000:
         raise ValueError("installed inventory must be nonempty and bounded")
     directories, files = {}, {}

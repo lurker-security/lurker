@@ -83,3 +83,17 @@ manifest. Portage can also create a native binary package through its
 `buildpkg` workflow. Lurker's recipe requests the indicated X11 and Wayland
 flags on `x11-libs/libxkbcommon` because the desktop includes both display
 routes.
+
+## Desktop integration
+
+Every Linux package installs `io.lurker.desktop.desktop` under
+`/usr/share/applications` and the circular badge under
+`/usr/share/icons/hicolor`. The launcher basename, icon name, X11 window
+class and Wayland application ID are all `io.lurker.desktop`. The window
+also carries a straight-alpha 128px X11 icon. The compositor decides which
+decorations to display.
+
+The theme includes the [master and exports](../README.md#application-icons)
+under `scalable/apps`, ten standard pixel sizes from 16 through 512, and
+the 1024px image under `512x512@2/apps`. Track these exact files and leave
+shared theme directories and caches to the desktop and package manager.

@@ -73,9 +73,10 @@ class PortableArchTests(unittest.TestCase):
         manifest = platform | {'schema': 1, 'source_commit': self.commit, 'selected_backends': BACKEND_NAMES,
                                'files': files, 'desktop_runtime': {'X11': True}, 'native_dependencies': runtime.dependencies()}
         private(MANIFEST, encoded(manifest))
-        artwork = Path(__file__).resolve().parents[4] / 'assets'
-        self.write('usr/share/applications/io.lurker.desktop.desktop', (artwork / 'linux/io.lurker.desktop.desktop').read_bytes())
-        self.write('usr/share/pixmaps/lurker.png', (artwork / 'linux/lurker.png').read_bytes())
+        from lurker_lab.common.recipes.linux_assets import ASSETS
+        root = Path(__file__).resolve().parents[4]
+        for name, destination in ASSETS.items():
+            self.write(destination, (root / name).read_bytes())
 
     def inspect(self, *, change=None, suffix=b'', product_commit=None):
         archive = archives.ArchArchiveControls.archive(self, change)
@@ -114,7 +115,7 @@ class PortableArchTests(unittest.TestCase):
             self.inspect(change=hook)
         with self.assertRaisesRegex(ValueError, 'end records'):
             self.inspect(suffix=b'extra')
-        self.write('usr/share/pixmaps/lurker.png', b'changed icon')
+        self.write('usr/share/icons/hicolor/48x48/apps/io.lurker.desktop.png', b'changed icon')
         with self.assertRaisesRegex(ValueError, 'payload differs'):
             self.inspect()
 

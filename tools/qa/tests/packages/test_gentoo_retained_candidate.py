@@ -21,7 +21,7 @@ class RetainedGentooPackageTests(unittest.TestCase):
         }
         required = PUBLIC | {f"usr/lib/lurker/bin/{name}" for name in ("lurker", "lurker-helper", "lurker-desktop")}
         required.add("usr/lib/lurker/share/lurker/manifest.json")
-        installed_files = {name: {"sha256": "b" * 64, "executable": True} for name in required}
+        installed_files = {name: {"sha256": "b" * 64, "executable": "/bin/" in name} for name in required}
         for public in ("lurker", "lurker-desktop"):
             installed_files["usr/bin/" + public] = {"symlink": "../lib/lurker/bin/" + public}
         self.audit = {

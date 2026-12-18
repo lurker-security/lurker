@@ -15,6 +15,7 @@ from lurker_lab.common.formats.elf_libraries import elf_library_names
 from lurker_lab.common.formats.gentoo_metadata import REPOSITORY, inspect_metadata
 from lurker_lab.common.formats.gentoo_package import DistfileReader, REPOSITORY_DIRECTORIES, member_identity
 from lurker_lab.common.formats.linux_payload import validate_files
+from .desktop_assets import desktop_digests
 from lurker_lab.suites.schema import digest, fields, schema, sequence, text
 from lurker_lab.common.formats.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, resolve_bundled_dependency
 
@@ -193,10 +194,7 @@ def _dependencies(records, members, files, binaries):
 
 # Integration files sit outside the embedded Unix inventory. Pin their
 # reviewed bytes so an independent package cannot replace the desktop command.
-_ASSETS = {
-    "usr/share/applications/io.lurker.desktop.desktop": "5bb1c0149fe51773061c5149b5a4a2aa37131cfcba728f77ffd05585ae317cbf",
-    "usr/share/pixmaps/lurker.png": "c1b8caa164354b5472359a30b73c4a05b12d247ebfb2d8d4d0d8d2952f167c64",
-}
+_ASSETS = desktop_digests("usr/")
 _PRIVATE = "usr/lib/lurker/"
 _ENGINE = "libexec/lurker/backends/"
 _CRYPTO = _ENGINE + "cryptomator/"

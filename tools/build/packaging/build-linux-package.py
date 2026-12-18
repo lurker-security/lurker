@@ -13,9 +13,9 @@ import subprocess
 import tempfile
 import tarfile
 
+from desktop_icons import install_unix, unix_paths
 from unix_package import STAGE, unpack_archive
 
-SCRIPTS = Path(__file__).resolve().parent
 PRIVATE = Path("usr/lib/lurker")
 REQUIRED_BACKENDS = {
     "luks", "luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator",
@@ -52,18 +52,7 @@ def copy_layout(prefix, image):
         launcher = image / "usr/bin" / product
         launcher.parent.mkdir(parents=True, exist_ok=True)
         launcher.symlink_to("../lib/lurker/bin/" + product)
-    artwork = SCRIPTS.parents[2] / "assets"
-    assets = {
-        "usr/share/applications/io.lurker.desktop.desktop":
-            artwork / "linux/io.lurker.desktop.desktop",
-        "usr/share/pixmaps/lurker.png":
-            artwork / "linux/lurker.png",
-    }
-    for name, source in assets.items():
-        target = image / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
-        target.chmod(0o644)
+    install_unix(image / "usr")
 
 
 def glibc_floor(manifest):
@@ -127,6 +116,7 @@ def build_rpm(image, output, version, manifest, distro):
         ]
     requirements = "\n".join("Requires: " + dep for dep in native_dependencies)
     work = image.parent
+    desktop_files = "\n".join("/usr/" + path for path in sorted(unix_paths().values()))
     spec = work / "lurker.spec"
     spec.write_text(f"""Name: lurker
 Version: {version}
@@ -150,8 +140,7 @@ cp -a %{{_sourcedir}}/root/usr %{{buildroot}}/
 /usr/bin/lurker
 /usr/bin/lurker-desktop
 /usr/lib/lurker
-/usr/share/applications/io.lurker.desktop.desktop
-/usr/share/pixmaps/lurker.png
+{desktop_files}
 """)
     subprocess.run([
         "rpmbuild", "--define", f"_topdir {work}", "--define", f"_sourcedir {work}",

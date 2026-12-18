@@ -238,7 +238,7 @@ class DebPayloadTests(unittest.TestCase):
 
     def test_changes_to_files_links_permissions_and_layout(self):
         for name, bad in (("usr/bin/lurker", "../lib/lurker/bin/lurker-helper"),
-                          ("usr/share/pixmaps/lurker.png", b"different"),
+                          ("usr/share/icons/hicolor/48x48/apps/io.lurker.desktop.png", b"different"),
                           (deb.PREFIX + deb.JAVA + "runtime/alias", "../../../../../../escape"),
                           (deb.PREFIX + "bin/lurker", b"script"),
                           (deb.PREFIX + deb.LICENSES + "LURKER-LICENSE", b"changed"),

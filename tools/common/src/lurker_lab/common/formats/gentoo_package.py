@@ -10,12 +10,11 @@ import tarfile
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.records import load_json
 from .gentoo_metadata import inspect_metadata, repository_files
-from .linux_payload import validate_files
+from .linux_payload import DIRECTORIES, validate_files
 from lurker_lab.common.validation import digest, evidence_path, fields
 from lurker_lab.common.formats.unix_stage import resolve_link
 
 
-DIRECTORIES = {'usr', 'usr/bin', 'usr/lib', 'usr/lib/lurker', 'usr/share', 'usr/share/applications', 'usr/share/pixmaps'}
 REPOSITORY_DIRECTORIES = {'repository', 'repository/profiles', 'repository/metadata', 'repository/app-crypt',
                           'repository/app-crypt/lurker', 'distfiles'}
 

@@ -6,7 +6,9 @@ from pathlib import Path
 from lurker_lab import package_roots
 
 
-ASSETS = {"_assets/report.html.j2": "tools/qa/templates/report.html.j2",
+ASSETS = {"_assets/icon-manifest.json": "assets/branding/generated/manifest.json",
+          "_assets/lurker.desktop": "assets/desktop/io.lurker.desktop.desktop",
+          "_assets/report.html.j2": "tools/qa/templates/report.html.j2",
           "_assets/mount-probe.c": "tools/qa/cases/mount-probe.c",
           "_assets/x11-probe.c": "tools/qa/cases/x11-probe.c",
           "_assets/full-report.html.j2": "tools/qa/templates/full-report.html.j2",

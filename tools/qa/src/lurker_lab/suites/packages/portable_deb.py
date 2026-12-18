@@ -11,6 +11,7 @@ import tarfile
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.common.formats.deb_package import CONTROL_FIELDS, DEPENDENCIES, archive_name, native_tar
 from lurker_lab.common.formats.linux_payload import validate_files
+from .desktop_assets import desktop_digests
 from .portable_deb_elf import LOADER, check_libraries, elf_info
 from lurker_lab.suites.schema import digest, fields, schema, sequence, text
 from lurker_lab.common.formats.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, resolve_bundled_dependency
@@ -130,10 +131,7 @@ ENGINES = {"cryfs", "gocryptfs", "lurker-veracrypt", "lurker-veracrypt-create"}
 EXECUTABLES = ({"bin/" + name for name in PRODUCTS} | {BACKENDS + name for name in ENGINES}
                | {JAVA + name for name in ("lurker-cryptomator", "runtime/bin/java")})
 # Reviewed integration files live outside the embedded inventory.
-ASSETS = {
-    "usr/share/applications/io.lurker.desktop.desktop": "5bb1c0149fe51773061c5149b5a4a2aa37131cfcba728f77ffd05585ae317cbf",
-    "usr/share/pixmaps/lurker.png": "c1b8caa164354b5472359a30b73c4a05b12d247ebfb2d8d4d0d8d2952f167c64",
-}
+ASSETS = desktop_digests("usr/")
 
 
 def inventory(archive, entries):

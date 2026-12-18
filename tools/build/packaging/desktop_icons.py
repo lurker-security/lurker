@@ -52,6 +52,31 @@ def verified_icons(read=read_file):
     return {SOURCE: source, **{png(n): data for n, data in icons.items()}}
 
 
+APP_ID = "io.lurker.desktop"
+LAUNCHER = f"assets/desktop/{APP_ID}.desktop"
+
+
+def unix_paths():
+    paths = {
+        LAUNCHER: f"share/applications/{APP_ID}.desktop",
+        SOURCE: f"share/icons/hicolor/scalable/apps/{APP_ID}.svg",
+    }
+    for n in SIZES:
+        directory = "512x512@2" if n == 1024 else f"{n}x{n}"
+        paths[png(n)] = f"share/icons/hicolor/{directory}/apps/{APP_ID}.png"
+    return paths
+
+
+def install_unix(prefix, read=read_file):
+    assets = verified_icons(read)
+    assets[LAUNCHER] = read(LAUNCHER)
+    for source, path in unix_paths().items():
+        target = prefix / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(assets[source])
+        target.chmod(0o644)
+
+
 def render(check):
     version = subprocess.check_output(["rsvg-convert", "--version"], text=True).splitlines()[0]
     if version != RENDERER:

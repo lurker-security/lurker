@@ -5,6 +5,7 @@ from pathlib import Path
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import CaseFailed
+from lurker_lab.common.formats.linux_payload import PUBLIC
 from .deb_transaction import ROOT_MUTATE, ROOT_PREPARE
 from .package_lifecycle import check_command, cycle_package, decode_operation, restore_package
 
@@ -15,8 +16,8 @@ def initial_installation(case, inputs):
     if case.retained:
         case.check("initial-installation-restorable", False)
     audit = case.operation("initial-package-audit", ["/usr/bin/dpkg", "--audit"], inputs.source, inputs.environment, timeout_seconds=30)
-    conflicts = [name for name in ("/usr/lib/lurker", "/usr/bin/lurker", "/usr/bin/lurker-desktop",
-                                   "/usr/share/applications/io.lurker.desktop.desktop", "/usr/share/pixmaps/lurker.png") if os.path.lexists(name)]
+    paths = ["/usr/lib/lurker", *("/" + name for name in sorted(PUBLIC))]
+    conflicts = [name for name in paths if os.path.lexists(name)]
     observed = {"query_exit": query["exit"], "query": Path(query["log"]).read_text(), "audit_exit": audit["exit"],
                 "audit": Path(audit["log"]).read_text(), "conflicts": conflicts}
     case.add_evidence("initial-installation", observed)

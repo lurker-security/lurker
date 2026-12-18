@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packaging"))
 spec = importlib.util.spec_from_file_location("linux_builder", Path(__file__).resolve().parents[2] / "packaging/build-linux-package.py")
@@ -26,6 +27,25 @@ class NativeSelection(unittest.TestCase):
                          "desktop_runtime": {"renderer": "software"},
                          "userspace_filesystem": {"bundled": False, "helper": "lurker-fs", "protocol": 5,
                             "contract": "private-crypto-external-filesystem"}}
+
+    def test_native_layout_and_rpm_own_only_the_desktop_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            image = work / "root"
+            builder.copy_layout(self.prefix, image)
+            desktop = {str(p.relative_to(image / "usr")) for p in (image / "usr/share").rglob("*") if p.is_file()}
+            self.assertEqual(len(desktop), 13)
+            self.assertEqual(desktop, set(builder.unix_paths().values()))
+            self.assertIn("share/icons/hicolor/512x512@2/apps/io.lurker.desktop.png", desktop)
+            self.assertIn("share/icons/hicolor/scalable/apps/io.lurker.desktop.svg", desktop)
+            self.assertIn("share/applications/io.lurker.desktop.desktop", desktop)
+            package = work / "RPMS/x86_64/lurker-test.rpm"
+            package.parent.mkdir(parents=True)
+            package.touch()
+            with patch.object(builder, "glibc_floor", return_value="2.39"), patch.object(builder.subprocess, "run"):
+                builder.build_rpm(image, work / "candidate.rpm", "0.1.0", self.manifest, "fedora")
+            files = (work / "lurker.spec").read_text().split("%files")[1].splitlines()
+            self.assertEqual({line for line in files if line.startswith("/usr/share")}, {"/usr/" + p for p in desktop})
 
     def test_accepts_either_verified_veracrypt_route(self):
         for artifact in builder.VERACRYPT_ARTIFACTS:

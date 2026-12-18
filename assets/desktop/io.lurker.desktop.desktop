@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Lurker
+Comment=Manage encrypted vaults, directories and files
+Exec=lurker-desktop
+Icon=io.lurker.desktop
+StartupWMClass=io.lurker.desktop
+Terminal=false
+Categories=System;Security;
+Keywords=encryption;vault;directory;file;privacy;
