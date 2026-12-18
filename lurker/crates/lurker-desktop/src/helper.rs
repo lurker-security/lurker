@@ -284,6 +284,21 @@ fn run_helper_checked(
     let payload = serde_json::to_vec(&command)
         .map_err(|err| format!("Failed to encode helper request: {err}"))?;
 
+    submit(helper_path, &payload)
+}
+
+pub fn maintenance(helper_path:&Path, request: lurker_core::actions::Maintenance) -> Result<OperationResponse,String>{
+    request.validate().map_err(|e|e.message)?;
+    let out=Command::new(helper_path).arg("capabilities").output().map_err(|e|e.to_string())?;
+    let caps:serde_json::Value=serde_json::from_slice(&out.stdout).unwrap_or_default();
+    if !out.status.success() || caps["maintenance_protocol"]!=1 || caps["trusted_privileged_tools"]!=true {
+        return Err("Update lurker-helper before running maintenance.".into())
+    }
+    let payload=serde_json::to_vec(&request).map_err(|e|e.to_string())?;
+    submit(helper_path,&payload)
+}
+
+fn submit(helper_path:&Path,payload:&[u8])->Result<OperationResponse,String>{
     let mut child = Command::new(helper_path)
         .arg("run")
         .stdin(Stdio::piped())

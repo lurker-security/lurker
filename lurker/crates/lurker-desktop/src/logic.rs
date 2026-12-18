@@ -1,1263 +1,649 @@
-use lurker_core::{
-    ActiveVolume, CreateCipher, CreateCommand, KeyslotOperation, KeyslotsCommand, MountCommand,
-    OperationResponse, SourceKind, UnmountCommand, VolumeType,
+use crate::{Entry, Field, MainWindow};
+use lurker_core::actions::{
+    on_platform, volume_type,
+    Action::{self, *},
+    Request, Secrets, Spec, ACTIONS,
 };
-use std::path::PathBuf;
+use slint::{Image, Model, ModelRc, SharedString, VecModel};
+use std::{
+    ffi::OsString,
+    path::{Path, PathBuf},
+    rc::Rc,
+};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct VolumeRowView {
-    pub name: String,
-    pub source: String,
-    pub mount: String,
-    pub readonly: bool,
-    pub filesystem: String,
-    pub source_kind: String,
-    pub unprivileged: bool,
+pub fn model<T: Clone + 'static>(values: Vec<T>) -> ModelRc<T> {
+    Rc::new(VecModel::from(values)).into()
 }
-
-/// Keep presentation choices within the core's approved OS matrix.
-pub fn create_formats(os: &str, unprivileged: bool) -> Vec<&'static str> {
-    [
-        "luks",
-        "apple",
-        "apfs",
-        "geli",
-        "cgd",
-        "softraid",
-        "raid1c",
-        "luks1",
-        "vera",
-        "gocryptfs",
-        "cryfs",
-        "cryptomator",
-        "pefs",
-    ]
-    .into_iter()
-    .filter(|name| {
-        let backend = parse_format(name).unwrap();
-        backend.supports_platform(os)
-            && (!unprivileged
-                || backend == VolumeType::Veracrypt
-                || matches!(
-                    backend,
-                    VolumeType::Gocryptfs | VolumeType::Cryfs | VolumeType::Cryptomator
-                ))
-    })
-    .collect()
+pub fn strings<'a>(values: impl IntoIterator<Item = &'a str>) -> ModelRc<SharedString> {
+    model(values.into_iter().map(Into::into).collect())
 }
-
-fn parse_format(format: &str) -> Option<VolumeType> {
-    VolumeType::parse(if format == "vera" {
-        "veracrypt"
-    } else {
-        format
-    })
-    .filter(|backend| *backend != VolumeType::Auto)
-}
-
-pub fn with_freebsd_create_filesystem(
-    mut command: CreateCommand,
-    selected: &str,
-    os: &str,
-) -> Result<CreateCommand, String> {
-    if os == "freebsd"
-        && matches!(
-            command.volume_type,
-            VolumeType::Geli | VolumeType::Veracrypt
-        )
-    {
-        command.filesystem = Some(
-            lurker_core::CreateFilesystem::parse(selected)
-                .filter(|filesystem| {
-                    !matches!(
-                        filesystem,
-                        lurker_core::CreateFilesystem::Apfs | lurker_core::CreateFilesystem::Fat32
-                    )
-                })
-                .ok_or_else(|| "Choose a supported FreeBSD filesystem.".to_string())?,
-        );
-    }
-    Ok(command)
-}
-
-pub fn validate_create_platform(
-    command: &CreateCommand,
-    os: &str,
-    mode: lurker_core::PrivilegeMode,
-) -> Result<(), String> {
-    if !command.volume_type.supports_platform(os) {
-        return Err(format!(
-            "{} creation is unavailable on {os}.",
-            command.volume_type
-        ));
-    }
-    if command.source_kind == SourceKind::Block
-        && (!(os == "macos"
-            && mode == lurker_core::PrivilegeMode::Privileged
-            && matches!(
-                command.volume_type,
-                VolumeType::Apfs | VolumeType::Veracrypt
-            ))
-            && !(os == "netbsd" && command.volume_type == VolumeType::Cgd)
-            && !(os == "freebsd"
-                && mode == lurker_core::PrivilegeMode::Privileged
-                && matches!(
-                    command.volume_type,
-                    VolumeType::Geli | VolumeType::Veracrypt
-                ))
-            && !(os == "dragonfly"
-                && mode == lurker_core::PrivilegeMode::Privileged
-                && matches!(
-                    command.volume_type,
-                    VolumeType::Luks1 | VolumeType::Veracrypt
-                ))
-            && !(os == "openbsd"
-                && mode == lurker_core::PrivilegeMode::Privileged
-                && matches!(
-                    command.volume_type,
-                    VolumeType::Softraid | VolumeType::Raid1c | VolumeType::Veracrypt
-                ))
-            && (os != "linux" || mode == lurker_core::PrivilegeMode::Unprivileged))
-    {
-        return Err("Physical-device creation requires a supported native device backend.".into());
-    }
-    if mode == lurker_core::PrivilegeMode::Unprivileged
-        && !create_formats(os, true)
-            .iter()
-            .any(|name| parse_format(name) == Some(command.volume_type))
-    {
-        return Err("Choose VeraCrypt or a directory backend in Unprivileged mode.".into());
-    }
-    Ok(())
-}
-
-pub fn build_create_command(
-    target_kind: &str,
-    format: &str,
-    file_path: &str,
-    file_name: &str,
-    partition: &str,
-    size: &str,
-    size_unit: &str,
-    cipher: &str,
-    passphrase: &str,
-    confirm: &str,
-    auth_method: &str,
-    key_file: &str,
-) -> Result<CreateCommand, String> {
-    let source_kind = match target_kind {
-        "file" => SourceKind::File,
-        "partition" => SourceKind::Block,
-        "directory" => SourceKind::Directory,
-        _ => return Err(format!("Unsupported target kind: {target_kind}")),
-    };
-    let volume_type =
-        parse_format(format).ok_or_else(|| format!("Unsupported format: {format}"))?;
-    if volume_type.is_directory() != (source_kind == SourceKind::Directory) {
-        return Err("Choose a directory target for directory encryption, or a file/device for container encryption.".into());
-    }
-    // Hidden fixed-profile fields must not carry a previous backend's cipher.
-    let cipher = if matches!(
-        volume_type,
-        VolumeType::Luks | VolumeType::Luks1 | VolumeType::Veracrypt
-    ) {
-        CreateCipher::parse(cipher).ok_or_else(|| format!("Unsupported create cipher: {cipher}"))?
-    } else {
-        CreateCipher::Aes
-    };
-
-    let target = match source_kind {
-        SourceKind::File | SourceKind::Directory => {
-            let path = required_value("Location", file_path)?;
-            let name = required_value("Filename", file_name)?;
-            let joined = if path.ends_with('/') {
-                format!("{path}{name}")
-            } else {
-                format!("{path}/{name}")
-            };
-            joined
-        }
-        SourceKind::Block => required_value("Partition", partition)?.to_string(),
-    };
-
-    let (passphrase, keyfile) = selected_credential(auth_method, passphrase, key_file)?;
-    if let Some(passphrase) = &passphrase {
-        if passphrase != required_secret("Passphrase confirmation", confirm)? {
-            return Err("Create passphrase confirmation does not match.".into());
-        }
-    }
-    if !matches!(
-        volume_type,
-        VolumeType::Luks
-            | VolumeType::Luks1
-            | VolumeType::Veracrypt
-            | VolumeType::Geli
-            | VolumeType::Pefs
-    ) && keyfile.is_some()
-    {
-        return Err(format!("{volume_type} accepts a passphrase only."));
-    }
-
-    let size_gb = match source_kind {
-        SourceKind::File => {
-            let raw = required_value("Size", size)?;
-            let value: f64 = raw
-                .parse()
-                .map_err(|_| format!("Size must be a number, got: {raw}"))?;
-            if !value.is_finite() || value <= 0.0 {
-                return Err("Size must be a positive finite number.".into());
-            }
-            let in_gb = match size_unit {
-                "GB" | "gb" => value,
-                "MB" | "mb" => value / 1024.0,
-                other => return Err(format!("Unsupported size unit: {other}")),
-            };
-            Some(format!("{in_gb}"))
-        }
-        SourceKind::Directory | SourceKind::Block => None,
-    };
-
-    Ok(CreateCommand {
-        privilege_mode: lurker_core::PrivilegeMode::Privileged,
-        target: PathBuf::from(target),
-        peer_sources: Vec::new(),
-        size_gb,
-        force: source_kind == SourceKind::Block,
-        source_kind,
-        volume_type,
-        cipher,
-        filesystem: None,
-        passphrase,
-        keyfile,
-    })
-}
-
-/// Add mirrored members only after the ordinary form has selected credentials.
-pub fn with_create_members(
-    mut command: CreateCommand,
-    member: &str,
-    os: &str,
-) -> Result<CreateCommand, String> {
-    if command.volume_type == VolumeType::Raid1c {
-        command.peer_sources.push(input_path(required_value(
-            if command.source_kind == SourceKind::Block {
-                "Second member disk"
-            } else {
-                "Second member file"
-            },
-            member,
-        )?)?);
-    }
-    lurker_core::CommandAction::Create(command.clone())
-        .validate_raid1c_options(os)
-        .map_err(|error| error.message)?;
-    Ok(command)
-}
-
-pub fn with_mount_members(
-    mut command: MountCommand,
-    mirrored: bool,
-    member: &str,
-    degraded: bool,
-    os: &str,
-) -> Result<MountCommand, String> {
-    if mirrored {
-        command.volume_type = VolumeType::Raid1c;
-        command.allow_degraded = degraded;
-        if !member.trim().is_empty() {
-            command.peer_sources.push(input_path(member.trim())?);
-        }
-    }
-    lurker_core::CommandAction::Mount(command.clone())
-        .validate_raid1c_options(os)
-        .map_err(|error| error.message)?;
-    Ok(command)
-}
-
-pub fn build_mount_command(
-    source: &str,
-    mount_point: &str,
-    auth_method: &str,
-    passphrase: &str,
-    key_file: &str,
-    source_kind: &str,
-) -> Result<MountCommand, String> {
-    let source = required_value("Source", source)?;
-    let mountpoint = required_value("Mount point", mount_point)?;
-    let (passphrase, keyfile) = selected_credential(auth_method, passphrase, key_file)?;
-
-    // The platform backend detects the container type.
-    // We don't have a UI field for type in the new design, so pass Auto.
-    let volume_type = VolumeType::Auto;
-    let _ = source_kind;
-
-    Ok(MountCommand {
-        open_only: false,
-        privilege_mode: lurker_core::PrivilegeMode::Privileged,
-        source: PathBuf::from(source),
-        peer_sources: Vec::new(),
-        allow_degraded: false,
-        mountpoint: PathBuf::from(mountpoint),
-        tag: None,
-        volume_type,
-        passphrase,
-        keyfile,
-        readonly: false,
-    })
-}
-
-// Resolve typed paths in the desktop session before the helper can elevate
-// and run with a different working directory or HOME.
-fn input_path(value: &str) -> Result<PathBuf, String> {
-    let path = if let Some(suffix) = value.strip_prefix("~/") {
-        PathBuf::from(std::env::var_os("HOME").ok_or("Could not resolve your home directory.")?)
-            .join(suffix)
-    } else {
-        PathBuf::from(value)
-    };
-    if path.is_absolute() {
-        return Ok(path);
-    }
-    std::env::current_dir()
-        .map(|cwd| cwd.join(path))
-        .map_err(|error| format!("Could not resolve the current directory: {error}"))
-}
-
-fn selected_credential(
-    auth_method: &str,
-    passphrase: &str,
-    key_file: &str,
-) -> Result<(Option<String>, Option<PathBuf>), String> {
-    match auth_method {
-        "pass" | "password" => Ok((
-            Some(required_secret("Passphrase", passphrase)?.to_owned()),
-            None,
-        )),
-        "key" => Ok((
-            None,
-            Some(input_path(required_value("Key file", key_file)?)?),
-        )),
-        _ => Err("Choose Passphrase or Key file.".into()),
+fn category(method: &str) -> i32 {
+    match volume_type(method) {
+        None => 2,
+        Some(v) if v.is_directory() => 1,
+        _ => 0,
     }
 }
-
-pub fn build_keyslots_command(
-    source: &str,
-    operation: &str,
-    slot: &str,
-    auth_method: &str,
-    passphrase: &str,
-    key_file: &str,
-    new_auth_method: &str,
-    new_passphrase: &str,
-    confirm: &str,
-    new_key_file: &str,
-) -> Result<KeyslotsCommand, String> {
-    let operation = match operation {
-        "list" => KeyslotOperation::List,
-        "add" => KeyslotOperation::Add,
-        "remove" => KeyslotOperation::Remove,
-        _ => return Err("Choose List, Add or Remove.".into()),
-    };
-    let source = input_path(required_value("LUKS container", source)?)?;
-    let mut command = KeyslotsCommand {
-        privilege_mode: lurker_core::PrivilegeMode::Privileged,
-        source,
-        operation,
-        slot: None,
-        passphrase: None,
-        keyfile: None,
-        new_passphrase: None,
-        new_keyfile: None,
-    };
-    if operation == KeyslotOperation::List {
-        return Ok(command);
+fn methods(spec: &Spec, tab: i32, os: &str) -> Vec<&'static str> {
+    let mut result = spec
+        .methods
+        .split_whitespace()
+        .filter(|m| category(m) == tab && on_platform(m, os))
+        .collect::<Vec<_>>();
+    if let Some(i) = result.iter().position(|&m| m == "luks2") {
+        result.swap(0, i)
     }
-    if !slot.trim().is_empty() {
-        command.slot = Some(
-            slot.trim()
-                .parse::<u8>()
-                .ok()
-                .filter(|id| *id < 32)
-                .ok_or("Keyslot must be between 0 and 31.")?,
-        );
-    } else if operation == KeyslotOperation::Remove {
-        return Err("Choose the keyslot to remove.".into());
-    }
-    (command.passphrase, command.keyfile) = selected_credential(auth_method, passphrase, key_file)?;
-    if operation == KeyslotOperation::Add {
-        (command.new_passphrase, command.new_keyfile) =
-            selected_credential(new_auth_method, new_passphrase, new_key_file)?;
-        if command
-            .new_passphrase
-            .as_deref()
-            .is_some_and(|value| value != confirm)
-        {
-            return Err("New passphrase confirmation does not match.".into());
-        }
-    }
-    Ok(command)
+    result
 }
-
-pub fn build_unmount_command_for_volume(volume: &ActiveVolume) -> UnmountCommand {
-    UnmountCommand {
-        force: false,
-        privilege_mode: volume.privilege_mode,
-        target: volume
-            .mountpoint
-            .clone()
-            .unwrap_or_else(|| volume.mapper_path.clone()),
-        tag: None,
-        volume_type: VolumeType::Auto,
-    }
-}
-
-pub fn volume_rows(volumes: &[ActiveVolume]) -> Vec<VolumeRowView> {
-    volumes
+pub fn actions(tab: i32, os: &str) -> Vec<&'static Spec> {
+    ACTIONS
         .iter()
-        .map(|volume| {
-            let source_display = volume
-                .source_path
-                .as_ref()
-                .unwrap_or(&volume.mapper_path)
-                .display()
-                .to_string();
-            let mount_display = volume
-                .mountpoint
-                .as_ref()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|| "(unmounted)".to_string());
-            // Linux currently exposes mapper devices; macOS also supplies the backing file.
-            let source_kind = if volume.source_path.is_some() {
-                "file"
-            } else {
-                "partition"
-            }
-            .to_string();
-            VolumeRowView {
-                unprivileged: volume.privilege_mode == lurker_core::PrivilegeMode::Unprivileged,
-                name: volume.mapper_name.clone(),
-                source: source_display,
-                mount: mount_display,
-                readonly: volume.readonly,
-                filesystem: volume.filesystem_type.as_deref().unwrap_or("").to_string(),
-                source_kind,
-            }
+        .filter(|s| {
+            !(tab != 2 && matches!(s.action, Encrypt | Decrypt)
+                || os == "macos" && s.action == SessionClose
+                || methods(s, tab, os).is_empty())
         })
         .collect()
 }
-
-pub fn response_error(response: &OperationResponse) -> String {
-    response
-        .error
-        .clone()
-        .unwrap_or_else(|| "The operation failed.".into())
+fn title(a: Action) -> String {
+    let mut label = String::new();
+    for (i, c) in a.spec().name.chars().enumerate() {
+        if i == 0 {
+            label.push(c.to_ascii_uppercase())
+        } else {
+            if c.is_uppercase() {
+                label.push(' ')
+            }
+            label.push(c.to_ascii_lowercase())
+        }
+    }
+    label
+}
+fn icon(a: Action) -> Image {
+    macro_rules! svg {
+        ($name:literal) => {
+            include_bytes!(concat!("../ui/icons/", $name, ".svg")).as_slice()
+        };
+    }
+    Image::load_from_svg_data(match a {
+        Create | AddKey => svg!("plus"),
+        Open | Decrypt => svg!("lock-open"),
+        Close | Encrypt => svg!("lock"),
+        Mount => svg!("drive"),
+        Unmount | RemoveKey | SessionClose => svg!("eject"),
+        SessionList | MethodList => svg!("terminal"),
+        SessionStatus | MetadataDump => svg!("info"),
+        MetadataRestore | Resume | ChangeKey | ReplaceEncryption => svg!("refresh"),
+        Check | SignatureVerify | TestKey => svg!("check"),
+        GeneratePassphrase | GenerateKeyFile | GenerateKeyPair => svg!("dice"),
+        EnableEncryption | DisableEncryption | MigrateEncryption | SignatureCreate => {
+            svg!("shield")
+        }
+        MetadataBackup | RecipientExport => svg!("copy"),
+        _ => svg!("key"),
+    })
+    .unwrap_or_default()
+}
+pub fn switch(window: &MainWindow, tab: i32) {
+    window.set_tab(tab);
+    let mut group = "";
+    let entries = actions(tab, std::env::consts::OS)
+        .into_iter()
+        .map(|s| {
+            let label = if s.group == group {
+                String::new()
+            } else {
+                group = s.group;
+                group.to_owned()
+            };
+            Entry {
+                group: label.into(),
+                name: s.name.into(),
+                title: title(s.action).into(),
+                icon: icon(s.action),
+            }
+        })
+        .collect::<Vec<_>>();
+    let first = entries.first().map(|s| s.name.clone());
+    window.set_actions(model(entries));
+    if let Some(name) = first {
+        select(window, &name, None)
+    }
 }
 
-fn required_value<'a>(label: &str, value: &'a str) -> Result<&'a str, String> {
-    let trimmed = value.trim();
-    if trimmed.is_empty() {
-        Err(format!("{label} is required."))
-    } else {
-        Ok(trimmed)
+pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
+    let Some(action) = Action::parse(name) else {
+        return;
+    };
+    let spec = action.spec();
+    let tab = window.get_tab();
+    let os = std::env::consts::OS;
+    let mut options = methods(spec, tab, os);
+    if !spec.accepts("method") {
+        options.clear()
+    } else if matches!(
+        action,
+        Open | Mount | Close | Unmount | MetadataDump | Decrypt | SessionStatus | Check
+    ) && tab != 2
+    {
+        options.insert(0, "Automatic")
     }
+    let method = choice.or_else(|| options.first().copied()).unwrap_or("");
+    let noun = ["vault", "directory", "file"][tab as usize];
+    let heading = match action {
+        Create | Mount | Unmount | Open | Close | Encrypt | Decrypt => {
+            format!("{} {noun}", title(action))
+        }
+        _ => title(action),
+    };
+    let description = match (action, tab) {
+        (Create, 0) => "Initialize a new encrypted container or a dedicated device.",
+        (Create, 1) => "Initialize an empty encrypted directory. Mount it to add files.",
+        (Encrypt, 2) => "Write an encrypted copy and leave the original file intact.",
+        (Decrypt, 2) => "Write a separate plaintext file using one matching credential.",
+        (Mount, _) => "Unlock the source and expose its contents at a mountpoint.",
+        (SessionClose, _) => "Close the specified encrypted source using the shutdown workflow.",
+        (GeneratePassphrase, _) => {
+            "Generate a random passphrase. Store it securely before closing the result."
+        }
+        _ => spec.purpose,
+    };
+    window.set_heading(heading.into());
+    window.set_group(spec.group.to_owned().into());
+    window.set_description(description.into());
+    window.set_action(name.into());
+    window.set_methods(strings(options));
+    window.set_method(method.into());
+    let mut fields = form(action, tab, method);
+    let choices: &[&str] = match (action, tab, method) {
+        (Encrypt, 2, "age") => &["Passphrase", "Recipient"],
+        (Decrypt, 2, "age") => &["Passphrase", "Private key"],
+        (Encrypt, 2, "gnupg") => &["Recipient", "Passphrase", "Passphrase file", "Combined"],
+        (Decrypt, 2, "gnupg") => &["Keyring", "Passphrase", "Passphrase file"],
+        (Encrypt, 2, "openssl") => &["Recipient", "Passphrase", "Key file", "Combined"],
+        (Decrypt, 2, "openssl") => &["Private key", "Passphrase", "Key file"],
+        (Create | Mount | Open | TestKey | Resume, _, _)
+            if fields.iter().any(|f| f.key == "key-file") =>
+        {
+            &["Passphrase", "Key file"]
+        }
+        _ => &[],
+    };
+    let auth = choices.first().copied().unwrap_or("");
+    window.set_credentials(strings(choices.iter().copied()));
+    window.set_auth(auth.into());
+    if choice.is_some() {
+        let old = window.get_fields();
+        for field in fields
+            .iter_mut()
+            .filter(|f| matches!(f.key.as_str(), "@source" | "@dest"))
+        {
+            if let Some(v) = old.iter().find(|f| f.key == field.key) {
+                field.value = v.value
+            }
+        }
+    }
+    window.set_can_drop(
+        tab == 2
+            && fields
+                .iter()
+                .any(|f| f.key == "@source" && f.kind == "file"),
+    );
+    window.set_device_picker(os == "linux" && tab == 0 && matches!(action, Create | Mount | Open));
+    apply_fields(window, fields, auth);
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{build_create_command, build_mount_command, volume_rows};
-    use lurker_core::{ActiveVolume, CreateCipher, SourceKind, VolumeType};
-    use std::path::PathBuf;
+pub fn set_auth(window: &MainWindow, auth: &str) {
+    let a = Action::parse(&window.get_action()).unwrap();
+    let mut fields = form(a, window.get_tab(), &window.get_method());
+    for field in fields
+        .iter_mut()
+        .filter(|f| matches!(f.key.as_str(), "@source" | "@dest" | "size"))
+    {
+        if let Some(old) = window.get_fields().iter().find(|f| f.key == field.key) {
+            field.value = old.value
+        }
+    }
+    window.set_auth(auth.into());
+    apply_fields(window, fields, auth);
+}
 
-    #[test]
-    fn freebsd_filesystem_selection_reaches_both_native_create_requests() {
-        for format in ["geli", "vera"] {
-            for target in ["file", "partition"] {
-                let command = build_create_command(
-                    target,
-                    format,
-                    "/tmp",
-                    "image",
-                    "/dev/vtbd5p1",
-                    "3",
-                    "GB",
-                    "aes",
-                    "password",
-                    "password",
-                    "pass",
-                    "",
-                )
-                .unwrap();
-                for selected in [
-                    "ufs2", "ufs1", "ext4", "btrfs", "xfs", "hammer2", "ntfs", "exfat", "zfs",
-                ] {
-                    let updated =
-                        super::with_freebsd_create_filesystem(command.clone(), selected, "freebsd")
-                            .unwrap();
-                    updated.validate_filesystem("freebsd").unwrap();
-                    assert_eq!(updated.filesystem.unwrap().as_str(), selected);
-                    assert_eq!(updated.target, command.target);
-                    assert_eq!(updated.passphrase, command.passphrase);
-                    assert_eq!(updated.cipher, command.cipher);
-                }
-                for invalid in ["", "apfs", "fat32", "unknown"] {
-                    assert!(super::with_freebsd_create_filesystem(
-                        command.clone(),
-                        invalid,
-                        "freebsd"
-                    )
-                    .is_err());
-                }
-                assert!(
-                    super::with_freebsd_create_filesystem(command, "unknown", "dragonfly")
-                        .unwrap()
-                        .filesystem
-                        .is_none()
-                );
+fn apply_fields(window: &MainWindow, mut fields: Vec<Field>, auth: &str) {
+    if !matches!(auth, "" | "Combined") {
+        fields.retain(|f| match f.key.as_str() {
+            "$current" | "$new" | "$confirm" => auth == "Passphrase",
+            "recipient" => auth == "Recipient",
+            "private-key" | "certificate" => auth == "Private key",
+            "key-file" => auth == "Key file",
+            "passphrase-file" => auth == "Passphrase file",
+            _ => true,
+        });
+    }
+    let advanced = |field: &Field| {
+        matches!(
+            field.key.as_str(),
+            "filesystem" | "cipher" | "force" | "tag" | "degraded"
+        )
+    };
+    fields.sort_by_key(advanced);
+    window.set_basic_count(fields.iter().take_while(|f| !advanced(f)).count() as i32);
+    window.set_advanced(false);
+    window.set_fields(model(fields));
+}
+fn field(key: &str, label: &str, kind: &str, hint: &str) -> Field {
+    Field {
+        key: key.into(),
+        label: label.into(),
+        kind: kind.into(),
+        hint: hint.into(),
+        ..Default::default()
+    }
+}
+fn select_field(key: &str, label: &str, options: &[&str]) -> Field {
+    Field {
+        value: options[0].into(),
+        choices: strings(options.iter().copied()),
+        ..field(key, label, "select", "")
+    }
+}
+fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
+    let file = tab == 2;
+    let directory = tab == 1;
+    let gpg = m == "gnupg";
+    let cms = m == "openssl";
+    let luks = matches!(m, "luks1" | "luks2");
+    let mut fields = vec![];
+    let mut add =
+        |key: &str, label: &str, kind: &str, hint: &str| fields.push(field(key, label, kind, hint));
+    if a.spec().max > 0 && !(file && (a == ChangeKey || a == RecipientExport && !gpg)) {
+        let (label, kind, hint) = match a {
+            GenerateKeyFile => ("Key file", "save", "New path for 32 random bytes"),
+            RecipientExport => ("Fingerprint", "text", "Full OpenPGP fingerprint"),
+            Create if directory => ("Directory", "save", "New or empty encrypted directory"),
+            Create => ("Destination", "save", "New container path or device"),
+            Check if file => ("Input file", "file", "Leave blank to check a key"),
+            Unmount | SessionStatus | Suspend | Resume | Resize => {
+                ("Target", "text", "Source, mapping or mountpoint")
             }
+            _ if file => ("Input file", "file", "Choose a regular file"),
+            _ if directory => ("Directory", "folder", "Encrypted directory path"),
+            _ => ("Source", "file", "Container path or device"),
+        };
+        add("@source", label, kind, hint);
+    }
+    if a.spec().max == 2 {
+        match a {
+            Mount => add(
+                "@dest",
+                "Mountpoint",
+                "folder",
+                "Empty directory for plaintext access",
+            ),
+            SignatureCreate | SignatureVerify => add(
+                "@dest",
+                "Signature",
+                if a == SignatureCreate { "save" } else { "file" },
+                "Detached signature path",
+            ),
+            _ => add("@dest", "Destination", "save", "Path for the new output"),
         }
-        let directory = build_create_command(
-            "directory",
-            "cryptomator",
-            "/tmp",
-            "vault",
-            "",
-            "",
-            "GB",
-            "aes",
-            "password",
-            "password",
-            "pass",
-            "",
-        )
-        .unwrap();
-        assert!(
-            super::with_freebsd_create_filesystem(directory, "ufs2", "freebsd")
-                .unwrap()
-                .filesystem
-                .is_none()
-        );
     }
-
-    #[test]
-    fn mirrored_forms_validate_members_and_ignore_inactive_recovery_fields() {
-        let create = build_create_command(
-            "file", "raid1c", "/tmp", "mirror-a", "", "128", "MB", "twofish", "password",
-            "password", "pass", "",
+    if a == MigrateEncryption {
+        add(
+            "source-method",
+            "Source method",
+            "text",
+            "Optional for identified storage",
         )
-        .unwrap();
-        assert_eq!(create.cipher, CreateCipher::Aes);
-        assert!(super::with_create_members(create.clone(), "", "openbsd").is_err());
-        assert!(super::with_create_members(create.clone(), "/tmp/mirror-a", "openbsd").is_err());
-        assert!(super::with_create_members(create.clone(), "/tmp/mirror-b", "linux").is_err());
-        let created = super::with_create_members(create, "/tmp/mirror-b", "openbsd").unwrap();
-        assert_eq!(created.peer_sources, vec![PathBuf::from("/tmp/mirror-b")]);
-        let mount = build_mount_command(
-            "/tmp/mirror-a",
-            "/tmp/mount",
-            "pass",
-            "password",
-            "",
-            "file",
-        )
-        .unwrap();
-        let full =
-            super::with_mount_members(mount.clone(), true, "/tmp/mirror-b", false, "openbsd")
-                .unwrap();
-        assert_eq!(full.volume_type, VolumeType::Raid1c);
-        assert_eq!(full.peer_sources, created.peer_sources);
-        let degraded = super::with_mount_members(mount.clone(), true, "", true, "openbsd").unwrap();
-        assert!(degraded.allow_degraded && degraded.peer_sources.is_empty());
-        let inferred =
-            super::with_mount_members(mount.clone(), true, "", false, "openbsd").unwrap();
-        assert!(inferred.peer_sources.is_empty());
-        assert!(
-            super::with_mount_members(mount.clone(), true, "/tmp/mirror-a", false, "openbsd")
-                .is_err()
-        );
-        assert!(super::with_mount_members(mount.clone(), true, "", true, "freebsd").is_err());
-        let ordinary =
-            super::with_mount_members(mount, false, "stale peer", true, "linux").unwrap();
-        assert_eq!(ordinary.volume_type, VolumeType::Auto);
-        assert!(ordinary.peer_sources.is_empty() && !ordinary.allow_degraded);
     }
-
-    #[test]
-    fn create_matrix_defaults_and_directory_profiles_follow_the_core() {
-        use lurker_core::PrivilegeMode;
-        for (os, default, expected_count) in [
-            ("linux", "luks", 6),
-            ("macos", "apple", 6),
-            ("freebsd", "geli", 6),
-            ("netbsd", "cgd", 2),
-            ("openbsd", "softraid", 4),
-            ("dragonfly", "luks1", 5),
-        ] {
-            let formats = super::create_formats(os, false);
-            assert_eq!(formats[0], default);
-            assert_eq!(formats.len(), expected_count);
-            for format in formats {
-                let backend = super::parse_format(format).unwrap();
-                let directory = backend.is_directory();
-                let command = build_create_command(
-                    if directory { "directory" } else { "file" },
-                    format,
-                    "/tmp",
-                    "desktop-validation",
-                    "",
-                    if directory {
-                        "stale invalid size"
-                    } else {
-                        "128"
-                    },
-                    "MB",
-                    "serpent",
-                    "test password",
-                    "test password",
-                    "pass",
-                    "",
-                )
-                .unwrap();
-                assert_eq!(command.volume_type, backend);
-                assert_eq!(command.size_gb.is_none(), directory);
-                assert!(!command.force);
-                assert_eq!(
-                    command.cipher == CreateCipher::Serpent,
-                    matches!(
-                        backend,
-                        VolumeType::Luks | VolumeType::Luks1 | VolumeType::Veracrypt
-                    )
-                );
-                let command =
-                    super::with_create_members(command, "/tmp/desktop-validation-peer", os)
-                        .unwrap();
-                super::validate_create_platform(&command, os, PrivilegeMode::Privileged).unwrap();
-                let unprivileged =
-                    super::validate_create_platform(&command, os, PrivilegeMode::Unprivileged);
-                assert_eq!(
-                    unprivileged.is_ok(),
-                    backend == VolumeType::Veracrypt
-                        || matches!(
-                            backend,
-                            VolumeType::Gocryptfs | VolumeType::Cryfs | VolumeType::Cryptomator
-                        )
-                );
-            }
+    if matches!(a, Create | MigrateEncryption) && !directory {
+        add("size", "Size", "text", "e.g. 4GiB or 512MiB for a file")
+    }
+    if m == "raid1c" && a.spec().accepts("member") {
+        add("member", "Second member", "file", "Mirror member path")
+    }
+    if m == "raid1c" && a.spec().accepts("degraded") {
+        add("degraded", "Recovery", "flag", "Allow a degraded mirror")
+    }
+    if a == Resize {
+        if m == "geli" {
+            add("old-size", "Previous size", "text", "Bytes")
+        } else {
+            add("size", "New size", "text", "e.g. 8GiB")
         }
-        assert!(super::create_formats("windows", false).is_empty());
     }
-
-    #[test]
-    fn unsupported_targets_credentials_and_invalid_sizes_fail_before_helper() {
-        use lurker_core::PrivilegeMode;
-        for format in ["gocryptfs", "cryfs", "cryptomator", "pefs"] {
-            assert!(build_create_command(
-                "file", format, "/tmp", "vault", "", "1", "GB", "aes", "password", "password",
-                "pass", ""
-            )
-            .is_err());
-        }
-        for format in [
-            "apple",
-            "cgd",
-            "softraid",
-            "gocryptfs",
-            "cryfs",
-            "cryptomator",
-        ] {
-            let directory = super::parse_format(format).unwrap().is_directory();
-            assert!(build_create_command(
-                if directory { "directory" } else { "file" },
-                format,
-                "/tmp",
-                "vault",
-                "",
-                "1",
-                "GB",
-                "aes",
-                "",
-                "",
-                "key",
-                "/tmp/key"
-            )
-            .is_err());
-        }
-        for size in ["NaN", "inf", "0", "-1"] {
-            assert!(build_create_command(
-                "file", "luks", "/tmp", "vault", "", size, "GB", "aes", "password", "password",
-                "pass", ""
-            )
-            .is_err());
-        }
-        let raw = build_create_command(
-            "partition",
-            "vera",
-            "",
-            "",
-            "/dev/fake",
-            "",
-            "GB",
-            "aes",
-            "password",
-            "password",
-            "pass",
-            "",
-        )
-        .unwrap();
-        for os in ["netbsd"] {
-            assert!(super::validate_create_platform(&raw, os, PrivilegeMode::Privileged).is_err());
-        }
-        assert!(
-            super::validate_create_platform(&raw, "linux", PrivilegeMode::Unprivileged).is_err()
-        );
-        super::validate_create_platform(&raw, "linux", PrivilegeMode::Privileged).unwrap();
-        super::validate_create_platform(&raw, "freebsd", PrivilegeMode::Privileged).unwrap();
-        super::validate_create_platform(&raw, "macos", PrivilegeMode::Privileged).unwrap();
-        super::validate_create_platform(&raw, "openbsd", PrivilegeMode::Privileged).unwrap();
-        super::validate_create_platform(&raw, "dragonfly", PrivilegeMode::Privileged).unwrap();
+    if a == Convert && directory {
+        add("upgrade", "Upgrade", "flag", "Upgrade the directory format")
     }
-
-    #[test]
-    fn create_keyfile_authentication_never_carries_a_password() {
-        for format in ["luks", "vera"] {
-            let command = build_create_command(
-                "file",
-                format,
-                "/tmp",
-                "vault",
-                "",
-                "1",
-                "GB",
-                "aes",
-                "stale password",
-                "mismatch",
-                "key",
-                "/tmp/binary.key",
-            )
-            .unwrap();
-            assert!(command.passphrase.is_none());
-            assert_eq!(command.keyfile, Some("/tmp/binary.key".into()));
-        }
-        assert!(build_create_command(
-            "file", "apple", "/tmp", "vault", "", "1", "GB", "aes", "", "", "key", "/tmp/key"
-        )
-        .is_err());
-        assert!(build_create_command(
-            "file", "vera", "/tmp", "vault", "", "1", "GB", "aes", "", "", "key", " "
-        )
-        .is_err());
-        assert!(build_mount_command("vault", "/mnt/v", "invalid", "password", "", "file").is_err());
+    if a == Convert && m == "apple" {
+        add("format", "Image format", "text", "UDRW or UDZO")
     }
-
-    #[test]
-    fn keyslot_forms_build_independent_credentials_and_validate_selection() {
-        for old_method in ["pass", "key"] {
-            for new_method in ["pass", "key"] {
-                let command = super::build_keyslots_command(
-                    "vault", "add", "31", old_method, " old ", "old.key", new_method, " new ",
-                    " new ", "new.key",
-                )
-                .unwrap();
-                assert_eq!(command.slot, Some(31));
-                assert_eq!(command.passphrase.is_some(), old_method == "pass");
-                assert_eq!(command.keyfile.is_some(), old_method == "key");
-                assert_eq!(command.new_passphrase.is_some(), new_method == "pass");
-                assert_eq!(command.new_keyfile.is_some(), new_method == "key");
-                if let Some(password) = command.new_passphrase {
-                    assert_eq!(password, " new ");
-                }
-            }
-        }
-        let listed = super::build_keyslots_command(
-            "vault",
-            "list",
-            "stale",
-            "pass",
-            "stale password",
-            "",
-            "key",
-            "",
-            "",
-            "stale.key",
-        )
-        .unwrap();
-        assert!(
-            listed.slot.is_none() && listed.passphrase.is_none() && listed.new_keyfile.is_none()
-        );
-        let automatic = super::build_keyslots_command(
-            "vault", "add", "", "pass", "old", "", "key", "", "", "new.key",
-        )
-        .unwrap();
-        assert!(automatic.slot.is_none());
-        for slot in ["", "32", "-1", "abc"] {
-            assert!(super::build_keyslots_command(
-                "vault", "remove", slot, "pass", "old", "", "key", "", "", "new.key"
-            )
-            .is_err());
-        }
-        assert!(super::build_keyslots_command(
-            "vault",
-            "add",
-            "1",
-            "pass",
-            "old",
-            "",
-            "pass",
-            "new",
-            "different",
-            ""
-        )
-        .is_err());
-        let removed = super::build_keyslots_command(
-            "vault",
-            "remove",
-            "0",
-            "key",
-            "stale",
-            "remaining.key",
-            "pass",
-            "stale",
-            "stale",
-            "stale.key",
-        )
-        .unwrap();
-        assert!(
-            removed.passphrase.is_none()
-                && removed.new_passphrase.is_none()
-                && removed.new_keyfile.is_none()
-        );
-        assert_eq!(
-            removed.keyfile,
-            Some(std::env::current_dir().unwrap().join("remaining.key"))
-        );
+    if a == SessionClose {
+        add("timeout", "Timeout", "text", "Optional limit in seconds")
     }
-
-    #[test]
-    fn generated_passphrases_use_system_randomness() {
-        let first = lurker_core::generate_passphrase().unwrap();
-        let second = lurker_core::generate_passphrase().unwrap();
-        assert_eq!(first.len(), 43);
-        assert!(first
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')));
-        assert_ne!(first, second);
+    if a == EnableEncryption && luks {
+        add(
+            "reduce-device-size",
+            "Unused tail",
+            "text",
+            "Verified unused space, e.g. 32MiB",
+        )
     }
-
-    #[test]
-    fn passwords_preserve_leading_and_trailing_whitespace() {
-        let password = "  secret 密碼  ";
-        let cmd = build_create_command(
-            "file", "vera", "/tmp", "vault.hc", "", "1", "GB", "aes", password, password, "pass",
-            "",
-        )
-        .unwrap();
-        assert_eq!(cmd.passphrase.as_deref(), Some(password));
-        assert!(build_create_command(
-            "file",
-            "vera",
-            "/tmp",
-            "vault.hc",
-            "",
-            "1",
-            "GB",
-            "aes",
-            password,
-            password.trim(),
-            "pass",
-            ""
-        )
-        .is_err());
-        let cmd = build_mount_command(
-            "/tmp/vault.hc",
-            "/tmp/mnt",
-            "password",
-            password,
-            "",
-            "file",
-        )
-        .unwrap();
-        assert_eq!(cmd.passphrase.as_deref(), Some(password));
+    if a.spec().accepts("header") && luks {
+        add("header", "Detached header", "file", "External header path")
     }
-
-    #[test]
-    fn build_create_command_joins_file_path_and_name() {
-        let cmd = build_create_command(
-            "file",
-            "luks",
-            "~/vaults/",
-            "archive.luks",
-            "",
-            "4",
-            "GB",
-            "aes",
-            "secret",
-            "secret",
-            "pass",
-            "",
-        )
-        .unwrap();
-        assert_eq!(cmd.target, PathBuf::from("~/vaults/archive.luks"));
-        assert_eq!(cmd.source_kind, SourceKind::File);
-        assert_eq!(cmd.volume_type, VolumeType::Luks);
-        assert_eq!(cmd.cipher, CreateCipher::Aes);
-        assert_eq!(cmd.size_gb.as_deref(), Some("4"));
+    if a.spec().accepts("tag")
+        && tab == 0
+        && cfg!(target_os = "linux")
+        && (luks || m == "Automatic")
+    {
+        add("tag", "Mapping tag", "text", "Optional, for Linux LUKS")
     }
-
-    #[test]
-    fn build_create_command_converts_mb_to_gb() {
-        let cmd = build_create_command(
-            "file", "luks", "~/", "a.luks", "", "1024", "MB", "aes", "secret", "secret", "pass", "",
-        )
-        .unwrap();
-        assert_eq!(cmd.size_gb.as_deref(), Some("1"));
-    }
-
-    #[test]
-    fn build_create_command_for_partition_skips_size() {
-        let cmd = build_create_command(
-            "partition",
-            "vera",
-            "",
-            "",
-            "/dev/sdb1",
-            "",
-            "GB",
-            "twofish",
-            "secret",
-            "secret",
-            "pass",
-            "",
-        )
-        .unwrap();
-        assert_eq!(cmd.target, PathBuf::from("/dev/sdb1"));
-        assert_eq!(cmd.source_kind, SourceKind::Block);
-        assert_eq!(cmd.volume_type, VolumeType::Veracrypt);
-        assert_eq!(cmd.cipher, CreateCipher::Twofish);
-        assert_eq!(cmd.size_gb, None);
-    }
-
-    #[test]
-    fn cgd_partition_uses_the_native_helper_command_without_a_file_size() {
-        let command = build_create_command(
-            "partition",
-            "cgd",
-            "",
-            "",
-            "/dev/dk0",
-            "",
-            "GB",
-            "aes",
-            "password",
-            "password",
-            "pass",
-            "",
-        )
-        .unwrap();
-        assert_eq!(command.source_kind, SourceKind::Block);
-        assert!(command.force);
-        assert!(command.size_gb.is_none());
-        super::validate_create_platform(&command, "netbsd", lurker_core::PrivilegeMode::Privileged)
-            .unwrap();
-        assert!(super::validate_create_platform(
-            &command,
-            "linux",
-            lurker_core::PrivilegeMode::Privileged
-        )
-        .is_err());
-    }
-
-    #[test]
-    fn geli_partition_uses_the_native_helper_without_a_file_size() {
-        let command = build_create_command(
-            "partition",
-            "geli",
-            "",
-            "",
-            "/dev/da1p1",
-            "",
-            "GB",
-            "aes",
-            "password",
-            "password",
-            "pass",
-            "",
-        )
-        .unwrap();
-        assert_eq!(command.source_kind, SourceKind::Block);
-        assert!(command.force);
-        assert!(command.size_gb.is_none());
-        super::validate_create_platform(&command, "freebsd", lurker_core::PrivilegeMode::Privileged)
-            .unwrap();
-        assert!(super::validate_create_platform(
-            &command,
-            "netbsd",
-            lurker_core::PrivilegeMode::Privileged
-        )
-        .is_err());
-    }
-
-    #[test]
-    fn macos_veracrypt_partition_requires_the_native_mode_and_omits_size() {
-        let command = build_create_command(
-            "partition",
-            "vera",
-            "",
-            "",
-            "/dev/disk9s1",
-            "",
-            "GB",
-            "aes",
-            "password",
-            "password",
-            "pass",
-            "",
-        )
-        .unwrap();
-        assert_eq!(command.source_kind, SourceKind::Block);
-        assert!(command.force);
-        assert!(command.size_gb.is_none());
-        super::validate_create_platform(&command, "macos", lurker_core::PrivilegeMode::Privileged)
-            .unwrap();
-        assert!(
-            super::validate_create_platform(
-                &command,
-                "macos",
-                lurker_core::PrivilegeMode::Unprivileged
-            )
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn dragonfly_physical_forms_preserve_native_backend_and_privilege() {
-        for format in ["luks1", "vera"] {
-            let command = build_create_command(
-                "partition",
-                format,
-                "",
-                "",
-                "/dev/vbd0s1",
-                "",
-                "MB",
-                "serpent",
-                "password",
-                "password",
-                "pass",
-                "",
-            )
-            .unwrap();
-            assert_eq!(command.source_kind, SourceKind::Block);
-            assert!(command.force);
-            assert!(command.size_gb.is_none());
-            assert_eq!(command.cipher, CreateCipher::Serpent);
-            assert_eq!(
-                command.volume_type,
-                if format == "luks1" {
-                    lurker_core::VolumeType::Luks1
+    for (key, label) in [("key-slot", "Key slot"), ("new-key-slot", "New slot")] {
+        if a.spec().accepts(key) && (luks || m == "geli") {
+            add(
+                key,
+                label,
+                "text",
+                if m == "luks1" {
+                    "0 to 7"
+                } else if luks {
+                    "0 to 31"
                 } else {
-                    lurker_core::VolumeType::Veracrypt
-                }
-            );
-            super::validate_create_platform(
-                &command,
-                "dragonfly",
-                lurker_core::PrivilegeMode::Privileged,
-            )
-            .unwrap();
-            assert!(
-                super::validate_create_platform(
-                    &command,
-                    "dragonfly",
-                    lurker_core::PrivilegeMode::Unprivileged
-                )
-                .is_err()
-            );
-        }
-    }
-
-    #[test]
-    fn openbsd_physical_commands_keep_force_members_and_native_authentication() {
-        for format in ["softraid", "raid1c", "vera"] {
-            let command = build_create_command(
-                "partition",
-                format,
-                "",
-                "",
-                if format == "vera" {
-                    "/dev/sd1a"
-                } else {
-                    "/dev/sd1c"
+                    "0 or 1"
                 },
-                "",
-                "GB",
-                "aes",
-                "password",
-                "password",
-                "pass",
-                "",
             )
-            .unwrap();
-            let command = super::with_create_members(
-                command,
-                if format == "raid1c" { "/dev/sd2c" } else { "" },
-                "openbsd",
-            )
-            .unwrap();
-            assert_eq!(command.source_kind, SourceKind::Block);
-            assert!(command.force);
-            assert!(command.size_gb.is_none());
-            assert!(command.keyfile.is_none());
-            assert_eq!(command.peer_sources.len(), usize::from(format == "raid1c"));
-            super::validate_create_platform(
-                &command,
-                "openbsd",
-                lurker_core::PrivilegeMode::Privileged,
-            )
-            .unwrap();
-            assert!(super::validate_create_platform(
-                &command,
-                "openbsd",
-                lurker_core::PrivilegeMode::Unprivileged
-            )
-            .is_err());
         }
     }
-
-    #[test]
-    fn freebsd_veracrypt_partition_preserves_cipher_and_keyfile_without_a_file_size() {
-        let command = build_create_command(
-            "partition",
-            "vera",
-            "",
-            "",
-            "/dev/da1p2",
-            "",
-            "GB",
-            "twofish",
-            "",
-            "",
-            "key",
-            "/tmp/native-volume.key",
+    if file {
+        if a == GenerateKeyPair && gpg {
+            add("user-id", "User ID", "text", "Name and email")
+        }
+        if a.spec().accepts("signer") {
+            add(
+                "signer",
+                "Signer",
+                if gpg { "text" } else { "file" },
+                if gpg {
+                    "Full signing fingerprint"
+                } else {
+                    "Signer certificate"
+                },
+            )
+        }
+        if a == SignatureVerify && cms {
+            add("ca-file", "Trust roots", "file", "Trusted CA certificates")
+        }
+        if a.spec().accepts("private-key")
+            && (!gpg || matches!(a, Check | ChangeKey))
+            && !(cms && a == RecipientExport)
+        {
+            add(
+                "private-key",
+                "Private key",
+                if gpg { "text" } else { "file" },
+                if gpg {
+                    "Fingerprint"
+                } else {
+                    "Identity or key path"
+                },
+            )
+        }
+        if a.spec().accepts("certificate") && cms {
+            add("certificate", "Certificate", "file", "X.509 certificate")
+        }
+        if a.spec().accepts("recipient") {
+            add(
+                "recipient",
+                "Recipient",
+                if gpg { "text" } else { "file" },
+                if gpg {
+                    "Fingerprint or public key file"
+                } else if cms {
+                    "Recipient certificate"
+                } else {
+                    "Hybrid recipient file"
+                },
+            );
+            if a != Check {
+                add(
+                    "recipient",
+                    "More recipients",
+                    if gpg { "text" } else { "file" },
+                    "Optional additional recipient",
+                )
+            }
+        }
+        if a == RecipientSet && gpg {
+            add(
+                "add",
+                "Retain recipients",
+                "flag",
+                "Add to a public-key-only message",
+            )
+        }
+        if a.spec().accepts("passphrase-file") && gpg {
+            add(
+                "passphrase-file",
+                "Passphrase file",
+                "file",
+                "Optional shared passphrase",
+            )
+        }
+    }
+    if a.spec().accepts("output") && !(gpg && matches!(a, ChangeKey | GenerateKeyPair)) {
+        add("output", "Output", "save", "New output path")
+    }
+    if a == MetadataRestore {
+        add("input", "Recovery copy", "file", "Original metadata backup")
+    }
+    if !file && a == Check {
+        add(
+            "backup",
+            "Recovery copy",
+            "file",
+            "Metadata backup if checking recovery",
         )
-        .unwrap();
-        assert_eq!(command.source_kind, SourceKind::Block);
-        assert!(command.force);
-        assert!(command.size_gb.is_none());
-        assert_eq!(command.cipher, lurker_core::CreateCipher::Twofish);
-        assert_eq!(
-            command.keyfile.as_deref(),
-            Some(std::path::Path::new("/tmp/native-volume.key"))
-        );
-        super::validate_create_platform(&command, "freebsd", lurker_core::PrivilegeMode::Privileged)
-            .unwrap();
-        assert!(super::validate_create_platform(
-            &command,
-            "freebsd",
-            lurker_core::PrivilegeMode::Unprivileged
+    }
+    if a == ChangeKey && directory {
+        add(
+            "recovery-key",
+            "Recovery key",
+            "file",
+            "Optional recovery material",
         )
-        .is_err());
-        assert!(super::validate_create_platform(
-            &command,
-            "netbsd",
-            lurker_core::PrivilegeMode::Privileged
+    }
+    if a == ChangeKey && m == "luks2" {
+        add(
+            "upgrade-kdf",
+            "Key derivation",
+            "flag",
+            "Upgrade the current slot without replacing its key",
         )
-        .is_err());
     }
-
-    #[test]
-    fn build_create_command_rejects_mismatched_confirm() {
-        let err = build_create_command(
-            "file", "luks", "~/", "a", "", "1", "GB", "aes", "alpha", "bravo", "pass", "",
+    if !directory
+        && matches!(a, Create | MigrateEncryption | ReplaceEncryption)
+        && (luks || m == "veracrypt")
+    {
+        fields.push(select_field(
+            "cipher",
+            "Cipher",
+            if a == ReplaceEncryption {
+                &["Default", "aes", "serpent", "twofish"]
+            } else {
+                &["aes", "serpent", "twofish"]
+            },
+        ))
+    }
+    if !directory && matches!(a, Create | MigrateEncryption) && m != "apfs" {
+        fields.push(field("filesystem", "Filesystem", "text", "Host default"))
+    }
+    let current = if file {
+        matches!(
+            a,
+            Decrypt | RecipientSet | Check | ChangeKey | RecipientExport | SignatureCreate
+        ) && !(gpg && matches!(a, ChangeKey | RecipientExport | SignatureCreate))
+            && !(cms && a == RecipientExport)
+    } else {
+        matches!(
+            a,
+            Open | Mount
+                | Resume
+                | AddKey
+                | RemoveKey
+                | ChangeKey
+                | TestKey
+                | MigrateEncryption
+                | DisableEncryption
+                | ReplaceEncryption
         )
-        .unwrap_err();
-        assert!(err.contains("confirmation"));
-    }
-
-    #[test]
-    fn build_mount_command_leaves_access_to_backend_capabilities() {
-        let cmd =
-            build_mount_command("/tmp/v.luks", "/mnt/v", "pass", "secret", "", "file").unwrap();
-        assert_eq!(cmd.source, PathBuf::from("/tmp/v.luks"));
-        assert_eq!(cmd.mountpoint, PathBuf::from("/mnt/v"));
-        assert!(!cmd.readonly);
-        assert_eq!(cmd.tag, None);
-    }
-
-    #[test]
-    fn build_mount_command_accepts_key_file_auth() {
-        let command =
-            build_mount_command("/tmp/v.luks", "/mnt/v", "key", "", "/tmp/k.key", "file").unwrap();
-        assert!(command.passphrase.is_none());
-        assert_eq!(command.keyfile, Some("/tmp/k.key".into()));
-    }
-
-    #[test]
-    fn unmount_keeps_the_volumes_original_privilege_mode() {
-        let volume = ActiveVolume {
-            privilege_mode: lurker_core::PrivilegeMode::Unprivileged,
-            source_path: Some("/tmp/vault.hc".into()),
-            mapper_name: "vault.hc".into(),
-            mapper_path: "/tmp/private/raw/volume".into(),
-            mountpoint: Some("/tmp/mnt".into()),
-            readonly: true,
-            filesystem_type: Some("btrfs".into()),
-        };
-        let command = super::build_unmount_command_for_volume(&volume);
-        assert_eq!(
-            command.privilege_mode,
-            lurker_core::PrivilegeMode::Unprivileged
-        );
-        assert!(super::volume_rows(&[volume])[0].unprivileged);
-    }
-
-    #[test]
-    fn volume_rows_projects_active_volumes() {
-        let rows = volume_rows(&[ActiveVolume {
-            privilege_mode: lurker_core::PrivilegeMode::Privileged,
-            source_path: None,
-            readonly: false,
-            mapper_name: "lurker_test".into(),
-            mapper_path: PathBuf::from("/dev/mapper/lurker_test"),
-            mountpoint: Some(PathBuf::from("/mnt/test")),
-            filesystem_type: Some("btrfs".into()),
-        }]);
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].name, "lurker_test");
-        assert_eq!(rows[0].mount, "/mnt/test");
-        assert_eq!(rows[0].filesystem, "btrfs");
-    }
-    #[test]
-    fn apple_create_preserves_passphrase_spaces_and_mac_volume_metadata() {
-        let c = build_create_command(
-            "file", "apple", "/tmp", "a.dmg", "", "32", "MB", "aes", " secret ", " secret ",
-            "pass", "",
+    };
+    let new = if file {
+        a == Encrypt || (a == ChangeKey && !gpg) || (a == GenerateKeyPair && cms)
+    } else {
+        matches!(
+            a,
+            Create | ChangeKey | AddKey | EnableEncryption | MigrateEncryption
         )
-        .unwrap();
-        assert_eq!(c.volume_type, VolumeType::Apple);
-        assert_eq!(c.passphrase.as_deref(), Some(" secret "));
-        let v = ActiveVolume {
-            privilege_mode: lurker_core::PrivilegeMode::Privileged,
-            mapper_name: "a.dmg".into(),
-            mapper_path: "/dev/disk10".into(),
-            source_path: Some("/tmp/a.dmg".into()),
-            readonly: true,
-            mountpoint: Some("/tmp/mount".into()),
-            filesystem_type: Some("apfs".into()),
-        };
-        let rows = volume_rows(&[v]);
-        assert_eq!(rows[0].source, "/tmp/a.dmg");
-        assert_eq!(rows[0].source_kind, "file");
-        assert!(rows[0].readonly);
-        let c = build_mount_command("/tmp/a.dmg", "/tmp/mount", "pass", " secret ", "", "file")
-            .unwrap();
-        assert_eq!(c.passphrase.as_deref(), Some(" secret "));
+    };
+    if current {
+        fields.push(field(
+            "$current",
+            "Passphrase",
+            "secret",
+            "Enter the current passphrase",
+        ))
     }
+    if new {
+        fields.push(field(
+            "$new",
+            "New passphrase",
+            "secret",
+            "Enter a new passphrase",
+        ));
+        fields.push(field(
+            "$confirm",
+            "Confirm",
+            "secret",
+            "Repeat the new passphrase",
+        ));
+    }
+    if a.spec().accepts("key-file")
+        && (cms
+            || luks
+            || matches!(m, "veracrypt" | "Automatic" | "pefs" | "geli")
+            || a == MigrateEncryption)
+    {
+        fields.push(field(
+            "key-file",
+            "Key file",
+            "file",
+            if cms {
+                "32-byte AES key"
+            } else {
+                "Optional alternative to a passphrase"
+            },
+        ))
+    }
+    if a.spec().accepts("new-key-file") && (luks || matches!(m, "veracrypt" | "pefs" | "geli")) {
+        fields.push(field(
+            "new-key-file",
+            "New key file",
+            "file",
+            "Optional replacement credential",
+        ))
+    }
+    if a.spec().accepts("force") && !directory {
+        fields.push(field(
+            "force",
+            "Override",
+            "flag",
+            if a == Close {
+                "Attempt to close a busy vault"
+            } else {
+                "Allow replacement of existing data"
+            },
+        ))
+    }
+    fields
 }
 
-fn required_secret<'a>(label: &str, value: &'a str) -> Result<&'a str, String> {
-    if value.is_empty() {
-        Err(format!("{label} is required."))
-    } else {
-        Ok(value)
+pub fn prepare(
+    action: &str,
+    method: &str,
+    fields: Vec<Field>,
+    confirmed: bool,
+) -> Result<(Vec<String>, Secrets), String> {
+    let mut args = vec![action.to_owned()];
+    let mut paths = vec![];
+    if !matches!(method, "Automatic" | "") {
+        args.extend(["--method".into(), method.into()])
     }
+    let get = |key: &str| {
+        fields
+            .iter()
+            .find(|f| f.key == key)
+            .map(|f| f.value.to_string())
+            .filter(|v| !v.is_empty())
+    };
+    let current = get("$current");
+    let new = get("$new");
+    if new != get("$confirm") {
+        return Err("Passphrases do not match.".into());
+    }
+    if matches!(method, "gnupg" | "age" | "openssl")
+        && ((action == "encrypt" && new.is_some())
+            || (matches!(action, "decrypt" | "recipientSet" | "check") && current.is_some()))
+    {
+        args.push("--passphrase".into())
+    }
+    for f in fields {
+        let mut value = f.value.to_string();
+        if f.kind == "secret" || value.is_empty() || (f.kind == "select" && value == "Default") {
+            continue;
+        }
+        if value.starts_with("~/") {
+            if let Ok(home) = std::env::var("HOME") {
+                value.replace_range(..1, &home);
+            }
+        }
+        if f.key.starts_with('@') {
+            paths.push(value);
+            continue;
+        }
+        args.push(format!("--{}", f.key));
+        if f.kind != "flag" {
+            args.push(value)
+        }
+    }
+    args.push("--".into());
+    args.extend(paths);
+    let req = Request::parse(&args.iter().map(OsString::from).collect::<Vec<_>>())
+        .map_err(|e| e.message)?;
+    if req.action == Create && new.is_none() && !req.has("key-file") {
+        return Err("Enter a passphrase or select a key file.".into());
+    }
+    Ok((
+        args,
+        Secrets {
+            current,
+            new,
+            confirmed,
+            interactive: false,
+        },
+    ))
+}
+
+pub fn drop_path(paths: &[PathBuf]) -> Result<&str, String> {
+    let [path] = paths else {
+        return Err("Drop one regular file at a time.".into());
+    };
+    if !Path::new(path)
+        .symlink_metadata()
+        .is_ok_and(|m| m.is_file())
+    {
+        return Err("Drop a regular file. Directories and links are refused.".into());
+    }
+    path.to_str()
+        .ok_or_else(|| "The file path cannot be displayed.".into())
 }

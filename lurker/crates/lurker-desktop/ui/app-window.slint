@@ -1,394 +1,330 @@
-// Lurker MainWindow — 2-pane reskinned layout.
-// Sidebar (220px) + main (header + scrollable view). OS-provided titlebar.
-// Views: "create" | "manage".
-
-import { Palette, ScrollView } from "std-widgets.slint";
-import { UiTheme } from "theme.slint";
-
-// Fonts — auto-registered at MainWindow::new() time by the Slint compiler
+import { ScrollView, Palette } from "std-widgets.slint";
 import "fonts/InterTight-Regular.ttf";
 import "fonts/InterTight-Medium.ttf";
 import "fonts/InterTight-SemiBold.ttf";
 import "fonts/InterTight-Bold.ttf";
 import "fonts/JetBrainsMono-Regular.ttf";
 import "fonts/JetBrainsMono-Medium.ttf";
-import "fonts/JetBrainsMono-SemiBold.ttf";
 
-import { Glow, Toast, ToastData, ZoomPill, Segmented } from "components/primitives.slint";
-import { IconAction, DeviceInfo } from "components/inputs.slint";
-import { Sidebar, NavItem, NavLabel, SideFoot, MainHeader } from "components/chrome.slint";
-import { VolumeRow, VolumeRowData } from "components/volume-row.slint";
+export struct Entry { group: string, name: string, title: string, icon: image }
+export struct Field { key: string, label: string, value: string, hint: string, kind: string, choices: [string] }
 
-import { CreateView } from "views/create.slint";
-import { KeyslotsView } from "views/keyslots.slint";
-import { ManageView } from "views/manage.slint";
+global Style {
+    in-out property <float> z: 1;
+    out property <color> ink: #f7f6f5;
+    out property <color> accent: oklch(49%, 47%, 23deg);
+    out property <color> highlight: oklch(74%, 42%, 23deg);
+    out property <color> secondary: #bab8b8;
+    out property <color> edge: #323235;
+    out property <color> paper: #1d1d1f;
+    out property <string> mono: "JetBrains Mono";
+}
 
-export { ZoomMetricsWindow } from "zoom-metrics.slint";
-export { VolumeRowData } from "components/volume-row.slint";
-export { ToastData } from "components/primitives.slint";
-export { DeviceInfo } from "components/inputs.slint";
+component Small inherits Text {
+    font-family: Style.mono; font-size: 11px * Style.z; font-weight: 500;
+    letter-spacing: 1.35px * Style.z; color: Style.highlight;
+    vertical-alignment: center;
+}
+component Rule inherits Rectangle { height: 1px; background: Style.edge; }
+component Press inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    in property <image> icon;
+    in property <bool> has-icon;
+    callback clicked;
+    height: 44px * Style.z;
+    border-radius: 9px * Style.z;
+    border-width: 1px;
+    border-color: root.primary ? Style.accent : #434145;
+    background: !root.enabled ? #444347 : root.primary ? (touch.has-hover ? #de3f43 : #bd2531) : (touch.has-hover ? #424244 : #303032);
+    accessible-role: button; accessible-label: root.label;
+    HorizontalLayout {
+        alignment: center; spacing: 10px * Style.z;
+        if root.has-icon: Image { width: 17px * Style.z; source: root.icon; colorize: root.primary ? white : Style.ink; image-fit: contain; }
+        Text { text: root.label; color: root.primary ? white : Style.ink; font-weight: 600; font-size: 15px * Style.z; vertical-alignment: center; }
+    }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+component Selector inherits Rectangle {
+    in property <string> value;
+    in property <[string]> items;
+    callback choose(string);
+    height: 37px * Style.z; border-radius: 8px * Style.z;
+    background: #404044; border-color: touch.has-hover ? #727278 : #535357; border-width: 1px;
+    accessible-role: combobox; accessible-label: root.value;
+    HorizontalLayout { padding-left: 14px * Style.z; padding-right: 13px * Style.z;
+        Text { text: root.value == "luks2" ? "LUKS2" : root.value == "luks1" ? "LUKS1" : root.value == "veracrypt" ? "VeraCrypt" : root.value == "openssl" ? "OpenSSL CMS" : root.value == "gnupg" ? "GnuPG" : root.value; font-size: 15px * Style.z; font-weight: 500; color: Style.ink; vertical-alignment: center; overflow: elide; }
+        Image { source: @image-url("icons/chevron-down.svg"); width: 16px * Style.z; colorize: Style.secondary; image-fit: contain; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+    menu := PopupWindow {
+        y: root.height + 2px; width: root.width; height: min(7, root.items.length) * 38px * Style.z + 2px;
+        close-policy: close-on-click-outside;
+        Rectangle { background: #101012; border-color: Style.edge; border-width: 1px; border-radius: 8px * Style.z; drop-shadow-blur: 12px; drop-shadow-color: #000000aa; }
+        ScrollView {
+            VerticalLayout { padding: 1px;
+                for item in root.items: Rectangle {
+                    height: 38px * Style.z;
+                    background: option.has-hover ? #343337 : item == root.value ? #402120 : transparent;
+                    Text { x: 14px * Style.z; text: item; color: Style.ink; font-size: 15px * Style.z; vertical-alignment: center; }
+                    option := TouchArea { mouse-cursor: pointer; clicked => { menu.close(); root.choose(item); } }
+                }
+            }
+        }
+    }
+}
+component Editor inherits Rectangle {
+    in property <Field> field;
+    callback edit(string);
+    callback browse;
+    property <bool> reveal;
+    property <string> content;
+    init => { root.content = root.field.value; }
+    changed field => {
+        if root.content != root.field.value { root.content = root.field.value; }
+        if root.content == "" { root.reveal = false; }
+    }
+    property <bool> secret: field.kind == "secret";
+    property <bool> browseable: field.kind == "file" || field.kind == "save" || field.kind == "folder";
+    height: 39px * Style.z;
+    if field.kind == "select": Selector { items: root.field.choices; value: root.field.value; choose(v) => { root.edit(v); } }
+    if field.kind == "flag": HorizontalLayout {
+        spacing: 12px * Style.z; alignment: start;
+        Rectangle { y: 13px * Style.z; width: 19px * Style.z; height: self.width; border-color: #666466; border-width: 1px; border-radius: 8px * Style.z;
+            background: root.field.value == "yes" ? Style.accent : #101012;
+            if root.field.value == "yes": Image { source: @image-url("icons/check.svg"); colorize: white; }
+        }
+        Text { text: root.field.hint; color: Style.secondary; font-size: 14px * Style.z; vertical-alignment: center; }
+    }
+    if field.kind == "flag": TouchArea { mouse-cursor: pointer; clicked => { root.edit(root.field.value == "yes" ? "" : "yes"); } }
+    if field.kind != "flag" && field.kind != "select": Rectangle {
+        background: #1d1d1f; border-color: input.has-focus ? Style.highlight : #424245; border-width: input.has-focus ? 2px : 1px;
+        border-radius: 8px * Style.z;
+        HorizontalLayout { padding-left: 13px * Style.z; padding-right: 4px * Style.z; spacing: 5px * Style.z;
+            Rectangle {
+                clip: true;
+                if input.text == "": Text { width: parent.width; horizontal-alignment: left; text: root.field.hint; vertical-alignment: center; color: #928f90; font-size: 14px * Style.z; overflow: elide; }
+                input := TextInput {
+                    width: parent.width; height: parent.height; horizontal-alignment: left; text <=> root.content; font-size: 15px * Style.z; color: Style.ink; vertical-alignment: center; single-line: true;
+                    input-type: root.secret && !root.reveal ? InputType.password : InputType.text;
+                    selection-background-color: Style.accent; selection-foreground-color: white;
+                    accessible-label: root.field.label;
+                    edited => { root.edit(self.text); }
+                }
+            }
+            if root.browseable || root.secret: Rectangle {
+                width: 40px * Style.z;
+                Image { width: 18px * Style.z; x: (parent.width - self.width) / 2; source: root.secret ? (root.reveal ? @image-url("icons/eye-off.svg") : @image-url("icons/eye.svg")) : @image-url("icons/folder.svg"); image-fit: contain; colorize: bt.has-hover ? Style.highlight : Style.secondary; }
+                bt := TouchArea { mouse-cursor: pointer; clicked => { if root.secret { root.reveal = !root.reveal; } else { root.browse(); } } }
+            }
+        }
+    }
+}
 
 export component MainWindow inherits Window {
     title: "Lurker";
-    preferred-width: 1340px * UiTheme.scale;
-    preferred-height: 860px * UiTheme.scale;
-    min-width: 1180px * UiTheme.scale;
-    min-height: 720px * UiTheme.scale;
-    default-font-family: "Inter Tight";
-    default-font-size: 14px * UiTheme.scale;
-    background: UiTheme.bg-0;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+    preferred-width: 1160px; preferred-height: 820px;
+    min-width: 920px * Style.z; min-height: 620px * Style.z;
+    background: Style.paper; default-font-family: "Inter Tight";
+    in-out property <int> tab;
+    in-out property <[Entry]> actions;
+    in-out property <string> action;
+    in-out property <bool> advanced;
+    in-out property <int> basic-count;
+    callback more;
+    callback credential(string);
+    in-out property <[string]> credentials;
+    in-out property <string> auth;
+    in-out property <string> heading;
+    in-out property <string> description;
+    in-out property <string> group;
+    in-out property <string> method;
+    in-out property <[string]> methods;
+    in-out property <[Field]> fields;
+    in-out property <bool> busy;
+    in-out property <bool> dragging;
+    in-out property <string> message;
+    in-out property <bool> short-message;
+    in-out property <bool> error;
+    in-out property <bool> confirm;
 
-    // ── Top-level state ──────────────────────────────────────────────
-    in-out property <string> theme-mode: "system";
-    in-out property <string> current-view: "create";
-    in-out property <float> ui_scale: 1.0;
-    in-out property <string> zoom_label: "100%";
-    in-out property <string> privilege-mode: "privileged";
-    in property <bool> operation-busy: false;
-    private property <bool> unprivileged: root.is-linux && root.privilege-mode == "unprivileged";
+    in-out property <bool> can-drop;
+    in-out property <bool> device-picker;
+    callback change-tab(int);
+    callback choose-action(string);
+    callback choose-method(string);
+    callback submit(bool);
+    callback browse(int);
+    callback reset;
+    callback devices;
+    callback choose-device(int);
+    in-out property <[string]> device-names;
+    property <length> rail: 248px * Style.z;
+    property <length> gutter: 46px * Style.z;
+    property <string> mode: tab == 0 ? "Vault" : tab == 1 ? "Directory" : "File";
+    changed tab => { nav.viewport-y = 0; }
+    changed action => { form.viewport-y = 0; }
+    changed method => { form.viewport-y = 0; }
 
-    // Create flow
-    in-out property <string> create-target-kind: "file";
-    in-out property <string> create-format: "luks";
-    in-out property <string> create-file-path: "~/vaults/";
-    in-out property <string> create-file-name: "archive.luks";
-    in-out property <string> create-peer-source: "";
-    in-out property <string> create-partition: "";
-    in-out property <string> create-size: "1.0";
-    in-out property <string> create-size-unit: "GB";
-    in-out property <string> create-cipher: "aes";
-    in-out property <string> create-filesystem: "hammer2";
-    in-out property <string> create-passphrase: "";
-    in-out property <string> create-confirm: "";
-    in-out property <string> create-auth-method: "pass";
-    in-out property <string> create-key-file: "";
-
-    // LUKS credential management
-    in-out property <string> keys-source: "";
-    in-out property <string> keys-operation: "list";
-    in-out property <string> keys-slot: "";
-    in-out property <string> keys-auth-method: "pass";
-    in-out property <string> keys-passphrase: "";
-    in-out property <string> keys-key-file: "";
-    in-out property <string> keys-new-auth-method: "pass";
-    in-out property <string> keys-new-passphrase: "";
-    in-out property <string> keys-confirm: "";
-    in-out property <string> keys-new-key-file: "";
-    in-out property <string> keys-result: "";
-
-    // Mount flow
-    in-out property <bool> mount-mirrored: false;
-    in-out property <string> mount-peer-source: "";
-    in-out property <bool> mount-degraded: false;
-    in-out property <string> mount-source-kind: "file";
-    in-out property <string> mount-source: "";
-    in-out property <string> mount-point: "/mnt/";
-    in-out property <string> mount-auth-method: "pass";
-    in-out property <string> mount-passphrase: "";
-    in-out property <string> mount-key-file: "";
-    in-out property <int>    mount-selected-index: -1;
-
-    // Data
-    in property <[VolumeRowData]> volumes: [];
-    in property <[ToastData]> toasts: [];
-    in property <[DeviceInfo]> devices: [];
-    in property <string> create-partition-label;   // meta shown in DevicePicker
-    in property <string> mount-source-label;       // meta shown in DevicePicker
-    in property <bool> is-macos: false;
-    in property <string> platform-os: "linux";
-    out property <bool> is-linux: root.platform-os == "linux" && !root.is-macos;
-    in property <[string]> create-formats: ["luks", "luks1", "vera", "gocryptfs", "cryfs", "cryptomator"];
-    in property <string> backend-label: "LINUX";
-
-    // ── Callbacks (only ones with Rust side) ──────────────────────────
-    callback submit-create();
-    callback submit-keyslots();
-    callback generate-passphrase();
-    callback submit-mount();
-    callback reset-mount();
-    callback unmount-volume(int);
-    callback refresh-volumes();
-    callback rescan-devices();
-    callback device-picked-for-create(DeviceInfo);
-    callback device-picked-for-mount(DeviceInfo);
-    callback change-privilege-mode(string);
-
-    init => {
-        UiTheme.mode = root.theme-mode;
-        UiTheme.scale = root.ui_scale;
-        focus-scope.focus();
-    }
-    changed theme-mode => {
-        UiTheme.mode = root.theme-mode;
-    }
-    changed ui_scale => {
-        UiTheme.scale = root.ui_scale;
-    }
-
-    // ── Body ──────────────────────────────────────────────────────────
-    focus-scope := FocusScope {
-        width: 100%;
-        height: 100%;
-        // Zoom / view-switch are pure Slint state (no disk persistence).
-        key-pressed(event) => {
-            if (event.modifiers.control) {
-                if (event.text == "1") {
-                    root.current-view = "create";
-                    return accept;
+    VerticalLayout {
+        Rectangle { height: 72px * Style.z; background: #19191b;
+            Rectangle { x: 0; width: root.rail; background: #151517;
+                Rectangle { x: 24px * Style.z; y: 18px * Style.z; width: 36px * Style.z; height: self.width; border-radius: 10px * Style.z;
+                    background: #bc2530;
+                    border-width: 1px; border-color: #ffffff1c;
+                    Image { source: @image-url("icons/shield.svg"); width: 20px * Style.z; height: self.width; x: (parent.width - self.width)/2; y: self.x; image-fit: contain; colorize: white; }
                 }
-                if (event.text == "2") {
-                    root.current-view = "manage";
-                    return accept;
-                }
-                if (event.text == Key.Return) {
-                    if (root.current-view == "create") {
-                        root.submit-create();
-                    } else if root.current-view == "keys" {
-                        root.submit-keyslots();
-                    } else {
-                        root.submit-mount();
+                Text { x: 72px * Style.z; text: "Lurker"; font-size: 24px * Style.z; letter-spacing: -0.7px * Style.z; font-weight: 700; color: white; vertical-alignment: center; }
+                Rectangle { x: parent.width - 1px; width: 1px; background: Style.edge; }
+            }
+            Rectangle { x: (parent.width + root.rail - self.width) / 2 - 40px * Style.z; y: 15px * Style.z;
+                width: 414px * Style.z; height: 42px * Style.z; border-radius: 12px * Style.z;
+                background: #0f0f10; border-width: 1px; border-color: #2e2e31;
+                HorizontalLayout { padding: 4px * Style.z; spacing: 2px * Style.z;
+                    for item[i] in ["Vault","Directory","File"]: Rectangle {
+                        border-radius: 8px * Style.z;
+                        background: root.tab == i ? #414145 : tt.has-hover ? #28282a : transparent;
+                        border-width: 1px; border-color: root.tab == i ? #57575c : transparent;
+                        accessible-role: button; accessible-label: item;
+                        HorizontalLayout { spacing: 8px * Style.z; alignment: center;
+                            Image { width: 17px * Style.z; image-fit: contain; source: i == 0 ? @image-url("icons/drive.svg") : i == 1 ? @image-url("icons/folder.svg") : @image-url("icons/file.svg"); colorize: root.tab == i ? white : #aaaab0; }
+                            Text { text: item; color: root.tab == i ? white : #bebec4; vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; }
+                        }
+                        tt := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.change-tab(i); } }
                     }
-                    return accept;
-                }
-                if (event.text == "=" || event.text == "+") {
-                    root.ui_scale = UiTheme.zoom-step-up(root.ui_scale);
-                    return accept;
-                }
-                if (event.text == "-") {
-                    root.ui_scale = UiTheme.zoom-step-down(root.ui_scale);
-                    return accept;
-                }
-                if (event.text == "0") {
-                    root.ui_scale = 1.0;
-                    return accept;
                 }
             }
-            reject
+            HorizontalLayout { x: parent.width - self.width - 24px * Style.z; width: 108px * Style.z; spacing: 4px * Style.z;
+                for label[i] in ["−","100%","+"]: Rectangle {
+                    y: 21px * Style.z; height: 30px * Style.z; width: (i == 1 ? 44px : 28px) * Style.z;
+                    background: zt.has-hover ? #363638 : transparent; border-radius: 7px;
+                    Text { text: i == 1 ? round(Style.z * 100) + "%" : label; font-weight: 500; font-size: (i == 1 ? 13px : 19px) * Style.z; color: #c7c7cb; horizontal-alignment: center; vertical-alignment: center; }
+                    zt := TouchArea { mouse-cursor: pointer; clicked => { Style.z = i == 1 ? 1 : min(1.4,max(0.8,Style.z + (i == 0 ? -0.1 : 0.1))); } }
+                }
+            }
+            Rule { x: root.rail; width: parent.width - root.rail; y: parent.height - 1px; }
         }
-
         HorizontalLayout {
-            spacing: 0;
+            Rectangle { width: root.rail; background: #151517;
 
-            // ── Sidebar ──
-            Sidebar {
-                brand-name: "Lurker";
-                brand-tag: "ENCRYPTED STORAGE";
-
-                NavLabel { text: "ACTIONS"; }
-
-                VerticalLayout {
-                    padding-left: UiTheme.s2;
-                    padding-right: UiTheme.s2;
-                    padding-top: UiTheme.s1;
-                    padding-bottom: 0;
-                    spacing: 2px * UiTheme.scale;
-
-                    NavItem {
-                        label: "Create";
-                        icon: @image-url("icons/plus.svg");
-                        kbd: "⌘1";
-                        active: root.current-view == "create";
-                        clicked => { root.current-view = "create"; }
+                nav := ScrollView {
+                    x: 12px * Style.z; width: parent.width - 14px * Style.z;
+                    VerticalLayout { padding-right: 10px * Style.z; padding-bottom: 26px * Style.z; alignment: start;
+                        for item in root.actions: VerticalLayout {
+                            if item.group != "": Small { height: 32px * Style.z; x: 13px * Style.z; text: item.group; font-size: 13px * Style.z; font-family: "Inter Tight"; font-weight: 600; letter-spacing: 0; color: #9e9ea4; horizontal-alignment: left; vertical-alignment: bottom; }
+                            if item.group != "": Rectangle { height: 10px * Style.z; }
+                            Rectangle {
+                                height: 38px * Style.z; border-radius: 8px * Style.z;
+                                background: root.action == item.name ? #891e29 : hit.has-hover ? #252427 : transparent;
+                                HorizontalLayout { padding-left: 15px * Style.z; spacing: 12px * Style.z;
+                                    Image { width: 16px * Style.z; source: item.icon; colorize: root.action == item.name ? white : #a9a9af; image-fit: contain; }
+                                    Text { font-size: 15px * Style.z; font-weight: root.action == item.name ? 600 : 500; text: item.title; color: root.action == item.name ? #ffffff : Style.ink; vertical-alignment: center; overflow: elide; }
+                                }
+                                hit := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.choose-action(item.name); } }
+                            }
+                        }
                     }
-
-                    NavItem {
-                        label: "Manage";
-                        icon: @image-url("icons/lock-open.svg");
-                        kbd: "⌘2";
-                        active: root.current-view == "manage";
-                        clicked => { root.current-view = "manage"; }
-                    }
-                    if root.is-linux && !root.unprivileged: NavItem {
-                        label: "LUKS keys";
-                        icon: @image-url("icons/key.svg");
-                        active: root.current-view == "keys";
-                        clicked => { root.current-view = "keys"; }
-                    }
-
                 }
-
-                Rectangle { vertical-stretch: 1; }
-
-                SideFoot {
-                    mounted-count: root.volumes.length;
-                    backend: root.backend-label;
-                }
+                Rectangle { x: parent.width - 1px; width: 1px; background: Style.edge; }
             }
-
-            // ── Main area ──
             VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 0;
+                form := ScrollView {
+                    VerticalLayout { alignment: start; padding-left: root.gutter; padding-right: root.gutter; padding-bottom: 26px * Style.z;
+                        Rectangle { height: 116px * Style.z;
 
-                MainHeader {
-                    title: root.current-view == "create"
-                        ? "Create encrypted storage"
-                        : root.current-view == "keys" ? "Manage LUKS credentials" : "Manage volumes";
-                    subtitle: root.current-view == "create"
-                        ? (root.unprivileged ? "Create encrypted files and directories without administrator prompts." : "Make a new encrypted container or directory.")
-                        : root.current-view == "keys" ? "Each enrolled password or key file unlocks independently."
-                        : (root.unprivileged ? "Unlock VeraCrypt files without administrator prompts." : "Mounted volumes, and unlock new ones.");
-
-                    if root.is-linux: Segmented {
-                        value <=> root.privilege-mode;
-                        enabled: !root.operation-busy;
-                        options: [
-                            { value: "privileged", label: "Privileged" },
-                            { value: "unprivileged", label: "Unprivileged" },
-                        ];
-                        selected(value) => { root.change-privilege-mode(value); }
-                    }
-
-                    ZoomPill {
-                        value: root.ui_scale;
-                        changed(v) => { root.ui_scale = v; }
-                    }
-
-                    IconAction {
-                        icon: UiTheme.dark
-                            ? @image-url("icons/sun.svg")
-                            : @image-url("icons/moon.svg");
-                        size: 34px * UiTheme.scale;
-                        icon-size: 15px * UiTheme.scale;
-                        variant: "round";
-                        tint: UiTheme.fg-1;
-                        tooltip: UiTheme.dark ? "Switch to light mode" : "Switch to dark mode";
-                        clicked => {
-                            root.theme-mode = UiTheme.dark ? "light" : "dark";
+                            VerticalLayout { padding-top: 28px * Style.z; padding-right: 16px * Style.z; alignment: start; spacing: 6px * Style.z;
+                                Text { text: root.heading; font-weight: 700; letter-spacing: -0.65px * Style.z; color: Style.ink; font-size: 32px * Style.z; overflow: elide; }
+                                Text { text: root.description; font-size: 15px * Style.z; color: Style.secondary; wrap: word-wrap; }
+                            }
+                        }
+                        if root.can-drop: Rectangle { height: 86px * Style.z;
+                            Rectangle { y: 0; height: 68px * Style.z; background: root.dragging ? #521923 : #321d21; border-radius: 12px * Style.z; border-color: root.dragging ? Style.highlight : #64343a; border-width: 1px;
+                                HorizontalLayout { alignment: center; spacing: 12px * Style.z;
+                                    Image { source: @image-url("icons/file.svg"); colorize: Style.highlight; width: 22px * Style.z; image-fit: contain; }
+                                    Text { color: Style.highlight; text: root.dragging ? "Release to select this file" : "Drop one file here or choose a file"; vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; }
+                                }
+                                TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => { root.browse(-1); } }
+                            }
+                        }
+                        if root.methods.length > 0: Rectangle {
+                            background: #2b2b2e; border-radius: 13px * Style.z; border-width: 1px; border-color: #39393c;
+                            height: (root.credentials.length > 0 ? 114px : 58px) * Style.z;
+                            VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z;
+                        HorizontalLayout { height: 57px * Style.z;
+                            Text { text: "Method"; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
+                            Rectangle { horizontal-stretch: 1; }
+                            Selector { width: 241px * Style.z; y: 10px * Style.z; items: root.methods; value: root.method; choose(v) => { root.choose-method(v); } }
+                        }
+                        if root.credentials.length > 0: Rule { background: #3b3b3e; }
+                        if root.credentials.length > 0: HorizontalLayout { height: 57px * Style.z;
+                            Text { text: "Credential"; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
+                            Rectangle { horizontal-stretch: 1; }
+                            Selector { width: 241px * Style.z; y: 10px * Style.z; items: root.credentials; value: root.auth; choose(v) => { root.credential(v); } }
+                        }
+                            }
+                        }
+                        if root.methods.length > 0 && root.fields.length > 0: Rectangle { height: 18px * Style.z; }
+                        if root.fields.length > 0: Rectangle {
+                            background: #2b2b2e; border-radius: 13px * Style.z; border-width: 1px; border-color: #39393c;
+                            VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z; padding-top: 5px * Style.z; padding-bottom: 5px * Style.z;
+                        for f[i] in root.fields: VerticalLayout {
+                            if i > 0 && (i <= root.basic-count || root.advanced): Rule { background: #3b3b3e; }
+                            if i == root.basic-count: Rectangle { height: 54px * Style.z;
+                                HorizontalLayout { spacing: 10px * Style.z;
+                                    Image { source: root.advanced ? @image-url("icons/chevron-up.svg") : @image-url("icons/chevron-down.svg"); width: 15px * Style.z; image-fit: contain; colorize: Style.secondary; }
+                                    Text { text: "Advanced options"; color: more.has-hover ? Style.highlight : Style.secondary; font-size: 14px * Style.z; font-weight: 600; vertical-alignment: center; }
+                                    Rectangle { horizontal-stretch: 1; }
+                                }
+                                more := TouchArea { mouse-cursor: pointer; clicked => { root.more(); } }
+                            }
+                            if i < root.basic-count || root.advanced: HorizontalLayout {
+                                height: (f.kind == "flag" ? 46px : 57px) * Style.z;
+                                Text { text: f.label; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
+                                Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f; edit(v) => { f.value = v; } browse => { root.browse(i); } }
+                            }
+                        }
+                            }
+                        }
+                        if root.device-picker && (root.advanced || root.basic-count == root.fields.length): HorizontalLayout { height: 56px * Style.z;
+                            Rectangle { width: 175px * Style.z; }
+                            Press { label: "Choose a device"; icon: @image-url("icons/drive.svg"); has-icon: true; width: 190px * Style.z; clicked => { root.devices(); } }
+                            Rectangle { horizontal-stretch: 1; }
                         }
                     }
                 }
-
-                ScrollView {
-                    horizontal-stretch: 1;
-                    vertical-stretch: 1;
-                    viewport-width: self.visible-width;
-                    viewport-height: max(self.visible-height, work-layout.preferred-height);
-
-                    Rectangle {
-                        background: UiTheme.bg-0;
-                        clip: true;
-
-                        Glow {
-                            x: -180px * UiTheme.scale;
-                            y: -240px * UiTheme.scale;
-                        }
-
-                        // .work-wrap — 720px centered column.
-                        // Three-child layout with flex spacers avoids the
-                        // `width: min(720px, parent.width - …)` binding loop.
-                        work-layout := HorizontalLayout {
-                            padding-top: UiTheme.s5;
-                            padding-bottom: UiTheme.s6;
-
-                            Rectangle { horizontal-stretch: 1; background: transparent; }
-
-                            wrap := VerticalLayout {
-                                width: UiTheme.work-wrap-max;
-
-                            if root.current-view == "create": CreateView {
-                                is-macos: root.is-macos;
-                                is-linux: root.is-linux;
-                                is-netbsd: root.platform-os == "netbsd";
-                                is-freebsd: root.platform-os == "freebsd";
-                                is-openbsd: root.platform-os == "openbsd";
-                                is-dragonfly: root.platform-os == "dragonfly";
-                                formats: root.create-formats;
-                                unprivileged: root.unprivileged;
-                                busy: root.operation-busy;
-                                target-kind <=> root.create-target-kind;
-                                format <=> root.create-format;
-                                file-path <=> root.create-file-path;
-                                file-name <=> root.create-file-name;
-                                partition <=> root.create-partition;
-                                peer-source <=> root.create-peer-source;
-                                partition-label: root.create-partition-label;
-                                size <=> root.create-size;
-                                size-unit <=> root.create-size-unit;
-                                cipher <=> root.create-cipher;
-                                filesystem <=> root.create-filesystem;
-                                passphrase <=> root.create-passphrase;
-                                confirm <=> root.create-confirm;
-                                auth-method <=> root.create-auth-method;
-                                key-file <=> root.create-key-file;
-                                devices: root.devices;
-                                device-picked(info) => { root.device-picked-for-create(info); }
-                                rescan => { root.rescan-devices(); }
-                                submit => { root.submit-create(); }
-                                generate-passphrase => { root.generate-passphrase(); }
-                            }
-
-                            if root.current-view == "keys" && root.is-linux && !root.unprivileged: KeyslotsView {
-                                busy: root.operation-busy;
-                                source <=> root.keys-source;
-                                operation <=> root.keys-operation;
-                                slot <=> root.keys-slot;
-                                auth-method <=> root.keys-auth-method;
-                                passphrase <=> root.keys-passphrase;
-                                key-file <=> root.keys-key-file;
-                                new-auth-method <=> root.keys-new-auth-method;
-                                new-passphrase <=> root.keys-new-passphrase;
-                                confirm <=> root.keys-confirm;
-                                new-key-file <=> root.keys-new-key-file;
-                                result: root.keys-result;
-                                submit => { root.submit-keyslots(); }
-                            }
-
-                            if root.current-view == "manage": ManageView {
-                                is-macos: root.is-macos;
-                                is-linux: root.is-linux;
-                                is-netbsd: root.platform-os == "netbsd";
-                                is-freebsd: root.platform-os == "freebsd";
-                                is-openbsd: root.platform-os == "openbsd";
-                                is-dragonfly: root.platform-os == "dragonfly";
-                                supports-directories: root.is-linux || root.is-macos || root.platform-os == "freebsd" || root.platform-os == "netbsd" || root.platform-os == "openbsd";
-                                supports-keyfile: root.platform-os != "netbsd";
-                                supports-raid1c: root.platform-os == "openbsd";
-                                mirrored <=> root.mount-mirrored;
-                                peer-source <=> root.mount-peer-source;
-                                degraded <=> root.mount-degraded;
-                                unprivileged: root.unprivileged;
-                                busy: root.operation-busy;
-                                volumes: root.volumes;
-                                selected-index <=> root.mount-selected-index;
-                                mount-source-kind <=> root.mount-source-kind;
-                                mount-source <=> root.mount-source;
-                                mount-source-label: root.mount-source-label;
-                                mount-point <=> root.mount-point;
-                                mount-auth-method <=> root.mount-auth-method;
-                                mount-passphrase <=> root.mount-passphrase;
-                                mount-key-file <=> root.mount-key-file;
-                                devices: root.devices;
-                                device-picked(info) => { root.device-picked-for-mount(info); }
-                                rescan => { root.rescan-devices(); }
-                                unmount(i) => { root.unmount-volume(i); }
-                                submit-mount => { root.submit-mount(); }
-                                reset-mount => { root.reset-mount(); }
-                            }
-                            }
-
-                            Rectangle { horizontal-stretch: 1; background: transparent; }
-                        }
+                Rule {}
+                Rectangle { height: 78px * Style.z; background: #19191b;
+                    HorizontalLayout { padding-left: root.gutter; padding-right: root.gutter; spacing: 12px * Style.z;
+                        Text { text: "lurker " + root.action; color: Style.secondary; font-size: 13px * Style.z; font-family: Style.mono; vertical-alignment: center; overflow: elide; }
+                        Press { y: 17px * Style.z; label: "Reset"; width: 95px * Style.z; enabled: !root.busy; clicked => { root.reset(); } }
+                        Press { y: 17px * Style.z; primary: true; enabled: !root.busy; label: root.busy ? "Working…" : root.heading; width: 205px * Style.z; clicked => { root.submit(false); } }
                     }
                 }
             }
         }
     }
-
-    // ── Toasts overlay ──
-    toasts-overlay := Rectangle {
-        x: parent.width - self.width - 20px * UiTheme.scale;
-        y: parent.height - self.height - 20px * UiTheme.scale;
-        width: 300px * UiTheme.scale;
-        height: toasts-col.preferred-height;
-        background: transparent;
-
-        toasts-col := VerticalLayout {
-            alignment: end;
-            spacing: 8px * UiTheme.scale;
-
-            for data in root.toasts: Toast {
-                data: data;
+    if root.busy: Rectangle { background: #101012a0; TouchArea { } }
+    if root.message != "" || root.device-names.length > 0: Rectangle {
+        background: #050506c9; TouchArea { }
+        Rectangle {
+            x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+            width: min(parent.width - 100px,660px * Style.z); height: (root.short-message && root.device-names.length == 0 ? 258px : 386px) * Style.z;
+            background: Style.paper; border-radius: 17px; border-color: #47474b; border-width: 1px; drop-shadow-color: #000000bb; drop-shadow-blur: 22px;
+            VerticalLayout { padding: 30px * Style.z; spacing: 20px * Style.z;
+                Small { text: root.device-names.length > 0 ? "SELECT DEVICE" : root.confirm ? "CONFIRM OPERATION" : root.error ? "ACTION STOPPED" : "RESULT"; color: root.error || root.confirm ? #ff796b : Style.highlight; }
+                Text { text: root.heading; color: Style.ink; font-weight: 600; font-size: 25px * Style.z; }
+                ScrollView {
+                    VerticalLayout { alignment: start;
+                        if root.message != "": TextInput { text: root.message; font-family: Style.mono; font-size: 14px * Style.z; color: Style.ink; read-only: true; wrap: word-wrap; single-line: false; }
+                        for name[i] in root.device-names: Press { label: name; clicked => { root.choose-device(i); } }
+                    }
+                }
+                HorizontalLayout { alignment: end; spacing: 14px * Style.z;
+                    Press { width: 98px * Style.z; label: root.confirm ? "Cancel" : "Done"; clicked => { root.message = ""; root.device-names = []; root.confirm = false; } }
+                    if root.confirm: Press { width: 170px * Style.z; label: "Confirm"; primary: true; clicked => { root.confirm = false; root.message = ""; root.submit(true); } }
+                }
             }
         }
     }
