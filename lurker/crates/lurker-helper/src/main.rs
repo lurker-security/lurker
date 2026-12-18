@@ -450,6 +450,47 @@ mod tests {
     use super::*;
     use std::os::unix::process::ExitStatusExt;
 
+    #[cfg(not(target_os = "netbsd"))]
+    #[test]
+    fn unprivileged_veracrypt_stops_before_keyfile_access_or_reexec() {
+        // Children of the test executable cannot exist or accidentally be created.
+        let base = std::env::current_exe().unwrap();
+        for action in [
+            serde_json::json!({"action":"create", "target":base.join("new.hc"), "size_gb":"0.5", "cipher":"aes", "force":false, "source_kind":"file"}),
+            serde_json::json!({"action":"mount", "source":base.join("source.hc"), "mountpoint":"", "open_only":true}),
+            serde_json::json!({"action":"mount", "source":base.join("source.hc"), "mountpoint":base.join("view")}),
+        ] {
+            let mut request = action;
+            request["privilege_mode"] = "unprivileged".into();
+            request["volume_type"] = "veracrypt".into();
+            request["keyfile"] = serde_json::json!(base.join("must-not-open"));
+            let payload = serde_json::to_vec(&request).unwrap();
+            let verify = |as_root, reason| {
+                let response = handle_payload(&payload, as_root);
+                assert!(!response.ok);
+                assert_eq!(response.error.as_deref(), Some(reason));
+                assert_eq!(response.logs.len(), 1);
+                assert_eq!(response.logs[0].message, reason);
+                assert!(matches!(
+                    response.logs[0].level,
+                    lurker_core::OutputLevel::Error
+                ));
+            };
+            verify(
+                true,
+                "Cannot forward an unprivileged request for administrator execution.",
+            );
+            #[cfg(target_os = "openbsd")]
+            {
+                assert!(!is_root(), "run as an ordinary account");
+                verify(
+                    false,
+                    "OpenBSD requires administrator access for VeraCrypt and auxiliary FUSE mounts.",
+                );
+            }
+        }
+    }
+
     #[test]
     fn root_and_unrequested_capabilities_never_probe_userspace_helpers() {
         for (requested, root) in [(false, false), (false, true), (true, true)] {

@@ -430,3 +430,9 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod openbsd_tests;
+
+#[cfg(test)]
+mod dragonfly_tests;
