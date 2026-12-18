@@ -853,11 +853,27 @@ mod tests {
         let program = root.join("sudo");
         std::fs::write(
             &program,
-            format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$0.log\"\n{body}\n"),
+            format!("#!/bin/sh\n[ \"$1\" = --ready ] && exit 0\nprintf '%s\\n' \"$*\" >> \"$0.log\"\n{body}\n"),
         )
         .unwrap();
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
-        program
+        // A parallel fork may briefly retain the fixture's write descriptor.
+        // Wait for exec readiness without recording a sudo policy request.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        loop {
+            match std::process::Command::new(&program).arg("--ready").status() {
+                Err(e)
+                    if e.raw_os_error() == Some(libc::ETXTBSY)
+                        && std::time::Instant::now() < deadline =>
+                {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+                status => {
+                    assert!(status.unwrap().success());
+                    return program;
+                }
+            }
+        }
     }
 
     #[test]
