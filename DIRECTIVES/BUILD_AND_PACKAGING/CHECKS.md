@@ -30,8 +30,8 @@ Keep the setup identifier and reason with each affected test. Do not count an un
 Check each skipped test ID against the frozen skip list. Continue independent classes after a setup error.
 The `complete` field describes the test records. An error still fails B03. Require at least one executed test.
 
-On FreeBSD, use `script_test_environment()` to give B03 a private `patch` command.
-Require the protected `/usr/local/bin/gpatch` executable and a completed GNU version probe.
+On macOS and the BSDs, use `script_test_environment()` to give B03 a private GNU `patch` command. Verify the native executable and its version as the build user. The macOS alias points to Homebrew and is never elevated.
+Use `/opt/homebrew/bin/gpatch` on macOS, `/usr/pkg/bin/gpatch` on NetBSD and `/usr/local/bin/gpatch` on the other BSDs. Require administrator ownership on the BSDs and a completed GNU version probe on each host.
 Verify its digest again before creating the case-local alias. Record the path and digest in case evidence.
 Prepend only that private alias directory to the source-test PATH. Keep the host configuration unchanged.
 Block B03 if this prerequisite is missing, unsafe, changed, or incomplete. Do not substitute BSD patch for GNU-only options.
