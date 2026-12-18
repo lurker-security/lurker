@@ -236,6 +236,8 @@ fn validate_platform(command: &CommandAction) -> AppResult<()> {
                 CommandAction::Keyslots(_) => return Err(AppError::new("LUKS keyslot management requires Privileged mode.")),
             };
             vault_modes::admit(action,command.volume_type(),command.privilege_mode(),fs)?;
+            #[cfg(target_os = "linux")]
+            userspace::validate_command(command)?;
         }
         #[cfg(target_os = "macos")]
         if !matches!(command,

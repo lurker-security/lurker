@@ -131,7 +131,7 @@ fn run_inner(command: CommandAction, output: Output, source_only: bool) -> AppRe
     }
 }
 
-fn validate_command(command: &CommandAction) -> AppResult<()> {
+pub(crate) fn validate_command(command: &CommandAction) -> AppResult<()> {
     let (kind, tag) = match command {
         CommandAction::Create(c) => {
             if c.source_kind != SourceKind::File {
@@ -158,6 +158,20 @@ fn validate_command(command: &CommandAction) -> AppResult<()> {
         return Err(AppError::new(
             "Tags require a privileged Linux LUKS mapping.",
         ));
+    }
+    // The helper's source_kind is a claim. Refuse ineligible requests before
+    // inspecting credentials. Keep the identity checks at dispatch as well.
+    let invalid = || AppError::new("Unprivileged mode requires a regular file vault.");
+    match command {
+        CommandAction::Create(c) => match fs::symlink_metadata(expand(&c.target)?) {
+            Ok(info) if !info.is_file() => return Err(invalid()),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(AppError::io("Inspect the vault destination", e));
+            }
+            _ => (),
+        },
+        CommandAction::Mount(c) if !expand(&c.source)?.is_file() => return Err(invalid()),
+        _ => (),
     }
     Ok(())
 }
