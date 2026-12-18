@@ -11,6 +11,7 @@ use std::os::unix::process::CommandExt;
 use std::thread;
 use std::time::{Duration, Instant};
 mod guardian;
+mod native_format;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 enum Kind {
@@ -208,6 +209,10 @@ fn veracrypt_zfs_unavailable() -> AppError {
 }
 
 pub(super) fn create_args(c: &CreateCommand, size: u64) -> AppResult<Option<Vec<OsString>>> {
+    if let Some(formatter) = native_format::select(c.volume_type, c.filesystem) {
+        formatter.program()?;
+        return unformatted_veracrypt(c, size);
+    }
     let Some(kind) = requested(c.filesystem)
         .filter(|_| matches!(c.volume_type, VolumeType::Veracrypt | VolumeType::Apple))
     else {
@@ -262,6 +267,10 @@ pub(super) fn create_args(c: &CreateCommand, size: u64) -> AppResult<Option<Vec<
             c.filesystem,
         )?));
     }
+    unformatted_veracrypt(c, size)
+}
+
+fn unformatted_veracrypt(c: &CreateCommand, size: u64) -> AppResult<Option<Vec<OsString>>> {
     let mut arguments =
         crate::workflow::macos_veracrypt_create_args(c.cipher, size, c.keyfile.as_deref(), None)?;
     let filesystem = arguments
@@ -729,6 +738,12 @@ pub(super) fn format(
     pass: &[u8],
     keyfile: Option<&Path>,
 ) -> AppResult<()> {
+    if let Some(formatter) = native_format::select(crypto, filesystem) {
+        let opened = open_image(source, pass, false, keyfile, false)?;
+        let result = formatter.initialize(&opened);
+        close_identified_crypto(source, &opened.path)?;
+        return result;
+    }
     let Some(kind) = requested(filesystem) else {
         return Ok(());
     };
