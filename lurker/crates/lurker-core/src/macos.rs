@@ -17,6 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 mod apfs;
 mod filesystems;
+pub(crate) use filesystems::missing_prerequisite;
 mod veracrypt_device;
 mod vm_filesystem;
 mod zfs;

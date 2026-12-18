@@ -81,10 +81,15 @@ fn run(name: &str, arguments: &[OsString]) -> AppResult<String> {
     run_path(&tool(name)?, arguments)
 }
 
-pub(super) fn available() -> AppResult<()> {
+pub(super) fn check_tools() -> AppResult<()> {
     for name in ["zpool", "zfs", "zdb", "mount_zfs"] {
         tool(name)?;
     }
+    Ok(())
+}
+
+pub(super) fn available() -> AppResult<()> {
+    check_tools()?;
     // This also diagnoses an installed but unapproved/unloaded kernel module.
     run("zpool", &args(&["list", "-H", "-o", "name,guid"]))?;
     Ok(())

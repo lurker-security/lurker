@@ -10,6 +10,7 @@ mod bsd;
 mod credentials;
 mod error;
 pub mod file_crypto;
+mod filesystem_choices;
 mod folder;
 #[cfg(target_os = "linux")]
 mod keyslots;

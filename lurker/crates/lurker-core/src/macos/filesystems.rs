@@ -72,6 +72,37 @@ fn requested(filesystem: Option<CreateFilesystem>) -> Option<Kind> {
         _ => None,
     }
 }
+// Menu checks never invoke sudo or enumerate pools or attached volumes.
+pub(crate) fn missing_prerequisite(fs: CreateFilesystem) -> Option<String> {
+    match requested(Some(fs))? {
+        Kind::NativeGuardianBtrfs | Kind::NativeGuardianXfs => guardian::available()
+            .err()
+            .map(|_| "Requires native macFUSE guardian v2".into()),
+        Kind::Zfs => zfs::check_tools()
+            .err()
+            .map(|_| "Requires OpenZFS tools".into()),
+        Kind::Ntfs => {
+            if formatter(Kind::Ntfs).is_err() {
+                return Some("Missing mkntfs".into());
+            }
+            // A failed registry query is inconclusive. The native mount
+            // still checks that FSKit actually provided writable access.
+            let output = Command::new("/usr/bin/pluginkit")
+                .args(["-m", "-v"])
+                .output()
+                .ok()?;
+            let plugins = String::from_utf8_lossy(&output.stdout);
+            (output.status.success()
+                && !plugins.lines().any(|line| {
+                    let id = line.to_ascii_lowercase().replace([' ', '.', '-'], "");
+                    !line.trim_start().starts_with('-') && id.contains("ttntfs")
+                }))
+            .then(|| "Enable TT NTFS Native in FSKit".into())
+        }
+        _ => None,
+    }
+}
+
 fn require_persistent_driver(kind: Kind) -> AppResult<()> {
     if kind.native_guardian() {
         guardian::available()?;

@@ -187,23 +187,53 @@ pub enum CreateFilesystem {
 }
 
 impl CreateFilesystem {
+    // Keep the stable allowlist and presentation order in one place.
+    fn stable(os: &str) -> &'static [Self] {
+        use CreateFilesystem::*;
+        match os {
+            "linux" => &[Btrfs, Ext4, Xfs, Ntfs, Exfat, Fat32, Zfs],
+            "macos" => &[Apfs, Exfat, Fat32, Ntfs, Zfs, Btrfs, Xfs],
+            "freebsd" => &[Ufs2, Ufs1, Ext4, Btrfs, Xfs, Ntfs, Exfat, Zfs],
+            "openbsd" => &[Ufs2, Ufs1, Ntfs, Exfat],
+            "netbsd" => &[Ufs2, Ufs1, Fat32, Ntfs, Exfat, Hammer2, Zfs],
+            "dragonfly" => &[Ufs1, Hammer2, Fat32],
+            _ => &[],
+        }
+    }
+
+    /// Writable inner formats for the destination. The first entry is the
+    /// native default, even when its optional host tools are missing.
+    pub fn for_vault(os: &str, method: VolumeType, target: SourceKind) -> Vec<Self> {
+        use CreateFilesystem::*;
+        if !method.supports_platform(os)
+            || method.is_directory()
+            || method == VolumeType::Auto
+            || target == SourceKind::Directory
+        {
+            return vec![];
+        }
+        let mut formats = Self::stable(os).to_vec();
+        match (os, method, target) {
+            ("macos", VolumeType::Apfs, _) => formats.retain(|&f| f == Apfs),
+            ("macos", VolumeType::Apple, SourceKind::Block) => return vec![],
+            ("macos", VolumeType::Apple, _) => formats.retain(|f| !matches!(f, Btrfs | Xfs)),
+            ("macos", VolumeType::Veracrypt, SourceKind::Block) => formats.retain(|&f| f == Exfat),
+            ("macos", VolumeType::Veracrypt, _) => formats.sort_by_key(|&f| f != Exfat),
+            ("dragonfly", VolumeType::Veracrypt, _) => formats.sort_by_key(|&f| f != Hammer2),
+            ("dragonfly", _, _) => formats.retain(|&f| f != Fat32),
+            _ => {}
+        }
+        formats
+    }
+
     /// Stable release boundary. Native adapters further restrict each route.
     pub(crate) fn require_stable(self, os: &str) -> crate::AppResult<()> {
-        use CreateFilesystem::*;
-        let eligible = match os {
-            "linux" => matches!(self, Ext4 | Btrfs | Xfs | Ntfs | Exfat | Fat32 | Zfs),
-            "macos" => matches!(self, Apfs | Exfat | Fat32 | Ntfs | Zfs | Btrfs | Xfs),
-            "freebsd" => matches!(self, Ufs1 | Ufs2 | Zfs | Ntfs | Exfat | Ext4 | Btrfs | Xfs),
-            "openbsd" => matches!(self, Ufs1 | Ufs2 | Ntfs | Exfat),
-            "netbsd" => matches!(self, Ufs1 | Ufs2 | Zfs | Ntfs | Exfat | Fat32 | Hammer2),
-            "dragonfly" => matches!(self, Ufs1 | Hammer2 | Fat32),
-            _ => false,
-        };
-        if eligible {
+        if Self::stable(os).contains(&self) {
             Ok(())
         } else {
             Err(crate::AppError::new(format!(
-                "{} is unavailable in stable builds on {os}.", self.as_str()
+                "{} is unavailable in stable builds on {os}.",
+                self.as_str()
             )))
         }
     }
