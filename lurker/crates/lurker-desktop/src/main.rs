@@ -1,3 +1,4 @@
+mod appearance;
 mod devices;
 mod helper;
 mod logic;
@@ -24,6 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .renderer_name("software".into())
         .select()?;
     let window = MainWindow::new()?;
+    appearance::install(&window);
     bind(&window);
     switch(&window, 0);
     install_drop(&window);

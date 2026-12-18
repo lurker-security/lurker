@@ -118,6 +118,7 @@ component Editor inherits Rectangle {
 export component MainWindow inherits Window {
     title: "Lurker";
     in-out property <Appearance> appearance <=> Style.appearance;
+    callback save-appearance(Appearance);
     preferred-width: 1160px; preferred-height: 820px;
     min-width: 920px * Style.z; min-height: 620px * Style.z;
     background: Style.paper; default-font-family: "Inter Tight";
@@ -188,7 +189,7 @@ export component MainWindow inherits Window {
                 AppearanceSwitch {
                     x: parent.width - self.width - 16px * Style.z;
                     enabled: !root.busy && root.message == "" && root.device-names.length == 0;
-                    choose(value) => { root.appearance = value; }
+                    choose(value) => { root.appearance = value; root.save-appearance(value); }
                 }
                 Rectangle { x: parent.width - 1px; width: 1px; background: Style.rail-edge; }
             }
