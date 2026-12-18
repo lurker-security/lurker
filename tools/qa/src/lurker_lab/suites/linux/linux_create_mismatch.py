@@ -11,12 +11,13 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.suites.desktop.x11_input_owner import DesktopInputUnavailable
 
 
-# The credential selector adds one 56px row for methods that take a key file.
+# At 100% zoom the LUKS1 and LUKS2 defaults have a 110px mode selector
+# above the credential and field rows. Other native defaults omit that panel.
 CREATE_LAYOUTS = {
-    'Linux': (353, 411, 468, 526, b'refused.luks'),
+    'Linux': (463, 521, 578, 636, b'refused.luks'),
     'FreeBSD': (353, 411, 468, 526, b'refused.geli'),
     'NetBSD': (297, 355, 412, 470, b'refused.cgd'),
-    'DragonFly': (353, 411, 468, 526, b'refused.luks'),
+    'DragonFly': (463, 521, 578, 636, b'refused.luks'),
     'OpenBSD': (297, 355, 412, 470, b'refused.softraid'),
 }
 
