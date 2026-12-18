@@ -1,0 +1,320 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="2048" height="2304" viewBox="0 0 2048 2304" role="img" aria-labelledby="title description">
+  <title id="title">Lurker anglerfish with red shield</title>
+  <desc id="description">A teal anglerfish with a golden lure inside a midnight blue shield with a red outline and transparent surroundings.</desc>
+  <defs>
+    <radialGradient id="midnight" gradientUnits="userSpaceOnUse" cx="1024" cy="1128" r="1270">
+      <stop stop-color="#154459"/>
+      <stop offset=".55" stop-color="#0d233c"/>
+      <stop offset="1" stop-color="#060d1c"/>
+    </radialGradient>
+    <linearGradient id="red" x1=".27" y1="0" x2=".61" y2="1">
+      <stop stop-color="#ff4740"/>
+      <stop offset=".39" stop-color="#fa253a"/>
+      <stop offset="1" stop-color="#da1031"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <filter id="shine" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <linearGradient id="fin" x1=".2" y1=".1" x2=".56" y2=".99">
+      <stop stop-color="#246985"/>
+      <stop offset=".5" stop-color="#1d758d"/>
+      <stop offset="1" stop-color="#1c546e"/>
+    </linearGradient>
+    <linearGradient id="crest" x1=".52" y1=".1" x2=".41" y2=".88">
+      <stop stop-color="#28b49f"/>
+      <stop offset=".51" stop-color="#22858f"/>
+      <stop offset="1" stop-color="#125b7c"/>
+    </linearGradient>
+    <linearGradient id="finEdge">
+      <stop stop-color="#58eddd"/>
+      <stop offset=".53" stop-color="#81fdd9"/>
+      <stop offset=".82" stop-color="#ffce74"/>
+      <stop offset="1" stop-color="#ffa050"/>
+    </linearGradient>
+    <linearGradient id="backEdge">
+      <stop stop-color="#38a5bc"/>
+      <stop offset=".53" stop-color="#5bffed"/>
+      <stop offset=".79" stop-color="#69fbe3"/>
+      <stop offset="1" stop-color="#ffad61"/>
+    </linearGradient>
+    <radialGradient id="scales" gradientUnits="userSpaceOnUse" cx="1305" cy="817" r="705"
+                    gradientTransform="translate(0 180) scale(1 .78)">
+      <stop stop-color="#71d8a0"/>
+      <stop offset=".18" stop-color="#4ac7a5"/>
+      <stop offset=".48" stop-color="#2fa2a4"/>
+      <stop offset=".76" stop-color="#207b91"/>
+      <stop offset="1" stop-color="#195579"/>
+    </radialGradient>
+    <linearGradient id="belly" x2=".78" y2=".37">
+      <stop stop-color="#0e375f"/>
+      <stop offset=".76" stop-color="#16416d"/>
+      <stop offset="1" stop-color="#0c3868"/>
+    </linearGradient>
+    <linearGradient id="chin">
+      <stop stop-color="#ffbd6c"/>
+      <stop offset=".45" stop-color="#ffae59"/>
+      <stop offset="1" stop-color="#ffc34b"/>
+    </linearGradient>
+    <radialGradient id="pectoral" gradientUnits="userSpaceOnUse" cx="756" cy="979" r="130">
+      <stop stop-color="#32aa9e"/>
+      <stop offset=".57" stop-color="#217d90"/>
+      <stop offset="1" stop-color="#166484" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ventral" x1=".37" y1=".16" x2=".61" y2=".92">
+      <stop stop-color="#196886"/>
+      <stop offset=".64" stop-color="#239297"/>
+      <stop offset="1" stop-color="#48d5b5"/>
+    </linearGradient>
+    <linearGradient id="sclera" x1=".38" y1=".58" x2=".18" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#b7e4ea"/>
+    </linearGradient>
+    <radialGradient id="pupil" cx=".91" cy="1" r=".65">
+      <stop stop-color="#166877"/>
+      <stop offset=".86" stop-color="#061237"/>
+      <stop offset="1" stop-color="#030d2d"/>
+    </radialGradient>
+    <linearGradient id="enamel" x1=".58" y1=".28" x2=".38" y2="1">
+      <stop stop-color="#fffde0"/>
+      <stop offset=".8" stop-color="#ede8bb"/>
+      <stop offset="1" stop-color="#d5cc9d"/>
+    </linearGradient>
+    <linearGradient id="stalk" x1=".05" y1=".48" x2=".92" y2=".92">
+      <stop stop-color="#ff9939"/>
+      <stop offset=".48" stop-color="#ffbd39"/>
+      <stop offset=".78" stop-color="#ffed4a"/>
+      <stop offset="1" stop-color="#e3ff58"/>
+    </linearGradient>
+    <radialGradient id="stalkLine" gradientUnits="userSpaceOnUse" cx="1552" cy="856" r="458">
+      <stop stop-color="#22b961"/>
+      <stop offset=".3" stop-color="#4bac5b"/>
+      <stop offset=".48" stop-color="#b27c37"/>
+      <stop offset=".64" stop-color="#955035"/>
+      <stop offset=".85" stop-color="#3b2c40"/>
+      <stop offset="1" stop-color="#031035"/>
+    </radialGradient>
+    <radialGradient id="bulb" gradientUnits="userSpaceOnUse" cx="1518" cy="771" r="118">
+      <stop stop-color="#ffffee"/>
+      <stop offset=".29" stop-color="#fffcc2"/>
+      <stop offset=".61" stop-color="#eeff55"/>
+      <stop offset="1" stop-color="#ddff45" stop-opacity="0"/>
+    </radialGradient>
+    <path id="tailShape" d="M623 921 C594 933 574 883 522 857
+      C466 830 437 859 468 939 C493 1005 490 1017 472 1082
+      C446 1178 515 1175 581 1111 C600 1093 608 1076 635 1078 Z"/>
+    <path id="crestShape" d="M755 773 C796 742 723 675 827 628
+      C887 601 851 532 931 560 C973 575 1010 619 1027 656 Z"/>
+    <path id="rearFins" d="M684 869 C652 846 626 837 634 802 C641 774 690 763 740 785 Z
+      M706 1130 C660 1147 644 1181 664 1204 C682 1228 733 1230 781 1197 Z
+      M1043 1284 C992 1395 1106 1348 1137 1283 Z"/>
+    <path id="bodyShape" d="M613 923
+      C667 912 685 819 804 726 C929 628 1098 634 1210 697
+      C1261 726 1304 771 1326 811 L1362 915
+      Q1396 982 1383 1040 L1414 1022
+      C1436 1024 1439 1061 1408 1093
+      C1357 1214 1201 1316 991 1295
+      C759 1272 682 1080 622 1079
+      C555 1062 563 939 613 923 Z"/>
+    <path id="flipperShape" d="M916 1206 Q949 1178 977 1219
+      C982 1291 920 1346 872 1337 C823 1328 826 1273 871 1242 Z"/>
+    <path id="lureShape" d="M1065 685 C1088 674 1087 666 1105 624
+      C1152 512 1237 432 1348 442 C1440 450 1505 518 1528 621
+      C1533 645 1574 670 1593 724 C1614 787 1572 835 1520 833
+      C1459 831 1430 779 1456 708 C1477 650 1489 650 1477 608
+      C1456 533 1403 491 1325 497 C1241 504 1187 582 1170 682
+      C1168 695 1170 716 1163 721"/>
+  </defs>
+  <path id="shield" fill="url(#midnight)" stroke="url(#red)" stroke-width="64"
+        d="M979 72 Q1024 37 1069 72
+           C1289 244 1494 335 1773 375 Q1850 387 1850 477
+           V1041 C1850 1609 1552 2000 1065 2239 Q1024 2258 983 2239
+           C496 2000 198 1609 198 1041 V477 Q198 387 275 375
+           C554 335 759 244 979 72 Z"/>
+  <g id="anglerfish" fill="#030f35" stroke-linejoin="round" stroke-linecap="round"
+     transform="translate(1044 1151.5) scale(1.055) translate(-1027 -911.5)">
+    <g id="fins">
+      <g stroke="#030f35" stroke-width="22" fill="url(#fin)">
+        <use xlink:href="#rearFins"/>
+        <use xlink:href="#crestShape" fill="url(#crest)"/>
+        <use xlink:href="#tailShape"/>
+      </g>
+      <path fill="url(#finEdge)" d="M786 672 C806 630 858 644 877 586 Q882 560 905 565
+        C939 569 978 599 1007 644 L990 646 C955 593 895 562 883 574
+        C872 591 879 620 830 643 Q796 656 786 672Z"/>
+      <path d="M824 704 C813 696 799 687 802 684 Q806 680 836 695Z
+        M876 677 C869 663 843 647 846 643 C850 639 878 654 893 671Z
+        M946 657 C933 630 899 599 905 595 C910 591 944 617 962 652Z"/>
+      <path fill="#f8c879" d="M645 806 C652 783 689 777 722 789 L716 798 Q670 784 645 806Z"/>
+      <path d="M717 812 Q677 803 670 808 C665 811 685 816 701 824Z
+        M731 1174 Q689 1186 696 1190 Q709 1193 741 1181Z"/>
+      <path fill="#4ff3cb" d="M670 1195 Q706 1210 744 1194 L751 1202 Q697 1225 670 1195Z"/>
+      <path fill="#ffb758" d="M469 871 C478 840 531 862 593 929 L581 939 Q506 860 469 871Z"/>
+      <path fill="#ffe89a" d="M489 858 Q536 863 590 929 L587 934 Q524 869 489 858Z" opacity=".55"/>
+      <path fill="#49efd2" d="M479 1131 Q517 1143 591 1071 L597 1079 C545 1138 490 1159 479 1131Z"/>
+      <path d="M582 954 C563 942 518 904 497 908 Q539 936 578 971Z
+        M579 985 Q525 965 518 971 Q515 979 575 998Z
+        M576 1012 Q519 1033 520 1040 Q525 1044 579 1027Z
+        M579 1039 Q553 1064 510 1098 C524 1106 565 1073 589 1053Z"/>
+    </g>
+    <use xlink:href="#bodyShape" fill="url(#scales)" stroke="#030f35" stroke-width="22"/>
+    <path fill="url(#belly)" opacity=".41" d="M588 983
+      Q600 1032 712 1027 L730 1019 C747 1093 818 1098 871 1016
+      Q890 1088 940 1131 C1031 1287 1338 1233 1403 1079
+      C1353 1210 1182 1314 985 1279 C764 1240 679 1069 621 1061 Q574 1043 588 983Z"/>
+    <path fill="#104671" opacity=".44" d="M1200 1137 Q1347 1135 1401 1080
+      C1346 1195 1164 1158 1200 1137Z"/>
+    <path fill="#4bf4d2" d="M609 1058 C656 1059 660 1073 715 1122
+      Q795 1194 877 1231 L857 1241 Q780 1205 699 1128
+      C639 1064 632 1071 609 1058Z"/>
+    <path fill="#3be8cc" d="M975 1262 Q1186 1300 1358 1161
+      Q1204 1320 970 1279Z"/>
+    <path fill="url(#backEdge)" d="M596 961 Q604 938 617 934
+      C669 923 700 816 810 735 Q929 647 1078 665 L1065 682
+      C899 672 798 746 695 893 C642 969 632 944 596 961Z"/>
+
+    <g id="markings">
+      <g id="mint" fill="#63ffd2">
+        <path fill="#93ffbc" d="M894 707 C908 720 863 739 846 792
+          C837 819 831 814 811 811 C775 804 751 903 763 899
+          C774 896 773 808 836 836 C834 880 842 908 848 901
+          C852 896 839 818 893 747 C915 720 897 701 967 688 Q976 686 977 682 Q956 677 894 707Z"/>
+        <path d="M675 954 C698 951 676 937 714 903 Q727 892 736 898"
+              stroke="#70ffc6" stroke-width="13" fill="none"/>
+        <ellipse cx="642.5" cy="983.5" rx="11.5" ry="8.5" transform="rotate(-32 642.5 983.5)"/>
+        <ellipse cx="678.5" cy="1041" rx="8" ry="13" transform="rotate(-40 678.5 1041)"/>
+        <ellipse cx="803.5" cy="905.5" rx="12" ry="8.5" transform="rotate(-24 803.5 905.5)" fill="#75ffb7"/>
+        <ellipse cx="821.5" cy="774.5" rx="10" ry="7" transform="rotate(-38 821.5 774.5)" fill="#52e5e1"/>
+        <ellipse cx="952" cy="729" rx="28.5" ry="15.5" transform="rotate(-32 952 729)" fill="#76ffe3"/>
+        <ellipse cx="1013" cy="713" rx="10" ry="7" transform="rotate(-23 1013 713)" fill="#62ede4"/>
+        <ellipse cx="911" cy="787.5" rx="12" ry="8.5" transform="rotate(-49 911 787.5)" fill="#7cffe5"/>
+        <circle cx="943.5" cy="997" r="2"/>
+        <circle cx="958" cy="1008.5" r="6.5" fill="#8fffc7"/>
+        <ellipse cx="981" cy="997" rx="10" ry="8" fill="#89ffc5"/>
+        <ellipse cx="820" cy="1155.5" rx="10" ry="18.5" transform="rotate(-46 820 1155.5)"/>
+        <path d="M851 1131 C847 1114 862 1112 865 1125 Q871 1147 892 1153
+          C898 1156 897 1166 887 1163 Q856 1156 851 1131Z"/>
+        <g fill="#44edc2">
+          <circle cx="1029.5" cy="1170.5" r="6"/>
+          <ellipse cx="1045" cy="1206.5" rx="14" ry="11" transform="rotate(30 1045 1206.5)"/>
+          <ellipse cx="1134.5" cy="1201" rx="13" ry="9.5" transform="rotate(24 1134.5 1201)"/>
+        </g>
+      </g>
+      <use xlink:href="#mint" filter="url(#shine)"/>
+      <ellipse cx="723.5" cy="872.5" rx="5.5" ry="4" fill="#36adc0" transform="rotate(-35 723.5 872.5)"/>
+      <g fill="#ffdf77">
+        <ellipse cx="1215" cy="763" rx="21.5" ry="12" transform="rotate(41 1215 763)"/>
+        <ellipse cx="1175" cy="781.5" rx="14" ry="7.5" transform="rotate(37 1175 781.5)"/>
+        <ellipse cx="1227" cy="811" rx="14.5" ry="9.5" transform="rotate(43 1227 811)"/>
+      </g>
+    </g>
+
+    <g id="near-fins">
+      <path fill="url(#pectoral)" d="M855 989 C680 827 680 1216 855 1065 Q835 1033 855 989Z"/>
+      <path fill="#ffcf60" d="M733 979 Q749 925 850 992
+        C807 978 762 953 733 979Z"/>
+      <path d="M845 990 C769 941 725 941 732 1020 C736 1072 773 1120 823 1085
+        C842 1072 857 1048 864 1055 C875 1067 836 1110 802 1116
+        C690 1134 662 871 822 952 C868 975 867 1001 845 990Z"/>
+      <path d="M762 990 C770 985 835 999 838 1009 C841 1021 757 990 762 990Z
+        M761 1038 C767 1032 835 1018 838 1026 C842 1037 755 1045 761 1038Z
+        M793 1074 C790 1069 837 1036 843 1043 C848 1050 795 1077 793 1074Z"/>
+      <use xlink:href="#flipperShape" fill="url(#ventral)"/>
+      <path fill="#7bffcd" d="M852 1325 Q948 1313 971 1214 C978 1306 897 1347 852 1325Z"/>
+      <path d="M904 1206 C927 1194 924 1218 899 1230
+        C869 1252 845 1266 846 1299 C848 1353 953 1328 968 1229
+        C971 1202 993 1210 987 1239 C972 1354 839 1382 826 1309
+        C817 1264 865 1228 904 1206Z"/>
+      <path d="M870 1281 C868 1277 921 1226 928 1229 C931 1236 881 1285 870 1281Z
+        M906 1296 C902 1294 938 1237 942 1239 C950 1248 916 1293 906 1296Z"/>
+    </g>
+
+    <g id="face">
+      <path fill="#61dece" opacity=".39" d="M914 874 C879 974 914 1104 974 1154 Q846 1062 914 874Z"/>
+      <path fill="#0d4069" opacity=".46" d="M915 873 Q851 1051 974 1154 C870 1119 833 973 915 873Z"/>
+      <path d="M912 874 C923 865 904 902 897 944 C884 1033 919 1109 973 1152
+        C984 1166 869 1122 875 978 Q878 922 912 874Z"/>
+      <path fill="#ffca55" d="M1174 692 Q1242 721 1305 796
+        C1275 876 1319 949 1366 946 L1370 1037 L1353 965
+        C1279 953 1258 827 1278 791 Q1237 740 1180 715Z"/>
+      <path d="M982 788 C992 766 1021 748 1043 748 C1068 747 1068 772 1052 772
+        Q1019 774 995 798 C986 808 976 800 982 788Z
+        M1273 759 C1280 724 1338 749 1328 769 C1324 773 1308 759 1285 771
+        Q1270 775 1273 759Z"/>
+
+      <g id="eyes">
+        <path fill="#124d65" opacity=".55" d="M977 965
+          C929 892 981 791 1069 796 C1135 800 1173 857 1164 914 L1111 992Z"/>
+        <path d="M982 958 C946 891 1010 790 1098 821 C1171 846 1188 958 1115 998
+          C1128 1010 1115 1011 1101 1001 Q1028 959 975 977 C960 981 957 973 982 958Z"/>
+        <path fill="url(#sclera)" d="M1002 954 C965 878 1037 805 1111 850
+          Q1086 838 1059 852 Q1092 881 1143 927 Q1134 968 1104 984
+          Q1054 943 1002 954Z"/>
+        <path fill="#fff" d="M1041 954 Q990 933 1006 872 Q1020 844 1059 846 L1066 902Z"/>
+        <path fill="url(#pupil)" d="M1042 957 C1017 922 1023 863 1068 852
+          C1110 841 1154 874 1143 926 Q1134 970 1086 969 Q1062 960 1042 957Z"/>
+        <path fill="#166979" d="M1038 942 C1065 905 1114 931 1112 964
+          Q1104 969 1087 969 Q1071 961 1044 956Z"/>
+        <path d="M975 978 Q1030 956 1102 1001 Q1042 978 975 978Z" fill="#60fac8"/>
+        <circle cx="1058.5" cy="875.5" r="24" fill="#fff"/>
+        <ellipse cx="1113" cy="913" rx="11.5" ry="12.5" fill="#fff"/>
+        <path d="M1305 793 C1345 783 1407 846 1388 916 C1361 1016 1240 900 1300 796Z"/>
+        <path fill="url(#sclera)" d="M1302 829 C1302 793 1356 813 1370 866
+          C1379 906 1364 938 1350 938 Q1327 932 1314 896 Q1323 851 1302 829Z"/>
+        <path fill="url(#pupil)" d="M1296 839 C1311 807 1358 841 1358 885
+          C1359 907 1351 920 1334 927 Q1290 895 1296 839Z"/>
+        <path fill="#196a76" d="M1313 897 Q1327 875 1348 916 L1334 927 Q1318 912 1313 897Z"/>
+        <ellipse cx="1327" cy="847" rx="16" ry="18.5" transform="rotate(26 1327 847)" fill="#fff"/>
+        <circle cx="1341" cy="881" r="5.5" fill="#d2e8ed"/>
+      </g>
+      <ellipse cx="1231" cy="960" rx="10" ry="17.5" transform="rotate(-41 1231 960)"/>
+      <ellipse cx="1282" cy="954" rx="9" ry="16.5" fill="#e6d379"/>
+      <ellipse cx="1283" cy="949.5" rx="9.5" ry="15.5"/>
+      <g id="smile">
+        <path fill="url(#chin)" d="M1019 1045 Q1221 1136 1416 1031
+          Q1430 1051 1403 1080 Q1410 1056 1400 1062 C1286 1134 1132 1131 1019 1045Z"/>
+        <path d="M1011 1042 Q996 1069 991 1054 C985 1038 1010 1004 1035 1011
+          C1048 1014 1042 1028 1029 1028 Q1073 1057 1105 1063
+          C1134 1018 1144 1013 1171 1066 C1200 990 1214 985 1250 1064
+          C1265 1025 1276 1017 1302 1050 C1315 993 1320 973 1361 1021
+          C1376 934 1404 941 1420 1016 L1419 1031
+          C1304 1125 1116 1118 1011 1042Z"/>
+        <path fill="url(#enamel)" d="M1123 1068 Q1136 1046 1139 1046 Q1143 1043 1156 1074Z
+          M1185 1077 Q1204 1025 1209 1026 Q1215 1025 1237 1078Z
+          M1263 1075 L1276 1046 L1295 1069Z
+          M1316 1062 Q1321 1046 1328 1009 Q1342 1018 1355 1047Z
+          M1376 1034 L1389 981 Q1400 991 1402 1018Z"/>
+        <path fill="#fffdeb" d="M1138 1047 Q1142 1041 1155 1073 L1145 1068Z
+          M1203 1035 Q1208 1024 1210 1027 L1226 1066 L1207 1065Z
+          M1276 1046 L1295 1069 L1279 1065Z M1328 1010 L1351 1045 L1335 1047Z
+          M1389 982 Q1398 990 1401 1016 L1394 1016Z"/>
+        <circle cx="1327" cy="1091.5" r="8.5" fill="#fff" opacity=".91"/>
+      </g>
+    </g>
+
+    <g id="lure">
+      <path fill="#ff9a3b" d="M1058 678 Q1100 667 1180 694
+        C1189 735 1169 754 1119 742 Q1078 730 1058 678Z"/>
+      <use xlink:href="#lureShape" fill="url(#stalk)"/>
+      <use xlink:href="#lureShape" fill="url(#bulb)" stroke="url(#stalkLine)" stroke-width="21"/>
+      <path fill="#fff790" d="M1148 565 Q1228 439 1351 453
+        C1426 461 1487 520 1511 601 Q1461 464 1332 465
+        C1254 466 1184 518 1148 565Z"/>
+      <path fill="#ffde57" opacity=".67" d="M1120 716 Q1145 720 1146 702
+        C1159 570 1244 458 1364 488 C1251 466 1167 587 1159 697 Q1158 733 1120 716Z"/>
+      <ellipse cx="1164" cy="572" rx="5.5" ry="9" transform="rotate(23 1164 572)" fill="#ffeb66"/>
+      <circle cx="1143" cy="608" r="6.5" fill="#ffc95a" opacity=".6"/>
+      <g id="reflections" fill="white">
+        <ellipse cx="1543" cy="710.5" rx="14.5" ry="20.5" transform="rotate(-30 1543 710.5)"/>
+        <circle cx="1507.5" cy="685" r="6.5"/>
+        <circle cx="1563.5" cy="752" r="7.5"/>
+        <path d="M1485 782 C1481 771 1488 765 1495 774 Q1509 793 1531 787
+          C1546 785 1542 796 1529 800 Q1499 809 1485 782Z"/>
+      </g>
+      <use xlink:href="#reflections" filter="url(#soft)" opacity=".63"/>
+    </g>
+  </g>
+</svg>
