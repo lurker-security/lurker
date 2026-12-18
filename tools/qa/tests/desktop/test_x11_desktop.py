@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import read_json, sha256_file
-from lurker_lab.suites.desktop.x11_desktop import run_desktop
+from lurker_lab.suites.desktop.x11_desktop import application_environment, run_desktop
 
 
 class DesktopPrerequisiteTests(unittest.TestCase):
@@ -16,6 +16,16 @@ class DesktopPrerequisiteTests(unittest.TestCase):
         self.request = {"schema": 1, "root": str(self.root / "display"), "binary": "/installed/lurker-desktop",
                         "binary_sha256": "1" * 64, "uid": os.getuid(), "observer": {}, "tools": {},
                         "environment": {"PATH": "/usr/bin:/bin"}, "timeout_seconds": 60}
+
+    def test_scripted_desktop_cache_is_private_and_separate_from_monitored_home(self):
+        base = {"HOME": str(self.root / "home")}
+        app = application_environment(self.root, base)
+        cache = Path(app["XDG_CACHE_HOME"])
+        self.assertEqual(cache, self.root / "cache")
+        self.assertEqual(cache.stat().st_mode & 0o777, 0o700)
+        self.assertNotIn("XDG_CACHE_HOME", base)
+        with self.assertRaises(FileExistsError):
+            application_environment(self.root, base)
 
     def test_missing_display_tools_block_before_any_process_launch(self):
         with patch("lurker_lab.suites.desktop.x11_desktop.platform.system", return_value="Linux"), \

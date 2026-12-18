@@ -25,6 +25,14 @@ class QueryUnavailable(Exception):
     pass
 
 
+def application_environment(root, environment):
+    # Fontconfig may publish symlinks at startup. Keep transient caches out
+    # of the home whose complete contents are compared during user input.
+    cache = root / "cache"
+    cache.mkdir(mode=0o700)
+    return environment | {"XDG_CACHE_HOME": str(cache)}
+
+
 def run_desktop(request, *, workflow=None):
     fields(request, "schema root binary binary_sha256 uid observer tools environment timeout_seconds")
     schema(request["schema"])
@@ -104,7 +112,7 @@ def run_desktop(request, *, workflow=None):
         output = root / (str(len(children)) + "-" + role + ".log")
         error_path = output.with_suffix(".stderr")
         if role == "desktop" and workflow is not None:
-            process = subprocess.Popen(argv, cwd=root, env=environment, close_fds=True,
+            process = subprocess.Popen(argv, cwd=root, env=application_environment(root, environment), close_fds=True,
                                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             output = None
         else:

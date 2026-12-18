@@ -19,6 +19,9 @@ Do not capture window content. Do not publish field values or their digests.
 ## Input sequence
 
 Require an absolute, empty, login-owned private target directory. Use mode 0700.
+Give the application a fresh private `XDG_CACHE_HOME` outside its test home.
+Fontconfig can create cache links during window startup. Keep rejecting any
+link, new entry or changed file in the monitored home.
 Use a printable ASCII path for this input profile. Refuse an existing target entry.
 Generate two independent 32-character test values in memory. Require them to differ.
 Send all typed text through the private input pipe.
