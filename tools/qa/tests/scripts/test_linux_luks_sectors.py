@@ -32,6 +32,21 @@ def luks2_dump():
 
 
 class Profiles(unittest.TestCase):
+    def test_mounts_use_a_verified_private_user_runtime_or_the_private_fixture(self):
+        with tempfile.TemporaryDirectory() as top:
+            work = Path(top).resolve()
+            runtime = work / "runtime"
+            self.assertEqual(sectors.mount_parent(work, runtime), work)
+            runtime.mkdir(mode=0o700)
+            self.assertEqual(sectors.mount_parent(work, runtime), runtime)
+            alias = work / "alias"
+            alias.symlink_to(runtime)
+            with self.assertRaises(sectors.Check):
+                sectors.mount_parent(work, alias)
+            runtime.chmod(0o755)
+            with self.assertRaises(sectors.Check):
+                sectors.mount_parent(work, runtime)
+
     def test_calibrated_profiles_for_each_geometry(self):
         for method, unit in (("luks1", 512), ("luks2", 512), ("luks2", 4096)):
             for cipher in ("aes", "serpent", "twofish"):

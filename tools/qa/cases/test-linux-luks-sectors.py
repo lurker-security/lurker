@@ -234,6 +234,18 @@ def loop_matches(record, source, loop):
             and record["back-maj:min"] == f"{os.major(source.st_dev)}:{os.minor(source.st_dev)}")
 
 
+def mount_parent(work, runtime):
+    # Keep ciphertext in the assigned scratch space. Ubuntu confines
+    # fusermount3 to specific trees including the caller's runtime directory.
+    try:
+        entry = runtime.lstat()
+    except FileNotFoundError:
+        return work
+    require(entry.st_mode == stat.S_IFDIR | 0o700 and entry.st_uid == os.getuid()
+            and runtime.resolve(strict=True) == runtime, "unsafe-user-runtime", "BLOCKED")
+    return runtime
+
+
 class Probe:
     def __init__(self, args, report):
         self.args, self.report = args, report
@@ -371,7 +383,8 @@ class Probe:
         source = path.lstat()
         require(source.st_mode == stat.S_IFREG | 0o600 and source.st_uid == os.getuid()
                 and source.st_nlink == 1, "non-private-fixture")
-        session = self.work / secrets.token_hex(16)
+        parent = mount_parent(self.work, Path("/run/user") / str(os.getuid()))
+        session = parent / ("lurker-sector-" + secrets.token_hex(16))
         raw = session / "raw"
         ready, stopped = session / "crypto-ready", session / "crypto-stopped"
         session.mkdir(mode=0o700)
