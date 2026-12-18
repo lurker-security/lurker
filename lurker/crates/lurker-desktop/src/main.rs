@@ -485,6 +485,7 @@ mod tests {
 
     type TestEvent = Box<dyn FnOnce() + Send>;
     static TEST_EVENTS: Mutex<Vec<TestEvent>> = Mutex::new(Vec::new());
+    static EVENT_QUEUED: std::sync::Condvar = std::sync::Condvar::new();
     struct TestProxy;
     impl EventLoopProxy for TestProxy {
         fn quit_event_loop(&self) -> Result<(), slint::EventLoopError> {
@@ -492,6 +493,7 @@ mod tests {
         }
         fn invoke_from_event_loop(&self, event: TestEvent) -> Result<(), slint::EventLoopError> {
             TEST_EVENTS.lock().unwrap().push(event);
+            EVENT_QUEUED.notify_one();
             Ok(())
         }
     }
@@ -801,14 +803,21 @@ mod tests {
         let file = dir.path().join("sample");
         fs::write(&file, b"original").unwrap();
         let settle = || {
-            for _ in 0..50 {
+            // Wait for real worker events without advancing the fake countdown
+            // or treating a fixed number of renders as a filesystem deadline.
+            let deadline = std::time::Instant::now() + Duration::from_secs(60);
+            render(&surface);
+            while w.get_busy() {
+                let remaining = deadline
+                    .checked_duration_since(std::time::Instant::now())
+                    .expect("Shredder worker did not finish");
+                let (events, _) = EVENT_QUEUED
+                    .wait_timeout_while(TEST_EVENTS.lock().unwrap(), remaining, |q| q.is_empty())
+                    .unwrap();
+                assert!(!events.is_empty(), "No worker completion event");
+                drop(events);
                 render(&surface);
-                if !w.get_busy() {
-                    return;
-                }
-                thread::sleep(Duration::from_millis(10));
             }
-            panic!("Shredder worker did not finish");
         };
         let tick = || {
             TEST_CLOCK.set(TEST_CLOCK.get() + Duration::from_secs(1));
