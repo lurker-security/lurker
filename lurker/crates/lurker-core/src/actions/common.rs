@@ -8,10 +8,11 @@ use std::{
 
 /// Supplied separately from arguments so neither the help nor OS process
 /// listings ever contain passwords. Only the terminal may prompt inline.
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Secrets {
     pub current: Option<String>,
     pub new: Option<String>,
+    #[serde(skip)]
     pub interactive: bool,
     pub confirmed: bool,
 }

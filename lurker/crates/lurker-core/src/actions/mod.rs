@@ -98,6 +98,46 @@ pub fn size_gib(value: &str) -> AppResult<String> {
     })
 }
 
+/// Restricted helper message. Both sides reparse the action and require
+/// the native maintenance route. Credentials only travel on private stdin.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Maintenance {
+    pub maintenance: Vec<String>,
+    pub secrets: Secrets,
+}
+
+impl Maintenance {
+    pub fn validate(&self) -> AppResult<(Request, VolumeType)> {
+        let args = self
+            .maintenance
+            .iter()
+            .map(OsString::from)
+            .collect::<Vec<_>>();
+        let req = Request::parse(&args)?;
+        if let Route::Native(kind) = req.route(&self.secrets)? {
+            if req.native_authorization(kind)
+                && req.paths.iter().all(|p| p.is_absolute())
+                && [
+                    "key-file",
+                    "new-key-file",
+                    "header",
+                    "input",
+                    "output",
+                    "backup",
+                ]
+                .iter()
+                .all(|k| req.path(k).is_none_or(Path::is_absolute))
+            {
+                return Ok((req, kind));
+            }
+        }
+        Err(AppError::new(
+            "Only native administrator operations with absolute paths are accepted.",
+        ))
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Request {
     pub action: Action,

@@ -38,6 +38,7 @@ fn run() -> i32 {
                 serde_json::json!({
                     "protocol_version": 3,
                     "unlock_protocol": 1,
+                    "maintenance_protocol": 1,
                     "directory_backends": true,
                     "native_volume_listing": if native_listing_supported() { Some(1) } else { None },
                     "folder_supervision_protocol": 1,
@@ -207,6 +208,24 @@ fn handle_run(as_root: bool) -> OperationResponse {
 }
 
 fn handle_payload(payload: &[u8], as_root: bool) -> OperationResponse {
+    if let Ok(message) = serde_json::from_slice::<lurker_core::actions::Maintenance>(payload) {
+        let (req, kind) = match message.validate() {
+            Ok(value) => value,
+            Err(e) => return operation_error(e.message),
+        };
+        if !is_root() {
+            if as_root { return operation_error("Administrator authorization is required."); }
+            return rerun_with_elevation(payload);
+        }
+        return match req.run_native(kind, &message.secrets) {
+            Ok(message) => OperationResponse {
+                ok: true,
+                logs: vec![OutputEntry { level: lurker_core::OutputLevel::Success, message }],
+                error: None,
+            },
+            Err(e) => operation_error(e.message),
+        };
+    }
     let command = match serde_json::from_slice::<CommandAction>(payload) {
         Ok(command) => command,
         Err(error) => return operation_error(format!("Failed to decode helper request: {error}")),
@@ -531,6 +550,13 @@ mod tests {
             decode_reexec_output("sudo", output).unwrap_err(),
             "sudo: a password is required"
         );
+    }
+
+    #[test]
+    fn maintenance_rejects_user_operations_before_authorization() {
+        let denied = handle_payload(br#"{"maintenance":["generatePassphrase"],"secrets":{"confirmed":false}}"#,false);
+        assert!(!denied.ok);
+        assert!(denied.error.unwrap().contains("Only native administrator"));
     }
 
     #[test]
