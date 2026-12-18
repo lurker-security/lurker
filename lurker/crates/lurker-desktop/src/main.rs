@@ -4,6 +4,7 @@ mod filesystems;
 mod helper;
 mod logic;
 mod modes;
+mod shredder;
 
 use helper::{resolve_helper_path, run_helper};
 use logic::{model, select, switch};
@@ -188,12 +189,14 @@ fn update(window: &MainWindow, index: usize, path: &str) {
     }
 }
 fn dropped(window: &MainWindow, paths: &[PathBuf]) {
-    if window.get_tab() != 2
-        || !window.get_can_drop()
+    if !window.get_can_drop()
         || window.get_busy()
         || !window.get_message().is_empty()
     {
         return;
+    }
+    if window.get_tab() == shredder::TAB {
+        return shredder::select(window, paths);
     }
     match logic::drop_path(paths) {
         Ok(value) => update(window, 0, value),
@@ -208,7 +211,7 @@ fn install_drop(window: &MainWindow) {
         let Some(w) = weak.upgrade() else {
             return EventResult::Propagate;
         };
-        if !w.get_can_drop() || w.get_busy() {
+        if !w.get_can_drop() || w.get_busy() || !w.get_message().is_empty() {
             return EventResult::Propagate;
         }
         match event {
@@ -283,6 +286,13 @@ fn picker(kind: &str) -> Result<Option<String>, String> {
 }
 fn bind(window: &MainWindow) {
     let w = window.as_weak();
+    window.window().on_close_requested(move || {
+        if let Some(w) = w.upgrade() {
+            w.invoke_dismiss();
+        }
+        slint::CloseRequestResponse::HideWindow
+    });
+    let w = window.as_weak();
     window.on_choose_mode(move |mode| {
         if let Some(w) = w.upgrade() {
             modes::choose(&w, &mode);
@@ -341,6 +351,9 @@ fn bind(window: &MainWindow) {
     let w = window.as_weak();
     window.on_submit(move |confirmed| {
         if let Some(w) = w.upgrade() {
+            if w.get_tab() == shredder::TAB {
+                return w.invoke_shredder_submit(confirmed);
+            }
             if let Err(e) = submit(&w, confirmed) {
                 show(&w, Err(e))
             }
@@ -349,6 +362,7 @@ fn bind(window: &MainWindow) {
     let w = window.as_weak();
     window.on_reset(move || {
         if let Some(w) = w.upgrade() {
+            shredder::clear(&w);
             select(&w, &w.get_action(), None)
         }
     });
@@ -359,10 +373,13 @@ fn bind(window: &MainWindow) {
             return;
         }
         let index = index.max(0) as usize;
-        let Some(field) = w.get_fields().row_data(index) else {
+        let kind = if w.get_tab() == shredder::TAB {
+            "file".to_owned()
+        } else if let Some(field) = w.get_fields().row_data(index) {
+            field.kind.to_string()
+        } else {
             return;
         };
-        let kind = field.kind.to_string();
         w.set_busy(true);
         let weak = w.as_weak();
         thread::spawn(move || {
@@ -433,6 +450,7 @@ mod tests {
 
     use std::sync::Mutex;
     thread_local! {
+        static TEST_CLOCK: std::cell::Cell<Duration> = const { std::cell::Cell::new(Duration::ZERO) };
         static TEST_WINDOW: Rc<MinimalSoftwareWindow> =
             MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     }
@@ -457,6 +475,10 @@ mod tests {
     }
 
     impl Platform for TestPlatform {
+        fn duration_since_start(&self) -> Duration {
+            TEST_CLOCK.get()
+        }
+
         fn new_event_loop_proxy(&self) -> Option<Box<dyn EventLoopProxy>> {
             self.with_proxy
                 .then(|| Box::new(TestProxy) as Box<dyn EventLoopProxy>)
@@ -659,7 +681,7 @@ mod tests {
         bind(&w);
         w.show().unwrap();
         let toggle = || click(&w, 190., 36.);
-        for tab in 0..3 {
+        for tab in 0..4 {
             w.invoke_change_tab(tab);
             let action = w.get_action();
             let method = w.get_method();
@@ -682,7 +704,9 @@ mod tests {
             assert_eq!(w.get_tab(), tab);
             assert_eq!(w.get_method(), method);
             assert_eq!(w.get_action(), action);
-            assert_eq!(w.get_fields().row_data(0).unwrap().value, "draft");
+            if tab != shredder::TAB {
+                assert_eq!(w.get_fields().row_data(0).unwrap().value, "draft");
+            }
         }
         w.hide().unwrap();
     }
@@ -694,7 +718,7 @@ mod tests {
         let w = MainWindow::new().unwrap();
         super::bind(&w);
         w.show().unwrap();
-        for (tab, name) in [(0, "vault"), (1, "directory"), (2, "file")] {
+        for (tab, name) in [(0, "vault"), (1, "directory"), (2, "file"), (3, "shredder")] {
             w.invoke_change_tab(tab);
             render(&surface);
             snapshot(&surface, name);
@@ -739,6 +763,89 @@ mod tests {
         w.hide().unwrap();
     }
     #[test]
+    fn shredder_only_runs_once_after_a_live_confirmation() {
+        use slint::platform::WindowEvent;
+        use std::fs;
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window_with_proxy(true);
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("sample");
+        fs::write(&file, b"original").unwrap();
+        let settle = || {
+            for _ in 0..50 {
+                render(&surface);
+                if !w.get_busy() {
+                    return;
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+            panic!("Shredder worker did not finish");
+        };
+        let tick = || {
+            TEST_CLOCK.set(TEST_CLOCK.get() + Duration::from_secs(1));
+            slint::platform::update_timers_and_animations();
+        };
+        w.invoke_change_tab(shredder::TAB);
+        assert!(w.get_can_drop());
+        dropped(&w, std::slice::from_ref(&file));
+        settle();
+        assert!(w.get_selected_file().contains("8 bytes"));
+        assert_eq!(w.get_countdown(), 0);
+        w.invoke_choose_action("shred".into());
+        for cancel in ["button", "escape", "close"] {
+            w.invoke_submit(false);
+            render(&surface);
+            assert_eq!(w.get_countdown(), 10);
+            assert!(w.get_message().contains("cannot be undone"));
+            tick();
+            assert_eq!(w.get_countdown(), 9);
+            match cancel {
+                "button" => click(&w, 710., 608.),
+                "escape" => w.window().dispatch_event(WindowEvent::KeyPressed {
+                    text: slint::platform::Key::Escape.into(),
+                }),
+                _ => w.window().dispatch_event(WindowEvent::CloseRequested),
+            }
+            assert_eq!(w.get_countdown(), 0, "{cancel}");
+            w.invoke_submit(true);
+            assert!(!w.get_busy());
+            assert_eq!(fs::read(&file).unwrap(), b"original");
+            w.show().unwrap();
+            render(&surface);
+        }
+        w.invoke_choose_action("scramble".into());
+        w.invoke_submit(false);
+        render(&surface);
+        click(&w, 850., 608.);
+        w.invoke_submit(true);
+        settle();
+        assert!(!w.get_error());
+        let bytes = fs::read(&file).unwrap();
+        assert_eq!(bytes.len(), 8);
+        assert_ne!(bytes, b"original");
+        w.invoke_dismiss();
+        w.invoke_choose_action("shred".into());
+        dropped(&w, std::slice::from_ref(&file));
+        settle();
+        w.invoke_submit(false);
+        render(&surface);
+        for _ in 0..9 {
+            tick();
+        }
+        assert_eq!(w.get_countdown(), 1);
+        assert_eq!(fs::read(&file).unwrap(), bytes);
+        tick();
+        settle();
+        assert!(!file.exists());
+        assert!(!w.get_error());
+        assert_eq!(w.get_countdown(), 0);
+        w.hide().unwrap();
+    }
+
+    #[test]
     fn catalog_covers_all_tabs_and_platforms() {
         let mut visible = std::collections::HashSet::new();
         for os in [
@@ -749,13 +856,13 @@ mod tests {
             "freebsd",
             "dragonfly",
         ] {
-            for tab in 0..3 {
+            for tab in 0..4 {
                 for entry in logic::actions(tab, os) {
                     visible.insert((tab, entry.name));
                 }
             }
         }
-        for (tab, count) in [(0, 29), (1, 18), (2, 15)] {
+        for (tab, count) in [(0, 29), (1, 18), (2, 15), (3, 2)] {
             assert_eq!(visible.iter().filter(|(t, _)| *t == tab).count(), count);
         }
     }
