@@ -1,3 +1,4 @@
+pub mod actions;
 mod api;
 #[cfg(any(
     target_os = "freebsd",

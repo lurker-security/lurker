@@ -1,0 +1,410 @@
+//! The UI and CLI share the same command contract. Paths stay native OS
+//! strings and secrets are supplied separately, never as command arguments.
+mod catalog;
+use crate::{AppError, AppResult, ColorMode, CreateCipher, CreateFilesystem, VolumeType};
+pub use catalog::{Action, Spec, ACTIONS};
+use std::{
+    collections::BTreeMap,
+    ffi::{OsStr, OsString},
+    os::unix::ffi::OsStrExt,
+    path::{Path, PathBuf},
+};
+
+pub const FLAGS: &[&str] = &[
+    "passphrase",
+    "degraded",
+    "force",
+    "json",
+    "add",
+    "upgrade",
+    "upgrade-kdf",
+];
+
+pub fn volume_type(s: &str) -> Option<VolumeType> {
+    match s {
+        "luks2" => Some(VolumeType::Luks),
+        "auto" | "luks" => None,
+        _ => VolumeType::parse(s),
+    }
+}
+
+pub fn method_name(v: VolumeType) -> &'static str {
+    if v == VolumeType::Luks {
+        "luks2"
+    } else {
+        v.as_str()
+    }
+}
+
+pub fn on_platform(m: &str, os: &str) -> bool {
+    matches!(m, "age" | "gnupg" | "openssl")
+        || volume_type(m)
+            .is_some_and(|v| v.supports_platform(os) && !(os == "dragonfly" && v.is_directory()))
+}
+
+/// Convert exact binary units to the core's decimal GiB representation.
+pub fn size_gib(value: &str) -> AppResult<String> {
+    let error = || AppError::new("Use a positive size such as 512MiB or 4GiB.");
+    let (number, factor) = [("MiB", 1u64), ("GiB", 1024), ("TiB", 1048576)]
+        .into_iter()
+        .find_map(|(unit, factor)| value.strip_suffix(unit).map(|v| (v, factor)))
+        .ok_or_else(error)?;
+    let (whole, frac) = number.split_once('.').unwrap_or((number, "0"));
+    if whole.is_empty()
+        || frac.is_empty()
+        || !whole
+            .bytes()
+            .chain(frac.bytes())
+            .all(|b| b.is_ascii_digit())
+    {
+        return Err(error());
+    }
+    let denominator = 10u128
+        .checked_pow(if number.contains('.') {
+            frac.len() as u32
+        } else {
+            0
+        })
+        .ok_or_else(error)?;
+    let raw = number
+        .replace('.', "")
+        .parse::<u128>()
+        .map_err(|_| error())?
+        .checked_mul(factor as u128)
+        .ok_or_else(error)?;
+    if raw % denominator != 0 {
+        return Err(AppError::new("Size must be a whole number of MiB."));
+    }
+    let mib = u64::try_from(raw / denominator).map_err(|_| error())?;
+    if mib == 0 || mib > u64::MAX / (1024 * 1024) {
+        return Err(error());
+    }
+    Ok(if mib % 1024 == 0 {
+        (mib / 1024).to_string()
+    } else {
+        format!("{}.{:010}", mib / 1024, (mib % 1024) * 9765625)
+            .trim_end_matches('0')
+            .to_string()
+    })
+}
+
+#[derive(Debug, Clone)]
+pub struct Request {
+    pub action: Action,
+    pub paths: Vec<PathBuf>,
+    options: BTreeMap<String, Vec<OsString>>,
+    pub color: ColorMode,
+}
+
+impl Request {
+    pub fn parse(args: &[OsString]) -> AppResult<Self> {
+        let mut args = args.iter();
+        let mut positional = false;
+        let mut action = None;
+        let mut paths = vec![];
+        let mut options = BTreeMap::<String, Vec<OsString>>::new();
+        let mut color = None;
+        while let Some(arg) = args.next() {
+            if !positional && arg == "--" {
+                positional = true;
+                continue;
+            }
+            if positional || !arg.as_bytes().starts_with(b"-") {
+                if action.is_none() {
+                    action = Some(arg.to_str().and_then(Action::parse).ok_or_else(|| {
+                        AppError::new(format!("Unknown action {arg:?}. Run lurker help."))
+                    })?);
+                } else if arg.is_empty() {
+                    return Err(AppError::new("Empty operand."));
+                } else {
+                    paths.push(PathBuf::from(arg))
+                }
+                continue;
+            }
+            let mut split = arg.as_bytes().splitn(2, |&b| b == b'=');
+            let name = std::str::from_utf8(split.next().unwrap())
+                .ok()
+                .and_then(|s| s.strip_prefix("--"))
+                .ok_or_else(|| AppError::new(format!("Invalid option {arg:?}.")))?;
+            let inline = split.next().map(OsStr::from_bytes);
+            if name == "readonly" {
+                return Err(AppError::new("Option --readonly was removed. Mount access follows filesystem and driver capabilities."));
+            }
+            if name != "color" && !action.is_some_and(|a| a.spec().accepts(name)) {
+                return Err(AppError::new(format!(
+                    "Invalid option --{name}. Run lurker help."
+                )));
+            }
+            let val = if FLAGS.contains(&name) {
+                if inline.is_some() {
+                    return Err(AppError::new(format!("--{name} takes no value.")));
+                }
+                OsString::new()
+            } else {
+                inline
+                    .or_else(|| {
+                        args.next()
+                            .map(OsString::as_os_str)
+                            .filter(|v| !v.as_bytes().starts_with(b"--"))
+                    })
+                    .filter(|v| !v.is_empty())
+                    .ok_or_else(|| AppError::new(format!("--{name} needs a value.")))?
+                    .to_owned()
+            };
+            if name == "color" {
+                if color.is_some() {
+                    return Err(AppError::new("Duplicate --color."));
+                }
+                color = Some(
+                    val.to_str()
+                        .and_then(ColorMode::parse)
+                        .ok_or_else(|| AppError::new("Choose --color auto, always or never."))?,
+                );
+                continue;
+            }
+            if name != "recipient" && options.contains_key(name) {
+                return Err(AppError::new(format!("Duplicate --{name}.")));
+            }
+            options.entry(name.into()).or_default().push(val);
+        }
+        let action = action.ok_or_else(|| AppError::new("Choose an action. Run lurker help."))?;
+        let req = Self {
+            action,
+            paths,
+            options,
+            color: color.unwrap_or(ColorMode::Auto),
+        };
+        req.validate()?;
+        Ok(req)
+    }
+    pub fn has(&self, k: &str) -> bool {
+        self.options.contains_key(k)
+    }
+    pub fn values(&self, k: &str) -> &[OsString] {
+        self.options.get(k).map(Vec::as_slice).unwrap_or_default()
+    }
+    pub fn value(&self, k: &str) -> Option<&OsStr> {
+        self.values(k).first().map(OsString::as_os_str)
+    }
+    pub fn path(&self, k: &str) -> Option<&Path> {
+        self.value(k).map(Path::new)
+    }
+    pub fn text(&self, k: &str) -> Option<&str> {
+        self.value(k).and_then(OsStr::to_str)
+    }
+    pub fn method(&self) -> Option<&str> {
+        self.text("method")
+    }
+    pub fn required(&self, k: &str) -> AppResult<&OsStr> {
+        self.value(k)
+            .ok_or_else(|| AppError::new(format!("{} requires --{k}.", self.action.spec().name)))
+    }
+    pub fn only(&self, keys: &str) -> AppResult<()> {
+        if let Some(k) = self
+            .options
+            .keys()
+            .find(|k| !keys.split_whitespace().any(|v| v == *k))
+        {
+            return Err(AppError::new(format!(
+                "--{k} does not apply to this operation."
+            )));
+        }
+        Ok(())
+    }
+    fn validate(&self) -> AppResult<()> {
+        use Action::*;
+        let spec = self.action.spec();
+        let n = self.paths.len();
+        let invalid = || {
+            AppError::new(format!(
+                "Invalid arguments for {}. Run lurker {} --help.",
+                spec.name, spec.name
+            ))
+        };
+        if !(spec.min..=spec.max).contains(&n) {
+            return Err(invalid());
+        }
+        for k in [
+            "method",
+            "source-method",
+            "cipher",
+            "filesystem",
+            "size",
+            "tag",
+            "format",
+            "user-id",
+            "key-slot",
+            "new-key-slot",
+            "timeout",
+            "old-size",
+            "reduce-device-size",
+        ] {
+            if self.has(k) && self.text(k).is_none() {
+                return Err(invalid());
+            }
+        }
+        if let Some(m) = self.method() {
+            if !spec.supports(m) {
+                return Err(AppError::new(format!(
+                    "Unsupported method {m:?} for {}.",
+                    spec.name
+                )));
+            }
+        }
+        if let Some(s) = self.text("size") {
+            size_gib(s)?;
+        }
+        if let Some(s) = self.text("cipher") {
+            CreateCipher::parse(s).ok_or_else(invalid)?;
+        }
+        if let Some(s) = self.text("filesystem") {
+            CreateFilesystem::parse(s).ok_or_else(invalid)?;
+        }
+        for k in ["key-slot", "new-key-slot"] {
+            if self
+                .text(k)
+                .is_some_and(|v| !matches!(v.parse::<u8>(), Ok(0..=31)))
+            {
+                return Err(AppError::new("Slot must be in 0–31."));
+            }
+        }
+        if self.has("passphrase") && self.has("passphrase-file") {
+            return Err(invalid());
+        }
+        if self.has("member") || self.has("degraded") {
+            if self.method() != Some("raid1c") {
+                return Err(AppError::new(
+                    "--member and --degraded require --method raid1c.",
+                ));
+            }
+        }
+        if self.has("tag")
+            && (!cfg!(target_os = "linux")
+                || self
+                    .method()
+                    .is_some_and(|m| !matches!(m, "luks1" | "luks2")))
+        {
+            return Err(AppError::new("--tag requires Linux LUKS."));
+        }
+        match self.action {
+            EnableEncryption | MigrateEncryption | SessionClose | GenerateKeyPair
+            | RecipientList | RecipientExport | RecipientSet | SignatureCreate
+            | SignatureVerify => {
+                self.required("method")?;
+            }
+            RemoveKey => {
+                self.required("key-slot")?;
+            }
+            MetadataBackup => {
+                self.required("output")?;
+            }
+            MetadataRestore => {
+                self.required("input")?;
+            }
+            ChangeKey if n == 0 && !self.has("private-key") => return Err(invalid()),
+            Check if n == 0 && !self.has("recipient") && !self.has("private-key") => {
+                return Err(invalid())
+            }
+            Resize if self.has("old-size") == self.has("size") => return Err(invalid()),
+            _ => (),
+        }
+        if self.has("add") && self.method() != Some("gnupg") {
+            return Err(AppError::new("--add is GnuPG-only."));
+        }
+        if self.has("passphrase-file") && self.method().is_some_and(|m| m != "gnupg") {
+            return Err(AppError::new("--passphrase-file is GnuPG-only."));
+        }
+        if self.action == SessionClose
+            && (!self.paths[0].is_absolute()
+                || self
+                    .text("timeout")
+                    .is_some_and(|s| !matches!(s.parse::<u64>(), Ok(1..=86400))))
+        {
+            return Err(invalid());
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn parse(args: &str) -> AppResult<Request> {
+        Request::parse(&args.split_whitespace().map(Into::into).collect::<Vec<_>>())
+    }
+    #[test]
+    fn exact_vocabulary() {
+        assert_eq!(ACTIONS.len(), 37);
+        for s in ACTIONS {
+            assert_eq!(Action::parse(s.name), Some(s.action));
+            assert_eq!(s.action.spec().name, s.name);
+            for m in s.methods.split_whitespace() {
+                assert!(
+                    volume_type(m).is_some() || matches!(m, "age" | "gnupg" | "openssl"),
+                    "{m}"
+                );
+            }
+        }
+        for old in [
+            "keys",
+            "keyslots",
+            "add-key",
+            "remove-key",
+            "createvc",
+            "reencrypt",
+            "protectKey",
+            "upgrade",
+            "addRecipient",
+            "migrate",
+            "generate-keyfile",
+            "convertEncryption",
+        ] {
+            assert!(Action::parse(old).is_none())
+        }
+    }
+    #[test]
+    fn options_and_aliases() {
+        let r = parse("encrypt --method=age --recipient A --recipient=B -- -in out").unwrap();
+        assert_eq!(r.values("recipient").len(), 2);
+        assert_eq!(r.paths[0], Path::new("-in"));
+        for args in [
+            "create vault 1",
+            "open",
+            "close --size 1GiB target",
+            "mount vault",
+            "create --type luks dest",
+            "removeKey vault",
+            "methodList --json=1",
+            "recipientSet --method age --add a b",
+            "sessionClose --method luks2 relative",
+            "create --force --force dest",
+            "mount --tag x --method veracrypt f d",
+        ] {
+            assert!(parse(args).is_err(), "{args}")
+        }
+    }
+    #[test]
+    fn sizes() {
+        for (v, n) in [
+            ("1MiB", 1),
+            ("512MiB", 512),
+            ("4GiB", 4096),
+            ("1.5TiB", 1572864),
+        ] {
+            assert_eq!(
+                crate::size::size_gb_to_mib(&size_gib(v).unwrap()).unwrap(),
+                n
+            )
+        }
+        for s in [
+            "1",
+            "0GiB",
+            "1.1MiB",
+            "-2MiB",
+            "99999999999999999999999TiB",
+            "1..2GiB",
+        ] {
+            assert!(size_gib(s).is_err())
+        }
+    }
+}
