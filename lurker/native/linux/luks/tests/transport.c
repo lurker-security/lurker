@@ -273,6 +273,49 @@ static void child_ok(pid_t pid)
     assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
 }
 
+static void input_controls(int fd)
+{
+    struct volume v = image(fd, 512);
+    int pipefd[2];
+    assert(!pipe(pipefd));
+    assert(!close(pipefd[1]));
+    assert(unlock(&v, pipefd[0], 2) == -EINVAL && !opened);
+
+    /* Refuse oversized binary input before storage_open. On machines with
+     * lower lock limits the protection requirement must fail first. */
+    int oversized = memfd_create("over-limit", MFD_CLOEXEC);
+    assert(oversized >= 0 && !ftruncate(oversized, MAX_SECRET + 1));
+    int rc = unlock(&v, oversized, 2);
+    assert(!opened && (rc == -EINVAL || rc == -ENOMEM));
+    assert(!close(oversized));
+
+    /* The pre-mount caller loses unrelated handles. Only close-on-exec
+     * descriptors retain access to the credential and diagnostic pipes. */
+    assert(!pipe(pipefd) && write(pipefd[1], "x", 1) == 1);
+    pid_t child = fork();
+    if (!child) {
+        int extra = fcntl(fd, F_DUPFD, 32);
+        assert(extra >= 32 && dup2(pipefd[0], STDIN_FILENO) == STDIN_FILENO);
+        int diagnostic = -1;
+        int input = isolate(&diagnostic);
+        assert(input >= 3 && diagnostic >= 3 && input != diagnostic);
+        assert(fcntl(extra, F_GETFD) == -1 && errno == EBADF);
+        assert(fcntl(input, F_GETFD) == FD_CLOEXEC);
+        assert(fcntl(diagnostic, F_GETFD) == FD_CLOEXEC);
+        struct rlimit cores;
+        assert(!getrlimit(RLIMIT_CORE, &cores) && !cores.rlim_cur && !cores.rlim_max);
+        assert(!prctl(PR_GET_DUMPABLE, 0, 0, 0, 0));
+        char c;
+        assert(read(STDIN_FILENO, &c, 1) == 0);
+        assert(!setrlimit(RLIMIT_MEMLOCK, &(struct rlimit){0, 0}));
+        assert(unlock(&v, input, 2) == -ENOMEM && !opened);
+        assert(read(input, &c, 1) == 1 && c == 'x');
+        _exit(0);
+    }
+    assert(!close(pipefd[0]) && !close(pipefd[1]));
+    child_ok(child);
+}
+
 static void protected_io(int parent, int fd)
 {
     struct notice n = { ".ack", "ack", "clean\n", -1 };
@@ -345,6 +388,7 @@ int main(void)
     boundaries(fd, 4096);
     callbacks(fd);
     faults(fd);
+    input_controls(fd);
     protected_io(dir, fd);
     assert(!close(fd) && !unlink("image") && !close(dir) && !chdir("/") && !rmdir(base));
     free(base);
