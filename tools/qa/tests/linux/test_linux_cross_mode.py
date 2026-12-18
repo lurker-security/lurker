@@ -1,4 +1,6 @@
 import json
+import runpy
+import sys
 import os
 from pathlib import Path
 import subprocess
@@ -165,6 +167,52 @@ class CrossModeTests(unittest.TestCase):
                     expected = [case.binary, "mount", "--method", "veracrypt", "--mode"]
                     self.assertEqual(privileged[:6], [*expected, "privileged"])
                     self.assertEqual(login[:6], [*expected, "unprivileged"])
+
+    def test_standalone_login_interchanges_use_the_four_pinned_inputs_and_verify_five_digests(self):
+        script = Path(__file__).resolve().parents[2] / 'cases/test-linux-cross-mode.py'
+        login = runpy.run_path(str(script))['login_matrix']
+        from lurker_lab.suites.storage.payload_spec import payload_expectations
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            tools = 'lurker_lab.suites.'
+            real_mkdtemp = tempfile.mkdtemp
+            launches = []
+
+            def launch(argv, **options):
+                launches.append(argv)
+                if argv[1] == 'create':
+                    descriptor = os.open(argv[-2], os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                    os.ftruncate(descriptor, 512 * 1024**2)
+                    os.close(descriptor)
+                return Mock(**{'wait.return_value': 0})
+
+            def phase(guard, inputs, name, journal):
+                self.assertEqual(set(inputs), set(payload_expectations('write')))
+                return {'files': payload_expectations(name)}
+
+            mount = {'mount_id': '15', 'readonly': False, 'root': {'uid': os.getuid(), 'mode': 0o40700},
+                     'namespace': 'test', 'filesystem': 'btrfs'}
+            row = (15, '0:42', 'btrfs', '/fixture', ['rw', 'nosuid', 'nodev'])
+            with (patch.object(sys, 'path', list(sys.path)), patch('platform.freedesktop_os_release', return_value={'ID': 'opensuse-leap'}),
+                  patch('tempfile.mkdtemp', side_effect=lambda **kw: real_mkdtemp(dir=root)),
+                  patch('subprocess.Popen', side_effect=launch),
+                  patch(tools + 'linux.linux_state.storage_state', return_value={'devices': [], 'mount_namespace': 'test'}),
+                  patch(tools + 'linux.linux_cross_mode_control.mount_at', return_value=row),
+                  patch(tools + 'linux.linux_cross_mode_control.prove_login_backing'),
+                  patch(tools + 'storage.mounted_identity.linux_mount_identity', return_value=mount),
+                  patch(tools + 'storage.mounted_identity.MountGuard'),
+                  patch(tools + 'storage.mounted_payload.run_payload_phase', side_effect=phase),
+                  patch(tools + 'storage.mounted_namespace.run_namespace_phase') as namespace,
+                  patch.dict(USER_LUKS_HOSTS, {'luks1': frozenset(), 'luks2': frozenset()})):
+                self.assertEqual(login('/fixture-cli', root / 'result'), 0)
+            result = json.loads((root / 'result').read_text())
+            self.assertEqual(namespace.call_count, 6)
+            self.assertEqual(len(launches), 6 * 7)
+            self.assertEqual([entry['method'] for entry in result['cases']], ['luks1', 'luks2', *['veracrypt'] * 4])
+            for entry in result['cases']:
+                self.assertEqual([len(phase['payload_sha256']) for phase in entry['phases']], [4, 5, 5])
+                self.assertEqual([phase['mode'] for phase in entry['phases']],
+                                 [entry['modes'][0], entry['modes'][-1], entry['modes'][0]])
 
     def test_native_command_timeout_retains_the_fixture(self):
         case = CrossMode("/usr/lib/lurker/bin/lurker", "/usr/bin/sudo", "/usr/bin/losetup",
