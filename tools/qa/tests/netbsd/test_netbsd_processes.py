@@ -93,6 +93,35 @@ class NetbsdProcessControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'identity changed'):
             self.observe()
 
+    def test_running_placeholder_requires_a_terminal_recheck(self):
+        self.lines += '12893 R - (child)\n'
+
+        def changed(argv):
+            if argv[:3] == ['/bin/ps', '-p', '12893']:
+                return {'exit': 0, 'stdout': '12893 S Mon Dec 7 16:00:02 2026 child\n', 'stderr': ''}
+            return self.query(argv)
+
+        with self.assertRaisesRegex(ValueError, 'identity changed'):
+            self.observe()
+        with self.assertRaisesRegex(ValueError, 'identity changed'):
+            self.observe(changed)
+
+        def departed(argv):
+            if argv[:3] == ['/bin/ps', '-p', '12893']:
+                return {'exit': 1, 'stdout': '', 'stderr': ''}
+            return self.query(argv)
+
+        result = self.observe(departed)
+        self.assertEqual(result['retired_processes'], 1)
+        self.assertEqual(result['processes'], [123])
+        self.assertNotIn(['/usr/bin/pmap', '-l', '-v', '12893'], self.commands)
+
+    def test_unknown_running_placeholder_still_fails_closed(self):
+        for line in ('12893 S - (child)', '12893 R - child', '0 R - (child)', '12893 R - ()'):
+            self.lines = line + '\n'
+            with self.subTest(line=line), self.assertRaisesRegex(ValueError, 'unknown format'):
+                self.observe()
+
     def test_unknown_fstat_header_and_payload_replacement_fail_closed(self):
         self.header = 'unknown native header\n'
         with self.assertRaises(ValueError):
