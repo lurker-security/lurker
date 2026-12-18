@@ -185,7 +185,9 @@ Run `tools/build/checks/test-linux-userspace.sh --luks1` and
 assigned login user on disposable guests. Set `LURKER_USERSPACE_DIR`
 to the private provider directory and `LURKER_FILESYSTEM_HELPER` to
 the verified host worker. The explicit development control uses a new
-private test directory, binary credential and Btrfs image. It checks
+private test directory and Btrfs image. It runs all three ciphers with a
+passphrase and a binary keyfile, and checks each published header with
+stock cryptsetup after the final close. It checks
 creation, raw open, source locking, mount, synced application writes,
 clean close, persistence on a fresh mount and release of the test journal.
 A failed test can retain a directory for inspection. Never remove it while

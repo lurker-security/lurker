@@ -309,28 +309,54 @@ mod tests {
         };
         let image = root.join("disposable.luks");
         let view = root.join("plain");
-        let key = root.join("credential");
-        let mut binary = Zeroizing::new([0u8; 64]);
-        File::open("/dev/urandom")
-            .unwrap()
-            .read_exact(binary.as_mut())
-            .unwrap();
-        binary[4..6].copy_from_slice(b"\0\n");
-        let mut file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .mode(0o600)
-            .open(&key)
-            .unwrap();
-        file.write_all(binary.as_ref()).unwrap();
-        drop(file);
-        drop(binary);
-        let mode = PrivilegeMode::Unprivileged;
-        let create_cmd = serde_json::from_value(serde_json::json!({
-            "target": image, "size_gb":"0.5", "force":false, "source_kind":"file",
-            "volume_type": kind, "keyfile":key, "privilege_mode":mode
-        }))
+        let cipher = crate::CreateCipher::parse(
+            &std::env::var("LURKER_TEST_CIPHER").unwrap_or_else(|_| "aes".into()),
+        )
         .unwrap();
+        let mut passphrase = Zeroizing::new(String::new());
+        let key = match std::env::var("LURKER_TEST_CREDENTIAL")
+            .unwrap_or_else(|_| "keyfile".into())
+            .as_str()
+        {
+            "keyfile" => {
+                let key = root.join("credential");
+                let mut binary = Zeroizing::new([0u8; 64]);
+                File::open("/dev/urandom")
+                    .unwrap()
+                    .read_exact(binary.as_mut())
+                    .unwrap();
+                binary[4..6].copy_from_slice(b"\0\n");
+                let mut file = OpenOptions::new()
+                    .create_new(true)
+                    .write(true)
+                    .mode(0o600)
+                    .open(&key)
+                    .unwrap();
+                file.write_all(binary.as_ref()).unwrap();
+                Some(key)
+            }
+            "passphrase" => {
+                passphrase.push_str("  ");
+                passphrase.push_str(&Zeroizing::new(crate::generate_passphrase().unwrap()));
+                passphrase.push_str("  ");
+                None
+            }
+            _ => panic!("choose a test credential class"),
+        };
+        let mode = PrivilegeMode::Unprivileged;
+        let create_cmd = CreateCommand {
+            target: image.clone(),
+            size_gb: Some("0.5".into()),
+            force: false,
+            source_kind: SourceKind::File,
+            volume_type: kind,
+            keyfile: key.clone(),
+            privilege_mode: mode,
+            peer_sources: vec![],
+            cipher,
+            filesystem: Some(crate::CreateFilesystem::Btrfs),
+            passphrase: key.is_none().then(|| passphrase.to_string()),
+        };
         create(&runtime, &tools, create_cmd, Output::silent()).unwrap();
         assert_eq!(crate::actions::file_method_hint(&image), Some(kind));
         let close = || {
@@ -355,8 +381,8 @@ mod tests {
                 tag: None,
                 allow_degraded: false,
                 peer_sources: vec![],
-                passphrase: None,
-                keyfile: Some(key.clone()),
+                passphrase: key.is_none().then(|| passphrase.to_string()),
+                keyfile: key.clone(),
                 open_only: round == 0,
                 readonly: false,
             };
@@ -380,7 +406,30 @@ mod tests {
             }
             close();
         }
-        fs::remove_file(key).unwrap();
+        // Confirm the published header still accepts the exact original
+        // credential via the installed stock engine, with no mapping.
+        let mut check = Command::new(crate::trusted_system_executable("cryptsetup").unwrap())
+            .args([
+                "open",
+                "--type",
+                crate::actions::method_name(kind),
+                "--test-passphrase",
+                "--key-file",
+                "-",
+            ])
+            .arg(&image)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let bytes = credential(&passphrase, key.as_deref()).unwrap();
+        check.stdin.take().unwrap().write_all(&bytes).unwrap();
+        drop(bytes);
+        assert!(check.wait().unwrap().success());
+        if let Some(key) = key {
+            fs::remove_file(key).unwrap();
+        }
         fs::remove_file(image).unwrap();
         assert!(root.read_dir().unwrap().next().is_none());
     }

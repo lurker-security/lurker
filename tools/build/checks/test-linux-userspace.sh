@@ -31,7 +31,13 @@ if [[ ${1:-} == --luks1 || ${1:-} == --luks2 ]]; then
     target=userspace::luks::tests::disposable_user_btrfs_round_trip
     args=(test --manifest-path lurker/Cargo.toml --locked --offline -p lurker-core --lib)
     cargo "${args[@]}" -- --ignored --list --exact "$target" | grep -Fx "$target: test"
-    cargo "${args[@]}" -- --ignored --exact "$target" --nocapture --test-threads=1
+    for LURKER_TEST_CIPHER in aes serpent twofish; do
+        for LURKER_TEST_CREDENTIAL in passphrase keyfile; do
+            export LURKER_TEST_CIPHER LURKER_TEST_CREDENTIAL
+            printf 'Testing %s %s %s\n' "$LURKER_TEST_METHOD" "$LURKER_TEST_CIPHER" "$LURKER_TEST_CREDENTIAL"
+            cargo "${args[@]}" -- --ignored --exact "$target" --nocapture --test-threads=1
+        done
+    done
     rmdir -- "$LURKER_DISPOSABLE_VAULT_TEST"
     exit 0
 fi
