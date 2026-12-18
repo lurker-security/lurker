@@ -164,6 +164,21 @@ export component MainWindow inherits Window {
     property <length> rail: 248px * Style.z;
     property <length> gutter: 46px * Style.z;
     property <string> mode: tab == 0 ? "Vault" : tab == 1 ? "Directory" : "File";
+    // Move focus off the form while a result or confirmation covers it.
+    changed message => { if root.message != "" { dialog-keys.focus(); } }
+    changed device-names => { if root.device-names.length > 0 { dialog-keys.focus(); } }
+    dialog-keys := FocusScope {
+        width: 0px; height: 0px;
+        key-pressed(event) => {
+            if event.text == Key.Escape && (root.message != "" || root.device-names.length > 0) {
+                root.message = "";
+                root.device-names = [];
+                root.confirm = false;
+                return accept;
+            }
+            return reject;
+        }
+    }
     changed tab => { nav.viewport-y = 0; }
     changed action => { form.viewport-y = 0; }
     changed method => { form.viewport-y = 0; }
