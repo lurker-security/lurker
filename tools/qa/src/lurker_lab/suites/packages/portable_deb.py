@@ -182,6 +182,7 @@ def verify_dependencies(manifest, binaries, private, dirs, floor):
             raise ValueError("invalid DEB dependency inventory")
         if not binary["bundled"]:
             continue  # Verify host libraries by current SONAME and ABI below.
+        name = resolve_bundled_dependency(name, private, dirs)
         if name not in binaries or name in checked:
             raise ValueError("unexpected or duplicate DEB binary: " + name)
         checked.add(name)

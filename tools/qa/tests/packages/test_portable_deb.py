@@ -249,6 +249,24 @@ class DebPayloadTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing DEB executable"):
             self.inspect()
 
+    def test_loader_relative_binary_is_resolved_once_within_the_payload(self):
+        key = deb.PREFIX + deb.MANIFEST
+        manifest = json.loads(self.files[key])
+        rows = manifest["native_dependencies"]
+        row = next(item for item in rows if item["file"] == "bin/lurker")
+        row["file"] = "bin/../bin/lurker"
+        self.files[key] = json.dumps(manifest).encode()
+        self.inspect()
+        rows.append(dict(row, file="bin/lurker"))
+        self.files[key] = json.dumps(manifest).encode()
+        with self.assertRaisesRegex(ValueError, "duplicate DEB binary"):
+            self.inspect()
+        rows.pop()
+        row["file"] = "bin/../../bin/lurker"
+        self.files[key] = json.dumps(manifest).encode()
+        with self.assertRaisesRegex(ValueError, "leaves the payload"):
+            self.inspect()
+
     def test_false_nested_identity_and_abi_claims(self):
         key = deb.PREFIX + deb.MANIFEST
         for old, new in ((b"GLIBC_2.39", b"GLIBC_2.38"), (b"x86_64", b"arm64"),
