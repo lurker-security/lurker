@@ -61,7 +61,14 @@ component Selector inherits Rectangle {
                     height: 38px * Style.z;
                     background: option.has-hover ? Style.option-hover : item == root.value ? Style.option-selected : transparent;
                     Text { x: 14px * Style.z; text: item; color: Style.ink; font-size: 15px * Style.z; vertical-alignment: center; }
-                    option := TouchArea { mouse-cursor: pointer; clicked => { menu.close(); root.choose(item); } }
+                    option := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            // Closing the popup disposes this row and its selected value.
+                            if item != root.value { root.choose(item); }
+                            menu.close();
+                        }
+                    }
                 }
             }
         }

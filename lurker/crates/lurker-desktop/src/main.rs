@@ -481,22 +481,74 @@ mod tests {
         assert!(logic::drop_path(&[file.parent().unwrap().into()]).is_err());
     }
 
-    #[test]
-    fn theme_button_changes_only_the_workspace_on_all_tabs() {
+    fn click(w: &MainWindow, x: f32, y: f32) {
         use slint::platform::{PointerEventButton, WindowEvent};
+        let position = slint::LogicalPosition::new(x, y);
+        let button = PointerEventButton::Left;
+        w.window()
+            .dispatch_event(WindowEvent::PointerMoved { position });
+        w.window()
+            .dispatch_event(WindowEvent::PointerPressed { position, button });
+        w.window()
+            .dispatch_event(WindowEvent::PointerReleased { position, button });
+    }
+
+    #[test]
+    fn dropdown_clicks_apply_method_and_credential() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let surface = setup_test_window();
         let w = MainWindow::new().unwrap();
         bind(&w);
         w.show().unwrap();
-        let toggle = || {
-            let position = slint::LogicalPosition::new(190., 36.);
-            let button = PointerEventButton::Left;
-            w.window()
-                .dispatch_event(WindowEvent::PointerPressed { position, button });
-            w.window()
-                .dispatch_event(WindowEvent::PointerReleased { position, button });
-        };
+        // Exercise real popup rows. Calling the Rust callbacks directly
+        // would skip the popup teardown that used to lose the selection.
+        w.invoke_change_tab(0);
+        for action in ["create", "open"] {
+            w.invoke_choose_action(action.into());
+            render(&surface);
+            let Some(index) = w.get_methods().iter().position(|m| m == "veracrypt") else {
+                continue;
+            };
+            click(&w, 1060., 216.);
+            render(&surface);
+            click(&w, 1060., 255. + index as f32 * 38.);
+            render(&surface);
+            assert_eq!(w.get_method(), "veracrypt");
+            assert_eq!(w.get_auth(), "Passphrase");
+            click(&w, 1060., 273.);
+            render(&surface);
+            click(&w, 1060., 351.);
+            render(&surface);
+            assert_eq!(w.get_auth(), "Key file");
+            assert!(w.get_fields().iter().any(|f| f.key == "key-file"));
+            assert!(!w.get_fields().iter().any(|f| f.kind == "secret"));
+        }
+        w.invoke_change_tab(2);
+        render(&surface);
+        assert_eq!(w.get_method(), "age");
+        click(&w, 1060., 304.);
+        render(&surface);
+        click(&w, 1060., 380.);
+        render(&surface);
+        assert_eq!(w.get_method(), "gnupg");
+        assert_eq!(w.get_auth(), "Recipient");
+        click(&w, 1060., 362.);
+        render(&surface);
+        click(&w, 1060., 440.);
+        render(&surface);
+        assert_eq!(w.get_auth(), "Passphrase");
+        assert!(w.get_fields().iter().any(|f| f.kind == "secret"));
+        w.hide().unwrap();
+    }
+
+    #[test]
+    fn theme_button_changes_only_the_workspace_on_all_tabs() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        let toggle = || click(&w, 190., 36.);
         for tab in 0..3 {
             w.invoke_change_tab(tab);
             let action = w.get_action();
