@@ -11,7 +11,7 @@ from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 from .storage_commands import (LINUX_STORAGE_FILESYSTEMS, TCRYPT_STORAGE_FILESYSTEMS, linux_explicit_create_profile,
-                               linux_veracrypt_create_cipher, storage_paths)
+                               linux_veracrypt_create_cipher, storage_cli_command, storage_paths)
 
 
 VERACRYPT_ENTRY = (b'Enter password:', b'Re-enter password:')
@@ -34,7 +34,7 @@ def private_image_record(value, uid):
 
 def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *, lease_tools=None, filesystem=None,
                          wrong_passphrase=False, create_profile=None, open_backend=None, replace_source=None,
-                         after_reboot=False):
+                         after_reboot=False, privileged_method=None):
     storage_paths(image,mountpoint)
     if (host not in LINUX or action not in {'create','open-write','open-append','open-verify'}
             or not isinstance(owner,dict) or owner.get('host_id')!=host or type(owner.get('uid')) is not int
@@ -70,7 +70,15 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
     if replace_source is not None and (action != 'create' or lease_tools is None or filesystem is not None
                                        or create_profile is not None or not private_image_record(replace_source, owner['uid'])):
         raise ValueError('Linux replacement prompts require the original private file and the default create proof')
+    if privileged_method is not None:
+        if (privileged_method not in ('luks1', 'luks2', 'veracrypt') or open_backend is not None
+                or filesystem is not None or wrong_passphrase or replace_source is not None or after_reboot
+                or action != 'create' and lease_tools is None
+                or action == 'create' and (create_profile is None or create_profile['backend'] !=
+                                            ('luks' if privileged_method == 'luks2' else privileged_method))):
+            raise ValueError('Explicit privileged prompts require an installed L02 method and matching profile')
     return load_json(json_bytes({'schema':1,'host':host,'action':action,'image':image,'mountpoint':mountpoint,
+                                 **({'privileged_method': privileged_method} if privileged_method is not None else {}),
                                  'lock':owner,'source':source,**({'lease_tools':lease_tools} if lease_tools is not None else {}),
                                  **({"filesystem": filesystem} if filesystem is not None else {}),
                                  **({'create_profile': create_profile} if create_profile is not None else {}),
@@ -83,7 +91,7 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
 def validate_linux_prompt_context(context):
     required={'schema','host','action','image','mountpoint','lock','source'}
     optional = {"lease_tools", "filesystem", "wrong_passphrase", 'create_profile', 'open_backend', 'replace_source',
-                'after_reboot'}
+                'after_reboot', 'privileged_method'}
     if (not isinstance(context,dict) or not required <= set(context) <= required | optional
             or any(key in context and context[key] is None for key in optional)
             or ("wrong_passphrase" in context and context["wrong_passphrase"] is not True)
@@ -94,7 +102,25 @@ def validate_linux_prompt_context(context):
                                 context['lock'],context['source'],lease_tools=context.get('lease_tools'),
                                 filesystem=context.get("filesystem"), wrong_passphrase=context.get("wrong_passphrase", False),
                                 create_profile=context.get('create_profile'), open_backend=context.get('open_backend'),
-                                replace_source=context.get('replace_source'), after_reboot=context.get('after_reboot', False))
+                                replace_source=context.get('replace_source'), after_reboot=context.get('after_reboot', False),
+                                privileged_method=context.get('privileged_method'))
+
+
+def storage_prompt_command(context, binary):
+    """Bind both terminal boundaries to one command, including explicit L02 authority."""
+    method = context.get('privileged_method')
+    if method is not None:
+        if binary != '/usr/lib/lurker/bin/lurker':
+            raise ValueError('L02 requires the installed CLI')
+        if context['action'] != 'create':
+            return [binary, 'mount', '--mode', 'privileged', '--method', method,
+                    context['image'], context['mountpoint']]
+    argv = storage_cli_command(context['host'], binary, context['action'], context['image'], context['mountpoint'],
+                               filesystem=context.get('filesystem'), create_profile=context.get('create_profile'),
+                               open_backend=context.get('open_backend'), replace_existing='replace_source' in context)
+    if method is not None:
+        argv[2:2] = ['--mode', 'privileged']
+    return argv
 
 
 class LinuxStoragePrompts:

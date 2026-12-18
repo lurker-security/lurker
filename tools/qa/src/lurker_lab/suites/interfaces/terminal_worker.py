@@ -18,8 +18,7 @@ from lurker_lab.suites.schema import slug, timestamp
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 from lurker_lab.suites.storage.storage_prompt_authority import LinuxPromptAuthority
 from lurker_lab.suites.storage.storage_create_authority import LinuxCreatePromptAuthority
-from lurker_lab.suites.storage.storage_prompts import LinuxStoragePrompts
-from lurker_lab.suites.storage.storage_commands import storage_cli_command
+from lurker_lab.suites.storage.storage_prompts import storage_prompt_command, LinuxStoragePrompts
 from .terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt, visible_terminal_text
 from .terminal_credentials import PASSPHRASE_ENTRY, decode_terminal_credentials
 from .generated_passphrase import generated_passphrase_valid
@@ -103,12 +102,7 @@ def serve(root, credentials):
         matcher=LinuxStoragePrompts(context,1,authority)
         if (intent['prompts']!=matcher.prompts or len(set(credentials))!=1 or len(credentials[0])>64
                 or ('lease_tools' in context and intent['argv'][0]!='/usr/lib/lurker/bin/lurker')
-                or intent['argv']!=storage_cli_command(context['host'],intent['argv'][0],context['action'],
-                                                       context['image'],context['mountpoint'],
-                                                       filesystem=context.get("filesystem"),
-                                                       create_profile=context.get('create_profile'),
-                                                       open_backend=context.get('open_backend'),
-                                                       replace_existing='replace_source' in context)):
+                or intent['argv']!=storage_prompt_command(context, intent['argv'][0])):
             raise ValueError('native storage prompt sequence or credential differs from the frozen policy')
     pid, master = pty.fork()
     if pid == 0:
