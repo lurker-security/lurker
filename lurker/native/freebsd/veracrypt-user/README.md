@@ -29,8 +29,9 @@ credentials on the command line.
 The Python harness creates an unlinked 0600 copy per case. The C++ control
 accepts only unlinked copies on descriptor 3 and credential pipes on stdin.
 It checks both headers and their active XTS keys before touching the payload.
-The harness checks competing locks, wrong credentials, damage to either
-header, sticky sync failure, aligned and partial writes at three locations,
+The harness checks lock-budget refusal before credential input, competing
+locks, wrong credentials, damage to either header, sticky sync failure,
+aligned and partial writes at three locations,
 unchanged headers and a fresh process reopening the modified bytes.
 
 The control dispatches through the installed FUSE 2 stacking API on a

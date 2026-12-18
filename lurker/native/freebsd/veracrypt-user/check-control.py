@@ -46,6 +46,28 @@ def exercise(name, kind, image, secret, operation, expected, *, busy=False):
         return after
 
 
+def check_lock_budget(kind):
+    # Keep the credential pipe open and empty. The worker must refuse before
+    # reading even one byte, independent of password versus binary keyfile.
+    with tempfile.TemporaryFile(dir=".") as source:
+        check(source.fileno() == 3, "Close inherited files before starting the controls")
+        source.truncate(SIZE)
+        with subprocess.Popen(
+            ["./control", kind, "write"], pass_fds=(3,), stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            env={"LANG": "C", "PATH": "/bin:/usr/bin"},
+            preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_MEMLOCK, (0, 0)),
+        ) as child:
+            try:
+                result = child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                raise SystemExit("Worker did not refuse before credential input") from None
+            check(result == 71 and not child.stdout.read() and not child.stderr.read(),
+                  "Missing refusal when secure memory is unavailable")
+        print("insufficient locked memory passed", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("kind", choices=["password", "keyfile"])
@@ -54,6 +76,7 @@ def main():
     check(os.getuid() == os.geteuid() == here.st_uid != 0 and stat.S_IMODE(here.st_mode) == 0o700,
           "Use a private login-owned build directory")
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    check_lock_budget(kind)
     image = sys.stdin.buffer.read(SIZE)
     limit = 128 if kind == "password" else 1024 * 1024
     key = sys.stdin.buffer.read(limit + 1)
