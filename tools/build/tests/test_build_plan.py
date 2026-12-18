@@ -50,7 +50,7 @@ class BuildPlanTests(unittest.TestCase):
             source = read_plan(prepare(site, repo, "HEAD", None, version=version))
             self.assertIsNone(source["output"])
             self.assertEqual(source["assets"], {})
-            self.assertEqual(source["controls"], ["B01", "B02", "B03", "R05", "Y03"])
+            self.assertEqual(source["controls"], ["B01", "B02", "B03", "R05"])
             with self.assertRaisesRegex(ValueError, "directly under"):
                 prepare(site, repo, "HEAD", root / "escape", version=version)
             operation = prepare(site, repo, "HEAD", version=version)

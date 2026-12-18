@@ -20,7 +20,7 @@ class BuildCliTests(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         site = Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-site.toml"
         plan = dict(schema=1, operation=root.name, version="1.2.3", product={}, tools={}, output=None,
-                    controls=["B01", "B02", "B03", "R05", "Y03"], lockfile_sha256="abc",
+                    controls=["B01", "B02", "B03", "R05"], lockfile_sha256="abc",
                     deadline="2099-01-01T00:00:00Z", hosts={k: vars(v) for k, v in cli.load_site(site).hosts.items()})
         prepare = self.enterContext(patch.object(cli, "prepare", return_value=root))
         self.enterContext(patch.object(cli, "read_plan", return_value=plan))

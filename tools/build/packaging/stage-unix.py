@@ -23,8 +23,8 @@ SUPPORTED = {"Linux", "FreeBSD", "DragonFly", "NetBSD", "OpenBSD"}
 ALLOW = {
     "luks": {"Linux"}, "luks1": {"Linux", "DragonFly"},
     "veracrypt": {"Linux", "FreeBSD", "DragonFly", "OpenBSD"},
-    "gocryptfs": {"Linux", "FreeBSD", "DragonFly"}, "cryfs": {"Linux", "FreeBSD", "DragonFly", "NetBSD", "OpenBSD"},
-    "cryptomator": {"Linux", "FreeBSD", "DragonFly"}, "geli": {"FreeBSD"}, "pefs": {"FreeBSD"},
+    "gocryptfs": {"Linux", "FreeBSD"}, "cryfs": {"Linux", "FreeBSD", "NetBSD", "OpenBSD"},
+    "cryptomator": {"Linux", "FreeBSD"}, "geli": {"FreeBSD"}, "pefs": {"FreeBSD"},
     "cgd": {"NetBSD"}, "softraid": {"OpenBSD"}, "raid1c": {"OpenBSD"},
 }
 ARTIFACTS = {"veracrypt-create": "veracrypt", "veracrypt-userspace": "veracrypt",
@@ -53,8 +53,7 @@ TOOLS = {
     "OpenBSD": {"softraid": ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount"],
                 "raid1c": ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount"],
                 "cryfs": ["umount"]},
-    "DragonFly": {"gocryptfs": ["kldload"], "cryfs": ["kldload"], "cryptomator": ["kldload"],
-                  "luks1": ["cryptsetup", "vnconfig", "dmsetup", "kldload", "newfs", "mount", "umount"],
+    "DragonFly": {"luks1": ["cryptsetup", "vnconfig", "dmsetup", "kldload", "newfs", "mount", "umount"],
                   "veracrypt": ["vnconfig", "dmsetup", "kldload", "fstyp", "newfs_hammer2",
                                 "newfs_msdos", "mount_msdos", "umount"]},
 }

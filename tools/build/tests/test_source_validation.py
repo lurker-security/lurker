@@ -13,8 +13,7 @@ class SourceValidationTests(unittest.TestCase):
     def test_targets(self):
         for host in HOST_IDS:
             names = list(validation.recipes(host, "a" * 64))
-            self.assertEqual(names, ["B01", "B02", "B03"] + ([] if host == "macos" else ["R05"])
-                             + (["Y03"] if host == "dragonflybsd" else []))
+            self.assertEqual(names, ["B01", "B02", "B03"] + ([] if host == "macos" else ["R05"]))
 
     def test_independent_source_failure_and_block_are_retained(self):
         job = Path(self.enterContext(TemporaryDirectory()))

@@ -31,7 +31,7 @@ VERSIONED = {"git", "python", "rustc", "cargo", "cc", "c++", "cmake", "make", "p
 
 def required_tools(target):
     names = {"git", "python", "rustc", "cargo", "cc", "c++", "cmake", "make", "patch", "pkg-config"}
-    if target not in {"netbsd", "openbsd"}:
+    if target not in {"dragonflybsd", "netbsd", "openbsd"}:
         names.update({"go", "java", "javac", "jlink", "maven"})
     if target != "macos":
         names.add("readelf")
@@ -41,9 +41,7 @@ def required_tools(target):
             names.update({"gmake", "yasm", "strip"})
         if target in {"netbsd", "openbsd"}:
             names.add("pkg_info")
-        if target == "dragonflybsd":
-            names.add("jextract")
-        elif target == "netbsd":
+        if target == "netbsd":
             names.update({"bash", "nm"})
         elif target == "openbsd":
             names.add("uv")
@@ -156,8 +154,6 @@ def check(host, identity, tools, environment, *, source=False, deadline=None):
     names = required_tools(target)
     if source:
         names = {"python", "git", "rustc", "cargo", "cc", "make"}
-        if target == "dragonflybsd":
-            names.add("go")
     for name in sorted(names):
         path = _resolve(name, tools, env)
         observed, ready = _tool(name, path, env, deadline)
@@ -177,8 +173,8 @@ def check(host, identity, tools, environment, *, source=False, deadline=None):
                 observed = _probe(config, ["--modversion", library], env, deadline)
                 rows.append(_record("headers." + library, observed, observed.get("exit") == 0,
                                     f"Provide the {library} development files and pkg-config metadata."))
-        elif identity.system in {"FreeBSD", "OpenBSD", "DragonFly"}:
-            libraries = ["fuse"] if identity.system == "DragonFly" else ["fuse", "libpcsclite"]
+        elif identity.system in {"FreeBSD", "OpenBSD"}:
+            libraries = ["fuse", "libpcsclite"]
             observed = _probe(config, ["--exists", *libraries], env, deadline)
             rows.append(_record("bsd-build-libraries", observed, observed.get("exit") == 0,
                                 f"Provide the native development files for {' and '.join(libraries)}."))

@@ -153,12 +153,11 @@ class ReleasePrerequisitesTests(unittest.TestCase):
             self.assertNotIn("bsd-build-libraries", {r["id"] for r in rows})
         self.assertNotIn("bsd-build-libraries", self.observe("debian"))
 
-    def test_dragonfly_requires_jextract_and_fuse_only(self):
-        del self.tools["jextract"]
+    def test_dragonfly_vault_build_needs_no_experimental_directory_tools(self):
         rows = self.observe("dragonflybsd")
-        self.assertEqual(rows["tool.jextract"]["status"], "blocked")
-        self.assertNotIn("tool.yasm", rows)
-        self.assertEqual(rows["bsd-build-libraries"]["observed"]["argv"][1:], ["--exists", "fuse"])
+        for tool in ("go", "jextract", "java", "maven", "yasm"):
+            self.assertNotIn("tool." + tool, rows)
+        self.assertNotIn("bsd-build-libraries", rows)
 
     def test_packagers_do_not_depend_on_installer_package_inventory(self):
         with (patch("lurker_lab.environment.packages.package_adapter", side_effect=AssertionError("no package pins")),

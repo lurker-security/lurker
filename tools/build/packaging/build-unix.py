@@ -366,9 +366,6 @@ def main():
         if args.jobs < 1 or args.stage_timeout < 1 or args.minimum_free_mib < 1:
             raise ValueError("worker count, stage timeout and free-space floor must be positive")
         selected = set(args.select) or {name for name, systems in module.ALLOW.items() if system in systems}
-        if system == "DragonFly" and not args.select:
-            # FAT32 application and preservation gates are still open.
-            selected.discard("veracrypt")
         if any(system not in module.ALLOW.get(name, ()) for name in selected):
             raise ValueError("selected backend is outside the locked scope for this OS")
         source = module.Source(ROOT, args.source_commit, args.source_manifest)

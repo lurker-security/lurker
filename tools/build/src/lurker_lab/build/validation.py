@@ -2,12 +2,11 @@
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.recipes.source_recipes import bounded_close_recipe, source_definitions
-from .dragonfly_abi import dragonfly_abi_recipe, run_dragonfly_abi
 from .source_controls import script_tests, workspace_check, workspace_tests
 from .stage import BuildStopped, Stage, redact
 
 
-CONTROLS = ("B01", "B02", "B03", "R05", "Y03")
+CONTROLS = ("B01", "B02", "B03", "R05")
 
 
 def recipes(host, lockfile):
@@ -15,8 +14,6 @@ def recipes(host, lockfile):
               for name, _, _, _, timeout, _, _, _, params, checks in source_definitions(host, lockfile)}
     if host != "macos":
         stages["R05"] = bounded_close_recipe(host)
-    if host == "dragonflybsd":
-        stages["Y03"] = dragonfly_abi_recipe(lockfile)
     return stages
 
 
@@ -27,8 +24,7 @@ class SourceStage(Stage):
 
 
 def validate_sources(job, inputs, identity, roots, request, report, space):
-    actions = {"B01": workspace_check, "B02": workspace_tests, "B03": script_tests, "R05": workspace_tests,
-               "Y03": lambda stage, data: run_dragonfly_abi(stage, data, identity, roots)}
+    actions = {"B01": workspace_check, "B02": workspace_tests, "B03": script_tests, "R05": workspace_tests}
     for name, recipe in recipes(identity.host_id, request["lockfile_sha256"]).items():
         stage = SourceStage(job, name, recipe, request["deadline"])
         report["stages"].append(stage.record)
@@ -37,7 +33,7 @@ def validate_sources(job, inputs, identity, roots, request, report, space):
             if report["retained"]:
                 raise BuildStopped("BLOCKED", "Unresolved resources from an earlier source check")
             needed = {"B01": {"cargo", "rustc"}, "B02": {"cargo", "rustc", "cc"},
-                      "R05": {"cargo", "rustc"}, "Y03": {"go"}, "B03": {"cc", "make"}}
+                      "R05": {"cargo", "rustc"}, "B03": {"cc", "make"}}
             missing = sorted(needed[name] - inputs.tools.keys())
             if missing:
                 raise BuildStopped("BLOCKED", "Unavailable source tools " + ", ".join(missing))

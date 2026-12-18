@@ -6,6 +6,6 @@ BACKENDS = {
     "linux": ["luks", "luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
     "freebsd": ["geli", "pefs", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
     "netbsd": ["cgd", "cryfs"], "openbsd": ["softraid", "raid1c", "veracrypt", "cryfs"],
-    "dragonflybsd": ["luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
+    "dragonflybsd": ["luks1", "veracrypt"],
     "macos": ["apple", "apfs", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
 }
