@@ -537,7 +537,9 @@ Version needs section '.gnu.version_r' contains 2 entries:
 
     def test_luks_provider_binds_native_inputs_and_rejects_host_libcryptsetup(self):
         native = mock.Mock()
-        native.read.side_effect = lambda name: Path(name).name.encode()
+        key = SCRIPT.parents[1] / "backends/cryptsetup-release.gpg"
+        native.read.side_effect = lambda name: (key.read_bytes() if name == "tools/build/backends/" + key.name
+                                                else Path(name).name.encode())
         def sha(name):
             return hashlib.sha256(name.encode()).hexdigest()
         (self.root / "lurker-luks").write_bytes(b"lurker-luks")
@@ -546,6 +548,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         for name in stager.LUKS_NOTICES:
             (self.root / name).write_text(name)
         constants = {"OPTIONS": ["--disable-keyring"], "CFLAGS": ["-fPIE"], "LDFLAGS": ["-pie"],
+                     "PUBLIC_KEY_HASH": stager.digest(key),
                      "PATCH_HASH": sha("cryptsetup.patch"), "LIBRARIES": ["libargon2"]}
         native.constant.side_effect = lambda _, key: constants[key]
         data = stager.LUKS_PIN | {"binary_sha256": sha("lurker-luks"),
@@ -561,7 +564,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
                 mock.patch.object(stager, "elf_info", return_value=info), \
                 mock.patch.object(stager.shutil, "which", return_value="/trusted/readelf"):
             for field in ("version", "signer_fingerprint", "inputs", "binary_sha256", "patch_sha256", "protocol",
-                          "configure", "cflags", "ldflags", "signature_sha256", "dependencies", "target"):
+                          "configure", "cflags", "ldflags", "signature_sha256", "signing_key_sha256", "dependencies", "target"):
                 provenance.write_text(json.dumps(data | {field: "wrong"}))
                 with self.subTest(field=field), self.assertRaisesRegex(ValueError, "provenance"):
                     stager.verify_linux_luks(self.root, native)

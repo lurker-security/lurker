@@ -822,7 +822,7 @@ LUKS_PIN = {
     "source": "https://www.kernel.org/pub/linux/utils/cryptsetup/v2.8/cryptsetup-2.8.9.tar.xz",
     "signature": "https://www.kernel.org/pub/linux/utils/cryptsetup/v2.8/cryptsetup-2.8.9.tar.sign",
     "signature_sha256": "b7ae95e574c289dec1cbd57ccbf8480f79589924bf2bbbd9962d0bd92bba90fe",
-    "signing_key_sha256": "d501b5c07ed442995a19065690d8fdb9098204470fd4ad43bf34a029eeefe459",
+    "signing_key_sha256": "67d937efc9176f8c61e199837a978d810574d1b00ea7e43a76b255982b0bbace",
 }
 
 
@@ -848,6 +848,9 @@ def verify_linux_luks(root, source):
     }
     dependencies = provenance.get("dependencies")
     if (type(provenance.get("schema")) is not int or any(provenance.get(k) != v for k, v in expected.items())
+            or expected["signing_key_sha256"] != source.constant(builder, "PUBLIC_KEY_HASH")
+            or expected["signing_key_sha256"] != hashlib.sha256(
+                source.read("tools/build/backends/cryptsetup-release.gpg")).hexdigest()
             or expected["patch_sha256"] != source.constant(builder, "PATCH_HASH")
             or not isinstance(dependencies, dict) or set(dependencies) != set(source.constant(builder, "LIBRARIES"))
             or not all(isinstance(v, str) and v.strip() for v in [*dependencies.values(), provenance.get("compiler")])):

@@ -22,6 +22,16 @@ the GPL and LGPL notices and provide corresponding source with releases.
 The manifest and provenance must agree before the installed tests run.
 The LKL filesystem worker remains an independent host prerequisite.
 
+The builder uses only the public key in `tools/build/backends/cryptsetup-release.gpg`.
+Its fingerprint is `2A2918243FDE46648D0686F9D9B0577BD93E98FC`.
+The binary keyring is the dearmored public export from
+https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x2A2918243FDE46648D0686F9D9B0577BD93E98FC
+with original armored SHA-256 `d501b5c07ed442995a19065690d8fdb9098204470fd4ad43bf34a029eeefe459`.
+Verify the binary digest against the builder and the independent staging
+pin. Require one valid signature from the pinned signer on the exact tar
+before extraction. Review key changes and revocation status on updates.
+Builds never refresh trust from a live keyserver.
+
 ## Fedora and openSUSE Leap
 
 Install `rpm-build` on the build guest. As the login user, run:

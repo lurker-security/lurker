@@ -39,11 +39,23 @@ class LuksBuildTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Symlink"):
             b.fetch(self.root, b.ARCHIVE, True)
 
+    def test_release_key_is_local_pinned_and_verified_before_gpgv(self):
+        b = self.builder
+        self.assertEqual(b.sha(b.PUBLIC_KEY.read_bytes()), b.PUBLIC_KEY_HASH)
+        key = self.root / "changed.gpg"
+        key.write_bytes(b.PUBLIC_KEY.read_bytes() + b"changed")
+        run = Mock()
+        with (patch.object(b, "PUBLIC_KEY", key),
+              patch.object(b, "fetch", side_effect=[lzma.compress(b"archive"), b"sig"]),
+              self.assertRaisesRegex(RuntimeError, "SHA-256 mismatch")):
+            b.signed_source(self.root, self.root, True, run)
+        run.assert_not_called()
+
     def test_wrong_release_signer_fails_before_extraction(self):
         b = self.builder
         run = Mock()
         run.return_value.stdout = b"[GNUPG:] VALIDSIG AABBCCDD 2026-11-23\n"
-        with patch.object(b, "fetch", side_effect=[lzma.compress(b"archive"), b"sig", b"key"]), \
+        with patch.object(b, "fetch", side_effect=[lzma.compress(b"archive"), b"sig"]), \
              patch.object(b.tarfile, "open") as extract:
             with self.assertRaisesRegex(RuntimeError, "signer"):
                 b.signed_source(self.root, self.root, True, run)

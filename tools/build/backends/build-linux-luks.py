@@ -27,12 +27,11 @@ BASE = "https://www.kernel.org/pub/linux/utils/cryptsetup/v2.8/"
 ARCHIVE = PROJECT + ".tar.xz"
 SIGNATURE = PROJECT + ".tar.sign"
 SIGNER = "2A2918243FDE46648D0686F9D9B0577BD93E98FC"  # Milan Broz
-PUBLIC_KEY = SIGNER + ".asc"
+PUBLIC_KEY = Path(__file__).resolve().with_name("cryptsetup-release.gpg")
+PUBLIC_KEY_HASH = "67d937efc9176f8c61e199837a978d810574d1b00ea7e43a76b255982b0bbace"
 SOURCES = {
     ARCHIVE: (BASE + ARCHIVE, "8667085a4f59174928948b501b4a2a68f7f1cce1cfe46170b8f40fa6534742b3"),
     SIGNATURE: (BASE + SIGNATURE, "b7ae95e574c289dec1cbd57ccbf8480f79589924bf2bbbd9962d0bd92bba90fe"),
-    PUBLIC_KEY: ("https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x" + SIGNER,
-                 "d501b5c07ed442995a19065690d8fdb9098204470fd4ad43bf34a029eeefe459"),
 }
 # Keep upstream's metadata locks, refuse ambiguous copies and repair,
 # forbid both mapping fallbacks, and require protected secret allocations.
@@ -94,8 +93,10 @@ def signed_source(cache, work, offline, run):
     signature = work / SIGNATURE
     signature.write_bytes(fetch(cache, SIGNATURE, offline))
     keyring = work / "release.gpg"
-    run(["gpg", "--batch", "--no-options", "--homedir", work, "--dearmor", "--output", keyring],
-        input=fetch(cache, PUBLIC_KEY, offline))
+    # Isolate gpgv from both the user's keyring and mutable keyserver exports.
+    if PUBLIC_KEY.is_symlink() or not PUBLIC_KEY.is_file():
+        raise RuntimeError("Expected regular cryptsetup release public key")
+    keyring.write_bytes(verified(PUBLIC_KEY.read_bytes(), PUBLIC_KEY_HASH, PUBLIC_KEY.name))
     unpacked = work / (PROJECT + ".tar")
     unpacked.write_bytes(lzma.decompress(archive))
     result = run(["gpgv", "--homedir", work, "--keyring", keyring,
@@ -188,7 +189,7 @@ def build(output, cache, offline):
             "license_files": notices, "inputs": inputs, "signer_fingerprint": SIGNER,
             "source": SOURCES[ARCHIVE][0], "source_archive_sha256": SOURCES[ARCHIVE][1],
             "signature": SOURCES[SIGNATURE][0], "signature_sha256": SOURCES[SIGNATURE][1],
-            "signing_key_sha256": SOURCES[PUBLIC_KEY][1], "patch_sha256": PATCH_HASH,
+            "signing_key_sha256": PUBLIC_KEY_HASH, "patch_sha256": PATCH_HASH,
             "binary_sha256": sha(binary), "target": "x86_64-linux",
             "configure": OPTIONS, "cflags": CFLAGS, "ldflags": LDFLAGS, **details,
         }
