@@ -178,6 +178,20 @@ Keep the machine lock if build ownership or attachment cleanup is uncertain.
 Use inert compiler and image fixtures for tool controls.
 These controls do not qualify Lurker or its encryption backends.
 
+## Linux file-vault development checks
+
+Run `tools/build/checks/test-linux-userspace.sh --luks1` and
+`tools/build/checks/test-linux-userspace.sh --luks2` separately as the
+assigned login user on disposable guests. Set `LURKER_USERSPACE_DIR`
+to the private provider directory and `LURKER_FILESYSTEM_HELPER` to
+the verified host worker. The explicit development control uses a new
+private test directory, binary credential and Btrfs image. It checks
+creation, raw open, source locking, mount, synced application writes,
+clean close, persistence on a fresh mount and release of the test journal.
+A failed test can retain a directory for inspection. Never remove it while
+the authority or state of a mount is uncertain. The test supplies no
+installed-package credit and has no product policy override.
+
 ## Linux RPM controls
 
 Use `build/linux_build.py` and `common/rpm_package.py` for the Fedora and openSUSE build and audit stage of B05.
