@@ -165,7 +165,7 @@ class BSDKeyfileSuite(KEYFILES.KeyfileSuite):
         argv = super().args(action, *operands)
         if (self.options.backend == "luks1" and action == "mount" and self.result["cases"]
                 and self.result["cases"][-1]["name"] == "unlock"):
-            argv[argv.index("--type") + 1] = "luks1"
+            argv.extend(["--method", "luks1"])
         return argv
 
     @staticmethod

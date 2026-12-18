@@ -59,7 +59,7 @@ def main():
 
         def cli(action,operands):
             log=root/(str(len(row['actions']))+'-'+action+'.log')
-            status=h.terminal([str(a.binary),action,'--type',backend,'--color=never',*map(str,operands)],password,120,log)
+            status=h.terminal([str(a.binary),action,'--method','luks2' if backend=='luks' else backend,'--color=never',*map(str,operands)],password,120,log)
             row['actions'].append({'action':action,'log':str(log),**status});save()
             if status['exit_code'] or status['timed_out']:raise RuntimeError('CLI '+action+' failed')
 
@@ -67,7 +67,7 @@ def main():
             # Create only a fresh encrypted file through the unchanged AES /
             # password profile; replace its temporary inner filesystem with
             # the independent fixture before the real read-only CLI import.
-            cli('create',['--filesystem','ext4',source,'0.75' if a.filesystem=='hammer2' else '0.25'])
+            cli('create',['--filesystem','ext4',source,'--size=768MiB' if a.filesystem=='hammer2' else '--size=256MiB'])
             if mapper.exists():raise RuntimeError('Private import mapper already exists')
             args=['/usr/sbin/cryptsetup' if Path('/usr/sbin/cryptsetup').exists() else '/usr/bin/cryptsetup','open','--batch-mode']
             if backend=='veracrypt':args+=['--type','tcrypt','--veracrypt'];secret=(password+'\n').encode()

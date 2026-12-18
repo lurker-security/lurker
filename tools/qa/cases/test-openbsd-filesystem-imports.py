@@ -104,8 +104,8 @@ def refused_create(binary, filesystem, directory, password):
     if os.path.lexists(target):
         raise RuntimeError("Import create rejection needs a fresh target path")
     log = directory / "cli-create-rejected.log"
-    argv = [str(binary), "create", "--type", "veracrypt", "--filesystem", filesystem,
-            "--color=never", str(target), "0.5"]
+    argv = [str(binary), "create", "--method", "veracrypt", "--filesystem", filesystem,
+            "--color=never", str(target), "--size=512MiB"]
     status = payload.terminal(argv, password, 180, log)
     if (status["timed_out"] or status["exit_code"] in (None, 0)
             or "imports are read-only" not in log.read_text() or os.path.lexists(target)):
@@ -232,7 +232,7 @@ def main():
         mapped = None
         attached = False
         for cycle in range(args.cycles):
-            status = payload.terminal([str(args.binary), "mount", "--type", "veracrypt",
+            status = payload.terminal([str(args.binary), "mount", "--method", "veracrypt",
                                        "--color=never", str(image), str(mountpoint)], password, 180,
                                       directory / f"cli-mount-{cycle}.log")
             result[f"cli_mount_{cycle}"] = status
@@ -253,7 +253,7 @@ def main():
             if actual != result["expected_sha256"]:
                 raise RuntimeError("Imported PDF/text hashes changed")
             result[f"observed_sha256_{cycle}"] = actual
-            status = payload.terminal([str(args.binary), "unmount", "--type", "veracrypt", "--color=never", str(mountpoint)],
+            status = payload.terminal([str(args.binary), "unmount", "--method", "veracrypt", "--color=never", str(mountpoint)],
                                       None, 180, directory / f"cli-unmount-{cycle}.log")
             result[f"cli_unmount_{cycle}"] = status
             if status["exit_code"] or status["timed_out"] or os.path.ismount(mountpoint):
@@ -269,7 +269,7 @@ def main():
         if cli_mounted or os.path.ismount(mountpoint):
             try:
                 result["cleanup"] = payload.terminal(
-                    [str(args.binary), "unmount", "--type", "veracrypt", "--color=never", str(mountpoint)],
+                    [str(args.binary), "unmount", "--method", "veracrypt", "--color=never", str(mountpoint)],
                     None, 180, directory / "cleanup.log",
                 )
                 if result["cleanup"]["exit_code"] != 0 or result["cleanup"]["timed_out"]:

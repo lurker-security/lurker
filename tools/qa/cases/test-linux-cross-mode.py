@@ -77,11 +77,10 @@ def main():
         temporary.chmod(0o600); temporary.replace(args.result)
 
     def command(route, action, path=source):
-        result = [str(cli), action, "--type", "veracrypt"]
-        if route == "user": result.append("--unprivileged")
+        result = [str(cli), action, "--method", "veracrypt"]
         if action in ["create", "mount"]: result.extend(["--key-file", str(key)])
         result.append(str(path))
-        if action == "create": result.append("0.15")
+        if action == "create": result.append("--size=154MiB")
         if action == "mount": result.append(str(user_mount if route == "user" else kernel_mount))
         return ["runuser", "-u", args.user, "--", *result] if route == "user" else result
 

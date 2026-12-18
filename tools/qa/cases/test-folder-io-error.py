@@ -143,7 +143,7 @@ def worker(phase, binary, backend, source, target):
         command = {'create': 'create', 'open': 'mount', 'close': 'unmount'}[phase]
         operands = [source, target] if phase == 'open' else [source]
         prompts = {'create': [secret, secret], 'open': [secret], 'close': []}[phase]
-        terminal([binary, command, '--type', backend, *operands], prompts)
+        terminal([binary, command, '--method', backend, *operands], prompts)
         return {}
     target = Path(target)
     require(os.path.ismount(target), 'Payload operation requires its original open vault')

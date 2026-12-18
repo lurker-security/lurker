@@ -134,7 +134,7 @@ class GuardianCloseTests(unittest.TestCase):
             execv.assert_not_called()
             flush.side_effect = None
             RUN_PARTITION("create", binary, source, target, "veracrypt", "xfs", 501, claim, observe)
-            execv.assert_called_once_with(binary, [str(binary), "create", "--type", "veracrypt", "--color=never",
+            execv.assert_called_once_with(binary, [str(binary), "create", "--method", "veracrypt", "--color=never",
                                                    "--filesystem", "xfs", "--force", str(source)])
 
     def test_partition_auto_mount_keeps_the_original_guarded_assignment(self):
@@ -150,5 +150,5 @@ class GuardianCloseTests(unittest.TestCase):
             execv.assert_not_called()
             observe.return_value = identity
             RUN_PARTITION("mount", binary, source, target, "geli", "xfs", 501, claim, observe, auto_mount=True)
-            execv.assert_called_once_with(binary, [str(binary), "mount", "--type", "auto", "--color=never",
+            execv.assert_called_once_with(binary, [str(binary), "mount", "--color=never",
                                                    str(source), str(target)])

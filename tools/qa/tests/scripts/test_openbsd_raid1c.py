@@ -35,10 +35,10 @@ class Raid1cHarnessTests(unittest.TestCase):
         self.assertNotIn("--degraded", argv)
         mount = SUITE.arguments("/owned/lurker", "mount", "/tmp/peer", kind="raid1c", degraded=True, mountpoint="/tmp/mnt")
         self.assertIn("--degraded", mount)
-        self.assertEqual(mount[mount.index("--type") + 1], "raid1c")
+        self.assertEqual(mount[mount.index("--method") + 1], "raid1c")
         auto = SUITE.arguments("/owned/lurker", "mount", "/tmp/source", mountpoint="/tmp/mnt")
         self.assertNotIn("--degraded", auto)
-        self.assertEqual(auto[auto.index("--type") + 1], "auto")
+        self.assertNotIn("--method", auto)
         with self.assertRaises(ValueError):
             SUITE.arguments("/owned/lurker", "mount", "/tmp/source")
 
@@ -63,7 +63,7 @@ class Raid1cHarnessTests(unittest.TestCase):
         suite.guarded_rejection = mock.Mock()
         suite.duplicate_member()
         argv = suite.guarded_rejection.call_args.args[0]
-        self.assertEqual(argv[2:], ["mount", "--type", "raid1c", "--member", str(suite.source),
+        self.assertEqual(argv[2:], ["mount", "--method", "raid1c", "--member", str(suite.source),
                                     str(suite.source), str(suite.other_mount)])
         self.assertEqual(suite.guarded_rejection.call_args.kwargs["password"], suite.password)
         self.assertEqual(suite.guarded_rejection.call_args.kwargs["diagnostic"],
@@ -97,12 +97,14 @@ class Raid1cHarnessTests(unittest.TestCase):
             def refuse_after_publication(argv, *, expected, password):
                 self.assertFalse(expected)
                 self.assertIsNone(password)
-                self.assertEqual(argv[2:5], ["create", "--type", "softraid"])
+                self.assertEqual(argv[2:5], ["create", "--method", "softraid"])
                 keyfile = Path(argv[argv.index("--key-file") + 1])
                 self.assertEqual(keyfile.read_bytes(), bytes(range(32)))
                 self.assertEqual(keyfile.stat().st_mode & 0o777, 0o600)
                 # Detect even a dangling link published at the new target.
-                Path(argv[-2]).symlink_to(suite.root / "absent")
+                target = Path(argv[argv.index("--size") - 1])
+                self.assertEqual(target.parent, suite.root)
+                target.symlink_to(suite.root / "absent")
 
             suite.cli = refuse_after_publication
             with self.assertRaisesRegex(AssertionError, "changed member/descriptor bytes or identity"):
@@ -156,7 +158,7 @@ class Raid1cHarnessTests(unittest.TestCase):
                 suite.close = lambda: while_held("closed")
                 suite.degraded_recovery(survivor)
                 ordinary = suite.guarded_rejection.call_args.args[0]
-                self.assertEqual(ordinary[2:], ["mount", "--type", "auto", str(suite.source), str(suite.mountpoint)])
+                self.assertEqual(ordinary[2:], ["mount", str(suite.source), str(suite.mountpoint)])
                 suite.mount.assert_called_once_with(source=present, kind="raid1c", degraded=True)
                 self.assertEqual(calls, ["refused", "opened", f"{survivor}-survives", "payload", "closed"])
                 self.assertEqual(missing.read_bytes(), missing.name.encode())

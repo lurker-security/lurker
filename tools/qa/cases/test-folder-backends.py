@@ -75,13 +75,13 @@ def check_backend(cli: str, kind: str, root: Path) -> int:
     vault, mountpoint = root / "cipher directory 密碼", root / "open directory 密碼"
     alias = root / "alias"
     secret = "  folder test 密碼  "
-    terminal([cli, "create", "--type", kind, str(vault)], [secret, secret])
-    terminal([cli, "create", "--type", kind, str(vault)], ok=False)
-    terminal([cli, "mount", "--type", kind, str(vault), str(mountpoint)], ["wrong credential"], ok=False)
-    terminal([cli, "mount", "--type", kind, str(vault), str(mountpoint)], [secret])
+    terminal([cli, "create", "--method", kind, str(vault)], [secret, secret])
+    terminal([cli, "create", "--method", kind, str(vault)], ok=False)
+    terminal([cli, "mount", "--method", kind, str(vault), str(mountpoint)], ["wrong credential"], ok=False)
+    terminal([cli, "mount", "--method", kind, str(vault), str(mountpoint)], [secret])
     alias.symlink_to(vault, target_is_directory=True)
     try:
-        terminal([cli, "mount", "--type", kind, str(alias), str(root / "duplicate")], [secret], ok=False)
+        terminal([cli, "mount", "--method", kind, str(alias), str(root / "duplicate")], [secret], ok=False)
         payload = b"durable folder integration content\x00\xff\n"
         target = mountpoint / "profile data 密碼"
         with target.open("wb") as stream:

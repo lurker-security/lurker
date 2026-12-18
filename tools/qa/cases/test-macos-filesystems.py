@@ -72,7 +72,7 @@ def main():
                                 # A failed FSKit startup can retain Cryptomator's source
                                 # fence even though no plaintext mount was established.
                                 # Reconcile only this fixture through the normal CLI.
-                                closed = subprocess.run([str(binary), "unmount", "--type", backend,
+                                closed = subprocess.run([str(binary), "unmount", "--method", backend,
                                                          "--color=never", payload["source"]],
                                                         capture_output=True, text=True, timeout=60)
                                 case["normal_failure_cleanup"] = {"code": closed.returncode,
@@ -107,7 +107,7 @@ def main():
                 run(["/usr/bin/hdiutil", "detach", device])
             for attempt in range(2):
                 log = root / f"ntfs-ro-{attempt}-mount.log"
-                status = harness.terminal([str(binary), "mount", "--type", "apple", "--color=never",
+                status = harness.terminal([str(binary), "mount", "--method", "apple", "--color=never",
                                            str(image), str(mount)], password, 60, log)
                 case = {"attempt": attempt, "mount": status, "mount_log": str(log)}
                 result["cases"].append(case)
@@ -128,7 +128,7 @@ def main():
                     else:
                         raise RuntimeError("CLI readonly NTFS unexpectedly accepted a write")
                 finally:
-                    status = harness.terminal([str(binary), "unmount", "--type", "apple", "--color=never", str(mount)],
+                    status = harness.terminal([str(binary), "unmount", "--method", "apple", "--color=never", str(mount)],
                                                None, 60, root / f"ntfs-ro-{attempt}-close.log")
                     case["close"] = status
                     if status["exit_code"] or status["timed_out"] or os.path.ismount(mount):

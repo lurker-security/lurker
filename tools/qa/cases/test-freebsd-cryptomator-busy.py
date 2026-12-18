@@ -155,7 +155,7 @@ def main():
         argv = [
             BINARY,
             action,
-            "--type",
+            "--method",
             "cryptomator",
             "--color=never",
             *map(str, operands),

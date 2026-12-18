@@ -89,10 +89,10 @@ elif phase=='reopen':
                     outcome = subprocess.run(command, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=300)
                 if (outcome.returncode == 0) != success: raise RuntimeError(f"Unexpected exit {outcome.returncode}; {directory}/command-{count:03}.log")
             def command(action, *operands):
-                return base + [action, "--type", backend] + (["--unprivileged"] if unprivileged else []) + list(map(str, operands))
+                return base + [action, "--method", "luks2" if backend == "luks" else backend] + list(map(str, operands))
             def io_check(phase): call(owner + [python, "-c", io_program, phase, str(point)])
             try:
-                create = command("create", "--cipher", "aes", "--key-file", key, source, "0.15")
+                create = command("create", "--cipher", "aes", "--key-file", key, source, "--size=154MiB")
                 call(create + ["--force"])
                 call(create, success=False)
                 call(command("mount", "--key-file", key, source, point)); io_check("old")

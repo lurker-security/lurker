@@ -72,8 +72,8 @@ def exercise(root, phase, identifier, cli, digest, backend, expected):
         terminal["private_text"](credential, secret)
         io["fsync_path"](root.parent)
         options = ["--cipher", "aes"] if backend == "luks1" else []
-        size = [] if backend == "gocryptfs" else ["0.125"]
-        if not command("create", "--type", backend, *options, source, *size):
+        size = [] if backend == "gocryptfs" else ["--size=128MiB"]
+        if not command("create", "--method", "luks2" if backend == "luks" else backend, *options, source, *size):
             return report
         io["fsync_path"](root)
     else:
@@ -82,7 +82,7 @@ def exercise(root, phase, identifier, cli, digest, backend, expected):
         secret = credential.read_text()
     if os.path.ismount(mount) or mount.is_symlink() or source.is_symlink():
         raise ValueError("fixture path was replaced or already mounted")
-    if not command("mount", "--type", backend, source, mount) or not os.path.ismount(mount):
+    if not command("mount", "--method", "luks2" if backend == "luks" else backend, source, mount) or not os.path.ismount(mount):
         return report
     report["mounted"] = True
     if phase == "prepare":

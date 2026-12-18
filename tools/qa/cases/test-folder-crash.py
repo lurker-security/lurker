@@ -171,9 +171,9 @@ def check(cli, backend, root):
     vault, mountpoint = root / "encrypted vault", root / "mounted vault"
     worker = None
     try:
-        CLI_TEST.terminal([cli, "create", "--type", backend, str(vault)], [secret, secret])
+        CLI_TEST.terminal([cli, "create", "--method", backend, str(vault)], [secret, secret])
         phase = "mount"
-        CLI_TEST.terminal([cli, "mount", "--type", backend, str(vault), str(mountpoint)], [secret])
+        CLI_TEST.terminal([cli, "mount", "--method", backend, str(vault), str(mountpoint)], [secret])
         phase = "committed-workload"
         payload = bytes(range(256)) * 32
         result["committed_sha256"] = hashlib.sha256(payload).hexdigest()
@@ -207,14 +207,14 @@ def check(cli, backend, root):
         phase = "normal-unmount"
         # A dead FUSE mount may return ENOTCONN when its path is inspected.
         # The original ciphertext path remains available for normal close.
-        close = subprocess.run([cli, "unmount", "--type", backend, str(vault)],
+        close = subprocess.run([cli, "unmount", "--method", backend, str(vault)],
                                capture_output=True, text=True, timeout=45)
         result["normal_close_exit"] = close.returncode
         result["normal_close_diagnostic"] = close.stderr.replace(secret, "<redacted>")[-1500:]
         mounts = Path("/proc/self/mountinfo").read_text().splitlines()
         result.update(verify_failed_close(close, session_path, record, mounts))
         phase = "reopen-vault"
-        CLI_TEST.terminal([cli, "mount", "--type", backend, str(vault), str(mountpoint)], [secret])
+        CLI_TEST.terminal([cli, "mount", "--method", backend, str(vault), str(mountpoint)], [secret])
         phase = "save-committed-database"
         result["reopened_entries"] = {path.name: path.stat().st_size for path in mountpoint.iterdir()}
         save_committed_database(mountpoint, root / "evidence")
@@ -243,7 +243,7 @@ def check(cli, backend, root):
             # Explicit backend prevents an absent folder session from falling
             # through to a privileged auto-detection route during cleanup.
             try:
-                cleanup = subprocess.run([cli, "unmount", "--type", backend, str(vault)],
+                cleanup = subprocess.run([cli, "unmount", "--method", backend, str(vault)],
                                          capture_output=True, text=True, timeout=45)
                 result["ordinary_cleanup_exit"] = cleanup.returncode
                 if cleanup.returncode:

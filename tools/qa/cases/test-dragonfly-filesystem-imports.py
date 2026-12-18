@@ -99,7 +99,7 @@ def main():
             mapped = False
             run(["/usr/sbin/vnconfig", "-u", vnode])
             vnode = None
-            command = [str(args.binary), "mount", "--type", "luks1", "--color=never", str(image), str(mountpoint)]
+            command = [str(args.binary), "mount", "--method", "luks1", "--color=never", str(image), str(mountpoint)]
             status = payload.terminal(command, password, 120, directory / "cli-mount.log")
             result["cli_mount"] = status
             if status["exit_code"] or status["timed_out"]:
@@ -112,7 +112,7 @@ def main():
                 if (mountpoint / name).read_bytes() != data:
                     raise RuntimeError("Imported payload mismatch: " + name)
                 result["sha256"][name] = hashlib.sha256(data).hexdigest()
-            status = payload.terminal([str(args.binary), "unmount", "--type", "luks1", "--color=never", str(mountpoint)], None, 120, directory / "cli-unmount.log")
+            status = payload.terminal([str(args.binary), "unmount", "--method", "luks1", "--color=never", str(mountpoint)], None, 120, directory / "cli-unmount.log")
             result["cli_unmount"] = status
             if status["exit_code"] or status["timed_out"]:
                 raise RuntimeError("Readonly CLI import close failed")
@@ -123,7 +123,7 @@ def main():
             result["error"] = str(error)
         finally:
             if cli_mounted or os.path.ismount(mountpoint):
-                result["cleanup"] = payload.terminal([str(args.binary), "unmount", "--type", "luks1", "--color=never", str(mountpoint)], None, 120, directory / "cleanup.log")
+                result["cleanup"] = payload.terminal([str(args.binary), "unmount", "--method", "luks1", "--color=never", str(mountpoint)], None, 120, directory / "cleanup.log")
             if mapped:
                 run(["/sbin/cryptsetup", "luksClose", mapping])
             if vnode:

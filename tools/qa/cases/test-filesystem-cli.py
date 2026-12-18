@@ -701,14 +701,14 @@ def main():
             return True
 
     def cli(action, operands):
-        backend = "auto" if args.auto_detect and action == "mount" else args.backend
-        command = (["/usr/local/bin/sudo", "-n"] if args.sudo_cli else []) + [str(binary), action, "--type", backend, "--color=never"]
+        backend = "auto" if args.auto_detect and action == "mount" and args.backend not in {"cgd", "veracrypt"} else args.backend
+        command = (["/usr/local/bin/sudo", "-n"] if args.sudo_cli else []) + [str(binary), action, "--color=never"]
+        if backend != "auto":
+            command.extend(["--method", "luks2" if backend == "luks" else backend])
         if action == "create" and args.cipher:
             command.extend(["--cipher", args.cipher])
         if action in {"create", "mount"} and keyfile:
             command.extend(["--key-file", str(keyfile)])
-        if args.unprivileged:
-            command.append("--unprivileged")
         command.extend(map(str, operands))
         log = directory / f"{len(result['cases']):02d}-{action}.log"
         observe_close = guardian_close is not None and action == "unmount"
@@ -739,7 +739,7 @@ def main():
         if args.freebsd_device:
             operands.insert(0, "--force")
         elif args.backend not in DIRECTORIES:
-            operands.append(args.size_gb)
+            operands.extend(["--size", args.size_gb + "GiB"])
         cli("create", operands)
         if args.backend == "pefs":
             original_metadata = bounded_payload_call(lambda: pefs_metadata(source), args.timeout)

@@ -106,14 +106,14 @@ def run_cases(directory, cli, age_keygen, gpg, openssl, pdf, logs, terminal, res
     def case(label, backend, encrypt_flags, routes):
         encrypted = directory / f"{label}.encrypted"
         restore = directory / f"{label}.restored.pdf"
-        invoke(label + "-encrypt", "encrypt", "--type", backend, *encrypt_flags,
+        invoke(label + "-encrypt", "encrypt", "--method", backend, *encrypt_flags,
                source, encrypted, password=passphrase if "--passphrase" in encrypt_flags else None)
         if encrypted.read_bytes() in (b"", pdf):
             raise RuntimeError(f"{label}: expected nonempty ciphertext")
         for number, (flags, home) in enumerate(routes, start=1):
             if home is not None:
                 os.environ["GNUPGHOME"] = str(home)
-            invoke(f"{label}-decrypt-{number}", "decrypt", "--type", backend, *flags,
+            invoke(f"{label}-decrypt-{number}", "decrypt", "--method", backend, *flags,
                    encrypted, restore, password=passphrase if "--passphrase" in flags else None)
             if restore.read_bytes() != pdf:
                 raise RuntimeError(f"{label}: restored PDF differs from the input")
@@ -123,7 +123,7 @@ def run_cases(directory, cli, age_keygen, gpg, openssl, pdf, logs, terminal, res
 
     def reject(label, backend, ciphertext, *flags, password=None):
         output = directory / "rejected.pdf"
-        invoke(label, "decrypt", "--type", backend, *flags, ciphertext, output,
+        invoke(label, "decrypt", "--method", backend, *flags, ciphertext, output,
                password=password, fail=True)
         if output.exists() or list(directory.glob(".lurker-file-*")):
             raise RuntimeError(f"{label}: failed decryption left output")
@@ -137,7 +137,7 @@ def run_cases(directory, cli, age_keygen, gpg, openssl, pdf, logs, terminal, res
         recipient = identity.with_suffix(".recipient")
         fixture(age_keygen, "-pq", "-o", identity)
         recipient.write_bytes(fixture(age_keygen, "-y", identity))
-        age_public.extend(["--public-key", recipient])
+        age_public.extend(["--recipient", recipient])
         age_private.append((["--private-key", identity], None))
     case("age-recipients", "age", age_public, age_private)
     reject("age-wrong-passphrase", "age", age_password, "--passphrase", password="wrong-" + passphrase)
@@ -160,15 +160,15 @@ def run_cases(directory, cli, age_keygen, gpg, openssl, pdf, logs, terminal, res
             fingerprints.append(fingerprint)
             public = directory / f"{person}.asc"
             public.write_bytes(fixture(gpg, "--batch", "--armor", "--export", fingerprint))
-            gpg_public.extend(["--public-key", public])
+            gpg_public.extend(["--recipient", public])
 
         os.environ["GNUPGHOME"] = str(homes[0])
-        listed = invoke("gnupg-keys", "keys", "--type", "gnupg").read_text()
+        listed = invoke("gnupg-keys", "recipientList", "--method", "gnupg").read_text()
         if fingerprints[0] not in listed:
             raise RuntimeError("GnuPG key listing did not contain Alice's fingerprint")
-        case("gnupg-keyring", "gnupg", ["--public-key", fingerprints[0]], [([], homes[0])])
+        case("gnupg-keyring", "gnupg", ["--recipient", fingerprints[0]], [([], homes[0])])
         case("gnupg-passphrase", "gnupg", ["--passphrase"], [(["--passphrase"], None)])
-        key_flags = ["--key-file", passphrase_file]
+        key_flags = ["--passphrase-file", passphrase_file]
         case("gnupg-passphrase-file", "gnupg", key_flags, [(["--passphrase"], None), (key_flags, None)])
         case("gnupg-public-files", "gnupg", gpg_public, [([], home) for home in homes])
         mixed = case("gnupg-mixed", "gnupg", gpg_public + key_flags,
@@ -187,7 +187,7 @@ def run_cases(directory, cli, age_keygen, gpg, openssl, pdf, logs, terminal, res
         certificate = directory / f"{person}.crt"
         fixture(openssl, "req", "-new", "-x509", "-newkey", *key_args, "-noenc",
                 "-subj", f"/CN={person}", "-keyout", keyfile, "-out", certificate)
-        cms_public.extend(["--public-key", certificate])
+        cms_public.extend(["--recipient", certificate])
         cms_private.append((["--private-key", keyfile, "--certificate", certificate], None))
     cms_key = ["--key-file", shared_key]
     cms_password = ["--passphrase"]

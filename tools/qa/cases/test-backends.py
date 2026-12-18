@@ -545,9 +545,11 @@ class Suite:
 
     def args(self, action, *operands):
         kind = "auto" if self.options.auto_detect and action in {"mount", "unmount"} else self.options.backend
-        args = [str(self.options.binary), "--color=never", action, "--type", kind]
-        if self.options.unprivileged:
-            args.append("--unprivileged")
+        args = [str(self.options.binary), "--color=never", action]
+        if kind == "auto" and action == "mount" and self.options.backend in {"veracrypt", "cgd"}:
+            kind = self.options.backend
+        if kind != "auto":
+            args.extend(["--method", "luks2" if kind == "luks" else kind])
         if self.options.native_folder_authorization and (action != "create" or self.options.backend == "cryfs"):
             args = [str(self.options.native_folder_sudo), "-n", "--", *args]
         return args + list(map(str, operands))
@@ -585,7 +587,7 @@ class Suite:
     def create_args(self):
         args = self.args("create", self.source)
         if self.options.backend not in DIRECTORIES:
-            args.append(self.options.size_gb)
+            args.extend(["--size", self.options.size_gb + "GiB"])
             if self.options.cipher:
                 args.extend(["--cipher", self.options.cipher])
             if filesystem := getattr(self.options, "filesystem", None):
@@ -609,7 +611,7 @@ class Suite:
 
     def native_inventory(self):
         commands = [["/sbin/mount", "-p"], ["/usr/sbin/vnconfig", "-l"],
-                    ["/sbin/dmsetup", "ls"], [self.options.binary, "--color=never", "list"]]
+                    ["/sbin/dmsetup", "ls"], [self.options.binary, "--color=never", "sessionList"]]
         return [sorted(subprocess.run(command, check=True, capture_output=True, text=True,
                                       timeout=self.options.timeout).stdout.splitlines())
                 for command in commands]
@@ -642,11 +644,11 @@ class Suite:
 
     def close_args(self):
         if getattr(self.options, "session_close", False):
-            return self.args("session-close", self.source)
+            return self.args("sessionClose", self.source)
         return self.args("unmount", self.mountpoint)
 
     def reject_mountpoint_as_source(self):
-        outcome = self.cli(self.args("session-close", self.mountpoint), expected=False)
+        outcome = self.cli(self.args("sessionClose", self.mountpoint), expected=False)
         assert outcome["exit_code"] != 124, "Mountpoint rejection did not complete"
         assert os.path.ismount(self.mountpoint), "Hook detached a vault addressed by mountpoint"
         self.verify()
@@ -1010,7 +1012,7 @@ class Suite:
             hammer2 = self.result["os"] == "DragonFly" and self.options.backend == "veracrypt" and not fat32
             dismount = getattr(self.options, "native_dismount", False)
             baseline = self.native_inventory() if dismount else None
-            self.result["close_command"] = "session-close" if hook else "unmount"
+            self.result["close_command"] = "sessionClose" if hook else "unmount"
             for name, function in [("create", self.create), ("no-overwrite", self.no_overwrite),
                                    ("unlock", self.mount)]:
                 self.case(name, function)
@@ -1098,7 +1100,7 @@ def parse_args(argv=None):
                         help="Directory containing bitcoin.pdf, ethereum.pdf, transformer.pdf (or legacy lamport.pdf), and page.txt")
     parser.add_argument("--unprivileged", action="store_true", help="Use Linux's explicit VeraCrypt user route")
     parser.add_argument("--auto-detect", action="store_true",
-                        help="Use --type auto for mount/unmount while creating the explicitly selected format")
+                        help="Omit the method on reopen where detection is supported")
     parser.add_argument("--session-close", action="store_true",
                         help="Use the opt-in bounded close hook for this owned fixture")
     parser.add_argument("--full-storage", action="store_true",

@@ -151,9 +151,9 @@ def main():
     result["expected_errno"] = expected_errno
     phase = "create"
     try:
-        CLI_TEST.terminal([cli, "create", "--type", kind, str(vault)], [secret, secret])
+        CLI_TEST.terminal([cli, "create", "--method", kind, str(vault)], [secret, secret])
         phase = "mount"
-        CLI_TEST.terminal([cli, "mount", "--type", kind, str(vault), str(mountpoint)], [secret])
+        CLI_TEST.terminal([cli, "mount", "--method", kind, str(vault), str(mountpoint)], [secret])
         phase = "commit-baseline"
         require(os.path.ismount(mountpoint), "Baseline requires an open vault")
         payload = b"committed-before-storage-fault\x00" * 256
@@ -227,14 +227,14 @@ def main():
             result["append_prefix_while_full"] = check_prefix(scratch, scratch_payload)
         if append or args.fault == "close":
             phase = "close-while-full"
-            full_close = subprocess.run([cli, "unmount", "--type", kind, str(vault)], capture_output=True, text=True, timeout=45)
+            full_close = subprocess.run([cli, "unmount", "--method", kind, str(vault)], capture_output=True, text=True, timeout=45)
             result["full_close_exit"] = full_close.returncode
             result["full_close_diagnostic"] = (full_close.stdout + full_close.stderr).replace(secret, "<redacted>")[-4096:]
         # Restore only this fixture's reserved space, before a graceful retry.
         filler.unlink()
         if append and not os.path.ismount(mountpoint):
             phase = "reopen-after-full-close"
-            CLI_TEST.terminal([cli, "mount", "--type", kind, str(vault), str(mountpoint)], [secret])
+            CLI_TEST.terminal([cli, "mount", "--method", kind, str(vault), str(mountpoint)], [secret])
         resumed = b"committed-after-releasing-space\x00" * 256
         if args.backend is None and args.fault != "close":
             phase = "commit-after-restoring-space"
@@ -247,11 +247,11 @@ def main():
             fsync(mountpoint / "committed.sqlite")
             fsync(mountpoint)
         phase = "close-after-restoring-space"
-        close = subprocess.run([cli, "unmount", "--type", kind, str(vault)], capture_output=True, text=True, timeout=45)
+        close = subprocess.run([cli, "unmount", "--method", kind, str(vault)], capture_output=True, text=True, timeout=45)
         result["close_exit"] = close.returncode
         result["close_diagnostic"] = (close.stdout + close.stderr).replace(secret, "<redacted>")[-4096:]
         phase = "reopen-committed-baseline"
-        CLI_TEST.terminal([cli, "mount", "--type", kind, str(vault), str(mountpoint)], [secret])
+        CLI_TEST.terminal([cli, "mount", "--method", kind, str(vault), str(mountpoint)], [secret])
         require(os.path.ismount(mountpoint), "Recovery requires a reopened vault")
         if append:
             result["append_prefix_after_reopen"] = check_prefix(scratch, scratch_payload)
@@ -271,7 +271,7 @@ def main():
                 result["resumed_commits_preserved"] = True
         result["committed_baseline_preserved"] = True
         phase = "final-close"
-        CLI_TEST.terminal([cli, "unmount", "--type", kind, str(vault)])
+        CLI_TEST.terminal([cli, "unmount", "--method", kind, str(vault)])
         require(not os.path.ismount(mountpoint), "Vault remained mounted after final close")
         if args.backend is None:
             require(PACKAGE.verified_package(prefix, args.commit) == manifest, "Installed package changed")

@@ -122,8 +122,8 @@ def run(args):
     connection = None
     phase = "initialize-and-mount"
     try:
-        cli(["create", "--type", "cryptomator", source])
-        cli(["mount", "--type", "cryptomator", source, point])
+        cli(["create", "--method", "cryptomator", source])
+        cli(["mount", "--method", "cryptomator", source, point])
         require(os.path.ismount(point), "FSKit mount is absent")
         phase = "committed-workload"
         payload = secrets.token_bytes(8192)
@@ -158,19 +158,19 @@ def run(args):
         moved = root / "original-underlay"
         point.rename(moved)
         point.mkdir(mode=0o700)
-        cli(["unmount", "--type", "cryptomator", source], expected=False)
+        cli(["unmount", "--method", "cryptomator", source], expected=False)
         denied(moved)
         require(point.stat().st_mode & 0o7777 == 0o700, "Replacement permissions changed")
         point.rmdir()
         moved.rename(point)
         result["checks"].append("replacement-refused-with-both-inodes-unchanged")
         phase = "explicit-crash-recovery"
-        cli(["unmount", "--type", "cryptomator", source], expected=False)
+        cli(["unmount", "--method", "cryptomator", source], expected=False)
         require(point.stat().st_mode & 0o7777 == original_mode, "Original permissions were not restored")
         result["checks"].append("explicit-recovery-restores-original-mode-and-reports-crash")
         (root / "crash-request").unlink()
         phase = "reopen-and-integrity"
-        cli(["mount", "--type", "cryptomator", source, point])
+        cli(["mount", "--method", "cryptomator", source, point])
         require(os.path.ismount(point), "FSKit mount is absent after recovery")
         committed = (point / "durable record").read_bytes()
         result["committed_sha256"] = hashlib.sha256(committed).hexdigest()
@@ -180,7 +180,7 @@ def run(args):
             require(recovered.execute("SELECT value FROM committed").fetchone()[0] == payload, "Committed SQLite row changed")
         result["checks"].append("committed-file-and-sqlite-wal-recover-with-integrity")
         phase = "normal-close"
-        cli(["unmount", "--type", "cryptomator", source])
+        cli(["unmount", "--method", "cryptomator", source])
         require(not os.path.ismount(point) and point.stat().st_mode & 0o7777 == original_mode, "Final close did not restore the original mountpoint")
         result["checks"].append("normal-close-restores-original-mode")
         result["status"] = "passed"

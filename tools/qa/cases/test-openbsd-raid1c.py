@@ -25,7 +25,10 @@ SPEC.loader.exec_module(BASE)
 
 def arguments(binary, action, source, *, mountpoint=None, peer=None, kind=None,
               degraded=False, size_gb="0.125", keyfile=None):
-    command = [str(binary), "--color=never", action, "--type", kind or ("raid1c" if action == "create" else "auto")]
+    command = [str(binary), "--color=never", action]
+    selected = kind or ("raid1c" if action == "create" else "auto")
+    if selected != "auto":
+        command.extend(["--method", selected])
     if peer is not None:
         command.extend(["--member", str(peer)])
     if degraded:
@@ -34,7 +37,7 @@ def arguments(binary, action, source, *, mountpoint=None, peer=None, kind=None,
         command.extend(["--key-file", str(keyfile)])
     command.append(str(source))
     if action == "create":
-        command.append(size_gb)
+        command.extend(["--size", size_gb + "GiB"])
     elif action == "mount":
         if mountpoint is None:
             raise ValueError("Mount needs an owned mountpoint")
@@ -238,7 +241,7 @@ class MirrorSuite(BASE.Suite):
         before = BASE.snapshot(held)
         try:
             self.guarded_rejection(self.command("mount", mountpoint=self.mountpoint), password=self.password,
-                                   diagnostic="--type raid1c --member", extra_paths=(held,))
+                                   diagnostic="--method raid1c --member", extra_paths=(held,))
             self.mount(kind="raid1c", peer=self.peer)
             self.healthy_status()
             self.verify()

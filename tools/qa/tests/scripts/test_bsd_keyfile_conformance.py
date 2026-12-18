@@ -131,7 +131,7 @@ class BSDKeyfileSafetyTests(unittest.TestCase):
         for name, expected in (("unlock", "luks1"), ("reopen", "auto")):
             suite.result["cases"].append({"name": name})
             argv = suite.args("mount", suite.source, suite.mountpoint)
-            self.assertEqual(argv[argv.index("--type") + 1], expected)
+            self.assertEqual(argv[argv.index("--method") + 1] if "--method" in argv else "auto", expected)
 
     def test_dragonfly_mapper_inventory_accepts_cold_or_loaded_empty_state(self):
         missing = SimpleNamespace(returncode=1, stdout=b"stat failed\n",

@@ -56,6 +56,7 @@ def main():
 
     try:
         for kind in args.types:
+            method = "luks2" if kind == "luks" else kind
             for cipher in args.ciphers:
                 started = time.monotonic()
                 source = root / f"{kind}-{cipher} space.img"
@@ -64,10 +65,10 @@ def main():
                 case = {"backend": kind, "cipher": cipher, "status": "failed"}
                 results.append(case)
                 try:
-                    run(["create", "--type", kind, "--cipher", cipher, "--key-file", key, source, "0.15"])
-                    run(["create", "--type", kind, "--cipher", cipher, "--key-file", key, source, "0.15"], success=False)
-                    run(["mount", "--type", kind, "--key-file", wrong, source, mountpoint], success=False)
-                    run(["mount", "--type", kind, "--key-file", key, source, mountpoint])
+                    run(["create", "--method", method, "--cipher", cipher, "--key-file", key, source, "--size=154MiB"])
+                    run(["create", "--method", method, "--cipher", cipher, "--key-file", key, source, "--size=154MiB"], success=False)
+                    run(["mount", "--method", method, "--key-file", wrong, source, mountpoint], success=False)
+                    run(["mount", "--method", method, "--key-file", key, source, mountpoint])
                     opened.add(mountpoint)
                     # Actual application filesystem behavior, including WAL and fsync.
                     content = mountpoint / "unicode-你好.txt"
@@ -84,10 +85,10 @@ def main():
                     replacement = mountpoint / "replacement"
                     replacement.write_text("atomic")
                     replacement.rename(mountpoint / "renamed")
-                    run(["mount", "--type", kind, "--key-file", key, source, mountpoint], success=False)
-                    run(["unmount", "--type", kind, mountpoint])
+                    run(["mount", "--method", method, "--key-file", key, source, mountpoint], success=False)
+                    run(["unmount", "--method", method, mountpoint])
                     opened.remove(mountpoint)
-                    run(["mount", "--type", kind, "--key-file", key, source, mountpoint])
+                    run(["mount", "--method", method, "--key-file", key, source, mountpoint])
                     opened.add(mountpoint)
                     assert content.read_bytes() == b"persisted through close and reopen\n"
                     assert (mountpoint / "renamed").read_text() == "atomic"
@@ -98,7 +99,7 @@ def main():
                         output.write(b"writable after reopen\n")
                         output.flush()
                         os.fsync(output.fileno())
-                    run(["unmount", "--type", kind, mountpoint])
+                    run(["unmount", "--method", method, mountpoint])
                     opened.remove(mountpoint)
                     source.unlink()  # Reclaim tmpfs after verified close, before the next case.
                     case["status"] = "passed"

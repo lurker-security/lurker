@@ -159,7 +159,7 @@ def main():
                 return completed.stdout.decode().strip()
 
             def cli(action, operands, auth=True):
-                status = payload.terminal([str(args.binary), action, "--type", backend, "--color=never", *map(str, operands)],
+                status = payload.terminal([str(args.binary), action, "--method", backend, "--color=never", *map(str, operands)],
                                           password if auth else None, 180, directory / f"cli-{action}.log")
                 result["cli_" + action] = status
                 if status["exit_code"] or status["timed_out"]:
@@ -175,7 +175,7 @@ def main():
                     initial_mounts = native(["/sbin/mount", "-p"])
                 else:
                     result["raw_sha256"] = payload.file_hash(raw)
-                cli("create", [image, "0.5"])
+                cli("create", [image, "--size=512MiB"])
                 if backend == "geli":
                     backing = "/dev/" + native(["/sbin/mdconfig", "-a", "-t", "vnode", "-f", image])
                     native(["/sbin/geli", "attach", "-j", "-", backing], auth=True)

@@ -49,7 +49,7 @@ def check_companion_trust(original_cli, cases, failures, user):
                 shutil.rmtree(libraries); libraries.symlink_to(root / "missing-library-directory"); receipt.unlink()
             case_name = "elevated-" + case
             cases[case_name] = []
-            outcome = subprocess.run([cli, "create", "--type", "veracrypt", "--key-file", key, target, "0.15"],
+            outcome = subprocess.run([cli, "create", "--method", "veracrypt", "--key-file", key, target, "--size=154MiB"],
                                      stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
             diagnostic = (b"hash mismatch" if case == "changed-library-hash" else
                           b"Uninventoried" if case == "uninventoried-library" else
@@ -108,7 +108,7 @@ def main():
             key = root / "test.key"
             key.write_bytes(os.urandom(32))
             key.chmod(0o600)
-            outcome = subprocess.run([cli, "create", "--type", "veracrypt", "--key-file", key, target, "0.15"],
+            outcome = subprocess.run([cli, "create", "--method", "veracrypt", "--key-file", key, target, "--size=154MiB"],
                                      stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
             cases["elevated-backend-trust"] = []
             if (outcome.returncode == 0 or b"untrusted path" not in outcome.stderr + outcome.stdout

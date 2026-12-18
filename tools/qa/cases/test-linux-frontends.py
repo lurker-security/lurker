@@ -28,8 +28,6 @@ UNPRIVILEGED = '--unprivileged' in sys.argv[2:]
 PASSWORD = '  Frontend 密碼 9!' + secrets.token_urlsafe(24) + '  '
 
 def terminal(args, cwd, cancel=False):
-    if UNPRIVILEGED:
-        args = [args[0], '--unprivileged', *args[1:]]
     pid, fd = pty.fork()
     if pid == 0:
         os.chdir(cwd)
@@ -151,27 +149,27 @@ def main():
                 script.chmod(0o755)
             os.environ['PATH'] = str(deny) + os.pathsep + os.environ.get('PATH', '')
         if UNPRIVILEGED:
-            assert terminal(['create', 'cancelled.hc', '0.25'], root, cancel=True) == 1
+            assert terminal(['create', '--method', 'veracrypt', 'cancelled.hc', '--size=256MiB'], root, cancel=True) == 1
             assert not (root / 'cancelled.hc').exists()
-        kinds = [('veracrypt', 'createvc')] if UNPRIVILEGED else [('luks', 'create'), ('veracrypt', 'createvc')]
-        for ty, verb in kinds:
+        kinds = ['veracrypt'] if UNPRIVILEGED else ['luks2', 'veracrypt']
+        for ty in kinds:
             source = root / f'{ty} vault.img'
             try:
                 # Bare relative filename verifies the current-directory create regression.
-                prompts = terminal([verb, source.name, '0.25'], root)
-                assert prompts == (2 if UNPRIVILEGED else 3), (ty, prompts)
+                prompts = terminal(['create', '--method', ty, source.name, '--size=256MiB'], root)
+                assert prompts in ((2,) if UNPRIVILEGED else (2, 3)), (ty, prompts)
                 assert source.stat().st_mode & 0o777 == 0o600
-                assert terminal(['mount', str(source), str(at)], root) == 1
+                assert terminal(['mount', '--method', ty, str(source), str(at)], root) == 1
                 if not UNPRIVILEGED:
                     subprocess.run(['sudo', '-n', 'chown', f'{os.getuid()}:{os.getgid()}', str(at)], check=True)
                 (at / 'cli-data').write_text('CLI persisted data')
                 terminal(['unmount', str(source)], root)
-                assert terminal(['mount', str(source), str(at)], root) == 1
+                assert terminal(['mount', '--method', ty, str(source), str(at)], root) == 1
                 assert (at / 'cli-data').read_text() == 'CLI persisted data'
                 (at / 'cli-reopened').write_text('CLI remains writable after reopen')
                 terminal(['unmount', str(at)], root)
                 # Desktop helper receives passphrases on stdin as JSON and preserves its response contract.
-                action = dict(action='mount', source=str(source), mountpoint=str(at), volume_type='auto', tag=None, passphrase=PASSWORD)
+                action = dict(action='mount', source=str(source), mountpoint=str(at), volume_type='luks' if ty == 'luks2' else ty, tag=None, passphrase=PASSWORD)
                 must_succeed(helper(action))
                 assert (at / 'cli-reopened').read_text() == 'CLI remains writable after reopen'
                 (at / 'helper-data').write_text('Helper mount is writable')

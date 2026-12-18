@@ -102,24 +102,24 @@ def main():
         before = image.read_bytes()
         # Paste immediately on prompt arrival, repeatedly, to expose echo races.
         for _ in range(20):
-            terminal([cli, "add-key", str(image)], [("Existing password:", old), ("New password:", new), ("Confirm new password:", "mismatch")], ok=False)
-        terminal([cli, "add-key", str(image)], [("Existing password:", "")], ok=False)
-        terminal([cli, "add-key", str(image)], [("Existing password:", "\x03")], ok=False)
+            terminal([cli, "addKey", str(image)], [("Existing password:", old), ("New password:", new), ("Confirm new password:", "mismatch")], ok=False)
+        terminal([cli, "addKey", str(image)], [("Existing password:", "")], ok=False)
+        terminal([cli, "addKey", str(image)], [("Existing password:", "\x03")], ok=False)
         assert image.read_bytes() == before
         if options.prompt_only:
             print("Fast-paste echo protection, empty input and cancellation: passed")
             return
-        terminal([cli, "add-key", str(image), "--slot", "1", "--new-key-file", str(key)], [("Existing password:", old)])
+        terminal([cli, "addKey", str(image), "--new-key-slot", "1", "--new-key-file", str(key)], [("Existing password:", old)])
         before = image.read_bytes()
-        terminal([cli, "add-key", str(image), "--slot", "2", "--key-file", str(key)], [("New password:", new), ("Confirm new password:", "mismatch")], ok=False)
+        terminal([cli, "addKey", str(image), "--new-key-slot", "2", "--key-file", str(key)], [("New password:", new), ("Confirm new password:", "mismatch")], ok=False)
         assert image.read_bytes() == before
-        terminal([cli, "add-key", str(image), "--slot", "2", "--key-file", str(key)], [("New password:", new), ("Confirm new password:", new)])
-        terminal([cli, "add-key", str(image), "--slot", "3"], [("Existing password:", old), ("New password:", third), ("Confirm new password:", third)])
+        terminal([cli, "addKey", str(image), "--new-key-slot", "2", "--key-file", str(key)], [("New password:", new), ("Confirm new password:", new)])
+        terminal([cli, "addKey", str(image), "--new-key-slot", "3"], [("Existing password:", old), ("New password:", third), ("Confirm new password:", third)])
         for slot, password in [(2, new), (3, third)]:
             command(["cryptsetup", "open", "--test-passphrase", "--key-file", "-", "--key-slot", str(slot), str(image)], password.encode())
-        listing = command([cli, "keyslots", str(image)]).stdout
-        assert b"0, 1, 2, 3" in listing, listing
-        command([cli, "remove-key", str(image), "--slot", "0", "--key-file", str(key)])
+        listing = json.loads(command([cli, "metadataDump", "--json", str(image)]).stdout)
+        assert [row["id"] for row in listing["keyslots"] if row["state"] == "active"] == [0, 1, 2, 3]
+        command([cli, "removeKey", str(image), "--key-slot", "0", "--key-file", str(key)])
 
         def request(operation, **kwargs):
             payload = dict(action="keyslots", source=str(image), operation=operation, **kwargs)
@@ -140,7 +140,7 @@ def main():
         assert not request("add", passphrase=old, keyfile=str(key), new_keyfile=str(second_key))["ok"]
         assert not request("add", keyfile=str(key), new_passphrase=new, new_keyfile=str(second_key))["ok"]
         assert image.read_bytes() == before
-        result = command([cli, "add-key", str(image)], ok=False)
+        result = command([cli, "addKey", str(image)], ok=False)
         assert b"terminal" in result.stderr
         assert image.read_bytes() == before
     print("CLI prompts, confirmation, password/keyfile slots and helper JSON: passed")

@@ -61,6 +61,7 @@ def main():
         if observed != identity: raise RuntimeError("Loop device was replaced; refusing destructive access")
     try:
         for backend in ["luks", "luks1", "veracrypt"]:
+            method = "luks2" if backend == "luks" else backend
             for cipher in ["aes", "serpent", "twofish"]:
                 entry = {"backend": backend, "cipher": cipher, "status": "running"}; report["cases"].append(entry); save()
                 started = time.monotonic(); device = None
@@ -69,23 +70,23 @@ def main():
                 try:
                     device = subprocess.check_output([losetup, "--find", "--show", str(backing)], text=True).strip()
                     verify_loop(device, backing)
-                    run([cli, "create", "--type", backend, "--cipher", cipher, "--key-file", key, "--force", device])
+                    run([cli, "create", "--method", method, "--cipher", cipher, "--key-file", key, "--force", device])
                     verify_loop(device, backing)
-                    run([cli, "mount", "--type", backend, "--key-file", key, device, point])
+                    run([cli, "mount", "--method", method, "--key-file", key, device, point])
                     with (point / "durable.bin").open("wb") as file:
                         file.write(b"block profile persistence\n"); file.flush(); os.fsync(file.fileno())
-                    run([cli, "unmount", "--type", backend, point])
-                    run([cli, "mount", "--type", backend, "--key-file", key, device, point])
+                    run([cli, "unmount", "--method", method, point])
+                    run([cli, "mount", "--method", method, "--key-file", key, device, point])
                     if (point / "durable.bin").read_bytes() != b"block profile persistence\n": raise RuntimeError("Block data did not survive reopen")
                     with (point / "durable.bin").open("ab") as file:
                         file.write(b"writable after reopen\n"); file.flush(); os.fsync(file.fileno())
-                    run([cli, "unmount", "--type", backend, point])
+                    run([cli, "unmount", "--method", method, point])
                     entry["status"] = "passed"
                 except Exception as error:
                     entry.update(status="failed", diagnostic=str(error)); raise
                 finally:
                     if os.path.ismount(point):
-                        try: run([cli, "unmount", "--type", backend, point])
+                        try: run([cli, "unmount", "--method", method, point])
                         except Exception as error: entry["cleanup_error"] = str(error)
                     if device and not os.path.ismount(point):
                         try:

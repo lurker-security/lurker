@@ -95,17 +95,17 @@ class HarnessTests(unittest.TestCase):
                 suite = harness.Suite(self.options("--native-folder-authorization"))
             self.assertEqual(trusted.call_args_list, [mock.call(self.binary), mock.call("/usr/local/bin/sudo")])
         self.assertEqual(suite.args("create")[0], str(self.binary))
-        for action in ["mount", "unmount", "session-close"]:
+        for action in ["mount", "unmount", "sessionClose"]:
             self.assertEqual(suite.args(action)[:4], ["/usr/local/bin/sudo", "-n", "--", str(self.binary)])
         with mock.patch.object(harness.platform, "system", return_value="DragonFly"), \
              mock.patch.object(harness, "administrator_executable", side_effect=lambda p: Path(p)), \
              mock.patch.object(harness.shutil, "which", return_value="/usr/local/bin/sudo"):
             cryfs = harness.Suite(self.options("--backend", "cryfs", "--native-folder-authorization"))
             cryptomator = harness.Suite(self.options("--backend", "cryptomator", "--native-folder-authorization"))
-        for action in ["create", "mount", "unmount", "session-close"]:
+        for action in ["create", "mount", "unmount", "sessionClose"]:
             self.assertEqual(cryfs.args(action)[:4], ["/usr/local/bin/sudo", "-n", "--", str(self.binary)])
         self.assertEqual(cryptomator.args("create")[0], str(self.binary))
-        for action in ["mount", "unmount", "session-close"]:
+        for action in ["mount", "unmount", "sessionClose"]:
             self.assertEqual(cryptomator.args(action)[:4], ["/usr/local/bin/sudo", "-n", "--", str(self.binary)])
         with self.assertRaisesRegex(ValueError, "administrator-owned"):
             harness.administrator_executable(self.binary)
@@ -503,17 +503,17 @@ sys.exit(0 if answers == ['  密碼 delayed secret  '] * 2 else 1)
     def test_auto_mode_keeps_create_explicit_and_routes_mounts_through_auto(self):
         suite = harness.Suite(self.options("--auto-detect"))
         create = suite.create_args()
-        self.assertEqual(create[create.index("--type") + 1], "gocryptfs")
+        self.assertEqual(create[create.index("--method") + 1], "gocryptfs")
         for action in ["mount", "unmount"]:
             args = suite.args(action, "/owned/path")
-            self.assertEqual(args[args.index("--type") + 1], "auto")
+            self.assertNotIn("--method", args)
         self.assertEqual(suite.result["detection_mode"], "auto")
 
     def test_default_mode_still_requests_the_selected_format_explicitly(self):
         suite = harness.Suite(self.options())
         for action in ["create", "mount", "unmount"]:
             args = suite.args(action, "/owned/path")
-            self.assertEqual(args[args.index("--type") + 1], "gocryptfs")
+            self.assertEqual(args[args.index("--method") + 1], "gocryptfs")
         self.assertEqual(suite.result["detection_mode"], "explicit")
 
     def test_profile_verification_closes_sqlite_before_unmount(self):
