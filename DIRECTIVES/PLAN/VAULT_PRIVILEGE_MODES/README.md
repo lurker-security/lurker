@@ -14,6 +14,8 @@ LUKS1 and evaluate its constraints alongside tcplay. Assess VeraCrypt on
 all eleven hosts, including the prospective [NetBSD integration](../BACKEND_INTEGRATIONS.md).
 Do not expand physical-device scope or change current support claims here.
 
+- [Platform decisions, Linux implementation and porting tasks](PLATFORMS.md)
+
 ## Acceptance contract
 
 Mode is a choice for one operation on a **regular file**. It never changes
