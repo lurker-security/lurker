@@ -50,14 +50,28 @@ class ConformanceProofTests(unittest.TestCase):
                 case = SimpleNamespace(work=root / host, recipe=conformance_recipe(host, name))
                 case.work.mkdir()
                 identity = SimpleNamespace(host_id=host, sudo="/usr/bin/sudo")
-                argv, browser_sha = campaign_args(case, inputs, identity, "/installed/lurker", {"PATH": temp})
+                from unittest.mock import patch
+                scope = "lurker_lab.suites.campaigns.conformance_worker."
+                with (patch(scope + "system_python", return_value="/native/python") as system,
+                      patch(scope + "administrator_file", return_value=("/native/firefox", sha256_file(browser))) as check):
+                    argv, browser_sha, control = campaign_args(case, inputs, identity, "/installed/lurker", {"PATH": temp})
+                self.assertEqual(system.called, host != "debian")
+                self.assertEqual(check.called, host == "freebsd")
+                if host == "debian":
+                    self.assertIsNone(control)
+                else:
+                    import json
+                    self.assertEqual(argv[3:8], ["/native/python", "-I", "-S", "-B", "-c"])
+                    self.assertNotIn(temp, str(argv))
+                    self.assertIn("test-backends.py", json.loads(control))
+                    self.assertEqual("test-openbsd-raid1c.py" in json.loads(control), host == "openbsd")
                 self.assertEqual(argv[0], "/usr/bin/python3" if host == "debian" else identity.sudo)
                 self.assertEqual(argv[argv.index("--root") + 1], temp if host == "debian" else "/tmp")
                 self.assertIn("--worker-report", argv)
                 self.assertIn("/installed/lurker", argv)
                 self.assertEqual("--descriptor-recovery" in argv, name == DESCRIPTOR)
                 self.assertEqual(browser_sha, None if name == DESCRIPTOR else sha256_file(browser))
-                self.assertTrue((case.work / "test-backends.py").is_file())
+                self.assertEqual((case.work / "test-backends.py").is_file(), host == "debian")
 
     def test_missing_or_reordered_steps_cannot_pass(self):
         from unittest.mock import Mock
