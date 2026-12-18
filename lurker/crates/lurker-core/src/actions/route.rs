@@ -183,12 +183,15 @@ impl Request {
                 kind = crate::folder::detect_type(source)?;
             } else if source.is_file() {
                 if let Some(actual) = luks_header(source) {
-                    if kind != VolumeType::Auto && kind != actual && action != MigrateEncryption {
+                    if kind != VolumeType::Auto
+                        && kind != actual
+                        && !matches!(action, MigrateEncryption | Convert)
+                    {
                         return Err(AppError::new(
                             "Requested method conflicts with the LUKS header.",
                         ));
                     }
-                    if action != MigrateEncryption {
+                    if !matches!(action, MigrateEncryption | Convert) {
                         kind = actual
                     }
                 } else if kind == VolumeType::Auto

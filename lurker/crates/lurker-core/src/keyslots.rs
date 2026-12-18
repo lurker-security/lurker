@@ -6,14 +6,14 @@ use std::fs::File;
 use std::io::{IsTerminal, Read};
 use std::path::Path;
 
-struct Layout {
-    version: u16,
-    slots: Vec<u8>,
-    bound: Vec<u8>,
-    cipher: CreateCipher,
+pub(crate) struct Layout {
+    pub(crate) version: u16,
+    pub(crate) slots: Vec<u8>,
+    pub(crate) bound: Vec<u8>,
+    pub(crate) cipher: CreateCipher,
 }
 
-fn parse_luks2(bytes: &[u8]) -> AppResult<Layout> {
+pub(crate) fn parse_luks2(bytes: &[u8]) -> AppResult<Layout> {
     let metadata: serde_json::Value = serde_json::from_slice(bytes)
         .map_err(|e| AppError::new(format!("Invalid LUKS2 metadata: {e}")))?;
     let entries = metadata["keyslots"]
@@ -72,7 +72,7 @@ fn cipher(value: &str) -> CreateCipher {
     }
 }
 
-fn parse_luks1(text: &str) -> AppResult<Layout> {
+pub(crate) fn parse_luks1(text: &str) -> AppResult<Layout> {
     if !text.lines().any(|line| {
         line.trim()
             .strip_prefix("Version:")
@@ -138,7 +138,7 @@ fn inspect(ctx: &mut AppContext, source: &Path) -> AppResult<Layout> {
     parse_luks1(&String::from_utf8_lossy(&result.stdout))
 }
 
-fn credential(
+pub(crate) fn credential(
     supplied: Option<&str>,
     keyfile: Option<&Path>,
     prompt: &str,

@@ -1,0 +1,79 @@
+use super::{method_name, on_platform, Action::*, Request, Secrets};
+use crate::{AppError, AppResult, VolumeType};
+
+impl Request {
+    pub fn needs_confirmation(&self) -> bool {
+        matches!(
+            self.action,
+            MetadataRestore
+                | MetadataRepair
+                | Convert
+                | EnableEncryption
+                | DisableEncryption
+                | ReplaceEncryption
+                | Suspend
+                | Resize
+                | RemoveKey
+        ) || self.has("force")
+    }
+    pub fn native_authorization(&self, kind: VolumeType) -> bool {
+        if cfg!(target_os = "macos") {
+            return false;
+        }
+        match kind {
+            VolumeType::Luks | VolumeType::Luks1 | VolumeType::Auto => {
+                matches!(
+                    self.action,
+                    Suspend
+                        | Resume
+                        | Resize
+                        | EnableEncryption
+                        | DisableEncryption
+                        | ReplaceEncryption
+                ) || self.paths.first().is_some_and(|p| !p.is_file())
+            }
+            VolumeType::Pefs | VolumeType::Geli | VolumeType::Softraid | VolumeType::Raid1c => true,
+            VolumeType::Cgd => self.action == ChangeKey,
+            _ => false,
+        }
+    }
+    pub fn run_native(&self, mut kind: VolumeType, secrets: &Secrets) -> AppResult<String> {
+        if self.paths.is_empty() {
+            return Err(AppError::new("Supply a source."));
+        }
+        if self.needs_confirmation() && !secrets.confirmed {
+            return Err(AppError::new("Confirm the target and operation first."));
+        }
+        if kind == VolumeType::Auto {
+            kind = if self.has("format") {
+                VolumeType::Apple
+            } else if cfg!(target_os = "linux") && matches!(self.action, Suspend | Resume | Resize)
+            {
+                VolumeType::Auto
+            } else if cfg!(target_os = "linux") && self.has("header") {
+                VolumeType::Luks
+            } else {
+                VolumeType::default_create()
+            };
+        }
+        if kind != VolumeType::Auto
+            && (!on_platform(method_name(kind), std::env::consts::OS)
+                || !self.action.spec().supports(method_name(kind)))
+        {
+            return Err(AppError::new("Select a supported method for this action."));
+        }
+        #[cfg(target_os = "linux")]
+        if matches!(
+            kind,
+            VolumeType::Luks | VolumeType::Luks1 | VolumeType::Auto
+        ) || (kind == VolumeType::Veracrypt && self.action == TestKey)
+        {
+            return self.luks(kind, secrets);
+        }
+        Err(AppError::new(format!(
+            "{} is unavailable for {} on this host.",
+            self.action.spec().name,
+            method_name(kind)
+        )))
+    }
+}
