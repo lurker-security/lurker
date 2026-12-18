@@ -72,7 +72,7 @@ def run_mismatch(request):
     root = private_directory(request['root'])
     if Path(request['desktop']['root']) != root / 'display' or (root / 'result.json').exists():
         raise ValueError('desktop mismatch cannot replace its original private display or result')
-    client = desktop = home_before = None
+    client = desktop = home_before = target_before = None
     result = {'schema': 1, 'scope': system.lower() + '-desktop-mismatch', 'status': 'failed', 'reason': 'desktop-mismatch-unverified',
               'desktop': None, 'mismatch': None, 'helper_execution': None, 'private_home_unchanged': False,
               'target_directory_unchanged': False, 'helper_processes_closed': False, 'cleanup': 'retained', 'retained': []}
@@ -80,10 +80,13 @@ def run_mismatch(request):
     target = root / 'negative-target'
 
     def workflow(input_owner):
-        nonlocal client, home_before
+        nonlocal client, home_before, target_before
+        # Observe both locations before starting the native observer. A
+        # refusal must fail the case without losing the cleanup baseline.
+        target.mkdir(mode=0o700)
+        target_before = home_entry_identity(target.lstat())
+        home_before = private_home_state(home)
         if bsd:
-            private_directory(target)
-            home_before = private_home_state(home)
             client = BSDDesktopTrace(request['lock'], input_owner.application, request['desktop']['binary_sha256'],
                                          request['helper_sha256'])
             client.start()
@@ -93,7 +96,6 @@ def run_mismatch(request):
             client.start()
             client.control('before')
             client.begin()
-            home_before = private_home_state(home)
         result['mismatch'] = (linux_create_mismatch(input_owner, target, system=system) if bsd
                               else linux_create_mismatch(input_owner, target))
         return True
@@ -111,7 +113,9 @@ def run_mismatch(request):
         if bsd and client is not None:
             result['helper_execution'] = client.finish(normal_close)
         result['private_home_unchanged'] = home_before is not None and private_home_state(home) == home_before
-        result['target_directory_unchanged'] = target.is_dir() and not target.is_symlink() and not list(target.iterdir())
+        result['target_directory_unchanged'] = (target_before is not None
+                                                and home_entry_identity(target.lstat()) == target_before
+                                                and not list(target.iterdir()))
         if desktop['status'] == 'passed' and normal_close and client is not None:
             if not bsd:
                 client.control('after')

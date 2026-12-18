@@ -42,7 +42,7 @@ class PrivateHomeControls(unittest.TestCase):
 
 
 class MismatchDriverControls(unittest.TestCase):
-    def run_flow(self, *, refuse=False, home_change=False):
+    def run_flow(self, *, refuse=False, home_change=False, refuse_start=False, change_target=False):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
@@ -58,6 +58,8 @@ class MismatchDriverControls(unittest.TestCase):
                 pass
             def start(self):
                 calls.append('watch')
+                if refuse_start:
+                    raise ValueError('watch unavailable')
             def control(self, role):
                 calls.append(role)
             def begin(self):
@@ -72,15 +74,21 @@ class MismatchDriverControls(unittest.TestCase):
         def desktop(packet, *, workflow):
             home = root / 'display/home'
             home.mkdir(parents=True, mode=0o700)
-            workflow(SimpleNamespace(application=app))
+            try:
+                workflow(SimpleNamespace(application=app))
+            except ValueError:
+                if not refuse_start:
+                    raise
+            if change_target:
+                (root / 'negative-target/unexpected').touch()
             calls.append('close')
             if home_change:
                 (home / 'new-session').mkdir()
-            return {'status': 'passed', 'cleanup': 'clean', 'retained': [],
+            return {'status': 'failed' if refuse_start else 'passed', 'cleanup': 'clean', 'retained': [],
                     'observations': {'normal_close_sent': True, 'desktop_exit': 0}}
         def mismatch(owner, target):
             calls.append('input')
-            target.mkdir(mode=0o700)
+            self.assertEqual(list(target.iterdir()), [])
             return {'target_directory_unchanged': True}
         with patch('lurker_lab.suites.desktop.desktop_mismatch_driver.platform.system', return_value='Linux'), \
              patch('lurker_lab.suites.desktop.desktop_mismatch_driver.HelperExecClient', Client), \
@@ -94,6 +102,15 @@ class MismatchDriverControls(unittest.TestCase):
         result, calls, eventual = self.run_flow()
         self.assertEqual(calls, ['watch', 'before', 'begin', 'input', 'close', 'after', 'finish', 'wait'])
         self.assertEqual((result['status'], result['cleanup'], eventual['cleanup']), ('passed', 'clean', 'clean'))
+
+    def test_refused_start_preserves_both_baselines_and_never_passes(self):
+        for changed in (True, False):
+            result, calls, eventual = self.run_flow(refuse_start=True, change_target=changed)
+            self.assertEqual(calls, ['watch', 'close', 'wait'])
+            self.assertEqual(result['status'], 'failed')
+            self.assertTrue(result['private_home_unchanged'])
+            self.assertEqual(result['target_directory_unchanged'], not changed)
+            self.assertEqual(eventual['cleanup'], 'clean')
 
     def test_observer_refusal_is_still_failure_after_clean_retirement(self):
         result, calls, eventual = self.run_flow(refuse=True)
