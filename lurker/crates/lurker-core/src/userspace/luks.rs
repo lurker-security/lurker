@@ -10,12 +10,20 @@ pub(super) fn credential(password: &str, keyfile: Option<&Path>) -> AppResult<Ze
         }
         return Ok(Zeroizing::new(password.as_bytes().to_vec()));
     };
-    let mut file = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NONBLOCK)
-        .open(path)
-        .map_err(|e| AppError::io("Open LUKS credential", e))?;
-    let meta = file
+    use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat2};
+    // O_PATH resolves an ordinary alias without opening a substituted device,
+    // pipe or socket for I/O. Reopen only the verified regular file.
+    let pin = File::from(
+        openat2(
+            CWD,
+            path,
+            OFlags::PATH | OFlags::CLOEXEC,
+            Mode::empty(),
+            ResolveFlags::NO_MAGICLINKS,
+        )
+        .map_err(|e| AppError::io("Pin LUKS credential", e.into()))?,
+    );
+    let meta = pin
         .metadata()
         .map_err(|e| AppError::io("Inspect LUKS credential", e))?;
     if !password.is_empty() || !meta.is_file() || !(1..=MAX_CREDENTIAL as u64).contains(&meta.len())
@@ -24,10 +32,28 @@ pub(super) fn credential(password: &str, keyfile: Option<&Path>) -> AppResult<Ze
             "Expected one nonempty LUKS keyfile of at most 8 MiB.",
         ));
     }
+    let mut file = File::open(format!("/proc/self/fd/{}", pin.as_raw_fd()))
+        .map_err(|e| AppError::io("Read pinned LUKS credential", e))?;
+    let unchanged = |current: &fs::Metadata| {
+        current.is_file()
+            && current.dev() == meta.dev()
+            && current.ino() == meta.ino()
+            && current.len() == meta.len()
+            && current.ctime() == meta.ctime()
+            && current.ctime_nsec() == meta.ctime_nsec()
+            && current.mtime() == meta.mtime()
+            && current.mtime_nsec() == meta.mtime_nsec()
+    };
+    if !file.metadata().as_ref().is_ok_and(unchanged) {
+        return Err(AppError::new("LUKS keyfile changed before reading."));
+    }
     let mut bytes = Zeroizing::new(vec![0; meta.len() as usize]);
     file.read_exact(&mut bytes)
         .map_err(|e| AppError::io("Read binary LUKS credential", e))?;
-    if file.read(&mut [0]).ok() != Some(0) {
+    if file.read(&mut [0]).ok() != Some(0)
+        || !file.metadata().as_ref().is_ok_and(unchanged)
+        || !fs::metadata(path).as_ref().is_ok_and(unchanged)
+    {
         return Err(AppError::new("LUKS keyfile changed while reading."));
     }
     Ok(bytes)
@@ -571,6 +597,23 @@ mod tests {
         std::os::unix::fs::symlink(&p, d.path().join("crypto-stopped")).unwrap();
         assert!(notice(d.path(), "crypto-stopped", b"clean\n").is_err());
     }
+    #[test]
+    fn keyfile_pin_allows_regular_aliases_but_refuses_magic_links_and_special_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let key = dir.path().join("key");
+        let alias = dir.path().join("alias");
+        fs::write(&key, b"one\0two").unwrap();
+        std::os::unix::fs::symlink(&key, &alias).unwrap();
+        assert_eq!(&**credential("", Some(&alias)).unwrap(), b"one\0two");
+        let open = File::open(&key).unwrap();
+        let indirect = PathBuf::from(format!("/proc/self/fd/{}", open.as_raw_fd()));
+        assert!(credential("", Some(&indirect)).is_err());
+        let socket = dir.path().join("socket");
+        let _listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+        assert!(credential("", Some(&socket)).is_err());
+        assert!(credential("", Some(dir.path())).is_err());
+    }
+
     #[test]
     fn fresh_luks1_must_report_the_selected_profile_and_one_slot() {
         let mut dump = "Version: 1\nCipher name: serpent\nCipher mode: xts-plain64\nHash spec: sha512\nPayload offset: 4096\nMK bits: 512\nMK iterations: 13000\nKey Slot 0: ENABLED\n\tIterations: 1400000\n\tAF stripes: 4000\n".to_string();
