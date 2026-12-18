@@ -9,12 +9,23 @@ use std::{
     process::Command,
 };
 
+// A downstream pager may close the pipe before the action table is complete.
+macro_rules! line {
+    ($($arg:tt)*) => {
+        match writeln!(io::stdout().lock(), $($arg)*) {
+            Ok(()) => (),
+            Err(e) if e.kind() == io::ErrorKind::BrokenPipe => return Ok(()),
+            Err(e) => return Err(AppError::io("Write CLI output", e)),
+        }
+    };
+}
+
 fn help(name: Option<&str>) -> AppResult<()> {
     if let Some(name) = name {
         let spec = Action::parse(name)
             .ok_or_else(|| AppError::new("Unknown action. Run lurker help."))?
             .spec();
-        println!(
+        line!(
             "lurker {} [OPTIONS] {}\n{}\n\nMethods\n  {}\n\nOptions",
             spec.name, spec.operands, spec.purpose, spec.methods
         );
@@ -29,39 +40,39 @@ fn help(name: Option<&str>) -> AppResult<()> {
                 "member" => " PATH".into(),
                 _ => format!(" {}", key.replace('-', "_").to_uppercase()),
             };
-            println!("  --{key}{hint}");
+            line!("  --{key}{hint}");
         }
-        println!("  --color auto|always|never");
+        line!("  --color auto|always|never");
         use Action::*;
-        match spec.action{
-            Create|Encrypt=>println!("\nStorage   lurker {} --method METHOD [--size SIZE] SOURCE\nFiles require --size. Devices require --force. Directories take neither.",name),
-            Open=>println!("\nOpen leaves the vault unlocked without mounting a filesystem."),
-            Close=>println!("\nUnmount before locking. Busy volumes stay open unless native --force succeeds."),
-            Mount|Decrypt=>println!("\nStorage   lurker {} [--method METHOD] SOURCE MOUNTPOINT\nChoose --method veracrypt for an unidentified VeraCrypt volume.",name),
-            ChangeKey=>println!("\nLUKS requires --key-slot. File keys use --private-key and a new --output, except for GnuPG keyring entries."),
-            EnableEncryption=>println!("\nLUKS2 requires a new --header or verified unused space at the end of the device with --reduce-device-size."),
-            DisableEncryption=>println!("\nFor LUKS2 supply --header. Keep the exported header separate from the payload."),
-            MigrateEncryption=>println!("\nUse --method for the new destination and --source-method for an unidentified source. Copies regular files and directories. Original remains intact."),
-            GenerateKeyPair=>println!("\nUse --output for age or OpenSSL, --user-id for GnuPG."),
-            RecipientSet=>println!("\nSpecify the old decryption credential and new recipients. --add requires a public-key-only GnuPG message."),
-            SignatureVerify=>println!("\nSupply the expected full fingerprint or a signer certificate with --ca-file ROOTS."),
+        match spec.action {
+            Create|Encrypt => line!("\nStorage   lurker {} --method METHOD [--size SIZE] SOURCE\nFiles require --size. Devices require --force. Directories take neither.",name),
+            Open => line!("\nOpen leaves the vault unlocked without mounting a filesystem."),
+            Close => line!("\nUnmount before locking. Busy volumes stay open unless native --force succeeds."),
+            Mount|Decrypt => line!("\nStorage   lurker {} [--method METHOD] SOURCE MOUNTPOINT\nChoose --method veracrypt for an unidentified VeraCrypt volume.",name),
+            ChangeKey => line!("\nLUKS requires --key-slot. File keys use --private-key and a new --output, except for GnuPG keyring entries."),
+            EnableEncryption => line!("\nLUKS2 requires a new --header or verified unused space at the end of the device with --reduce-device-size."),
+            DisableEncryption => line!("\nFor LUKS2 supply --header. Keep the exported header separate from the payload."),
+            MigrateEncryption => line!("\nUse --method for the new destination and --source-method for an unidentified source. Copies regular files and directories. Original remains intact."),
+            GenerateKeyPair => line!("\nUse --output for age or OpenSSL, --user-id for GnuPG."),
+            RecipientSet => line!("\nSpecify the old decryption credential and new recipients. --add requires a public-key-only GnuPG message."),
+            SignatureVerify => line!("\nSupply the expected full fingerprint or a signer certificate with --ca-file ROOTS."),
             _=>()
         }
         if matches!(spec.action, Encrypt | Decrypt) {
-            println!("\nFile      lurker {name} --method age|gnupg|openssl [CREDENTIALS] INPUT OUTPUT\nUse --passphrase for a prompt. GnuPG accepts --passphrase-file. CMS accepts a 32-byte --key-file.");
+            line!("\nFile      lurker {name} --method age|gnupg|openssl [CREDENTIALS] INPUT OUTPUT\nUse --passphrase for a prompt. GnuPG accepts --passphrase-file. CMS accepts a 32-byte --key-file.");
         }
         return Ok(());
     }
-    println!("Lurker   ·   Vault / Directory / File\n\nUsage   lurker ACTION [OPTIONS] [--] OPERANDS\n        lurker ACTION --help");
+    line!("Lurker   ·   Vault / Directory / File\n\nUsage   lurker ACTION [OPTIONS] [--] OPERANDS\n        lurker ACTION --help");
     let mut group = "";
     for spec in ACTIONS {
         if group != spec.group {
             group = spec.group;
-            println!("\n{group}")
+            line!("\n{group}")
         }
-        println!("  {:<21} {}", spec.name, spec.purpose);
+        line!("  {:<21} {}", spec.name, spec.purpose);
     }
-    println!("\nStorage   --method luks1|luks2|veracrypt|apple|apfs|geli|cgd|softraid|raid1c\nDirectory --method gocryptfs|cryfs|cryptomator|pefs\nFile      --method age|gnupg|openssl\n\n--cipher aes|serpent|twofish   --size 4GiB   --filesystem NAME\n--key-file FILE   --new-key-file FILE   --recipient RECIPIENT\n--color auto|always|never   --json where supported\nMount access follows filesystem and driver capabilities.");
+    line!("\nStorage   --method luks1|luks2|veracrypt|apple|apfs|geli|cgd|softraid|raid1c\nDirectory --method gocryptfs|cryfs|cryptomator|pefs\nFile      --method age|gnupg|openssl\n\n--cipher aes|serpent|twofish   --size 4GiB   --filesystem NAME\n--key-file FILE   --new-key-file FILE   --recipient RECIPIENT\n--color auto|always|never   --json where supported\nMount access follows filesystem and driver capabilities.");
     Ok(())
 }
 
@@ -113,7 +124,7 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
         .collect::<Vec<_>>();
     match help_args.as_slice() {
         [h] if *h == "--version" || *h == "-V" => {
-            println!("lurker {}", env!("CARGO_PKG_VERSION"));
+            line!("lurker {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
         }
         [h] if *h == "help" || *h == "--help" || *h == "-h" => return help(None),
@@ -169,7 +180,7 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
         }
     };
     if !result.is_empty() {
-        println!("{result}")
+        line!("{result}")
     }
     Ok(())
 }
