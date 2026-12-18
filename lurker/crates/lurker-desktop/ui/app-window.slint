@@ -10,7 +10,7 @@ import "fonts/JetBrainsMono-Regular.ttf";
 import "fonts/JetBrainsMono-Medium.ttf";
 
 export struct Entry { group: string, name: string, title: string, icon: image }
-export struct Field { key: string, label: string, value: string, hint: string, kind: string, choices: [string] }
+export struct Field { key: string, label: string, value: string, hint: string, kind: string, choices: [string], reasons: [string] }
 
 component Small inherits Text {
     font-family: Style.mono; font-size: 11px * Style.z; font-weight: 500;
@@ -42,27 +42,53 @@ component Press inherits Rectangle {
 component Selector inherits Rectangle {
     in property <string> value;
     in property <[string]> items;
+    in property <[string]> reasons;
+    in property <bool> filesystem: false;
+    property <bool> is-default: filesystem && items.length > 0 && value == items[0];
+    property <string> default-reason: is-default && reasons.length > 0 ? reasons[0] : "";
     callback choose(string);
     height: 37px * Style.z; border-radius: 8px * Style.z;
     background: Style.selector; border-color: touch.has-hover ? Style.selector-hover : Style.selector-edge; border-width: 1px;
     accessible-role: combobox; accessible-label: root.value;
     HorizontalLayout { padding-left: 14px * Style.z; padding-right: 13px * Style.z;
         Text { text: root.value == "luks2" ? "LUKS2" : root.value == "luks1" ? "LUKS1" : root.value == "veracrypt" ? "VeraCrypt" : root.value == "openssl" ? "OpenSSL CMS" : root.value == "gnupg" ? "GnuPG" : root.value; font-size: 15px * Style.z; font-weight: 500; color: Style.ink; vertical-alignment: center; overflow: elide; }
+        if root.is-default: Text {
+            text: root.default-reason != "" ? root.default-reason : "Default";
+            color: root.default-reason != "" ? Style.hint : Style.secondary;
+            font-size: 13px * Style.z; vertical-alignment: center; overflow: elide;
+            horizontal-alignment: right;
+        }
+        if root.is-default: Rectangle { width: 10px * Style.z; }
         Image { source: @image-url("icons/chevron-down.svg"); width: 16px * Style.z; colorize: Style.secondary; image-fit: contain; }
     }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+    touch := TouchArea { enabled: root.items.length > 0; mouse-cursor: self.enabled ? pointer : default; clicked => { menu.show(); } }
     menu := PopupWindow {
-        y: root.height + 2px; width: root.width; height: min(7, root.items.length) * 38px * Style.z + 2px;
+        y: root.filesystem ? -self.height - 2px : root.height + 2px; width: root.width; height: min(7, root.items.length) * 38px * Style.z + 2px;
         close-policy: close-on-click-outside;
         Rectangle { background: Style.popover; border-color: Style.edge; border-width: 1px; border-radius: 8px * Style.z; drop-shadow-blur: 12px; drop-shadow-color: Style.popover-shadow; }
         ScrollView {
             VerticalLayout { padding: 1px;
-                for item in root.items: Rectangle {
+                for item[i] in root.items: row := Rectangle {
                     height: 38px * Style.z;
-                    background: option.has-hover ? Style.option-hover : item == root.value ? Style.option-selected : transparent;
-                    Text { x: 14px * Style.z; text: item; color: Style.ink; font-size: 15px * Style.z; vertical-alignment: center; }
+                    property <string> reason: i < root.reasons.length ? root.reasons[i] : "";
+                    property <bool> available: reason == "";
+                    background: !available ? transparent : option.has-hover ? Style.option-hover : item == root.value ? Style.option-selected : transparent;
+                    accessible-role: list-item;
+                    accessible-label: item + (reason != "" ? " · " + reason : "");
+                    accessible-enabled: available;
+                    HorizontalLayout {
+                        padding-left: 14px * Style.z; padding-right: 16px * Style.z; spacing: 12px * Style.z;
+                        Text { text: item; color: row.available ? Style.ink : Style.muted-option; font-size: 15px * Style.z; vertical-alignment: center; }
+                        if root.filesystem: Text {
+                            text: row.reason != "" ? row.reason : i == 0 ? "Default" : "";
+                            color: row.available ? Style.secondary : Style.muted-option;
+                            horizontal-stretch: 1; horizontal-alignment: right; vertical-alignment: center;
+                            font-size: 13px * Style.z; overflow: elide;
+                        }
+                    }
                     option := TouchArea {
-                        mouse-cursor: pointer;
+                        enabled: parent.available;
+                        mouse-cursor: self.enabled ? pointer : default;
                         clicked => {
                             // Closing the popup disposes this row and its selected value.
                             if item != root.value { root.choose(item); }
@@ -88,7 +114,7 @@ component Editor inherits Rectangle {
     property <bool> secret: field.kind == "secret";
     property <bool> browseable: field.kind == "file" || field.kind == "save" || field.kind == "folder";
     height: 39px * Style.z;
-    if field.kind == "select": Selector { items: root.field.choices; value: root.field.value; choose(v) => { root.edit(v); } }
+    if field.kind == "select": Selector { items: root.field.choices; filesystem: root.field.key == "filesystem"; reasons: root.field.reasons; value: root.field.value; choose(v) => { root.edit(v); } }
     if field.kind == "flag": HorizontalLayout {
         spacing: 12px * Style.z; alignment: start;
         Rectangle { y: 13px * Style.z; width: 19px * Style.z; height: self.width; border-color: Style.flag-edge; border-width: 1px; border-radius: 8px * Style.z;
@@ -135,6 +161,9 @@ export component MainWindow inherits Window {
     in-out property <bool> advanced;
     in-out property <int> basic-count;
     callback more;
+    callback destination-edited;
+    in-out property <bool> filesystem-device;
+    in-out property <int> filesystem-revision;
     callback credential(string);
     in-out property <[string]> credentials;
     in-out property <string> auth;
@@ -303,7 +332,10 @@ export component MainWindow inherits Window {
                             if i < root.basic-count || root.advanced: HorizontalLayout {
                                 height: (f.kind == "flag" ? 46px : 57px) * Style.z;
                                 Text { text: f.label; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
-                                Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f; edit(v) => { f.value = v; } browse => { root.browse(i); } }
+                                Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f; edit(v) => {
+                                    f.value = v;
+                                    if f.key == "@source" && root.action == "create" { root.destination-edited(); }
+                                } browse => { root.browse(i); } }
                             }
                         }
                             }

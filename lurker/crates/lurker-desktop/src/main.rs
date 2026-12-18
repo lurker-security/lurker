@@ -1,5 +1,6 @@
 mod appearance;
 mod devices;
+mod filesystems;
 mod helper;
 mod logic;
 
@@ -167,6 +168,9 @@ fn update(window: &MainWindow, index: usize, path: &str) {
     if let Some(mut field) = fields.row_data(index) {
         field.value = path.into();
         fields.set_row_data(index, field);
+        if index == 0 && window.get_action() == "create" {
+            filesystems::refresh(window, false);
+        }
     }
 }
 fn dropped(window: &MainWindow, paths: &[PathBuf]) {
@@ -261,13 +265,24 @@ fn picker(kind: &str) -> Result<Option<String>, String> {
 }
 fn bind(window: &MainWindow) {
     let w = window.as_weak();
+    window.on_destination_edited(move || {
+        if let Some(w) = w.upgrade() {
+            filesystems::refresh(&w, false);
+        }
+    });
+    let w = window.as_weak();
     window.on_more(move || {
         if let Some(w) = w.upgrade() {
             let open = !w.get_advanced();
             w.set_advanced(open);
-            if !open {
+            if open {
+                filesystems::refresh(&w, true);
+            } else {
                 let fields = w.get_fields();
                 for (index, mut f) in fields.iter().enumerate().skip(w.get_basic_count() as usize) {
+                    if f.key == "filesystem" {
+                        continue;
+                    }
                     f.value = f.choices.row_data(0).unwrap_or_default();
                     fields.set_row_data(index, f);
                 }
@@ -538,6 +553,41 @@ mod tests {
         render(&surface);
         assert_eq!(w.get_auth(), "Passphrase");
         assert!(w.get_fields().iter().any(|f| f.kind == "secret"));
+        w.hide().unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn filesystem_popup_ignores_disabled_rows_and_applies_enabled_choices() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(0);
+        w.invoke_choose_action("create".into());
+        // Deterministic installation fixture, independent of the host's tools.
+        w.set_advanced(true);
+        let fields = w.get_fields();
+        let (index, mut fs) = fields
+            .iter()
+            .enumerate()
+            .find(|(_, f)| f.key == "filesystem")
+            .unwrap();
+        assert_eq!(fs.value, "Btrfs");
+        fs.reasons = logic::strings(["", "", "", "Missing mkntfs", "", "", "Missing zpool"]);
+        fields.set_row_data(index, fs);
+        render(&surface);
+        click(&w, 815., 696.);
+        render(&surface);
+        click(&w, 815., 543.);
+        render(&surface);
+        assert_eq!(fields.row_data(index).unwrap().value, "Btrfs");
+        click(&w, 815., 466.);
+        render(&surface);
+        assert_eq!(fields.row_data(index).unwrap().value, "ext4");
+        w.invoke_more();
+        assert_eq!(fields.row_data(index).unwrap().value, "ext4");
         w.hide().unwrap();
     }
 
