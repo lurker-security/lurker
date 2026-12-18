@@ -23,7 +23,7 @@ class PermissionSelection(unittest.TestCase):
         hosts = {name: dict(allow_reboot=name != "macos", allow_hardware_stress_tests=name != "macos",
                             allow_physical_device_tests=False, devices=[]) for name in HOST_IDS}
         catalog, rows = assigned_catalog(hosts, {})
-        self.assertEqual(len(rows), 1886 - 32)
+        self.assertEqual(len(rows), 2114 - 32)
         self.assertEqual(sum("allow_reboot" in required_permissions(r) for r in catalog["recipes"].values()), 56)
         self.assertEqual({row["host"] for row in rows if row["id"] == "V01"}, set(HOST_IDS))
         partitions = [r for r in catalog["recipes"].values()
@@ -49,7 +49,7 @@ class PermissionSelection(unittest.TestCase):
         for name in hosts:
             if name.endswith("bsd"):
                 hosts[name]["devices"] = [{"kind": "guest-disk"}]
-        self.assertEqual(len(assigned_catalog(hosts, {})[1]), 1886)
+        self.assertEqual(len(assigned_catalog(hosts, {})[1]), 2114)
 
     def test_all_forty_mac_refusals_and_recovery_routes_use_installed_fixtures(self):
         from collections import Counter
@@ -138,7 +138,7 @@ class PackageOnlyCatalog(unittest.TestCase):
             retained = catalog["recipes"][by_key[primary]["recipe_sha256"]]
             self.assertEqual(original, retained | {k: original[k] for k in ("key", "id", "suite")})
         self.assertEqual(set(by_key), expected.keys() - omitted)
-        self.assertEqual(len(by_key), 1886)
+        self.assertEqual(len(by_key), 2114)
         for identifier in ("B05", "B06"):
             self.assertEqual({row["host"] for row in rows if row["id"] == identifier}, set(HOST_IDS))
         for row in rows:
