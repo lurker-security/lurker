@@ -60,7 +60,12 @@ opened at each phase. Never collect secret buffers or raw mapper tables.
   case. Reject a forged filesystem request, substituted object, wrong
   session, wrong caller, replay and stale mount identity. Verify that
   authorization for formatting never permits a generic write or unlock.
-  Test the case where an inner filesystem is identified only after unlock.
+- [ ] In both clients, mount an Unprivileged vault whose filesystem is
+  unknown until unlock. Verify one unlock and no administrator prompt
+  for a user mount. For a mount requiring authorization, verify the OS
+  prompt follows detection and approval continues the same session.
+  Check that cancellation leaves no new mount, no credential replay
+  and no privileged crypto process. Preserve any pre-existing session.
 - [ ] Test ordinary user, unrelated UID and same-UID processes separately.
   Verify actual root-directory permissions and mount flags. Check exposure
   of raw paths, child descriptors, keyrings, core files, crash logs and
