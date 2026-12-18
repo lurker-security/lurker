@@ -13,7 +13,7 @@ from lurker_lab.suites.planning.capacity import GIB, case_capacity
 from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.linux.linux_cross_mode import cross_mode_recipe, cross_mode_recipes
 from lurker_lab.suites.linux.linux_cross_mode_lifecycle import (
-    PRIVILEGED, USER, USER_LUKS_HOSTS, Interchange, command, lifecycle_recipe, mode_pairs,
+    PRIVILEGED, USER, USER_LUKS_HOSTS, Interchange, command, lifecycle_recipe, login_workers, mode_pairs,
 )
 from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.suites.linux.linux_cross_mode_control import CrossMode, prove_kernel_backing
@@ -148,6 +148,26 @@ class CrossModeTests(unittest.TestCase):
             volume.target = Path('/fixture/mount')
             self.assertFalse(Interchange.cleanup(volume)['clean'])
         volume.case.cleanup_operation.assert_not_called()
+
+    def test_new_user_mount_rejects_provider_substitution_elevated_workers_and_pid_reuse(self):
+        owner = {'version': 2, 'provider': 'luks1_v1', 'owner_uid': 1200, 'filesystem_mount_id': 5,
+                 'raw_mount_id': 4, 'process': {'pid': 50, 'start_time': 789},
+                 'crypto_process': {'pid': 51, 'start_time': 789}}
+        scope = 'lurker_lab.suites.linux.linux_cross_mode_lifecycle.'
+        process = {'state': 'S', 'start_ticks': 789}
+        def status(pid, name):
+            return (f'Pid: {pid}\nTgid: {pid}\nUid: 1200 1200 1200 1200\nGid: 100 100 100 100\n'
+                    'CapEff: 0\nCapPrm: 0\nCapAmb: 0\n').encode()
+        with patch(scope + 'linux_process_stat', return_value=process), patch(scope + 'linux_proc_bytes', side_effect=status):
+            self.assertEqual(login_workers(owner, 'luks1', 1200, 100, 5, 4)['crypto']['pid'], 51)
+            for change in ({'provider': 'luks2_v1'}, {'owner_uid': 0}, {'version': 1}, {'raw_mount_id': 6},
+                           {'crypto_process': owner['process']}, {'process': {'pid': 50, 'start_time': 790}}):
+                with self.assertRaises(ValueError):
+                    login_workers(owner | change, 'luks1', 1200, 100, 5, 4)
+            for raw in (status(50, 'status').replace(b'CapEff: 0', b'CapEff: 1'),
+                        status(50, 'status').replace(b'1200 1200', b'1200 0')):
+                with patch(scope + 'linux_proc_bytes', return_value=raw), self.assertRaises(ValueError):
+                    login_workers(owner, 'luks1', 1200, 100, 5, 4)
 
     def test_race_requires_one_matching_live_mount_and_no_signal_exit(self):
         with tempfile.TemporaryDirectory() as directory:

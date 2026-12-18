@@ -8,6 +8,7 @@ from pathlib import Path
 import secrets
 import uuid
 
+from lurker_lab.common.linux_process_birth import linux_proc_bytes, linux_process_stat
 from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.suites.directories.directory_payload import directory_payload_actions
@@ -35,6 +36,7 @@ from .linux_luks2_profile import read_luks2_profile
 from .linux_plain_btrfs import plain_tool
 from .linux_state import storage_restored
 from .linux_process_fds import linux_fdinfo
+from .linux_process_identity import decode_linux_process_status
 from .linux_userspace_file import PHASES, UserspaceFile, decode_raw_btrfs
 from .opensuse_ufs2_access import unrelated_access_denied
 
@@ -121,6 +123,35 @@ def command(binary, method, mode, action, source, target, *, cipher=None, key=No
     elif action == 'mount':
         argv.append(str(target))
     return argv
+
+
+def login_worker(claim, uid, gid):
+    """Prove the recorded birth and host credentials without reading worker arguments."""
+    pid = claim['pid']
+    first = linux_process_stat(pid)
+    status = linux_proc_bytes(pid, 'status')
+    ids = decode_linux_process_status(status, pid)
+    caps = [int(line.split(b':', 1)[1], 16) for line in status.splitlines()
+            if line.startswith((b'CapEff:', b'CapPrm:', b'CapAmb:'))]
+    last = linux_process_stat(pid)
+    if (type(claim['start_time']) is not int or first['start_ticks'] != claim['start_time']
+            or first['start_ticks'] != last['start_ticks'] or last['state'] in {'Z', 'X', 'x'}
+            or ids['uids'] != [uid] * 4 or ids['gids'] != [gid] * 4 or caps != [0, 0, 0]):
+        raise ValueError('Login worker birth or authority differs from the verified session')
+    return {'pid': pid, 'start_ticks': first['start_ticks'], **ids, 'capabilities_clear': True}
+
+
+def login_workers(session, method, uid, gid, mount_id, raw_mount_id):
+    expected = {'veracrypt': 'veracrypt4', 'luks1': 'luks1_v1', 'luks2': 'luks2_v1'}[method]
+    if (session['version'] != 2 or session['provider'] != expected or session['owner_uid'] != uid
+            or session['filesystem_mount_id'] != mount_id or session['raw_mount_id'] != raw_mount_id):
+        raise ValueError('New login session provider, owner or mounts differ from the requested operation')
+    workers = {'provider': expected, 'filesystem': login_worker(session['process'], uid, gid)}
+    if method != 'veracrypt' or session['crypto_process'] is not None:
+        workers['crypto'] = login_worker(session['crypto_process'], uid, gid)
+        if workers['crypto']['pid'] == workers['filesystem']['pid']:
+            raise ValueError('The filesystem and cryptographic workers must be separate')
+    return workers
 
 
 class Interchange(UserspaceFile):
@@ -259,7 +290,12 @@ class Interchange(UserspaceFile):
         if mode == USER:
             mount = self.observe(label, cleanup=cleanup)
             provider = 'lurker-veracrypt' if self.method == 'veracrypt' else 'lurker-luks'
-            binding = {'raw_mount_id': self.raw_mount_id}
+            [session] = self.runtime.glob('volume-*/session.json')
+            descriptor = os.open(session, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(descriptor, 'rb') as stream:
+                workers = login_workers(json.loads(stream.read(65536)), self.method, self.identity.uid, os.getgid(),
+                                        row[0], self.raw_mount_id)
+            binding = {'raw_mount_id': self.raw_mount_id, 'workers': workers}
             filesystem_uuid = self.raw_uuid()
         else:
             inspect = self.case.cleanup_operation if cleanup else self.case.operation
