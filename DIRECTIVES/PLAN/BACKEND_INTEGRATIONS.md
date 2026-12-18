@@ -9,10 +9,9 @@ The [support catalog](../SPECS/CATALOGS/README.md) distinguishes stable
 and experimental paths. A target stays unqualified until the packaged
 implementation passes the applicable [native cases](../TEST_SUITES/README.md).
 
-Apply the [file vault privilege plan](VAULT_PRIVILEGE_MODES/README.md)
-to Linux LUKS1 and LUKS2 and to each VeraCrypt integration, including
-NetBSD and the DragonFly tcplay subset. Verify crypto authority separately
-from any authorization for filesystem work.
+The [file vault privilege plan](VAULT_PRIVILEGE_MODES/README.md) covers
+only [existing implementations](VAULT_PRIVILEGE_MODES/PLATFORMS.md#current-implementations).
+Keep the new ports below independent of privilege selection.
 
 ## Integration order
 

@@ -124,10 +124,9 @@ AC-6 and SC-39 give review criteria for least privilege and process isolation.
   rights. On OpenBSD narrow `pledge` promises and lock `unveil` paths per
   role. On macOS verify the packaged engine's identity and confirm that
   any filesystem authorization leaves VeraCrypt in the login session.
-  On NetBSD and DragonFly verify native process,
-  descriptor, filesystem and resource restrictions individually. Record
-  missing protections. Never equate embedded LKL's internal UID with
-  host privilege isolation.
+  On DragonFly verify native process, descriptor, filesystem and
+  resource restrictions individually. Record missing protections.
+  Never equate embedded LKL's internal UID with host privilege isolation.
 
 **Basis.** The NSA SELinux paper addresses confinement and mandatory
 policy. Watson et al. demonstrate capability-based decomposition on

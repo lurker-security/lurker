@@ -2,28 +2,28 @@
 
 Status — TODO
 
+## Current implementations
+
+This table lists the crypto paths in the [current file vault backends](../../SPECS/CATALOGS/VAULTS.md).
+A dash means no implementation. The columns describe execution authority.
+Availability of a user-facing selector and native qualification are separate.
+
+| Platform | File vault | Privileged | Unprivileged |
+| --- | --- | --- | --- |
+| Linux × 6 | LUKS2 | cryptsetup and dm-crypt | — |
+| Linux × 6 | LUKS1 | cryptsetup and dm-crypt | — |
+| Linux × 6 | VeraCrypt | cryptsetup TCRYPT | Private VeraCrypt and LKL |
+| macOS | VeraCrypt | — | Upstream login session |
+| FreeBSD | VeraCrypt | Private VeraCrypt and md | — |
+| OpenBSD | VeraCrypt | Private VeraCrypt and vnd | — |
+| DragonFly BSD | VeraCrypt | Private tcplay subset | — |
+| DragonFly BSD | LUKS1 | Native cryptsetup | — |
+
 Apply the [mode contract](README.md#acceptance-contract) and
 [upstream evidence](../../../docs/research/vault-privilege-modes.md).
-These are engineering targets. “Existing” means a code path to verify.
-“Candidate” and “Blocked” stay disabled in clients until qualified.
-An authorized filesystem step may be used in Unprivileged mode when the
-crypto engine stays under the caller's identity. Evaluate the entire
-lifecycle including raw open separately from a normal filesystem mount.
-
-| File vault target | Privileged | Unprivileged | First decisive check |
-| --- | --- | --- | --- |
-| Linux × 6, LUKS2 | Existing dm-crypt | Candidate private cryptsetup storage backend | Stock dm-crypt exchanges 4 KiB-sector AES writes with the user engine |
-| Linux × 6, LUKS1 | Existing dm-crypt | Candidate same engine, separate format checks | Same test with PBKDF2 and 512-byte sectors |
-| Linux × 6, VeraCrypt | Existing cryptsetup TCRYPT | Existing private VeraCrypt and LKL | Both selectable by a non-root caller, sequential interoperability |
-| macOS, VeraCrypt | Unavailable by design | Upstream login-session route only | Verify filesystem authority for exFAT, APFS and ZFS separately |
-| FreeBSD, VeraCrypt | Existing private VeraCrypt and md | Candidate file-only engine with user FUSE or filesystem broker | Remove root crypto and prove user-sector persistence |
-| OpenBSD, VeraCrypt | Existing private VeraCrypt and vnd | Blocked with current engine, even for open only | Root handles credentials before the inner filesystem mount |
-| NetBSD, VeraCrypt | Candidate, engine missing | Candidate, engine missing | Establish a compatible maintained engine before either route |
-| DragonFly BSD, VeraCrypt | Existing private tcplay subset | Blocked with current engine and stable interfaces | No qualified user payload path independent of native mapping |
-| DragonFly BSD, LUKS1 | Existing legacy native adapter | Blocked with current adapter | Preserve existing behavior, no inference from Linux |
-| DragonFly BSD, LUKS2 | No native adapter | No user adapter | Outside the Linux LUKS2 target, keep unavailable |
-
-Other non-Linux LUKS ports remain in [native integration work](../BACKEND_INTEGRATIONS.md).
+Evaluate the entire lifecycle including raw open separately from a normal
+filesystem mount. Assess any necessary filesystem authorization separately
+from the crypto mode.
 Follow [stable eligibility](../../SPECS/DEVELOPMENT.md). Exclude custom host
 kernels, development OS features, network storage relays, guest appliances
 and whole-volume plaintext scratch copies. Record exactly which filesystem,
@@ -122,7 +122,8 @@ provider or authority is missing if an experiment stops.
 ### Per-distribution qualification
 
 Use [Linux setup](../../ENVIRONMENT_SETUP/LINUX.md) and its native package
-tools. Test all six choices on **each** row. Record installed versions,
+tools. Check both mode choices for all three formats on **each** row.
+Test refusal for unavailable modes. Record installed versions,
 effective policy, architecture, booted kernel, cryptsetup backports, crypto
 library features and FUSE permissions. Never assume a family-wide pass.
 
@@ -145,7 +146,7 @@ probes and installed tests decide availability.
 - https://doc.opensuse.org/release-notes/x86_64/openSUSE/Leap/16.1/html/release-notes-leap-161/
 - https://packages.gentoo.org/packages/sys-fs/cryptsetup
 
-## 2. VeraCrypt outside Linux
+## 2. Existing vault engines outside Linux
 
 Use the [filesystem catalog](../../SPECS/CATALOGS/FILESYSTEMS.md) to filter
 older platform case tables. For every proposed split, prove regular-file
@@ -204,23 +205,12 @@ broker can never supply missing user-level cryptography.
   only. Start with FFS and verify the actual vnd credentials on each I/O.
   https://man.openbsd.org/fuse_chan_fd.3
 
-### NetBSD
-
-- [ ] Coordinate with the pending native VeraCrypt port. First verify a
-  supported build or a maintainable private upstream adaptation against
-  stock VeraCrypt files. No CGD substitution or homemade header reader.
-  For Privileged, prove private image attachment, vnd geometry, WAPBL
-  flush and detach. For Unprivileged, test PUFFS permissions, ReFUSE and
-  `rump_ffs` on FFS images. Prove cache coherence, locking, credential
-  isolation, namespace changes and recovery. Keep both disabled until
-  each has its own evidence. Directory-engine success is insufficient.
-
 ### DragonFly BSD
 
 - [ ] Grey out Unprivileged for both LUKS1 and VeraCrypt. Report the
   privileged encrypted-file attachment and mapper dependency, even for
   raw open. Do not enable either based on FUSE presence, filesystem
-  authorization or group membership. Keep LUKS2 unavailable in both modes.
+  authorization or group membership.
 - [ ] Keep the native privileged `lurker-tcplay` subset. Check the pinned
   source, wrapper, `SHA512-VC`, password/keyfile limits, native mapping
   identity, full initialization and final ciphertext sync. Test interchange

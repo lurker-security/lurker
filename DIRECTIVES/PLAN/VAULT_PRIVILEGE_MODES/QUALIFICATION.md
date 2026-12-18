@@ -20,19 +20,19 @@ mount each answer a different question. None proves a writable lifecycle.
   expected results including disabled states. Do not use the product's
   discovery output to decide which product cases to skip.
 - [ ] Record a separate result for each [reference host](../../TEST_SUITES/SCOPE.md#upstream-test-machines).
-  The initial Linux Btrfs target is 6 distributions × 3 formats × 2 modes
-  × 3 ciphers × 2 credential classes = **216** creation combinations
-  (36 per host), before additional filesystems, clients, failures or
-  cross-mode tests. Use real create profiles. Expand to every claimed
+  The current Linux Btrfs baseline covers privileged LUKS1, privileged
+  LUKS2 and both VeraCrypt paths. That gives 6 distributions × 4 paths
+  × 3 ciphers × 2 credential classes = **144** creation combinations
+  (24 per host). Add the same cipher and credential coverage for each
+  newly implemented mode before enabling it. Use real create profiles.
+  Expand to every claimed
   [stable filesystem](../../SPECS/CATALOGS/FILESYSTEMS.md) by operation.
   Keep missing host support visible. Never infer a pass from a sibling row.
-- [ ] Cover VeraCrypt independently on the other five hosts. Exercise
-  each admitted native implementation and every unavailable selection.
-  Require refusals for both NetBSD modes pending the port, for OpenBSD
-  Unprivileged and for DragonFly Unprivileged on VeraCrypt and LUKS1.
-  Keep DragonFly LUKS2 unavailable. Check for refusal before secret input,
-  authorization, file creation, attachment or mutation. Update the expected
-  result only with independent evidence for a new route.
+- [ ] Generate mode cases only for [implemented vaults](PLATFORMS.md#current-implementations).
+  Exercise VeraCrypt independently on macOS, FreeBSD, OpenBSD and
+  DragonFly BSD. Include DragonFly LUKS1. For each unavailable mode,
+  require refusal before secret input, authorization, file creation,
+  attachment or mutation. Verify that both clients agree.
 - [ ] On the assigned Apple silicon Mac, verify omitted mode and explicit
   Unprivileged use the same VeraCrypt file workflow through close. Check
   that discovery and the desktop keep Privileged unavailable. Reject the

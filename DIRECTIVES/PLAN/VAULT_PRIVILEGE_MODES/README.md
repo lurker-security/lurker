@@ -2,19 +2,18 @@
 
 Status — TODO
 
-Implement **Privileged** and **Unprivileged** for LUKS1, LUKS2 and
-VeraCrypt wherever a verified route exists. Treat the two LUKS versions as
-independent compatibility targets within each LUKS mode. The four
-method-family and privilege combinations give **six Linux choices**.
+Limit privilege selection to [implemented file vaults](PLATFORMS.md#current-implementations).
+Cover LUKS1, LUKS2 and VeraCrypt on all six Linux distributions, VeraCrypt
+on macOS, FreeBSD and OpenBSD, and LUKS1 and VeraCrypt on DragonFly BSD.
+Exclude new OS ports and physical devices.
+
+Qualify **Privileged** and **Unprivileged** independently for each
+existing backend. Enable only verified modes. Treat the two LUKS versions
+as independent compatibility targets within each mode.
 Use [the evidence and limitations](../../../docs/research/vault-privilege-modes.md)
 and the [backend registry plan](../BACKEND_REGISTRY.md).
 
-Scope LUKS1 and LUKS2 to all six Linux distributions. Preserve DragonFly
-LUKS1 and evaluate its constraints alongside tcplay. Assess VeraCrypt on
-all eleven hosts, including the prospective [NetBSD integration](../BACKEND_INTEGRATIONS.md).
-Do not expand physical-device scope or change current support claims here.
-
-- [Platform decisions, Linux implementation and porting tasks](PLATFORMS.md)
+- [Current implementations and work per platform](PLATFORMS.md)
 
 - [Hardening tasks, threat boundaries and supporting research](SECURITY.md)
 
@@ -189,7 +188,7 @@ lurker unmount /home/alex/vault
 
 1. Land the registry contract, migration tests and authority checks before
    either frontend can offer a new route. First make current Linux paths
-   independently selectable and enforce explicit refusals on all hosts.
+   independently selectable and enforce explicit refusals on each target.
 2. Qualify Linux login-user LUKS2 and LUKS1 separately. In parallel, audit
    actual authority on existing macOS and BSD paths. Gate each new adapter
    independently. Keep unavailable modes disabled with a reason.

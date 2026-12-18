@@ -227,16 +227,6 @@ independent VeraCrypt sector service or proof of a keyless handoff.
 - https://raw.githubusercontent.com/openbsd/src/master/sys/dev/vnd.c#L385
 - https://raw.githubusercontent.com/veracrypt/VeraCrypt/7afc449f2bc69366e8b67b82ad66201325d318c3/src/Core/Unix/OpenBSD/CoreOpenBSD.cpp
 
-**NetBSD.** No current VeraCrypt adapter. PUFFS permits a useful
-investigation. NetBSD's `rump_ffs` can serve an FFS image in userspace,
-avoiding the usual vnode device. Kantee describes the security and
-development rationale. This supplies neither VeraCrypt support nor proof
-that a nested image path, cache flushing and writable operation will work.
-
-- https://man.netbsd.org/secmodel_extensions.9
-- https://man.netbsd.org/rump_ffs.8
-- https://www.usenix.org/legacy/event/usenix09/tech/full_papers/kantee/kantee_html/
-
 **DragonFly BSD 6.4.2.** Keep both existing methods privileged only.
 In the [BSD file-open workflow](../../lurker/crates/lurker-core/src/bsd.rs),
 `attach_backing` associates the **encrypted** file with a vnode disk
@@ -246,7 +236,7 @@ node defaults to root/operator 0640. The two engines then diverge.
 
 - [LUKS1](../../lurker/crates/lurker-core/src/bsd/dragonfly/linear.rs)
   uses a protected metadata copy and a linear mapping, then native
-  cryptsetup. LUKS2 has no DragonFly adapter in the catalog.
+  cryptsetup.
 - The [tcplay wrapper](../../lurker/native/dragonflybsd/tcplay/wrapper.c)
   accepts a vnode device for file vaults, checks its VeraCrypt subset,
   and supplies the volume key to a device-mapper `crypt` target. The
