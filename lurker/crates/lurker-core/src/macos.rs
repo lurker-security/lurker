@@ -843,6 +843,23 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
     } else {
         secret(c.passphrase.as_deref(), false)?
     };
+    if kind == VolumeType::Veracrypt && device.is_none() {
+        pass.push(b'\n');
+        if c.open_only {
+            filesystems::open_file(&source, &pass, c.readonly, c.keyfile.as_deref())?;
+            output.success(&format!("Unlocked {}", source.display()));
+        } else {
+            filesystems::mount_file(
+                &source,
+                &mountpoint,
+                &pass,
+                c.readonly,
+                c.keyfile.as_deref(),
+            )?;
+            output.msg2(&format!("Mounted {} at {}", source.display(), mountpoint.display()));
+        }
+        return Ok(());
+    }
     let (program, mut arguments) = if kind == VolumeType::Apple {
         pass.push(0);
         // Honor stored ownership instead of Darwin's removable-volume
@@ -876,14 +893,7 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
         if c.readonly {
             a.push("--mount-options=ro".into());
         }
-        (
-            if let Some(program) = device_program {
-                program
-            } else {
-                require_veracrypt()?
-            },
-            a,
-        )
+        (device_program.ok_or_else(|| AppError::new("Missing device backend."))?, a)
     };
     arguments.push(source.as_os_str().into());
     if kind == VolumeType::Veracrypt {
@@ -902,25 +912,6 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
         return Ok(());
     }
     if let Err(error) = checked(&program, &arguments, Some(&pass)) {
-        if kind == VolumeType::Veracrypt
-            && device.is_none()
-            && (error.message.contains("no mountable file systems")
-                || error.message.contains("Unable to invoke task"))
-            && filesystems::mount_missing(
-                &source,
-                &mountpoint,
-                &pass,
-                c.readonly,
-                c.keyfile.as_deref(),
-            )?
-        {
-            output.msg2(&format!(
-                "Mounted {} at {}",
-                source.display(),
-                mountpoint.display()
-            ));
-            return Ok(());
-        }
         if kind == VolumeType::Apple
             && error.message.contains("no mountable file systems")
             && filesystems::mount_apple_missing(&source, &mountpoint, &pass, c.readonly)?

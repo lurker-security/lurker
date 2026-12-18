@@ -12,6 +12,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 mod guardian;
 mod native_format;
+mod native_mount;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 enum Kind {
@@ -369,6 +370,16 @@ struct OpenImage {
     device: PathBuf,
     apple: bool,
 }
+
+pub(super) fn open_file(
+    source: &Path,
+    pass: &[u8],
+    readonly: bool,
+    keyfile: Option<&Path>,
+) -> AppResult<()> {
+    open_image(source, pass, readonly, keyfile, false).map(|_| ())
+}
+
 fn open_image(
     source: &Path,
     pass: &[u8],
@@ -376,6 +387,21 @@ fn open_image(
     keyfile: Option<&Path>,
     detach_native: bool,
 ) -> AppResult<OpenImage> {
+    authority::require_login()?;
+    if !fs::symlink_metadata(source).is_ok_and(|m| m.is_file()) {
+        return Err(AppError::new("VeraCrypt file access requires a regular file."));
+    }
+    let pinned = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
+        .open(source)
+        .map_err(|e| AppError::io("Pin VeraCrypt file", e))?;
+    let metadata = pinned
+        .metadata()
+        .map_err(|e| AppError::io("Inspect VeraCrypt file", e))?;
+    if !metadata.is_file() {
+        return Err(AppError::new("VeraCrypt file access requires a regular file."));
+    }
     let mut arguments = args(&[
         "-t",
         "--mount",
@@ -391,35 +417,59 @@ fn open_image(
         arguments.push("--mount-options=ro".into());
     }
     arguments.push(source.into());
-    checked(&require_veracrypt()?, &arguments, Some(pass))?;
-    let result = identified_image(source).and_then(|image| {
-        if detach_native {
-            checked(
-                Path::new(HDIUTIL),
-                &["detach".into(), image.device.as_os_str().into()],
-                None,
-            )?;
-        }
-        Ok(image)
+    let program = require_veracrypt()?;
+    let unchanged = || fs::symlink_metadata(source).is_ok_and(|m| {
+        m.is_file() && (m.dev(), m.ino(), m.len()) == (metadata.dev(), metadata.ino(), metadata.len())
     });
-    if result.is_err() {
-        close_crypto(source)?;
+    if !unchanged() {
+        return Err(AppError::new("VeraCrypt file changed before unlock."));
     }
-    result
+    checked(&program, &arguments, Some(pass))?;
+    let image = identified_image(source)?;
+    if !unchanged() {
+        return Err(AppError::new("VeraCrypt file changed during unlock. Preserving the session."));
+    }
+    if detach_native {
+        if let Err(error) = checked(
+            Path::new(HDIUTIL),
+            &["detach".into(), image.device.as_os_str().into()],
+            None,
+        ) {
+            close_identified_crypto(source, &image.path)?;
+            return Err(error);
+        }
+    }
+    Ok(image)
 }
 fn identified_image(source: &Path) -> AppResult<OpenImage> {
-    let volume = read_veracrypt_volumes(false)?
+    let mut matches = read_veracrypt_volumes(false)?
         .into_iter()
-        .find(|volume| same_path(&volume.source, source))
+        .filter(|volume| same_path(&volume.source, source));
+    let volume = matches
+        .next()
         .ok_or_else(|| AppError::new("VeraCrypt did not publish the authenticated volume."))?;
+    if matches.next().is_some()
+        || volume.devices.len() != 1
+        || authority::mode(&volume) != crate::PrivilegeMode::Unprivileged
+    {
+        return Err(AppError::new("Cannot verify one login-user VeraCrypt provider. Preserving the session."));
+    }
     let device = volume
         .devices
         .first()
         .ok_or_else(|| AppError::new("VeraCrypt has no identified auxiliary virtual device."))?;
-    let image = images()?
+    let mut matching_images = images()?
         .into_iter()
-        .find(|image| image.entities.iter().any(|entity| &entity.device == device))
+        .filter(|image| image.entities.iter().any(|entity| &entity.device == device));
+    let image = matching_images
+        .next()
         .ok_or_else(|| AppError::new("Cannot identify VeraCrypt's decrypted image."))?;
+    if matching_images.next().is_some()
+        || image.encrypted
+        || image.owner.is_some_and(|owner| owner != crate::effective_uid())
+    {
+        return Err(AppError::new("VeraCrypt's decrypted device has ambiguous ownership."));
+    }
     let path = existing(&image.path)?;
     let metadata = fs::symlink_metadata(&path)
         .map_err(|e| AppError::io("Cannot inspect decrypted image", e))?;
@@ -1810,13 +1860,13 @@ fn start_driver(
     }
 }
 
-pub(super) fn mount_missing(
+pub(super) fn mount_file(
     source: &Path,
     mountpoint: &Path,
     pass: &[u8],
     readonly: bool,
     keyfile: Option<&Path>,
-) -> AppResult<bool> {
+) -> AppResult<()> {
     let registry = Registry::lock()?;
     if registry
         .sessions()?
@@ -1831,17 +1881,24 @@ pub(super) fn mount_missing(
     let result = (|| {
         let kind = opened_image_kind(&image);
         if let Some(kind) = kind {
+            if let Some(filesystem) = CreateFilesystem::parse(kind.name()) {
+                filesystem.require_stable("macos")?;
+            }
             require_persistent_driver(kind)?;
         }
         if kind == Some(Kind::Ntfs) {
             start_native_ntfs(&registry, source, mountpoint, &image, readonly)
-        } else {
-            if kind.is_none()
-                && Path::new("/usr/local/zfs/bin/zdb").exists()
+        } else if kind.is_none() {
+            if native_mount::mount(&image, mountpoint, readonly)? {
+                return Ok(true);
+            }
+            if Path::new("/usr/local/zfs/bin/zdb").exists()
                 && zfs::discover_device(&image.device, &image.path)?.is_some()
             {
                 return Err(veracrypt_zfs_unavailable());
             }
+            Ok(false)
+        } else {
             checked(
                 Path::new(HDIUTIL),
                 &["detach".into(), image.device.as_os_str().into()],
@@ -1856,9 +1913,15 @@ pub(super) fn mount_missing(
             .iter()
             .any(|(_, session)| same_path(&session.source, source))
     {
+        if mount_identity(mountpoint)?.is_some() {
+            return Err(AppError::new("An unexpected mount remains. Preserving the VeraCrypt session."));
+        }
         close_identified_crypto(source, &image.path)?;
     }
-    result
+    if !result? {
+        return Err(AppError::new("No supported filesystem on this VeraCrypt file."));
+    }
+    Ok(())
 }
 pub(super) fn unmount(target: &Path, kind: VolumeType) -> AppResult<bool> {
     if !registry_path().exists() {
