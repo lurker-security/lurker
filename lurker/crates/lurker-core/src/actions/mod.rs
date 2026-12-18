@@ -2,6 +2,7 @@
 //! strings and secrets are supplied separately, never as command arguments.
 #[cfg(target_os = "linux")]
 mod luks;
+mod metadata;
 mod native;
 mod route;
 pub use route::{matches_session, Route};

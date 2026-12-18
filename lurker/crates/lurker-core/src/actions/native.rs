@@ -62,6 +62,12 @@ impl Request {
         {
             return Err(AppError::new("Select a supported method for this action."));
         }
+        if (kind.is_directory() || matches!(kind, VolumeType::Raid1c | VolumeType::Cgd))
+            && (matches!(self.action, MetadataDump | MetadataBackup | MetadataRestore)
+                || self.has("backup"))
+        {
+            return self.metadata(kind);
+        }
         #[cfg(target_os = "linux")]
         if matches!(
             kind,
