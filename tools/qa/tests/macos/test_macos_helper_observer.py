@@ -40,10 +40,12 @@ class MacHelperObserverTest(unittest.TestCase):
     def test_next_action_waits_for_original_desktop_after_last_helper(self):
         self.events = [HelperEvent(9, (52, 3), (40, 1)), HelperEvent(11, (52, 3), status=0),
                        HelperEvent(10, (55, 3), (40, 1), refresh=True)]
-        self.observer.wait_refresh(40)
+        self.observer.terminal.wait.return_value = False
+        self.observer.wait_action(40, 7)
+        self.events.append(HelperEvent(12, (56, 4), (40, 1)))
         with self.assertRaisesRegex(ValueError, 'missing event'):
-            self.observer.wait_refresh(40, 7)
-        self.events.append(HelperEvent(12, (56, 4), (40, 1), refresh=True))
-        self.observer.wait_refresh(40, 7)
+            self.observer.wait_action(40, 7)
+        self.events.append(HelperEvent(13, (56, 4), status=0))
+        self.observer.wait_action(40, 7)
         with self.assertRaisesRegex(ValueError, 'missing event'):
-            self.observer.wait_refresh(43, 7)
+            self.observer.wait_action(43, 7)

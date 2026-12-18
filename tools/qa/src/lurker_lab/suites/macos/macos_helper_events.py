@@ -122,8 +122,7 @@ def refusal_evidence(events, desktop_pid, controller_pid, controls):
             or not first.parent or first.parent[0] != controller_pid or first.parent != second.parent
             or first.process == second.process or first.process[0] != before or second.process[0] != after
             or not first.time < first_exit.time < desktop.time < second.time < second_exit.time
-            or not any(e.refresh and e.parent == desktop.process and first_exit.time < e.time < desktop.time
-                       for e in events)):
+            or any(e.refresh and e.parent != desktop.process for e in events)):
         raise ValueError('Mac observer controls do not bracket the original desktop')
     for start, finish in ((first, first_exit), (second, second_exit)):
         if (start.desktop_exit or finish.desktop_exit or finish.parent or finish.status != 0

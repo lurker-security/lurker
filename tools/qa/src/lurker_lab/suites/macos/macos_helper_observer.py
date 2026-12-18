@@ -72,21 +72,22 @@ class MacHelperObserver:
             time.sleep(0.05)
         raise ValueError('missing native Mac process event')
 
-    def wait_refresh(self, desktop_pid, start=None):
+    def wait_action(self, desktop_pid, start):
+        # The action form dismisses a result dialog. Session queries now run
+        # only on request. Require successful exits, including any capability probe.
         def complete(events):
             if self.terminal.is_set():
-                raise ValueError('Mac desktop ended during volume refresh')
-            queries = [e for e in events if e.refresh and e.parent[0] == desktop_pid]
-            if start is None:
-                return bool(queries)
+                raise ValueError('Mac desktop ended during helper operation')
             helpers = [e for e in events if not e.refresh and e.parent and e.parent[0] == desktop_pid
                        and e.time >= start]
-            if not helpers:
-                return False
-            done = [e for e in events if not e.parent and e.status == 0
-                    and any(e.process == h.process and e.time >= h.time for h in helpers)]
-            return len(done) == len(helpers) and any(q.time > max(e.time for e in done) for q in queries)
-        self.wait_for(complete, 90 if start else 10)
+            return bool(helpers) and all(any(not e.parent and e.status == 0 and e.process == h.process
+                                             and e.time >= h.time for e in events) for h in helpers)
+
+        self.wait_for(complete, 90)
+        # Allow the event loop to present the result before sending Escape.
+        if self.terminal.wait(0.35):
+            raise ValueError('Mac desktop closed before showing its result')
+        self.wait_for(complete, 90)
 
     def control(self, environment):
         if not self.controller:

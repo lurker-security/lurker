@@ -58,11 +58,11 @@ class MacWindowInput:
 
     def shortcut(self, name):
         # winit forwards Command as a separate modifier event to Slint.
-        code = {'select-all': 0, 'manage': 19, 'submit': 36, 'tab': 48}[name]
+        code = {'select-all': 0, 'escape': 53}[name]
         target = self.target()
         command = 1 << 20
         sequence = [(code, True, 0), (code, False, 0)]
-        if name != 'tab':
+        if name == 'select-all':
             sequence = [(55, True, command), (code, True, command), (code, False, command), (55, False, 0)]
         with ExitStack() as stack:
             events = []

@@ -68,9 +68,9 @@ class MacDesktopStorageTest(unittest.TestCase):
         self.payloads = []
 
     def desktop_run(self, request, root, server, *, workflow, environment):
-        window = {'pid': 51, 'window': 4, 'width': 1340, 'height': 888}
+        window = {'pid': 51, 'window': 4, 'width': 1160, 'height': 848}
         self.assertTrue('HOME' in environment)
-        clicks = 5 if self.case.recipe['id'] == 'R06' else 12
+        clicks = 8 if self.case.recipe['id'] == 'R06' else 29
         self.input.delivery.counts = {'keyboard': 205, 'mouse_down': clicks, 'mouse_up': clicks}
         status = 'passed' if workflow(Mock(pid=51), window) else 'failed'
         return {'cleanup': 'clean', 'retained': [], 'status': status, 'observations': {
@@ -121,8 +121,8 @@ class MacDesktopStorageTest(unittest.TestCase):
         self.assertEqual(source.name, 'image.dmg')
         self.assertEqual(secret, confirmation)
         self.assertEqual([c.args[:2] for c in self.ui.unlock.call_args_list], [(source, secret)] * 3)
-        self.assertEqual(self.observer.wait_refresh.call_count, 8)
-        self.assertTrue(self.observer.finish.call_args.kwargs['refresh'])
+        self.assertEqual(self.observer.wait_action.call_count, 7)
+        self.assertFalse(self.observer.finish.call_args.kwargs['refresh'])
         for path in self.case.result_root.rglob('*.json'):
             self.assertNotIn(secret.encode(), path.read_bytes())
 
@@ -187,11 +187,11 @@ class MacDesktopStorageTest(unittest.TestCase):
         self.ui.create.assert_not_called()
         self.ui.close_row.assert_not_called()
 
-    def test_unverified_refresh_stops_before_next_action(self):
-        self.observer.wait_refresh.side_effect = [None, ValueError('lost query')]
+    def test_unverified_helper_stops_before_next_action(self):
+        self.observer.wait_action.side_effect = ValueError('lost helper')
         result = self.exercise()
         self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
-        self.ui.manage.assert_not_called()
+        self.ui.unlock.assert_not_called()
 
     def test_manage_requires_the_sole_original_writable_image(self):
         image = {'image-encrypted': True, 'writeable': True, 'image-path': '/mine'}

@@ -18,10 +18,9 @@ class MacStorageControls:
     def __init__(self, owner, desktop_digest):
         self.owner, self.desktop_digest = owner, desktop_digest
         window = owner.window
-        if window['width'] != 1340 or not 860 <= window['height'] <= 940:
+        if window['width'] != 1160 or not 820 <= window['height'] <= 900:
             raise ValueError('unsupported Mac desktop window geometry')
-        self.title = window['height'] - 860
-        self.expanded = False
+        self.title = window['height'] - 820
         self.verify()
 
     def verify(self):
@@ -33,44 +32,38 @@ class MacStorageControls:
         self.verify()
         self.owner.click(x, y + self.title)
 
-    def replace(self, value, *, advance=True):
+    def replace(self, value):
         self.verify()
-        if advance:
-            self.owner.shortcut('tab')
         self.owner.select_all()
         self.owner.text(value)
         self.owner.target()
 
+    def field(self, y, value):
+        self.click(600, y)
+        self.replace(value)
+
     def create(self, source, password, confirmation):
-        # The initial FocusScope precedes the five default Apple form edits.
-        for value in (str(source.parent) + '/', source.name, '0.5', password, confirmation):
-            self.replace(value)
+        self.field(297, str(source))
+        self.field(355, '512MiB')
+        self.field(412, password)
+        self.field(470, confirmation)
 
     def submit(self, action):
-        # Single-line TextInput consumes Return. Tab from the final edit back
-        # to the outer FocusScope before testing the Create shortcut.
-        self.verify()
-        self.owner.shortcut('tab')
-        point = {'create': (1090, 788), 'mismatch': (1090, 788), 'unlock': (1070, 806)}[action]
-        self.click(*point)
-        if action == 'mismatch':
-            self.verify()
-            self.owner.shortcut('submit')
+        if action not in {'create', 'mismatch', 'unlock', 'unmount'}:
+            raise ValueError('unknown desktop action')
+        self.click(1004, 780)
 
-    def manage(self):
+    def dismiss(self):
         self.verify()
-        self.owner.shortcut('manage')
-        self.click(600, 530)  # Activate the drop target for manual entry.
+        self.owner.shortcut('escape')
 
     def unlock(self, source, password, mountpoint):
-        self.click(600, 492)  # Restore the first edit after each prior lock.
-        self.replace(str(source), advance=False)
-        self.replace(password)
-        self.replace(mountpoint)
+        self.click(75, 246)
+        self.field(353, str(source))
+        self.field(411, str(mountpoint))
+        self.field(468, password)
 
-    def close_row(self):
-        # Manage retains selected-index across volume-model replacements.
-        if not self.expanded:
-            self.click(600, 180)
-            self.expanded = True
-        self.click(1070, 245)
+    def close_row(self, mountpoint):
+        self.click(75, 283)
+        self.field(297, str(mountpoint))
+        self.submit('unmount')

@@ -90,11 +90,12 @@ class MacDesktopStorage(MacStorageLifecycle):
         self.pending = True
         start = self.observer.mark()
         dispatch()
-        self.observer.wait_refresh(self.desktop_pid, start)
+        self.observer.wait_action(self.desktop_pid, start)
+        self.ui.dismiss()
         self.ui.verify()
         self.phases.append((name, start, self.observer.mark()))
         self.pending = False
-        case.add_evidence(name + '-ui', {'input_delivered': True, 'refresh_requested': True, 'cleanup': cleanup})
+        case.add_evidence(name + '-ui', {'input_delivered': True, 'helper_completed': True, 'cleanup': cleanup})
         if not cleanup:
             case.check(name + '-input-completed', True)
 
@@ -102,11 +103,10 @@ class MacDesktopStorage(MacStorageLifecycle):
         if (not self.source_unchanged() or not self.row_matches('row-' + phase, self.source, cleanup=cleanup)
                 or self.observe('before-ui-close-' + phase, cleanup=cleanup) != self.volume):
             raise ValueError('Mac desktop lost its sole original mounted image')
-        self.action('close-' + phase, self.ui.close_row, cleanup=cleanup)
+        self.action('close-' + phase, lambda: self.ui.close_row(self.mountpoint), cleanup=cleanup)
 
     def workflow(self, secret):
         ui, case = self.ui, self.case
-        self.observer.wait_refresh(self.desktop_pid)
         if not self.row_matches('startup'):
             raise ValueError('Mac desktop requires an empty initial volume list')
         if not self.handoff:
@@ -116,7 +116,6 @@ class MacDesktopStorage(MacStorageLifecycle):
             self.action('create', lambda: ui.submit('create'))
             self.bind_created_image()
 
-        ui.manage()
         for phase in (('append',) if self.handoff else ('write', 'append', 'verify')):
             if not self.source_unchanged() or not self.detached('before-ui-open-' + phase):
                 raise ValueError('Mac desktop requires its original detached image')
@@ -156,9 +155,8 @@ class MacDesktopStorage(MacStorageLifecycle):
                     self.workflow(secret.decode('ascii'))
                 counts = owner.delivery.counts
                 case.add_evidence('mac-input-delivery', counts)
-                # One manual-entry activation and one row expansion, plus a
-                # source click, unlock and lock per cycle. S06 also creates.
-                clicks = 5 if self.handoff else 12
+                # Mount and unmount use five and three clicks. Create uses five.
+                clicks = 8 if self.handoff else 29
                 return counts['keyboard'] > 0 and counts['mouse_down'] == counts['mouse_up'] == clicks
             except Exception as failure:
                 error = failure
@@ -176,7 +174,7 @@ class MacDesktopStorage(MacStorageLifecycle):
         proof = None
         if closed:
             try:
-                proof = self.observer.finish(observed['process']['pid'], self.phases, refresh=True)
+                proof = self.observer.finish(observed['process']['pid'], self.phases, refresh=False)
             except (OSError, ValueError, subprocess.SubprocessError):
                 pass
         case.add_evidence('helper-execution', proof or {'valid': False})

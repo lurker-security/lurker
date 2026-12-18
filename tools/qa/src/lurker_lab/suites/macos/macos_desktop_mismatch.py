@@ -36,18 +36,15 @@ def mismatch_input(ui, directory, original):
         raise ValueError('Mac desktop mismatch needs two different values')
     source = directory / 'refused.dmg'
     ui.create(source, first, second)
-    ui.replace(first, advance=False)
-    ui.replace(second, advance=False)
+    ui.replace(first)
+    ui.replace(second)
     if empty_target(directory) != original:
         raise ValueError('Mac desktop mismatch target changed before submission')
-    # Attempt the button only with unequal confirmation. Exercise the form's
-    # keyboard validation path too, even when the button is disabled.
     ui.submit('mismatch')
     ui.verify()
-    # One down/up pair per character, six Tabs, seven Command-A chords
-    # and one Command-Return chord. The tap records no text or key codes.
-    characters = len(str(directory) + '/') + len(source.name) + len('0.5') + 2 * (len(first) + len(second))
-    return {'keyboard': 2 * characters + 6 * 2 + 8 * 4, 'mouse_down': 1, 'mouse_up': 1}
+    # Four form fields, two edits of the confirmation and one button click.
+    characters = len(str(source)) + len('512MiB') + 2 * (len(first) + len(second))
+    return {'keyboard': 2 * characters + 6 * 4, 'mouse_down': 5, 'mouse_up': 5}
 
 
 def macos_desktop_mismatch(case, inputs, identity, state, owner):
@@ -86,7 +83,6 @@ def macos_desktop_mismatch(case, inputs, identity, state, owner):
     def workflow(child, window):
         nonlocal entered, delivered
         try:
-            observer.wait_refresh(child.pid)
             input_owner = MacWindowInput(server, child, desktop['binary'], window)
             ui = MacStorageControls(input_owner, desktop['sha256'])
             with input_owner.delivery.watch(input_owner):

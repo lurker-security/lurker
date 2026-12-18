@@ -90,6 +90,6 @@ class MacHelperEventTests(unittest.TestCase):
         self.assertEqual(proof['desktop_helper_executions'], 0)
         wrong = HelperEvent(51, (24, 5), (51, 4))
         for rejected in (events[1:], events + self.events[:2], events[:4] + [wrong, events[-1]],
-                         events[:2] + events[3:], events[:-1] + [HelperEvent(52, (24, 4), status=0)]):
+                         events[:2] + [HelperEvent(3, (23, 5), (45, 7), refresh=True)] + events[3:], events[:-1] + [HelperEvent(52, (24, 4), status=0)]):
             with self.assertRaises(ValueError):
                 refusal_evidence(rejected, 42, 51, (22, 24))

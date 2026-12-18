@@ -51,10 +51,10 @@ class MacDesktopMismatchTest(unittest.TestCase):
         self.desktop = self.enterContext(patch.object(mac, 'run_desktop', side_effect=self.desktop_run))
 
     def desktop_run(self, request, root, server, *, workflow, environment):
-        window = {'pid': 51, 'window': 4, 'width': 1340, 'height': 888}
+        window = {'pid': 51, 'window': 4, 'width': 1160, 'height': 848}
         self.assertTrue('HOME' in environment)
-        pairs = len(str(self.case.work / 'target' / 'refused.dmg')) + 3 + 4 * 32
-        self.input.delivery.counts = {'keyboard': pairs * 2 + 44, 'mouse_down': 1, 'mouse_up': 1}
+        pairs = len(str(self.case.work / 'target' / 'refused.dmg')) + 6 + 4 * 32
+        self.input.delivery.counts = {'keyboard': pairs * 2 + 24, 'mouse_down': 5, 'mouse_up': 5}
         status = 'passed' if workflow(Mock(pid=51), window) else 'failed'
         return {'cleanup': 'clean', 'retained': [], 'status': status, 'observations': {
             'window': window, 'process': {'pid': 51, 'signature': 'original', 'signature_tz': 'UTC'},
