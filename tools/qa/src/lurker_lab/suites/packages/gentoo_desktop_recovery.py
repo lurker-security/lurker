@@ -67,7 +67,7 @@ def refused_desktop(bundle, plan, sha, job):
 # Check the private workspace as its login user. Never pass a private script,
 # file or workspace path to the administrator transaction.
 CHECK = r"""
-import json, os, stat, sys
+import json, os, re, stat, sys
 from pathlib import Path
 path, pid, pids = json.load(sys.stdin)
 root = Path(path)
@@ -90,8 +90,29 @@ if not absent(root/'negative-target'):
     raise ValueError('the original target directory exists')
 if any(not absent(Path('/proc')/str(p)) for p in pids):
     raise ValueError('a recorded desktop or observer PID is still present')
-if list(home.iterdir()):
-    raise ValueError('retained private home is not empty')
+# Fontconfig can populate its login cache while the new window starts,
+# before the first observer request. Keep the cache and the failed case.
+def entries(directory):
+    for index, path in enumerate(directory.iterdir()):
+        if index >= 1024:
+            raise ValueError('unexpected desktop home entry count')
+        yield path, path.lstat()
+
+pending = [home]
+while pending:
+    folder = pending.pop()
+    for path, info in entries(folder):
+        name = path.relative_to(home).as_posix()
+        directory = name in {'.cache', '.cache/fontconfig'} and stat.S_ISDIR(info.st_mode)
+        font = (re.fullmatch(r'\.cache/fontconfig/(CACHEDIR\.TAG|[a-f0-9]{32}-le64\.cache-[0-9]+)', name)
+                and stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= 16777216)
+        if not (directory or font) or info.st_uid != os.getuid() or info.st_dev != home.lstat().st_dev:
+            label = '/'.join(part if part in {'.cache', '.config', 'fontconfig', '.local', 'share', '.dbus', 'lurker'} else '?' for part in path.relative_to(home).parts)
+            raise ValueError('unexpected private desktop home entry in ' + label)
+        if max(info.st_mtime_ns, info.st_ctime_ns) > (watch/'launch.json').lstat().st_mtime_ns:
+            raise ValueError('private S07 home changed after observer launch')
+        if directory:
+            pending.append(path)
 if not all(absent(watch/name) for name in ('after.json', 'after-terminal.json', 'completed.json')):
     raise ValueError('observer advanced past the initial control')
 

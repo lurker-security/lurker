@@ -64,6 +64,16 @@ class DesktopRecovery(unittest.TestCase):
                 path.touch()
                 self.assertNotEqual(probe().returncode, 0)
                 path.unlink()
+            fonts = home / '.cache/fontconfig'
+            fonts.mkdir(parents=True)
+            cache = fonts / ('a' * 32 + '-le64.cache-9')
+            cache.write_bytes(b'font cache')
+            (watch / 'launch.json').touch()
+            self.assertEqual(probe().returncode, 0)
+            (fonts / 'unexpected').touch()
+            self.assertNotEqual(probe().returncode, 0)
+            (fonts / 'unexpected').unlink()
+            (watch / 'launch.json').touch()
             (watch / 'ready.json').write_text(json.dumps(dict(state='ready', guardian=dict(pid=27),
                     observer=dict(pid=pid, boot='boot'))))
             self.assertNotEqual(probe().returncode, 0)
