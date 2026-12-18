@@ -19,6 +19,13 @@ class FullBackingTests(unittest.TestCase):
                 FAULT.fixture_backing(Path(root))
             self.assertEqual(list(backing.iterdir()), [])
 
+    def test_fixture_leaf_cannot_be_a_symlink(self):
+        with tempfile.TemporaryDirectory(dir="/tmp", prefix="lurker-folder-fault-") as root:
+            alias = Path(root) / "alias"
+            alias.symlink_to(root)
+            with self.assertRaisesRegex(ValueError, "private /tmp/"):
+                FAULT.fixture_backing(alias)
+
     def test_successful_cli_exit_without_mount_cannot_write_baseline(self):
         import json
         from unittest.mock import patch

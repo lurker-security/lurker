@@ -18,6 +18,11 @@ def input_stage(case, inputs, environment, label, argv):
 
 def script_test_environment(case, inputs):
     environment = inputs.environment | {'PYTHONDONTWRITEBYTECODE': '1'}
+    # macOS can place the assigned tree under an alias such as /srv ->
+    # /opt/srv. Give the test subprocess the canonical private directory so
+    # layout and identity comparisons use the same spelling as realpath.
+    if 'TMPDIR' in environment:
+        environment['TMPDIR'] = str(Path(environment['TMPDIR']).resolve(strict=True))
     if case.recipe['host'] != 'freebsd':
         return environment
     if platform.system() != 'FreeBSD' or os.geteuid() == 0 or os.getuid() != os.geteuid():

@@ -42,6 +42,15 @@ class SourceTestToolControls(unittest.TestCase):
             self.inputs.source, original | {'PYTHONDONTWRITEBYTECODE': '1'}, timeout_seconds=30)
         self.assertFalse(self.case.add_evidence.call_args.args[1]['host_configuration_changed'])
 
+    def test_script_fixtures_use_the_real_assigned_temporary_directory(self):
+        self.case.recipe['host'] = 'macos'
+        alias = self.root / 'alias'
+        alias.symlink_to(self.root)
+        self.inputs.environment['TMPDIR'] = str(alias)
+        self.assertEqual(script_test_environment(self.case, self.inputs)['TMPDIR'], str(self.root))
+        self.assertEqual(self.inputs.environment['TMPDIR'], str(alias))
+        self.case.operation.assert_not_called()
+
     def test_other_hosts_keep_the_declared_environment_without_a_freebsd_probe(self):
         self.case.recipe['host'] = 'debian'
         result = script_test_environment(self.case, self.inputs)
