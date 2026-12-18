@@ -16,6 +16,8 @@ Do not expand physical-device scope or change current support claims here.
 
 - [Platform decisions, Linux implementation and porting tasks](PLATFORMS.md)
 
+- [Hardening tasks, threat boundaries and supporting research](SECURITY.md)
+
 ## Acceptance contract
 
 Mode is a choice for one operation on a **regular file**. It never changes
