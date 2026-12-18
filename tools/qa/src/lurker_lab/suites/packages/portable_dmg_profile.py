@@ -43,7 +43,7 @@ NOTICES = "3076a97acea3f0b7861363f01821e94b4cfae7caa4a8d4f09ffa82f21e4a8171"
 PRIVATE_FILES = {
     "source/pom.xml": "d0fa7d184f9fb0e7e22b4dee553b96505f88cbca4e249e493f7993e45cf71977",
     "source/src/main/java/module-info.java": "ea8a151bf3469708679dca82ec0aa97595c24f34b2fef61a68b3f9658f2ca315",
-    "source/src/main/java/org/lurker/cryptomator/Main.java": "dd41522aac0510a60e91c0caa27ae97e674b4a4eb11946745e6f51f4ff68bda4",
+    "source/src/main/java/org/lurker/cryptomator/Main.java": "2a5334b00444d864e313f4ff139d8fae1871d56f131d4031aa55eee6d3e0da1b",
     "lurker-cryptomator": "213926a4fabd5094270ee12ebd152fe74544def623e76754db3e696e52c1059a",
 }
 
