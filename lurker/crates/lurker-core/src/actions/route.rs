@@ -36,6 +36,24 @@ pub fn matches_session(v: &ActiveVolume, target: &Path) -> bool {
         || target == Path::new(&v.mapper_name)
 }
 
+fn session_details(v: &ActiveVolume) -> (&'static str, &'static str) {
+    let none = v.mountpoint.is_none();
+    #[cfg(target_os = "linux")]
+    if v.privilege_mode == PrivilegeMode::Unprivileged {
+        if v.mapper_path.ends_with("raw/.veracrypt_aux_mnt1/volume") {
+            return ("lurker-veracrypt", if none {"none"} else {"login-user"});
+        }
+        if v.mapper_path.ends_with("raw/volume") {
+            return ("lurker-luks", if none {"none"} else {"login-user"});
+        }
+    }
+    #[cfg(target_os = "linux")]
+    if v.privilege_mode == PrivilegeMode::Privileged && v.mapper_path.starts_with("/dev/mapper") {
+        return ("cryptsetup", if none {"none"} else {"administrator"});
+    }
+    ("unknown", if none {"none"} else {"unknown"})
+}
+
 fn storage_kind(path: &Path) -> AppResult<SourceKind> {
     match fs::symlink_metadata(path){
         Ok(m) if m.file_type().is_block_device()||(!cfg!(target_os="linux")&&m.file_type().is_char_device()) => Ok(SourceKind::Block),
@@ -216,6 +234,10 @@ impl Request {
                 let mut row = serde_json::to_value(&v)
                     .map_err(|_| AppError::new("Session path cannot be expressed in JSON."))?;
                 row["state"] = state(&v).into();
+                row["effective_mode"] = v.privilege_mode.as_str().into();
+                let (backend, authority) = session_details(&v);
+                row["backend"] = backend.into();
+                row["filesystem_authority"] = authority.into();
                 rows.push(row);
             }
             return Ok(if self.action == Action::SessionStatus {
@@ -231,8 +253,11 @@ impl Request {
             .iter()
             .map(|v| {
                 format!(
-                    "{}\t{}\t{}",
+                    "{}\t{}\t{}\t{}\t{}\t{}",
                     state(v),
+                    v.privilege_mode.as_str(),
+                    session_details(v).0,
+                    session_details(v).1,
                     v.source_path.as_deref().unwrap_or(&v.mapper_path).display(),
                     v.mountpoint.as_deref().unwrap_or(&v.mapper_path).display()
                 )

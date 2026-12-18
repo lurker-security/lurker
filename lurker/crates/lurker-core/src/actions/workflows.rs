@@ -399,7 +399,18 @@ impl Request {
                     "luks1" | "luks2" | "pefs" | "geli" | "veracrypt" => "password or key file",
                     _ => "password",
                 };
-                json!({"method":method,"available":ready.is_ok(),"reason":ready.err(),"requires":tool(method),"credentials":credentials,"actions":actions})
+                let mut row = json!({"method":method,"available":ready.is_ok(),"reason":ready.err(),"requires":tool(method),"credentials":credentials,"actions":actions});
+                if self.has("json") {
+                    if let Some(kind) = super::volume_type(method).filter(|k| crate::vault_modes::eligible(std::env::consts::OS,*k)) {
+                        for spec in ACTIONS.iter().filter(|s| s.accepts("mode") && s.supports(method)) {
+                            for mode in [crate::PrivilegeMode::Privileged, crate::PrivilegeMode::Unprivileged] {
+                                let plan = crate::vault_modes::choice(spec.action,kind,mode,None);
+                                row["vault_modes"][spec.name][mode.as_str()] = json!(plan);
+                            }
+                        }
+                    }
+                }
+                row
             };
             rows.push(result);
         }
