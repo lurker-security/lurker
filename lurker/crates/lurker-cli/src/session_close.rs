@@ -75,10 +75,10 @@ pub fn close(
     let mut process = Command::new(executable);
     process
         .args([
-            "__session-close-worker",
+            "sessionClose",
             "--color=never",
-            "--type",
-            command.volume_type.as_str(),
+            "--method",
+            lurker_core::actions::method_name(command.volume_type),
         ])
         .current_dir("/")
         .process_group(0)
@@ -91,9 +91,6 @@ pub fn close(
             log.try_clone()
                 .map_err(|error| AppError::io("Open close stderr", error))?,
         );
-    if unprivileged {
-        process.arg("--unprivileged");
-    }
     let mut child = process
         .arg("--")
         .arg(command.target)
@@ -150,12 +147,29 @@ mod tests {
 
     #[test]
     fn native_directory_exception_is_openbsd_cryfs_only() {
-        for os in ["linux", "macos", "freebsd", "dragonfly", "netbsd", "openbsd"] {
-            for kind in [VolumeType::Auto, VolumeType::Gocryptfs, VolumeType::Cryfs,
-                VolumeType::Cryptomator, VolumeType::Pefs, VolumeType::Softraid,
-                VolumeType::Raid1c, VolumeType::Veracrypt] {
-                assert_eq!(authorized_native_directory(kind, os), os == "openbsd" && kind == VolumeType::Cryfs,
-                    "unexpected root directory exception for {os} / {kind}");
+        for os in [
+            "linux",
+            "macos",
+            "freebsd",
+            "dragonfly",
+            "netbsd",
+            "openbsd",
+        ] {
+            for kind in [
+                VolumeType::Auto,
+                VolumeType::Gocryptfs,
+                VolumeType::Cryfs,
+                VolumeType::Cryptomator,
+                VolumeType::Pefs,
+                VolumeType::Softraid,
+                VolumeType::Raid1c,
+                VolumeType::Veracrypt,
+            ] {
+                assert_eq!(
+                    authorized_native_directory(kind, os),
+                    os == "openbsd" && kind == VolumeType::Cryfs,
+                    "unexpected root directory exception for {os} / {kind}"
+                );
             }
         }
     }
