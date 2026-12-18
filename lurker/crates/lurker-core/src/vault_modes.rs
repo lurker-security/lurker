@@ -120,6 +120,17 @@ pub fn closing(action: Action) -> bool {
     )
 }
 
+// Release eligibility is independent of provider presence. Only the
+// reviewed version may be admitted. Do not infer one from the other.
+fn linux_user_luks_qualified(kind: Kind) -> bool {
+    const QUALIFIED: &[Kind] = &[];
+    QUALIFIED.contains(&kind)
+}
+
+pub(crate) fn linux_user_luks_filesystem(kind: Kind, fs: Fs) -> bool {
+    matches!(kind, Kind::Luks | Kind::Luks1) && fs == Fs::Btrfs
+}
+
 fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root: bool) -> Choice {
     use Action::*;
     use Mode::*;
@@ -191,7 +202,7 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
             ("linux", _, Unprivileged) => {
                 // Do not infer qualification from a development binary on PATH.
                 // A stopped release gate must not strand an existing, owned session.
-                if !closing(action) {
+                if !closing(action) && !linux_user_luks_qualified(kind) {
                     return c.disabled(
                         Reason::Unqualified,
                         format!(
@@ -231,6 +242,9 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
     if os == "linux" {
         if user {
             c.dependencies.extend([c.backend.unwrap(), "fusermount3"]);
+            if create && kind != Kind::Veracrypt {
+                c.dependencies.push("cryptsetup");
+            }
             if create || mount {
                 c.dependencies.push("lurker-fs");
             }
@@ -251,6 +265,14 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
             return c.disabled(
                 Reason::Unsupported,
                 "Unsupported filesystem for this vault.",
+            );
+        }
+        if os == "linux" && user && kind != Kind::Veracrypt
+            && !c.filesystem.is_some_and(|fs| linux_user_luks_filesystem(kind, fs))
+        {
+            return c.disabled(
+                Reason::Unqualified,
+                "This filesystem is unavailable for login-user LUKS vaults.",
             );
         }
         // Btrfs and XFS on macOS use the current native guardian. Its
@@ -315,6 +337,11 @@ pub fn choice(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice 
     #[cfg(target_os = "linux")]
     {
         if mode == Mode::Unprivileged {
+            if c.dependencies.contains(&"cryptsetup") {
+                if let Err(e) = crate::trusted_system_executable("cryptsetup") {
+                    return c.disabled(Reason::MissingPrerequisite, e.message);
+                }
+            }
             let probe = if kind == Kind::Veracrypt {
                 crate::userspace::veracrypt_readiness(action != Action::Open)
             } else {
@@ -440,6 +467,16 @@ impl Preflight {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn linux_luks_writers_are_separate_from_veracrypt_and_native_filesystems() {
+        for kind in [Kind::Luks, Kind::Luks1] {
+            for fs in Fs::for_vault("linux", kind, SourceKind::File) {
+                assert_eq!(linux_user_luks_filesystem(kind, fs), fs == Fs::Btrfs);
+            }
+        }
+        assert!(!linux_user_luks_filesystem(Kind::Veracrypt, Fs::Btrfs));
+    }
+
     #[test]
     fn policy_matrix_is_per_method_and_authority() {
         use Kind::*;

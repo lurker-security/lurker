@@ -1002,6 +1002,27 @@ fn decrypted_view_must_have_one_matching_signature_before_mount_or_recovery() {
     fs::remove_file(path).unwrap();
 }
 
+fn verify_user_filesystem(provider: Provider, detected: &str) -> AppResult<()> {
+    if provider != Provider::Veracrypt4
+        && !(detected == "btrfs"
+            && crate::vault_modes::linux_user_luks_filesystem(provider.method(), crate::CreateFilesystem::Btrfs))
+    {
+        return Err(AppError::new("This filesystem is unavailable for login-user LUKS vaults."));
+    }
+    Ok(())
+}
+
+#[test]
+fn detection_cannot_borrow_a_writer_from_another_provider() {
+    for provider in [Provider::Luks1V1, Provider::Luks2V1] {
+        assert!(verify_user_filesystem(provider, "btrfs").is_ok());
+        for other in ["ext4", "exfat", "ntfs3", "vfat", "xfs"] {
+            assert!(verify_user_filesystem(provider, other).is_err());
+            assert!(verify_user_filesystem(Provider::Veracrypt4, other).is_ok());
+        }
+    }
+}
+
 fn start_filesystem(
     tools: &Tools,
     dir: &Path,
@@ -1009,6 +1030,7 @@ fn start_filesystem(
     initialize: Option<crate::CreateFilesystem>,
 ) -> AppResult<Child> {
     let filesystem = filesystem_type(&session.provider.raw(dir))?;
+    verify_user_filesystem(session.provider, &filesystem)?;
     check_filesystem(&filesystem, initialize, session.filesystem.as_deref())?;
     let ready = dir.join("ready");
     let log = OpenOptions::new()

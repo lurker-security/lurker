@@ -31,7 +31,11 @@ impl Fs {
             .into_iter()
             .map(|fs| {
                 #[cfg(target_os = "linux")]
-                let reason = if user && mode.is_some() && fs == Fs::Zfs {
+                let reason = if user && matches!(method, VolumeType::Luks | VolumeType::Luks1)
+                    && !crate::vault_modes::linux_user_luks_filesystem(method, fs)
+                {
+                    Some("This filesystem is unavailable for login-user LUKS vaults.".to_owned())
+                } else if user && mode.is_some() && fs == Fs::Zfs {
                     Some(
                         "No qualified filesystem-only ZFS authorization for this login-user vault."
                             .to_owned(),
