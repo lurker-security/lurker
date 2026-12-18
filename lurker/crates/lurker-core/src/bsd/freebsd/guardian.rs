@@ -25,21 +25,46 @@ pub(in crate::bsd) fn initialization_target(session_id: &str) -> AppResult<PathB
         return Err(retained());
     }
     let parent = Path::new(INITIALIZATION_PARENT);
-    match fs::DirBuilder::new().mode(0o711).create(parent) {
-        Ok(()) => sync_directory(parent.parent().ok_or_else(retained)?)?,
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
-        Err(e) => return Err(AppError::io("Create native initialization parent", e)),
-    }
+    crate::trust::trusted_runtime_directory(parent.parent().ok_or_else(retained)?)?;
+    ensure_initialization_parent(parent)?;
     crate::trust::trusted_runtime_directory(parent)?;
-    if fs::symlink_metadata(parent)
-        .map_err(|e| AppError::io("Inspect initialization parent", e))?
-        .mode()
-        & 0o7777
-        != 0o711
-    {
-        return Err(retained());
-    }
     Ok(parent.join(format!("init-{session_id}")))
+}
+
+// The caller has verified the root-owned ancestor chain. An inherited 0077
+// mask must not make a freshly created traversal directory inaccessible to
+// the login user. Never change the mode of a pre-existing directory.
+fn ensure_initialization_parent(parent: &Path) -> AppResult<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let fresh = match fs::DirBuilder::new().mode(0o700).create(parent) {
+        Ok(()) => true,
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
+        Err(e) => return Err(AppError::io("Create native initialization parent", e)),
+    };
+    let directory = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+        .open(parent)
+        .map_err(|e| AppError::io("Open initialization parent", e))?;
+    if fresh {
+        directory
+            .set_permissions(fs::Permissions::from_mode(0o711))
+            .map_err(|e| AppError::io("Set initialization parent traversal mode", e))?;
+        directory
+            .sync_all()
+            .map_err(|e| AppError::io("Sync initialization parent", e))?;
+        sync_directory(parent.parent().ok_or_else(retained)?)?;
+    }
+    let mode = directory
+        .metadata()
+        .map_err(|e| AppError::io("Inspect initialization parent", e))?
+        .mode();
+    if mode & 0o7777 != 0o711 {
+        return Err(AppError::new(
+            "FreeBSD initialization parent must be mode 0711. Inspect /var/run/lurker-init before retrying.",
+        ));
+    }
+    Ok(())
 }
 
 pub(in crate::bsd) fn filesystem_type(mapped: &str) -> AppResult<Option<&'static str>> {
@@ -787,6 +812,23 @@ pub(in crate::bsd) fn retire(registry: &Registry, session: &mut Session) -> AppR
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_fresh_initialization_parent_receives_traversal_permissions() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("init");
+        ensure_initialization_parent(&path).unwrap();
+        assert_eq!(path.metadata().unwrap().mode() & 0o7777, 0o711);
+        ensure_initialization_parent(&path).unwrap();
+        let alias = root.path().join("alias");
+        symlink(&path, &alias).unwrap();
+        assert!(ensure_initialization_parent(&alias).is_err());
+        assert_eq!(path.metadata().unwrap().mode() & 0o7777, 0o711);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(ensure_initialization_parent(&path).is_err());
+        assert_eq!(path.metadata().unwrap().mode() & 0o7777, 0o700);
+    }
 
     fn old_session() -> Session {
         serde_json::from_value(serde_json::json!({
