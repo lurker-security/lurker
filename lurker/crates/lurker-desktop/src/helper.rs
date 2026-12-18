@@ -68,11 +68,7 @@ fn merge_native_and_user_volumes(
 }
 
 fn list_native_from_helper(helper_path: &Path) -> Result<Vec<ActiveVolume>, String> {
-    let capabilities = Command::new(helper_path)
-        .arg("capabilities")
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| format!("Failed to check helper listing capabilities: {error}"))?;
+    let capabilities = probe_output(Command::new(helper_path).arg("capabilities"), PROBE_TIMEOUT)?;
     let values: serde_json::Value =
         serde_json::from_slice(&capabilities.stdout).unwrap_or_default();
     if !capabilities.status.success()
@@ -98,13 +94,71 @@ fn list_native_from_helper(helper_path: &Path) -> Result<Vec<ActiveVolume>, Stri
     Ok(response.volumes)
 }
 
+const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
+// A probe never needs terminal input, a secret or administrator authorization.
+// Bound both the child and its pipe, including a writer inherited by another process.
+fn probe_output(cmd: &mut Command, timeout: std::time::Duration) -> Result<std::process::Output, String> {
+    use std::io::{ErrorKind, Read};
+    use std::os::fd::AsRawFd;
+    use std::time::{Duration, Instant};
+    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null())
+        .spawn().map_err(|e| format!("Failed to start helper probe: {e}"))?;
+    let deadline = Instant::now() + timeout;
+    let result = (|| {
+        let mut pipe = child.stdout.take().unwrap();
+        let fd = pipe.as_raw_fd();
+        // SAFETY: only the read end of our own anonymous pipe is changed.
+        let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+        if flags < 0 || unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
+            return Err("Cannot bound the helper response.".into());
+        }
+        let mut stdout = Vec::new();
+        let mut buf = [0; 4096];
+        while Instant::now() < deadline {
+            match pipe.read(&mut buf) {
+                Ok(0) => {
+                    if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+                        return Ok(std::process::Output { status, stdout, stderr: Vec::new() });
+                    }
+                }
+                Ok(n) if stdout.len() + n <= 65536 => {
+                    stdout.extend_from_slice(&buf[..n]);
+                    continue;
+                }
+                Ok(_) => return Err("Oversized helper capability response.".into()),
+                Err(e) if matches!(e.kind(), ErrorKind::Interrupted | ErrorKind::WouldBlock) => {}
+                Err(e) => return Err(e.to_string()),
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        Err("Timed out checking helper capabilities.".into())
+    })();
+    if result.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    result
+}
+
+#[test]
+fn helper_probe_bounds_time_and_bytes_and_has_no_terminal_input() {
+    let run = |script: &str, timeout| probe_output(Command::new("/bin/sh").args(["-c", script]), timeout);
+    let ok = run("if read input; then exit 1; fi; printf ok", PROBE_TIMEOUT).unwrap();
+    assert!(ok.status.success());
+    assert_eq!(ok.stdout, b"ok");
+    assert!(run("while :; do printf '%1024s' x; done", PROBE_TIMEOUT).unwrap_err().contains("Oversized"));
+    assert!(run("exec sleep 30", std::time::Duration::from_millis(50)).unwrap_err().contains("Timed out"));
+}
+
 pub fn negotiate_vault(helper_path:&Path, command:&CommandAction) -> Result<(),String> {
     let Some(probe) = lurker_core::vault_modes::Preflight::for_command(command) else { return Ok(()); };
     let expected = probe.response().map_err(|e| e.message)?;
     let query = serde_json::to_string(&probe).map_err(|e|e.to_string())?;
-    let output = Command::new(helper_path).args(["vault-plan",&query])
-        .stdin(Stdio::null()).stderr(Stdio::null()).output().map_err(|e|e.to_string())?;
-    if !output.status.success() || serde_json::from_slice::<serde_json::Value>(&output.stdout).ok().as_ref()!=Some(&expected) {
+    let output = probe_output(Command::new(helper_path).args(["vault-plan", &query]), PROBE_TIMEOUT)?;
+    // This private protocol uses the same canonical JSON writer on both ends.
+    // Do not accept duplicate fields, a second reply or an unsolicited prompt.
+    if !output.status.success() || output.stdout != format!("{expected}\n").as_bytes() {
         return Err("Helper did not confirm this vault mode, method and filesystem plan. Update the helper and refresh the form.".into());
     }
     Ok(())
@@ -188,9 +242,7 @@ fn run_helper_checked(
         if check_userspace_ready {
             query.arg("--userspace-readiness");
         }
-        let result = query.stdin(Stdio::null())
-            .output()
-            .map_err(|error| format!("Failed to check helper capabilities: {error}"))?;
+        let result = probe_output(&mut query, PROBE_TIMEOUT)?;
         let capabilities: serde_json::Value =
             serde_json::from_slice(&result.stdout).unwrap_or_default();
         if !result.status.success()
@@ -302,7 +354,7 @@ fn run_helper_checked(
 
 pub fn maintenance(helper_path:&Path, request: lurker_core::actions::Maintenance) -> Result<OperationResponse,String>{
     request.validate().map_err(|e|e.message)?;
-    let out=Command::new(helper_path).arg("capabilities").output().map_err(|e|e.to_string())?;
+    let out = probe_output(Command::new(helper_path).arg("capabilities"), PROBE_TIMEOUT)?;
     let caps:serde_json::Value=serde_json::from_slice(&out.stdout).unwrap_or_default();
     if !out.status.success() || caps["maintenance_protocol"]!=1 || caps["trusted_privileged_tools"]!=true {
         return Err("Update lurker-helper before running maintenance.".into())
