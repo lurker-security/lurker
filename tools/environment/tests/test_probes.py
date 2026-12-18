@@ -66,6 +66,17 @@ class ProbeTests(unittest.TestCase):
                 probe_capabilities(self.host, SimpleNamespace(system="Darwin"), load_profile("macos"))
             self.assertNotIn("readelf", [call.args[0] for call in probe.call_args_list])
 
+    def test_stable_profiles_omit_experimental_filesystems(self):
+        for host, excluded in {
+            "freebsd": {"hammer2", "libfsapfs", "fusefs-ext2"},
+            "openbsd": {"libfsapfs", "libfsxfs"},
+            "netbsd": {"fuse-ext2", "e2fsprogs"},
+            "macos": {"e2fsprogs"},
+            "ubuntu": {"apfs-dkms", "apfsprogs"},
+        }.items():
+            with self.subTest(host=host):
+                self.assertTrue(excluded.isdisjoint(load_profile(host)["packages"]))
+
     def test_dragonfly_cryptomator_setup_installs_and_probes_native_jextract(self):
         profile = load_profile("dragonflybsd")
         self.assertIn("jextract", profile["packages"])

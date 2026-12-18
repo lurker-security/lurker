@@ -11,14 +11,13 @@
     "/opt/homebrew/opt/rustup/bin",
     "/opt/homebrew/opt/openjdk/bin",
     "/opt/homebrew/opt/llvm@19/bin",
-    "/opt/homebrew/opt/openssl@4/bin",
-    "/opt/homebrew/opt/e2fsprogs/sbin"
+    "/opt/homebrew/opt/openssl@4/bin"
   ],
   "packages": [
     "age",
     "direnv",
     "git", "uv", "rustup", "go", "cmake", "ninja", "pkgconf", "maven", "openjdk",
     "autoconf", "automake", "libtool", "gettext", "llvm@19", "libomp", "gnupg", "openssl@4",
-    "pinentry", "e2fsprogs", "fontconfig", "xz", "zstd", "curl", "gpatch"
+    "pinentry", "fontconfig", "xz", "zstd", "curl", "gpatch"
   ]
 }
