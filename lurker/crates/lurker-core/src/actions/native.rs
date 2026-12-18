@@ -32,6 +32,11 @@ impl Request {
                         | ReplaceEncryption
                 ) || self.paths.first().is_some_and(|p| !p.is_file())
             }
+            VolumeType::Veracrypt => {
+                self.paths.first().is_some_and(|p| !p.is_file())
+                    && self.action == TestKey
+                    && cfg!(target_os = "linux")
+            }
             VolumeType::Pefs | VolumeType::Geli | VolumeType::Softraid | VolumeType::Raid1c => true,
             VolumeType::Cryfs => cfg!(target_os = "openbsd") && self.action == Convert,
             VolumeType::Cgd => self.action == ChangeKey,

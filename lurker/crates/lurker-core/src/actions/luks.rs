@@ -69,12 +69,14 @@ fn test(source: &Path, slot: Option<u8>, data: &[u8], vc: bool) -> AppResult<()>
         if vc { "tcrypt" } else { "luks" },
     ]);
     if vc {
-        cmd.arg("--veracrypt");
+        cmd.args(["--veracrypt", "--batch-mode"]);
     }
     if let Some(slot) = slot {
         cmd.arg("--key-slot").arg(slot.to_string());
     }
-    key(&mut cmd, data);
+    if !vc {
+        key(&mut cmd, data);
+    }
     run_piped(cmd.arg(source), data)?;
     Ok(())
 }
@@ -283,8 +285,28 @@ impl Request {
         match self.action {
             TestKey => {
                 let slot = self.text("key-slot").and_then(|s| s.parse().ok());
-                if kind == VolumeType::Veracrypt && (slot.is_some() || self.has("key-file")) {
-                    return Err(AppError::new("VeraCrypt testing requires a password."));
+                if kind == VolumeType::Veracrypt {
+                    self.only("method key-file")?;
+                    // TCRYPT mixes --key-file into the password. For a password alone
+                    // cryptsetup expects line input, never --key-file -.
+                    if let Some(file) = self.path("key-file") {
+                        credentials::validate(None, Some(file))?;
+                        run_piped(
+                            tool("open")?
+                                .args([
+                                    "--test-passphrase",
+                                    "--type",
+                                    "tcrypt",
+                                    "--veracrypt",
+                                    "--batch-mode",
+                                    "--key-file",
+                                ])
+                                .arg(file.canonicalize().map_err(io_error)?)
+                                .arg(&source),
+                            b"\n",
+                        )?;
+                        return Ok("Credential verified. No mapping created.".into());
+                    }
                 }
                 test(
                     &source,
