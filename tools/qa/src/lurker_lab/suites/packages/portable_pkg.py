@@ -7,6 +7,7 @@ import subprocess
 import tarfile
 
 from lurker_lab.common.records import sha256_file
+from lurker_lab.common.recipes.release_profile import BACKENDS as RELEASE_BACKENDS
 from lurker_lab.common.recipes.pkg_inputs import PKG, administrator_file, dependency_paths
 from lurker_lab.common.formats.pkg_package import inspect_pkg
 from .portable_pkg_archive import BACKENDS, CRYPTO, LICENSES, METADATA, PROVENANCE, read_payload
@@ -26,14 +27,13 @@ def _check_products(identity, metadata, needed, resolve, product_commit):
     manifest = metadata[MANIFEST]
     inventory = manifest["files"]
     freebsd = identity.system == "FreeBSD"
-    selected = {"cryfs", "cryptomator", "gocryptfs", "veracrypt"} | ({"geli", "pefs"} if freebsd else {"luks1"})
+    selected = RELEASE_BACKENDS[identity.host_id]
     if (type(manifest["schema"]) is not int or manifest["schema"] != 1
             or sorted(manifest["selected_backends"]) != sorted(selected) or not manifest["desktop_runtime"]):
         raise ValueError("PKG lacks the required desktop and backend profile")
     rust = metadata[PROVENANCE + "rust-binaries.json"]
     notices = metadata[LICENSES + "rust/packages.json"]
-    crypto = metadata[CRYPTO + "manifest.json"]
-    for record in (manifest, rust, crypto):
+    for record in (manifest, rust):
         if (record["os"], record["architecture"]) != (identity.system, identity.arch):
             raise ValueError("embedded PKG platform differs from the target")
     revisions = {digest(record["source_commit"], git=True) for record in (manifest, rust, notices)
@@ -52,24 +52,25 @@ def _check_products(identity, metadata, needed, resolve, product_commit):
     for product in PRODUCTS:
         if rust["files"][product]["sha256"] != inventory["bin/" + product]["sha256"]:
             raise ValueError("PKG product differs from Rust provenance: " + product)
-    for backend in ("cryfs", "gocryptfs"):
-        record = metadata[PROVENANCE + backend + ".json"]
-        licenses = subtree(LICENSES + backend + "/")
-        if (record["backend"] != backend or record["sha256"] != inventory[BACKENDS + backend]["sha256"]
-                or not licenses or record["license_files"] != {k: v["sha256"] for k, v in licenses.items()}
-                or (freebsd and backend == "cryfs" and record["patches"] != {})):
-            raise ValueError("PKG backend or notices differ from provenance: " + backend)
-    if crypto["backend"] != "cryptomator" or set(crypto["files"]) != subtree(CRYPTO).keys() - {"manifest.json"}:
-        raise ValueError("PKG Cryptomator inventory is incomplete")
-    for name, expected in crypto["files"].items():
-        record = inventory[CRYPTO + name]
-        # DragonFly records the resolved Java license bytes, FreeBSD the link itself.
-        if isinstance(expected, str):
-            record = inventory[resolve(CRYPTO + name)]["sha256"]
-        if record != expected:
-            raise ValueError("PKG Cryptomator file differs from provenance: " + name)
-
     if freebsd:
+        crypto = metadata[CRYPTO + "manifest.json"]
+        if (crypto["os"], crypto["architecture"]) != (identity.system, identity.arch):
+            raise ValueError("embedded PKG platform differs from the target")
+        for backend in ("cryfs", "gocryptfs"):
+            record = metadata[PROVENANCE + backend + ".json"]
+            licenses = subtree(LICENSES + backend + "/")
+            if (record["backend"] != backend or record["sha256"] != inventory[BACKENDS + backend]["sha256"]
+                    or not licenses or record["license_files"] != {k: v["sha256"] for k, v in licenses.items()}
+                    or (backend == "cryfs" and record["patches"] != {})):
+                raise ValueError("PKG backend or notices differ from provenance: " + backend)
+        if crypto["backend"] != "cryptomator" or set(crypto["files"]) != subtree(CRYPTO).keys() - {"manifest.json"}:
+            raise ValueError("PKG Cryptomator inventory is incomplete")
+        for name, expected in crypto["files"].items():
+            record = inventory[CRYPTO + name]
+            if isinstance(expected, str):
+                record = inventory[resolve(CRYPTO + name)]["sha256"]
+            if record != expected:
+                raise ValueError("PKG Cryptomator file differs from provenance: " + name)
         engine = "lurker-veracrypt-bsd"
         proof = metadata[PROVENANCE + "veracrypt-bsd/bsd-veracrypt-source.json"]
         required = {"licenses/VeraCrypt.txt", "licenses/wxWidgets.txt", "licenses/wxWidgets-LGPL.txt"}
@@ -88,13 +89,13 @@ def _check_products(identity, metadata, needed, resolve, product_commit):
         path = license_root + name[len("licenses/"):] if name.startswith("licenses/") else BACKENDS + name
         if inventory[path]["sha256"] != expected:
             raise ValueError("PKG private VeraCrypt file differs from provenance: " + name)
-    executables = {"bin/" + name for name in PRODUCTS} | {
-        BACKENDS + "cryfs", BACKENDS + "gocryptfs", BACKENDS + engine, CRYPTO + "runtime/bin/java",
-    }
-    if not freebsd:
-        executables.add(BACKENDS + "lurker-dragonfly-native")
+    executables = {"bin/" + name for name in PRODUCTS} | {BACKENDS + engine}
+    scripts = set()
+    if freebsd:
+        executables.update({BACKENDS + "cryfs", BACKENDS + "gocryptfs", CRYPTO + "runtime/bin/java"})
+        scripts.add(CRYPTO + "lurker-cryptomator")
     if not executables <= needed.keys() or any(
-            inventory[name].get("executable") is not True for name in executables | {CRYPTO + "lurker-cryptomator"}):
+            inventory[name].get("executable") is not True for name in executables | scripts):
         raise ValueError("PKG lacks native products, engines or private Java runtime")
     common = {LICENSES + name for name in (
         "LURKER-LICENSE", "fonts/InterTight-OFL.txt", "fonts/JetBrainsMono-OFL.txt", "fonts/README.md")}
@@ -104,13 +105,16 @@ def _check_products(identity, metadata, needed, resolve, product_commit):
     libraries = {BACKENDS + name for name in proof["files"] if name.startswith("lib/")}
     if not libraries <= needed.keys():
         raise ValueError("PKG private libraries must be native ELF files")
+    license_roots = (LICENSES + "rust/", license_root)
     if freebsd:
+        license_roots += (LICENSES + "cryfs/", LICENSES + "gocryptfs/")
         allowed.update({"share/lurker/host-setup/freebsd/README.md", "share/lurker/host-setup/freebsd/lurker_shutdown"})
+    else:
+        allowed -= {PROVENANCE + "cryfs.json", PROVENANCE + "gocryptfs.json", CRYPTO + "manifest.json"}
     for path, file in inventory.items():
-        if path.startswith(CRYPTO) or path in executables or path in libraries:
+        if (freebsd and path.startswith(CRYPTO)) or path in executables or path in libraries:
             continue
-        if (path not in allowed and not path.startswith((LICENSES + "rust/", LICENSES + "cryfs/",
-                                                       LICENSES + "gocryptfs/", license_root))
+        if (path not in allowed and not path.startswith(license_roots)
                 or file.get("executable") is not False):
             raise ValueError("unexpected PKG file or executable: " + path)
     return next(iter(revisions), None)
@@ -134,6 +138,10 @@ def _check_dependencies(manifest, needed, resolve):
                 if name == loader:
                     if path != loader:
                         raise ValueError("invalid PKG runtime loader path")
+                elif (system, name, path) == ("DragonFly", "libpthread.so.0", "/usr/lib/thread/libthread_xu.so.2"):
+                    # The base pthread link resolves here. _check_host verifies
+                    # the canonical file's ownership and digest before install.
+                    pass
                 elif (not re.fullmatch(r"/(?:lib|usr/lib(?:/gcc[0-9]+)?|usr/local/lib)/[A-Za-z0-9_+.-]+", path)
                       or not name.startswith("lib") or not Path(path).name.startswith(name)):
                     raise ValueError("invalid PKG host library path: " + path)

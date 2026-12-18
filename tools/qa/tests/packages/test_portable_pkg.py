@@ -172,6 +172,18 @@ class PortablePkgTests(unittest.TestCase):
     def inspect(self, **kwargs):
         return pkg.inspect_package(self.path, self.identity, self.root, **kwargs)
 
+    def test_dragonfly_base_pthread_alias_is_exact(self):
+        dep = {"name": "libpthread.so.0", "path": "/usr/lib/thread/libthread_xu.so.2",
+               "sha256": "a" * 64, "bundled": False}
+        manifest = {"os": "DragonFly", "native_dependencies": [
+            {"file": "bin/lurker", "bundled": True, "dependencies": [dep]}],
+            "host_tools": {name: "/sbin/" + name for name in pkg.HOST_TOOLS["DragonFly"]}}
+        needed = {"bin/lurker": {"libpthread.so.0"}}
+        pkg._check_dependencies(manifest, needed, str)
+        dep["path"] = "/usr/lib/thread/other.so.2"
+        with self.assertRaisesRegex(ValueError, "host library"):
+            pkg._check_dependencies(manifest, needed, str)
+
     def test_complete_native_admission_with_unknown_revision(self):
         self.write()
         queries = ["FreeBSD:15:amd64", "freebsd:15:x86:64", "1501000",
