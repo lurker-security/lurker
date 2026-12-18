@@ -231,7 +231,7 @@ fn handle_payload(payload: &[u8], as_root: bool) -> OperationResponse {
     }
     let command = match serde_json::from_slice::<CommandAction>(payload) {
         Ok(command) => command,
-        Err(error) => return operation_error(format!("Failed to decode helper request: {error}")),
+        Err(_) => return operation_error("Failed to decode helper request: invalid or unsupported fields."),
     };
     if as_root && command.privilege_mode() == lurker_core::PrivilegeMode::Unprivileged {
         return operation_error("Cannot forward an unprivileged request for administrator execution.");
@@ -415,8 +415,10 @@ fn decode_json_output<T: serde::de::DeserializeOwned>(
         .map_err(|err| format!("Failed to decode privileged helper response from {program}: {err}"))
 }
 
-fn read_stdin() -> Result<Vec<u8>, String> {
-    let mut payload = Vec::new();
+fn read_stdin() -> Result<zeroize::Zeroizing<Vec<u8>>, String> {
+    // Preallocate for the complete bounded message so growth cannot leave
+    // earlier credential copies in freed allocations.
+    let mut payload = zeroize::Zeroizing::new(Vec::with_capacity(1024 * 1024 + 2));
     std::io::stdin()
         .take(1024 * 1024 + 1)
         .read_to_end(&mut payload)
@@ -489,6 +491,13 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn malformed_requests_cannot_echo_private_fields_in_errors() {
+        let response = handle_payload(br#"{"action":"private marker","passphrase":"private marker"}"#, false);
+        assert!(!response.ok);
+        assert!(!serde_json::to_string(&response).unwrap().contains("private marker"));
     }
 
     #[test]

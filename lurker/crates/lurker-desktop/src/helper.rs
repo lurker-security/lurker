@@ -295,10 +295,9 @@ fn run_helper_checked(
             return Err("Installed lurker-helper does not support native guardian sessions on FreeBSD. Update it together with the desktop app.".into());
         }
     }
-    let payload = serde_json::to_vec(&command)
-        .map_err(|err| format!("Failed to encode helper request: {err}"))?;
-
-    submit(helper_path, &payload)
+    let payload = encode_request(&command)?;
+    drop(command);
+    submit(helper_path, payload)
 }
 
 pub fn maintenance(helper_path:&Path, request: lurker_core::actions::Maintenance) -> Result<OperationResponse,String>{
@@ -308,11 +307,30 @@ pub fn maintenance(helper_path:&Path, request: lurker_core::actions::Maintenance
     if !out.status.success() || caps["maintenance_protocol"]!=1 || caps["trusted_privileged_tools"]!=true {
         return Err("Update lurker-helper before running maintenance.".into())
     }
-    let payload=serde_json::to_vec(&request).map_err(|e|e.to_string())?;
-    submit(helper_path,&payload)
+    let payload = encode_request(&request)?;
+    drop(request);
+    submit(helper_path, payload)
 }
 
-fn submit(helper_path:&Path,payload:&[u8])->Result<OperationResponse,String>{
+fn encode_request<T: serde::Serialize>(request: &T) -> Result<zeroize::Zeroizing<Vec<u8>>, String> {
+    let mut bytes = zeroize::Zeroizing::new(vec![0u8; 1024 * 1024]);
+    let mut writer = std::io::Cursor::new(bytes.as_mut_slice());
+    serde_json::to_writer(&mut writer, request)
+        .map_err(|_| "Invalid or oversized helper request.".to_string())?;
+    let len = writer.position() as usize;
+    bytes.truncate(len);
+    Ok(bytes)
+}
+
+#[test]
+fn helper_encoding_is_exact_and_rejects_oversized_inputs_without_echoing() {
+    let input = serde_json::json!({"passphrase":"  punctuation \" "});
+    assert_eq!(*encode_request(&input).unwrap(), serde_json::to_vec(&input).unwrap());
+    let huge = "private marker".repeat(100_000);
+    assert_eq!(encode_request(&huge).unwrap_err(), "Invalid or oversized helper request.");
+}
+
+fn submit(helper_path:&Path,payload:zeroize::Zeroizing<Vec<u8>>)->Result<OperationResponse,String>{
     let mut child = Command::new(helper_path)
         .arg("run")
         .stdin(Stdio::piped())
@@ -327,6 +345,7 @@ fn submit(helper_path:&Path,payload:&[u8])->Result<OperationResponse,String>{
             .map_err(|err| format!("Failed to write helper request: {err}"))?;
     }
 
+    drop(payload);
     let output = child
         .wait_with_output()
         .map_err(|err| format!("Failed waiting for lurker-helper: {err}"))?;
