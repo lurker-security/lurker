@@ -9,6 +9,8 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+
+from packages import test_linux_luks as luks
 from unittest.mock import patch
 
 from lurker_lab.common.transport.ssh import Identity
@@ -145,6 +147,7 @@ def release(commit):
     """Construct inert native streams and their independent nested inventories."""
     platform = {"schema": 1, "architecture": "x86_64", "os": "Linux", "source_commit": commit}
     files = {p: versioned_elf() for p in deb.EXECUTABLES}
+    files.update(luks.components(sha(files[deb.BACKENDS + "lurker-luks"])))
     files[deb.JAVA + "lurker-cryptomator"] = b"#!/bin/sh\n"
     files[deb.JAVA + "runtime/lib/server/libjvm.so"] = versioned_elf()
     for name in ("runtime/lib/modules", "mods/lurker-cryptomator-1.0.0.jar", "licenses/CRYPTOMATOR-NOTICES.md"):
@@ -186,7 +189,7 @@ def release(commit):
             for name, versions in ((LOADER, []), ("libc.so.6", ["GLIBC_2.39"]))]
     files[deb.MANIFEST] = encoded(platform | {
         "selected_backends": ["cryfs", "gocryptfs", "cryptomator", "luks", "luks1", "veracrypt"],
-        "bundled_artifacts": ["cryfs", "gocryptfs", "cryptomator", "veracrypt-userspace"],
+        "bundled_artifacts": luks.ARTIFACTS,
         "userspace_filesystem": {"bundled": False, "helper": "lurker-fs", "protocol": 5,
                                  "contract": "private-crypto-external-filesystem"},
         "desktop_runtime": {"system_fonts": "Fontconfig"}, "self_contained": False,
@@ -238,7 +241,7 @@ class DebPayloadTests(unittest.TestCase):
 
     def test_changes_to_files_links_permissions_and_layout(self):
         for name, bad in (("usr/bin/lurker", "../lib/lurker/bin/lurker-helper"),
-                          ("usr/share/pixmaps/lurker.png", b"different"),
+                          ("usr/share/icons/hicolor/48x48/apps/io.lurker.desktop.png", b"different"),
                           (deb.PREFIX + deb.JAVA + "runtime/alias", "../../../../../../escape"),
                           (deb.PREFIX + "bin/lurker", b"script"),
                           (deb.PREFIX + deb.LICENSES + "LURKER-LICENSE", b"changed"),

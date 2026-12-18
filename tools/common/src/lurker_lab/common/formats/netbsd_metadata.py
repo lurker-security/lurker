@@ -2,6 +2,7 @@
 
 import re
 
+from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS
 from .bsd_payload import validate_bsd_files
 
 
@@ -66,7 +67,7 @@ def inspect_plist(data, files, version, dependencies, native_md5):
     position += 2
     for name, record in sorted(files.items()):
         relative = name.removeprefix(PREFIX)
-        if re.fullmatch(r'[A-Za-z0-9_./+-]+', relative) is None:
+        if (relative not in DESKTOP_PATHS and re.fullmatch(r'[A-Za-z0-9_./+-]+', relative) is None):
             raise ValueError('NetBSD payload name is outside the admitted packing-list syntax')
         expected = '@comment Symlink:' + record['symlink'] if 'symlink' in record else '@comment MD5:' + native_md5[name]
         if lines[position:position+2] != [relative, expected]:

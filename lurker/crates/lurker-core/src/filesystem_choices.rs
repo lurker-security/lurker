@@ -7,16 +7,42 @@ impl Fs {
     /// Keep supported but unavailable formats in order with a short reason.
     /// Run off the UI thread: native capability checks may start helper tools.
     pub fn vault_choices(method: VolumeType, target: SourceKind) -> Vec<(Self, Option<String>)> {
+        Self::vault_choices_for_mode(method, target, None)
+    }
+
+    pub fn vault_choices_for_mode(
+        method: VolumeType,
+        target: SourceKind,
+        mode: Option<crate::PrivilegeMode>,
+    ) -> Vec<(Self, Option<String>)> {
+        #[cfg(not(target_os = "linux"))]
+        let _ = mode;
         let formats = Self::for_vault(std::env::consts::OS, method, target);
         #[cfg(target_os = "linux")]
-        let user_vc = method == VolumeType::Veracrypt
-            && target == SourceKind::File
-            && crate::unprivileged_veracrypt_readiness().is_ok();
+        let user = target == SourceKind::File
+            && match mode {
+                Some(m) => m == crate::PrivilegeMode::Unprivileged,
+                None => {
+                    method == VolumeType::Veracrypt
+                        && crate::unprivileged_veracrypt_readiness().is_ok()
+                }
+            };
         formats
             .into_iter()
             .map(|fs| {
                 #[cfg(target_os = "linux")]
-                let reason = linux_missing(fs, user_vc && fs != Fs::Zfs);
+                let reason = if user && matches!(method, VolumeType::Luks | VolumeType::Luks1)
+                    && !crate::vault_modes::linux_user_luks_filesystem(method, fs)
+                {
+                    Some("This filesystem is unavailable for login-user LUKS vaults.".to_owned())
+                } else if user && mode.is_some() && fs == Fs::Zfs {
+                    Some(
+                        "No qualified filesystem-only ZFS authorization for this login-user vault."
+                            .to_owned(),
+                    )
+                } else {
+                    linux_missing(fs, user && fs != Fs::Zfs)
+                };
                 #[cfg(target_os = "macos")]
                 let reason = crate::macos::missing_prerequisite(fs);
                 #[cfg(any(
@@ -33,7 +59,7 @@ impl Fs {
 }
 
 #[cfg(target_os = "linux")]
-fn linux_missing(fs: Fs, userspace: bool) -> Option<String> {
+pub(crate) fn linux_missing(fs: Fs, userspace: bool) -> Option<String> {
     use crate::system;
     let name = system::linux_formatter(Some(fs)).ok()?;
     if userspace {

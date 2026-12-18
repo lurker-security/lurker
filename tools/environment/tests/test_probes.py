@@ -91,7 +91,7 @@ class ProbeTests(unittest.TestCase):
     def test_linux_xkbcommon_does_not_hide_missing_x11_or_wayland_development_inputs(self):
         profile = {'manager': 'apt', 'rust': 'system', 'directory_engines': ['cryfs']}
         identity = SimpleNamespace(system='Linux')
-        for absent in ('xkbcommon-x11', 'wayland-client'):
+        for absent in ('xkbcommon-x11', 'wayland-client', 'libgcrypt', 'libargon2', 'json-c', 'uuid', 'devmapper', 'popt', 'gpg-error'):
             def native_query(argv, **kwargs):
                 failed = argv[-1] == absent
                 return subprocess.CompletedProcess(argv, int(failed), '' if failed else '1.0\n', '')

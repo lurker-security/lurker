@@ -23,13 +23,17 @@ class PermissionSelection(unittest.TestCase):
         hosts = {name: dict(allow_reboot=name != "macos", allow_hardware_stress_tests=name != "macos",
                             allow_physical_device_tests=False, devices=[]) for name in HOST_IDS}
         catalog, rows = assigned_catalog(hosts, {})
-        self.assertEqual(len(rows), 1886 - 32)
+        # The complete historical inventory remains visible. Seven of the
+        # original 32 disk-only cases also require experimental drivers.
+        self.assertEqual(len(rows), 2114 - 282 - 25)
+        self.assertEqual(sum(row["id"] == "L02" for row in rows), 234)
+        self.assertEqual(sum(row["id"] == "L08" for row in rows), 30)
         self.assertEqual(sum("allow_reboot" in required_permissions(r) for r in catalog["recipes"].values()), 56)
         self.assertEqual({row["host"] for row in rows if row["id"] == "V01"}, set(HOST_IDS))
         partitions = [r for r in catalog["recipes"].values()
                       if r["host"].endswith("bsd") and r["fixture"].startswith("assigned-")]
         freebsd = [r for r in partitions if r["host"] == "freebsd"]
-        self.assertEqual(sorted(r["id"] for r in freebsd), ["F02"] * 4 + ["V01"] * 18)
+        self.assertEqual(sorted(r["id"] for r in freebsd), ["F02"] * 4 + ["V01"] * 16)
         from lurker_lab.suites.freebsd.freebsd_guardian_storage import freebsd_guardian_storage_recipe
         for recipe in freebsd:
             self.assertIn(recipe["key"].replace("/device/", "/file/"), recipe["requires"])
@@ -49,11 +53,28 @@ class PermissionSelection(unittest.TestCase):
         for name in hosts:
             if name.endswith("bsd"):
                 hosts[name]["devices"] = [{"kind": "guest-disk"}]
-        self.assertEqual(len(assigned_catalog(hosts, {})[1]), 1886)
+        self.assertEqual(len(assigned_catalog(hosts, {})[1]), 2114 - 282)
+
+    def test_stable_selection_keeps_refusals_and_rejects_explicit_inactive_drivers(self):
+        hosts = {name: dict(allow_reboot=name != "macos", devices=[{"kind": "guest-disk"}])
+                 for name in HOST_IDS}
+        inactive = {
+            "netbsd": {"ext4"}, "openbsd": {"apfs", "xfs"}, "freebsd": {"apfs", "hammer2"},
+            "macos": {"ext4", "ufs2"}, "dragonflybsd": {"ext4", "ntfs", "exfat"},
+        }
+        _, rows = assigned_catalog(hosts, {})
+        for row in rows:
+            host, identifier, _, fs, *_ = row["key"].split("/")
+            if identifier != "L08":
+                self.assertNotIn(fs, inactive.get(host, {"apfs", "hammer2", "ufs1", "ufs2"}))
+        with self.assertRaisesRegex(ValueError, "experimental path inactive"):
+            assigned_catalog({"debian": hosts["debian"]}, {"cases": ["L05"]})
 
     def test_all_forty_mac_refusals_and_recovery_routes_use_installed_fixtures(self):
         from collections import Counter
-        catalog, rows = assigned_catalog({"macos": {"devices": []}}, {})
+        catalog, rows = qa_catalog(hosts={"macos"}, reboot_hosts=set())
+        _, current = assigned_catalog({"macos": {"devices": []}}, {})
+        selected = {r["key"] for r in current}
         negative = {"R07": "credential-refusals", "R08": "changed-keyfile",
                     "M02": "apple-refusal", "M04": "cross-parent-refusal"}
         expected = {"E10": 3, "E11": 2, "R03": 3, "R07": 1, "R08": 1, "S07": 1,
@@ -70,6 +91,8 @@ class PermissionSelection(unittest.TestCase):
             self.assertNotIn("negative_policy", recipe["parameters"])
             self.assertIs(recipe["parameters"].get("negative_tests_permitted", True), True)
             self.assertIn("installed-artifact-match", row["assertions"])
+            # M04 requires a live experimental UFS2 mount before the rename.
+            self.assertEqual(row["key"] in selected, case != "M04")
             seen[case] += 1
         self.assertEqual(seen, expected)
         self.assertEqual(sum(seen.values()), 40)
@@ -138,7 +161,7 @@ class PackageOnlyCatalog(unittest.TestCase):
             retained = catalog["recipes"][by_key[primary]["recipe_sha256"]]
             self.assertEqual(original, retained | {k: original[k] for k in ("key", "id", "suite")})
         self.assertEqual(set(by_key), expected.keys() - omitted)
-        self.assertEqual(len(by_key), 1886)
+        self.assertEqual(len(by_key), 2114)
         for identifier in ("B05", "B06"):
             self.assertEqual({row["host"] for row in rows if row["id"] == identifier}, set(HOST_IDS))
         for row in rows:

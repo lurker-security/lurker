@@ -1,5 +1,6 @@
 """Check legacy PKG provenance against the original build and install receipts."""
 
+from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS
 from types import SimpleNamespace
 import unittest
 
@@ -30,6 +31,7 @@ class RetainedPkgPackageTests(unittest.TestCase):
         commit = self.inventory["product_commit"]
         stage_files = {f"bin/{name}": {"sha256": "1" * 64, "executable": True}
                        for name in ("lurker", "lurker-helper", "lurker-desktop")}
+        stage_files.update({name: {"sha256": "a" * 64, "executable": False} for name in DESKTOP_PATHS})
         installed_files = {"usr/local/" + name: dict(value) for name, value in stage_files.items()}
         installed_files["usr/local/share/lurker/manifest.json"] = {"sha256": "2" * 64, "executable": False}
         self.stage = {"valid": True, "archive_sha256": "3" * 64, "source_commit": commit, "manifest_sha256": "2" * 64,

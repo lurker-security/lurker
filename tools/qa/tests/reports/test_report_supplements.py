@@ -28,6 +28,14 @@ class StandaloneResultsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported supplemental"):
             read_supplements([self.root], self.labels)
 
+    def test_planner_controls_preserve_previous_trace_names_for_replay(self):
+        from lurker_lab.suites.control_evidence import SELECTIONS
+        old = SELECTIONS["coordinator-v2"]
+        new = SELECTIONS["coordinator-v3"]
+        self.assertEqual({k for k in new if old[k] != new[k]}, {"T04-preflight"})
+        self.assertTrue(old["T04-preflight"][1].endswith("test_direct_package_without_git_ssh_or_build_history"))
+        self.assertTrue(new["T04-preflight"][1].endswith("test_build_assignment_without_ssh_or_package_copy"))
+
     def test_coordinator_observations_require_exact_tests_and_verified_traces(self):
         from lurker_lab.common.records import sha256_file
         from lurker_lab.suites.control_evidence import CONTROLS

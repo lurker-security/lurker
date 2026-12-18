@@ -42,6 +42,26 @@ class SourceTestToolControls(unittest.TestCase):
             self.inputs.source, original | {'PYTHONDONTWRITEBYTECODE': '1'}, timeout_seconds=30)
         self.assertFalse(self.case.add_evidence.call_args.args[1]['host_configuration_changed'])
 
+    def test_script_fixtures_use_the_real_assigned_temporary_directory(self):
+        self.case.recipe['host'] = 'ubuntu'
+        alias = self.root / 'alias'
+        alias.symlink_to(self.root)
+        self.inputs.environment['TMPDIR'] = str(alias)
+        self.assertEqual(script_test_environment(self.case, self.inputs)['TMPDIR'], str(self.root))
+        self.assertEqual(self.inputs.environment['TMPDIR'], str(alias))
+        self.case.operation.assert_not_called()
+
+    def test_apple_script_uses_the_native_login_user_gnu_patch_and_rechecks_identity(self):
+        self.case.recipe['host'] = 'macos'
+        tool = '/opt/homebrew/Cellar/gpatch/2.8/bin/gpatch'
+        with (patch('platform.system', return_value='Darwin'),
+              patch('lurker_lab.build.script_test_tools.patch_identity', return_value=(tool, 'b'*64)) as checked):
+            result = script_test_environment(self.case, self.inputs)
+        self.assertEqual(checked.call_count, 2)
+        checked.assert_called_with('Darwin', '/opt/homebrew/bin/gpatch')
+        self.assertEqual(os.readlink(Path(result['PATH'].split(':')[0]) / 'patch'), tool)
+        self.tool.assert_not_called()
+
     def test_other_hosts_keep_the_declared_environment_without_a_freebsd_probe(self):
         self.case.recipe['host'] = 'debian'
         result = script_test_environment(self.case, self.inputs)

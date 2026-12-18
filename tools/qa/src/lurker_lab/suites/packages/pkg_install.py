@@ -7,12 +7,9 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import CaseFailed
 from .package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
 from .pkg_mutation import ROOT_MUTATE
-from .pkg_program import administrator_python
+from .pkg_program import CONFLICTS, administrator_python
 from .pkg_transaction import ROOT_PREPARE
 
-
-CONFLICTS = ("/usr/local/bin/lurker", "/usr/local/bin/lurker-helper", "/usr/local/bin/lurker-desktop",
-             "/usr/local/libexec/lurker", "/usr/local/share/lurker")
 
 
 def initial_installation(case, inputs):

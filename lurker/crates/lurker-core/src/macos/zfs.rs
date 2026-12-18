@@ -260,9 +260,9 @@ fn parse_labels(labels: &str) -> AppResult<Option<PoolIdentity>> {
     Ok(identity)
 }
 
-pub(super) fn probe(device: &Path) -> AppResult<Option<PoolIdentity>> {
+fn probe(device: &Path, run: Probe) -> AppResult<Option<PoolIdentity>> {
     let program = tool("zdb")?;
-    let output = output_path(&program, &["-l".into(), device.as_os_str().into()])?;
+    let output = run(&program, &["-l".into(), device.as_os_str().into()])?;
     if !output.status.success() && output.status.code() != Some(2) {
         return Err(command_error(&program, &output));
     }
@@ -375,18 +375,38 @@ fn verify_device_family(parent: &Path, devices: &[PathBuf]) -> AppResult<()> {
     Ok(())
 }
 
-/// Resolve OpenZFS's GPT data partition using only the expected image's native
-/// attachment metadata. The caller must authenticate `image` and `parent` first
-/// and retain the recorded image inode while calling this resolver.
+type Probe = fn(&Path, &[OsString]) -> AppResult<std::process::Output>;
+
+/// An unknown filesystem is never authority to run sudo, even with a cached
+/// grant. Permission failure here must not cause a privileged second probe.
+pub(super) fn discover_device(
+    parent: &Path,
+    image: &Path,
+) -> AppResult<Option<(PathBuf, PoolIdentity)>> {
+    resolve_with(parent, image, |program, args| execute(program, args, None))
+}
+
+/// Only for an explicit ZFS create or recovery of an existing ZFS session.
 pub(super) fn resolve_device(
     parent: &Path,
     image: &Path,
+) -> AppResult<Option<(PathBuf, PoolIdentity)>> {
+    resolve_with(parent, image, output_path)
+}
+
+/// Resolve OpenZFS's GPT data partition using only the expected image's native
+/// attachment metadata. The caller must authenticate `image` and `parent` first
+/// and retain the recorded image inode while calling this resolver.
+fn resolve_with(
+    parent: &Path,
+    image: &Path,
+    run: Probe,
 ) -> AppResult<Option<(PathBuf, PoolIdentity)>> {
     let devices = associated_devices(&super::images()?, parent, image)?;
     verify_device_family(parent, &devices)?;
     let mut selected = None;
     for device in &devices {
-        if let Some(identity) = probe(device)? {
+        if let Some(identity) = probe(device, run)? {
             if selected.replace((device.clone(), identity)).is_some() {
                 return Err(AppError::new(
                     "More than one ZFS device is associated with this image; refusing an ambiguous pool.",
@@ -711,7 +731,7 @@ pub(super) fn mount(
     readonly: bool,
 ) -> AppResult<()> {
     validate_identity(identity)?;
-    if probe(device)?.as_ref() != Some(identity) {
+    if probe(device, output_path)?.as_ref() != Some(identity) {
         return Err(AppError::new("ZFS device labels changed."));
     }
     if imported(identity)? {
@@ -792,7 +812,7 @@ pub(super) fn initialize(device: &Path, identity: &PoolIdentity, target: &Path) 
 }
 
 pub(super) fn close(device: &Path, identity: &PoolIdentity, target: &Path) -> AppResult<()> {
-    if probe(device)?.as_ref() != Some(identity) {
+    if probe(device, output_path)?.as_ref() != Some(identity) {
         return Err(AppError::new("ZFS labels no longer match the session."));
     }
     let mounted = mounted_root(identity, target, None)?;

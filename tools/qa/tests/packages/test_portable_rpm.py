@@ -6,6 +6,8 @@ import stat
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+
+from packages import test_linux_luks as luks
 from unittest.mock import patch
 
 from lurker_lab.common.transport.ssh import Identity
@@ -48,6 +50,8 @@ def fixture(commit=COMMIT):
             binaries.append({'file': name, 'bundled': True, 'dependencies': [
                 {'name': 'libc.so.6', 'bundled': False, 'path': '/usr/lib64/libc.so.6',
                  'required_versions': ['GLIBC_2.9', 'GLIBC_2.39'], 'sha256': 'b' * 64}]})
+    for name, data in luks.components(hashlib.sha256(elf).hexdigest()).items():
+        add(payload.PREFIX + name, data)
     add(payload.PREFIX + payload.ENGINES + 'private-libraries.json', {'files': {}})
     add(payload.PREFIX + payload.VERA + 'artifact-manifest.json', {
         'source_commit': commit, 'backend': 'veracrypt-userspace', 'architecture': 'x86_64', 'os': 'Linux',
@@ -69,7 +73,7 @@ def fixture(commit=COMMIT):
     add(payload.PREFIX + payload.MANIFEST,
         {'schema': 1, 'source_commit': commit, 'os': 'Linux', 'architecture': 'x86_64',
          'desktop_runtime': True, 'selected_backends': sorted(payload.BACKENDS),
-         'native_dependencies': binaries, 'files': inventory})
+         'bundled_artifacts': luks.ARTIFACTS, 'native_dependencies': binaries, 'files': inventory})
     return archive(items), files
 
 

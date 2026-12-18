@@ -6,6 +6,8 @@ import tarfile
 import tempfile
 import unittest
 
+from packages import test_linux_luks as luks
+
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.packages.portable_arch import (
     BACKENDS, BACKEND_NAMES, CRYPTO, LICENSES, MANIFEST, PRODUCTS, PROVENANCE, ROOT, inspect_package,
@@ -44,6 +46,8 @@ class PortableArchTests(unittest.TestCase):
         platform = {'architecture': 'x86_64', 'os': 'Linux'}
         for name in sorted(runtime.REQUIRED):
             private(name, runtime.elf(), True)
+        for name, data in luks.components(sha(runtime.elf()), needed=()).items():
+            private(name, data)
         for product in ('lurker', 'lurker-desktop'):
             self.expected['usr/bin/' + product] = {'symlink': '../lib/lurker/bin/' + product}
         for backend in ('cryfs', 'gocryptfs'):
@@ -71,11 +75,13 @@ class PortableArchTests(unittest.TestCase):
         private(CRYPTO + 'manifest.json', encoded(platform | {'backend': 'cryptomator', 'files': crypto}))
         files = {key.removeprefix(ROOT): value for key, value in self.expected.items() if key.startswith(ROOT)}
         manifest = platform | {'schema': 1, 'source_commit': self.commit, 'selected_backends': BACKEND_NAMES,
+                               'bundled_artifacts': luks.ARTIFACTS,
                                'files': files, 'desktop_runtime': {'X11': True}, 'native_dependencies': runtime.dependencies()}
         private(MANIFEST, encoded(manifest))
-        artwork = Path(__file__).resolve().parents[4] / 'assets'
-        self.write('usr/share/applications/io.lurker.desktop.desktop', (artwork / 'linux/io.lurker.desktop.desktop').read_bytes())
-        self.write('usr/share/pixmaps/lurker.png', (artwork / 'linux/lurker.png').read_bytes())
+        from lurker_lab.common.recipes.linux_assets import ASSETS
+        root = Path(__file__).resolve().parents[4]
+        for name, destination in ASSETS.items():
+            self.write(destination, (root / name).read_bytes())
 
     def inspect(self, *, change=None, suffix=b'', product_commit=None):
         archive = archives.ArchArchiveControls.archive(self, change)
@@ -114,7 +120,7 @@ class PortableArchTests(unittest.TestCase):
             self.inspect(change=hook)
         with self.assertRaisesRegex(ValueError, 'end records'):
             self.inspect(suffix=b'extra')
-        self.write('usr/share/pixmaps/lurker.png', b'changed icon')
+        self.write('usr/share/icons/hicolor/48x48/apps/io.lurker.desktop.png', b'changed icon')
         with self.assertRaisesRegex(ValueError, 'payload differs'):
             self.inspect()
 

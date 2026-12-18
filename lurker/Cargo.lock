@@ -3109,20 +3109,26 @@ dependencies = [
  "rustix 1.1.6",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
+ "zeroize",
 ]
 
 [[package]]
 name = "lurker-desktop"
 version = "0.1.0"
 dependencies = [
+ "hex",
+ "image",
  "libc",
  "lurker-core",
  "serde",
  "serde_json",
+ "sha2",
  "slint",
  "slint-build",
  "tempfile",
+ "zeroize",
 ]
 
 [[package]]
@@ -3132,6 +3138,7 @@ dependencies = [
  "lurker-core",
  "serde",
  "serde_json",
+ "zeroize",
 ]
 
 [[package]]

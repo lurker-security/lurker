@@ -2,6 +2,7 @@
 
 import inspect
 
+from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS, bsd_conflicts
 from lurker_lab.common.records import reject_constant, sha256_file, unique_object
 from lurker_lab.common.formats.bsd_archive import complete_tar_stream, payload_links
 from lurker_lab.common.formats.bsd_payload import validate_bsd_files
@@ -24,7 +25,9 @@ FUNCTIONS = (unique_object, reject_constant, load_json, sha256_file, fields, tex
              archive_inventory, inspect_netbsd, NativeProbeTimeout, native_query,
              root_path, root_directory, save_record, boot_identity, confirmed_bsd_handoff, guard_owner,
              administrator_python, verify_context, administrator_file, bsd_active_references)
+CONFLICTS = bsd_conflicts(PREFIX)
 AUDITOR_SOURCE = 'import hashlib,json,platform,re,stat,tarfile\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
+AUDITOR_SOURCE += "DESKTOP_PATHS=" + repr(sorted(DESKTOP_PATHS)) + "\nCONFLICTS=" + repr(CONFLICTS) + "\n"
 AUDITOR_SOURCE += 'PREFIX=' + repr(PREFIX) + '\nCONTROLS=' + repr(CONTROLS) + '\n'
 AUDITOR_SOURCE += 'NATIVE_TOOLS=' + repr(NATIVE_TOOLS) + '\n'
 AUDITOR_SOURCE += '\n'.join(inspect.getsource(function) for function in FUNCTIONS)

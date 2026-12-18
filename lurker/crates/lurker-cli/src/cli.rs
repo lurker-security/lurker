@@ -25,6 +25,10 @@ fn help(name: Option<&str>) -> AppResult<()> {
         let spec = Action::parse(name)
             .ok_or_else(|| AppError::new("Unknown action. Run lurker help."))?
             .spec();
+        if matches!(spec.action, Action::Scramble | Action::Shred) {
+            line!("lurker {} FILE\n{}\n{}\nType the action name at a terminal to confirm.", spec.name, spec.purpose, shredder::WARNING);
+            return Ok(());
+        }
         line!(
             "lurker {} [OPTIONS] {}\n{}\n\nMethods\n  {}\n\nOptions",
             spec.name, spec.operands, spec.purpose, spec.methods
@@ -32,6 +36,8 @@ fn help(name: Option<&str>) -> AppResult<()> {
         for key in spec.options.split_whitespace() {
             let hint = match key {
                 _ if FLAGS.contains(&key) => String::new(),
+                "mode" if lurker_core::vault_modes::closing(spec.action) => " privileged|unprivileged (assert the owning mode)".into(),
+                "mode" => " privileged|unprivileged (LUKS or VeraCrypt file vault)".into(),
                 "cipher" => " aes|serpent|twofish".into(),
                 "recipient" => " RECIPIENT (repeatable)".into(),
                 "size" | "reduce-device-size" => " SIZE (512MiB, 4GiB)".into(),
@@ -63,7 +69,7 @@ fn help(name: Option<&str>) -> AppResult<()> {
         }
         return Ok(());
     }
-    line!("Lurker   ·   Vault / Directory / File\n\nUsage   lurker ACTION [OPTIONS] [--] OPERANDS\n        lurker ACTION --help");
+    line!("Lurker   ·   Vault / Directory / File / Shredder\n\nUsage   lurker ACTION [OPTIONS] [--] OPERANDS\n        lurker ACTION --help");
     let mut group = "";
     for spec in ACTIONS {
         if group != spec.group {
@@ -72,7 +78,7 @@ fn help(name: Option<&str>) -> AppResult<()> {
         }
         line!("  {:<21} {}", spec.name, spec.purpose);
     }
-    line!("\nStorage   --method luks1|luks2|veracrypt|apple|apfs|geli|cgd|softraid|raid1c\nDirectory --method gocryptfs|cryfs|cryptomator|pefs\nFile      --method age|gnupg|openssl\n\n--cipher aes|serpent|twofish   --size 4GiB   --filesystem NAME\n--key-file FILE   --new-key-file FILE   --recipient RECIPIENT\n--color auto|always|never   --json where supported\nMount access follows filesystem and driver capabilities.");
+    line!("\nStorage   --method luks1|luks2|veracrypt|apple|apfs|geli|cgd|softraid|raid1c\nDirectory --method gocryptfs|cryfs|cryptomator|pefs\nFile      --method age|gnupg|openssl\n\n--mode privileged|unprivileged   LUKS and VeraCrypt file vaults only\n--cipher aes|serpent|twofish   --size 4GiB   --filesystem NAME\n--key-file FILE   --new-key-file FILE   --recipient RECIPIENT\n--color auto|always|never   --json where supported\nMount access follows filesystem and driver capabilities.");
     Ok(())
 }
 
@@ -136,7 +142,9 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
     let output = Output::new(req.color);
     let mut secrets = Secrets {
         interactive: true,
-        ..Default::default()
+        current: None,
+        new: None,
+        confirmed: false,
     };
     let result = match req.route(&secrets)? {
         Route::Storage(cmd) => {
@@ -165,6 +173,12 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
             }
         }
         Route::File(backend) => req.run_file(backend, &secrets)?,
+        Route::Shredder => {
+            let target = shredder::Target::open(&req.paths[0])?;
+            eprintln!("{}", shredder::WARNING);
+            confirm(&req)?;
+            target.execute(req.action)?
+        }
         Route::Generate => req.generate()?,
         Route::Methods => req.methods(|cmd| lurker_core::run(cmd, Output::silent()))?,
         Route::Migrate => req.migrate(&secrets, |cmd| lurker_core::run(cmd, output.clone()))?,

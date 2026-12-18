@@ -8,6 +8,7 @@ import re
 import stat
 import tarfile
 
+from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.records import load_json
 from .elf_libraries import elf_library_names
@@ -39,12 +40,17 @@ def native_checksums(stream):
 def validate_files(files):
     if not isinstance(files, dict) or not files or not PRODUCTS | {PREFIX + "share/lurker/manifest.json"} <= files.keys():
         raise ValueError("native PKG expectation omits required product files")
+    desktop = {PREFIX + name for name in DESKTOP_PATHS}
+    if not desktop <= files.keys():
+        raise ValueError("BSD package lacks the desktop launcher or icons")
     for name, record in files.items():
         evidence_path(name)
-        if name not in PRODUCTS and not name.startswith((PREFIX + "libexec/lurker/", PREFIX + "share/lurker/")):
+        if name not in PRODUCTS and name not in desktop and not name.startswith((PREFIX + "libexec/lurker/", PREFIX + "share/lurker/")):
             raise ValueError("native PKG expectation contains an unrelated system path")
         if not isinstance(record, dict):
             raise ValueError("native PKG file expectation must be a record")
+        if name in desktop and record.get("executable") is not False:
+            raise ValueError("BSD desktop assets must be regular non-executable files")
         if set(record) == {"symlink"}:
             if not isinstance(record["symlink"], str) or not record["symlink"]:
                 raise ValueError("native PKG symlink expectation is invalid")

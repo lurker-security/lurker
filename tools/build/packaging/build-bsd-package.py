@@ -12,6 +12,7 @@ import subprocess
 import tarfile
 import tempfile
 
+from desktop_icons import unix_paths
 from unix_package import STAGE, unpack_archive
 
 
@@ -217,7 +218,14 @@ def payload_files(manifest, system):
         raise ValueError("staged backend selection is outside the native BSD matrix")
     # pkg packing lists retain literal '$' in generated Java source names.
     pattern = r"[A-Za-z0-9_./+$-]+" if system in {"FreeBSD", "DragonFly"} else r"[A-Za-z0-9_./+-]+"
+    desktop = set(unix_paths().values()) if "bin/lurker-desktop" in files else set()
+    if not desktop <= files.keys():
+        raise ValueError("staged BSD desktop is missing the launcher or application icons")
     for path, entry in files.items():
+        if path in desktop:
+            if entry.get("executable") is not False or "sha256" not in entry:
+                raise ValueError("desktop integration requires regular non-executable files")
+            continue
         if not re.fullmatch(pattern, path):
             raise ValueError("payload name incompatible with BSD packing-list syntax: " + path)
         if path not in PRODUCTS and not path.startswith(("libexec/lurker/", "share/lurker/")):

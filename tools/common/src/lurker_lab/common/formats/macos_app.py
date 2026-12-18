@@ -258,10 +258,23 @@ def inspect_app(root, architecture, version, expected):
     if (root / "Contents/PkgInfo").read_bytes() != b"APPL????":
         raise ValueError("app package type differs from APPL")
     icon = root / "Contents/Resources/Lurker.icns"
+    size = inventory["Contents/Resources/Lurker.icns"]["bytes"]
     with icon.open("rb") as stream:
-        header = stream.read(8)
-    if header[:4] != b"icns" or int.from_bytes(header[4:], "big") != inventory["Contents/Resources/Lurker.icns"]["bytes"]:
-        raise ValueError("app icon has an invalid native container")
+        if size > 16 * 1024**2 or stream.read(8) != b"icns" + size.to_bytes(4, "big"):
+            raise ValueError("app icon has an invalid native container")
+        # A header alone can pass a length check. Require a valid chunk table
+        # and the 512pt @2x representation supplied by the release iconset.
+        remaining, retina = size - 8, False
+        while remaining > 0:
+            header = stream.read(8)
+            length = int.from_bytes(header[4:], "big")
+            if len(header) != 8 or not 8 <= length <= remaining:
+                raise ValueError("invalid app icon chunk")
+            retina |= header[:4] == b"ic10" and length > 8
+            stream.seek(length - 8, 1)
+            remaining -= length
+        if not retina:
+            raise ValueError("app icon lacks its 1024px representation")
     signature = "Contents/_CodeSignature/CodeResources"
     if inventory[signature].get("bytes", 0) <= 0:
         raise ValueError("app code resource seal is absent")

@@ -6,6 +6,7 @@ import re
 import subprocess
 import tarfile
 
+from .desktop_assets import verify_desktop
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.recipes.release_profile import BACKENDS as RELEASE_BACKENDS
 from lurker_lab.common.recipes.pkg_inputs import PKG, administrator_file, dependency_paths
@@ -102,6 +103,7 @@ def _check_products(identity, metadata, needed, resolve, product_commit):
     if not common <= inventory.keys():
         raise ValueError("PKG lacks Lurker or font license files")
     allowed = common | (METADATA & metadata.keys())
+    allowed.update(verify_desktop(inventory))
     libraries = {BACKENDS + name for name in proof["files"] if name.startswith("lib/")}
     if not libraries <= needed.keys():
         raise ValueError("PKG private libraries must be native ELF files")

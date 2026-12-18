@@ -1,17 +1,26 @@
 use serde::{Deserialize, Serialize};
 use std::fmt::{Display, Formatter};
 
-/// Linux operations either use the kernel's privileged device stack or a
-/// file-backed userspace stack. Existing requests retain their original mode.
+/// Execution authority. Unknown is for imported session reports only.
+/// Omitted selector intent stays in the request until routing.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PrivilegeMode {
     #[default]
     Privileged,
     Unprivileged,
+    Unknown,
 }
 
 impl PrivilegeMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Privileged => "privileged",
+            Self::Unprivileged => "unprivileged",
+            Self::Unknown => "unknown",
+        }
+    }
+
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "privileged" => Some(Self::Privileged),

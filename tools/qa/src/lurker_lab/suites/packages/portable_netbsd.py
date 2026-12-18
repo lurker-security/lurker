@@ -1,5 +1,6 @@
 """Inspect a supplied NetBSD pkgsrc TGZ without extracting or running its payload."""
 
+from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS
 import hashlib
 from pathlib import Path
 import re
@@ -8,6 +9,7 @@ import struct
 import tarfile
 import zlib
 
+from .desktop_assets import verify_desktop
 from lurker_lab.common.records import sha256_file
 
 from lurker_lab.suites.bundles import load_json
@@ -167,6 +169,7 @@ def check_provenance(manifest, rust, engine, notices, inventory):
         if inventory[path]['sha256'] != digest(sha):
             raise ValueError('NetBSD CryFS license differs from its provenance')
         expected.add(path)
+    expected.update(verify_desktop(inventory))
     if inventory.keys() != expected | BINARIES:
         raise ValueError('NetBSD payload differs from the approved program and notice set')
     return next(iter(commits), None)
@@ -193,7 +196,7 @@ def inspect_archive(path):
                 metadata[name] = load_json(data)
                 if name == MANIFEST:
                     manifest_sha = hashlib.sha256(data).hexdigest()
-            elif name not in CONTROLS and not name.startswith(LICENSES):
+            elif name not in CONTROLS and name not in DESKTOP_PATHS and not name.startswith(LICENSES):
                 raise ValueError('unexpected NetBSD package member ' + name)
     manifest = metadata[MANIFEST]
     if (type(manifest['schema']) is not int or manifest['schema'] != 1 or manifest['os'] != 'NetBSD'

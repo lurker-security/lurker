@@ -7,6 +7,8 @@ import re
 import shutil
 
 from lurker_lab.common.records import bounded_regular_file
+from lurker_lab.suites.linux.linux_guard import administrator_python
+from .campaign_assets import protected_program, script_bytes
 from lurker_lab.suites.bundles import load_json
 from .campaign_backing import mount_backing, release_backing
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
@@ -28,6 +30,16 @@ def prerequisites(case, campaign, commit):
     return commands
 
 
+# Do not execute the operator's Python or reopen login-writable scripts
+# through sudo. Bind each asset to the same verified archive snapshot.
+_IO_SCRIPTS = ('test-folder-io-error.py', 'test-folder-backends.py', 'test-linux-package.py')
+
+
+def io_program(inputs, sudo):
+    scripts = dict(script_bytes(inputs, 'linux-recovery', _IO_SCRIPTS))
+    return protected_program(sudo, administrator_python(), scripts)
+
+
 def run_campaign(case, context):
     case.guard()
     inputs, identity, state = context["inputs"], context["identity"], context["state"]
@@ -42,24 +54,26 @@ def run_campaign(case, context):
     commit = inputs.product["commit"]
     commands = prerequisites(case, campaign, commit)
     env = private_environment(case, inputs)
-    script = stage_campaign(inputs, case.work, campaign)
-    python = [inputs.tools["python"], "-I", "-S", "-B", str(script)]
+    control = None
     _, before = capture_storage(case, inputs, identity, env, "campaign-before")
     if before.get("valid") is not True:
         case.block("setup", {"capability": "native-storage-inventory"})
     case.check("storage-inventory-readable", True)
     root, report = None, {}
     if campaign == "full-storage":
+        script = stage_campaign(inputs, case.work, campaign)
+        python = [inputs.tools["python"], "-I", "-S", "-B", str(script)]
         root, stamp = mount_backing(case, identity, env, commands)
         argv = [*python, cli, str(root), "--commit", commit, "--type", parameters["backend"],
                 "--fault", parameters["fault"], "--runtime-tests"]
     else:
-        argv = [identity.sudo, "-n", "--", *python, "--disposable", "--json-output",
+        python, control = io_program(inputs, identity.sudo)
+        argv = [*python, "--disposable", "--json-output",
                 "--login", pwd.getpwuid(identity.uid).pw_name, "--binary", cli,
                 "--commit", commit, "--backend", parameters["backend"]]
     case.cleanup = "unknown"
     try:
-        result = case.operation("storage-fault", argv, case.work, env, timeout_seconds=2100)
+        result = case.operation("storage-fault", argv, case.work, env, timeout_seconds=2100, control_input=control)
         detail = dict(argv=argv, exit_value=result["exit"], duration_ms=result["duration_ms"], log=result["published_log"])
         if result["status"] == "timeout":
             case.check("fault-observed", False, failure_reason="timeout", **detail)

@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packaging"))
 spec = importlib.util.spec_from_file_location("linux_builder", Path(__file__).resolve().parents[2] / "packaging/build-linux-package.py")
@@ -21,11 +22,34 @@ class NativeSelection(unittest.TestCase):
             path = self.prefix / "bin" / product
             path.write_bytes(b"test executable")
             path.chmod(0o755)
+        provider = self.prefix / "libexec/lurker/backends/lurker-luks"
+        provider.parent.mkdir(parents=True)
+        provider.write_bytes(b"inert")
+        provider.chmod(0o755)
         self.manifest = {"selected_backends": sorted(builder.REQUIRED_BACKENDS),
                          "bundled_artifacts": sorted(builder.REQUIRED_ARTIFACTS),
                          "desktop_runtime": {"renderer": "software"},
                          "userspace_filesystem": {"bundled": False, "helper": "lurker-fs", "protocol": 5,
                             "contract": "private-crypto-external-filesystem"}}
+
+    def test_native_layout_and_rpm_own_only_the_desktop_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            image = work / "root"
+            builder.copy_layout(self.prefix, image)
+            desktop = {str(p.relative_to(image / "usr")) for p in (image / "usr/share").rglob("*") if p.is_file()}
+            self.assertEqual(len(desktop), 13)
+            self.assertEqual(desktop, set(builder.unix_paths().values()))
+            self.assertIn("share/icons/hicolor/512x512@2/apps/io.lurker.desktop.png", desktop)
+            self.assertIn("share/icons/hicolor/scalable/apps/io.lurker.desktop.svg", desktop)
+            self.assertIn("share/applications/io.lurker.desktop.desktop", desktop)
+            package = work / "RPMS/x86_64/lurker-test.rpm"
+            package.parent.mkdir(parents=True)
+            package.touch()
+            with patch.object(builder, "glibc_floor", return_value="2.39"), patch.object(builder.subprocess, "run"):
+                builder.build_rpm(image, work / "candidate.rpm", "0.1.0", self.manifest, "fedora")
+            files = (work / "lurker.spec").read_text().split("%files")[1].splitlines()
+            self.assertEqual({line for line in files if line.startswith("/usr/share")}, {"/usr/" + p for p in desktop})
 
     def test_accepts_either_verified_veracrypt_route(self):
         for artifact in builder.VERACRYPT_ARTIFACTS:
@@ -52,6 +76,16 @@ class NativeSelection(unittest.TestCase):
             builder.require_full_package(self.prefix, self.manifest)
         del self.manifest["userspace_filesystem"]
         with self.assertRaisesRegex(ValueError, "external host filesystem contract"):
+            builder.require_full_package(self.prefix, self.manifest)
+
+    def test_requires_luks_provider_and_manifest_entry(self):
+        self.manifest["bundled_artifacts"].append("veracrypt-userspace")
+        self.manifest["bundled_artifacts"].remove("luks-userspace")
+        with self.assertRaisesRegex(ValueError, "full Linux package"):
+            builder.require_full_package(self.prefix, self.manifest)
+        self.manifest["bundled_artifacts"].append("luks-userspace")
+        (self.prefix / "libexec/lurker/backends/lurker-luks").unlink()
+        with self.assertRaisesRegex(ValueError, "lurker-luks"):
             builder.require_full_package(self.prefix, self.manifest)
 
     def test_requires_all_products_and_desktop_runtime(self):

@@ -45,7 +45,7 @@ class NativeRpmInspectionControls(unittest.TestCase):
         spec.write_text('Name: lurker\nVersion: 0.1.0\nRelease: 1\nSummary: Inert tool control\nLicense: GPL-3.0-only\nAutoReqProv: no\n'
                         + requirements + 'Requires: glibc >= 2.39\n\n%description\nInert native audit control.\n\n%install\nmkdir -p %{buildroot}\ncp -a '
                         + str(image) + '/usr %{buildroot}/\n\n%files\n%defattr(-,root,root,-)\n/usr/bin/lurker\n/usr/bin/lurker-desktop\n/usr/lib/lurker\n'
-                        '/usr/share/applications/io.lurker.desktop.desktop\n/usr/share/pixmaps/lurker.png\n'
+                        + ''.join('/' + path + '\n' for path in sorted(self.files) if path.startswith('usr/share/'))
                         + ('\n%post\n/bin/true\n' if scriptlet else ''))
         value = native_query(self.root, 'build', ['/usr/bin/rpmbuild', '--define', '_topdir ' + str(self.root),
                              '--define', '__os_install_post %{nil}', '--define', 'debug_package %{nil}',

@@ -66,6 +66,8 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
         definitions.pop("readelf")
     if identity.system == "Linux":
         definitions["perl"] = ["-v"]
+        definitions["gpgv"] = ["--version"]
+        definitions["gpgrt-config"] = ["gpg-error", "--version"]
     if identity.system == "FreeBSD":
         definitions["gcc14"] = ["--version"]
     probes = [tool_probe(name, host, environment, args) for name, args in definitions.items()]
@@ -109,7 +111,8 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
         probes.append(capability("fuse.device-access", {"read": True, "write": True}, {"accessible": ready}, ready,
                                  "Enable the native FUSE device for the login account."))
     if identity.system == "Linux":
-        for library in ("fuse", "fuse3", "xkbcommon", "xkbcommon-x11", "wayland-client", "fontconfig"):
+        for library in ("fuse", "fuse3", "xkbcommon", "xkbcommon-x11", "wayland-client", "fontconfig",
+                        "libgcrypt", "libargon2", "json-c", "uuid", "devmapper", "popt", "gpg-error"):
             path = resolve_tool("pkg-config", host, environment)
             result = subprocess.run([path, "--modversion", library], env=environment, capture_output=True, text=True) if path else None
             ready = result is not None and result.returncode == 0

@@ -136,3 +136,24 @@ fn reject_retired_names() {
         assert!(!cli(&["encrypt", flag, "file"]).status.success());
     }
 }
+
+#[test]
+fn shredder_requires_a_single_file_and_terminal_confirmation() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("input");
+    std::fs::write(&path, b"unchanged").unwrap();
+    let file = path.to_str().unwrap();
+    for action in ["scramble", "shred"] {
+        let output = cli(&[action, file]);
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("confirmation at a terminal"));
+        for args in [
+            vec![action],
+            vec![action, file, file],
+            vec![action, "--force", file],
+        ] {
+            assert!(!cli(&args).status.success());
+        }
+        assert_eq!(std::fs::read(&path).unwrap(), b"unchanged");
+    }
+}

@@ -17,7 +17,9 @@ from packages.test_unix_stage import payload
 
 class OpenbsdPayloadExpectationControls(unittest.TestCase):
     def test_native_prefix_and_bytes_come_from_the_verified_openbsd_stage(self):
+        from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS
         _, manifest = payload('a'*40)
+        manifest['files'].update({name: {'sha256': '7' * 64, 'executable': False} for name in DESKTOP_PATHS})
         manifest['os'] = 'OpenBSD'
         staged = {'sha256': 'b'*64, 'observation': {'valid': True, 'archive_sha256': 'b'*64, 'source_commit': 'a'*40,
                   'manifest': manifest, 'manifest_sha256': 'c'*64}}

@@ -13,14 +13,14 @@ import subprocess
 import tempfile
 import tarfile
 
+from desktop_icons import install_unix, unix_paths
 from unix_package import STAGE, unpack_archive
 
-SCRIPTS = Path(__file__).resolve().parent
 PRIVATE = Path("usr/lib/lurker")
 REQUIRED_BACKENDS = {
     "luks", "luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator",
 }
-REQUIRED_ARTIFACTS = {"gocryptfs", "cryfs", "cryptomator"}
+REQUIRED_ARTIFACTS = {"gocryptfs", "cryfs", "cryptomator", "luks-userspace"}
 VERACRYPT_ARTIFACTS = {"veracrypt-create", "veracrypt-userspace"}
 PRODUCTS = ("lurker", "lurker-desktop", "lurker-helper")
 RPM_DISTROS = {"fedora", "opensuse-leap"}
@@ -35,10 +35,11 @@ def require_full_package(prefix, manifest):
     for path in prefix.rglob("*"):
         if path.name in {"lurker-fs", "lklfuse"} or STAGE.HOST_FUSE_LIBRARY.fullmatch(path.name):
             raise ValueError("Linux application package must not bundle filesystem drivers or FUSE libraries")
-    if "veracrypt-userspace" in artifacts and manifest.get("userspace_filesystem") != {
+    if manifest.get("userspace_filesystem") != {
             "bundled": False, "helper": "lurker-fs", "protocol": 5,
             "contract": "private-crypto-external-filesystem"}:
         raise ValueError("Unprivileged crypto package requires the external host filesystem contract")
+    STAGE.require_executable(prefix / "libexec/lurker/backends/lurker-luks")
     for product in PRODUCTS:
         STAGE.require_executable(prefix / "bin" / product)
     if not manifest["desktop_runtime"]:
@@ -52,18 +53,7 @@ def copy_layout(prefix, image):
         launcher = image / "usr/bin" / product
         launcher.parent.mkdir(parents=True, exist_ok=True)
         launcher.symlink_to("../lib/lurker/bin/" + product)
-    artwork = SCRIPTS.parents[2] / "assets"
-    assets = {
-        "usr/share/applications/io.lurker.desktop.desktop":
-            artwork / "linux/io.lurker.desktop.desktop",
-        "usr/share/pixmaps/lurker.png":
-            artwork / "linux/lurker.png",
-    }
-    for name, source in assets.items():
-        target = image / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
-        target.chmod(0o644)
+    install_unix(image / "usr")
 
 
 def glibc_floor(manifest):
@@ -82,6 +72,7 @@ def glibc_floor(manifest):
 def debian_dependencies(manifest):
     return [
         f"libc6 (>= {glibc_floor(manifest)})", "cryptsetup-bin", "btrfs-progs", "util-linux", "mount",
+        "libargon2-1", "libdevmapper1.02.1", "libgcrypt20", "libjson-c5", "libuuid1",
         "fuse3", "libfuse2t64", "libfuse3-4", "libgcc-s1", "libgomp1", "libstdc++6",
         "fontconfig", "fonts-dejavu-core", "libx11-6", "libxcursor1", "libx11-xcb1",
         "libxi6", "libxcb1", "libxkbcommon0", "libxkbcommon-x11-0", "libwayland-client0",
@@ -115,18 +106,21 @@ def build_rpm(image, output, version, manifest, distro):
     native_dependencies = ["cryptsetup", "util-linux", "fuse", "fuse3", "fontconfig", "sudo"]
     if distro == "fedora":
         native_dependencies += [
+            "libargon2", "device-mapper-libs", "libgcrypt", "json-c", "libuuid",
             "btrfs-progs", "fuse-libs", "fuse3-libs", "libgcc", "libgomp", "libstdc++",
             "dejavu-sans-fonts", "libX11", "libX11-xcb", "libXcursor", "libXi", "libxcb",
             "libxkbcommon", "libxkbcommon-x11", "libwayland-client",
         ]
     else:
         native_dependencies += [
+            "libargon2-1", "libdevmapper1_03", "libgcrypt20", "libjson-c5", "libuuid1",
             "btrfsprogs", "libfuse2", "libgcc_s1", "libgomp1", "libstdc++6",
             "dejavu-fonts", "libX11-6", "libX11-xcb1", "libXcursor1", "libXi6", "libxcb1",
             "libxkbcommon0", "libxkbcommon-x11-0", "libwayland-client0", "libfuse3-3",
         ]
     requirements = "\n".join("Requires: " + dep for dep in native_dependencies)
     work = image.parent
+    desktop_files = "\n".join("/usr/" + path for path in sorted(unix_paths().values()))
     spec = work / "lurker.spec"
     spec.write_text(f"""Name: lurker
 Version: {version}
@@ -150,8 +144,7 @@ cp -a %{{_sourcedir}}/root/usr %{{buildroot}}/
 /usr/bin/lurker
 /usr/bin/lurker-desktop
 /usr/lib/lurker
-/usr/share/applications/io.lurker.desktop.desktop
-/usr/share/pixmaps/lurker.png
+{desktop_files}
 """)
     subprocess.run([
         "rpmbuild", "--define", f"_topdir {work}", "--define", f"_sourcedir {work}",
@@ -171,6 +164,7 @@ pkgdesc='Create and mount encrypted volumes and directories'
 arch=('{platform.machine()}')
 license=('GPL-3.0-only')
 depends=('glibc>={glibc_floor(manifest)}' 'cryptsetup' 'btrfs-progs' 'util-linux'
+         'argon2' 'device-mapper' 'json-c' 'libgcrypt' 'util-linux-libs'
          'fuse2' 'fuse3' 'gcc-libs' 'fontconfig' 'ttf-dejavu' 'libx11' 'libxcursor'
          'libxi' 'libxcb' 'libxkbcommon' 'libxkbcommon-x11' 'wayland' 'sudo')
 options=('!strip' '!debug' '!zipman' '!purge' 'docs' 'libtool' 'staticlibs' 'emptydirs' '!lto')
@@ -223,6 +217,10 @@ RESTRICT="fetch mirror strip"
 RDEPEND="
     >=sys-libs/glibc-{glibc_floor(manifest)}
     sys-fs/cryptsetup
+    app-crypt/argon2
+    dev-libs/libgcrypt
+    dev-libs/json-c
+    sys-fs/lvm2
     sys-fs/btrfs-progs
     sys-apps/util-linux
     sys-fs/fuse:0

@@ -10,6 +10,7 @@ import subprocess
 from lurker_lab.suites.linux.linux_exfat_identity import decode_exfat_boot_sector
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux.linux_ntfs_identity import decode_ntfs_boot_sector
+from lurker_lab.common.layout import qa_directory
 from lurker_lab.common.mount_paths import open_mount_directory
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, ffs1_identity, ffs2_identity,
                                      node_identity, raw_ffs1_identity, raw_ffs2_identity, raw_node, vnode_backing_identity)
@@ -128,7 +129,7 @@ def observe_raid1c(request, *, filesystem='ufs2', allow_confirmed_reboot=False):
             if (not file.is_absolute() or file.name not in {'image', 'peer'} or str(file) != record['path']
                     or len(file.parts) < 8 or file.parent.name != 'mirror' or file.parents[1].name != 'payload'
                     or re.fullmatch('[0-9a-f]{64}', file.parents[2].name) is None or file.parents[3].name != 'cases'
-                    or file.parents[4].name != owner['operation'] or file.parents[5].name != 'qualification'
+                    or file.parents[4] != qa_directory({'test_root': file.parents[6]}, owner['operation'])
                     or original['uid'] != owner['uid'] or original['mode'] != 0o100600
                     or original['links'] not in {1, 2} or original['bytes'] != 536870912):
                 raise ValueError('RAID1C requires the owned regular-file pair')
@@ -173,7 +174,7 @@ def administrator_raid1c_observer_source(filesystem='ufs2', *, allow_confirmed_r
                f'FFS1_OFFSET={FFS1_OFFSET}\nFFS2_OFFSET={FFS2_OFFSET}\nSUPERBLOCK_SIZE={SUPERBLOCK_SIZE}\nFILESYSTEM={filesystem!r}\n'
                f'OPENBSD_EXCHANGE_TOOLS={OPENBSD_EXCHANGE_TOOLS!r}\n'
                'VND_QUERY=struct.Struct("@1024siIQ")\nVNDIOCGET=0xc0000000 | (VND_QUERY.size << 16) | (ord("F") << 8) | 3\n')
-    functions = (storage_source_record, node_identity, raw_node, vnode_backing_identity, ffs1_identity, ffs2_identity,
+    functions = (qa_directory, storage_source_record, node_identity, raw_node, vnode_backing_identity, ffs1_identity, ffs2_identity,
                  raw_ffs1_identity, raw_ffs2_identity, decode_exfat_boot_sector, decode_ntfs_boot_sector,
                  openbsd_exchange_extent, openbsd_exchange_filesystem, openbsd_exchange_writer,
                  raid1c_status, raid1c_exchange_disk, observe_raid1c)

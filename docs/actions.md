@@ -1,6 +1,8 @@
 # Lurker CLI actions
 
-The [CLI action reference](usage.md#cli-action-reference) defines 37 public actions across vaults, directories and files.
+The [CLI action reference](usage.md#cli-action-reference) defines 39 public actions across vaults, directories and files.
+
+For LUKS and VeraCrypt regular-file vaults, [choose the execution mode](usage.md#choosing-a-vault-mode) with `--mode privileged` or `--mode unprivileged`. A close operation can only assert the live owner.
 
 ## Main actions
 
@@ -16,8 +18,9 @@ The [CLI action reference](usage.md#cli-action-reference) defines 37 public acti
 | Signatures | `signatureCreate`, `signatureVerify` |
 | Methods | `methodList`, `methodBenchmark` |
 | Validation | `check` |
+| Shredder | `scramble`, `shred` |
 
-[37 actions and their purpose](usage.md#1-main-actions) · [Coverage by encryption method](usage.md#2-main-actions-by-encryption-method)
+[39 actions and their purpose](usage.md#1-main-actions) · [Coverage by encryption method](usage.md#2-main-actions-by-encryption-method)
 
 ## Removed actions
 

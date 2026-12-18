@@ -1,5 +1,8 @@
 """Explicit source validation. This path has no release or package action."""
 
+from functools import partial
+from pathlib import Path
+
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.recipes.source_recipes import bounded_close_recipe, source_definitions
 from .source_controls import script_tests, workspace_check, workspace_tests
@@ -25,6 +28,8 @@ class SourceStage(Stage):
 
 def validate_sources(job, inputs, identity, roots, request, report, space):
     actions = {"B01": workspace_check, "B02": workspace_tests, "B03": script_tests, "R05": workspace_tests}
+    if identity.host_id == "openbsd":
+        actions["B03"] = partial(script_tests, downloads=Path(roots["cache_root"]) / "downloads")
     for name, recipe in recipes(identity.host_id, request["lockfile_sha256"]).items():
         stage = SourceStage(job, name, recipe, request["deadline"])
         report["stages"].append(stage.record)

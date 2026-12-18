@@ -4,6 +4,7 @@ import ast
 from pathlib import Path, PurePosixPath
 
 from lurker_lab.common.recipes import checkout_scripts
+from lurker_lab.common.recipes.desktop_assets import EXPORTS, MANIFEST, MASTER
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.records import load_json
 from lurker_lab.common.formats.mach_o import inspect_macho
@@ -11,7 +12,8 @@ from lurker_lab.common.formats.macos_app import MACHO_MAGIC, resolve_member, tre
 from lurker_lab.common.validation import digest, evidence_path
 
 
-ASSETS = ('LICENSE', 'assets/macos/lurker-circle.png', 'assets/macos/dmg-background.tiff', 'lurker/native/macos/cryptomator-launcher.c')
+ASSETS = ('LICENSE', MASTER, MANIFEST, *EXPORTS.values(),
+          'assets/macos/dmg-background.tiff', 'lurker/native/macos/cryptomator-launcher.c')
 MOUNT = {'runtime': 'fuse-t', 'transport': 'fskit', 'minimum_os': '26.0'}
 
 

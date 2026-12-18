@@ -22,7 +22,9 @@ class MacAppAuditTests(unittest.TestCase):
                 'NSHumanReadableCopyright': 'Licensed under GPL-3.0-only. See LICENSE.txt.', 'LSMinimumSystemVersion': '26.0'}
         self.put('Contents/Info.plist', plistlib.dumps(info))
         self.put('Contents/PkgInfo', b'APPL????')
-        self.put('Contents/Resources/Lurker.icns', b'icns' + (8).to_bytes(4, 'big'))
+        png = (Path(__file__).resolve().parents[4] / "assets/branding/generated/lurker-1024.png").read_bytes()
+        chunk = b"ic10" + (len(png) + 8).to_bytes(4, "big") + png
+        self.put("Contents/Resources/Lurker.icns", b"icns" + (len(chunk) + 8).to_bytes(4, "big") + chunk)
         self.put('Contents/_CodeSignature/CodeResources', b'inert fixture seal; native codesign tested separately')
         self.expected = {}
         for name in ('lurker', 'lurker-helper', 'lurker-desktop'):
@@ -41,6 +43,12 @@ class MacAppAuditTests(unittest.TestCase):
 
     def inspect(self):
         return inspect_app(self.root, 'arm64', '0.1.0', self.expected)
+
+    def test_missing_or_truncated_icon_representations_are_rejected(self):
+        for payload in (b"", b"ic10" + (44).to_bytes(4, "big") + b"short"):
+            self.put("Contents/Resources/Lurker.icns", b"icns" + (len(payload) + 8).to_bytes(4, "big") + payload)
+            with self.assertRaisesRegex(ValueError, "app icon"):
+                self.inspect()
 
     def test_all_products_and_independent_resources_are_bound(self):
         observed = self.inspect()

@@ -1,9 +1,15 @@
 """Validate the fixed Linux installed payload before native package inspection."""
 
+from pathlib import PurePosixPath
+
+from lurker_lab.common.recipes.linux_assets import ASSETS
 from lurker_lab.common.validation import digest, evidence_path, fields
 
 
-PUBLIC = {"usr/bin/lurker", "usr/bin/lurker-desktop", "usr/share/applications/io.lurker.desktop.desktop", "usr/share/pixmaps/lurker.png"}
+PUBLIC = {"usr/bin/lurker", "usr/bin/lurker-desktop", *ASSETS.values()}
+DIRECTORIES = {"usr/lib", "usr/lib/lurker"} | {
+    str(parent) for name in PUBLIC for parent in PurePosixPath(name).parents if parent.parts
+}
 
 
 def validate_files(files):
@@ -23,6 +29,9 @@ def validate_files(files):
                 raise ValueError("candidate executable expectation must be a boolean")
     if any(not (name.startswith("usr/lib/lurker/") or name in PUBLIC) for name in files):
         raise ValueError("candidate expectation includes an unrelated system path")
+    for name in PUBLIC & files.keys():
+        if name.startswith("usr/share/") and files[name].get("executable") is not False:
+            raise ValueError("desktop assets must be non-executable regular files")
     required = PUBLIC | {"usr/lib/lurker/bin/" + name for name in ("lurker", "lurker-helper", "lurker-desktop")} | {"usr/lib/lurker/share/lurker/manifest.json"}
     if not required.issubset(files):
         raise ValueError("candidate expectation omits required product or integration files")

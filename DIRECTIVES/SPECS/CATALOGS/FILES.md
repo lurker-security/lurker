@@ -88,3 +88,26 @@ The input and any pre-existing destination remain intact.
 The [host requirements](../../ENVIRONMENT_SETUP/FILE_TOOLS.md)
 and [file cases](../../TEST_SUITES/FILE_CRYPTO.md) cover external tools,
 interoperability, credential refusal and output preservation.
+
+## Shredder
+
+The desktop Shredder tab and `lurker scramble FILE` or `lurker shred FILE`
+run as the current user. They accept one regular file with one hard link.
+They reject symbolic links, directories and devices. The core keeps the
+selected file open and checks its identity, size and link count before
+overwriting and before deletion.
+
+Dropping or choosing a file only selects it. Clicking **Scramble** or
+**Shred** opens one dialog with the path, byte count and a warning.
+The action starts once, either immediately on **Scramble now** or
+**Shred now**, or automatically after ten seconds. Cancel, Escape and
+closing the window cancel the countdown. The CLI requires typing the
+action name at a terminal and has no timeout.
+
+**Scramble** overwrites the file once with OS random bytes, preserves
+its length, syncs it and verifies the contents by comparing SHA-256
+digests of the written and reread bytes. **Shred** then bypasses Trash
+and removes the verified file through a private directory beside it.
+An overwrite, sync or verification error stops deletion. A partial write
+can leave the file damaged. Verification covers the current file only.
+Earlier copies may survive on SSDs, in snapshots or in backups.

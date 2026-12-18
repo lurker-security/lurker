@@ -11,7 +11,7 @@ from lurker_lab.common.records import atomic_json, sha256_file
 from .arch_metadata import inspect_metadata
 from .arch_mtree import inspect_mtree
 from lurker_lab.common.records import load_json
-from .linux_payload import PUBLIC, validate_files
+from .linux_payload import DIRECTORIES, PUBLIC, validate_files
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from lurker_lab.common.validation import digest, evidence_path, fields
@@ -19,7 +19,6 @@ from lurker_lab.common.formats.unix_stage import resolve_link
 
 
 CONTROLS = {'.PKGINFO', '.BUILDINFO', '.MTREE'}
-DIRECTORIES = {'usr', 'usr/bin', 'usr/lib', 'usr/lib/lurker', 'usr/share', 'usr/share/applications', 'usr/share/pixmaps'}
 ZSTD = '/usr/bin/zstd'
 
 

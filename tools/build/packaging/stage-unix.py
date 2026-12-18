@@ -27,10 +27,10 @@ ALLOW = {
     "cryptomator": {"Linux", "FreeBSD"}, "geli": {"FreeBSD"}, "pefs": {"FreeBSD"},
     "cgd": {"NetBSD"}, "softraid": {"OpenBSD"}, "raid1c": {"OpenBSD"},
 }
-ARTIFACTS = {"veracrypt-create": "veracrypt", "veracrypt-userspace": "veracrypt",
+ARTIFACTS = {"luks-userspace": "luks", "veracrypt-create": "veracrypt", "veracrypt-userspace": "veracrypt",
              "veracrypt-bsd": "veracrypt", "veracrypt-dragonfly": "veracrypt", "gocryptfs": "gocryptfs",
              "cryfs": "cryfs", "cryptomator": "cryptomator"}
-ENTRY = {"veracrypt-create": ["lurker-veracrypt-create"],
+ENTRY = {"luks-userspace": ["lurker-luks"], "veracrypt-create": ["lurker-veracrypt-create"],
          "veracrypt-userspace": ["lurker-veracrypt", "lurker-veracrypt-create"],
          "veracrypt-bsd": ["lurker-veracrypt-bsd"], "veracrypt-dragonfly": ["lurker-tcplay"], "gocryptfs": ["gocryptfs"],
          "cryfs": ["cryfs"], "cryptomator": ["lurker-cryptomator", "runtime/bin/java"]}
@@ -808,6 +808,70 @@ def verify_linux_crypto_contract(root, source, pin, archives):
         fail("Linux private crypto artifact contains a filesystem driver or unrelated input")
 
 
+LUKS_NOTICES = {
+    "licenses/cryptsetup/COPYING": "45670cce8b6a0ddd66c8016cd8ccef6cd71f35717cbacc7f1e895b3855207b33",
+    "licenses/cryptsetup/COPYING.LGPL": "8c33cc37871654ec7ed87e6fbb896c8cf33ef5ef05b1611a5aed857596ffafa5",
+    "licenses/cryptsetup/AUTHORS": "012a99c581df2f922c8996d25fb19b13eba7776bb7ceb6b79f97c31208845820",
+}
+LUKS_PIN = {
+    "schema": 1, "protocol": "lurker-luks-2", "version": "2.8.9",
+    "signer_fingerprint": "2A2918243FDE46648D0686F9D9B0577BD93E98FC",
+    "source_archive_sha256": "8667085a4f59174928948b501b4a2a68f7f1cce1cfe46170b8f40fa6534742b3",
+    "license_files": LUKS_NOTICES, "target": "x86_64-linux",
+    "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
+    "source": "https://www.kernel.org/pub/linux/utils/cryptsetup/v2.8/cryptsetup-2.8.9.tar.xz",
+    "signature": "https://www.kernel.org/pub/linux/utils/cryptsetup/v2.8/cryptsetup-2.8.9.tar.sign",
+    "signature_sha256": "b7ae95e574c289dec1cbd57ccbf8480f79589924bf2bbbd9962d0bd92bba90fe",
+    "signing_key_sha256": "67d937efc9176f8c61e199837a978d810574d1b00ea7e43a76b255982b0bbace",
+}
+
+
+def verify_linux_luks(root, source):
+    names = {"lurker-luks", "luks-source.json", *LUKS_NOTICES}
+    if {str(path.relative_to(root)) for path, _ in entries(root)} != names or any(
+            (root / name).is_symlink() or bool((root / name).stat().st_mode & 0o111) != (name == "lurker-luks")
+            for name in names):
+        fail("Linux LUKS executable, provenance or notice inventory differs")
+    provenance = json_file(root / "luks-source.json")
+    builder = "tools/build/backends/build-linux-luks.py"
+
+    def native_digest(name):
+        return hashlib.sha256(source.read("lurker/native/linux/luks/" + name)).hexdigest()
+
+    expected = LUKS_PIN | {
+        "configure": source.constant(builder, "OPTIONS"),
+        "cflags": source.constant(builder, "CFLAGS"),
+        "ldflags": source.constant(builder, "LDFLAGS"),
+        "binary_sha256": digest(root / "lurker-luks"),
+        "patch_sha256": native_digest("cryptsetup.patch"),
+        "inputs": {name: native_digest(name) for name in ("main.c", "storage.c", "storage.h")},
+    }
+    dependencies = provenance.get("dependencies")
+    if (type(provenance.get("schema")) is not int or any(provenance.get(k) != v for k, v in expected.items())
+            or expected["signing_key_sha256"] != source.constant(builder, "PUBLIC_KEY_HASH")
+            or expected["signing_key_sha256"] != hashlib.sha256(
+                source.read("tools/build/backends/cryptsetup-release.gpg")).hexdigest()
+            or expected["patch_sha256"] != source.constant(builder, "PATCH_HASH")
+            or not isinstance(dependencies, dict) or set(dependencies) != set(source.constant(builder, "LIBRARIES"))
+            or not all(isinstance(v, str) and v.strip() for v in [*dependencies.values(), provenance.get("compiler")])):
+        fail("Linux LUKS source, patch, protocol or executable provenance differs")
+    verify_files(root, LUKS_NOTICES)
+    readelf = shutil.which("readelf") or shutil.which("llvm-readelf")
+    if not readelf:
+        fail("readelf/llvm-readelf is required to inspect Linux LUKS")
+    # The pinned static cryptsetup library must never resolve against the
+    # host libcryptsetup or the VeraCrypt creator's private loader directory.
+    info = elf_info(root / "lurker-luks", readelf)
+    required = {"libgcrypt.so.20", "libargon2.so.1", "libjson-c.so.5", "libgcc_s.so.1"}
+    allowed = required | {"libuuid.so.1", "libdevmapper.so.1.02", "libdevmapper.so.1.02.1", "libdevmapper.so.1.03",
+                          "libfuse3.so.3", "libfuse3.so.4", "libgpg-error.so.0"}
+    if (not info or info["search"] or info["interpreters"] != ["/lib64/ld-linux-x86-64.so.2"]
+            or sorted(info["needed"]) != provenance.get("needed") or not required <= set(info["needed"])
+            or len(set(info["needed"]) & {"libfuse3.so.3", "libfuse3.so.4"}) != 1
+            or any(name not in allowed and not LINUX_SYSTEM_ELF.fullmatch(name) for name in info["needed"])):
+        fail("Linux LUKS requires the approved native loader and host libraries")
+
+
 def validate_backend(kind, directory, source):
     root = safe_root(directory)
     list(entries(root))
@@ -858,6 +922,8 @@ def validate_backend(kind, directory, source):
                 fail("Cryptomator contains patches for another platform")
         if not list((root / "mods").glob("*.jar")) or not (root / "runtime/lib").is_dir():
             fail("Cryptomator private Java runtime/modules are incomplete")
+    elif kind == "luks-userspace":
+        verify_linux_luks(root, source)
     elif kind == "veracrypt-dragonfly":
         manifest = json_file(root / "dragonfly-tcplay-source.json")
         verify_platform(manifest)
@@ -1403,7 +1469,9 @@ def stage(args):
         name, separator, directory = item.partition("=")
         if not separator or name not in ARTIFACTS or name in artifacts:
             fail("invalid/duplicate backend artifact: " + item)
-        if ARTIFACTS[name] not in selected:
+        if name == "luks-userspace" and system != "Linux":
+            fail("LUKS userspace artifact does not match native OS")
+        if ARTIFACTS[name] not in selected and not (name == "luks-userspace" and "luks1" in selected):
             fail("artifact backend was not selected: " + name)
         if ARTIFACTS[name] == "veracrypt" and name not in VERACRYPT_ARTIFACTS.get(system, set()):
             fail("VeraCrypt artifact route does not match native OS")
@@ -1434,10 +1502,10 @@ def stage(args):
             if match is None:
                 fail("selected backend host tool missing: " + " or ".join(choices))
             requirements[match[0]] = match[1]
-    if "veracrypt-userspace" in artifacts:
+    if {"luks-userspace", "veracrypt-userspace"} & artifacts.keys():
         fuse = shutil.which("fusermount3")
         if not fuse:
-            fail("userspace VeraCrypt requires the host fusermount3 helper")
+            fail("userspace vault providers require the host fusermount3 helper")
         requirements["fusermount3"] = fuse
     authorization = desktop_authorization(selected, args.desktop)
     output = args.output.absolute()
@@ -1468,6 +1536,10 @@ def stage(args):
         (share / "provenance/rust-binaries.json").write_text(json.dumps(provenance, indent=2) + "\n")
         (share / "licenses/LURKER-LICENSE").write_bytes(source.read("LICENSE"))
         if args.desktop:
+            if system != "Linux":
+                # Linux stages a private tree and adds public files in its wrapper.
+                from desktop_icons import install_unix
+                install_unix(prefix, source.read)
             fonts = share / "licenses/fonts"
             fonts.mkdir()
             for name in ("InterTight-OFL.txt", "JetBrainsMono-OFL.txt", "README.md"):
@@ -1505,11 +1577,11 @@ def stage(args):
                 if platform.system() == "DragonFly":
                     copied_file("lurker-dragonfly-native", private / "lurker-dragonfly-native")
                     (private / "lurker-dragonfly-native").chmod(0o755)
-            elif kind in {"gocryptfs", "cryfs", "veracrypt-create", "veracrypt-dragonfly"}:
+            elif kind in {"gocryptfs", "cryfs", "veracrypt-create", "veracrypt-dragonfly", "luks-userspace"}:
                 for name in backend_entries(kind):
                     copied_file(name, private / name)
                     (private / name).chmod(0o755)
-                metadata = {"veracrypt-create": "creator-source.json",
+                metadata = {"veracrypt-create": "creator-source.json", "luks-userspace": "luks-source.json",
                             "veracrypt-dragonfly": "dragonfly-tcplay-source.json"}.get(kind, kind + ".json")
                 copied_file(metadata, share / "provenance" / (kind + ".json"))
                 licenses = "licenses/" + kind if kind in {"gocryptfs", "cryfs"} else "licenses"
@@ -1558,7 +1630,8 @@ def stage(args):
                     "host_tools": requirements, "native_dependencies": dependencies, "host_fuse": host_fuse,
                     "host_libraries": host_libraries,
                     "userspace_filesystem": ({"bundled": False, "helper": "lurker-fs", "protocol": 5,
-                        "contract": "private-crypto-external-filesystem"} if "veracrypt-userspace" in artifacts else None),
+                        "contract": "private-crypto-external-filesystem"}
+                        if {"luks-userspace", "veracrypt-userspace"} & artifacts.keys() else None),
                     "desktop_authorization": authorization,
                     "desktop_runtime": desktop_display_requirements(system, args.desktop),
                     "host_tool_requirements": {backend: TOOLS.get(system, {}).get(backend, []) for backend in sorted(selected)},
@@ -1579,7 +1652,8 @@ def stage(args):
                             ["Cryptomator requires the separately installed native libfuse2, fuse module and administrator-authorized mount/close; Java is private"]
                             if system == "DragonFly" else ["Cryptomator's qualified Linux adapter requires libfuse3 and fusermount3"])
                            if "cryptomator" in selected else [])
-                        + (["VeraCrypt userspace requires host FUSE/fusermount3 and a separately installed protocol-5 lurker-fs filesystem driver"] if "veracrypt-userspace" in artifacts else [])
+                        + (["Userspace vaults require host FUSE3/fusermount3 and protocol-5 lurker-fs for filesystem operations"]
+                           if {"luks-userspace", "veracrypt-userspace"} & artifacts.keys() else [])
                         + (["VeraCrypt's creator requires the declared native host FUSE userspace ABI; FUSE libraries remain external prerequisites"]
                            if any(host_libraries.values()) else [])
                         + (["VeraCrypt requires the declared native host FUSE2 userspace library and kernel interface"] if "veracrypt-bsd" in artifacts else [])

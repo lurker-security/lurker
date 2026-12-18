@@ -115,3 +115,13 @@ See the [FreeBSD and OpenBSD VeraCrypt build](bsd-veracrypt.md) for native compi
 ## OpenBSD package signing
 
 Use an authorized publisher package key with native `pkg_sign -s signify2`. Distribute its public key through an authenticated channel and enroll it under `/etc/signify/maintainer-pkg.pub` on the installation host. Install signed packages using default `pkg_add` enforcement. See the [release trust cases](../../TEST_SUITES/CAMPAIGNS.md) for acceptance.
+
+## Desktop files
+
+For desktop builds, staging reads the launcher and the [verified icon
+family](../README.md#application-icons) at the selected source commit.
+The stage manifest covers all 13 public files. NetBSD installs them under
+`/usr/pkg/share`. FreeBSD, OpenBSD and DragonFly BSD use `/usr/local/share`.
+The native packing lists own the exact launcher and icon files. Shared
+`applications` and `icons/hicolor` directories remain in place on removal.
+CLI-only builds omit desktop integration.

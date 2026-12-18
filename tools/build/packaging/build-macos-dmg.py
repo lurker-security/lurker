@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 
+from desktop_icons import build_icns
 from macos_backend import (
     VERACRYPT_FUSE_T_MINIMUM, architectures, minimum_version, sha256, stage_macho,
     verify_cryptomator_manifest, verify_folder_manifest, verify_gocryptfs_fuse_helper, verify_veracrypt_manifest,
@@ -238,15 +239,7 @@ def main():
             raise SystemExit("Could not determine the binaries' macOS deployment target.")
         minimum = max(minimum_versions, key=lambda v: tuple(map(int, v.split("."))))
 
-        iconset = working / "Lurker.iconset"
-        iconset.mkdir()
-        for size in [16, 32, 128, 256, 512]:
-            for scale in [1, 2]:
-                pixels = size * scale
-                suffix = "@2x" if scale == 2 else ""
-                run("sips", "-z", pixels, pixels, ROOT / "assets/macos/lurker-circle.png",
-                    "--out", iconset / f"icon_{size}x{size}{suffix}.png", capture=True)
-        run("iconutil", "-c", "icns", iconset, "-o", resources / "Lurker.icns")
+        build_icns(working, resources / "Lurker.icns", run)
         info = {
             "CFBundleName": "Lurker",
             "CFBundleDisplayName": "Lurker",

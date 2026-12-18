@@ -2,7 +2,7 @@ import os
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lurker_lab.suites.openbsd.openbsd_mount import create_openbsd_reboot_mountpoint
 from lurker_lab.suites.openbsd.openbsd_raid1c_observer import (administrator_raid1c_observer_source, observe_raid1c,
@@ -31,6 +31,37 @@ class OpenBSDRaid1cObserverTests(unittest.TestCase):
             mount.assert_called_once_with({name: request[name] for name in ('schema', 'lock', 'path')})
             with self.assertRaisesRegex(ValueError, 'private test mount'):
                 observe_raid1c(request | {'path': '/tmp/lurker-o03-abcdefgh/mnt'})
+
+    def test_embedded_observer_requires_the_locked_worker_directory(self):
+        scope = {}
+        exec(administrator_raid1c_observer_source().rsplit('\ntry:\n', 1)[0], scope)
+        block = SimpleNamespace(st_mode=0o60600, st_uid=0, st_rdev=42)
+        mount = {'source': '/dev/sd1a', 'filesystem': 'ffs', 'readonly': False, 'root': {'uid': 1000, 'device': 42}}
+        listing = SimpleNamespace(stderr=b'', stdout=LISTING.encode())
+        directory = Mock(side_effect=RuntimeError('member path admitted'))
+        scope.update(observe_openbsd_mount=Mock(return_value=mount), root_path=Mock(), os=SimpleNamespace(lstat=lambda _: block),
+                     subprocess=SimpleNamespace(run=Mock(return_value=listing), DEVNULL=-3), open_mount_directory=directory)
+        source = {'uid': 1000, 'mode': 0o100600, 'links': 1, 'bytes': 536870912}
+        case = 'a' * 64
+        for kind in ('round', 'pilot'):
+            operation = kind + '-20260601T010203Z-' + 'b' * 32
+            owner = {'uid': 1000, 'operation': operation}
+            for parent in (kind + 's', 'qualification', 'pilots' if kind == 'round' else 'rounds'):
+                with self.subTest(kind=kind, parent=parent):
+                    folder = f'/work/{parent}/{operation}/cases/{case}/payload/mirror'
+                    members = {str(i): {'path': f'{folder}/{name}', 'source': source}
+                               for i, name in enumerate(('image', 'peer'))}
+                    request = {'schema': 1, 'lock': owner, 'path': '/tmp/lurker-o01-abcdefgh/mnt', 'members': members}
+                    directory.reset_mock()
+                    if parent == kind + 's':
+                        with self.assertRaisesRegex(RuntimeError, 'member path admitted'):
+                            scope['observe_raid1c'](request)
+                        directory.assert_called_once_with(folder)
+                        directory.reset_mock()
+                        request['lock'] = owner | {'operation': operation[:-1] + 'c'}
+                    with self.assertRaisesRegex(ValueError, 'owned regular-file pair'):
+                        scope['observe_raid1c'](request)
+                    directory.assert_not_called()
 
     def test_online_array_identifies_two_distinct_native_members_in_order(self):
         self.assertEqual(raid1c_status(LISTING, 'sd1'),

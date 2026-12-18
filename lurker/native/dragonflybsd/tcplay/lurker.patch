@@ -35,6 +35,28 @@
 +		return NULL;
 +	}
 +
+@@ -348,11 +374,10 @@
+-	if ((w = write(fd, (mem_buf != NULL) ? mem_buf : mem, bytes)) <= 0) {
+-		tc_log(1, "Error writing to device %s\n", dev);
+-		close(fd);
+-		return -1;
+-	}
+-
+-	close(fd);
+-
+-	if (mem_buf != NULL)
+-		free_safe_mem(mem_buf);
+-	return 0;
++	w = write(fd, (mem_buf != NULL) ? mem_buf : mem, bytes);
++	int closed = close(fd);
++	if (mem_buf != NULL)
++		free_safe_mem(mem_buf);
++	/* Never accept a partially written primary or backup header. */
++	if (w <= 0 || (size_t)w != bytes || closed != 0) {
++		tc_log(1, "Incomplete device write or close on %s\n", dev);
++		return -1;
++	}
++	return 0;
 --- a/lib/libtcplay/tcplay.c
 +++ b/lib/libtcplay/tcplay.c
 @@ -454,0 +455,3 @@

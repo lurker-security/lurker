@@ -2,6 +2,7 @@
 
 import inspect
 
+from lurker_lab.common.formats.linux_payload import PUBLIC
 from .installed_files import observe_files
 from lurker_lab.suites.linux.linux_guard import confirmed_linux_handoff, root_path
 
@@ -100,7 +101,7 @@ def prepare_transaction(data, *, read_prepared_after_reboot=False):
                                stdin=subprocess.DEVNULL, capture_output=True, text=True, env=environment, timeout=30)
         audit = subprocess.run(["/usr/bin/dpkg", "--audit"], stdin=subprocess.DEVNULL, capture_output=True,
                                text=True, env=environment, timeout=30)
-        public = ["/usr/bin/lurker", "/usr/bin/lurker-desktop", "/usr/share/applications/io.lurker.desktop.desktop", "/usr/share/pixmaps/lurker.png"]
+        public = ["/" + name for name in sorted(PUBLIC)]
         conflicts = [name for name in ["/usr/lib/lurker", *public] if os.path.lexists(name)]
         absent = query.returncode == 1 and not query.stdout
         initial = {"package_absent": absent, "query_exit": query.returncode, "query": query.stdout,
@@ -143,7 +144,7 @@ def prepare_transaction(data, *, read_prepared_after_reboot=False):
         return result
 
 
-PREPARE_CODE = "\n".join(inspect.getsource(function) for function in
+PREPARE_CODE = "PUBLIC = " + repr(sorted(PUBLIC)) + "\n" + "\n".join(inspect.getsource(function) for function in
                          (root_path, confirmed_linux_handoff, prepare_transaction))
 ROOT_PREPARE = "import json,sys\n" + PREPARE_CODE + "\nprint(json.dumps(prepare_transaction(json.loads(sys.stdin.buffer.read(2*1024**2)))))\n"
 
@@ -246,7 +247,7 @@ def mutate_transaction(data):
         before = query()
         absent = before["exit"] == 1 and not before["stdout"]
         if data["action"] in {"install", "reinstall"}:
-            require(absent and len(observed["missing"]) == observed["expected_files"] and not os.path.lexists("/usr/lib/lurker"), "candidate installation conflicts with existing files")
+            require(absent and observed["admin_owned"] and len(observed["missing"]) == observed["expected_files"] and not os.path.lexists("/usr/lib/lurker"), "candidate installation conflicts with existing files")
             # No candidate maintainer script can execute at administrator privilege.
             control_tar = root / (data["action"] + ".control.tar")
             with control_tar.open("xb") as output:
@@ -277,7 +278,7 @@ def mutate_transaction(data):
             code = process.wait()
         after = query()
         files = observe_files(data["files"])
-        restored = after["exit"] == 1 and not after["stdout"] and len(files["missing"]) == files["expected_files"] and not os.path.lexists("/usr/lib/lurker")
+        restored = after["exit"] == 1 and not after["stdout"] and files["admin_owned"] and len(files["missing"]) == files["expected_files"] and not os.path.lexists("/usr/lib/lurker")
         result = {"schema": 1, "action": data["action"], "transaction": data["transaction"], "exit": code,
                   "before": before, "after": after, "files": files, "initial_restored": restored,
                   "native_log": (root / (data["action"] + ".native.log")).read_bytes()[:65536].decode("utf-8", errors="replace")}

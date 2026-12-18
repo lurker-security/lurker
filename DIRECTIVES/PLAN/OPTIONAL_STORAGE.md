@@ -1,0 +1,45 @@
+# Optional storage dependencies and tests
+
+Status — TODO
+
+Keep all five items optional for standard installs and builds. Use existing
+Setup recipes and read-only Doctor checks. Report a missing prerequisite
+only against the operation that needs it. Work over SSH without KVM changes.
+
+## Filesystem support
+
+- [ ] **NetBSD HAMMER2.** Use the [existing builder](../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#netbsd)
+  to produce the separate package for NetBSD 11.1 GENERIC amd64. Have Setup
+  install it on the test host and load the matching module. Check the
+  formatter, mount tool and live module. Test a CGD/HAMMER2 file vault.
+- [ ] **Linux ZFS.** On Arch Linux, Debian, Fedora, openSUSE and Gentoo,
+  check for stable OpenZFS tools and a matching packaged module on the stock
+  kernel. Allow Debian contrib and automatic package-managed module builds.
+  Add verified packages to the optional Setup recipes. Prove each route on
+  a clean installation with a LUKS2/ZFS file vault. A previously installed
+  custom module cannot establish this. Preserve working hosts and leave
+  ZFS unavailable where a clean install fails.
+
+For both checks, create, open, write, close, reopen and compare the data.
+
+## Targeted tests
+
+- [ ] **FreeBSD shutdown.** Keep the [bundled service](../../lurker/native/freebsd/README.md)
+  disabled by default. Configure only the private test mount, verify
+  `oneplan` and measure close time. Run F06 (GELI/XFS) and V10 (GELI/UFS2).
+- [ ] **NetBSD shutdown.** Install and verify the [test-only ZFS hook](../ENVIRONMENT_SETUP/native/netbsd/README.md#zfs-shutdown-hook-for-n06).
+  Run N06 with CGD/ZFS. Require clean export and normal import of the same pool.
+  For both hosts, require reboot permission and verify file hashes after reboot.
+- [ ] **BSD devices.** Register only explicitly assigned disposable disks in
+  the untracked `tools/conf/site.toml`. Verify [identity and geometry](../ENVIRONMENT_SETUP/INVENTORY.md#assigned-resources)
+  and confirm each target is idle before any write. Run the matching file
+  cases first. Leave unassigned cases blocked.
+
+| Host | Disposable disks with 512-byte sectors | Stable device cases |
+| --- | --- | ---: |
+| NetBSD | One ATA/SATA disk with an FFS GPT partition of at least 1025 MiB | 8 |
+| OpenBSD | Two whole SCSI disks for CRYPTO and RAID1C, plus one partitioned SCSI disk for VeraCrypt | 12 |
+| DragonFly BSD | One ATA disk with a HAMMER2 GPT partition of at least 512 MiB | 5 |
+
+Run only the selected stable cases. Remove temporary fixtures and restore
+test-only settings after each run. Keep one result line per affected host.

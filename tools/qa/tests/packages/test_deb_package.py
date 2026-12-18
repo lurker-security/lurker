@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
+from lurker_lab.common.recipes.linux_assets import ASSETS
 from lurker_lab.common.formats.deb_package import DEPENDENCIES, PackageProbeTimeout, inspect_deb, main
 
 
@@ -26,7 +27,7 @@ class NativeDebInspectionTests(unittest.TestCase):
         self.expected = {}
         for name in ("lurker", "lurker-helper", "lurker-desktop"):
             self.file("usr/lib/lurker/bin/" + name, ("native fixture " + name).encode(), True)
-        for name in ("usr/share/applications/io.lurker.desktop.desktop", "usr/share/pixmaps/lurker.png", "usr/lib/lurker/share/lurker/manifest.json"):
+        for name in (*ASSETS.values(), "usr/lib/lurker/share/lurker/manifest.json"):
             self.file(name, b"fixed integration fixture\n")
         for name in ("lurker", "lurker-desktop"):
             path = "usr/bin/" + name

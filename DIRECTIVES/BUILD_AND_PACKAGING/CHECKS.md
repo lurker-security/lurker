@@ -19,6 +19,9 @@ in the checkout. Verify that the deadline expires while the worker is still
 alive. Record the worker observation. The CLI reserves exit code 124 for
 an unfinished close.
 
+For B02 on DragonFly BSD, compile and verify the native process and mount
+observer from the frozen source. Give only the workspace test command its
+private observer directory. Keep the observer out of the stable package.
 The stable DragonFly BSD profile excludes Y03 and the writable FUSE adapter.
 For historical reference, the nine native adapter controls live in
 `lurker/native/folder/gocryptfs/dragonfly/adapter_test.go`. Use the
@@ -30,15 +33,16 @@ Keep the setup identifier and reason with each affected test. Do not count an un
 Check each skipped test ID against the frozen skip list. Continue independent classes after a setup error.
 The `complete` field describes the test records. An error still fails B03. Require at least one executed test.
 
-On FreeBSD, use `script_test_environment()` to give B03 a private `patch` command.
-Require the protected `/usr/local/bin/gpatch` executable and a completed GNU version probe.
+On macOS and the BSDs, use `script_test_environment()` to give B03 a private GNU `patch` command. Verify the native executable and its version as the build user. The macOS alias points to Homebrew and is never elevated.
+Use `/opt/homebrew/bin/gpatch` on macOS, `/usr/pkg/bin/gpatch` on NetBSD and `/usr/local/bin/gpatch` on the other BSDs. Require administrator ownership on the BSDs and a completed GNU version probe on each host.
 Verify its digest again before creating the case-local alias. Record the path and digest in case evidence.
 Prepend only that private alias directory to the source-test PATH. Keep the host configuration unchanged.
 Block B03 if this prerequisite is missing, unsafe, changed, or incomplete. Do not substitute BSD patch for GNU-only options.
 Keep unknown setup and teardown errors visible. Do not replace earlier test results with them.
 
 Run OpenBSD GNU-toolchain, memory, and timer checks on OpenBSD only.
-When the OpenBSD checkout contains the LKL source tests, use `openbsd_script_inputs.py` to prepare their input files in B03. Verify the pinned LKL archive, glibc ELF header, and GNU bc 1.08.2 source before use. Preserve the source archive's file times so that the GNU bc build can use its generated files. Build the calculator in the private case directory and record its digest. Give those three inputs to the Python source checks. If preparation fails, block B03 and continue independent cases.
+When the OpenBSD checkout contains the LKL source tests, use `openbsd_script_inputs.py` to prepare their input files in B03. Verify the pinned LKL archive, glibc ELF header, and GNU bc 1.08.2 source before use. For each source, check the private host download cache by digest first. Copy an existing regular input into the case directory and verify its byte count and digest. Reject links, unsafe permissions and mismatches. Fetch missing inputs over HTTPS from the pinned origin.
+Preserve the source archive's file times so that the GNU bc build can use its generated files. Build the calculator in the private case directory and record its digest. Give those three inputs to the Python source checks. If preparation fails, block B03 and continue independent cases.
 Run retained FreeBSD Cryptomator ABI and source checks on FreeBSD only.
 Freeze their individual skip IDs for the other hosts. Give skipped checks no execution credit.
 Keep missing inputs and failed checks on their assigned host visible as failures or blocks.
@@ -177,6 +181,25 @@ Keep the machine lock if build ownership or attachment cleanup is uncertain.
 
 Use inert compiler and image fixtures for tool controls.
 These controls do not qualify Lurker or its encryption backends.
+
+## Linux file-vault development checks
+
+Run `tools/build/checks/test-linux-userspace.sh --luks1` and
+`tools/build/checks/test-linux-userspace.sh --luks2` separately as the
+assigned login user on disposable guests. Set `LURKER_USERSPACE_DIR`
+to the private provider directory and `LURKER_FILESYSTEM_HELPER` to
+the verified host worker. On guests without a login runtime directory,
+set `XDG_RUNTIME_DIR` to the absolute path of an assigned private test
+directory owned by the test account with permissions 0700. The script
+rejects links and shared runtime directories. The development control uses a new
+private test directory and Btrfs image. It runs all three ciphers with a
+passphrase and a binary keyfile, and checks each published header with
+stock cryptsetup after the final close. It checks
+creation, raw open, source locking, mount, synced application writes,
+clean close, persistence on a fresh mount and release of the test journal.
+A failed test can retain a directory for inspection. Never remove it while
+the authority or state of a mount is uncertain. The test supplies no
+installed-package credit and has no product policy override.
 
 ## Linux RPM controls
 

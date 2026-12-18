@@ -3,6 +3,7 @@
 import hashlib
 import re
 
+from .openbsd_program import CONFLICTS
 from lurker_lab.common.records import sha256_file
 from lurker_lab.suites.packages.installed_files import observe_files
 from .openbsd_database import inspect_database
@@ -27,10 +28,8 @@ def installed_state(candidate, audited, query, transaction):
     if not (same_registration or absent_registration) or (same_registration and registrations != [str(database/name)]):
         raise ValueError('OpenBSD installed registration is neither absent nor the exact candidate')
     observed = observe_files(candidate['files'], layout='openbsd')
-    roots = ('/usr/local/bin/lurker', '/usr/local/bin/lurker-helper', '/usr/local/bin/lurker-desktop',
-             '/usr/local/libexec/lurker', '/usr/local/share/lurker')
-    absent = (absent_registration and not registrations and len(observed['missing']) == observed['expected_files']
-              and not any(os.path.lexists(path) for path in roots))
+    absent = (absent_registration and not registrations and observed['admin_owned'] and len(observed['missing']) == observed['expected_files']
+              and not any(os.path.lexists(path) for path in CONFLICTS))
     installed = same_registration and observed['bytes_match'] and observed['admin_owned']
     registration, directories = None, {}
     if installed:

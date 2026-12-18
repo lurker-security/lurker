@@ -1,6 +1,6 @@
 # Selectable privilege for LUKS and VeraCrypt file vaults
 
-Status — TODO
+Status — IN PROGRESS
 
 Limit privilege selection to [implemented file vaults](PLATFORMS.md#current-implementations).
 Cover LUKS1, LUKS2 and VeraCrypt on all six Linux distributions, VeraCrypt
@@ -82,12 +82,20 @@ live session.
   passwords, elevation, speculative mount operations and device enumeration.
   Recheck the choice on dispatch with the pinned source. Verify actual
   permissions during execution. A stale success must never override failure.
-- [ ] Resolve an encrypted unknown filesystem in two phases. First validate
-  the chosen crypto route. After authentication, identify the filesystem
-  inside that same session and resolve its mount **and close** requirements.
-  Announce any newly required filesystem authority before use. If denied,
-  unsupported or cancelled, close just this operation's new view or retain
-  a recoverable session if cleanup fails. Never try another crypto mode.
+- [ ] When mounting an existing vault with an unknown filesystem, validate
+  the crypto mode and unlock once. Identify the filesystem inside that
+  session and check its mount **and unmount** requirements. Use the
+  login-user path whenever available in Unprivileged mode.
+- [ ] In Unprivileged mode, if an interactive filesystem step needs
+  administrator access, explain which step and why. Let the OS request
+  authorization at that point (for example, via `sudo` in the terminal).
+  Lurker never collects the administrator password. Keep the same
+  unprivileged crypto session and never request the vault password again
+  for that operation. Disclose any separate unmount requirement up front.
+  If the filesystem is unsupported or mount authorization is denied,
+  cancelled or unavailable, close only the new view opened for this mount.
+  Preserve recoverable state if cleanup fails. Never retry with privileged
+  crypto.
 - [ ] Keep default routing compatible when omitted. Preserve Linux LUKS
   privileged by default, the existing eligible VeraCrypt login-user preference
   on Linux, macOS native file routing and BSD native defaults. Resolve once
@@ -161,8 +169,11 @@ lurker unmount /home/alex/vault
 
 - [ ] Add a negotiated capability for the new route and its per-operation
   authority decisions. Keep protocol 3 and existing gates for legacy
-  requests. Require positive agreement on mode, method/version, operation
-  and any separate filesystem privilege before transmitting secrets.
+  requests. Before transmitting vault secrets, require agreement on mode,
+  method/version, operation and any known filesystem requirements. For
+  an unknown filesystem, negotiate support for detection after unlock.
+  This grants no filesystem privilege. Keep the user session alive while
+  the client obtains any required authorization for the identified step.
   Legacy VeraCrypt readiness and a defaulted JSON field are insufficient.
   Reject old helpers that might ignore the new contract. No silent resend.
 - [ ] Update `lurker-desktop/src/helper.rs`, `lurker-helper/src/main.rs`,
@@ -183,6 +194,12 @@ lurker unmount /home/alex/vault
   source and Mac sessions discovered outside Lurker. Mark uncertain legacy
   mode as unknown, correlate with the native owner and refuse unsafe inference.
   Keep normal busy-close, crash and explicit force policies distinct.
+- [ ] Apply the [shutdown and reboot rule](../../SPECS/CATALOGS/PLATFORMS.md#shutdown-and-reboot)
+  to all four modes. Never block, cancel or delay shutdown or reboot,
+  request extra time, or wait for confirmation or credentials. Interactive
+  filesystem authorization ends when shutdown or reboot begins. Use only
+  existing authority for best-effort cleanup. Do not require a shutdown
+  service or assume a final close runs before power is lost.
 
 ## Delivery order
 

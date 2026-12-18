@@ -12,6 +12,7 @@ from lurker_lab.suites.planning.catalog import DIMENSIONS, LINUX, assertion, key
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_cross_mode_control import STEPS
+from .linux_cross_mode_lifecycle import exercise_lifecycle, lifecycle_recipes
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 from lurker_lab.suites.schema import case_key
 
@@ -34,13 +35,21 @@ def cross_mode_recipe(host):
             "assertions": [assertion(name) for name in names]}
 
 
-def cross_mode(case, inputs, identity, state):
+def cross_mode_recipes(host):
+    yield cross_mode_recipe(host)
+    yield from lifecycle_recipes(host)
+
+
+def cross_mode(case, inputs, identity, state, archive=None, owner=None):
     expected = cross_mode_recipe(identity.host_id)
     if (platform.system() != "Linux" or identity.system != "Linux" or os.getuid() != os.geteuid()
-            or os.getuid() != identity.uid or os.getuid() == 0 or case.recipe != expected
-            or case.planned["key"] != expected["key"] or case.retained or case.status != "PASS"):
+            or os.getuid() != identity.uid or os.getuid() == 0 or case.retained or case.status != "PASS"):
         raise ValueError("cross-mode test requires its native login-user recipe")
     case.guard()
+    if case.recipe != expected:
+        return exercise_lifecycle(case, inputs, identity, state, archive, owner)
+    if case.planned["key"] != expected["key"]:
+        raise ValueError("cross-mode race differs from its frozen key")
     losetup = next((path for path in map(Path, ("/usr/bin/losetup", "/usr/sbin/losetup", "/sbin/losetup"))
                    if path.is_file() and os.access(path, os.X_OK)), None)
     if losetup is None:

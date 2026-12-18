@@ -1,4 +1,4 @@
-use crate::{Entry, Field, MainWindow};
+use crate::{shredder, Entry, Field, MainWindow};
 use lurker_core::actions::{
     on_platform, volume_type,
     Action::{self, *},
@@ -63,6 +63,9 @@ pub fn actions(tab: i32, os: &str) -> Vec<&'static Spec> {
     ACTIONS
         .iter()
         .filter(|s| {
+            if tab == shredder::TAB {
+                return matches!(s.action, Scramble | Shred);
+            }
             !(tab != 2 && matches!(s.action, Encrypt | Decrypt)
                 || os == "macos" && s.action == SessionClose
                 || methods(s, tab, os).is_empty())
@@ -90,6 +93,8 @@ fn icon(a: Action) -> Image {
         };
     }
     Image::load_from_svg_data(match a {
+        Scramble => svg!("dice"),
+        Shred => svg!("shredder"),
         Create | AddKey => svg!("plus"),
         Open | Decrypt => svg!("lock-open"),
         Close | Encrypt => svg!("lock"),
@@ -109,6 +114,7 @@ fn icon(a: Action) -> Image {
     .unwrap_or_default()
 }
 pub fn switch(window: &MainWindow, tab: i32) {
+    shredder::clear(window);
     window.set_tab(tab);
     let mut group = "";
     let entries = actions(tab, std::env::consts::OS)
@@ -153,7 +159,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         options.insert(0, "Automatic")
     }
     let method = choice.or_else(|| options.first().copied()).unwrap_or("");
-    let noun = ["vault", "directory", "file"][tab as usize];
+    let noun = ["vault", "directory", "file", "file"][tab as usize];
     let heading = match action {
         Create | Mount | Unmount | Open | Close | Encrypt | Decrypt => {
             format!("{} {noun}", title(action))
@@ -169,7 +175,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (ChangeKey | MetadataBackup | MetadataRestore, 0) if os != "netbsd" => {
             "For VeraCrypt, run this action in a terminal to answer its native prompts."
         }
-        (SessionClose, _) => "Close the specified encrypted source using the shutdown workflow.",
+        (SessionClose, _) => "Close a login-user session without requesting administrator approval.",
         (GeneratePassphrase, _) => {
             "Generate a random passphrase. Store it securely before closing the result."
         }
@@ -178,6 +184,9 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     window.set_heading(heading.into());
     window.set_group(spec.group.to_owned().into());
     window.set_description(description.into());
+    if choice.is_none() || window.get_action() != name {
+        window.set_requested_mode("".into());
+    }
     window.set_action(name.into());
     window.set_methods(strings(options));
     window.set_method(method.into());
@@ -211,7 +220,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         }
     }
     window.set_can_drop(
-        tab == 2
+        tab == shredder::TAB || tab == 2
             && fields
                 .iter()
                 .any(|f| f.key == "@source" && f.kind == "file"),
@@ -267,6 +276,7 @@ fn apply_fields(window: &MainWindow, mut fields: Vec<Field>, auth: &str) {
     window.set_filesystem_revision(window.get_filesystem_revision().wrapping_add(1));
     window.set_filesystem_device(false);
     window.set_fields(model(fields));
+    crate::modes::refresh(window);
 }
 fn field(key: &str, label: &str, kind: &str, hint: &str) -> Field {
     Field {
@@ -285,6 +295,9 @@ fn select_field(key: &str, label: &str, options: &[&str]) -> Field {
     }
 }
 fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
+    if tab == shredder::TAB {
+        return Vec::new();
+    }
     let file = tab == 2;
     let directory = tab == 1;
     let gpg = m == "gnupg";

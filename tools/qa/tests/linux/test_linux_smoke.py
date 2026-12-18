@@ -9,7 +9,7 @@ import test_workspace as fixtures
 
 class HelpObservationTests(unittest.TestCase):
     def test_command_examples_are_parsed_without_counting_unrelated_prose(self):
-        self.assertEqual(len(help_commands(fixtures.CLI_HELP)), 37)
+        self.assertEqual(len(help_commands(fixtures.CLI_HELP)), 39)
         self.assertEqual(help_commands("Core\n  open    Unlock\n  addKey  Add credential"), ["addKey", "open"])
         self.assertEqual(help_commands("The prose mentions create mount unmount encrypt decrypt."), [])
 

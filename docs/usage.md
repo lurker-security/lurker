@@ -95,16 +95,56 @@ The original stays intact. Use fresh output paths. `--force` permits replacing a
 
 Choose **Vault**, **Directory** or **File**, then an action and method. The sidebar follows the [CLI groups](actions.md). The File tab accepts one dropped regular file or a file picked in the form. Choose an output path and credential. Credentials are cleared after submission. Use the zoom controls for text sizing.
 
+In **Shredder**, drop or choose one regular file. **Scramble** overwrites its contents with random bytes and keeps the file. **Shred** also deletes it after verification, bypassing Trash. Once you click either action, **it starts automatically in 10 seconds**. Click the action in the dialog to start immediately, or cancel with **Cancel**, Escape or by closing the window. Earlier copies may survive on SSDs, in snapshots or in backups.
+
 For **Vault → Create** and **Migrate encryption**, open **Advanced options → Filesystem**. The menu marks the default for the destination and shows which filesystems the platform and encryption method support. Greyed-out entries explain what is missing. After installing a prerequisite, close and reopen Advanced options to refresh the list. The backend checks the actual target and size before formatting.
 
 Use the sun or moon beside **Lurker** to switch between light and dark. Open the adjacent menu and choose **System** to follow the desktop theme. Lurker starts in dark mode and remembers your choice across launches. Switching themes leaves the current form intact.
+
+### Choosing a vault mode
+
+Select a LUKS or VeraCrypt regular file on the Vault tab. The two buttons
+show which modes are available and explain disabled choices. Use
+`lurker methodList --json` to inspect the same policy by action.
+
+`--mode` accepts `privileged` or `unprivileged`, with a space or an equals
+sign. It applies to `create`, `open`, `mount` and vault `encrypt` or
+`decrypt`. A mode supplied to `close`, `unmount` or a supported
+`sessionClose` must match the active owner. Omit it for normal teardown.
+A clean close is required before switching modes. The choice does not
+change the vault format or convert the encrypted data.
+
+```sh
+lurker create --method luks2 --mode privileged --size 1GiB work.luks
+lurker open --method luks2 --mode=privileged work.luks
+lurker close work.luks
+```
+
+Linux defaults to privileged LUKS1 and LUKS2. Login-user LUKS remains
+disabled while qualification is incomplete. Linux VeraCrypt prefers a
+ready login-user route for eligible files. macOS uses only the upstream
+login session for VeraCrypt files. FreeBSD and OpenBSD VeraCrypt and
+DragonFly BSD LUKS1 and VeraCrypt use the privileged native path.
+
+Run Unprivileged as the login user. Raw open performs no filesystem
+work. Mount can identify the inner filesystem only after unlock. A
+missing or unsupported filesystem route can therefore stop a mount
+after the vault password has been accepted. Lurker never retries failed
+user cryptography as an administrator. If a choice becomes unavailable,
+review the reason and select a supported configuration explicitly.
+
+For existing vaults, omit `--mode` to keep automatic routing. Close
+sessions with the installation that opened them before replacing helpers.
+An unknown owner is a reason to verify the active session before acting.
+Close after saving changes. Lurker never holds up shutdown or reboot.
+A power cut can lose pending writes even though the vault stays encrypted.
 
 ### Linux VeraCrypt access
 
 ```sh
 lurker create --method veracrypt vault.hc --size 1GiB
 mkdir private
-lurker mount --method veracrypt vault.hc private
+lurker mount --method veracrypt --mode unprivileged vault.hc private
 lurker unmount private
 ```
 
@@ -307,7 +347,7 @@ Auto detection supports these vaults. For APFS maintenance actions select the vo
 
 ## CLI action reference
 
-**37 public actions.** Both frontends use the same action catalog. See the [CLI examples](#cli) and run `lurker help` to inspect your build.
+**39 public actions.** Both frontends use the same action catalog. See the [CLI examples](#cli) and run `lurker help` to inspect your build.
 
 [Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Removed actions](#3-removed-actions)
 
@@ -354,6 +394,10 @@ Auto detection supports these vaults. For APFS maintenance actions select the vo
 | `methodList` | ✓ | ✓ | ✓ | High | Show methods and capabilities |
 | `methodBenchmark` | ✓ | ✓ | ✓ | High | Compare encryption performance |
 | `check` | ✓ | ✓ | ✓ | High | Validate integrity, backups or keys |
+| `scramble` | — | — | ✓ | High | Overwrite a file with random bytes and keep its original length |
+| `shred` | — | — | ✓ | High | Overwrite a file, verify it and delete it |
+
+- `lurker scramble FILE` and `lurker shred FILE` require typing the action name at a terminal. Both overwrite one regular file without an encryption method. Earlier copies may survive on SSDs, in snapshots or in backups.
 
 - For vaults and directories, `encrypt` runs `create` with the same options and overwrite rules. It initializes empty storage. Use `enableEncryption` to encrypt existing data in place on LUKS2 or APFS.
 - For vaults and directories, `decrypt` runs `mount` with `SOURCE MOUNTPOINT`. The source stays encrypted. Use `unmount` to end access. To unlock a vault without mounting, use `open`.

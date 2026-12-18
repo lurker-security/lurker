@@ -47,7 +47,7 @@ class PackagePlannerTests(unittest.TestCase):
                        "from lurker_lab.common.version import tools_identity;"
                        "from lurker_lab.suites.planning.qa_catalog import qa_catalog;"
                        "import jinja2;assert tools_identity()['commit']==sys.argv[2];"
-                       "assert len(qa_catalog(reboot_hosts=set())[1])==1886")
+                       "assert len(qa_catalog(reboot_hosts=set())[1])==2114")
             subprocess.run([sys.executable, "-ISB", "-c", command, str(archive / "tools.zip"), version["commit"]],
                            cwd=root, check=True)
             assignments = read_json(archive / "packages.json")
@@ -60,7 +60,7 @@ class PackagePlannerTests(unittest.TestCase):
             self.assertNotIn("source.bundle", frozen["files"])
             self.assertFalse(any(r["phase"] in {"source", "build"} for r in frozen["catalog"]["recipes"].values()))
             self.assertTrue(read_json(archive / "fixtures.json")["reader_seeds"]["available"])
-            self.assertEqual(len(frozen["plan"]["plan"]), 1886 - 56 - 32)
+            self.assertEqual(len(frozen["plan"]["plan"]), 2114 - 282 - 56 - 25)
             self.assertFalse(any(row["id"] in {"V10", "F06", "N06", "Y07"} for row in frozen["plan"]["plan"]))
             self.assertTrue(any(limit.startswith("No disposable disk assigned on ") and "freebsd" in limit
                                 for limit in frozen["presentation"]["limits"]))

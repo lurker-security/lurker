@@ -23,7 +23,8 @@ class InputControl:
         if request['action'] == 'click':
             self.point = request['y']
             if self.point == 780:
-                if self.fields.get(526, self.fields.get(470)) == self.fields.get(468, self.fields.get(412)):
+                password, confirm = next((p, c) for p, c in ((578, 636), (468, 526), (412, 470)) if p in self.fields)
+                if self.fields.get(confirm) == self.fields[password]:
                     raise AssertionError('Create cannot be clicked with equal confirmation')
                 if self.create:
                     self.create()
@@ -54,6 +55,14 @@ class LinuxCreateMismatchScriptTests(unittest.TestCase):
         self.assertFalse(any(value in published or value.hex().encode() in published for value in texts))
         self.assertEqual(list(self.target.iterdir()), [])
 
+    def test_mode_panel_shifts_only_native_luks_defaults(self):
+        for system, expected in (('Linux', [463, 521, 578, 636]), ('DragonFly', [463, 521, 578, 636]),
+                                 ('FreeBSD', [353, 411, 468, 526]), ('OpenBSD', [297, 355, 412, 470])):
+            with self.subTest(system=system):
+                owner = InputControl()
+                linux_create_mismatch(owner, self.root / system, system=system)
+                self.assertEqual([item['y'] for item in owner.requests if item['action'] == 'click'][:4], expected)
+
     def test_netbsd_cgd_form_uses_its_native_fields_without_scrolling(self):
         owner = InputControl()
         result = linux_create_mismatch(owner, self.target, system='NetBSD')
@@ -81,7 +90,7 @@ class LinuxCreateMismatchScriptTests(unittest.TestCase):
         self.assertEqual((self.target / 'original').read_bytes(), b'preserve original')
 
     def test_ignored_confirmation_prevents_click(self):
-        owner = InputControl(ignore=526)
+        owner = InputControl(ignore=636)
         with self.assertRaisesRegex(DesktopInputUnavailable, 'field-changed'):
             linux_create_mismatch(owner, self.target)
         self.assertFalse(any(request.get('y') == 780 for request in owner.requests))

@@ -2,7 +2,7 @@
 
 import inspect
 
-from .openbsd_program import AUDITOR_SOURCE
+from .openbsd_program import CONFLICTS, AUDITOR_SOURCE
 
 
 def namespace_state(query):
@@ -10,8 +10,7 @@ def namespace_state(query):
     registered = query(['/usr/sbin/pkg_info', '-q', '-e', 'lurker-*'])
     database = root_path('/var/db/pkg', True)
     registrations = sorted(str(path) for pattern in ('lurker-*', 'partial-lurker-*') for path in database.glob(pattern))
-    conflicts = [value for value in ('/usr/local/bin/lurker', '/usr/local/bin/lurker-helper', '/usr/local/bin/lurker-desktop',
-                                     '/usr/local/libexec/lurker', '/usr/local/share/lurker') if os.path.lexists(value)]
+    conflicts = [value for value in CONFLICTS if os.path.lexists(value)]
     return {'package_absent': registered == {'exit': 1, 'stdout': '', 'stderr': ''} and not registrations,
             'registration': registered, 'registrations': registrations, 'conflicts': conflicts}
 

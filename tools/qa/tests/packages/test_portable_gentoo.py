@@ -5,6 +5,8 @@ import struct
 import tarfile
 from types import SimpleNamespace
 import unittest
+
+from packages import test_linux_luks as luks
 from unittest.mock import patch
 
 from lurker_lab.common.transport.ssh import Identity
@@ -134,12 +136,14 @@ class PortableGentooPackage(unittest.TestCase):
         binary[7] = 3
         library = dict(name="libc.so.6", path="/usr/lib64/libc.so.6", sha256="a" * 64,
                        bundled=False, required_versions=["GLIBC_2.39"])
-        engines = ("cryfs", "gocryptfs", "lurker-veracrypt", "lurker-veracrypt-create", "cryptomator/runtime/bin/java")
+        engines = ("lurker-luks", "cryfs", "gocryptfs", "lurker-veracrypt", "lurker-veracrypt-create", "cryptomator/runtime/bin/java")
         for name in [*("bin/" + name for name in products), *(engine + name for name in engines)]:
             self.add(name, bytes(binary), True)
             self.dependencies.append(dict(file=name, bundled=True, dependencies=[library]))
         for name in ("cryfs", "gocryptfs"):
             self.add(provenance + name + ".json", dict(backend=name, sha256=self.inventory[engine + name]["sha256"]))
+        for name, data in luks.components(hashlib.sha256(binary).hexdigest()).items():
+            self.add(name, data)
         self.add(engine + "private-libraries.json", {})
         self.add(provenance + "veracrypt-userspace/artifact-manifest.json", dict(
             backend="veracrypt-userspace", source_commit=fixtures.COMMIT,
@@ -156,7 +160,7 @@ class PortableGentooPackage(unittest.TestCase):
             files={name: self.inventory["bin/" + name] for name in products}))
         self.add("share/lurker/manifest.json", dict(
             schema=1, source_commit=fixtures.COMMIT, files=self.inventory, os="Linux", architecture="x86_64",
-            desktop_runtime={"X11": True}, native_dependencies=self.dependencies,
+            bundled_artifacts=luks.ARTIFACTS, desktop_runtime={"X11": True}, native_dependencies=self.dependencies,
             selected_backends=["luks", "luks1", "veracrypt", "cryfs", "gocryptfs", "cryptomator"]))
 
     def test_independent_file_matches_native_installer_inventory(self):

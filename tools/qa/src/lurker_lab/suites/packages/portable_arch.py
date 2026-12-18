@@ -10,7 +10,9 @@ import zlib
 from lurker_lab.common.formats.arch_metadata import PKG_FIELDS, inspect_metadata, parse_metadata
 from lurker_lab.common.formats.arch_package import ZSTD, archive_inventory
 from lurker_lab.suites.bundles import load_json
+from lurker_lab.common.formats import linux_luks
 from lurker_lab.common.formats.linux_payload import validate_files
+from .desktop_assets import desktop_digests
 from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .portable_arch_runtime import BACKENDS, CRYPTO, inspect_runtime
@@ -23,10 +25,7 @@ LICENSES = 'share/lurker/licenses/'
 PROVENANCE = 'share/lurker/provenance/'
 BACKEND_NAMES = ['cryfs', 'cryptomator', 'gocryptfs', 'luks', 'luks1', 'veracrypt']
 # Frozen Linux integration assets are outside the package's private manifest.
-ASSETS = {
-    'usr/share/applications/io.lurker.desktop.desktop': '5bb1c0149fe51773061c5149b5a4a2aa37131cfcba728f77ffd05585ae317cbf',
-    'usr/share/pixmaps/lurker.png': 'c1b8caa164354b5472359a30b73c4a05b12d247ebfb2d8d4d0d8d2952f167c64',
-}
+ASSETS = desktop_digests("usr/")
 
 
 def _metadata(source, members, name):
@@ -75,6 +74,7 @@ def _provenance(source, members, manifest):
             'creator-source.json', 'userspace-crypto-source.json', 'licenses/VeraCrypt.txt'} <= vera_files.keys():
         raise ValueError('incomplete Arch VeraCrypt engine or notices')
     allowed = {BACKENDS + name for name in ('cryfs', 'gocryptfs', 'private-libraries.json')}
+    allowed.update(linux_luks.verify_luks(manifest, read))
     allowed.update(PROVENANCE + name for name in ('cryfs.json', 'gocryptfs.json', 'rust-binaries.json',
                                                  'veracrypt-userspace/artifact-manifest.json'))
     allowed.update(LICENSES + name for name in ('LURKER-LICENSE', 'fonts/InterTight-OFL.txt',

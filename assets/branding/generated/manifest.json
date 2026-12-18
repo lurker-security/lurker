@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "renderer": "rsvg-convert version 2.63.5",
+  "source": "assets/branding/lurker.svg",
+  "source_sha256": "904afab4347713fe6584a9229c9460b517f68f34b64b0335090e277b7adac487",
+  "icons": {
+    "assets/branding/generated/lurker-16.png": "725f6d70c3e475660933a1b45fe87c40bf6f4a22731fce5a5844bd958f061211",
+    "assets/branding/generated/lurker-22.png": "2a5227a5cb83c287d577a5893d76f66c78e8036b4095a42a8c6cfe5d75b4db68",
+    "assets/branding/generated/lurker-24.png": "3a95d1a1a43bb53fbc7500321bf99c8eb5cea14d414eab5d26ef79bce7562158",
+    "assets/branding/generated/lurker-32.png": "9fb076a3690152da9eca866d9cef3756ea1cbb79136451d64864962206484933",
+    "assets/branding/generated/lurker-48.png": "ddd96f0034f39f07efe11acebb5be482c756f0d9f035faee3c07b9144e8ce586",
+    "assets/branding/generated/lurker-64.png": "476612c7eed44e644a84b01990c0a50eb0194ab439dae5fe429094b8cc03e494",
+    "assets/branding/generated/lurker-96.png": "077af5050c9825f3329faa12579ce964fe75aa3901826adf973f878c1f0064ac",
+    "assets/branding/generated/lurker-128.png": "4ab1314acb88d39e35d54cab085d3ba10381a3e9825d17ace59a84a4d5bc30f5",
+    "assets/branding/generated/lurker-256.png": "e62faca26e73d67e6c1eb93f20a10b31a5681d2a181a2129f0f153bd2bebd956",
+    "assets/branding/generated/lurker-512.png": "9d8416cc186714a1ab1f7d778e89ce9e8f9b028621c6f266544fbbeeb4b5d77f",
+    "assets/branding/generated/lurker-1024.png": "6a8a08e1af132416ede3f14f5a704b99a1ad4d0475a22730a859de00a646e500"
+  }
+}

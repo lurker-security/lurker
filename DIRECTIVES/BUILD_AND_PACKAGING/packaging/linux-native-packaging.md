@@ -5,6 +5,33 @@ portable archives use the same verified staging payload. Build the staging
 archive on the intended distribution guest, then supply its SHA-256 and product
 commit to the native wrapper.
 
+## Private LUKS transport
+
+A complete Linux package includes `libexec/lurker/backends/lurker-luks`
+under the application prefix. Only the login account runs this worker.
+It never needs a setuid bit, file capabilities or an elevated launcher.
+The private transport has a separate release gate from system cryptsetup.
+
+`tools/build/backends/build-linux-luks.py` checks pinned hashes, extracts
+the signed cryptsetup 2.8.9 archive after gpgv verification, and applies
+the pinned `lurker/native/linux/luks/cryptsetup.patch`. It runs upstream
+known-answer checks and the storage and transport controls. Staging binds
+the native inputs, patch, compiler options, private cryptsetup linkage,
+dynamic dependencies, licensing and binary digest to the package. Keep
+the GPL and LGPL notices and provide corresponding source with releases.
+The manifest and provenance must agree before the installed tests run.
+The LKL filesystem worker remains an independent host prerequisite.
+
+The builder uses only the public key in `tools/build/backends/cryptsetup-release.gpg`.
+Its fingerprint is `2A2918243FDE46648D0686F9D9B0577BD93E98FC`.
+The binary keyring is the dearmored public export from
+https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x2A2918243FDE46648D0686F9D9B0577BD93E98FC
+with original armored SHA-256 `d501b5c07ed442995a19065690d8fdb9098204470fd4ad43bf34a029eeefe459`.
+Verify the binary digest against the builder and the independent staging
+pin. Require one valid signature from the pinned signer on the exact tar
+before extraction. Review key changes and revocation status on updates.
+Builds never refresh trust from a live keyserver.
+
 ## Fedora and openSUSE Leap
 
 Install `rpm-build` on the build guest. As the login user, run:
@@ -83,3 +110,17 @@ manifest. Portage can also create a native binary package through its
 `buildpkg` workflow. Lurker's recipe requests the indicated X11 and Wayland
 flags on `x11-libs/libxkbcommon` because the desktop includes both display
 routes.
+
+## Desktop integration
+
+Every Linux package installs `io.lurker.desktop.desktop` under
+`/usr/share/applications` and the circular badge under
+`/usr/share/icons/hicolor`. The launcher basename, icon name, X11 window
+class and Wayland application ID are all `io.lurker.desktop`. The window
+also carries a straight-alpha 128px X11 icon. The compositor decides which
+decorations to display.
+
+The theme includes the [master and exports](../README.md#application-icons)
+under `scalable/apps`, ten standard pixel sizes from 16 through 512, and
+the 1024px image under `512x512@2/apps`. Track these exact files and leave
+shared theme directories and caches to the desktop and package manager.

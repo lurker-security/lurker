@@ -7,6 +7,15 @@ development interface or the Wayland client interface is available.
 On Fedora, Arch Linux, and openSUSE Leap, install `ntfsprogs` for `mkntfs` and `ntfs-3g` for the userspace driver. The native NTFS test cases also need the writable kernel driver.
 For the installed L07 Wayland case, provide `sway`, `swaymsg`, and `wtype`. Setup installs `sway` and `wtype` on Arch Linux, Debian, Fedora, openSUSE Leap, and Ubuntu. On openSUSE Leap, setup uses `sway-branding-upstream` for the private compositor. The case starts a private display under the test account.
 
+The private LUKS worker needs FUSE3, GnuPG and gpgv, gpgrt-config and
+the development files for libgcrypt, libgpg-error, Argon2, json-c,
+libuuid, device-mapper and popt. Setup checks the pkg-config entries
+separately. Use the assigned login account, a private runtime directory
+and the host's existing FUSE policy. The worker requires Linux Landlock
+ABI 3 or later, seccomp, and sufficient locked memory. Do not relax host
+policy to satisfy a test. A library or executable being present does not
+establish that a user route works.
+
 For Debian and Gentoo, Apply checks that direnv supports `status --json`
 and explicit denials. With older native packages it selects a verified
 upstream binary for the workspace. It preserves existing denials.
