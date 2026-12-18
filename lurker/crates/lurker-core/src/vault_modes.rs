@@ -158,7 +158,7 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
     }
     if os == "linux" {
         if user {
-            c.dependencies.extend(["lurker-veracrypt", "fusermount3"]);
+            c.dependencies.extend([c.backend.unwrap(), "fusermount3"]);
             if create || mount {
                 c.dependencies.push("lurker-fs");
             }
@@ -233,7 +233,12 @@ pub fn choice(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice 
     #[cfg(target_os = "linux")]
     {
         if mode == Mode::Unprivileged {
-            if let Err(e) = crate::userspace::veracrypt_readiness(action != Action::Open) {
+            let probe = if kind == Kind::Veracrypt {
+                crate::userspace::veracrypt_readiness(action != Action::Open)
+            } else {
+                crate::userspace::luks_readiness(kind,action != Action::Open)
+            };
+            if let Err(e) = probe {
                 let reason = if e.message.starts_with("Incompatible") {
                     Reason::IncompatibleHelper
                 } else {

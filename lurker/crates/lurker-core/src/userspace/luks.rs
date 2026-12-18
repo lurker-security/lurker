@@ -1,0 +1,313 @@
+//! Login-user adapter for the private cryptsetup worker. Never activate a mapper.
+//! Only the foreground provider owns the volume key and the source lock.
+use super::*;
+const MAX_CREDENTIAL: usize = 8 * 1024 * 1024;
+
+pub(super) fn credential(password: &str, keyfile: Option<&Path>) -> AppResult<Zeroizing<Vec<u8>>> {
+    let Some(path) = keyfile else {
+        if password.is_empty() || password.len() > MAX_CREDENTIAL {
+            return Err(AppError::new("Invalid LUKS credential length."));
+        }
+        return Ok(Zeroizing::new(password.as_bytes().to_vec()));
+    };
+    let mut file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(path)
+        .map_err(|e| AppError::io("Open LUKS credential", e))?;
+    let meta = file
+        .metadata()
+        .map_err(|e| AppError::io("Inspect LUKS credential", e))?;
+    if !password.is_empty() || !meta.is_file() || !(1..=MAX_CREDENTIAL as u64).contains(&meta.len())
+    {
+        return Err(AppError::new(
+            "Expected one nonempty LUKS keyfile of at most 8 MiB.",
+        ));
+    }
+    let mut bytes = Zeroizing::new(vec![0; meta.len() as usize]);
+    file.read_exact(&mut bytes)
+        .map_err(|e| AppError::io("Read binary LUKS credential", e))?;
+    if file.read(&mut [0]).ok() != Some(0) {
+        return Err(AppError::new("LUKS keyfile changed while reading."));
+    }
+    Ok(bytes)
+}
+
+pub(super) fn format(path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]) -> AppResult<()> {
+    require_login_user(crate::effective_uid())?;
+    let len = mib
+        .checked_mul(1024 * 1024)
+        .ok_or_else(|| AppError::new("Invalid vault size."))?;
+    let tool = crate::trusted_system_executable("cryptsetup")?;
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
+        .map_err(|e| AppError::io("Create LUKS staging file", e))?;
+    file.set_len(len)
+        .map_err(|e| AppError::io("Size LUKS staging file", e))?;
+    let luks1 = create.volume_type == VolumeType::Luks1;
+    let args = crate::workflow::userspace_luks_format_args(create.cipher, luks1);
+    // Reopen the exact staging inode through a live descriptor. The child's
+    // standard input is the only credential channel, including binary keys.
+    let target = format!("/proc/{}/fd/{}", std::process::id(), file.as_raw_fd());
+    let mut child = Command::new(&tool)
+        .args(&args)
+        .args([
+            "--batch-mode",
+            "--key-file",
+            "-",
+            "--keyfile-size",
+            &bytes.len().to_string(),
+            "luksFormat",
+            &target,
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| AppError::io("Start cryptsetup luksFormat", e))?;
+    let sent = child.stdin.take().unwrap().write_all(bytes);
+    let status = child
+        .wait()
+        .map_err(|e| AppError::io("Wait for cryptsetup", e))?;
+    if !status.success() || sent.is_err() {
+        return Err(AppError::new("Login-user LUKS formatting failed."));
+    }
+    file.sync_all()
+        .map_err(|e| AppError::io("Sync LUKS header", e))?;
+    crate::linux_source::verify_path_identity(&file, path)?;
+    if !luks1 {
+        let output = Command::new(tool)
+            .args(["luksDump", "--dump-json-metadata", &target])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .map_err(|e| AppError::io("Read LUKS2 profile", e))?;
+        if !output.status.success() || !profile_matches(&output.stdout, create.cipher) {
+            return Err(AppError::new(
+                "The recorded LUKS2 profile differs from the requested costs or geometry.",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn profile_matches(data: &[u8], cipher: crate::CreateCipher) -> bool {
+    let Ok(doc) = serde_json::from_slice::<serde_json::Value>(data) else {
+        return false;
+    };
+    let slot = &doc["keyslots"]["0"];
+    let kdf = &slot["kdf"];
+    let segment = &doc["segments"]["0"];
+    let args = crate::workflow::userspace_luks_format_args(cipher, false);
+    let arg = |name: &str| {
+        args.windows(2)
+            .find(|p| p[0] == name)
+            .and_then(|p| p[1].to_str())
+    };
+    let number = |name: &str| arg(name).and_then(|v| v.parse::<u64>().ok());
+    slot["key_size"] == 64
+        && kdf["type"] == "argon2id"
+        && kdf["time"].as_u64().is_some_and(|t| t >= 4)
+        && kdf["memory"].as_u64() == number("--pbkdf-memory")
+        && number("--pbkdf-parallel").is_none_or(|n| kdf["cpus"] == n)
+        && segment["encryption"].as_str() == arg("-c")
+        && segment["sector_size"].as_u64().is_some_and(|n| {
+            matches!(n, 512 | 4096) && number("--sector-size").is_none_or(|s| n == s)
+        })
+}
+
+pub(super) fn open(
+    tools: &Tools,
+    dir: &Path,
+    session: &mut Session,
+    secret: &str,
+    keyfile: Option<&Path>,
+) -> AppResult<()> {
+    let bytes = credential(secret, keyfile)?;
+    serve(tools, dir, session, &bytes)
+}
+
+fn notice(dir: &Path, name: &str, expected: &[u8]) -> AppResult<bool> {
+    let file = match OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(dir.join(name))
+    {
+        Ok(f) => f,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(AppError::io("Inspect LUKS provider notice", e)),
+    };
+    let m = file
+        .metadata()
+        .map_err(|e| AppError::io("Verify provider notice", e))?;
+    let mut buf = [0; 6];
+    if !m.is_file()
+        || m.uid() != crate::effective_uid()
+        || m.mode() & 0o077 != 0
+        || m.nlink() != 1
+        || m.len() != buf.len() as u64
+        || file.take(6).read_exact(&mut buf).is_err()
+        || buf != expected
+    {
+        return Err(AppError::new("Untrusted LUKS provider notice."));
+    }
+    Ok(true)
+}
+
+pub(super) fn serve(
+    tools: &Tools,
+    dir: &Path,
+    session: &mut Session,
+    bytes: &[u8],
+) -> AppResult<()> {
+    require_login_user(crate::effective_uid())?;
+    let raw = dir.join("raw");
+    let mut cmd = Command::new(&tools.crypto);
+    cmd.arg("--serve")
+        .arg(crate::actions::method_name(session.provider.method()))
+        .arg(&session.source)
+        .arg(session.source_device.to_string())
+        .arg(session.source_inode.to_string())
+        .arg(&raw)
+        .arg(if session.readonly { "ro" } else { "rw" })
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    // SAFETY: the child only makes an async-signal-safe setsid call.
+    unsafe {
+        cmd.pre_exec(|| {
+            if libc::setsid() < 0 {
+                Err(std::io::Error::last_os_error())
+            } else {
+                Ok(())
+            }
+        });
+    }
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| AppError::io("Start private LUKS provider", e))?;
+    session.crypto_process = process_identity(child.id());
+    let attempt = (|| {
+        if session.crypto_process.is_none() {
+            return Err(AppError::new("Cannot identify the LUKS worker."));
+        }
+        save_session(dir, session)?;
+        let deadline = Instant::now() + READY_TIMEOUT;
+        let mut pipe = child.stdin.take().unwrap();
+        let fd = pipe.as_raw_fd();
+        // SAFETY: only change the write end of the child's private input pipe.
+        if unsafe { libc::fcntl(fd, libc::F_SETFL, libc::O_NONBLOCK) } < 0 {
+            return Err(AppError::io(
+                "Bound the provider input pipe",
+                std::io::Error::last_os_error(),
+            ));
+        }
+        let mut left = bytes;
+        while !left.is_empty() {
+            if Instant::now() >= deadline {
+                return Err(AppError::new("LUKS credential delivery timed out."));
+            }
+            match pipe.write(left) {
+                Ok(0) => return Err(AppError::new("LUKS provider closed its input.")),
+                Ok(n) => left = &left[n..],
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(10))
+                }
+                Err(e) => return Err(AppError::io("Deliver LUKS credential", e)),
+            }
+        }
+        drop(pipe);
+        loop {
+            if child
+                .try_wait()
+                .map_err(|e| AppError::io("Check LUKS provider", e))?
+                .is_some()
+            {
+                return Err(AppError::new(
+                    "LUKS provider refused the source, protection policy or credential.",
+                ));
+            }
+            if notice(dir, "crypto-ready", b"ready\n")? {
+                let mount = mount_at(&raw)?
+                    .filter(|m| m.fs_type == "fuse.lurker-luks")
+                    .ok_or_else(|| AppError::new("Missing the expected LUKS raw mount."))?;
+                session.raw_mount_id = Some(mount.mount_id);
+                save_session(dir, session)?;
+                if !session.provider.raw(dir).is_file() {
+                    return Err(AppError::new("LUKS view unavailable."));
+                }
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err(AppError::new("LUKS startup timed out."));
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+    })();
+    if attempt.is_err() && session.raw_mount_id.is_none() {
+        // Before activation no decrypted view was handed to a consumer.
+        let _ = child.kill();
+        let _ = child.wait();
+        session.raw_mount_id = mount_at(&raw)?
+            .filter(|m| m.fs_type == "fuse.lurker-luks")
+            .map(|m| m.mount_id);
+        session.crypto_process = None;
+        save_session(dir, session)?;
+    }
+    attempt
+}
+
+pub(super) fn confirm_stop(dir: &Path, identity: &ProcessIdentity) -> AppResult<()> {
+    let deadline = Instant::now() + DRAIN_TIMEOUT;
+    while process_alive(identity) {
+        if Instant::now() >= deadline {
+            return Err(AppError::new(
+                "LUKS ciphertext is still draining. Retry close.",
+            ));
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+    // SAFETY: reap only the known child when this is still its parent.
+    unsafe {
+        libc::waitpid(identity.pid as i32, std::ptr::null_mut(), libc::WNOHANG);
+    }
+    if !notice(dir, "crypto-stopped", b"clean\n")? {
+        return Err(AppError::new(
+            "Missing successful LUKS ciphertext sync and close. Session retained.",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn binary_credentials_and_shutdown_records_are_exact() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("key");
+        fs::write(&p, b"a\0\nb").unwrap();
+        assert_eq!(&**credential("", Some(&p)).unwrap(), b"a\0\nb");
+        assert!(credential("also", Some(&p)).is_err());
+        assert!(!notice(d.path(), "crypto-stopped", b"clean\n").unwrap());
+        std::os::unix::fs::symlink(&p, d.path().join("crypto-stopped")).unwrap();
+        assert!(notice(d.path(), "crypto-stopped", b"clean\n").is_err());
+    }
+    #[test]
+    fn reduced_memory_and_wrong_geometry_are_refused() {
+        let mut doc = serde_json::json!({"keyslots":{"0":{"key_size":64,"kdf":{"type":"argon2id","time":4,"memory":1048576,"cpus":4}}},"segments":{"0":{"encryption":"twofish-xts-plain64","sector_size":4096}}});
+        let valid = |v: &serde_json::Value| {
+            profile_matches(v.to_string().as_bytes(), crate::CreateCipher::Twofish)
+        };
+        assert!(valid(&doc));
+        doc["segments"]["0"]["sector_size"] = 512.into();
+        assert!(!valid(&doc));
+        doc["segments"]["0"]["sector_size"] = 4096.into();
+        doc["keyslots"]["0"]["kdf"]["memory"] = 65536.into();
+        assert!(!valid(&doc));
+    }
+}

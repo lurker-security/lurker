@@ -1,6 +1,8 @@
 //! Linux file containers served by private crypto and separately installed host filesystem processes.
 //! No command in this module invokes sudo, pkexec, mount, loop, or device-mapper.
+mod luks;
 use crate::credentials::prompt_passphrase;
+use zeroize::Zeroizing;
 use crate::linux::{absolute_path, read_mountinfo, MountInfo};
 use crate::{
     ActiveVolume, AppError, AppResult, CommandAction, CreateCommand, MountCommand, Output,
@@ -115,6 +117,7 @@ fn run_inner(command: CommandAction, output: Output, source_only: bool) -> AppRe
     validate_command(&command)?;
     let runtime = Runtime::lock()?;
     let tools = Tools::for_operation(
+        command.volume_type(),
         !matches!(command, CommandAction::Unmount(_)),
         !matches!(&command, CommandAction::Mount(c) if c.open_only),
     )?;
@@ -144,16 +147,16 @@ fn validate_command(command: &CommandAction) -> AppResult<()> {
             ))
         }
     };
-    if !matches!(kind, VolumeType::Veracrypt | VolumeType::Auto) && !matches!(command, CommandAction::Unmount(c) if matches!(c.volume_type, VolumeType::Luks | VolumeType::Luks1))
+    if !matches!(kind, VolumeType::Veracrypt | VolumeType::Luks | VolumeType::Luks1 | VolumeType::Auto)
         || matches!(command, CommandAction::Create(c) if c.volume_type == VolumeType::Auto)
     {
         return Err(AppError::new(
-            "Unprivileged mode supports VeraCrypt file containers. Use Privileged for LUKS.",
+            "Unprivileged mode requires a supported LUKS or VeraCrypt file vault.",
         ));
     }
     if tag.is_some() {
         return Err(AppError::new(
-            "Tags are not supported for VeraCrypt containers.",
+            "Tags require a privileged Linux LUKS mapping.",
         ));
     }
     Ok(())
@@ -571,7 +574,11 @@ fn require_login_user(uid: u32) -> AppResult<()> {
 }
 
 pub(crate) fn veracrypt_readiness(needs_filesystem: bool) -> AppResult<()> {
-    Tools::for_operation(true, needs_filesystem).map(|_| ())
+    Tools::for_operation(VolumeType::Veracrypt, true, needs_filesystem).map(|_| ())
+}
+
+pub(crate) fn luks_readiness(kind: VolumeType, needs_filesystem: bool) -> AppResult<()> {
+    Tools::for_operation(kind, true, needs_filesystem).map(|_| ())
 }
 
 fn crypto_path(directories: &[PathBuf]) -> AppResult<PathBuf> {
@@ -580,13 +587,17 @@ fn crypto_path(directories: &[PathBuf]) -> AppResult<PathBuf> {
         .ok_or_else(|| AppError::new("Private VeraCrypt crypto helper is missing. Install a Lurker package with unprivileged crypto support."))
 }
 
+#[cfg(test)]
 fn helper_paths(
     crypto_directories: &[PathBuf],
     filesystem_override: Option<PathBuf>,
     legacy_directory: Option<&Path>,
     host_candidates: &[PathBuf],
 ) -> AppResult<(PathBuf, PathBuf)> {
-    let crypto = crypto_path(crypto_directories)?;
+    Ok((crypto_path(crypto_directories)?, filesystem_path(filesystem_override, legacy_directory, host_candidates)?))
+}
+
+fn filesystem_path(filesystem_override: Option<PathBuf>, legacy_directory: Option<&Path>, host_candidates: &[PathBuf]) -> AppResult<PathBuf> {
     let filesystem = if let Some(path) = filesystem_override {
         path
     } else if let Some(directory) = legacy_directory {
@@ -601,7 +612,7 @@ fn helper_paths(
             "Configured host filesystem helper is not executable.",
         ));
     }
-    Ok((crypto, filesystem))
+    Ok(filesystem)
 }
 
 fn probe_helper(program: &Path, version: &str) -> AppResult<()> {
@@ -660,10 +671,10 @@ fn probe_helper(program: &Path, version: &str) -> AppResult<()> {
 
 impl Tools {
     fn resolve(backends_needed: bool) -> AppResult<Self> {
-        Self::for_operation(backends_needed, true)
+        Self::for_operation(VolumeType::Veracrypt, backends_needed, true)
     }
 
-    fn for_operation(backends_needed: bool, needs_filesystem: bool) -> AppResult<Self> {
+    fn for_operation(kind: VolumeType, backends_needed: bool, needs_filesystem: bool) -> AppResult<Self> {
         require_login_user(crate::effective_uid())?;
         let fusermount = find_program("fusermount3")?;
         if !backends_needed {
@@ -688,9 +699,13 @@ impl Tools {
             paths.push("/usr/lib/lurker/userspace".into());
             paths
         };
+        let is_luks = matches!(kind, VolumeType::Luks | VolumeType::Luks1);
+        let crypto = if is_luks {
+            directories.iter().map(|p| p.join("lurker-luks")).find(|p| executable(p))
+                .ok_or_else(|| AppError::new("Missing private LUKS sector provider."))?
+        } else { crypto_path(&directories)? };
+        probe_helper(&crypto, if is_luks { "lurker-luks-1" } else { CRYPTO_HELPER_VERSION })?;
         if !needs_filesystem {
-            let crypto = crypto_path(&directories)?;
-            probe_helper(&crypto, CRYPTO_HELPER_VERSION)?;
             return Ok(Self { crypto, filesystem: PathBuf::new(), fusermount });
         }
         let host_candidates = [
@@ -700,8 +715,7 @@ impl Tools {
             "/usr/bin/lurker-fs",
         ]
         .map(PathBuf::from);
-        let (crypto, filesystem) = helper_paths(
-            &directories,
+        let filesystem = filesystem_path(
             std::env::var_os("LURKER_FILESYSTEM_HELPER").map(PathBuf::from),
             legacy.as_deref(),
             &host_candidates,
@@ -711,7 +725,6 @@ impl Tools {
             filesystem,
             fusermount,
         };
-        probe_helper(&tools.crypto, CRYPTO_HELPER_VERSION)?;
         probe_helper(&tools.filesystem, FILESYSTEM_HELPER_VERSION)?;
         Ok(tools)
     }
@@ -809,6 +822,9 @@ fn open_raw(
     secret: &str,
     keyfile: Option<&Path>,
 ) -> AppResult<()> {
+    if session.provider != Provider::Veracrypt4 {
+        return luks::open(tools, dir, session, secret, keyfile);
+    }
     let mut args: Vec<OsString> = [
         "-t",
         "--mount",
@@ -1106,6 +1122,9 @@ fn close_session(tools: &Tools, dir: &Path, session: &Session) -> AppResult<()> 
             None,
         )?;
     }
+    if let Some(identity) = &session.crypto_process {
+        luks::confirm_stop(dir, identity)?;
+    }
     if session.created_mountpoint {
         let _ = fs::remove_dir(&session.mountpoint);
     }
@@ -1194,11 +1213,11 @@ fn assert_unused(runtime: &Runtime, source: &Path) -> AppResult<()> {
 }
 
 fn mount(runtime: &Runtime, tools: &Tools, c: MountCommand, output: Output) -> AppResult<()> {
-    let secret = if c.keyfile.is_some() {
+    let secret = Zeroizing::new(if c.keyfile.is_some() {
         String::new()
     } else {
         passphrase(c.passphrase.as_deref(), false)?
-    };
+    });
     let source = validate_source(&c.source)?;
     assert_unused(runtime, &source)?;
     if c.open_only {
@@ -1298,7 +1317,7 @@ fn unmount(
             return Err(error);
         }
         output.warn("The filesystem stopped unexpectedly. Recovering its journal before closing the encrypted image.");
-        let backends = Tools::resolve(true)?;
+        let backends = Tools::for_operation(session.provider.method(),true,true)?;
         OpenOptions::new()
             .write(true)
             .create(true)
@@ -1347,11 +1366,11 @@ fn assert_create_target(target: &Path, force: bool) -> AppResult<()> {
 }
 
 fn create(runtime: &Runtime, tools: &Tools, c: CreateCommand, output: Output) -> AppResult<()> {
-    let secret = if c.keyfile.is_some() {
+    let secret = Zeroizing::new(if c.keyfile.is_some() {
         String::new()
     } else {
         passphrase(c.passphrase.as_deref(), true)?
-    };
+    });
     let size = crate::size::size_gb_to_mib(
         c.size_gb
             .as_deref()
@@ -1412,18 +1431,27 @@ fn create(runtime: &Runtime, tools: &Tools, c: CreateCommand, output: Output) ->
         .mode(0o700)
         .create(&staging)
         .map_err(|e| AppError::io("Failed to stage new container", e))?;
-    let temporary = staging.join("container.hc");
+    let veracrypt = c.volume_type == VolumeType::Veracrypt;
+    let temporary = staging.join(if veracrypt { "container.hc" } else { "container.luks" });
     let mut live_session = None;
     let result = (|| {
-        output.msg2("Creating VeraCrypt container without elevation");
-        let mut args =
-            crate::workflow::userspace_veracrypt_create_args(c.cipher, size, c.keyfile.as_deref())?;
-        args.push(temporary.as_os_str().into());
-        checked(
-            Command::new(&tools.crypto).args(&args),
-            Some(&secret),
-            Some(&staging),
-        )?;
+        let mut credential = None;
+        if veracrypt {
+            output.msg2("Creating VeraCrypt container without elevation");
+            let mut args =
+                crate::workflow::userspace_veracrypt_create_args(c.cipher, size, c.keyfile.as_deref())?;
+            args.push(temporary.as_os_str().into());
+            checked(
+                Command::new(&tools.crypto).args(&args),
+                Some(&secret),
+                Some(&staging),
+            )?;
+        } else {
+            output.msg2("Initializing a private LUKS file without elevation");
+            let bytes = luks::credential(&secret, c.keyfile.as_deref())?;
+            luks::format(&temporary, size, &c, &bytes)?;
+            credential = Some(bytes);
+        }
         fs::set_permissions(&temporary, fs::Permissions::from_mode(0o600))
             .map_err(|e| AppError::io("Failed to protect new container", e))?;
         let init_mount = staging.join("filesystem");
@@ -1432,7 +1460,11 @@ fn create(runtime: &Runtime, tools: &Tools, c: CreateCommand, output: Output) ->
         let (dir, mut session) = runtime.reserve(&temporary, &init_mount, false, true, Provider::for_method(c.volume_type)?)?;
         live_session = Some((dir.clone(), session.clone()));
         let prepared = (|| {
-            open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref())?;
+            if let Some(bytes) = credential.take() {
+                luks::serve(tools, &dir, &mut session, &bytes)?;
+            } else {
+                open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref())?;
+            }
             // Keep the formatter's mount-table lookups inside our private session.
             let args = crate::system::linux_format_args(
                 filesystem,
@@ -1472,6 +1504,8 @@ fn create(runtime: &Runtime, tools: &Tools, c: CreateCommand, output: Output) ->
             c.force,
             existing_source_guard.as_ref(),
         )?;
+        File::open(&parent).and_then(|d| d.sync_all())
+            .map_err(|e| AppError::io("Published container but could not confirm directory sync", e))?;
         Ok(())
     })();
     let mut clean = true;
@@ -1490,8 +1524,8 @@ fn create(runtime: &Runtime, tools: &Tools, c: CreateCommand, output: Output) ->
     }
     result?;
     output.msg2(&format!(
-        "Created {} (VeraCrypt, {}, {}) without elevation",
-        target.display(),
+        "Created {} ({}, {}, {}) without elevation",
+        target.display(), crate::actions::method_name(c.volume_type),
         filesystem.as_str(),
         c.cipher
     ));
