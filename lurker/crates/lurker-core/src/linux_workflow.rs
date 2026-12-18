@@ -108,6 +108,9 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
     if !command.open_only {
         command.mountpoint = absolute_path(&command.mountpoint)?;
     }
+    let mountpoint = (!command.open_only)
+        .then(|| MountTarget::pin(&command.mountpoint))
+        .transpose()?;
     let source_guard = if command.source.is_file() {
         let source = lock_file_source(&command.source)?;
         assert_file_not_attached(ctx, &source)?;
@@ -115,13 +118,6 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
     } else {
         None
     };
-    let mountpoint = &command.mountpoint;
-    if !command.open_only && read_mountinfo()?
-        .iter()
-        .any(|mount| &mount.mount_point == mountpoint)
-    {
-        return Err(AppError::new("Mountpoint is already mounted."));
-    }
     // cryptsetup flocks regular-file metadata itself. Keep our exclusive source
     // lock and give it a pinned loop block device, whose metadata lock is a
     // separate resource. This also prevents reopening a replaced pathname.
@@ -138,7 +134,7 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
                 ctx,
                 &command.source,
                 &crypto_source,
-                (!command.open_only).then_some(command.mountpoint.as_path()),
+                mountpoint.as_ref(),
                 command.passphrase.as_deref(),
                 command.keyfile.as_deref(),
                 command.readonly,
@@ -149,7 +145,7 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
             ctx,
             &command.source,
             &crypto_source,
-            (!command.open_only).then_some(command.mountpoint.as_path()),
+            mountpoint.as_ref(),
             command.tag.as_deref(),
             command.passphrase.as_deref(),
             command.keyfile.as_deref(),
@@ -651,7 +647,7 @@ fn luks_mount_device(
     ctx: &mut AppContext,
     source_path: &Path,
     crypto_source: &Path,
-    mountpoint: Option<&Path>,
+    mountpoint: Option<&MountTarget<'_>>,
     tag_override: Option<&str>,
     passphrase: Option<&str>,
     keyfile: Option<&Path>,
@@ -698,7 +694,7 @@ fn luks_mount_device(
     ctx.output.success(&format!(
         "Mounted {} at {}",
         source_path.display(),
-        mountpoint.display()
+        mountpoint.path.display()
     ));
     ctx.output.msg2(&format!("Mapper name: {}", mapper_name));
     Ok(())
@@ -708,7 +704,7 @@ fn tcrypt_mount_device(
     ctx: &mut AppContext,
     source_path: &Path,
     crypto_source: &Path,
-    mountpoint: Option<&Path>,
+    mountpoint: Option<&MountTarget<'_>>,
     passphrase: Option<&str>,
     keyfile: Option<&Path>,
     readonly: bool,
@@ -750,7 +746,7 @@ fn tcrypt_mount_device(
     ctx.output.success(&format!(
         "Mounted {} at {}",
         source_path.display(),
-        mountpoint.display()
+        mountpoint.path.display()
     ));
     ctx.output.msg2(&format!("Mapper name: {}", mapper_name));
     Ok(())
@@ -1375,6 +1371,53 @@ fn check_native_layout(
     }
 }
 
+struct MountTarget<'a> {
+    path: &'a Path,
+    directory: File,
+}
+
+impl<'a> MountTarget<'a> {
+    fn pin(path: &'a Path) -> AppResult<Self> {
+        let directory = open_mount_directory(path)?;
+        if mount_at_target(&read_mountinfo()?, path)?.is_some() {
+            return Err(AppError::new("Mountpoint is already mounted."));
+        }
+        Ok(Self { path, directory })
+    }
+
+    fn verify(&self) -> AppResult<()> {
+        let current = open_mount_directory(self.path)?;
+        let identity = |directory: &File| -> AppResult<_> {
+            let stat = directory
+                .metadata()
+                .map_err(|e| AppError::io("Inspect mountpoint", e))?;
+            Ok((stat.dev(), stat.ino(), descriptor_mount_id(directory)?))
+        };
+        if identity(&current)? != identity(&self.directory)? {
+            return Err(AppError::new(
+                "Mountpoint changed during unlock. Mount refused.",
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn native_mount_target(driver: &str, path: &Path, directory: &File) -> PathBuf {
+    if matches!(driver, "ntfs-3g" | "zfs") {
+        // These native helpers require the actual mountpoint path.
+        path.to_path_buf()
+    } else {
+        // Keep the descriptor held in the parent across sudo. The dot is a
+        // directory component, so move_mount need not follow a final symlink.
+        format!(
+            "/proc/{}/fd/{}/.",
+            std::process::id(),
+            directory.as_raw_fd()
+        )
+        .into()
+    }
+}
+
 fn native_mount_args(
     driver: &str,
     source: &Path,
@@ -1386,7 +1429,8 @@ fn native_mount_args(
     // Only these two workflows need mount.<type>. In particular mount.ntfs
     // can be an alias for an entirely different userspace driver.
     if !matches!(driver, "ntfs-3g" | "zfs") {
-        args.push("-i".into());
+        // Do not resolve the pinned target back into a mutable pathname.
+        args.extend([OsString::from("-i"), OsString::from("-c")]);
     }
     let mut options = String::from("nosuid,nodev");
     if driver == "btrfs" {
@@ -1420,13 +1464,14 @@ fn native_mount_args(
 fn mount_open_mapper(
     ctx: &mut AppContext,
     mapper_name: &str,
-    mountpoint: &Path,
+    target: &MountTarget<'_>,
     readonly: bool,
 ) -> AppResult<()> {
+    let mountpoint = target.path;
     let mapper_path = mapper_device_path(mapper_name);
     let filesystem_type = detect_filesystem_type(ctx, &mapper_path)?;
     if filesystem_type.as_deref() == Some("zfs_member") {
-        return mount_zfs(ctx, mapper_name, mountpoint, readonly);
+        return mount_zfs(ctx, mapper_name, target, readonly);
     }
     // Never delegate unknown signatures to mount's driver auto-selection.
     let filesystem = match filesystem_type.as_deref() {
@@ -1442,6 +1487,7 @@ fn mount_open_mapper(
     filesystem.require_stable("linux")?;
     let driver = linux_mount_driver(filesystem)?;
     check_native_layout(ctx, &mapper_path, filesystem, readonly)?;
+    target.verify()?;
     if let Some(kind) = &filesystem_type {
         ctx.output.msg2(&format!("Detected filesystem: {kind}"));
     }
@@ -1521,7 +1567,7 @@ fn mount_open_mapper(
     let args = native_mount_args(
         driver,
         &mapper_path,
-        mountpoint,
+        &native_mount_target(driver, mountpoint, &target.directory),
         readonly,
         options.as_deref(),
     );
@@ -2167,20 +2213,25 @@ fn mount_driver_matches(driver: &str, actual: &str) -> bool {
     }
 }
 
-fn visible_mount(mount: &MountInfo) -> AppResult<File> {
+fn open_mount_directory(path: &Path) -> AppResult<File> {
     use rustix::fs::{openat2, Mode, OFlags, ResolveFlags, CWD};
     // O_PATH works even when the imported root is not readable by the
     // caller. Do not resolve a replacement symlink in any component.
     let directory = File::from(
         openat2(
             CWD,
-            &mount.mount_point,
+            path,
             OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
             Mode::empty(),
             ResolveFlags::NO_SYMLINKS,
         )
         .map_err(|e| AppError::io("Inspect mounted directory", e.into()))?,
     );
+    Ok(directory)
+}
+
+fn visible_mount(mount: &MountInfo) -> AppResult<File> {
+    let directory = open_mount_directory(&mount.mount_point)?;
     if descriptor_mount_id(&directory)? != mount.mount_id {
         return Err(AppError::new(
             "The mount is covered or replaced. Preserving it.",
@@ -2402,7 +2453,15 @@ fn single_zfs_leaf_labels(text: &str) -> bool {
     names > 0 && names == children && names == disks
 }
 
-fn mount_zfs(ctx: &mut AppContext, pool: &str, mountpoint: &Path, readonly: bool) -> AppResult<()> {
+fn mount_zfs(
+    ctx: &mut AppContext,
+    pool: &str,
+    target: &MountTarget<'_>,
+    readonly: bool,
+) -> AppResult<()> {
+    let mountpoint = target.path;
+    target.verify()?;
+    let mount = crate::trusted_system_executable("mount")?;
     let existing = zfs_command(
         ctx,
         &[
@@ -2468,15 +2527,17 @@ fn mount_zfs(ctx: &mut AppContext, pool: &str, mountpoint: &Path, readonly: bool
     zfs_command(ctx, &args, false)?;
     verify_zfs_mapper(ctx, pool)?;
     let args = native_mount_args("zfs", Path::new(pool), mountpoint, readonly, None);
-    let mount = crate::trusted_system_executable("mount")?;
-    let result = ctx
-        .run_command(
-            &mount,
-            &args,
-            true,
-            false,
-            "Failed to mount inner ZFS filesystem",
-        )
+    let result = target
+        .verify()
+        .and_then(|()| {
+            ctx.run_command(
+                &mount,
+                &args,
+                true,
+                false,
+                "Failed to mount inner ZFS filesystem",
+            )
+        })
         .and_then(|()| {
             wait_for_native_mount(ctx, Path::new(pool), mountpoint, "zfs", readonly).map(|_| ())
         });
@@ -2542,7 +2603,8 @@ fn initialize_native_root(
         mount_fuse_filesystem(ctx, &driver, source, &seed.path, false)?
     } else {
         let mount = crate::trusted_system_executable("mount")?;
-        let args = native_mount_args(filesystem, source, &seed.path, false, options);
+        let target = native_mount_target(filesystem, &seed.path, &seed.directory);
+        let args = native_mount_args(filesystem, source, &target, false, options);
         ctx.run_command(&mount, &args, true, false, "Initialize new filesystem root")?;
         wait_for_native_mount(ctx, source, &seed.path, filesystem, false)?
     };
@@ -2864,7 +2926,8 @@ mod tests {
                 let args = native_mount_args(driver, source, target, readonly, None);
                 let kernel = !matches!(driver, "ntfs-3g" | "zfs");
                 assert_eq!(args[0] == "-i", kernel);
-                let args = &args[usize::from(kernel)..];
+                assert_eq!(args[1] == "-c", kernel);
+                let args = &args[2 * usize::from(kernel)..];
                 assert_eq!(args[0], "-t");
                 assert_eq!(args[1], driver);
                 assert_eq!(args[2], if readonly { "-r" } else { "-w" });
@@ -2883,7 +2946,7 @@ mod tests {
         }
         let owner = "uid=123,gid=456,umask=0077";
         let args = native_mount_args("vfat", source, target, false, Some(owner));
-        assert_eq!(args[5], "nosuid,nodev,uid=123,gid=456,umask=0077");
+        assert_eq!(args[6], "nosuid,nodev,uid=123,gid=456,umask=0077");
     }
 
     #[test]
@@ -2972,6 +3035,31 @@ mod tests {
         assert!(!mount_driver_matches("ntfs3", "fuseblk"));
         assert!(mount_driver_matches("ntfs-3g", "fuseblk"));
         assert!(mount_driver_matches("zfs", "zfs"));
+    }
+
+    #[test]
+    fn native_mount_target_retains_the_original_directory_across_parent_replacement() {
+        let root = tempfile::tempdir().unwrap();
+        let parent = root.path().canonicalize().unwrap().join("parent");
+        let path = parent.join("mountpoint");
+        fs::create_dir_all(&path).unwrap();
+        let target = MountTarget {
+            path: &path,
+            directory: open_mount_directory(&path).unwrap(),
+        };
+        target.verify().unwrap();
+        let descriptor = native_mount_target("btrfs", &path, &target.directory);
+        let original = target.directory.metadata().unwrap();
+        fs::rename(&parent, root.path().join("moved")).unwrap();
+        fs::create_dir_all(&path).unwrap();
+        assert!(target.verify().is_err());
+        assert_eq!(fs::metadata(descriptor).unwrap().ino(), original.ino());
+        assert_ne!(fs::metadata(&path).unwrap().ino(), original.ino());
+        assert_eq!(native_mount_target("zfs", &path, &target.directory), path);
+        assert_eq!(
+            native_mount_target("ntfs-3g", &path, &target.directory),
+            path
+        );
     }
 
     #[test]
