@@ -149,6 +149,115 @@ class CrossModeTests(unittest.TestCase):
             self.assertFalse(Interchange.cleanup(volume)['clean'])
         volume.case.cleanup_operation.assert_not_called()
 
+    def test_verified_pre_payload_failure_retires_the_fixture_only_after_release(self):
+        scope = 'lurker_lab.suites.linux.linux_cross_mode_lifecycle.'
+        with tempfile.TemporaryDirectory() as directory, patch(scope + 'mount_at', return_value=None), \
+             patch(scope + 'cleanup_private_trees', return_value={'clean': True}) as dispose:
+            volume = Interchange.__new__(Interchange)
+            volume.identity = SimpleNamespace(uid=os.getuid())
+            volume.target = Path(directory) / 'mount'
+            volume.source = Path(directory) / 'container/image'
+            volume.target.mkdir(mode=0o700)
+            volume.source.parent.mkdir(mode=0o700)
+            volume.runtime = Path(directory) / 'runtime'
+            volume.fixture_dirs = volume.source.parent.lstat(), volume.target.lstat()
+            volume.released = Mock(return_value=True)
+            volume.key = volume.original = None
+            failure = {'id': 'create-exit', 'status': 'FAIL', 'observed': 1}
+            case = volume.case = SimpleNamespace(status='FAIL', reason='assertion', steps=[failure], retained=[])
+            self.assertTrue(volume.cleanup()['clean'])
+            self.assertEqual(case.status, 'FAIL')
+            volume.released.assert_called_once_with('cleanup-closed', cleanup=True)
+            for value in (None, -1, 0, True):
+                failure['observed'] = value
+                self.assertFalse(volume.cleanup()['clean'])
+            failure['observed'] = 1
+            volume.released.return_value = False
+            self.assertFalse(volume.cleanup()['clean'])
+            volume.released.return_value = True
+            case.retained = [{'kind': 'process'}]
+            self.assertFalse(volume.cleanup()['clean'])
+            case.retained = []
+            staging = volume.source.parent / '.volume.lurker-tmp'
+            staging.mkdir(mode=0o700)
+            self.assertFalse(volume.cleanup()['clean'])
+            dispose.assert_called_once_with(case)
+            staging.rmdir()
+            volume.source.touch()
+            volume.original = {'inode': volume.source.stat().st_ino}
+            failure.update(id='closed-header-profile', observed=False)
+            volume.initial_headers = (None, ['fixed'])
+            volume.headers = Mock(return_value=volume.initial_headers)
+            import fcntl
+            with volume.source.open('rb') as held:
+                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self.assertEqual(volume.cleanup()['problem'], 'fixture-locked')
+            self.assertTrue(volume.cleanup()['clean'])
+            volume.headers.return_value = (None, ['changed'])
+            self.assertFalse(volume.cleanup()['clean'])
+            volume.headers.return_value = volume.initial_headers
+            failure['id'] = 'append-exit'
+            self.assertFalse(volume.cleanup()['clean'])
+            failure['id'] = 'closed-header-profile'
+            volume.target.rename(Path(directory) / 'previous-mount')
+            volume.target.mkdir(mode=0o700)
+            self.assertFalse(volume.cleanup()['clean'])
+            self.assertEqual(dispose.call_count, 2)
+
+    def test_tcrypt_profile_requires_one_private_prompt_and_the_original_keyfile(self):
+        from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
+        from lurker_lab.suites.interfaces.terminal_credentials import PASSPHRASE_ENTRY
+        from lurker_lab.suites.storage.tcrypt_header import expected_tcrypt_header
+        with tempfile.TemporaryDirectory() as directory:
+            volume = Interchange.__new__(Interchange)
+            volume.case = Mock(work=Path(directory))
+            volume.source = volume.case.work / 'image'
+            volume.cryptsetup = '/usr/sbin/cryptsetup'
+            volume.environment, volume.inputs, volume.original = {}, Mock(), {}
+            volume.method, volume.cipher = 'veracrypt', 'serpent'
+            volume.headers = Mock(return_value=(None, ['start', 'end']))
+            result = {'status': 'completed', 'protocol_valid': True, 'prompts': 1, 'terminal_eof': True,
+                      'retained': False, 'exit': 0, 'tcrypt_header': expected_tcrypt_header('serpent')}
+            call = volume.case.private_terminal_operation
+            for key in (None, volume.case.work / 'binary.key'):
+                volume.key = key
+                if key is not None:
+                    key.touch(mode=0o600)
+                    key.write_bytes(bytes(range(32)))
+                volume.original_key = None if key is None else keyfile_snapshot(key)
+                secret = b'private-control-value' if key is None else None
+                call.return_value = result
+                self.assertTrue(volume.authenticate_profile(secret))
+                args = call.call_args.args
+                key_option = [] if key is None else ['--key-file', str(key)]
+                self.assertEqual(args[1], [volume.cryptsetup, 'tcryptDump', '--veracrypt', '--batch-mode',
+                                           *key_option, str(volume.source)])
+                self.assertEqual(args[5:], (['Enter passphrase for ' + str(volume.source) + ': '], [secret or b'']))
+                self.assertEqual(call.call_args.kwargs['credential_mode'], PASSPHRASE_ENTRY)
+                self.assertEqual(call.call_args.kwargs['output_profile'], 'tcrypt-header')
+                for change in ({'status': 'timeout'}, {'exit': 1}, {'protocol_valid': False}, {'retained': True},
+                               {'prompts': 0}, {'prompts': 2}, {'terminal_eof': False},
+                               {'tcrypt_header': expected_tcrypt_header('aes')}):
+                    call.return_value = result | change
+                    self.assertFalse(volume.authenticate_profile(secret))
+            call.reset_mock()
+            key.write_bytes(bytes(reversed(range(32))))
+            self.assertFalse(volume.authenticate_profile(None))
+            call.assert_not_called()
+            self.assertNotIn('private-control-value', str(volume.case.add_evidence.call_args_list))
+
+    def test_create_failure_diagnostics_match_only_bounded_public_literals(self):
+        from lurker_lab.suites.interfaces.terminal_protocol import terminal_diagnostics
+        from lurker_lab.suites.interfaces.terminal_worker import output_options
+        parameters = lifecycle_recipe('opensuse', 'veracrypt', (USER,), 'serpent', 'keyfile')['parameters']
+        for operation, diagnostics in parameters['private_diagnostics'].items():
+            output_options(True, diagnostics)
+            if operation == 'create':
+                facts = terminal_diagnostics(b'lurker: New container is still in use.\r\n', diagnostics)
+                self.assertEqual([key for key, value in facts.items() if value], ['publication-busy'])
+                self.assertFalse(terminal_diagnostics(b'prefix lurker: New container is still in use.', diagnostics)
+                                 ['publication-busy'])
+
     def test_new_user_mount_rejects_provider_substitution_elevated_workers_and_pid_reuse(self):
         owner = {'version': 2, 'provider': 'luks1_v1', 'owner_uid': 1200, 'filesystem_mount_id': 5,
                  'raw_mount_id': 4, 'process': {'pid': 50, 'start_time': 789},

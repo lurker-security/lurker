@@ -1,5 +1,7 @@
 """Installed Linux L02 mode matrix, independent of product discovery."""
 
+from contextlib import ExitStack
+import fcntl
 import hashlib
 from itertools import product
 import json
@@ -13,6 +15,7 @@ from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.suites.directories.directory_payload import directory_payload_actions
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
+from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 from lurker_lab.suites.interfaces.terminal_credentials import PASSPHRASE_ENTRY
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
@@ -76,6 +79,34 @@ def lifecycle_recipe(host, method, modes, cipher, credential, *, refusal=False):
         checks.append(assertion('pinned-inputs-match'))
     if method == 'veracrypt':
         params['terminal_input'] = PASSPHRASE_ENTRY
+        # Match only frozen public literals. Do not log native terminal text.
+        params['private_diagnostics'] = {
+            'create': {
+                'publication-busy': {'line': 'lurker: New container is still in use.'},
+                'publication-changed': {'line': 'lurker: New container changed before publication.'},
+                'stage-retained': 'Container staging retained for recovery',
+                'crypto-failed': 'lurker-veracrypt failed:',
+                'formatter-failed': 'mkfs.btrfs failed:',
+                'filesystem-start-failed': 'Userspace filesystem did not start:',
+                'unmount-failed': 'fusermount3 failed:',
+                'shutdown-unconfirmed': 'The filesystem did not confirm a clean shutdown.',
+                'source-busy': 'Container is already in use or another operation is starting.',
+                'root-sync': 'Failed to sync new filesystem root',
+                'root-protection': 'Failed to protect new filesystem root',
+            },
+            'tcrypt-profile': {
+                'veracrypt': 'VERACRYPT header information for ',
+                'flags': 'Flags:',
+                'sector-size': 'Sector size:',
+                'offset': 'MK offset:',
+                'volume-size': 'Volume size:',
+                'bytes-unit': '[bytes]',
+                'pbkdf': 'PBKDF2 hash:',
+                'cipher': 'Cipher chain:',
+                'mode': 'Cipher mode:',
+                'key-bits': 'MK bits:',
+            },
+        }
     checks.append(assertion('native-inventory-readable'))
     if refusal:
         checks.append(assertion('refuse-create'))
@@ -165,6 +196,9 @@ class Interchange(UserspaceFile):
         self.key = case.work / 'home/credential.bin' if params['credential'] == 'keyfile' else None
         self.active = None
         self.filesystem_uuid = None
+        self.initial_headers = self.original_key = None
+        # Bind both parent directories before the first product invocation.
+        self.fixture_dirs = tuple(p.lstat() for p in (self.source.parent, self.target))
         try:
             self.losetup = plain_tool('losetup')
             if self.method == 'veracrypt':
@@ -193,6 +227,8 @@ class Interchange(UserspaceFile):
                 prompts = storage_prompt_sequence(context)
             else:
                 prompts = ['Passphrase: ', 'Confirm passphrase: '] if creating else ['Passphrase: ']
+        if self.key is not None and (self.original_key is None or keyfile_snapshot(self.key) != self.original_key):
+            raise ValueError('L02 private keyfile changed before dispatch')
         result = self.case.private_terminal_operation(phase, argv, self.case.work, self.environment, self.inputs,
                                                       prompts, [secret] * len(prompts), timeout_seconds=600, **options)
         terminal_check(self.case, phase + '-terminal-protocol', result)
@@ -229,6 +265,8 @@ class Interchange(UserspaceFile):
         self.initial_headers = self.headers()
         profile = self.initial_headers[0]
         if self.method == 'veracrypt':
+            if self.key is not None and (self.original_key is None or keyfile_snapshot(self.key) != self.original_key):
+                return False
             key_args = ['--key-file', str(self.key)] if self.key is not None else []
             argv = [self.cryptsetup, 'tcryptDump', '--veracrypt', '--batch-mode', *key_args, str(self.source)]
             result = self.case.private_terminal_operation(
@@ -236,6 +274,8 @@ class Interchange(UserspaceFile):
                 ['Enter passphrase for ' + str(self.source) + ': '], [b'' if key_args else secret],
                 timeout_seconds=120, credential_mode=PASSPHRASE_ENTRY, output_profile='tcrypt-header')
             if (result['status'] != 'completed' or not result['protocol_valid'] or result['exit'] != 0
+                    or result['prompts'] != 1 or result['terminal_eof'] is not True or result['retained']
+                    or self.key is not None and keyfile_snapshot(self.key) != self.original_key
                     or result['tcrypt_header'] != expected_tcrypt_header(self.cipher)):
                 return False
             profile = result['tcrypt_header']
@@ -308,7 +348,6 @@ class Interchange(UserspaceFile):
                 loops = json.loads(stream.read(16384))['loopdevices']
             descriptor = open_mount_directory(str(self.target))
             try:
-                import fcntl
                 mount = linux_mount_identity(str(self.target), descriptor)
                 if mount['filesystem'] != 'btrfs':
                     raise ValueError('Unexpected privileged filesystem')
@@ -368,6 +407,7 @@ class Interchange(UserspaceFile):
         secret = None
         if self.key is not None:
             atomic_bytes(self.key, b'\0\n' + secrets.token_bytes(30))
+            self.original_key = keyfile_snapshot(self.key)
         else:
             secret = secrets.token_urlsafe(24).encode('ascii')
         self.launch('create', self.modes[0], secret)
@@ -402,6 +442,33 @@ class Interchange(UserspaceFile):
             case.check(phase + '-resources-released', self.released(phase + '-closed')
                        and self.initial_headers == self.headers())
 
+    def failed_creation_closed(self):
+        """Allow disposal only before any payload operation, with a known outcome."""
+        case = self.case
+        if case.status != 'FAIL' or case.reason != 'assertion' or not case.steps:
+            return False
+        last = case.steps[-1]
+        if last['status'] != 'FAIL' or last['id'] not in {'create-exit', 'closed-header-profile'}:
+            return False
+        if last['id'] == 'create-exit':
+            if type(last['observed']) is not int or last['observed'] <= 0 or self.original is not None:
+                return False
+            expected = []
+        else:
+            if self.original is None or self.initial_headers is None or self.headers() != self.initial_headers:
+                return False
+            expected = [self.source]
+        if self.key is not None and (self.original_key is None or keyfile_snapshot(self.key) != self.original_key):
+            return False
+        # An unpublished staging directory may contain recovery data. Never
+        # treat empty native inventory alone as permission to discard it.
+        for path, initial in zip((self.source.parent, self.target), self.fixture_dirs, strict=True):
+            current = path.lstat()
+            if (not os.path.samestat(initial, current) or current.st_mode != 0o40700
+                    or current.st_uid != self.identity.uid):
+                return False
+        return list(self.source.parent.iterdir()) == expected
+
     def cleanup(self):
         if self.case.retained:
             return {'clean': False, 'problem': 'retained-command'}
@@ -415,8 +482,27 @@ class Interchange(UserspaceFile):
                                                  self.environment, timeout_seconds=120)
             if closed['status'] != 'completed' or closed['exit'] != 0:
                 return {'clean': False, 'problem': 'unverified-close'}
-        if self.released('cleanup-closed', cleanup=True) and self.case.status == 'PASS':
+        if not self.released('cleanup-closed', cleanup=True) or self.case.retained:
+            return {'clean': False, 'problem': 'unverified-release'}
+        if self.case.status == 'PASS':
             return cleanup_private_trees(self.case)
+        if self.failed_creation_closed():
+            # A detached worker can outlive the last visible mount. Hold the
+            # operation and source locks through disposal of these failed cases.
+            with ExitStack() as locks:
+                for path in (self.runtime / 'operation.lock', self.source):
+                    if not os.path.lexists(path):
+                        continue
+                    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                    locks.callback(os.close, fd)
+                    try:
+                        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        return {'clean': False, 'problem': 'fixture-locked'}
+                    if not os.path.samestat(os.fstat(fd), path.lstat()):
+                        return {'clean': False, 'problem': 'identity-changed'}
+                if self.failed_creation_closed():
+                    return cleanup_private_trees(self.case)
         return {'clean': False, 'problem': 'preserved-failed-fixture'}
 
 
