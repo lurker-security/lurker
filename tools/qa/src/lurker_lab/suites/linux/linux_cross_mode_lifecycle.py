@@ -1,0 +1,420 @@
+"""Installed Linux L02 mode matrix, independent of product discovery."""
+
+import hashlib
+from itertools import product
+import json
+import os
+from pathlib import Path
+import secrets
+import uuid
+
+from lurker_lab.common.mount_paths import open_mount_directory
+from lurker_lab.common.records import atomic_bytes
+from lurker_lab.suites.directories.directory_payload import directory_payload_actions
+from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.terminal_credentials import PASSPHRASE_ENTRY
+from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
+from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
+from lurker_lab.suites.schema import case_key
+from lurker_lab.suites.storage.mounted_identity import MountGuard, linux_mount_identity
+from lurker_lab.suites.storage.mounted_namespace import run_namespace_phase
+from lurker_lab.suites.storage.mounted_payload import PayloadFailure, run_payload_phase
+from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
+from lurker_lab.suites.storage.payload_spec import storage_sources
+from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
+from lurker_lab.suites.storage.storage_cli_frontend import linux_installed_lease_tools
+from lurker_lab.suites.storage.storage_prompts import linux_prompt_context, storage_prompt_sequence
+from lurker_lab.suites.storage.tcrypt_header import expected_tcrypt_header
+from .linux_create_policy import no_private_sessions
+from .linux_cross_mode_control import mount_at, prove_kernel_backing
+from .linux_directory_access import observe_unrelated_directory_access
+from .linux_loop_identity import storage_source_record
+from .linux_luks1_profile import read_luks1_profile
+from .linux_luks2_profile import read_luks2_profile
+from .linux_plain_btrfs import plain_tool
+from .linux_state import storage_restored
+from .linux_process_fds import linux_fdinfo
+from .linux_userspace_file import PHASES, UserspaceFile, decode_raw_btrfs
+from .opensuse_ufs2_access import unrelated_access_denied
+
+
+# Add hosts per version only after independent stock sector interoperability.
+# Missing tools or discovery answers must never shrink this expected matrix.
+USER_LUKS_HOSTS = {'luks1': frozenset(), 'luks2': frozenset()}
+PRIVILEGED, USER = 'privileged', 'unprivileged'
+
+
+def mode_pairs(host, method):
+    if host not in LINUX or method not in ('veracrypt', 'luks1', 'luks2'):
+        raise ValueError('L02 requires a Linux file method')
+    modes = (PRIVILEGED, USER) if method == 'veracrypt' or host in USER_LUKS_HOSTS[method] else (PRIVILEGED,)
+    return [(first,) if first == second else (first, second) for first, second in product(modes, repeat=2)]
+
+
+def lifecycle_recipe(host, method, modes, cipher, credential, *, refusal=False):
+    pairs = mode_pairs(host, method)
+    if (modes not in pairs or cipher not in ('aes', 'serpent', 'twofish')
+            or credential not in ('keyfile', 'passphrase')
+            or refusal and (len(pairs) != 1 or cipher != 'aes' or credential != 'keyfile')):
+        raise ValueError('Unscheduled L02 profile')
+    variant = 'refuse-unprivileged' if refusal else '-to-'.join(modes)
+    privilege = 'login-user' if modes == (USER,) else 'mixed'
+    key = f'{host}/L02/{method}/btrfs/container/file/{privilege}/cli/{credential}/{cipher}/{variant}'
+    case_key(key)
+    params = {'backend': method, 'filesystem': 'btrfs', 'source': 'regular-file', 'modes': list(modes),
+              'cipher': cipher, 'credential': credential, 'expected_refusal': refusal}
+    checks = [assertion('installed-artifact-match')]
+    if refusal:
+        params['private_diagnostics'] = {
+            'refuse-' + action: {'unqualified': f'Unprivileged {method} requires a qualified Linux sector provider.'}
+            for action in ('create', 'open', 'mount')}
+    else:
+        params['inputs'] = storage_sources()
+        checks.append(assertion('pinned-inputs-match'))
+    if method == 'veracrypt':
+        params['terminal_input'] = PASSPHRASE_ENTRY
+    checks.append(assertion('native-inventory-readable'))
+    if refusal:
+        checks.append(assertion('refuse-create'))
+    checks.extend([assertion('create-terminal-protocol'), assertion('create-exit', 0),
+                   assertion('created-source-owned'), assertion('closed-header-profile')])
+    if refusal:
+        checks.extend([assertion('refuse-open'), assertion('refuse-mount')])
+    else:
+        for phase in PHASES:
+            checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
+                           assertion(phase + '-verified-owner')))
+            for action in (phase, 'namespace') if phase == 'write' else (phase,):
+                checks.extend(assertion(action + '-' + name) for name in directory_payload_actions(action))
+            if phase == 'verify':
+                checks.append(assertion('unrelated-access-denied'))
+            checks.extend((assertion(phase + '-mismatched-close-refused'), assertion(phase + '-source-stable'),
+                           assertion(phase + '-close-exit', 0), assertion(phase + '-resources-released')))
+    checks.extend((assertion('installed-source-unchanged'), assertion('cleanup-complete')))
+    return {'schema': 1, 'key': key, 'id': 'L02', 'host': host, 'suite': 'platform',
+            'operation': 'linux-cross-mode', 'artifact_kind': 'installed', 'timeout_seconds': 1800,
+            'requires': [key_for(host, 'B05')], 'fixture': 'private-files', 'privilege': 'login-user',
+            'phase': 'exercise', 'cleanup': 'release-owned-storage', 'parameters': params, 'assertions': checks}
+
+
+def lifecycle_recipes(host):
+    for method in ('luks1', 'luks2', 'veracrypt'):
+        pairs = mode_pairs(host, method)
+        for modes, cipher, credential in product(pairs, ('aes', 'serpent', 'twofish'), ('passphrase', 'keyfile')):
+            yield lifecycle_recipe(host, method, modes, cipher, credential)
+        if len(pairs) == 1:
+            yield lifecycle_recipe(host, method, (PRIVILEGED,), 'aes', 'keyfile', refusal=True)
+
+
+def command(binary, method, mode, action, source, target, *, cipher=None, key=None):
+    argv = [binary, action, '--mode', mode, '--method', method]
+    if action == 'unmount':
+        return [*argv, str(target)]
+    if action == 'create':
+        argv.extend(['--cipher', cipher])
+    if key is not None:
+        argv.extend(['--key-file', str(key)])
+    argv.append(str(source))
+    if action == 'create':
+        argv.append('--size=512MiB')
+    elif action == 'mount':
+        argv.append(str(target))
+    return argv
+
+
+class Interchange(UserspaceFile):
+    """One fixture per direction. Each command restarts the installed CLI."""
+
+    def __init__(self, case, inputs, identity, state, owner):
+        super().__init__(case, inputs, identity, state)
+        self.state, self.owner = state, owner
+        params = case.recipe['parameters']
+        self.modes, self.method, self.cipher = params['modes'], params['backend'], params['cipher']
+        self.key = case.work / 'home/credential.bin' if params['credential'] == 'keyfile' else None
+        self.active = None
+        self.filesystem_uuid = None
+        try:
+            self.losetup = plain_tool('losetup')
+            if self.method == 'veracrypt':
+                self.cryptsetup = plain_tool('cryptsetup')
+        except (ValueError, OSError) as error:
+            case.block('setup', {'capability': 'native-vault-observer', 'problem': str(error)})
+
+    def argv_for(self, mode, action):
+        return command(self.binary, self.method, mode, action, self.source, self.target,
+                       cipher=self.cipher, key=self.key)
+
+    def launch(self, phase, mode, secret):
+        creating = phase == 'create'
+        action = 'create' if creating else 'mount'
+        argv = self.argv_for(mode, action)
+        prompts, options = [], {}
+        if self.key is None:
+            if mode == PRIVILEGED:
+                profile = {'backend': 'luks' if self.method == 'luks2' else self.method, 'cipher': self.cipher}
+                tools = None if creating and self.method == 'veracrypt' else linux_installed_lease_tools(self.state, self.binary)
+                context = linux_prompt_context(self.identity.host_id, 'create' if creating else 'open-' + phase,
+                                               str(self.source), str(self.target), self.owner, self.original,
+                                               lease_tools=tools, create_profile=profile if creating else None,
+                                               privileged_method=self.method)
+                options['storage_context'] = context
+                prompts = storage_prompt_sequence(context)
+            else:
+                prompts = ['Passphrase: ', 'Confirm passphrase: '] if creating else ['Passphrase: ']
+        result = self.case.private_terminal_operation(phase, argv, self.case.work, self.environment, self.inputs,
+                                                      prompts, [secret] * len(prompts), timeout_seconds=600, **options)
+        terminal_check(self.case, phase + '-terminal-protocol', result)
+        self.case.check(phase + '-exit', result['exit'])
+
+    def headers(self):
+        descriptor = os.open(self.source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            if storage_source_record(os.fstat(descriptor)) != self.original:
+                raise ValueError('L02 source was replaced')
+            if self.method == 'veracrypt':
+                size = 128 * 1024
+                regions = [(0, size), (self.original['bytes'] - size, size)]
+                profile = None
+            else:
+                reader = read_luks1_profile if self.method == 'luks1' else read_luks2_profile
+                profile = reader(descriptor, cipher=self.cipher)
+                if profile['payload_offset'] > 32 * 1024**2:
+                    raise ValueError('Fresh LUKS metadata exceeds the fixture bound')
+                regions = [(0, profile['payload_offset'])]
+            digests = []
+            for offset, length in regions:
+                data = os.pread(descriptor, length, offset)
+                if len(data) != length:
+                    raise ValueError('Truncated header region')
+                digests.append(hashlib.sha256(data).digest())
+            if self.source_record() != self.original:
+                raise ValueError('L02 source identity changed')
+            return profile, digests
+        finally:
+            os.close(descriptor)
+
+    def authenticate_profile(self, secret):
+        self.initial_headers = self.headers()
+        profile = self.initial_headers[0]
+        if self.method == 'veracrypt':
+            key_args = ['--key-file', str(self.key)] if self.key is not None else []
+            argv = [self.cryptsetup, 'tcryptDump', '--veracrypt', '--batch-mode', *key_args, str(self.source)]
+            result = self.case.private_terminal_operation(
+                'tcrypt-profile', argv, self.case.work, self.environment, self.inputs,
+                ['Enter passphrase for ' + str(self.source) + ': '], [b'' if key_args else secret],
+                timeout_seconds=120, credential_mode=PASSPHRASE_ENTRY, output_profile='tcrypt-header')
+            if (result['status'] != 'completed' or not result['protocol_valid'] or result['exit'] != 0
+                    or result['tcrypt_header'] != expected_tcrypt_header(self.cipher)):
+                return False
+            profile = result['tcrypt_header']
+        self.case.add_evidence('verified-profile', profile)
+        return self.initial_headers == self.headers()
+
+    def released(self, label, *, cleanup=False):
+        current = self.inventory(label, cleanup=cleanup)
+        restored = (storage_restored(self.initial_inventory, current) and no_private_sessions(self.temporary)
+                    and not any(self.target.iterdir())
+                    and (not os.path.lexists(self.source) if self.original is None else self.source_record() == self.original))
+        if restored:
+            # Kernel creation may register an idle loop. User operations must
+            # preserve that verified closed inventory without attaching it.
+            self.before = current
+        return restored
+
+    def raw_uuid(self):
+        if self.method == 'veracrypt':
+            return self.filesystem()['uuid']
+        [session] = self.runtime.glob('volume-*/session.json')
+        raw = session.parent / 'raw'
+        parent = open_mount_directory(str(raw))
+        try:
+            mount = linux_mount_identity(str(raw), parent)
+            if (mount['mount_id'] != str(self.raw_mount_id) or mount['readonly']
+                    or mount['namespace'] != self.before['mount_namespace']):
+                raise ValueError('LUKS raw mount differs from its verified FUSE session')
+            descriptor = os.open('volume', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+            try:
+                info = os.fstat(descriptor)
+                with Path('/proc/self/fdinfo', str(descriptor)).open('rb') as stream:
+                    record = linux_fdinfo(stream.read(16385), info.st_ino)
+                if (info.st_mode != 0o100600 or info.st_size != self.initial_headers[0]['payload_bytes']
+                        or info.st_uid != self.identity.uid or info.st_dev != mount['root']['device']
+                        or record['mount_id'] != self.raw_mount_id):
+                    raise ValueError('LUKS raw view differs from the closed profile')
+                result = decode_raw_btrfs(os.pread(descriptor, 4096, 65536), info.st_size)
+                if (not os.path.samestat(info, os.stat('volume', dir_fd=parent, follow_symlinks=False))
+                        or linux_mount_identity(str(raw), parent) != mount):
+                    raise ValueError('LUKS raw view changed during inspection')
+                return result['uuid']
+            finally:
+                os.close(descriptor)
+        finally:
+            os.close(parent)
+
+    def observe_mode(self, label, mode, *, cleanup=False):
+        row = mount_at(self.target)
+        if row is None or not {'nosuid', 'nodev'} <= set(row[4]):
+            raise ValueError('Missing or unconstrained L02 data mount')
+        if mode == USER:
+            mount = self.observe(label, cleanup=cleanup)
+            provider = 'lurker-veracrypt' if self.method == 'veracrypt' else 'lurker-luks'
+            binding = {'raw_mount_id': self.raw_mount_id}
+            filesystem_uuid = self.raw_uuid()
+        else:
+            inspect = self.case.cleanup_operation if cleanup else self.case.operation
+            argv = [self.sudo, '-n', '--', self.losetup, '--list', '--json', '--output',
+                    'NAME,BACK-INO,BACK-MAJ:MIN,OFFSET,RO', '--associated', str(self.source)]
+            result = inspect(label + '-loop', argv, self.case.work, self.environment, timeout_seconds=30)
+            if result['status'] != 'completed' or result['exit'] != 0 or self.case.retained:
+                raise ValueError('L02 loop observation failed')
+            with Path(result['log']).open('rb') as stream:
+                loops = json.loads(stream.read(16384))['loopdevices']
+            descriptor = open_mount_directory(str(self.target))
+            try:
+                import fcntl
+                mount = linux_mount_identity(str(self.target), descriptor)
+                if mount['filesystem'] != 'btrfs':
+                    raise ValueError('Unexpected privileged filesystem')
+                info = bytearray(1024)
+                fcntl.ioctl(descriptor, 0x8400941f, info, True)  # BTRFS_IOC_FS_INFO
+                filesystem_uuid = str(uuid.UUID(bytes=bytes(info[16:32])))
+                binding = prove_kernel_backing(self.source.lstat(), row, loops, btrfs_uuid=filesystem_uuid)
+            finally:
+                os.close(descriptor)
+            if (not no_private_sessions(self.temporary) or mount['mount_id'] != str(row[0])
+                    or mount['namespace'] != self.before['mount_namespace'] or mount['readonly']
+                    or mount['filesystem'] != 'btrfs' or mount['source'] != row[3]):
+                raise ValueError('Native mount differs from the expected mapper')
+            provider = 'cryptsetup-tcrypt' if self.method == 'veracrypt' else 'cryptsetup'
+        if self.filesystem_uuid is not None and self.filesystem_uuid != filesystem_uuid:
+            raise ValueError('Btrfs UUID changed between opens')
+        self.filesystem_uuid = filesystem_uuid
+        root = mount['root']
+        if (self.source_record() != self.original
+                or (root['uid'], root['gid'], root['mode']) != (self.identity.uid, os.getgid(), 0o40700)):
+            raise ValueError('Source or mounted root no longer belongs to the login account')
+        record = {'requested_mode': mode, 'effective_mode': mode, 'expected_provider': provider,
+                  'native_binding': binding, 'mount': mount, 'options': row[4], 'filesystem_uuid': filesystem_uuid}
+        self.case.add_evidence(label + '-ownership', record)
+        return record
+
+    def workload(self, phase, mount):
+        inputs = load_payload_inputs(str(self.case.work / 'storage-inputs'))
+        journal = self.case.work / ('mounted-' + phase)
+        with MountGuard(str(self.target), mount, self.identity.uid) as guard:
+            try:
+                receipt = (run_namespace_phase(guard, inputs, 'write', journal) if phase == 'namespace'
+                           else run_payload_phase(guard, inputs, phase, journal))
+            except PayloadFailure as error:
+                receipt = error.receipt
+        self.case.add_evidence(phase + '-receipt', receipt)
+        for name, entry in zip(directory_payload_actions(phase), receipt['actions'], strict=True):
+            self.case.check(phase + '-' + name, entry['id'] == name and entry['status'] == 'PASS'
+                            and entry['mount_before'] == entry['mount_after'] == mount)
+
+    def refusal(self, action):
+        label = 'refuse-' + action
+        argv = command(self.binary, self.method, USER, action, self.source, self.target, cipher=self.cipher)
+        before = None if action == 'create' else self.hash()
+        result = self.case.private_operation(label, argv, self.case.work, self.environment, self.inputs, timeout_seconds=60)
+        self.case.check(label, result['status'] == 'completed' and result['protocol_valid']
+                        and type(result['exit']) is int and result['exit'] > 0
+                        and result['diagnostics'] == {'unqualified': True}
+                        and self.released(label + '-closed')
+                        and (before is None or self.hash() == before))
+
+    def exercise(self):
+        case = self.case
+        refusal = case.recipe['parameters']['expected_refusal']
+        if refusal:
+            self.refusal('create')
+        secret = None
+        if self.key is not None:
+            atomic_bytes(self.key, b'\0\n' + secrets.token_bytes(30))
+        else:
+            secret = secrets.token_urlsafe(24).encode('ascii')
+        self.launch('create', self.modes[0], secret)
+        self.original = self.source_record()
+        case.check('created-source-owned', self.released('created-closed'))
+        case.check('closed-header-profile', self.authenticate_profile(secret))
+        if refusal:
+            self.refusal('open')
+            self.refusal('mount')
+            return
+        for phase, mode in zip(PHASES, (self.modes[0], self.modes[-1], self.modes[0]), strict=True):
+            self.launch(phase, mode, secret)
+            self.active = self.observe_mode(phase, mode)
+            case.check(phase + '-verified-owner', True)
+            mount = self.active['mount']
+            self.workload(phase, mount)
+            if phase == 'write':
+                self.workload('namespace', mount)
+            if phase == 'verify':
+                observed = observe_unrelated_directory_access(self, self.account)
+                case.add_evidence('unrelated-account', observed)
+                case.check('unrelated-access-denied', unrelated_access_denied(
+                    observed, self.account, mount, self.identity.uid, os.getgid()))
+            opposite = PRIVILEGED if mode == USER else USER
+            result = case.private_operation(phase + '-mismatch', self.argv_for(opposite, 'unmount'),
+                                            case.work, self.environment, self.inputs, timeout_seconds=60)
+            case.check(phase + '-mismatched-close-refused', result['status'] == 'completed' and result['protocol_valid']
+                       and type(result['exit']) is int and result['exit'] > 0)
+            case.check(phase + '-source-stable', self.observe_mode(phase + '-before-close', mode) == self.active)
+            case.command(phase + '-close-exit', self.argv_for(mode, 'unmount'), case.work, self.environment)
+            self.active = None
+            case.check(phase + '-resources-released', self.released(phase + '-closed')
+                       and self.initial_headers == self.headers())
+
+    def cleanup(self):
+        if self.case.retained:
+            return {'clean': False, 'problem': 'retained-command'}
+        if mount_at(self.target) is not None:
+            if self.active is None:
+                return {'clean': False, 'problem': 'unverified-mount'}
+            mode = self.active['requested_mode']
+            if self.observe_mode('cleanup-owned', mode, cleanup=True) != self.active:
+                return {'clean': False, 'problem': 'changed-mount'}
+            closed = self.case.cleanup_operation('release', self.argv_for(mode, 'unmount'), self.case.work,
+                                                 self.environment, timeout_seconds=120)
+            if closed['status'] != 'completed' or closed['exit'] != 0:
+                return {'clean': False, 'problem': 'unverified-close'}
+        if self.released('cleanup-closed', cleanup=True) and self.case.status == 'PASS':
+            return cleanup_private_trees(self.case)
+        return {'clean': False, 'problem': 'preserved-failed-fixture'}
+
+
+def exercise_lifecycle(case, inputs, identity, state, archive, owner):
+    params = case.recipe['parameters']
+    expected = lifecycle_recipe(identity.host_id, params['backend'], tuple(params['modes']), params['cipher'],
+                                params['credential'], refusal=params['expected_refusal'])
+    if (case.recipe != expected or case.planned['key'] != expected['key']
+            or not isinstance(owner, dict) or owner['uid'] != identity.uid
+            or owner['host_id'] != identity.host_id or owner['machine'] != identity.machine or owner['boot'] != identity.boot):
+        raise ValueError('L02 requires its frozen recipe and original Linux host lock')
+    lifecycle = Interchange(case, inputs, identity, state, owner)
+    if not params['expected_refusal']:
+        prepare_storage_case_inputs(case, archive)
+    lifecycle.initial_inventory = lifecycle.before = lifecycle.inventory('before')
+    if lifecycle.before.get('valid') is not True:
+        case.block('setup', {'capability': 'native-storage-inventory'})
+    case.check('native-inventory-readable', True)
+    case.cleanup = 'unknown'
+    try:
+        lifecycle.exercise()
+        match = installed_package_unchanged(state)
+        case.add_evidence('installed-source-final', match)
+        case.check('installed-source-unchanged', match.get('bytes_match') is True and match.get('admin_owned') is True)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        case.add_evidence('interchange-error', {'error_type': type(error).__name__, 'errno': getattr(error, 'errno', None)})
+        case.check(case.recipe['assertions'][len(case.steps)]['id'], False)
+    finally:
+        try:
+            cleanup = lifecycle.cleanup()
+        except (OSError, ValueError, KeyError, TypeError):
+            cleanup = {'clean': False, 'problem': 'unverified-ownership'}
+        case.add_evidence('interchange-cleanup', cleanup)
+        case.cleanup = 'clean' if cleanup['clean'] else 'retained'
+        if not cleanup['clean'] and not case.retained:
+            case.retained.append({'kind': 'cross-mode-fixture', 'operation': str(case.work), 'reason': 'protocol'})
+    case.check('cleanup-complete', cleanup['clean'])

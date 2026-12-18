@@ -37,15 +37,29 @@ def mount_at(path):
     return rows[0] if rows else None
 
 
-def prove_kernel_backing(source_info, mount_row, loop_records):
-    """Correlate the native ext4 mount, device-mapper slave and source inode."""
+def prove_kernel_backing(source_info, mount_row, loop_records, *, btrfs_uuid=None):
+    """Correlate the held filesystem, whole mapper, loop and original source."""
     _, device, filesystem, provider, options = mount_row
-    if filesystem != "ext4" or "rw" not in options:
-        raise ValueError("expected one writable native ext4 mount")
+    expected = "ext4" if btrfs_uuid is None else "btrfs"
+    if filesystem != expected or "rw" not in options or "ro" in options:
+        raise ValueError("expected one writable native " + expected + " mount")
     mapper = Path(provider).resolve(strict=True)
     if re.fullmatch(r"/dev/dm-[0-9]+", str(mapper)) is None:
-        raise ValueError("native ext4 source is not a whole mapper")
+        raise ValueError("native source is not a whole mapper")
     topology = Path("/sys/class/block") / mapper.name
+    if btrfs_uuid is not None:
+        # Btrfs mountinfo can contain an anonymous device number. Match the
+        # UUID from the held root to its sole registered block device.
+        import uuid
+        if str(uuid.UUID(btrfs_uuid)) != btrfs_uuid:
+            raise ValueError("invalid Btrfs filesystem identifier")
+        devices = Path("/sys/fs/btrfs") / btrfs_uuid / "devices"
+        if [item.resolve(strict=True) for item in devices.iterdir()] != [topology.resolve(strict=True)]:
+            raise ValueError("Btrfs does not use the one expected mapper")
+        block = mapper.stat()
+        if not stat.S_ISBLK(block.st_mode):
+            raise ValueError("Btrfs mapper is not a block device")
+        device = f"{os.major(block.st_rdev)}:{os.minor(block.st_rdev)}"
     if (topology / "dev").read_text().strip() != device:
         raise ValueError("mount and mapper device numbers differ")
     slaves = tuple((topology / "slaves").iterdir())

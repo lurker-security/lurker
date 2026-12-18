@@ -9,7 +9,11 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.suites.planning.capacity import GIB, case_capacity
 from lurker_lab.suites.planning.development_catalog import development_catalog
-from lurker_lab.suites.linux.linux_cross_mode import cross_mode_recipe
+from lurker_lab.suites.linux.linux_cross_mode import cross_mode_recipe, cross_mode_recipes
+from lurker_lab.suites.linux.linux_cross_mode_lifecycle import (
+    PRIVILEGED, USER, USER_LUKS_HOSTS, Interchange, command, lifecycle_recipe, mode_pairs,
+)
+from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.suites.linux.linux_cross_mode_control import CrossMode, prove_kernel_backing
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.worker import required_capabilities
@@ -70,7 +74,7 @@ class CrossModeTests(unittest.TestCase):
         registry = supported_operations("archlinux")
         catalog, rows = development_catalog(["archlinux"], "1" * 64, registry, suite="linux-cross-mode")
         self.assertEqual(catalog["kind"], "cross-mode-pilot")
-        case, = [row for row in rows if row["id"] == "L02"]
+        case, = [row for row in rows if row["key"] == cross_mode_recipe("archlinux")["key"]]
         self.assertEqual(case["requires"][0].split("/")[:2], ["archlinux", "B05"])
         self.assertIn("login-user-reopen-and-read", case["assertions"])
         recipe = catalog["recipes"][case["recipe_sha256"]]
@@ -79,6 +83,69 @@ class CrossModeTests(unittest.TestCase):
                          {"host.linux-filesystem", "fuse.device-access", "kernel.module.fuse", "kernel.module.dm_crypt"})
         with self.assertRaisesRegex(ValueError, "linux-cross-mode"):
             development_catalog(["archlinux"], "1" * 64, registry - {"linux-cross-mode"}, suite="linux-cross-mode")
+
+    def test_btrfs_profiles_are_independent_of_product_discovery_and_each_other(self):
+        for qualified in ((), ('luks1',), ('luks2',), ('luks1', 'luks2')):
+            gates = {method: frozenset(LINUX) if method in qualified else frozenset()
+                     for method in ('luks1', 'luks2')}
+            with self.subTest(qualified=qualified), patch.dict(USER_LUKS_HOSTS, gates):
+                recipes = [recipe for host in LINUX for recipe in cross_mode_recipes(host)]
+                self.assertEqual(len(recipes), len({recipe['key'] for recipe in recipes}))
+                profiles = [recipe['parameters'] for recipe in recipes if recipe['parameters']['filesystem'] == 'btrfs']
+                positive = [row for row in profiles if not row['expected_refusal']]
+                self.assertEqual(sum(len(row['modes']) == 1 for row in positive), 144 + 36 * len(qualified))
+                self.assertEqual(sum(len(row['modes']) == 2 for row in positive), 72 * (1 + len(qualified)))
+                self.assertEqual(sum(row['expected_refusal'] for row in profiles), 6 * (2 - len(qualified)))
+                for row in positive:
+                    self.assertEqual(set(row['inputs']), {'page.txt', 'bitcoin.pdf', 'ethereum.pdf', 'transformer.pdf'})
+                    if USER in row['modes']:
+                        self.assertIn(row['backend'], ('veracrypt', *qualified))
+
+    def test_version_gate_is_host_specific_and_cannot_enable_another_version(self):
+        with patch.dict(USER_LUKS_HOSTS, {'luks1': frozenset({'opensuse'}), 'luks2': frozenset()}):
+            self.assertIn((PRIVILEGED, USER), mode_pairs('opensuse', 'luks1'))
+            self.assertEqual(mode_pairs('debian', 'luks1'), [(PRIVILEGED,)])
+            self.assertEqual(mode_pairs('opensuse', 'luks2'), [(PRIVILEGED,)])
+            with self.assertRaises(ValueError):
+                lifecycle_recipe('opensuse', 'luks2', (USER,), 'aes', 'passphrase')
+            with self.assertRaises(ValueError):
+                lifecycle_recipe('opensuse', 'luks1', (PRIVILEGED,), 'aes', 'keyfile', refusal=True)
+
+    def test_commands_never_wrap_the_product_or_send_a_keyfile_for_close(self):
+        for mode in (USER, PRIVILEGED):
+            for method in ('veracrypt', 'luks1', 'luks2'):
+                for action in ('create', 'mount', 'unmount'):
+                    argv = command('/installed', method, mode, action, '/image', '/target', cipher='twofish', key='/key')
+                    self.assertEqual(argv[:6], ['/installed', action, '--mode', mode, '--method', method])
+                    self.assertEqual('--key-file' in argv, action != 'unmount')
+                    self.assertEqual('--cipher' in argv, action == 'create')
+                    if action == 'unmount':
+                        self.assertEqual(argv[6:], ['/target'])
+
+    def test_interchange_uses_original_mode_after_append_and_stops_before_unverified_close(self):
+        for modes in ((PRIVILEGED,), (USER,), (USER, PRIVILEGED), (PRIVILEGED, USER)):
+            volume = Mock(spec=Interchange)
+            volume.case = Mock(recipe={'parameters': {'expected_refusal': False}})
+            volume.modes, volume.key, volume.identity = modes, None, SimpleNamespace(uid=1500)
+            volume.environment, volume.inputs, volume.account = {}, Mock(), Mock()
+            volume.initial_headers = None
+            volume.case.private_operation.return_value = {'status': 'completed', 'exit': 1, 'protocol_valid': True}
+            volume.observe_mode.return_value = {'mount': {'root': {}}}
+            volume.headers.return_value = None
+            with patch('lurker_lab.suites.linux.linux_cross_mode_lifecycle.observe_unrelated_directory_access'), \
+                 patch('lurker_lab.suites.linux.linux_cross_mode_lifecycle.unrelated_access_denied', return_value=True):
+                Interchange.exercise(volume)
+            self.assertEqual([call.args[:2] for call in volume.launch.call_args_list],
+                             [('create', modes[0]), ('write', modes[0]), ('append', modes[-1]), ('verify', modes[0])])
+            self.assertEqual([call.args[0] for call in volume.workload.call_args_list],
+                             ['write', 'namespace', 'append', 'verify'])
+            self.assertEqual(volume.case.command.call_count, 3)
+        volume.case.retained = []
+        volume.active = {'requested_mode': USER}
+        with patch('lurker_lab.suites.linux.linux_cross_mode_lifecycle.mount_at', return_value=('changed',)):
+            volume.target = Path('/fixture/mount')
+            self.assertFalse(Interchange.cleanup(volume)['clean'])
+        volume.case.cleanup_operation.assert_not_called()
 
     def test_race_requires_one_matching_live_mount_and_no_signal_exit(self):
         with tempfile.TemporaryDirectory() as directory:

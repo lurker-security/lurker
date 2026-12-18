@@ -86,7 +86,7 @@ def prepare_storage_case_inputs(case,archive):
                                                         'macos-native-reopen','macos-image-storage','macos-veracrypt-storage',
                                                         'macos-ext4-storage','macos-partition-storage','macos-directory-storage',
                                                         'macos-directory-backing',
-                                                        'linux-userspace-veracrypt-file','freebsd-guardian-storage',
+                                                        'linux-userspace-veracrypt-file','linux-cross-mode','freebsd-guardian-storage',
                                                         'freebsd-geli-partition-storage','freebsd-veracrypt-partition-storage',
                                                         'openbsd-crypto-device','openbsd-raid1c-device','freebsd-geli-reboot',
                                                         'linux-storage-reboot','linux-directory-reboot',
