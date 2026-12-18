@@ -71,7 +71,10 @@ fn run_inner(command: CommandAction, output: Output, source_only: bool) -> AppRe
     }
     validate_command(&command)?;
     let runtime = Runtime::lock()?;
-    let tools = Tools::resolve(!matches!(command, CommandAction::Unmount(_)))?;
+    let tools = Tools::for_operation(
+        !matches!(command, CommandAction::Unmount(_)),
+        !matches!(&command, CommandAction::Mount(c) if c.open_only),
+    )?;
     match command {
         CommandAction::Create(c) => create(&runtime, &tools, c, output),
         CommandAction::Mount(c) => mount(&runtime, &tools, c, output),
@@ -370,6 +373,7 @@ mod split_helper_tests {
             fs::set_permissions(directory.join(name), fs::Permissions::from_mode(0o700)).unwrap();
         }
         let crypto_dirs = [directory.clone()];
+        assert_eq!(crypto_path(&crypto_dirs).unwrap(), directory.join("lurker-veracrypt"));
         let (crypto, filesystem) =
             helper_paths(&crypto_dirs, Some(directory.join("external-fs")), None, &[]).unwrap();
         assert_eq!(crypto, directory.join("lurker-veracrypt"));
@@ -500,15 +504,23 @@ fn require_login_user(uid: u32) -> AppResult<()> {
     Ok(())
 }
 
+pub(crate) fn veracrypt_readiness(needs_filesystem: bool) -> AppResult<()> {
+    Tools::for_operation(true, needs_filesystem).map(|_| ())
+}
+
+fn crypto_path(directories: &[PathBuf]) -> AppResult<PathBuf> {
+    directories.iter().map(|p| p.join("lurker-veracrypt"))
+        .find(|p| executable(p))
+        .ok_or_else(|| AppError::new("Private VeraCrypt crypto helper is missing. Install a Lurker package with unprivileged crypto support."))
+}
+
 fn helper_paths(
     crypto_directories: &[PathBuf],
     filesystem_override: Option<PathBuf>,
     legacy_directory: Option<&Path>,
     host_candidates: &[PathBuf],
 ) -> AppResult<(PathBuf, PathBuf)> {
-    let crypto = crypto_directories.iter().map(|p| p.join("lurker-veracrypt"))
-        .find(|p| executable(p))
-        .ok_or_else(|| AppError::new("Private VeraCrypt crypto helper is missing. Install a Lurker package with unprivileged crypto support."))?;
+    let crypto = crypto_path(crypto_directories)?;
     let filesystem = if let Some(path) = filesystem_override {
         path
     } else if let Some(directory) = legacy_directory {
@@ -582,6 +594,10 @@ fn probe_helper(program: &Path, version: &str) -> AppResult<()> {
 
 impl Tools {
     fn resolve(backends_needed: bool) -> AppResult<Self> {
+        Self::for_operation(backends_needed, true)
+    }
+
+    fn for_operation(backends_needed: bool, needs_filesystem: bool) -> AppResult<Self> {
         require_login_user(crate::effective_uid())?;
         let fusermount = find_program("fusermount3")?;
         if !backends_needed {
@@ -606,6 +622,11 @@ impl Tools {
             paths.push("/usr/lib/lurker/userspace".into());
             paths
         };
+        if !needs_filesystem {
+            let crypto = crypto_path(&directories)?;
+            probe_helper(&crypto, CRYPTO_HELPER_VERSION)?;
+            return Ok(Self { crypto, filesystem: PathBuf::new(), fusermount });
+        }
         let host_candidates = [
             "/usr/local/libexec/lurker-fs",
             "/usr/local/bin/lurker-fs",

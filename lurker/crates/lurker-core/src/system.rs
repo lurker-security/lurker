@@ -385,8 +385,10 @@ impl ToolPaths {
                     return Err(AppError::new("Bundled VeraCrypt creator is missing. Build tools/build/backends/build-linux-userspace.py --only-creator or install the complete Lurker package."));
                 }
             }
-            CommandAction::Mount(_) => {
-                tools.mount = Some(require_command("mount")?);
+            CommandAction::Mount(c) => {
+                if !c.open_only {
+                    tools.mount = Some(require_command("mount")?);
+                }
             }
             CommandAction::Unmount(_) => {
                 tools.umount = Some(require_command("umount")?);
