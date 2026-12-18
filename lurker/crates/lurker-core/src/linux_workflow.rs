@@ -100,11 +100,13 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
             "Source must be a regular file or block device.",
         ));
     }
-    if !command.mountpoint.is_dir() {
+    if !command.open_only && !command.mountpoint.is_dir() {
         return Err(AppError::new("Mountpoint must be an existing directory."));
     }
     command.source = absolute_path(&command.source)?;
-    command.mountpoint = absolute_path(&command.mountpoint)?;
+    if !command.open_only {
+        command.mountpoint = absolute_path(&command.mountpoint)?;
+    }
     let source_guard = if command.source.is_file() {
         let source = lock_file_source(&command.source)?;
         assert_file_not_attached(ctx, &source)?;
@@ -113,7 +115,7 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
         None
     };
     let mountpoint = &command.mountpoint;
-    if read_mountinfo()?
+    if !command.open_only && read_mountinfo()?
         .iter()
         .any(|mount| &mount.mount_point == mountpoint)
     {
@@ -135,7 +137,7 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
                 ctx,
                 &command.source,
                 &crypto_source,
-                &command.mountpoint,
+                (!command.open_only).then_some(command.mountpoint.as_path()),
                 command.passphrase.as_deref(),
                 command.keyfile.as_deref(),
                 command.readonly,
@@ -146,7 +148,7 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
             ctx,
             &command.source,
             &crypto_source,
-            &command.mountpoint,
+            (!command.open_only).then_some(command.mountpoint.as_path()),
             command.tag.as_deref(),
             command.passphrase.as_deref(),
             command.keyfile.as_deref(),
@@ -192,7 +194,7 @@ fn unmount_device(ctx: &mut AppContext, command: UnmountCommand) -> AppResult<()
     if detected_type == VolumeType::Veracrypt {
         require_supported_veracrypt_tag(command.tag.as_deref())?;
     }
-    dmcrypt_umount_device(ctx, &resolved)
+    dmcrypt_umount_device(ctx, &resolved, command.force)
 }
 
 fn assert_create_target(ctx: &mut AppContext, command: &CreateCommand) -> AppResult<()> {
@@ -648,7 +650,7 @@ fn luks_mount_device(
     ctx: &mut AppContext,
     source_path: &Path,
     crypto_source: &Path,
-    mountpoint: &Path,
+    mountpoint: Option<&Path>,
     tag_override: Option<&str>,
     passphrase: Option<&str>,
     keyfile: Option<&Path>,
@@ -684,6 +686,11 @@ fn luks_mount_device(
         verify_mapper_source(ctx, &mapper_name, source, source_path)?;
     }
     ctx.release_cleanup_loop()?;
+    let Some(mountpoint) = mountpoint else {
+        ctx.clear_cleanup_mapper();
+        ctx.output.success(&format!("Unlocked {} at /dev/mapper/{}", source_path.display(), mapper_name));
+        return Ok(());
+    };
     mount_open_mapper(ctx, &mapper_name, mountpoint, readonly)?;
     ctx.clear_cleanup_mapper();
 
@@ -700,7 +707,7 @@ fn tcrypt_mount_device(
     ctx: &mut AppContext,
     source_path: &Path,
     crypto_source: &Path,
-    mountpoint: &Path,
+    mountpoint: Option<&Path>,
     passphrase: Option<&str>,
     keyfile: Option<&Path>,
     readonly: bool,
@@ -731,6 +738,11 @@ fn tcrypt_mount_device(
         verify_mapper_source(ctx, &mapper_name, source, source_path)?;
     }
     ctx.release_cleanup_loop()?;
+    let Some(mountpoint) = mountpoint else {
+        ctx.clear_cleanup_mapper();
+        ctx.output.success(&format!("Unlocked {} at /dev/mapper/{}", source_path.display(), mapper_name));
+        return Ok(());
+    };
     mount_open_mapper(ctx, &mapper_name, mountpoint, readonly)?;
     ctx.clear_cleanup_mapper();
 
@@ -743,7 +755,7 @@ fn tcrypt_mount_device(
     Ok(())
 }
 
-fn dmcrypt_umount_device(ctx: &mut AppContext, resolved: &ResolvedUmountTarget) -> AppResult<()> {
+fn dmcrypt_umount_device(ctx: &mut AppContext, resolved: &ResolvedUmountTarget, force: bool) -> AppResult<()> {
     ctx.output.msg(&format!(
         "Unmounting {} target {}",
         resolved.target_kind,
@@ -760,7 +772,9 @@ fn dmcrypt_umount_device(ctx: &mut AppContext, resolved: &ResolvedUmountTarget) 
             "Unmounting filesystem at {}",
             mountpoint.display()
         ));
-        let args = vec![mountpoint.as_os_str().to_os_string()];
+        let mut args = Vec::new();
+        if force { args.push("-f".into()); }
+        args.push(mountpoint.as_os_str().to_os_string());
         let umount = ctx.umount_path()?.to_path_buf();
         ctx.run_command(&umount, &args, true, false, "Failed to unmount filesystem")?;
     } else {

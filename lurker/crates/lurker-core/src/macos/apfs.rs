@@ -323,8 +323,8 @@ pub(super) fn mount(c: MountCommand, output: Output) -> AppResult<()> {
         return Err(AppError::new("APFS accepts a password only."));
     }
     let source = existing(&c.source)?;
-    let mountpoint = target_path(&c.mountpoint)?;
-    if mountpoint.exists()
+    let mountpoint = if c.open_only { PathBuf::new() } else { target_path(&c.mountpoint)? };
+    if !c.open_only && mountpoint.exists()
         && (!mountpoint.is_dir()
             || fs::read_dir(&mountpoint)
                 .map_err(|e| AppError::io("Inspect mountpoint", e))?
@@ -377,7 +377,7 @@ pub(super) fn mount(c: MountCommand, output: Output) -> AppResult<()> {
                 "APFS volume is already unlocked. Close it first.",
             ));
         }
-        if !mountpoint.exists() {
+        if !c.open_only && !mountpoint.exists() {
             fs::create_dir(&mountpoint).map_err(|e| AppError::io("Create APFS mountpoint", e))?;
         }
         disk(
@@ -390,6 +390,7 @@ pub(super) fn mount(c: MountCommand, output: Output) -> AppResult<()> {
             ]),
             Some(&pass),
         )?;
+        if c.open_only { return Ok(()); }
         let mut a = args(&["mount"]);
         if c.readonly {
             a.push("readOnly".into());
@@ -414,6 +415,7 @@ pub(super) fn mount(c: MountCommand, output: Output) -> AppResult<()> {
         }
     }
     opened?;
+    if c.open_only { output.success("Unlocked APFS volume"); return Ok(()); }
     output.msg2(&format!("Mounted APFS at {}", mountpoint.display()));
     Ok(())
 }
@@ -436,6 +438,11 @@ pub(super) fn unmount(c: UnmountCommand, output: Output) -> AppResult<()> {
         ));
     }
     let volume = &matches[0];
+    if c.force {
+        if let Some(point) = &volume.mountpoint {
+            disk(&["unmount".into(), "force".into(), point.clone().into()], None)?;
+        }
+    }
     disk(
         &[
             "apfs".into(),

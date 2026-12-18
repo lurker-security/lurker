@@ -613,7 +613,7 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
     }
     let identity = members.iter().find_map(|m| m.identity.clone()).unwrap();
     let credential = credential(c.passphrase.as_deref(), None, false)?;
-    let target = mountpoint(&c.mountpoint, &members)?;
+    let target = if c.open_only { PathBuf::new() } else { mountpoint(&c.mountpoint, &members)? };
     let mut session = empty_session(
         primary,
         identity,
@@ -622,7 +622,7 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
         false,
         c.allow_degraded,
     );
-    session.intended_mountpoint = Some(target.clone());
+    session.intended_mountpoint = (!c.open_only).then(|| target.clone());
     registry.save(&session)?;
     let result = (|| {
         attach_members(&registry, &mut session)?;
@@ -647,6 +647,7 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
             mirror.uuid.as_deref().unwrap(),
             c.allow_degraded,
         )?;
+        if c.open_only { return Ok(()); }
         session.readonly = super::filesystems::reader_only(session.mapped.as_deref().unwrap())?;
         registry.save(&session)?;
         super::mount_filesystem(session.mapped.as_deref().unwrap(), &target, session.readonly)?;
@@ -676,7 +677,11 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
     if c.allow_degraded {
         output.warn("RAID1C degraded recovery was explicitly allowed. Offline or missing members are not rebuilt automatically.");
     }
-    output.success(&format!("Mounted RAID1C at {}", target.display()));
+    if c.open_only {
+        output.success(&format!("Unlocked RAID1C at {}", session.mapped.as_deref().unwrap()));
+    } else {
+        output.success(&format!("Mounted RAID1C at {}", target.display()));
+    }
     Ok(())
 }
 
@@ -824,6 +829,9 @@ fn reconcile_detach(registry: &Registry, session: &mut Session) -> AppResult<()>
 }
 
 fn close_resources(registry: &Registry, session: &mut Session) -> AppResult<()> {
+    close_with_flags(registry, session, false)
+}
+fn close_with_flags(registry: &Registry, session: &mut Session, force: bool) -> AppResult<()> {
     reconcile_detach(registry, session)?;
     verify(session)?;
     if session.mounted.is_none()
@@ -843,11 +851,10 @@ fn close_resources(registry: &Registry, session: &mut Session) -> AppResult<()> 
                     "Mirror mount identity changed; refusing to detach a replacement.",
                 ));
             }
-            exec(
-                "/sbin/umount",
-                &[recorded.target.as_os_str().to_owned()],
-                None,
-            )?;
+            let mut args = Vec::new();
+            if force { args.push("-f".into()); }
+            args.push(recorded.target.as_os_str().to_owned());
+            exec("/sbin/umount", &args, None)?;
         }
         session.mounted = None;
         session.intended_mountpoint = None;
@@ -891,7 +898,10 @@ fn close_resources(registry: &Registry, session: &mut Session) -> AppResult<()> 
 }
 
 pub(super) fn cleanup(registry: &Registry, session: &mut Session) -> AppResult<()> {
-    close_resources(registry, session)?;
+    cleanup_with_flags(registry, session, false)
+}
+pub(super) fn cleanup_with_flags(registry: &Registry, session: &mut Session, force: bool) -> AppResult<()> {
+    close_with_flags(registry, session, force)?;
     super::remove_initialization_directory(registry, session)?;
     if state(session)?.creating && !state(session)?.committed && !state(session)?.rolled_back {
         let paths = state(session)?

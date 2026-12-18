@@ -154,7 +154,9 @@ fn run_helper_checked(
             }
             _ => false,
         };
-    if privileged_tools
+    let extended = matches!(&command, CommandAction::Mount(c) if c.open_only)
+        || matches!(&command, CommandAction::Unmount(c) if c.force);
+    if extended || privileged_tools
         || directory_backend
         || unprivileged
         || keyfile
@@ -181,6 +183,9 @@ fn run_helper_checked(
             || !matches!(capabilities["protocol_version"].as_u64(), Some(2 | 3))
         {
             return Err("Installed lurker-helper does not support unprivileged or credential operations. Update it together with the desktop app.".into());
+        }
+        if extended && capabilities["unlock_protocol"] != 1 {
+            return Err("Update lurker-helper for open and forced close support.".into());
         }
         if directory_backend
             && (capabilities["protocol_version"] != 3 || capabilities["directory_backends"] != true)
@@ -358,11 +363,13 @@ mod tests {
         })];
         for kind in [VolumeType::Gocryptfs, VolumeType::Auto] {
             commands.push(CommandAction::Mount(lurker_core::MountCommand {
+                open_only: false,
                 privilege_mode: PrivilegeMode::Privileged, source: directory.join("unresolved-vault"),
                 peer_sources: Vec::new(), allow_degraded: false, mountpoint: directory.join("mount"),
                 tag: None, volume_type: kind, passphrase: Some("fixture password".into()), keyfile: None, readonly: false,
             }));
             commands.push(CommandAction::Unmount(UnmountCommand {
+                force: false,
                 privilege_mode: PrivilegeMode::Privileged, target: directory.join("mount"), tag: None, volume_type: kind,
             }));
         }
@@ -398,6 +405,7 @@ mod tests {
         let mut commands = Vec::new();
         for backend in [VolumeType::Geli, VolumeType::Veracrypt, VolumeType::Auto] {
             commands.push(CommandAction::Mount(lurker_core::MountCommand {
+                open_only: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 source: directory.join("encrypted.img"),
                 peer_sources: Vec::new(),
@@ -410,6 +418,7 @@ mod tests {
                 readonly: false,
             }));
             commands.push(CommandAction::Unmount(UnmountCommand {
+                force: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 target: directory.join("mount"),
                 tag: None,
@@ -524,6 +533,7 @@ fi
                 keyfile: None,
             }),
             CommandAction::Mount(lurker_core::MountCommand {
+                open_only: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 source: vault.clone(),
                 peer_sources: Vec::new(),
@@ -581,6 +591,7 @@ fi
         fs::write(vault.join("vault.cryptomator"), b"fixture marker").unwrap();
         let helper = directory.join("helper");
         let command = CommandAction::Mount(lurker_core::MountCommand {
+            open_only: false,
             privilege_mode: PrivilegeMode::Privileged,
             source: vault,
             peer_sources: Vec::new(),
@@ -648,12 +659,14 @@ fi
                 passphrase: Some("synthetic test password".into()), keyfile: None,
             }),
             CommandAction::Mount(lurker_core::MountCommand {
+                open_only: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 source: directory.join("native.hc"), peer_sources: Vec::new(), allow_degraded: false,
                 mountpoint: directory.join("mount"), tag: None, volume_type: VolumeType::Auto,
                 passphrase: Some("synthetic test password".into()), keyfile: None, readonly: false,
             }),
             CommandAction::Unmount(lurker_core::UnmountCommand {
+                force: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 target: directory.join("mount"), tag: None, volume_type: VolumeType::Auto,
             }),
@@ -714,6 +727,7 @@ fi
         // causes the ordinary folder capability checks to run.
         for source in [vault, directory.join("unresolved.dmg")] {
             let command = CommandAction::Mount(lurker_core::MountCommand {
+                open_only: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 source,
                 peer_sources: Vec::new(),
@@ -842,6 +856,7 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
+            force: false,
             privilege_mode: PrivilegeMode::Privileged,
             target: directory.join("unused"),
             tag: None,
@@ -921,6 +936,7 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
+            force: false,
             privilege_mode: PrivilegeMode::Privileged,
             target: directory.join("unused"),
             tag: None,
@@ -945,6 +961,7 @@ fi
         fs::create_dir(&directory).unwrap();
         let helper = directory.join("helper");
         let command = CommandAction::Mount(lurker_core::MountCommand {
+            open_only: false,
             privilege_mode: PrivilegeMode::Privileged,
             source: directory.join("primary"),
             peer_sources: vec![directory.join("peer")],
@@ -989,6 +1006,7 @@ fi
         fs::write(&helper, "#!/bin/sh\nif [ \"$1\" = capabilities ]; then printf '%s\\n' '{\"protocol_version\":2}'; else : > \"${0}.ran\"; fi\n").unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
+            force: false,
             privilege_mode: PrivilegeMode::Privileged,
             target: directory.join("unused"),
             tag: None,
@@ -1024,6 +1042,7 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
+            force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             target: directory.join("unused"),
             tag: None,
@@ -1049,6 +1068,7 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
+            force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             target: directory.join("unused"),
             tag: None,
@@ -1084,6 +1104,7 @@ fi
 "#).unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
+            force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             target: directory.join("unused"),
             tag: None,
@@ -1119,6 +1140,7 @@ fi
 "#).unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let mount = CommandAction::Mount(lurker_core::MountCommand {
+            open_only: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             source: directory.join("vault"),
             peer_sources: Vec::new(),
@@ -1135,6 +1157,7 @@ fi
         assert!(!directory.join("helper.request").exists());
         fs::remove_file(directory.join("helper.readiness")).unwrap();
         let close = CommandAction::Unmount(UnmountCommand {
+            force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             target: directory.join("mount"),
             tag: None,
@@ -1174,6 +1197,7 @@ fi
             fs::write(&helper, script).unwrap();
             fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
             let mount = CommandAction::Mount(lurker_core::MountCommand {
+                open_only: false,
                 privilege_mode: PrivilegeMode::Unprivileged,
                 source: directory.join("vault"),
                 peer_sources: Vec::new(),
@@ -1215,6 +1239,7 @@ fi
 "#).unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let mount = CommandAction::Mount(lurker_core::MountCommand {
+            open_only: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             source: directory.join("vault"),
             peer_sources: Vec::new(),
@@ -1230,6 +1255,7 @@ fi
             .contains("durable userspace backend protocol"));
         assert!(!directory.join("helper.request").exists());
         let close = CommandAction::Unmount(UnmountCommand {
+            force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             target: directory.join("mount"),
             tag: None,
@@ -1266,6 +1292,7 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
+            force: false,
             privilege_mode: PrivilegeMode::Privileged,
             target: directory.join("unused"),
             tag: None,
@@ -1290,6 +1317,7 @@ fi
         fs::write(&helper, "#!/bin/sh\nif [ \"$1\" = capabilities ]; then printf '%s\\n' '{\"protocol_version\":3,\"macos_native_guardian_protocol\":1,\"unprivileged_veracrypt\":true}'; else : > \"${0}.ran\"; fi\n").unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let keyfile = CommandAction::Mount(lurker_core::MountCommand {
+            open_only: false,
             privilege_mode: PrivilegeMode::Privileged,
             source: "vault".into(),
             peer_sources: Vec::new(),

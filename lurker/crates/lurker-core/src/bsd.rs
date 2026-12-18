@@ -1041,40 +1041,43 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
             ))
         })
         .transpose()?;
-    if !c.mountpoint.exists() {
-        fs::create_dir_all(&c.mountpoint).map_err(|e| AppError::io("Create mountpoint", e))?;
-    }
-    if fs::symlink_metadata(&c.mountpoint)
-        .map_err(|e| AppError::io("Inspect mountpoint", e))?
-        .file_type()
-        .is_symlink()
-    {
-        return Err(AppError::new("Mountpoint must not be a symlink."));
-    }
-    let target =
-        fs::canonicalize(&c.mountpoint).map_err(|e| AppError::io("Resolve mountpoint", e))?;
-    // Native mount tables truncate longer paths on these kernels. Refuse them
-    // before mounting instead of losing an exact cleanup target.
-    #[cfg(any(target_os = "openbsd", target_os = "dragonfly"))]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        let limit = if cfg!(target_os = "openbsd") { 90 } else { 80 };
-        if target.as_os_str().as_bytes().len() >= limit {
-            return Err(AppError::new(
-                "Mountpoint exceeds this BSD's native mount identity limit.",
-            ));
+    let target = if c.open_only { PathBuf::new() } else {
+        if !c.mountpoint.exists() {
+            fs::create_dir_all(&c.mountpoint).map_err(|e| AppError::io("Create mountpoint", e))?;
         }
-    }
-    if mounts()?.iter().any(|m| m.target == target) {
-        return Err(AppError::new("Mountpoint is already mounted."));
-    }
-    if fs::read_dir(&target)
-        .map_err(|e| AppError::io("Inspect mountpoint", e))?
-        .next()
-        .is_some()
-    {
-        return Err(AppError::new("Mountpoint must be empty."));
-    }
+        if fs::symlink_metadata(&c.mountpoint)
+            .map_err(|e| AppError::io("Inspect mountpoint", e))?
+            .file_type()
+            .is_symlink()
+        {
+            return Err(AppError::new("Mountpoint must not be a symlink."));
+        }
+        let target =
+            fs::canonicalize(&c.mountpoint).map_err(|e| AppError::io("Resolve mountpoint", e))?;
+        // Native mount tables truncate longer paths on these kernels. Refuse them
+        // before mounting instead of losing an exact cleanup target.
+        #[cfg(any(target_os = "openbsd", target_os = "dragonfly"))]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            let limit = if cfg!(target_os = "openbsd") { 90 } else { 80 };
+            if target.as_os_str().as_bytes().len() >= limit {
+                return Err(AppError::new(
+                    "Mountpoint exceeds this BSD's native mount identity limit.",
+                ));
+            }
+        }
+        if mounts()?.iter().any(|m| m.target == target) {
+            return Err(AppError::new("Mountpoint is already mounted."));
+        }
+        if fs::read_dir(&target)
+            .map_err(|e| AppError::io("Inspect mountpoint", e))?
+            .next()
+            .is_some()
+        {
+            return Err(AppError::new("Mountpoint must be empty."));
+        }
+        target
+    };
     let mut session = Session {
         version: 1,
         id: unique_id(),
@@ -1107,7 +1110,7 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
         veracrypt_proof: None,
         #[cfg(target_os = "openbsd")]
         mirror: None,
-        intended_mountpoint: Some(target.clone()),
+        intended_mountpoint: (!c.open_only).then(|| target.clone()),
         initialization_directory: None,
         readonly: c.readonly,
     };
@@ -1193,6 +1196,11 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
                 registry.save(&session)?;
             }
         }
+        if c.open_only {
+            registry.save(&session)?;
+            output.success(&format!("Unlocked {} at {}", session.backend, session.mapped.as_deref().unwrap()));
+            return Ok(());
+        }
         // Crypto acquisition uses the ordinary writable transport. Access to
         // the inner filesystem is selected from its known native driver.
         session.readonly = c.readonly
@@ -1260,6 +1268,7 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
             ))),
         };
     }
+    if c.open_only { return Ok(()); }
     output.success(&format!(
         "Mounted {} at {}",
         session.backend,
@@ -1517,7 +1526,7 @@ fn unmount_matching(c: UnmountCommand, output: Output, source_only: bool) -> App
             "Requested backend differs from the recorded BSD session.",
         ));
     }
-    cleanup(&registry, &mut session)?;
+    close_session_with_flags(&registry, &mut session, c.force)?;
     if session.create_target.is_some() {
         output.success(&format!(
             "Closed the interrupted BSD creation. Its staged image is at {}.",
@@ -1590,6 +1599,10 @@ fn matches_session_filesystem(session: &Session, mounted: &Mounted) -> bool {
 }
 
 fn cleanup(registry: &Registry, s: &mut Session) -> AppResult<()> {
+    close_session_with_flags(registry, s, false)
+}
+
+fn close_session_with_flags(registry: &Registry, s: &mut Session, force: bool) -> AppResult<()> {
     #[cfg(target_os = "freebsd")]
     freebsd::guardian::reconcile(registry, s)?;
     // Reconcile interrupted detaches only after proving that a physical
@@ -1604,7 +1617,7 @@ fn cleanup(registry: &Registry, s: &mut Session) -> AppResult<()> {
     }
     #[cfg(target_os = "openbsd")]
     if s.backend == VolumeType::Raid1c {
-        return raid1c::cleanup(registry, s);
+        return raid1c::cleanup_with_flags(registry, s, force);
     }
     #[cfg(target_os = "freebsd")]
     freebsd::reconcile_detach(registry, s)?;
@@ -1640,7 +1653,9 @@ fn cleanup(registry: &Registry, s: &mut Session) -> AppResult<()> {
                     "Mount identity changed; refusing to unmount its replacement.",
                 ));
             }
-            let argv = [recorded.target.as_os_str().to_owned()];
+            let mut argv = Vec::new();
+            if force { argv.push("-f".into()); }
+            argv.push(recorded.target.as_os_str().to_owned());
             #[cfg(target_os = "dragonfly")]
             if s.backend == VolumeType::Veracrypt {
                 exec_dragonfly_locked(
@@ -2467,6 +2482,7 @@ mod tests {
         let (output, messages) = Output::buffered();
         run(
             CommandAction::Unmount(UnmountCommand {
+                force: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 target: requested,
                 tag: None,
@@ -2507,6 +2523,7 @@ mod tests {
             exec(tool, &[path.as_os_str().to_owned()], None).unwrap()
         }
         let mount_request = |source: &Path, password: &str| MountCommand {
+            open_only: false,
             peer_sources: Vec::new(),
             allow_degraded: false,
             privilege_mode: PrivilegeMode::Privileged,
@@ -2521,6 +2538,7 @@ mod tests {
         let close = || {
             unmount(
                 UnmountCommand {
+                    force: false,
                     privilege_mode: PrivilegeMode::Privileged,
                     target: mountpoint.clone(),
                     tag: None,
@@ -2651,6 +2669,7 @@ mod tests {
         for kind in [VolumeType::Auto, VolumeType::Veracrypt] {
             let attempted = mount(
                 MountCommand {
+                    open_only: false,
                     peer_sources: Vec::new(),
                     allow_degraded: false,
                     privilege_mode: PrivilegeMode::Privileged,
@@ -2729,6 +2748,7 @@ mod tests {
             .unwrap();
             mount(
                 MountCommand {
+                    open_only: false,
                     peer_sources: Vec::new(),
                     allow_degraded: false,
                     privilege_mode: PrivilegeMode::Privileged,
@@ -2766,6 +2786,7 @@ mod tests {
             );
             unmount(
                 UnmountCommand {
+                    force: false,
                     privilege_mode: PrivilegeMode::Privileged,
                     target: mountpoint.clone(),
                     tag: None,

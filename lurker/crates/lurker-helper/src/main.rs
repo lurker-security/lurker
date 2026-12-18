@@ -37,6 +37,7 @@ fn run() -> i32 {
                 "{}",
                 serde_json::json!({
                     "protocol_version": 3,
+                    "unlock_protocol": 1,
                     "directory_backends": true,
                     "native_volume_listing": if native_listing_supported() { Some(1) } else { None },
                     "folder_supervision_protocol": 1,

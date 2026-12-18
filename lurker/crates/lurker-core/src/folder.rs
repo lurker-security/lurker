@@ -1004,6 +1004,7 @@ fn create_common(runtime: &Runtime, c: CreateCommand, output: Output) -> AppResu
             mount_inner(
                 runtime,
                 MountCommand {
+                    open_only: false,
                     peer_sources: Vec::new(),
                     allow_degraded: false,
                     privilege_mode: initialize_privilege,
@@ -1021,6 +1022,7 @@ fn create_common(runtime: &Runtime, c: CreateCommand, output: Output) -> AppResu
             unmount(
                 runtime,
                 UnmountCommand {
+                    force: false,
                     privilege_mode: initialize_privilege,
                     target: mp.clone(),
                     tag: None,

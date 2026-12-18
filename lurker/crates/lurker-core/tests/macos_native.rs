@@ -39,6 +39,7 @@ impl Fixture {
     }
     fn mount(&self, path: &Path, pass: &str, kind: VolumeType) -> CommandAction {
         CommandAction::Mount(MountCommand {
+            open_only: false,
             peer_sources: Vec::new(),
             allow_degraded: false,
             privilege_mode: lurker_core::PrivilegeMode::Privileged,
@@ -104,6 +105,7 @@ impl Drop for Fixture {
 
 fn unmount(target: &Path) -> CommandAction {
     CommandAction::Unmount(UnmountCommand {
+        force: false,
         privilege_mode: lurker_core::PrivilegeMode::Privileged,
         target: target.into(),
         tag: None,
@@ -229,6 +231,7 @@ fn lifecycle(kind: VolumeType, cipher: CreateCipher) {
         VolumeType::Apple
     };
     bad(CommandAction::Unmount(UnmountCommand {
+        force: false,
         privilege_mode: lurker_core::PrivilegeMode::Privileged,
         target: source.clone(),
         tag: None,

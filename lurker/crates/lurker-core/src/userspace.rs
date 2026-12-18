@@ -1114,6 +1114,16 @@ fn mount(runtime: &Runtime, tools: &Tools, c: MountCommand, output: Output) -> A
     };
     let source = validate_source(&c.source)?;
     assert_unused(runtime, &source)?;
+    if c.open_only {
+        // No filesystem worker or recovery journal is needed for a raw view.
+        let (dir, mut session) = runtime.reserve(&source, &runtime.path.join("unmounted"), c.readonly, false)?;
+        if let Err(error) = open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref()) {
+            close_session(tools, &dir, &session)?;
+            return Err(error);
+        }
+        output.success(&format!("Unlocked {} at {}", source.display(), raw_path(&dir).display()));
+        return Ok(());
+    }
     let mountpoint = absolute_path(&expand(&c.mountpoint)?)?;
     if mount_at(&mountpoint)?.is_some() {
         return Err(AppError::new("Mountpoint is already mounted."));

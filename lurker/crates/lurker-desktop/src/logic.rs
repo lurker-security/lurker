@@ -292,6 +292,7 @@ pub fn build_mount_command(
     let _ = source_kind;
 
     Ok(MountCommand {
+        open_only: false,
         privilege_mode: lurker_core::PrivilegeMode::Privileged,
         source: PathBuf::from(source),
         peer_sources: Vec::new(),
@@ -400,6 +401,7 @@ pub fn build_keyslots_command(
 
 pub fn build_unmount_command_for_volume(volume: &ActiveVolume) -> UnmountCommand {
     UnmountCommand {
+        force: false,
         privilege_mode: volume.privilege_mode,
         target: volume
             .mountpoint

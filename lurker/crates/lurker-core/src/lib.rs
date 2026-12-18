@@ -223,6 +223,11 @@ fn native_directory_request(command: &CommandAction) -> bool {
 }
 
 fn validate_platform(command: &CommandAction) -> AppResult<()> {
+    if let CommandAction::Mount(c) = command {
+        if c.open_only != c.mountpoint.as_os_str().is_empty() || (c.open_only && (c.volume_type.is_directory() || c.source.is_dir())) {
+            return Err(AppError::new("Open requires a vault and no mountpoint. Mount requires a mountpoint."));
+        }
+    }
     command.validate_raid1c_options(std::env::consts::OS)?;
     if let CommandAction::Create(create) = command {
         create.validate_filesystem(std::env::consts::OS)?;
@@ -460,6 +465,7 @@ mod openbsd_directory_policy_tests {
     fn automatic_directory_authorization_is_exclusive_to_actual_cryfs() {
         let root = tempfile::tempdir().unwrap();
         let command = CommandAction::Mount(MountCommand {
+            open_only: false,
             privilege_mode: PrivilegeMode::Privileged,
             source: root.path().to_owned(), peer_sources: Vec::new(), allow_degraded: false,
             mountpoint: root.path().join("mount"), tag: None, volume_type: VolumeType::Auto,
@@ -470,5 +476,21 @@ mod openbsd_directory_policy_tests {
             assert_eq!(request_requires_user_session(&command).unwrap(), !authorized, "{marker}");
             std::fs::remove_file(path).unwrap();
         }
+    }
+}
+
+#[cfg(test)]
+mod access_tests {
+    use super::*;
+    #[test]
+    fn missing_mountpoint_never_implies_open() {
+        let mut mount: MountCommand = serde_json::from_str(
+            r#"{"source":"container","mountpoint":"","tag":null,"volume_type":"auto","passphrase":null}"#,
+        ).unwrap();
+        assert!(validate_platform(&CommandAction::Mount(mount.clone())).is_err());
+        mount.open_only = true;
+        assert!(validate_platform(&CommandAction::Mount(mount.clone())).is_ok());
+        mount.mountpoint = "mnt".into();
+        assert!(validate_platform(&CommandAction::Mount(mount)).is_err());
     }
 }

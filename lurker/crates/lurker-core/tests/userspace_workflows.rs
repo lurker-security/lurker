@@ -234,6 +234,7 @@ fn create(source: &Path, cipher: CreateCipher, force: bool) -> CommandAction {
 }
 fn mount(source: &Path, at: &Path) -> CommandAction {
     CommandAction::Mount(MountCommand {
+        open_only: false,
         peer_sources: Vec::new(),
         allow_degraded: false,
         privilege_mode: PrivilegeMode::Unprivileged,
@@ -248,6 +249,7 @@ fn mount(source: &Path, at: &Path) -> CommandAction {
 }
 fn unmount(target: &Path) -> CommandAction {
     CommandAction::Unmount(UnmountCommand {
+        force: false,
         privilege_mode: PrivilegeMode::Unprivileged,
         target: target.into(),
         tag: None,

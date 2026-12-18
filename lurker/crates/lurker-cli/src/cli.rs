@@ -876,6 +876,7 @@ where
             }
 
             let command = CommandAction::Mount(MountCommand {
+                open_only: false,
                 privilege_mode,
                 source,
                 peer_sources,
@@ -927,6 +928,7 @@ where
             }
 
             let command = UnmountCommand {
+                force: false,
                 privilege_mode,
                 target: PathBuf::from(&action_args[0]),
                 tag,

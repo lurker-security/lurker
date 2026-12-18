@@ -223,6 +223,8 @@ impl CreateFilesystem {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MountCommand {
     #[serde(default)]
+    pub open_only: bool,
+    #[serde(default)]
     pub privilege_mode: PrivilegeMode,
     pub source: PathBuf,
     #[serde(default)]
@@ -253,6 +255,8 @@ fn legacy_readonly<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct UnmountCommand {
+    #[serde(default)]
+    pub force: bool,
     #[serde(default)]
     pub privilege_mode: PrivilegeMode,
     pub target: PathBuf,

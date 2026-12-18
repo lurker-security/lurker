@@ -129,6 +129,7 @@ fn create(target: &Path, kind: SourceKind, ty: VolumeType, cipher: CreateCipher)
 }
 fn mount(source: &Path, at: &Path, ty: VolumeType, tag: Option<&str>) -> CommandAction {
     CommandAction::Mount(MountCommand {
+        open_only: false,
         peer_sources: Vec::new(),
         allow_degraded: false,
         privilege_mode: lurker_core::PrivilegeMode::Privileged,
@@ -143,6 +144,7 @@ fn mount(source: &Path, at: &Path, ty: VolumeType, tag: Option<&str>) -> Command
 }
 fn unmount(target: &Path, ty: VolumeType, tag: Option<&str>) -> CommandAction {
     CommandAction::Unmount(UnmountCommand {
+        force: false,
         privilege_mode: lurker_core::PrivilegeMode::Privileged,
         target: target.into(),
         volume_type: ty,

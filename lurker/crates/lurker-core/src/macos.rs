@@ -769,8 +769,8 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
     } else {
         None
     };
-    let mountpoint = target_path(&c.mountpoint)?;
-    if mountpoint.exists()
+    let mountpoint = if c.open_only { PathBuf::new() } else { target_path(&c.mountpoint)? };
+    if !c.open_only && mountpoint.exists()
         && (!mountpoint.is_dir()
             || fs::read_dir(&mountpoint)
                 .map_err(|e| AppError::io("Failed to inspect mount point", e))?
@@ -834,7 +834,11 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
         let mut a = args(&[
             "attach", "-plist", "-stdinpass", "-nobrowse", "-owners", "on", "-mountpoint",
         ]);
-        a.push(mountpoint.as_os_str().into());
+        if c.open_only {
+            a = args(&["attach", "-plist", "-stdinpass", "-nomount"]);
+        } else {
+            a.push(mountpoint.as_os_str().into());
+        }
         if c.readonly {
             a.push("-readonly".into());
         }
@@ -867,10 +871,19 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
     };
     arguments.push(source.as_os_str().into());
     if kind == VolumeType::Veracrypt {
-        arguments.push(mountpoint.as_os_str().into());
+        if c.open_only {
+            arguments.insert(arguments.len()-1, "--filesystem=none".into());
+        } else {
+            arguments.push(mountpoint.as_os_str().into());
+        }
     }
     if let Some(device) = &device {
         device.revalidate()?;
+    }
+    if c.open_only {
+        checked(&program, &arguments, Some(&pass))?;
+        output.success(&format!("Unlocked {}", source.display()));
+        return Ok(());
     }
     if let Err(error) = checked(&program, &arguments, Some(&pass)) {
         if kind == VolumeType::Veracrypt
@@ -995,20 +1008,27 @@ fn unmount(c: UnmountCommand, output: Output) -> AppResult<()> {
             "Target does not match the requested container type.",
         ));
     }
-    detach(volume)?;
+    detach_with_flags(volume, c.force)?;
     output.msg2(&format!("Unmounted {}", volume.source.display()));
     Ok(())
 }
 
 fn detach(volume: &Volume) -> AppResult<()> {
+    detach_with_flags(volume, false)
+}
+
+fn detach_with_flags(volume: &Volume, force: bool) -> AppResult<()> {
     if volume.kind == VolumeType::Apple {
         let device = volume
             .devices
             .first()
             .ok_or_else(|| AppError::new("Disk image has no virtual device."))?;
+        let mut detach = args(&["detach"]);
+        if force { detach.push("-force".into()); }
+        detach.push(device.as_os_str().into());
         checked(
             Path::new(HDIUTIL),
-            &["detach".into(), device.as_os_str().into()],
+            &detach,
             None,
         )?;
     } else {
@@ -1021,11 +1041,10 @@ fn detach(volume: &Volume) -> AppResult<()> {
         // --force. Let Disk Arbitration reject busy filesystems before closing
         // the encrypted mapping, so ordinary unmount never discards open data.
         if let Some(mountpoint) = &volume.mountpoint {
-            checked(
-                Path::new(DISKUTIL),
-                &["unmount".into(), mountpoint.as_os_str().into()],
-                None,
-            )?;
+            let mut unmount = args(&["unmount"]);
+            if force { unmount.push("force".into()); }
+            unmount.push(mountpoint.as_os_str().into());
+            checked(Path::new(DISKUTIL), &unmount, None)?;
         }
         checked(
             &program,
