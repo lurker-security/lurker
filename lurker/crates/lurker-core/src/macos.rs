@@ -434,6 +434,11 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     Ok(volumes()?
         .into_iter()
         .map(|v| ActiveVolume {
+            backend: match v.kind {
+                VolumeType::Veracrypt => Some("veracrypt-macfuse".into()),
+                VolumeType::Apple => Some("hdiutil".into()),
+                _ => None,
+            },
             privilege_mode: authority::mode(&v),
             mapper_name: v
                 .source

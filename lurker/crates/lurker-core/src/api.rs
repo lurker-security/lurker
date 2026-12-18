@@ -365,6 +365,9 @@ pub struct SystemProbe {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ActiveVolume {
+    /// Session inventory records are observations. Absence is never authority.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend: Option<String>,
     #[serde(default = "unknown_authority")]
     pub privilege_mode: PrivilegeMode,
     #[serde(default)]

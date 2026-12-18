@@ -852,6 +852,7 @@ fi
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         fn row(name: &str, mode: PrivilegeMode) -> ActiveVolume {
             ActiveVolume {
+                backend: None,
                 privilege_mode: mode,
                 source_path: Some(format!("/tmp/{name}").into()),
                 readonly: false,

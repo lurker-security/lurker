@@ -432,6 +432,7 @@ fn list_linux_volumes() -> AppResult<Vec<ActiveVolume>> {
         });
 
         volumes.push(ActiveVolume {
+            backend: Some("cryptsetup".into()),
             privilege_mode: crate::PrivilegeMode::Privileged,
             source_path: None,
             readonly: mount.is_some_and(|m| m.readonly),

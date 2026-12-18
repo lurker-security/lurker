@@ -1664,6 +1664,10 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
             continue;
         }
         result.push(ActiveVolume {
+            backend: Some(match session.provider {
+                Provider::Veracrypt4 => "lurker-veracrypt",
+                Provider::Luks1V1 | Provider::Luks2V1 => "lurker-luks",
+            }.into()),
             privilege_mode: PrivilegeMode::Unprivileged,
             mapper_name: session
                 .source

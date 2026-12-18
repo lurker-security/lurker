@@ -1890,6 +1890,13 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
                 .as_ref()
                 .filter(|m| current.iter().any(|now| now == *m));
             Ok(ActiveVolume {
+                backend: Some(match (std::env::consts::OS, s.backend) {
+                    ("dragonfly", VolumeType::Veracrypt) => "lurker-tcplay",
+                    ("dragonfly", VolumeType::Luks1) => "cryptsetup",
+                    ("freebsd", VolumeType::Veracrypt) => "veracrypt-md",
+                    ("openbsd", VolumeType::Veracrypt) => "veracrypt-vnd",
+                    _ => crate::actions::method_name(s.backend),
+                }.into()),
                 privilege_mode: PrivilegeMode::Privileged,
                 source_path: Some(s.source),
                 readonly: s.readonly,

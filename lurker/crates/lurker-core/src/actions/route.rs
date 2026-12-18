@@ -37,22 +37,31 @@ pub fn matches_session(v: &ActiveVolume, target: &Path) -> bool {
         || target == Path::new(&v.mapper_name)
 }
 
-fn session_details(v: &ActiveVolume) -> (&'static str, &'static str) {
-    let none = v.mountpoint.is_none();
-    #[cfg(target_os = "linux")]
-    if v.privilege_mode == PrivilegeMode::Unprivileged {
-        if v.mapper_path.ends_with("raw/.veracrypt_aux_mnt1/volume") {
-            return ("lurker-veracrypt", if none {"none"} else {"login-user"});
-        }
-        if v.mapper_path.ends_with("raw/volume") {
-            return ("lurker-luks", if none {"none"} else {"login-user"});
-        }
-    }
-    #[cfg(target_os = "linux")]
-    if v.privilege_mode == PrivilegeMode::Privileged && v.mapper_path.starts_with("/dev/mapper") {
-        return ("cryptsetup", if none {"none"} else {"administrator"});
-    }
-    ("unknown", if none {"none"} else {"unknown"})
+fn session_details(v: &ActiveVolume) -> (&str, &'static str) {
+    let backend = v.backend.as_deref().unwrap_or("unknown");
+    let authority = match (v.mountpoint.is_some(), v.privilege_mode, backend) {
+        (false, _, _) => "none",
+        (_, PrivilegeMode::Unprivileged, "lurker-veracrypt" | "lurker-luks") => "login-user",
+        (_, PrivilegeMode::Privileged, "cryptsetup" | "lurker-tcplay"
+            | "veracrypt-md" | "veracrypt-vnd") => "administrator",
+        // A macOS filesystem service may have separate authority. Never
+        // derive its privileges from the VeraCrypt process or a display path.
+        _ => "unknown",
+    };
+    (backend, authority)
+}
+
+#[test]
+fn a_mapper_path_cannot_prove_session_backend_or_filesystem_authority() {
+    let mut row: ActiveVolume = serde_json::from_value(serde_json::json!({
+        "mapper_name":"arbitrary", "mapper_path":"/private/raw/volume",
+        "mountpoint":"/view", "privilege_mode":"unprivileged"
+    })).unwrap();
+    assert_eq!(session_details(&row), ("unknown", "unknown"));
+    row.backend = Some("lurker-luks".into());
+    assert_eq!(session_details(&row), ("lurker-luks", "login-user"));
+    row.backend = Some("veracrypt-macfuse".into());
+    assert_eq!(session_details(&row), ("veracrypt-macfuse", "unknown"));
 }
 
 fn storage_kind(path: &Path) -> AppResult<SourceKind> {
@@ -143,6 +152,7 @@ fn close_access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<Pri
                 return Err(mismatch());
             }
             if row.privilege_mode == Unprivileged
+                && row.backend.as_deref() == Some("veracrypt-macfuse")
                 && row.source_path.as_ref().is_some_and(|p| p.is_file())
             {
                 owner = Unprivileged;
