@@ -10,7 +10,15 @@ from lurker_lab.suites.planning.qualification_scope import (
 from lurker_lab.suites.schema import case_key
 
 
+# Full qualification also tracks pending DragonFly FUSE work. Package
+# assertions still require exactly the release engines on the stable kernel.
+QUALIFICATION_BACKENDS = {**BACKENDS, "dragonflybsd": ["luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator"]}
+
+
 class QualificationStorageScopeTests(unittest.TestCase):
+    def test_dragonfly_stable_package_excludes_pending_directory_engines(self):
+        self.assertEqual(set(BACKENDS["dragonflybsd"]), {"luks1", "veracrypt"})
+
     def test_expands_both_storage_layers_and_all_reader_rows_on_each_profile(self):
         expected = {
             "archlinux": (66, 30, 0), "debian": (66, 30, 0), "fedora": (66, 30, 0),
@@ -65,8 +73,8 @@ class QualificationStorageScopeTests(unittest.TestCase):
                 parts = [case_key(key) for key in keys]
                 for identifier in ("V04", "V05", "V06", "V07"):
                     cases = [p for p in parts if p[1] == identifier]
-                    self.assertEqual({p[2] for p in cases}, set(BACKENDS[family]))
-                    self.assertEqual(len(cases), len(BACKENDS[family]) + (family == "linux"))
+                    self.assertEqual({p[2] for p in cases}, set(QUALIFICATION_BACKENDS[family]))
+                    self.assertEqual(len(cases), len(QUALIFICATION_BACKENDS[family]) + (family == "linux"))
                     self.assertTrue(all(tuple(p[2:7]) in base_routes for p in cases))
                     if family == "linux":
                         self.assertEqual({p[6] for p in cases if p[2] == "veracrypt"}, {"mixed", "login-user"})
@@ -82,7 +90,7 @@ class QualificationStorageScopeTests(unittest.TestCase):
                 self.assertEqual(keys, tuple(sorted(set(keys))))
                 self.assertEqual(len(keys), counts[family])
                 cases = [case_key(key) for key in keys]
-                self.assertEqual({p[2] for p in cases}, set(BACKENDS[family]))
+                self.assertEqual({p[2] for p in cases}, set(QUALIFICATION_BACKENDS[family]))
                 self.assertTrue(all(p[8] == "passphrase" for p in cases if p[2] in
                                     {"apple", "apfs", "cgd", "softraid", "raid1c", "cryfs"}))
                 if family == "freebsd":
@@ -101,7 +109,7 @@ class QualificationStorageScopeTests(unittest.TestCase):
                     continue
                 family = "linux" if host in LINUX else host
                 cases = [case_key(key) for key in keys]
-                self.assertEqual(Counter(p[2] for p in cases), dict.fromkeys(BACKENDS[family], 1))
+                self.assertEqual(Counter(p[2] for p in cases), dict.fromkeys(QUALIFICATION_BACKENDS[family], 1))
                 self.assertTrue(all(p[5] in {"file", "file-backed-dir"} and p[8] == "passphrase" for p in cases))
 
     def test_preferences_require_each_directory_engine_on_its_default_backing(self):
