@@ -59,10 +59,27 @@ impl Staged {
         Ok(())
     }
 
-    pub(super) fn prepare_publication(&self, path: &Path, session_id: (u64, u64)) -> AppResult<()> {
-        // SAFETY: the descriptor stays open until after publication and directory sync.
-        if unsafe { libc::flock(self.file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-            return Err(AppError::new("New container is still in use."));
+    pub(super) fn prepare_publication(
+        &self,
+        path: &Path,
+        session_id: (u64, u64),
+        timeout: Duration,
+    ) -> AppResult<()> {
+        let deadline = Instant::now() + timeout;
+        loop {
+            // SAFETY: the descriptor stays open through publication and directory sync.
+            if unsafe { libc::flock(self.file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+                break;
+            }
+            let error = std::io::Error::last_os_error();
+            if error.kind() != std::io::ErrorKind::WouldBlock {
+                return Err(AppError::io("Lock new container for publication", error));
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(AppError::new("New container is still in use."));
+            }
+            thread::sleep(remaining.min(Duration::from_millis(25)));
         }
         self.file
             .sync_all()
@@ -76,6 +93,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn detached_crypto_worker_must_release_the_original_before_publication() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("container.hc");
+        let file = File::create_new(&path).unwrap();
+        file.set_len(1024 * 1024).unwrap();
+        let m = file.metadata().unwrap();
+        let id = (m.dev(), m.ino());
+        drop(file);
+        let staged = Staged::from_creator(&path, None, 1).unwrap();
+        let worker = crate::linux_source::lock_file_source(&path).unwrap();
+        assert!(staged
+            .prepare_publication(&path, id, Duration::from_millis(10))
+            .is_err());
+        let finishing = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(75));
+            drop(worker);
+        });
+        staged
+            .prepare_publication(&path, id, Duration::from_secs(5))
+            .unwrap();
+        finishing.join().unwrap();
+        assert!(crate::linux_source::lock_file_source(&path).is_err());
+        drop(staged);
+        assert!(crate::linux_source::lock_file_source(&path).is_ok());
+    }
+
+    #[test]
     fn only_a_closed_private_original_can_be_published() {
         let root = std::env::temp_dir().join(format!("lurker-stage-{}", std::process::id()));
         fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
@@ -87,20 +131,20 @@ mod tests {
         let id = (m.dev(), m.ino());
         let staged = Staged::from_creator(&path, Some(file), 1).unwrap();
         let worker = crate::linux_source::lock_file_source(&path).unwrap();
-        assert!(staged.prepare_publication(&path, id).is_err());
+        assert!(staged.prepare_publication(&path, id, Duration::ZERO).is_err());
         drop(worker);
         assert!(staged.verify(&path, Some((id.0, 0))).is_err());
         fs::hard_link(&path, &alias).unwrap();
-        assert!(staged.prepare_publication(&path, id).is_err());
+        assert!(staged.prepare_publication(&path, id, Duration::ZERO).is_err());
         fs::remove_file(&alias).unwrap();
-        staged.prepare_publication(&path, id).unwrap();
+        staged.prepare_publication(&path, id, Duration::ZERO).unwrap();
         assert!(crate::linux_source::lock_file_source(&path).is_err());
         fs::rename(&path, &alias).unwrap();
         std::os::unix::fs::symlink(&alias, &path).unwrap();
         assert!(Staged::from_creator(&path, None, 1).is_err());
         fs::remove_file(&path).unwrap();
         fs::write(&path, b"substitution").unwrap();
-        assert!(staged.prepare_publication(&path, id).is_err());
+        assert!(staged.prepare_publication(&path, id, Duration::ZERO).is_err());
         assert!(Staged::from_creator(&path, None, 1).is_err());
         assert!(Staged::from_creator(&alias, None, 1).is_ok());
         fs::remove_dir_all(&root).unwrap();

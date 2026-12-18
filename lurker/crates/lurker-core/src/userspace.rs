@@ -1567,6 +1567,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
     let veracrypt = c.volume_type == VolumeType::Veracrypt;
     let temporary = staging.join(if veracrypt { "container.hc" } else { "container.luks" });
     let mut live_session = None;
+    let mut clean = true;
     let result = (|| {
         let mut credential = None;
         let formatted = if veracrypt {
@@ -1629,9 +1630,19 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
         prepared?;
         close_session(tools, &dir, &session)?;
         live_session = None;
+        // The detached VeraCrypt worker may still be closing its backing file
+        // after fusermount returns. LUKS has already acknowledged shutdown.
+        let wait = if veracrypt { DRAIN_TIMEOUT } else { Duration::ZERO };
+        if let Err(error) = pinned.prepare_publication(&temporary, identity, wait) {
+            clean = false;
+            output.warn(&format!("Container staging retained for recovery at {}", staging.display()));
+            return Err(error);
+        }
+        // Both names can change during the wait. Hold the staged lock through
+        // these final checks, atomic publication and the parent directory sync.
         assert_unused(runtime, &target)?;
         assert_create_target(&target, c.force)?;
-        pinned.prepare_publication(&temporary, identity)?;
+        pinned.verify(&temporary, Some(identity))?;
         crate::linux_source::publish_locked_container(
             &temporary,
             &target,
@@ -1642,7 +1653,6 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             .map_err(|e| AppError::io("Published container but could not confirm directory sync", e))?;
         Ok(())
     })();
-    let mut clean = true;
     if let Some((dir, session)) = live_session {
         if let Err(error) = close_session(tools, &dir, &session) {
             clean = false;
