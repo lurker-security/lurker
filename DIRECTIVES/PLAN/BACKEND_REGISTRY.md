@@ -20,6 +20,9 @@ Each request checks only the tools its operation needs.
    request that needs authorization. Expose the same result to both clients.
 4. Verify that removing an unrelated tool leaves other operations usable
    and that an incompatible helper rejects a request before execution.
+5. Resolve [vault privilege selection](VAULT_PRIVILEGE_MODES/README.md)
+   by method, source and operation. Return crypto authority, any required
+   filesystem authorization and the reason for each disabled choice.
 
 The [current dispatch and integration rules](../SPECS/CATALOGS/PLATFORMS.md)
 define the behavior that the change must preserve.
