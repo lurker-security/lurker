@@ -79,20 +79,56 @@ pub(super) fn format(path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]
     file.sync_all()
         .map_err(|e| AppError::io("Sync LUKS header", e))?;
     crate::linux_source::verify_path_identity(&file, path)?;
+    let mut dump = Command::new(tool);
+    dump.env("LC_ALL", "C").arg("luksDump");
     if !luks1 {
-        let output = Command::new(tool)
-            .args(["luksDump", "--dump-json-metadata", &target])
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            .map_err(|e| AppError::io("Read LUKS2 profile", e))?;
-        if !output.status.success() || !profile_matches(&output.stdout, create.cipher) {
-            return Err(AppError::new(
-                "The recorded LUKS2 profile differs from the requested costs or geometry.",
-            ));
-        }
+        dump.arg("--dump-json-metadata");
     }
-    Ok(())
+    let output = dump
+        .arg(&target)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|e| AppError::io("Read freshly formatted LUKS profile", e))?;
+    let matches = if luks1 {
+        luks1_profile_matches(&output.stdout, create.cipher, len)
+    } else {
+        profile_matches(&output.stdout, create.cipher)
+    };
+    if !output.status.success() || !matches {
+        return Err(AppError::new(
+            "The recorded LUKS profile differs from the requested costs or geometry.",
+        ));
+    }
+    crate::linux_source::verify_path_identity(&file, path)
+}
+
+// Validate the stock formatter's report for a fresh image only. The worker
+// separately uses upstream crypt_load for every unlock, including imports.
+fn luks1_profile_matches(data: &[u8], cipher: crate::CreateCipher, len: u64) -> bool {
+    let Ok(text) = std::str::from_utf8(data) else {
+        return false;
+    };
+    let field = |name: &str| {
+        let mut values = text.lines().filter_map(|line| {
+            let (key, value) = line.trim().split_once(':')?;
+            (key == name).then(|| value.trim())
+        });
+        let value = values.next()?;
+        values.next().is_none().then_some(value)
+    };
+    let number = |name| field(name)?.parse::<u64>().ok();
+    field("Version") == Some("1")
+        && field("Cipher name") == Some(cipher.as_str())
+        && field("Cipher mode") == Some("xts-plain64")
+        && field("Hash spec") == Some("sha512")
+        && number("MK bits") == Some(512)
+        && matches!(number("MK iterations"), Some(1000..=4_000_000))
+        && matches!(number("Iterations"), Some(100_000..=64_000_000))
+        && number("AF stripes") == Some(4000)
+        && number("Payload offset").is_some_and(|n| (8..len / 512).contains(&n))
+        && field("Key Slot 0") == Some("ENABLED")
+        && (1..8).all(|i| field(&format!("Key Slot {i}")) == Some("DISABLED"))
 }
 
 fn profile_matches(data: &[u8], cipher: crate::CreateCipher) -> bool {
@@ -109,7 +145,10 @@ fn profile_matches(data: &[u8], cipher: crate::CreateCipher) -> bool {
             .and_then(|p| p[1].to_str())
     };
     let number = |name: &str| arg(name).and_then(|v| v.parse::<u64>().ok());
-    slot["key_size"] == 64
+    doc["keyslots"].as_object().is_some_and(|m| m.len() == 1)
+        && doc["segments"].as_object().is_some_and(|m| m.len() == 1)
+        && slot["key_size"] == 64
+        && kdf["cpus"].as_u64().is_some_and(|n| (1..=4).contains(&n))
         && kdf["type"] == "argon2id"
         && kdf["time"].as_u64().is_some_and(|t| t >= 4)
         && kdf["memory"].as_u64() == number("--pbkdf-memory")
@@ -532,6 +571,30 @@ mod tests {
         std::os::unix::fs::symlink(&p, d.path().join("crypto-stopped")).unwrap();
         assert!(notice(d.path(), "crypto-stopped", b"clean\n").is_err());
     }
+    #[test]
+    fn fresh_luks1_must_report_the_selected_profile_and_one_slot() {
+        let mut dump = "Version: 1\nCipher name: serpent\nCipher mode: xts-plain64\nHash spec: sha512\nPayload offset: 4096\nMK bits: 512\nMK iterations: 13000\nKey Slot 0: ENABLED\n\tIterations: 1400000\n\tAF stripes: 4000\n".to_string();
+        for i in 1..8 {
+            dump.push_str(&format!("Key Slot {i}: DISABLED\n"));
+        }
+        let valid = |text: &str| {
+            luks1_profile_matches(text.as_bytes(), crate::CreateCipher::Serpent, 512 << 20)
+        };
+        assert!(valid(&dump));
+        for (from, to) in [
+            ("serpent", "aes"),
+            ("sha512", "sha256"),
+            ("1400000", "99999"),
+            ("512\nMK", "256\nMK"),
+            ("4096", "1048576"),
+            ("Slot 6: DISABLED", "Slot 6: ENABLED"),
+            ("4000\n", "3999\n"),
+        ] {
+            assert!(!valid(&dump.replace(from, to)), "{from}");
+        }
+        assert!(!valid(&(dump + "Cipher name: serpent\n")));
+    }
+
     #[test]
     fn reduced_memory_and_wrong_geometry_are_refused() {
         let mut doc = serde_json::json!({"keyslots":{"0":{"key_size":64,"kdf":{"type":"argon2id","time":4,"memory":1048576,"cpus":4}}},"segments":{"0":{"encryption":"twofish-xts-plain64","sector_size":4096}}});
