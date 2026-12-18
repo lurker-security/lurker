@@ -127,14 +127,18 @@ def entries(directory):
         yield path, path.lstat()
 
 pending = [home]
+font_links = 0
 while pending:
     folder = pending.pop()
     for path, info in entries(folder):
         name = path.relative_to(home).as_posix()
         directory = name in {'.cache', '.cache/fontconfig'} and stat.S_ISDIR(info.st_mode)
-        font = (folder == home/'.cache/fontconfig' and (path.name == 'CACHEDIR.TAG'
-                or re.fullmatch(r'[a-fA-F0-9-]{32,64}-(?:le|be)(?:32|64)\.cache-[0-9]+', path.name))
-                and stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= 16777216)
+        # A font cache can itself be a symlink. Observe only its directory
+        # entry. Never open its target, descend through it or remove it.
+        cache = re.fullmatch(r'[a-fA-F0-9-]{32,64}-(?:le|be)(?:32|64)\.cache-[0-9]+', path.name)
+        link = cache and stat.S_ISLNK(info.st_mode)
+        font = (folder == home/'.cache/fontconfig' and info.st_nlink == 1 and info.st_size <= 16777216
+                and (link or (stat.S_ISREG(info.st_mode) and (path.name == 'CACHEDIR.TAG' or cache))))
         if not (directory or font) or info.st_uid != os.getuid() or info.st_dev != home.lstat().st_dev:
             label = '/'.join(part if part in {'.cache', '.config', 'fontconfig', '.local', 'share', '.dbus', 'lurker'} else '?' for part in path.relative_to(home).parts)
             shape = re.sub('[A-Za-z]+', 'x', re.sub('[0-9]+', '0', path.name))
@@ -143,16 +147,19 @@ while pending:
                              f'regular={stat.S_ISREG(info.st_mode)}, links={info.st_nlink}, owner={info.st_uid==os.getuid()}')
         if max(info.st_mtime_ns, info.st_ctime_ns) > (watch/'launch.json').lstat().st_mtime_ns:
             raise ValueError('private S07 home changed after observer launch')
+        if link:
+            font_links += 1
         if directory:
             pending.append(path)
-print(json.dumps([refusal['error_type'], refusal['failure_site']]))
+print(json.dumps([refusal['error_type'], refusal['failure_site'], font_links]))
 """
 
 
 def restore_desktop(transport, owner, sudo, python, transaction, artifact, workspace):
     result = transport.run([python, '-I', '-S', '-B', '-c', CHECK], data=json_bytes(workspace), timeout=30)
-    error, location = load_json(result.stdout)
-    if (result.stderr or not isinstance(error, str) or not error.isidentifier() or set(location) != {'function', 'line'}
+    error, location, links = load_json(result.stdout)
+    if (result.stderr or type(links) is not int or not 0 <= links <= 1024
+            or not isinstance(error, str) or not error.isidentifier() or set(location) != {'function', 'line'}
             or not isinstance(location['function'], str) or not location['function'].isidentifier() or type(location['line']) is not int):
         raise ValueError('invalid Gentoo observer failure location')
     attempt = hashlib.sha256((transaction + '/S07/recovery').encode()).hexdigest()[:32]
@@ -164,4 +171,4 @@ def restore_desktop(transport, owner, sudo, python, transaction, artifact, works
             or proof['action'] != 'restore' or proof['attempt'] != attempt or proof['stage'] != 'restored'
             or proof['candidate_processes'] != [] or proof['exit'] != 0 or proof['initial_restored'] is not True):
         raise ValueError('Gentoo initial package state could not be verified')
-    return dict(error=error, location=location, restored=True, attempt=attempt, sha256=artifact)
+    return dict(error=error, location=location, font_cache_links=links, restored=True, attempt=attempt, sha256=artifact)

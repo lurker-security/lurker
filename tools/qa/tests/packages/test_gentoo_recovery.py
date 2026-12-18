@@ -69,8 +69,11 @@ class DesktopRecovery(unittest.TestCase):
             cache = fonts / ('a' * 32 + '-le64.cache-9')
             cache.write_bytes(b'font cache')
             (fonts / 'ba17c59a-f486-46b8-8bcc-01156d1c9ebb-le64.cache-8').touch()
+            link = fonts / ('b' * 32 + '-le64.cache-8')
+            link.symlink_to('missing-cache')
             (watch / 'launch.json').touch()
-            self.assertEqual(probe().returncode, 0)
+            self.assertEqual(json.loads(probe().stdout)[2], 1)
+            self.assertTrue(link.is_symlink())
             (fonts / 'unexpected').touch()
             self.assertNotEqual(probe().returncode, 0)
             (fonts / 'unexpected').unlink()
@@ -103,7 +106,7 @@ class DesktopRecovery(unittest.TestCase):
 
         def run(change):
             transport.run.side_effect = [
-                Mock(stdout=b'["OSError", {"function":"watch","line":6}]', stderr=b''),
+                Mock(stdout=b'["OSError", {"function":"watch","line":6}, 0]', stderr=b''),
                 Mock(stdout=json.dumps(clean | change).encode(), stderr=b'')]
             return restore_desktop(transport, {}, 'sudo', 'python', transaction, artifact, [])
 
