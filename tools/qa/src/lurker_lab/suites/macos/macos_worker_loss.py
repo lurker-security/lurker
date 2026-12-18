@@ -167,7 +167,7 @@ class MacWorkerLoss(MacDirectoryStorage):
                 or (row is None and identity_of(mount_root_metadata(Path(self.mountpoint).lstat()))
                     != identity_of(self.underlay))):
             raise ValueError('the interrupted folder session changed')
-        argv = [self.binary, 'unmount', '--type', self.backend, str(self.source)]
+        argv = [self.binary, 'unmount', '--method', self.backend, str(self.source)]
         result = self.case.operation('fault-close-cli', argv, self.case.work, self.environment, timeout_seconds=90)
         self.case.check('fault-close-reported', result['status'] == 'completed' and result['exit'] == 1,
                         argv=argv, exit_value=result['exit'], log=result['published_log'],

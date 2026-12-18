@@ -16,16 +16,26 @@ VERACRYPT_AUXILIARY = r'/tmp/\.veracrypt_aux_mnt-[a-f0-9]{32}'
 def native_session_listing(output):
     if type(output) is not bytes or not 0 < len(output) <= 1024**2 or b'\0' in output:
         raise ValueError('Native volume list is absent or exceeds its bound')
-    lines = output.decode('utf-8', 'strict').splitlines()
-    if lines == ['No active native volumes.']:
-        return []
-    if not lines or any(not line.startswith('"/') or '" ' not in line for line in lines) or len(set(lines)) != len(lines):
-        raise ValueError('Native volume list contains an unknown or repeated record')
-    return sorted(lines)
+    rows = json.loads(output.decode('utf-8', 'strict'))
+    if not isinstance(rows, list):
+        raise ValueError('Expected the full session list')
+    entries = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get('state') not in ('Mounted', 'Unlocked'):
+            raise ValueError('Unknown native session state')
+        source, target = row.get('source_path'), row.get('mountpoint')
+        if (not isinstance(source, str) or not source.startswith('/') or
+                (target is not None and (not isinstance(target, str) or not target.startswith('/'))) or
+                (row['state'] == 'Mounted') != (target is not None)):
+            raise ValueError('Invalid native session paths')
+        entries.append((source, target or ''))
+    if len(entries) != len(set(entries)):
+        raise ValueError('Repeated native session')
+    return sorted(entries)
 
 
 def owned_native_session(before, after, source, target):
-    expected = f'{json.dumps(str(source), ensure_ascii=False)} mounted at {json.dumps(target, ensure_ascii=False)}'
+    expected = (str(source), str(target))
     return expected not in before and len(after) == len(before) + 1 and expected in after and [
         line for line in after if line != expected] == before
 

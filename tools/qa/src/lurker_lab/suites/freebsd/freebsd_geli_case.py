@@ -1,5 +1,6 @@
 """Exercise the fixed native GELI profile through an installed FreeBSD CLI."""
 
+from lurker_lab.suites.storage.storage_commands import cli_size
 import os
 import secrets
 
@@ -86,8 +87,8 @@ def freebsd_geli_profile_case(case, inputs, identity, state, owner):
         case.add_evidence('create-installed-source', observation)
         case.check('create-installed-source-match',
                    observation.get('bytes_match') is True and observation.get('admin_owned') is True)
-        argv = [sudo, '-n', '--', binary, 'create', '--type', 'geli', '--filesystem', fixture.profile_filesystem]
-        target = [claim['image'], case.recipe['parameters']['size_gb']]
+        argv = [sudo, '-n', '--', binary, 'create', '--method', 'geli', '--filesystem', fixture.profile_filesystem]
+        target = [claim['image'], cli_size(case.recipe['parameters']['size_gb'])]
         if keyfile:
             payload = case.work / 'payload'
             payload.mkdir(mode=0o700)

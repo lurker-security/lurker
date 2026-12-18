@@ -91,7 +91,7 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
                 self.assertEqual(label, 'create')
                 self.assertEqual(timeout_seconds, 600)
                 expected_argv = [identity.sudo, '-n', '--', '/usr/local/bin/lurker', 'create',
-                                 '--type', 'geli', '--filesystem', filesystem]
+                                 '--method', 'geli', '--filesystem', filesystem]
                 if credential == 'keyfile':
                     key_path = case.work / 'payload' / 'credential.bin'
                     expected_argv.extend(('--key-file', str(key_path)))
@@ -103,7 +103,7 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
                     self.assertEqual(prompts, ['Passphrase: ', 'Confirm passphrase: '])
                     self.assertEqual(secrets[0], secrets[1])
                     self.assertNotIn(secrets[0].decode(), argv)
-                self.assertEqual(argv, [*expected_argv, claim['image'], size_gb])
+                self.assertEqual(argv, [*expected_argv, claim['image'], '--size=4GiB' if size_gb == '4' else '--size=512MiB'])
                 return {'status': 'completed', 'protocol_valid': True, 'exit': 0, 'argv': argv,
                         'duration_ms': 1, 'published_log': None}
 

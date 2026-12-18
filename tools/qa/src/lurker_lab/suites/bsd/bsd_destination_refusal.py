@@ -66,7 +66,7 @@ def bsd_destination_refusal(case, inputs, identity, state):
         if inventory.get('valid') is not True or case.retained:
             raise ValueError('BSD native storage inventory is unavailable')
         operation = case.cleanup_operation if cleanup else case.operation
-        argv = [sudo, '-n', '--', binary, 'list', '--color=never']
+        argv = [sudo, '-n', '--', binary, 'sessionList', '--json', '--color=never']
         result = operation(label + '-sessions', argv, case.work, environment, timeout_seconds=60)
         if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
             raise ValueError('BSD native session inventory is unavailable')
@@ -91,8 +91,8 @@ def bsd_destination_refusal(case, inputs, identity, state):
                    and original.get('bytes') == len(SENTINEL))
         parameters = recipe['parameters']
         peer = ['--member', str(payload / 'second-member')] if parameters['backend'] == 'raid1c' else []
-        argv = [sudo, '-n', '--', binary, 'create', '--type', parameters['backend'], '--cipher', 'aes',
-                '--filesystem', parameters['filesystem'], *peer, str(target), '0.5']
+        argv = [sudo, '-n', '--', binary, 'create', '--method', parameters['backend'], '--cipher', 'aes',
+                '--filesystem', parameters['filesystem'], *peer, str(target), '--size=512MiB']
         result = case.private_terminal_operation('refuse', argv, case.work, environment, inputs, [], [], timeout_seconds=60)
         terminal_check(case, 'refuse-terminal-protocol', result)
         case.check('refuse-exit', result['exit'])

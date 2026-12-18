@@ -167,7 +167,7 @@ class NetBsdPartitionCase:
     def exercise(self, inputs):
         case = self.case
         secret = secrets.token_urlsafe(32).encode('ascii')
-        self.terminal('create', ['create', '--type', 'cgd', '--filesystem', self.filesystem, '--force', self.partition['source']],
+        self.terminal('create', ['create', '--method', 'cgd', '--filesystem', self.filesystem, '--force', self.partition['source']],
                       ['Passphrase:', 'Confirm passphrase:'], secret)
         closed = self.observe('closed', 'created-wedge')
         self.parameters = (closed or {}).get('parameters')
@@ -175,8 +175,8 @@ class NetBsdPartitionCase:
         original_fs = None
         inner = self.filesystem if self.filesystem in CGD_DISKLABEL_MOUNTS else 'ffs'
         for phase in PHASES:
-            backend = 'cgd' if phase == 'write' else 'auto'
-            self.terminal(phase, ['mount', '--type', backend, self.partition['source'], self.mountpoint], ['Passphrase:'], secret)
+            backend = 'cgd'
+            self.terminal(phase, ['mount', '--method', backend, self.partition['source'], self.mountpoint], ['Passphrase:'], secret)
             observed = self.observe('open', phase + '-mapped-wedge')
             self.mapping = (observed or {}).get('mapping')
             if self.mapping is not None and self.filesystem == 'zfs':
@@ -262,7 +262,7 @@ def netbsd_partition_case(case, inputs, identity, state, archive, owner, assignm
         case.block('device', {'capability': 'verified-idle-netbsd-gpt-wedge'})
     case.check('assigned-gpt-wedge-ready', prepared is not None)
     fixture.partition, fixture.mountpoint = prepared['partition'], prepared['mountpoint']
-    fixture.close_command = [*fixture.sudo, fixture.binary, 'unmount', '--type', 'cgd', fixture.mountpoint]
+    fixture.close_command = [*fixture.sudo, fixture.binary, 'unmount', '--method', 'cgd', fixture.mountpoint]
     case.cleanup = 'unknown'
     try:
         case.check('private-mountpoint-ready', fixture.observe('prepare', 'private-mountpoint') == prepared)

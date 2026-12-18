@@ -1,5 +1,6 @@
 """Run the DragonFly Y08 FAT32 exchange case with the installed CLI."""
 
+from lurker_lab.suites.storage.storage_commands import cli_size
 import hashlib
 import inspect
 import os
@@ -121,7 +122,7 @@ class DragonFlyFat32(BSDVeraCryptRefusal):
         secret = secrets.token_urlsafe(24).encode('ascii')
         self.source.parent.mkdir(mode=0o700)
         created = self.terminal('create', 'create', ['--cipher', 'aes', '--filesystem', 'fat32', self.source,
-                                case.recipe['parameters']['size_gb']], secret)
+                                cli_size(case.recipe['parameters']['size_gb'])], secret)
         case.check('create-exit', created['exit'])
         self.original = self.source_record()
         case.check('created-source-owned', True)

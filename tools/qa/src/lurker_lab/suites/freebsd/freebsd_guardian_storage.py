@@ -1,5 +1,6 @@
 """Exercise FreeBSD V01 on guardian mounts and native partition filesystems."""
 
+from lurker_lab.suites.storage.storage_commands import cli_size, method_options
 import hashlib
 import os
 from pathlib import Path
@@ -214,7 +215,7 @@ class FreeBSDVaultStorage:
 
     def terminal(self, label, action, backend, args, secret):
         if self.partition is None:
-            argv = [*self.sudo, CLI, action, '--type', backend, *map(str, args)]
+            argv = [*self.sudo, CLI, action, *method_options(backend), *map(str, args)]
         else:
             argv = self.observer_argv(action, auto_mount=backend == 'auto')
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if action == 'create' else ['Passphrase: ']
@@ -227,7 +228,7 @@ class FreeBSDVaultStorage:
         return capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)[1]
 
     def sessions(self, label, *, cleanup=False):
-        return native_session_listing(self.operation(label, [*self.sudo, CLI, 'list', '--color=never'], cleanup=cleanup))
+        return native_session_listing(self.operation(label, [*self.sudo, CLI, 'sessionList', '--json', '--color=never'], cleanup=cleanup))
 
     def released(self, label, *, cleanup=False):
         current = self.inventory(label + '-inventory', cleanup=cleanup)
@@ -359,7 +360,7 @@ class FreeBSDVaultStorage:
             source_bytes = int(float(size) * 1024**3)
         case.check('fixture-prepared', fixture == expected and (self.partition is None or self.original_source_matches()))
         secret = secrets.token_urlsafe(24).encode('ascii')
-        self.terminal('create', 'create', self.backend, ['--cipher', 'aes', '--filesystem', self.filesystem, self.source, size], secret)
+        self.terminal('create', 'create', self.backend, ['--cipher', 'aes', '--filesystem', self.filesystem, self.source, cli_size(size)], secret)
         if self.partition is None:
             self.original = storage_source_record(self.source.lstat())
             created = (self.original['uid'] == self.identity.uid and self.original['gid'] == os.getgid()
@@ -381,7 +382,7 @@ class FreeBSDVaultStorage:
         if self.native_partition and self.backend == 'geli':
             provider_bytes = provider_bytes // 4096 * 4096
         for phase in ('write', 'append', 'verify'):
-            self.terminal(phase, 'mount', self.backend if phase == 'write' else 'auto', [self.source, self.point], secret)
+            self.terminal(phase, 'mount', self.backend if phase == 'write' or self.backend == 'veracrypt' else 'auto', [self.source, self.point], secret)
             binding, mount = self.observe(phase + '-guardian'), self.probe.read_mount(self.mountpoint)
             if self.native_partition:
                 identifier = binding['inner']

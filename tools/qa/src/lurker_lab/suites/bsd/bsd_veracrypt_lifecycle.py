@@ -106,7 +106,7 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
     def create_source(self, secret, filesystem_option):
         self.source.parent.mkdir(mode=0o700)
         options = ['--filesystem', filesystem_option] if filesystem_option is not None else []
-        return self.terminal('create', 'create', ['--cipher', 'aes', *options, self.source, '0.5'], secret)
+        return self.terminal('create', 'create', ['--cipher', 'aes', *options, self.source, '--size=512MiB'], secret)
 
     def lifecycle_header_digests(self, label):
         return self.header_digests()
@@ -228,7 +228,7 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         system, default_filesystem = ROUTES[self.identity.host_id]
         inner = filesystem_option or default_filesystem
         expected = parameters['native_profile']
-        backend = 'veracrypt' if phase == 'write' else 'auto'
+        backend = 'veracrypt'
         opened = self.terminal(phase, 'mount', [self.source, self.mountpoint], secret, backend=backend)
         case.check(phase + '-exit', opened['exit'])
         self.volume = self.observe(phase + '-mounted')

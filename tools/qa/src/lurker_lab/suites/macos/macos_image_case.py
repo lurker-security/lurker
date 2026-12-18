@@ -1,5 +1,6 @@
 """Create, close and reopen one disposable macOS file with the installed CLI."""
 
+from lurker_lab.suites.storage.storage_commands import cli_size, method_options
 from contextlib import contextmanager
 import hashlib
 import os
@@ -118,7 +119,7 @@ class MacImageLifecycle:
 
     def terminal(self, label, action, arguments, passphrase, *, backend=None):
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if action == 'create' else ['Passphrase: ']
-        argv = [self.binary, action, '--type', backend or self.backend, *arguments]
+        argv = [self.binary, action, *method_options(backend or self.backend), *arguments]
         mode = self.case.recipe['parameters'].get('terminal_input')
         result = self.case.private_terminal_operation(label, argv, self.case.work, self.environment, self.inputs,
                                                      prompts, [passphrase] * len(prompts), timeout_seconds=90, credential_mode=mode)
@@ -193,7 +194,7 @@ class MacImageLifecycle:
         return observed['uuid']
 
     def close_arguments(self):
-        return [self.binary, 'unmount', '--type', self.backend, self.mountpoint]
+        return [self.binary, 'unmount', '--method', self.backend, self.mountpoint]
 
     def close(self, label, assertion):
         observed = self.observe(label + '-before')
@@ -254,7 +255,7 @@ class MacImageLifecycle:
 
     def create_image(self, passphrase):
         case, expected = self.case, self.case.recipe['parameters']
-        self.terminal('create', 'create', ['--filesystem', expected['filesystem'], str(self.source), expected['size_gb']], passphrase)
+        self.terminal('create', 'create', ['--filesystem', expected['filesystem'], str(self.source), cli_size(expected['size_gb'])], passphrase)
         try:
             self.source_identity = image_identity(self.source, os.getuid())
         except (OSError, ValueError):

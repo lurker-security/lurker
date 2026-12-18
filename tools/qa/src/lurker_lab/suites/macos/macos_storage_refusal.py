@@ -1,5 +1,6 @@
 """Exercise installed storage refusals only on private Mac files and images."""
 
+from lurker_lab.suites.storage.storage_commands import cli_size
 import hashlib
 import os
 from pathlib import Path
@@ -45,9 +46,9 @@ def protect_destination(lifecycle, passphrase):
                and before['file']['links'] == 1 and before['file']['mode'] == 0o100600
                and all(item.get('uid') == os.getuid() and item['valid'] for item in before.values())
                and (not directory or before['directory']['mode'] == 0o40700 and before['directory']['entries'] == 1))
-    operands = [str(source)] if directory else [str(source), case.recipe['parameters']['size_gb']]
+    operands = [str(source)] if directory else [str(source), cli_size(case.recipe['parameters']['size_gb'])]
     prompts = ['Passphrase: ', 'Confirm passphrase: '] if lifecycle.backend == 'apfs' else []
-    result = case.private_terminal_operation('refuse', [lifecycle.binary, 'create', '--type', lifecycle.backend, *operands],
+    result = case.private_terminal_operation('refuse', [lifecycle.binary, 'create', '--method', lifecycle.backend, *operands],
                                              case.work, lifecycle.environment, lifecycle.inputs, prompts,
                                              [passphrase] * len(prompts), timeout_seconds=120)
     terminal_check(case, 'refuse-terminal-protocol', result)
@@ -91,7 +92,7 @@ class StorageRefusals:
         if self.backend in DIRECTORY_ENGINES:
             self.create_directory(passphrase)
         elif self.backend == 'veracrypt':
-            self.terminal('create', 'create', ['--filesystem', 'exfat', str(self.source), '0.5'], passphrase)
+            self.terminal('create', 'create', ['--filesystem', 'exfat', str(self.source), '--size=512MiB'], passphrase)
             self.source_identity = image_identity(self.source, os.getuid())
             case.check('private-vault-created', self.source.stat().st_size == 512 * 1024**2)
         else:

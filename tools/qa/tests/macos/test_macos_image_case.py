@@ -69,7 +69,7 @@ class MacImageCaseControls(unittest.TestCase):
             return dict(record)
 
         def close(identifier, argv, *_):
-            self.assertEqual(argv[1:], ['unmount', '--type', backend, lifecycle.mountpoint])
+            self.assertEqual(argv[1:], ['unmount', '--method', backend, lifecycle.mountpoint])
             actions.append(identifier)
             return case.check(identifier, 0)
 

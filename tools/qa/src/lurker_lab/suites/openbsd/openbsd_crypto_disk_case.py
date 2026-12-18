@@ -145,7 +145,7 @@ class OpenBSDSoftraidDiskCase:
         password = secrets.token_urlsafe(32).encode('ascii')
         device = self.assigned[0]['source']
         member = ['--member', self.assigned[1]['source']] if self.backend == 'raid1c' else []
-        self.terminal('create', ['create', '--type', self.backend, '--filesystem', self.filesystem, '--force', *member, device],
+        self.terminal('create', ['create', '--method', self.backend, '--filesystem', self.filesystem, '--force', *member, device],
                       password)
         created = self.observe_idle('created-disk')['assigned']
         case.add_evidence('created-disk-identity', created)
@@ -160,7 +160,7 @@ class OpenBSDSoftraidDiskCase:
         original = None
         for phase in PHASES:
             self.closing = False
-            options = ['--type', self.backend, *member] if phase == 'write' else ['--type', 'auto']
+            options = ['--method', self.backend, *member] if phase == 'write' else []
             self.terminal(phase, ['mount', *options, device, self.mountpoint], password)
             snapshot = self.observe_open(phase + '-native-mapping')
             mount = self.probe.read_mount(self.mountpoint)
@@ -190,7 +190,7 @@ class OpenBSDSoftraidDiskCase:
         case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
 
     def close_argv(self):
-        return [*self.sudo, self.binary, 'unmount', '--type', self.backend, self.mountpoint]
+        return [*self.sudo, self.binary, 'unmount', '--method', self.backend, self.mountpoint]
 
     def cleanup(self, before, underlay):
         if self.case.retained:

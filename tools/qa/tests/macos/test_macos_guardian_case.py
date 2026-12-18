@@ -50,7 +50,7 @@ class MacGuardianCaseControls(unittest.TestCase):
 
                     def private(label, argv, *args, **kwargs):
                         self.assertEqual(label, 'apple-create')
-                        self.assertEqual(argv[1:-1], ['create', '--type', 'apple', '--filesystem', fs, str(work / 'apple.dmg')])
+                        self.assertEqual(argv[1:-1], ['create', '--method', 'apple', '--filesystem', fs, str(work / 'apple.dmg')])
                         if fault == 'target':
                             (work / 'apple.dmg').symlink_to('absent')
                         if fault == 'stage':
@@ -82,5 +82,5 @@ class MacGuardianCaseControls(unittest.TestCase):
         lifecycle.binary, lifecycle.backend = '/case/installed/lurker', 'veracrypt'
         lifecycle.source = Path('/case/vault.hc')
         lifecycle.mountpoint = '/case/payload/mount'
-        self.assertEqual(lifecycle.close_arguments(), ['/case/installed/lurker', 'unmount', '--type',
+        self.assertEqual(lifecycle.close_arguments(), ['/case/installed/lurker', 'unmount', '--method',
                                                        'veracrypt', '/case/payload/mount'])

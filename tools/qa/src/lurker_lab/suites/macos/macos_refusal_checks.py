@@ -118,7 +118,7 @@ def wrong_passphrase(lifecycle, passphrase):
     before = ciphertext_digest(lifecycle)
     case.add_evidence('wrong-before', {'ciphertext': before, 'underlay': underlay})
     wrong = (b'Y' if passphrase.startswith(b'X') else b'X') + passphrase[1:]
-    refuse(lifecycle, 'wrong', [lifecycle.binary, 'mount', '--type', lifecycle.backend,
+    refuse(lifecycle, 'wrong', [lifecycle.binary, 'mount', '--method', lifecycle.backend,
                                 str(lifecycle.source), lifecycle.mountpoint], wrong)
     case.check('wrong-native-resources-absent', lifecycle.closed_fixture('wrong-closed')
                and mount_root_metadata(point.lstat()) == underlay and not list(point.iterdir()))
@@ -180,7 +180,7 @@ def duplicate_opens(lifecycle, passphrase):
             case.check('duplicate-alias-matches', alias_matches(lifecycle, alias, original))
         try:
             secret = passphrase if directory or lifecycle.backend == 'apfs' else None
-            refuse(lifecycle, label, [lifecycle.binary, 'mount', '--type', lifecycle.backend, str(path), str(point)], secret)
+            refuse(lifecycle, label, [lifecycle.binary, 'mount', '--method', lifecycle.backend, str(path), str(point)], secret)
         finally:
             if path == alias and not case.retained and duplicate_clear(lifecycle) and alias_matches(lifecycle, alias, original):
                 alias.unlink()

@@ -126,7 +126,7 @@ class MacFenceCampaign(MacWorkerLoss):
                 or replacement['device'] != self.underlay['device'] or replacement['inode'] == self.underlay['inode']
                 or not denied(moved, self.underlay)):
             raise ValueError('C07 cannot identify both private directories')
-        argv = [self.binary, 'unmount', '--type', self.backend, str(self.source)]
+        argv = [self.binary, 'unmount', '--method', self.backend, str(self.source)]
         result = case.operation('replacement-close-cli', argv, case.work, self.environment, timeout_seconds=90)
         refused = (result['status'] == 'completed' and result['exit'] == 1
                    and b'Fence restoration refused' in bounded_regular_file(result['log'], 65536))

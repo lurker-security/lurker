@@ -51,12 +51,13 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
         self.assertIn("OPENBSD_FILESYSTEM='ufs1'", administrator_openbsd_veracrypt_source('ufs1'))
 
     def test_the_installed_listing_must_add_the_original_source_and_target_only(self):
-        old = native_session_listing(b'"/old image" mounted at "/old mount"\n')
-        new = native_session_listing(b'"/old image" mounted at "/old mount"\n"/our image" mounted at "/our mount"\n')
+        old = native_session_listing(b'[{"state":"Mounted","source_path":"/old image","mountpoint":"/old mount"}]')
+        new = native_session_listing(b'[{"state":"Mounted","source_path":"/old image","mountpoint":"/old mount"},'
+                                     b'{"state":"Mounted","source_path":"/our image","mountpoint":"/our mount"}]')
         self.assertTrue(owned_native_session(old, new, '/our image', '/our mount'))
         self.assertFalse(owned_native_session(old, new, '/other image', '/our mount'))
         self.assertFalse(owned_native_session([], new, '/our image', '/our mount'))
-        self.assertEqual(native_session_listing(b'No active native volumes.\n'), [])
+        self.assertEqual(native_session_listing(b'[]'), [])
         with self.assertRaises(ValueError):
             native_session_listing(b'Unknown output\n')
 

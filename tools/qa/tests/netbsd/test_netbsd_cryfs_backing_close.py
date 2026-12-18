@@ -16,7 +16,7 @@ class NetBSDCryFSBackingCloseTests(unittest.TestCase):
         self.case = SimpleNamespace(recipe=netbsd_cryfs_namespace_recipe(), retained=[], work=Path("/work"),
                                     check=Mock(side_effect=self.check), add_evidence=Mock(),
                                     private_terminal_operation=Mock(), cleanup_private_terminal_operation=Mock())
-        self.argv = ["/usr/pkg/bin/sudo", "-n", "--", "/usr/pkg/bin/lurker", "unmount", "--type", "auto", self.target]
+        self.argv = ["/usr/pkg/bin/sudo", "-n", "--", "/usr/pkg/bin/lurker", "unmount", self.target]
         self.cli = SimpleNamespace(last_dispatched="open-write", next_action=2, binding=(self.image, self.target),
                                    state={}, environment={}, inputs={}, command_argv=Mock(return_value=self.argv))
         self.fixture = SimpleNamespace(uncertain=False, mount_guard=MagicMock(),

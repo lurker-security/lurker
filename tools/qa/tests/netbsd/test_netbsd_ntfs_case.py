@@ -26,7 +26,7 @@ class NetBSDNtfsCaseTests(unittest.TestCase):
         self.assertIn("/B05/", recipe["requires"][0])
         binary, image, target = "/usr/pkg/bin/lurker", "/work/source/image", "/work/mnt"
         self.assertEqual(storage_cli_command("netbsd", binary, "create", image, target, filesystem="ntfs"),
-                         [binary, "create", "--type", "cgd", "--filesystem", "ntfs", image, "0.5"])
+                         [binary, "create", "--method", "cgd", "--filesystem", "ntfs", image, "--size=512MiB"])
         with self.assertRaisesRegex(ValueError, "unknown installed storage filesystem"):
             storage_cli_command("netbsd", binary, "create", image, target, filesystem="xfs")
 

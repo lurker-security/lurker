@@ -85,7 +85,7 @@ class BSDVeraCryptKeyfile:
         return data
 
     def sessions(self, label, *, cleanup=False):
-        return native_session_listing(self.native(label, [*self.sudo, self.binary, 'list', '--color=never'], cleanup=cleanup))
+        return native_session_listing(self.native(label, [*self.sudo, self.binary, 'sessionList', '--json', '--color=never'], cleanup=cleanup))
 
     def inventory(self, label, *, cleanup=False):
         _, value = capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)
@@ -156,17 +156,17 @@ class BSDVeraCryptKeyfile:
 
     def keyfile_command(self, label, action, keyfile, *, cipher='aes'):
         if action == 'create':
-            command = ['create', '--type', 'veracrypt', '--cipher', cipher, str(self.source), '0.5']
+            command = ['create', '--method', 'veracrypt', '--cipher', cipher, str(self.source), '--size=512MiB']
         else:
-            backend = 'auto' if action == 'open-verify' else 'veracrypt'
-            command = ['mount', '--type', backend, str(self.source), self.mountpoint]
+            backend = 'veracrypt'
+            command = ['mount', '--method', backend, str(self.source), self.mountpoint]
         argv = keyfile_arguments([*self.sudo, self.binary, *command], self.case, action, keyfile)
         result = self.case.private_operation(label, argv, self.case.work, self.environment, self.inputs, timeout_seconds=300)
         terminal_check(self.case, label + '-terminal-protocol', result)
         return result
 
     def close_argv(self):
-        return [*self.sudo, self.binary, 'unmount', '--type', 'veracrypt', self.mountpoint]
+        return [*self.sudo, self.binary, 'unmount', '--method', 'veracrypt', self.mountpoint]
 
     def exercise(self):
         case = self.case

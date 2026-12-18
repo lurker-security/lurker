@@ -86,7 +86,7 @@ def netbsd_mapping_case(case, inputs, identity, state):
 
     case.cleanup = "unknown"
     try:
-        created, result = terminal("cryfs-create", ["create", "--type", "cryfs", str(vault)],
+        created, result = terminal("cryfs-create", ["create", "--method", "cryfs", str(vault)],
                                    ["Passphrase: ", "Confirm passphrase: "])
         try:
             original_vault = mount_root_metadata(vault.lstat())
@@ -95,7 +95,7 @@ def netbsd_mapping_case(case, inputs, identity, state):
         check_command("cryfs-created", created and original_vault.get("uid") == identity.uid
                       and original_vault.get("mode") == 0o40700, result)
 
-        mounted, result = terminal("cryfs-mount", ["mount", "--type", "cryfs", str(vault), str(target)], ["Passphrase: "])
+        mounted, result = terminal("cryfs-mount", ["mount", "--method", "cryfs", str(vault), str(target)], ["Passphrase: "])
         if mounted:
             descriptor = open_mount_directory(str(target))
             try:
@@ -119,7 +119,7 @@ def netbsd_mapping_case(case, inputs, identity, state):
                     if installed.get("bytes_match") is True and installed.get("admin_owned") is True:
                         with MountGuard(str(target), admitted, identity.uid, probe=probe):
                             pass
-                        closed = case.cleanup_operation("cryfs-close", args + ["unmount", "--type", "auto", str(target)],
+                        closed = case.cleanup_operation("cryfs-close", args + ["unmount", str(target)],
                                                         case.work, environment, timeout_seconds=300)
                         close_ok = closed["status"] == "completed" and closed["exit"] == 0 and not case.retained
                 if close_ok:

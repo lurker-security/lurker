@@ -116,7 +116,7 @@ class MacVeraCryptKeyfile(MacImageLifecycle):
 
     def keyfile_command(self, label, action, options, keyfile):
         command = 'create' if action == 'create' else 'mount'
-        argv = keyfile_arguments([self.binary, command, '--type', self.backend, *options], self.case, action, keyfile)
+        argv = keyfile_arguments([self.binary, command, '--method', self.backend, *options], self.case, action, keyfile)
         result = self.case.private_operation(label, argv, self.case.work, self.environment, self.inputs, timeout_seconds=120)
         terminal_check(self.case, label + '-terminal-protocol', result)
         if action == 'changed-keyfile':
@@ -132,7 +132,7 @@ class MacVeraCryptKeyfile(MacImageLifecycle):
                                                         or row.get('mount') == self.mountpoint for row in self.baseline))
         negative = case.recipe['parameters']['negative']
         paths, keys = prepare_binary_keyfiles(case, negative=negative)
-        self.keyfile_command('create', 'create', ['--filesystem', 'exfat', str(self.source), '0.5'],
+        self.keyfile_command('create', 'create', ['--filesystem', 'exfat', str(self.source), '--size=512MiB'],
                              (paths['original.bin'], keys['original.bin']))
         self.source_identity = image_identity(self.source, os.getuid())
         case.check('private-vault-created', self.source.stat().st_size == VERACRYPT_FILE_BYTES)

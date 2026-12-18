@@ -36,7 +36,7 @@ def cryfs_namespace(case, inputs, cli, fixture, payloads):
     try:
         with fixture.mount_guard() as backing:
             backing.check(writable=True)
-            created, good = command("cryfs-created-on-ntfs", ["create", "--type", "cryfs", str(vault)],
+            created, good = command("cryfs-created-on-ntfs", ["create", "--method", "cryfs", str(vault)],
                                     ["Passphrase: ", "Confirm passphrase: "])
             if good:
                 descriptor = open_mount_directory(str(vault))
@@ -45,7 +45,7 @@ def cryfs_namespace(case, inputs, cli, fixture, payloads):
                 finally:
                     os.close(descriptor)
             case.check("cryfs-created-on-ntfs", good, log=created["published_log"], exit_value=created["exit"])
-            opened, good = command("cryfs-mounted", ["mount", "--type", "cryfs", str(vault), str(target)], ["Passphrase: "])
+            opened, good = command("cryfs-mounted", ["mount", "--method", "cryfs", str(vault), str(target)], ["Passphrase: "])
             if good:
                 descriptor = open_mount_directory(str(target))
                 try:
@@ -78,7 +78,7 @@ def cryfs_namespace(case, inputs, cli, fixture, payloads):
                     if installed.get("bytes_match") is True and installed.get("admin_owned") is True:
                         with MountGuard(str(target), mounted, identity.uid, probe=fixture.probe):
                             pass
-                        result = case.cleanup_operation("cryfs-close", args + ["unmount", "--type", "auto", str(target)],
+                        result = case.cleanup_operation("cryfs-close", args + ["unmount", str(target)],
                                                         case.work, environment, timeout_seconds=300)
                         closed = result["status"] == "completed" and result["exit"] == 0 and not case.retained
                 if closed and mount_root_metadata(target.lstat()) == original_target:

@@ -79,7 +79,7 @@ class MacDeviceRefusal(MacVirtualPartition):
         force = [] if label == 'no-force' else ['--force']
         before = self.verify(label + '-before')
         result = case.private_terminal_operation(
-            label, [self.binary, 'create', '--type', 'apfs', *force, target], case.work, self.environment, self.inputs,
+            label, [self.binary, 'create', '--method', 'apfs', *force, target], case.work, self.environment, self.inputs,
             ['Passphrase: ', 'Confirm passphrase: '], [passphrase, passphrase], timeout_seconds=90)
         terminal_check(case, label + '-terminal-protocol', result)
         case.check(label + '-exit', result['exit'])

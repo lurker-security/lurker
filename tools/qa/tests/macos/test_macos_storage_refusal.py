@@ -132,7 +132,7 @@ class MacStorageRefusalControls(unittest.TestCase):
                 fixture.exercise(SECRET)
                 case = fixture.case
                 request = case.private_terminal_operation.call_args.args
-                self.assertEqual(request[1], [fixture.binary, 'mount', '--type', backend, str(fixture.source), fixture.mountpoint])
+                self.assertEqual(request[1], [fixture.binary, 'mount', '--method', backend, str(fixture.source), fixture.mountpoint])
                 self.assertEqual(len(request[6]), 1)
                 self.assertNotEqual(request[6], [SECRET])
                 self.assertEqual([call.args[0] for call in fixture.terminal.call_args_list], ['create', 'open', 'reopen'])
@@ -234,7 +234,7 @@ class MacStorageRefusalControls(unittest.TestCase):
                 def inspect(label, argv, work, environment, inputs, prompts, credentials, **kwargs):
                     self.assertEqual(label, 'busy')
                     self.assertEqual(os.getcwd(), fixture.mountpoint)
-                    self.assertEqual(argv, [fixture.binary, 'unmount', '--type', backend, fixture.mountpoint])
+                    self.assertEqual(argv, [fixture.binary, 'unmount', '--method', backend, fixture.mountpoint])
                     self.assertEqual((prompts, credentials), ([], []))
                     return command.return_value
 
@@ -266,7 +266,7 @@ class MacStorageRefusalControls(unittest.TestCase):
                 case = fixture.case
                 self.assertEqual([row['id'] for row in case.pending], ['cleanup-complete'])
                 request = case.private_terminal_operation.call_args.args
-                self.assertEqual(request[1][:5], [fixture.binary, 'create', '--type', backend, str(fixture.source)])
+                self.assertEqual(request[1][:5], [fixture.binary, 'create', '--method', backend, str(fixture.source)])
                 self.assertNotIn('--force', request[1])
                 self.assertEqual(request[6], [SECRET, SECRET] if backend == 'apfs' else [])
                 self.assertEqual(fixture.closed_fixture.call_count, 2)

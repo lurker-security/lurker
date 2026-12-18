@@ -91,7 +91,7 @@ class BSDVeraCryptProfile(BSDVeraCryptRefusal):
     def exercise(self):
         case, parameters = self.case, self.case.recipe['parameters']
         keyfile = parameters['credential'] == 'keyfile'
-        create = ['--cipher', parameters['cipher'], self.source, '0.5']
+        create = ['--cipher', parameters['cipher'], self.source, '--size=512MiB']
         if keyfile:
             paths, initial = prepare_binary_keyfiles(case, negative=False)
             created = self.keyfile_command('create', 'create', (paths['original.bin'], initial['original.bin']), cipher=parameters['cipher'])

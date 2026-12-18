@@ -98,7 +98,7 @@ class MacWorkerFixture(unittest.TestCase):
         self.events.append(('payload', phase))
 
     def operation(self, label, argv, *args, **kwargs):
-        self.assertEqual(argv, [self.life.binary, 'unmount', '--type', self.life.backend, str(self.life.source)])
+        self.assertEqual(argv, [self.life.binary, 'unmount', '--method', self.life.backend, str(self.life.source)])
         self.events.append((label, None))
         self.active = False
         if self.result is not None:
@@ -221,7 +221,7 @@ class FenceCampaignControls(MacWorkerFixture):
     def operation(self, label, argv, *args, **kwargs):
         self.assertFalse(self.active)
         if label == 'replacement-close-cli':
-            self.assertEqual(argv, [self.life.binary, 'unmount', '--type', 'cryptomator', str(self.life.source)])
+            self.assertEqual(argv, [self.life.binary, 'unmount', '--method', 'cryptomator', str(self.life.source)])
             self.events.append((label, None))
             self.assertNotEqual(self.point.lstat().st_ino, self.life.underlay['inode'])
             if self.damage == 'replacement':

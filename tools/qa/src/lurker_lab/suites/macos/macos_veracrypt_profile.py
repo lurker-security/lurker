@@ -52,7 +52,7 @@ class MacVeraCryptProfile(MacVeraCryptKeyfile):
         case.check('engine-baseline-readable', not any(row['source'] == str(self.source)
                                                         or row.get('mount') == self.mountpoint for row in self.baseline))
         keyfile = parameters['credential'] == 'keyfile'
-        create = ['--cipher', parameters['cipher'], '--filesystem', 'exfat', str(self.source), '0.5']
+        create = ['--cipher', parameters['cipher'], '--filesystem', 'exfat', str(self.source), '--size=512MiB']
         if keyfile:
             paths, initial = prepare_binary_keyfiles(case, negative=False)
             self.keyfile_command('create', 'create', create, (paths['original.bin'], initial['original.bin']))

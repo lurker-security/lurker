@@ -48,7 +48,7 @@ class MacPreferencesTests(unittest.TestCase):
             self.assertEqual(lifecycle.cleanup(), {'clean': True})
         lifecycle.case.cleanup_operation.assert_called_once_with(
             'preferences-restore-detached-fence',
-            ['/installed/lurker', 'unmount', '--type', 'cryptomator', str(lifecycle.source)],
+            ['/installed/lurker', 'unmount', '--method', 'cryptomator', str(lifecycle.source)],
             lifecycle.case.work, lifecycle.environment, timeout_seconds=30)
         cleanup.assert_called_once_with(lifecycle.case)
         self.assertEqual(lifecycle.case.status, 'FAIL')
@@ -141,7 +141,7 @@ class MacPreferencesTests(unittest.TestCase):
                 values = []
 
                 def terminal(label, argv, cwd, env, inputs, prompts, credentials, **options):
-                    self.assertEqual(argv[1:4], ['create' if label == 'cancelled-create' else 'mount', '--type', 'cryfs'])
+                    self.assertEqual(argv[1:4], ['create' if label == 'cancelled-create' else 'mount', '--method', 'cryfs'])
                     self.assertEqual((prompts, options['credential_mode']), (['Passphrase: '], 'passphrase-entry'))
                     values.extend(credentials)
                     if label == 'cancelled-create':

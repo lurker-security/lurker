@@ -29,14 +29,14 @@ def volume_command(action, binary, mountpoint, *, case_id='F06'):
     filesystem, _ = SHUTDOWN_CASES[case_id]
     source = mountpoint.with_name('vault.img')
     if action == 'create':
-        operands = ['--filesystem', filesystem, str(source), '0.5']
+        operands = ['--filesystem', filesystem, str(source), '--size=512MiB']
     elif action == 'mount':
         operands = [str(source), str(mountpoint)]
     elif action == 'unmount':
         operands = [str(source)]
     else:
         raise ValueError('unknown FreeBSD shutdown CLI action')
-    return [binary, action, '--type', 'geli', '--color=never', *operands]
+    return [binary, action, '--method', 'geli', '--color=never', *operands]
 
 
 def verify_fixture(action, mountpoint, uid):

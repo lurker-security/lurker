@@ -136,7 +136,7 @@ class MacPreferencesLifecycle(MacImageLifecycle):
         # The release command can archive a backend failure and return nonzero
         # after successfully restoring the exact original mountpoint.
         result = self.case.cleanup_operation('preferences-restore-detached-fence',
-            [self.binary, 'unmount', '--type', 'cryptomator', str(self.source)],
+            [self.binary, 'unmount', '--method', 'cryptomator', str(self.source)],
             self.case.work, self.environment, timeout_seconds=30)
         if (result['status'] != 'completed' or self.case.retained
                 or not self.closed('preferences-fence-released', cleanup=True)
@@ -271,7 +271,7 @@ class MacPreferencesLifecycle(MacImageLifecycle):
                     and not directory_preferences.case_sessions(self.source.with_name('cancelled'), point))
 
         def argv(action, operands):
-            return [self.binary, action, '--type', self.backend, *map(str, operands)]
+            return [self.binary, action, '--method', self.backend, *map(str, operands)]
 
         if not released('credential-before-refusals'):
             raise ValueError('The original closed CryFS fixture changed')

@@ -61,7 +61,7 @@ class BSDVeraCryptRefusal(BSDVeraCryptKeyfile):
     payload_bytes = b'Lurker native VeraCrypt refusal proof.\n'
 
     def terminal(self, label, action, operands, secret, *, backend='veracrypt'):
-        argv = [*self.sudo, self.binary, action, '--type', backend, *map(str, operands)]
+        argv = [*self.sudo, self.binary, action, '--method', backend, *map(str, operands)]
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if action == 'create' else ['Passphrase: ']
         result = self.case.private_terminal_operation(label, argv, self.case.work, self.environment, self.inputs,
                                                       prompts, [secret] * len(prompts), timeout_seconds=300)
@@ -125,7 +125,7 @@ class BSDVeraCryptRefusal(BSDVeraCryptKeyfile):
             case.check('duplicate-fixture-ready', current.get('valid') is True and not os.path.ismount(other)
                        and self.observe('duplicate-source', alias=alias) == self.volume)
             for label, source in zip(DUPLICATES, (self.source, alias), strict=True):
-                argv = [*self.sudo, self.binary, 'mount', '--type', 'veracrypt', str(source), str(other)]
+                argv = [*self.sudo, self.binary, 'mount', '--method', 'veracrypt', str(source), str(other)]
                 result = case.private_operation(label, argv, case.work, self.environment, self.inputs, timeout_seconds=90)
                 terminal_check(case, label + '-terminal-protocol', result)
                 case.check(label + '-refused', type(result['exit']) is int and result['exit'] > 0
@@ -149,7 +149,7 @@ class BSDVeraCryptRefusal(BSDVeraCryptKeyfile):
         case = self.case
         secret = secrets.token_urlsafe(24).encode('ascii')
         self.source.parent.mkdir(mode=0o700)
-        created = self.terminal('create', 'create', ['--cipher', 'aes', self.source, '0.5'], secret)
+        created = self.terminal('create', 'create', ['--cipher', 'aes', self.source, '--size=512MiB'], secret)
         case.check('create-exit', created['exit'])
         self.original = self.source_record()
         case.check('created-source-owned', True)

@@ -12,8 +12,8 @@ class FreeBSDShutdownCliTests(unittest.TestCase):
     def test_commands_keep_geli_xfs_and_the_assigned_paths(self):
         mount = cli.FIXTURE_ROOT / 'request/mount point'
         create = cli.volume_command('create', cli.CLI, mount)
-        self.assertEqual(create, [cli.CLI, 'create', '--type', 'geli', '--color=never', '--filesystem',
-                                  'xfs', str(mount.with_name('vault.img')), '0.5'])
+        self.assertEqual(create, [cli.CLI, 'create', '--method', 'geli', '--color=never', '--filesystem',
+                                  'xfs', str(mount.with_name('vault.img')), '--size=512MiB'])
         self.assertEqual(cli.volume_command('mount', cli.CLI, mount)[-2:], [str(mount.with_name('vault.img')), str(mount)])
         self.assertEqual(cli.volume_command('unmount', cli.CLI, mount)[-1], str(mount.with_name('vault.img')))
         self.assertNotIn('--force', create)

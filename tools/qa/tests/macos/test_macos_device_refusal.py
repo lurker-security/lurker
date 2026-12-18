@@ -60,7 +60,7 @@ class MacDeviceRefusalControls(unittest.TestCase):
             fixture.exercise(b'private')
         self.assertEqual(self.steps[-1], 'installed-source-unchanged')
         requests = self.case.private_terminal_operation.call_args_list
-        prefix = ['/installed/lurker', 'create', '--type', 'apfs']
+        prefix = ['/installed/lurker', 'create', '--method', 'apfs']
         self.assertEqual([request.args[1] for request in requests],
                          [prefix + ['/dev/disk77s2'], prefix + ['--force', '/dev/disk77'],
                           prefix + ['--force', '/dev/disk77s2']])

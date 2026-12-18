@@ -63,4 +63,4 @@ class NetBSDMappingCaseTests(unittest.TestCase):
             self.assertTrue(next(call.args[1] for call in case.check.call_args_list if call.args[0] == "cryfs-mounted"))
             self.assertIn(unittest.mock.call("cryfs-ordinary-io", True), case.check.call_args_list)
             self.assertIn(unittest.mock.call("shared-writable-mapping-unsupported", True), case.check.call_args_list)
-            self.assertEqual(case.cleanup_operation.call_args.args[1][-4:-1], ["unmount", "--type", "auto"])
+            self.assertEqual(case.cleanup_operation.call_args.args[1][-2], "unmount")

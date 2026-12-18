@@ -1,5 +1,6 @@
 """Run the full V01 workload on an Apple or VeraCrypt ext4 file vault."""
 
+from lurker_lab.suites.storage.storage_commands import cli_size
 import os
 from pathlib import Path
 import stat
@@ -189,7 +190,7 @@ class MacExt4Storage(MacImageLifecycle):
             headers = None
         else:
             size = case.recipe['parameters']['size_gb']
-            self.terminal('create', 'create', ['--cipher', 'aes', '--filesystem', 'ext4', str(self.source), size], passphrase)
+            self.terminal('create', 'create', ['--cipher', 'aes', '--filesystem', 'ext4', str(self.source), cli_size(size)], passphrase)
             self.source_identity = image_identity(self.source, self.identity.uid)
             case.check('private-image-created', self.source.lstat().st_size == VERACRYPT_FILE_BYTES)
             case.check('create-left-image-detached', self.detached('created'))
@@ -199,7 +200,7 @@ class MacExt4Storage(MacImageLifecycle):
         original = None
         for phase in PHASES:
             self.terminal(phase, 'mount', [str(self.source), self.mountpoint], passphrase,
-                          backend=self.backend if phase == 'write' else 'auto')
+                          backend=self.backend if phase == 'write' or self.backend == 'veracrypt' else 'auto')
             self.volume = self.observe(phase + '-mounted')
             original = original or self.volume['filesystem']
             case.check(phase + '-original-native-mount', original == self.volume['filesystem'])

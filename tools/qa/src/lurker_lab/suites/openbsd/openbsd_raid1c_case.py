@@ -90,7 +90,7 @@ class OpenBSDRaid1c:
         return bounded_regular_file(result['log'], 1024**2)
 
     def sessions(self, label, *, cleanup=False):
-        return native_session_listing(self.native(label, [*self.sudo, self.binary, 'list', '--color=never'], cleanup=cleanup))
+        return native_session_listing(self.native(label, [*self.sudo, self.binary, 'sessionList', '--json', '--color=never'], cleanup=cleanup))
 
     def released(self, label, *, cleanup=False):
         _, inventory = capture_storage(self.case, self.inputs, self.identity, self.environment, label + '-inventory',
@@ -135,10 +135,10 @@ class OpenBSDRaid1c:
         return load_json(snapshot)
 
     def close_argv(self):
-        return [*self.sudo, self.binary, 'unmount', '--type', 'raid1c', str(self.target)]
+        return [*self.sudo, self.binary, 'unmount', '--method', 'raid1c', str(self.target)]
 
     def mount_command(self, *, primary=None, peer=None, target=None):
-        return ['mount', '--type', 'raid1c', '--member', str(peer or self.peer),
+        return ['mount', '--method', 'raid1c', '--member', str(peer or self.peer),
                 str(primary or self.image), str(target or self.target)]
 
     def create(self, password, *, filesystem=None):
@@ -146,7 +146,7 @@ class OpenBSDRaid1c:
         self.sources.parent.mkdir(mode=0o700, exist_ok=True)
         self.sources.mkdir(mode=0o700)
         arguments = ['--filesystem', filesystem] if filesystem is not None else []
-        self.terminal('create', ['create', '--type', 'raid1c', *arguments, '--member', str(self.peer), str(self.image), '0.5'],
+        self.terminal('create', ['create', '--method', 'raid1c', *arguments, '--member', str(self.peer), str(self.image), '--size=512MiB'],
                       ['Passphrase: ', 'Confirm passphrase: '], password)
         self.original = {path.name: self.private_record(path, image=True) for path in (self.image, self.peer)}
         self.descriptor_record = self.private_record(self.descriptor, image=False)
@@ -331,7 +331,7 @@ class OpenBSDRaid1c:
     def open_storage_phase(self, phase, password, original_fs):
         self.close_dispatched = False
         command = (self.mount_command() if phase == 'write'
-                   else ['mount', '--type', 'auto', str(self.image), self.mountpoint])
+                   else ['mount', str(self.image), self.mountpoint])
         self.terminal(phase, command, ['Passphrase: '], password)
         snapshot = self.observe_open(phase + '-native-raid1c')
         mount = self.probe.read_mount(self.mountpoint)
@@ -404,7 +404,7 @@ class OpenBSDRaid1c:
         initial = self.hashes()
         case.check('only-assigned-member-present', not os.path.lexists(missing)
                    and self.private_record(active, image=True) == self.original[active.name])
-        ordinary = ['mount', '--type', 'auto', str(self.image), str(self.target)]
+        ordinary = ['mount', str(self.image), str(self.target)]
         result = case.private_operation('ordinary-open', [*self.sudo, self.binary, *ordinary], case.work,
                                         self.environment, self.inputs, timeout_seconds=90)
         terminal_check(case, 'ordinary-open-terminal-protocol', result)
@@ -415,7 +415,7 @@ class OpenBSDRaid1c:
                    and not os.path.lexists(missing))
         self.survivor_slot = slot
         self.close_dispatched = False
-        command = ['mount', '--type', 'raid1c', '--degraded', str(active), str(self.target)]
+        command = ['mount', '--method', 'raid1c', '--degraded', str(active), str(self.target)]
         self.terminal('degraded-open', command, ['Passphrase: '], password)
         snapshot = self.observe_open('degraded-native-raid1c')
         case.add_evidence('raid1c-degraded-native-volume', snapshot | {'original_survivor_slot': slot})
@@ -435,7 +435,7 @@ class OpenBSDRaid1c:
         key_identity = self.private_record(keyfile, image=False)
         commands = {
             'duplicate-member': self.mount_command(peer=self.image),
-            'crypto-keyfile': ['create', '--type', 'softraid', '--key-file', str(keyfile), str(rejected), '0.5'],
+            'crypto-keyfile': ['create', '--method', 'softraid', '--key-file', str(keyfile), str(rejected), '--size=512MiB'],
         }
         for label, argv in commands.items():
             result = case.private_operation(label, [*self.sudo, self.binary, *argv], case.work,

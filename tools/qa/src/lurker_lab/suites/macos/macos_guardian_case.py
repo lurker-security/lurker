@@ -1,5 +1,6 @@
 """Check VeraCrypt file lifecycles and Apple image refusals with the native Mac guardian."""
 
+from lurker_lab.suites.storage.storage_commands import cli_size
 import base64
 import os
 from pathlib import Path
@@ -108,7 +109,7 @@ class MacVeraCryptLifecycle(MacImageLifecycle):
         self.baseline_sessions = registry_sessions()
         self.baseline_mounts = sorted(self.mounts('veracrypt-before').splitlines())
         self.terminal('create', 'create', ['--filesystem', self.filesystem, str(self.source),
-                                         case.recipe['parameters']['size_gb']], passphrase)
+                                         cli_size(case.recipe['parameters']['size_gb'])], passphrase)
         self.source_identity = image_identity(self.source, self.identity.uid)
         self.session = session_path(self.source_identity)
         recorded = self.source.lstat()
@@ -173,7 +174,7 @@ class MacGuardianLifecycle(MacVeraCryptLifecycle):
             raise ValueError('The Apple image refusal needs a fresh private target')
         expected_bytes = parameters['image_mib'] * 1024**2
         before = self.closed_ciphertext(expected_bytes)
-        argv = [self.binary, 'create', '--type', 'apple', '--filesystem', self.filesystem, str(target), parameters['size_gb']]
+        argv = [self.binary, 'create', '--method', 'apple', '--filesystem', self.filesystem, str(target), cli_size(parameters['size_gb'])]
         result = case.private_operation('apple-create', argv, case.work, self.environment, self.inputs, timeout_seconds=90)
         terminal_check(case, 'apple-create-terminal-protocol', result)
         case.check('apple-create-exit', result['exit'])

@@ -1,5 +1,6 @@
 """Run V01 through the admitted native Mac VeraCrypt file routes."""
 
+from lurker_lab.suites.storage.storage_commands import cli_size
 import os
 from pathlib import Path
 import stat
@@ -95,7 +96,7 @@ def exercise_veracrypt_storage(lifecycle, passphrase):
     headers = lifecycle.header_digests() if native_type is not None else None
     original = None
     for phase in PHASES:
-        backend = 'veracrypt' if phase == 'write' else 'auto'
+        backend = 'veracrypt'
         lifecycle.terminal(phase, 'mount', [str(lifecycle.source), lifecycle.mountpoint], passphrase, backend=backend)
         lifecycle.volume = lifecycle.observe(phase + '-mounted')
         if native_type == 'zfs':
@@ -163,7 +164,7 @@ class MacNativeVeraCryptStorage(MacVeraCryptProfile):
     def create_vault(self, passphrase):
         parameters = self.case.recipe['parameters']
         self.terminal('create', 'create', ['--cipher', 'aes', '--filesystem', self.filesystem, str(self.source),
-                                         parameters['size_gb']], passphrase)
+                                         cli_size(parameters['size_gb'])], passphrase)
         self.source_identity = image_identity(self.source, self.identity.uid)
         self.case.check('private-vault-created', self.source.stat().st_size == VERACRYPT_FILE_BYTES)
         self.case.check('create-left-no-attachment', self.detached('after-create'))

@@ -109,15 +109,15 @@ class DragonFlyLuks1Partition:
         case = self.case
         source = self.partition['source']
         secret = secrets.token_urlsafe(32).encode('ascii')
-        self.terminal('create', ['create', '--type', 'luks1', '--cipher', 'aes', '--filesystem', self.filesystem, '--force', source],
+        self.terminal('create', ['create', '--method', 'luks1', '--cipher', 'aes', '--filesystem', self.filesystem, '--force', source],
                       ['Passphrase: ', 'Confirm passphrase: '], secret)
         observed = self.observe('header', 'created-partition')
         self.metadata = (observed or {}).get('metadata')
         case.check('original-luks1-metadata-bound', self.metadata is not None)
         original_filesystem = None
         for phase in PHASES:
-            backend = 'luks1' if phase == 'write' else 'auto'
-            self.terminal(phase, ['mount', '--type', backend, source, self.mountpoint], ['Passphrase: '], secret)
+            backend = 'luks1'
+            self.terminal(phase, ['mount', '--method', backend, source, self.mountpoint], ['Passphrase: '], secret)
             self.current = self.observe('mounted', phase + '-mapped-partition')
             live = (self.current or {}).get('mounted')
             mount = self.probe.read_mount(self.mountpoint) if live is not None else {}
@@ -187,7 +187,7 @@ class DragonFlyLuks1Partition:
         mountpoint.mkdir(mode=0o700)
         self.mountpoint = str(mountpoint)
         original_leaf = mount_root_metadata(mountpoint.lstat())
-        self.close_argv = [self.sudo, '-n', '--', self.binary, 'unmount', '--type', 'luks1', self.mountpoint]
+        self.close_argv = [self.sudo, '-n', '--', self.binary, 'unmount', '--method', 'luks1', self.mountpoint]
         case.cleanup = 'unknown'
         try:
             self.exercise(payloads)

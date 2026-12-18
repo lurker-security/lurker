@@ -18,7 +18,7 @@ class DragonFlyFolderLifecycleTests(unittest.TestCase):
         lifecycle.point = Path('/var/db/lurker-lab/dfly-h2/test-transaction/payload/mount')
         lifecycle.environment = {'PATH': '/usr/local/bin:/usr/bin:/bin'}
         lifecycle.case = SimpleNamespace(work=Path('/private/case'), operation=Mock(), cleanup_operation=Mock())
-        argv = [lifecycle.sudo, '-n', '--', lifecycle.cli, 'unmount', '--type', lifecycle.backend, str(lifecycle.vault)]
+        argv = [lifecycle.sudo, '-n', '--', lifecycle.cli, 'unmount', '--method', lifecycle.backend, str(lifecycle.vault)]
         lifecycle.close_fault_through_cli()
         lifecycle.case.operation.assert_called_once_with('fault-close-cli', argv, lifecycle.case.work,
                                                          lifecycle.environment, timeout_seconds=150)
