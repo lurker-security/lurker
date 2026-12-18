@@ -1,0 +1,67 @@
+import { Palette } from "std-widgets.slint";
+
+export enum Appearance { dark, light, system }
+
+export global Style {
+    in-out property <float> z: 1;
+    in-out property <Appearance> appearance: Appearance.dark;
+    // Leave Slint's native palette bound to the desktop so System stays live.
+    out property <bool> light: appearance == Appearance.light
+        || (appearance == Appearance.system && Palette.color-scheme == ColorScheme.light);
+    out property <string> mono: "JetBrains Mono";
+
+    // The navigation rail always uses light text on charcoal.
+    out property <color> rail: light ? #171719 : #151517;
+    out property <color> rail-ink: #f7f6f5;
+    out property <color> rail-edge: #323235;
+    out property <color> ink: light ? #171719 : rail-ink;
+    out property <color> secondary: light ? #565860 : #bab8b8;
+    out property <color> hint: light ? #696c75 : #928f90;
+    out property <color> accent: light ? #bd2030 : oklch(49%, 47%, 23deg);
+    out property <color> highlight: light ? #b51c2b : oklch(74%, 42%, 23deg);
+    out property <color> warning: light ? #b51c2b : #ff796b;
+
+    out property <color> paper: light ? #f2f3f5 : #1d1d1f;
+    out property <color> bar: light ? #fafbfc : #19191b;
+    out property <color> edge: light ? #dadce0 : #323235;
+    out property <color> panel: light ? white : #2b2b2e;
+    out property <color> panel-edge: light ? edge : #39393c;
+    out property <color> divider: light ? #e4e5e9 : #3b3b3e;
+    out property <color> field: light ? #f7f8fa : #1d1d1f;
+    out property <color> field-edge: light ? #cfd2d9 : #424245;
+    out property <color> selector: light ? field : #404044;
+    out property <color> selector-edge: light ? field-edge : #535357;
+    out property <color> selector-hover: light ? #9598a1 : #727278;
+    out property <color> flag-edge: light ? #8c8f98 : #666466;
+    out property <color> popover: light ? white : #101012;
+    out property <color> popover-shadow: light ? #14141b30 : #000000aa;
+    out property <color> option-hover: light ? #eceef2 : #343337;
+    out property <color> option-selected: light ? #fbe9ec : #402120;
+
+    out property <color> tabs: light ? #e6e7eb : #0f0f10;
+    out property <color> tabs-edge: light ? edge : #2e2e31;
+    out property <color> tab: light ? white : #414145;
+    out property <color> tab-ink: light ? ink : white;
+    out property <color> tab-edge: light ? #d0d2d8 : #57575c;
+    out property <color> tab-hover: light ? #f2f3f6 : #28282a;
+    out property <color> tab-label: light ? secondary : #bebec4;
+    out property <color> tab-icon: light ? secondary : #aaaab0;
+    out property <color> zoom: light ? secondary : #c7c7cb;
+    out property <color> zoom-hover: light ? #e6e7eb : #363638;
+
+    out property <color> primary: light ? accent : #bd2531;
+    out property <color> primary-hover: light ? #a11826 : #de3f43;
+    out property <color> button: light ? white : #303032;
+    out property <color> button-edge: light ? #cfd2d9 : #434145;
+    out property <color> button-hover: light ? #eceef2 : #424244;
+    out property <color> disabled: light ? #dbdce1 : #444347;
+    out property <color> drop: light ? #fff5f6 : #321d21;
+    out property <color> drop-active: light ? #fbe0e4 : #521923;
+    out property <color> drop-edge: light ? #e6b3ba : #64343a;
+
+    out property <color> busy-overlay: light ? #e4e6eb99 : #101012a0;
+    out property <color> overlay: light ? #11131a70 : #050506c9;
+    out property <color> dialog: light ? white : paper;
+    out property <color> dialog-edge: light ? edge : #47474b;
+    out property <color> dialog-shadow: light ? #11131a36 : #000000bb;
+}

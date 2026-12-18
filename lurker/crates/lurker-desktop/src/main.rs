@@ -435,7 +435,7 @@ mod tests {
         window
     }
 
-    fn render(window: &Rc<MinimalSoftwareWindow>) {
+    fn render(window: &Rc<MinimalSoftwareWindow>) -> Vec<Rgb565Pixel> {
         let events = std::mem::take(&mut *TEST_EVENTS.lock().unwrap());
         for event in events {
             event();
@@ -443,12 +443,13 @@ mod tests {
         slint::platform::update_timers_and_animations();
         slint::private_unstable_api::re_exports::ChangeTracker::run_change_handlers();
         window.request_redraw();
-        let _ = window.draw_if_needed(|renderer| {
-            let mut buffer = vec![Rgb565Pixel::default(); 1280 * 900];
-            renderer.render(buffer.as_mut_slice(), 1280);
+        let mut buffer = vec![Rgb565Pixel::default(); 1280 * 900];
+        window.draw_if_needed(|renderer| {
+            renderer.render(&mut buffer, 1280);
         });
         slint::platform::update_timers_and_animations();
         slint::private_unstable_api::re_exports::ChangeTracker::run_change_handlers();
+        buffer
     }
 
     fn snapshot(window: &Rc<MinimalSoftwareWindow>, name: &str) {
@@ -476,6 +477,50 @@ mod tests {
         assert!(logic::drop_path(std::slice::from_ref(&file)).is_ok());
         assert!(logic::drop_path(&[file.clone(), file.clone()]).is_err());
         assert!(logic::drop_path(&[file.parent().unwrap().into()]).is_err());
+    }
+
+    #[test]
+    fn theme_button_changes_only_the_workspace_on_all_tabs() {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        let toggle = || {
+            let position = slint::LogicalPosition::new(190., 36.);
+            let button = PointerEventButton::Left;
+            w.window()
+                .dispatch_event(WindowEvent::PointerPressed { position, button });
+            w.window()
+                .dispatch_event(WindowEvent::PointerReleased { position, button });
+        };
+        for tab in 0..3 {
+            w.invoke_change_tab(tab);
+            let action = w.get_action();
+            let method = w.get_method();
+            update(&w, 0, "draft".into());
+            let dark = render(&surface);
+            assert_eq!(w.get_appearance(), Appearance::Dark);
+            toggle();
+            let light = render(&surface);
+            assert_eq!(w.get_appearance(), Appearance::Light);
+            let red = |pixels: &[Rgb565Pixel], x: usize| {
+                let rgb: slint::Rgb8Pixel = pixels[120 * 1280 + x].into();
+                rgb.r
+            };
+            // Sample the rail and the empty workspace gutter, away from text.
+            assert!(red(&dark, 2) < 40 && red(&light, 2) < 40);
+            assert!(red(&dark, 260) < 40 && red(&light, 260) > 230);
+            toggle();
+            render(&surface);
+            assert_eq!(w.get_appearance(), Appearance::Dark);
+            assert_eq!(w.get_tab(), tab);
+            assert_eq!(w.get_method(), method);
+            assert_eq!(w.get_action(), action);
+            assert_eq!(w.get_fields().row_data(0).unwrap().value, "draft");
+        }
+        w.hide().unwrap();
     }
 
     #[test]
