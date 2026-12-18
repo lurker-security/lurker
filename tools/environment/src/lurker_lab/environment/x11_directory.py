@@ -10,7 +10,7 @@ from .packages import command
 
 
 DIRECTORY = Path('/tmp/.X11-unix')
-SYSTEMS = {'dragonflybsd': 'DragonFly', 'netbsd': 'NetBSD'}
+SYSTEMS = {'dragonflybsd': 'DragonFly', 'netbsd': 'NetBSD', 'openbsd': 'OpenBSD'}
 EXPECTED = {'directory': True, 'uid': 0, 'gid': 0, 'mode': 0o1777}
 CONFIGURE = '''
 set -eu
@@ -37,7 +37,7 @@ def prepare(identity, journal, *, apply):
     before = snapshot()
     changes = []
     if before != EXPECTED and apply:
-        prefix = 'dragonfly' if identity.host_id == 'dragonflybsd' else 'netbsd'
+        prefix = 'dragonfly' if identity.host_id == 'dragonflybsd' else identity.host_id
         step_id = prefix + '-x11-directory'
         step = {'id': step_id, 'owner': 'root', 'before': before,
                 'requested': EXPECTED, 'status': 'started'}

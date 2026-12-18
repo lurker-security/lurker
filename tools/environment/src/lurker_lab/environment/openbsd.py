@@ -2,8 +2,13 @@
 
 import inspect
 import json
+import os
+import subprocess
+import tarfile
+import tempfile
 from pathlib import Path
 
+from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.openbsd_configuration import NATIVE_PYTHON, OBSERVE, observe_memory, protected_path
 from .packages import command
@@ -91,3 +96,41 @@ def prepare(identity, journal, *, apply, owner):
         changes.append(step)
         return changes, observed
     return changes, before
+
+# A headless installation may have xbase and xshare but no xserv set.
+XVFB = Path('/usr/X11R6/bin/Xvfb')
+XSERV = {'url': 'https://cdn.openbsd.org/pub/OpenBSD/8.0/amd64/xserv80.tgz',
+         'bytes': 12021505, 'sha256': '2aaf32fc22e987d36dd2f0b8182a557eaa1b03e76a6d7c43c6a56776c83b9a45'}
+INSTALL_XVFB = OBSERVE + r"""
+import hashlib, json, os, sys, tempfile
+data = sys.stdin.buffer.read(2570161)
+if len(data) != 2570160 or hashlib.sha256(data).hexdigest() != '679c712d6469250c93442aa0af218acebad8fc26d09cf3cb71f7c34aba46f643':
+    raise ValueError('unexpected Xvfb payload')
+destination = protected_path('/usr/X11R6/bin', True)
+with tempfile.NamedTemporaryFile(dir=destination) as temporary:
+    temporary.write(data)
+    temporary.flush()
+    os.fchmod(temporary.fileno(), 0o755)
+    os.fsync(temporary.fileno())
+    observe_memory(int(sys.argv[1]), json.loads(sys.argv[2]))
+    os.link(temporary.name, destination / 'Xvfb')
+"""
+
+
+def prepare_xvfb(identity, journal, *, apply, owner):
+    changes = []
+    if (apply and not os.path.lexists(XVFB)
+            and (identity.system, identity.release, identity.arch) == ('OpenBSD', '8.0', 'amd64')):
+        protected_path(NATIVE_PYTHON)
+        with tempfile.TemporaryDirectory(dir=journal) as scratch:
+            with tarfile.open(fetch_pinned(XSERV, scratch), 'r:gz') as archive:
+                member = archive.getmember('./usr/X11R6/bin/Xvfb')
+                if not member.isfile() or member.size != 2570160:
+                    raise ValueError('unexpected Xvfb member in OpenBSD xserv80')
+                payload = archive.extractfile(member).read()
+        subprocess.run([identity.sudo, '-n', NATIVE_PYTHON, '-I', '-S', '-B', '-c', INSTALL_XVFB,
+                        str(identity.uid), json.dumps(owner)], input=payload, capture_output=True, check=True, timeout=60)
+        if not os.access(protected_path(XVFB), os.X_OK):
+            raise RuntimeError('OpenBSD xserv80 did not supply an executable Xvfb')
+        changes.append({'id': 'openbsd-xvfb', 'owner': 'root', 'source': XSERV, 'status': 'ready'})
+    return changes, XVFB.is_file() and os.access(XVFB, os.X_OK)

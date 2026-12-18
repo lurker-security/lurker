@@ -170,6 +170,17 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         capabilities.append(capability(
             'setting.netbsd.x11-directory', x11_directory.EXPECTED, x11_settings,
             x11_settings == x11_directory.EXPECTED, 'Apply the standard root-owned NetBSD X11 socket directory.'))
+    if host.id == "openbsd":
+        from . import openbsd, x11_directory
+        apply = request["action"] == "apply"
+        xvfb_changes, executable = openbsd.prepare_xvfb(identity, job, apply=apply, owner=lock_owner)
+        changes.extend(xvfb_changes)
+        capabilities.append(capability("desktop.openbsd-xvfb", True, executable, executable,
+                                       "Install Xvfb from the OpenBSD xserv set or run Apply on 8.0 amd64."))
+        x11_changes, x11_settings = x11_directory.prepare(identity, job, apply=apply)
+        changes.extend(x11_changes)
+        capabilities.append(capability("setting.openbsd.x11-directory", x11_directory.EXPECTED, x11_settings,
+                                       x11_settings == x11_directory.EXPECTED, "Apply the native X11 socket directory."))
     if host.id == "openbsd" and request["action"] == "doctor":
         from lurker_lab.common.openbsd_configuration import memory_configuration
         path = Path("/etc/sysctl.conf")

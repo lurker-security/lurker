@@ -9,6 +9,20 @@ from lurker_lab.environment.openbsd import configure_memory, prepare
 
 
 class OpenbsdSetupControls(unittest.TestCase):
+    def test_xvfb_observation_and_unmatched_releases_never_install(self):
+        from lurker_lab.environment import openbsd
+        compile(openbsd.INSTALL_XVFB, 'install-xvfb', 'exec')
+        guest = SimpleNamespace(system="OpenBSD", release="8.0", arch="amd64")
+        with tempfile.TemporaryDirectory() as root, patch.object(openbsd, 'XVFB', Path(root) / 'Xvfb'), \
+                patch.object(openbsd, 'fetch_pinned') as fetch:
+            self.assertEqual(openbsd.prepare_xvfb(guest, root, apply=False, owner={}), ([], False))
+            guest.release = "8.1"
+            self.assertEqual(openbsd.prepare_xvfb(guest, root, apply=True, owner={}), ([], False))
+            guest.release = "8.0"
+            openbsd.XVFB.touch(mode=0o755)
+            self.assertEqual(openbsd.prepare_xvfb(guest, root, apply=True, owner={}), ([], True))
+            fetch.assert_not_called()
+
     def test_refuses_non_native_or_unprivileged_calls_before_accessing_settings(self):
         for system, uid in (('Linux', 0), ('OpenBSD', 1300)):
             with self.subTest(system=system, uid=uid), patch('platform.system', return_value=system), \
