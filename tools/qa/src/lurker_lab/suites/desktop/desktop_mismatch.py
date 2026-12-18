@@ -107,18 +107,17 @@ def desktop_mismatch(case, inputs, identity, state, owner):
                 and not display.get('inputs') and all(row.get('role') != 'desktop' for row in display['processes'])):
             display_missing = True
             return
-        prefix = ['scroll'] if identity.system == 'FreeBSD' else []
         field = ['click', 'key', 'text']
         read = ['click', 'key', 'key']
-        actions = prefix + field * 4 + read * 4 + (field + ['key', 'key']) * 2 + read + ['click'] + read * 2
+        actions = field * 4 + read * 4 + (field + ['key', 'key']) * 2 + read + ['click', 'key'] + read * 2
         commands = display.get('inputs', [])
         case.check('private-input-completed', [item.get('action') for item in commands] == actions
                    and all(item.get('status') == 'passed' for item in commands))
         flow = value.get('mismatch')
-        fields = [('password', 15), ('unequal-confirmation', 18), ('location', 21), ('filename', 24),
+        fields = [('password', 15), ('unequal-confirmation', 18), ('destination', 21), ('size', 24),
                   ('equal-confirmation-control', 29), ('unequal-restored', 34), ('password-retained', 37),
-                  ('unequal-after-click', 41), ('password-after-click', 44)]
-        phases = [{'phase': name, 'input_count': count + len(prefix)} for name, count in fields]
+                  ('unequal-after-click', 42), ('password-after-click', 45)]
+        phases = [{'phase': name, 'input_count': count} for name, count in fields]
         window = display.get('observations', {}).get('window')
         checks = [{'input_count': 0, 'window': window, 'selection_verified': False}]
         checks += [{'input_count': phase['input_count'], 'window': window, 'selection_verified': True} for phase in phases]

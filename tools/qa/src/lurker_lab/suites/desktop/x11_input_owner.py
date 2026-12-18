@@ -103,7 +103,7 @@ class X11InputOwner:
             raise DesktopInputUnavailable('desktop-input-prior-command-unresolved')
         try:
             window = self._guard('ping')
-            if (window['width'], window['height']) != (1340, 860):
+            if (window['width'], window['height']) != (1160, 820):
                 raise DesktopInputUnavailable('desktop-input-layout-unavailable')
             if expected_selection is not None:
                 if type(expected_selection) is not bytes or not 1 <= len(expected_selection) <= 4096:

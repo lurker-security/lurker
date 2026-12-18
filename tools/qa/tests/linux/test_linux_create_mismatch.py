@@ -22,8 +22,8 @@ class InputControl:
         self.requests.append(request.copy())
         if request['action'] == 'click':
             self.point = request['y']
-            if self.point == 788:
-                if self.fields.get(725, self.fields.get(721)) == self.fields.get(658, self.fields.get(644)):
+            if self.point == 780:
+                if self.fields.get(526, self.fields.get(470)) == self.fields.get(468, self.fields.get(412)):
                     raise AssertionError('Create cannot be clicked with equal confirmation')
                 if self.create:
                     self.create()
@@ -42,13 +42,13 @@ class LinuxCreateMismatchScriptTests(unittest.TestCase):
         owner = InputControl()
         facts = linux_create_mismatch(owner, self.target)
         self.assertEqual([value['phase'] for value in facts['phases']],
-                         ['password', 'unequal-confirmation', 'location', 'filename', 'equal-confirmation-control',
+                         ['password', 'unequal-confirmation', 'destination', 'size', 'equal-confirmation-control',
                           'unequal-restored', 'password-retained', 'unequal-after-click', 'password-after-click'])
         self.assertTrue(facts['target_directory_unchanged'])
         self.assertEqual(facts['helper_action_absence'], 'unverified')
         self.assertEqual(facts['cancellation'], 'normal-window-close-required')
         self.assertEqual(len([value for value in owner.requests if value['action'] == 'click'
-                             and (value['x'], value['y']) == (1090, 788)]), 1)
+                             and (value['x'], value['y']) == (1004, 780)]), 1)
         published = json.dumps(facts).encode()
         texts = [value['text'] for value in owner.requests if value['action'] == 'text']
         self.assertFalse(any(value in published or value.hex().encode() in published for value in texts))
@@ -59,11 +59,11 @@ class LinuxCreateMismatchScriptTests(unittest.TestCase):
         result = linux_create_mismatch(owner, self.target, system='NetBSD')
         self.assertTrue(result['target_directory_unchanged'])
         actions = [value['action'] for value in owner.requests]
-        self.assertEqual(len(actions), 44)
+        self.assertEqual(len(actions), 45)
         self.assertNotIn('scroll', actions)
         self.assertEqual([value['y'] for value in owner.requests if value['action'] == 'click'],
-                         [357, 442, 644, 721, 644, 721, 357, 442, 721, 721, 644, 788, 721, 644])
-        self.assertIn(b'refused.cgd', [value['text'] for value in owner.requests if value['action'] == 'text'])
+                         [297, 355, 412, 470, 412, 470, 297, 355, 470, 470, 412, 780, 470, 412])
+        self.assertIn(str(self.target / 'refused.cgd').encode(), [value['text'] for value in owner.requests if value['action'] == 'text'])
 
     def test_incorrect_initial_controls_prevent_any_typed_input_or_button_click(self):
         owner = InputControl(incorrect=True)
@@ -81,10 +81,10 @@ class LinuxCreateMismatchScriptTests(unittest.TestCase):
         self.assertEqual((self.target / 'original').read_bytes(), b'preserve original')
 
     def test_ignored_confirmation_prevents_click(self):
-        owner = InputControl(ignore=725)
+        owner = InputControl(ignore=526)
         with self.assertRaisesRegex(DesktopInputUnavailable, 'field-changed'):
             linux_create_mismatch(owner, self.target)
-        self.assertFalse(any(request.get('y') == 788 for request in owner.requests))
+        self.assertFalse(any(request.get('y') == 780 for request in owner.requests))
 
     def test_create_then_unlink_cannot_pass(self):
         def temporary_entry():

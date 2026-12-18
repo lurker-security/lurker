@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory(prefix='lurker-wayland-', dir='/tmp') as direct
     env.update(QT_QPA_PLATFORM='offscreen', KWIN_COMPOSE='QPainter', XWAYLAND_NO_GLAMOR='1')
     compositor_log = open(root / 'compositor.log', 'w+')
     desktop_log = open(root / 'desktop.log', 'w+')
-    command = ['dbus-run-session', '--', 'kwin_wayland', '--virtual', '--no-lockscreen', '--no-global-shortcuts', '--no-kactivities', '--width', '1340', '--height', '860', '--socket', 'lurker-test']
+    command = ['dbus-run-session', '--', 'kwin_wayland', '--virtual', '--no-lockscreen', '--no-global-shortcuts', '--no-kactivities', '--width', '1160', '--height', '820', '--socket', 'lurker-test']
     if x11:
         capture = root / 'capture-display'
         capture.write_text('#!/usr/bin/env python3\nimport os, json\nfrom pathlib import Path\nPath(' + repr(str(root / 'display.json')) + ').write_text(json.dumps({k: os.environ[k] for k in ["DISPLAY", "XAUTHORITY"] if k in os.environ}))\n')

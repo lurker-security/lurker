@@ -64,16 +64,14 @@ class X11DesktopStorageInput:
             if (original != claim['source'] or original['mode'] != 0o100600 or original['links'] != 1
                     or original['uid'] != os.getuid() or original['gid'] != os.getgid() or original['bytes'] != 536870912):
                 raise ValueError('desktop append source differs from the original private CLI file')
-        paths = [(claim['source_parent'] + '/').encode('ascii'), claim['image'].encode('ascii'), claim['mountpoint'].encode('ascii')]
+        paths = [claim['image'].encode('ascii'), claim['mountpoint'].encode('ascii')]
         if any(not 1 <= len(value) <= 4096 or any(char < 32 or char > 126 for char in value) for value in paths):
             raise ValueError('desktop storage input requires bounded printable fixture paths')
         self.owner, self.execution, self._secret = owner, execution, secret
         self.system = system
-        self._location, self._image, self._mount = paths
+        self._image, self._mount = paths
         self.timeout, self.next_action, self.failed = timeout, 0, False
         self.actions = DesktopAppendExecActivity.PHASES if append_only else DesktopExecActivity.PHASES
-        self.source_activated = False
-        self.row_selected = False
         self._source = Path(claim['image'])
         self._point = Path(claim['mountpoint'])
         self._original = claim['mountpoint_identity'].copy()
@@ -121,68 +119,38 @@ class X11DesktopStorageInput:
             time.sleep(0.2)
         raise DesktopInputUnavailable('desktop-storage-transition-timeout')
 
-    def _scroll(self, direction):
-        self.owner.dispatch({'action': 'scroll', 'direction': direction, 'count': 10, 'x': 1000, 'y': 610})
+    def _submit(self, action):
+        before = self.owner.checkpoint()
+        self.execution.phase(action)
+        self.owner.dispatch({'action': 'click', 'x': 1004, 'y': 780})
+        after = self._settle(action)
+        self.owner.dispatch({'action': 'key', 'key': 'escape'})
+        return self._complete(action, before, after)
 
     def create(self):
         self._start('create')
-        self.owner.dispatch({'action': 'key', 'key': 'create-view'})
-        if self.system == 'FreeBSD':
-            self._scroll('down')
-        location_y, size_y, password_y, confirm_y, _ = CREATE_LAYOUTS[self.system]
-        self.owner.checkpoint()
-        _field(self.owner, 600, location_y, self._location)
-        _field(self.owner, 550, size_y, b'image')
-        _field(self.owner, 900, size_y, b'0.5')
-        _field(self.owner, 600, password_y, self._secret)
-        _field(self.owner, 600, confirm_y, self._secret)
-        before = self.owner.checkpoint()
-        self.execution.phase('create')
-        self.owner.dispatch({'action': 'click', 'x': 1090, 'y': 788})
-        after = self._settle('create')
-        return self._complete('create', before, after)
+        destination, size, password, confirm, _ = CREATE_LAYOUTS[self.system]
+        _field(self.owner, 600, destination, self._image)
+        _field(self.owner, 600, size, b'512MiB')
+        _field(self.owner, 600, password, self._secret)
+        _field(self.owner, 600, confirm, self._secret)
+        return self._submit('create')
 
     def open(self, phase):
         action = 'open-' + phase
         self._start(action)
-        if not self.source_activated:
-            self.owner.dispatch({'action': 'key', 'key': 'manage-view'})
-            if self.system == 'FreeBSD' and self.next_action > 0:
-                # The two FreeBSD views share the scroll offset after a create.
-                self._scroll('up')
-            self.owner.checkpoint()
-            self.owner.dispatch({'action': 'click', 'x': 600, 'y': 530})
-            self.source_activated = True
-        if self.system == 'OpenBSD':
-            self._scroll('down')
-        self.owner.checkpoint()
-        coordinates = {'NetBSD': (500, 602, 722, 788), 'OpenBSD': (422, 612, 725, 788)}
-        image_y, secret_y, mount_y, unlock_y = coordinates.get(self.system, (492, 630, 744, 806))
-        _field(self.owner, 600, image_y, self._image)
-        _field(self.owner, 600, secret_y, self._secret)
-        _field(self.owner, 600, mount_y, self._mount)
-        before = self.owner.checkpoint()
-        self.execution.phase(action)
-        self.owner.dispatch({'action': 'click', 'x': 1070, 'y': unlock_y})
-        if self.system == 'OpenBSD':
-            self._scroll('up')
-        after = self._settle(action)
-        return self._complete(action, before, after)
+        self.owner.dispatch({'action': 'click', 'x': 75, 'y': 246})
+        _field(self.owner, 600, 353, self._image)
+        _field(self.owner, 600, 411, self._mount)
+        _field(self.owner, 600, 468, self._secret)
+        return self._submit(action)
 
     def close(self, phase):
         action = 'close-' + phase
         self._start(action)
-        if not self.row_selected:
-            # The shipping desktop keeps its selected index across refreshes.
-            self.owner.dispatch({'action': 'click', 'x': 600, 'y': 180})
-            self.row_selected = True
-        if self.system in {'NetBSD', 'OpenBSD'}:
-            self._scroll('up')
-        before = self.owner.checkpoint()
-        self.execution.phase(action)
-        self.owner.dispatch({'action': 'click', 'x': 1070, 'y': 245})
-        after = self._settle(action)
-        return self._complete(action, before, after)
+        self.owner.dispatch({'action': 'click', 'x': 75, 'y': 283})
+        _field(self.owner, 600, 297, self._mount)
+        return self._submit(action)
 
     def release_secret(self):
         self._secret = None

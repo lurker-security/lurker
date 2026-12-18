@@ -82,13 +82,13 @@ class DesktopStorageInputControls(unittest.TestCase):
         self.assertEqual([value['phase'] for value in flow.phases], self.executions)
         self.assertTrue(all(value['native_storage_verified'] is False for value in flow.phases))
         clicks = [(request['x'], request['y']) for request in self.owner.requests if request['action'] == 'click']
-        self.assertEqual(clicks.count((1090, 788)), 1)
-        self.assertEqual(clicks.count((1070, 806)), 3)
-        self.assertEqual(clicks.count((1070, 245)), 3)
-        self.assertEqual(clicks.count((600, 180)), 1)
-        self.assertEqual(clicks.count((600, 530)), 1)
+        self.assertEqual(clicks.count((1004, 780)), 7)
+        self.assertEqual(clicks.count((75, 246)), 3)
+        self.assertEqual(clicks.count((75, 283)), 3)
+        self.assertEqual(clicks.count((600, 297)), 3)
+        self.assertEqual(sum(r.get('key') == 'escape' for r in self.owner.requests), 7)
         texts = [request['text'] for request in self.owner.requests if request['action'] == 'text']
-        self.assertIn(b'0.5', texts)
+        self.assertIn(b'512MiB', texts)
         self.assertEqual(texts.count(self.secret), 5)
         self.assertFalse(any(text in json.dumps(flow.phases).encode() for text in texts))
         with self.assertRaises(ValueError):
@@ -105,14 +105,14 @@ class DesktopStorageInputControls(unittest.TestCase):
             self.flow()
         self.assertEqual(self.owner.requests, [])
 
-    def test_freebsd_resets_the_scroll_offset_when_create_switches_to_manage(self):
+    def test_freebsd_create_and_mount_fit_without_scrolling(self):
         self.claim['scope'] = 'installed-freebsd-storage-fixture'
         with patch('lurker_lab.suites.desktop.x11_desktop_storage_input.FREEBSD_STORAGE_FIXTURE_BASE', str(self.base)):
             flow = self.flow(system='FreeBSD')
         flow.create()
         flow.open('write')
         scrolls = [request['direction'] for request in self.owner.requests if request['action'] == 'scroll']
-        self.assertEqual(scrolls, ['down', 'up'])
+        self.assertEqual(scrolls, [])
         self.assertEqual(self.executions, ['create', 'open-write'])
 
     def test_append_opens_the_bound_cli_file_without_a_create_action(self):
@@ -130,7 +130,7 @@ class DesktopStorageInputControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             flow.open('verify')
         self.assertEqual(self.executions, ['open-append', 'close-append'])
-        self.assertFalse(any(request.get('key') == 'create-view' for request in self.owner.requests))
+        self.assertFalse(any(request.get('text') == b'512MiB' for request in self.owner.requests))
         source.chmod(0o644)
         with self.assertRaisesRegex(ValueError, 'original private CLI file'):
             self.flow(append_only=True)
@@ -149,7 +149,7 @@ class DesktopStorageInputControls(unittest.TestCase):
             flow = self.flow(system='NetBSD', append_only=True)
         flow.open('append')
         self.assertEqual([(item['x'], item['y']) for item in self.owner.requests if item['action'] == 'click'],
-                         [(600, 530), (600, 500), (600, 602), (600, 722), (1070, 788)])
+                         [(75, 246), (600, 353), (600, 411), (600, 468), (1004, 780)])
         self.assertEqual(self.executions, ['open-append'])
 
     def test_pending_helper_keeps_the_failed_action_unavailable_for_replay(self):

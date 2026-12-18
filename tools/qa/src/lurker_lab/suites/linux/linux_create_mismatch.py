@@ -11,12 +11,13 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.suites.desktop.x11_input_owner import DesktopInputUnavailable
 
 
+# The credential selector adds one 56px row for methods that take a key file.
 CREATE_LAYOUTS = {
-    'Linux': (344, 416, 658, 725, b'refused.luks'),
-    'FreeBSD': (366, 436, 660, 726, b'refused.geli'),
-    'NetBSD': (357, 442, 644, 721, b'refused.cgd'),
-    'DragonFly': (344, 416, 658, 725, b'refused.luks'),
-    'OpenBSD': (357, 442, 644, 721, b'refused.softraid'),
+    'Linux': (353, 411, 468, 526, b'refused.luks'),
+    'FreeBSD': (353, 411, 468, 526, b'refused.geli'),
+    'NetBSD': (297, 355, 412, 470, b'refused.cgd'),
+    'DragonFly': (353, 411, 468, 526, b'refused.luks'),
+    'OpenBSD': (297, 355, 412, 470, b'refused.softraid'),
 }
 
 
@@ -47,7 +48,7 @@ def linux_create_mismatch(owner, directory, *, system='Linux'):
 
     if system not in CREATE_LAYOUTS:
         raise ValueError('desktop create form has no frozen native layout')
-    location_y, filename_y, password_y, confirmation_y, filename = CREATE_LAYOUTS[system]
+    location_y, size_y, password_y, confirmation_y, filename = CREATE_LAYOUTS[system]
     original = directory.lstat()
 
     def unchanged():
@@ -65,25 +66,24 @@ def linux_create_mismatch(owner, directory, *, system='Linux'):
         facts['phases'].append({'phase': phase, 'input_count': state['input_count']})
 
     owner.checkpoint()
-    if system == 'FreeBSD':
-        owner.dispatch({'action': 'scroll', 'direction': 'down', 'count': 10, 'x': 1000, 'y': 610})
-    _field(owner, 600, location_y, location)
-    _field(owner, 550, filename_y, filename)
+    _field(owner, 600, location_y, location + filename)
+    _field(owner, 550, size_y, b'512MiB')
     _field(owner, 600, password_y, password)
     _field(owner, 600, confirmation_y, different)
     # Read the fields back after all four edits. Each successive comparison
     # expects a different value so a stale selection cannot pass the next one.
     verify('password', password, point=(600, password_y))
     verify('unequal-confirmation', different, point=(600, confirmation_y))
-    verify('location', location, point=(600, location_y))
-    verify('filename', filename, point=(550, filename_y))
+    verify('destination', location + filename, point=(600, location_y))
+    verify('size', b'512MiB', point=(550, size_y))
     _field(owner, 600, confirmation_y, password)
     verify('equal-confirmation-control', password)
     _field(owner, 602, confirmation_y, different)
     verify('unequal-restored', different)
     verify('password-retained', password, point=(600, password_y))
     unchanged()
-    owner.dispatch({'action': 'click', 'x': 1090, 'y': 788})
+    owner.dispatch({'action': 'click', 'x': 1004, 'y': 780})
+    owner.dispatch({'action': 'key', 'key': 'escape'})
     verify('unequal-after-click', different, point=(600, confirmation_y))
     verify('password-after-click', password, point=(600, password_y))
     unchanged()

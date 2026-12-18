@@ -20,7 +20,7 @@ def desktop_mismatch_recipe(host):
             'requires': [key_for(host, 'B05')], 'fixture': 'installed', 'privilege': 'mixed', 'phase': 'exercise',
             'cleanup': 'release-desktop-helper-observer-and-inventory', 'assertions': [assertion(name) for name in names],
             'parameters': {'system': bsd.get(host, 'Linux'), 'display': 'private-authenticated-x11',
-                           'backend': 'winit-software', 'profile': '1340x860-100-percent',
+                           'backend': 'winit-software', 'profile': '1160x820-100-percent',
                            'close_protocol': 'WM_DELETE_WINDOW', 'application_signals': 'forbidden',
                            'helper_observation': ('inherited-desktop-ktrace-two-controls' if host in bsd
                                                   else 'exact-inode-fanotify-two-controls')}}
@@ -40,6 +40,6 @@ def macos_desktop_mismatch_recipe():
             'requires': [key_for('macos', 'B05')], 'fixture': 'installed', 'privilege': 'mixed', 'phase': 'exercise',
             'cleanup': 'release-desktop-helper-observer-and-inventory', 'assertions': [assertion(name) for name in names],
             'parameters': {'system': 'Darwin', 'display': 'macos-console', 'backend': 'winit-software',
-                           'profile': 'macos-1340x860', 'input_channel': 'pid-coregraphics',
+                           'profile': 'macos-1160x820', 'input_channel': 'pid-coregraphics',
                            'close_protocol': 'AXPress', 'application_signals': 'forbidden',
                            'helper_observation': 'exact-installed-path-eslogger-two-controls'}}

@@ -21,12 +21,12 @@ from lurker_lab.suites.schema import case_key
 from test_schema import plan
 
 
-WINDOW = {'pid': 9876, 'window': '0xabe', 'width': 1340, 'height': 860}
-PHASES = [('password', 15), ('unequal-confirmation', 18), ('location', 21), ('filename', 24),
+WINDOW = {'pid': 9876, 'window': '0xabe', 'width': 1160, 'height': 820}
+PHASES = [('password', 15), ('unequal-confirmation', 18), ('destination', 21), ('size', 24),
           ('equal-confirmation-control', 29), ('unequal-restored', 34), ('password-retained', 37),
-          ('unequal-after-click', 41), ('password-after-click', 44)]
+          ('unequal-after-click', 42), ('password-after-click', 45)]
 ACTIONS = (['click', 'key', 'text'] * 4 + ['click', 'key', 'key'] * 4 + ['click', 'key', 'text', 'key', 'key'] * 2
-           + ['click', 'key', 'key', 'click'] + ['click', 'key', 'key'] * 2)
+           + ['click', 'key', 'key', 'click', 'key'] + ['click', 'key', 'key'] * 2)
 GOOD = {'schema': 1, 'scope': 'linux-desktop-mismatch', 'status': 'passed', 'reason': 'ok', 'cleanup': 'clean', 'retained': [],
         'desktop': {'status': 'passed', 'cleanup': 'clean', 'retained': [],
                     'inputs': [{'status': 'passed', 'action': action} for action in ACTIONS],

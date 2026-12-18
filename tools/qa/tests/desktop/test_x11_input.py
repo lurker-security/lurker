@@ -7,7 +7,7 @@ from lurker_lab.suites.desktop.x11_input import KEYS,x11_input_command
 
 class X11InputCommandControls(unittest.TestCase):
     def setUp(self):
-        self.window={'found':True,'pid':123,'window':'0xabc','visible':True,'width':1340,'height':860,'completed':True}
+        self.window={'found':True,'pid':123,'window':'0xabc','visible':True,'width':1160,'height':820,'completed':True}
         self.tool='/usr/bin/xdotool'
 
     def command(self,request):return x11_input_command(self.tool,self.window,request)
@@ -31,11 +31,11 @@ class X11InputCommandControls(unittest.TestCase):
         command=self.command({'action':'click','x':20,'y':30})
         self.assertEqual(command.argv[-8:],('mousemove','--sync','--window','0xabc','20','30','click','1'))
         self.assertIsNone(command.stdin)
-        for x,y in ((-1,0),(1340,0),(0,860),(True,0),(0,1.5)):
+        for x,y in ((-1,0),(1160,0),(0,820),(True,0),(0,1.5)):
             with self.assertRaises(ValueError):self.command({'action':'click','x':x,'y':y})
 
-    def test_desktop_view_and_submit_shortcuts_are_fixed_released_key_commands(self):
-        for name, native in (('create-view', 'ctrl+1'), ('manage-view', 'ctrl+2'), ('submit-form', 'ctrl+Return')):
+    def test_dialog_and_field_shortcuts_are_fixed_released_key_commands(self):
+        for name, native in (('escape', 'Escape'), ('select-all', 'ctrl+a')):
             command = self.command({'action': 'key', 'key': name})
             self.assertEqual(command.argv[-1], native)
             self.assertNotIn('--window', command.argv)
