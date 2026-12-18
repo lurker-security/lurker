@@ -1,6 +1,7 @@
 //! Linux file containers served by private crypto and separately installed host filesystem processes.
 //! No command in this module invokes sudo, pkexec, mount, loop, or device-mapper.
 mod luks;
+mod staging;
 use crate::credentials::prompt_passphrase;
 use zeroize::Zeroizing;
 use crate::linux::{absolute_path, read_mountinfo, MountInfo};
@@ -1534,7 +1535,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
     let mut live_session = None;
     let result = (|| {
         let mut credential = None;
-        if veracrypt {
+        let formatted = if veracrypt {
             output.msg2("Creating VeraCrypt container without elevation");
             let mut args =
                 crate::workflow::userspace_veracrypt_create_args(c.cipher, size, c.keyfile.as_deref())?;
@@ -1544,19 +1545,22 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
                 Some(&secret),
                 Some(&staging),
             )?;
+            None
         } else {
             output.msg2("Initializing a private LUKS file without elevation");
             let bytes = luks::credential(&secret, c.keyfile.as_deref())?;
-            luks::format(&temporary, size, &c, &bytes)?;
+            let file = luks::format(&temporary, size, &c, &bytes)?;
             credential = Some(bytes);
-        }
-        fs::set_permissions(&temporary, fs::Permissions::from_mode(0o600))
-            .map_err(|e| AppError::io("Failed to protect new container", e))?;
+            Some(file)
+        };
+        let pinned = staging::Staged::from_creator(&temporary, formatted, size)?;
         let init_mount = staging.join("filesystem");
         fs::create_dir(&init_mount)
             .map_err(|e| AppError::io("Failed to reserve initial filesystem mount", e))?;
         let (dir, mut session) = runtime.reserve(&temporary, &init_mount, false, true, Provider::for_method(c.volume_type)?)?;
+        let identity = (session.source_device, session.source_inode);
         let prepared = (|| {
+            pinned.verify(&temporary, Some(identity))?;
             if let Some(bytes) = credential.take() {
                 luks::serve(tools, &dir, &mut session, &bytes)?;
             } else {
@@ -1593,9 +1597,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
         live_session = None;
         assert_unused(runtime, &target)?;
         assert_create_target(&target, c.force)?;
-        File::open(&temporary)
-            .and_then(|f| f.sync_all())
-            .map_err(|e| AppError::io("Failed to sync new container", e))?;
+        pinned.prepare_publication(&temporary, identity)?;
         crate::linux_source::publish_locked_container(
             &temporary,
             &target,

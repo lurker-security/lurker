@@ -59,7 +59,7 @@ pub(super) fn credential(password: &str, keyfile: Option<&Path>) -> AppResult<Ze
     Ok(bytes)
 }
 
-pub(super) fn format(path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]) -> AppResult<()> {
+pub(super) fn format(path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]) -> AppResult<File> {
     require_login_user(crate::effective_uid())?;
     let len = mib
         .checked_mul(1024 * 1024)
@@ -126,7 +126,8 @@ pub(super) fn format(path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]
             "The recorded LUKS profile differs from the requested costs or geometry.",
         ));
     }
-    crate::linux_source::verify_path_identity(&file, path)
+    crate::linux_source::verify_path_identity(&file, path)?;
+    Ok(file)
 }
 
 // Validate the stock formatter's report for a fresh image only. The worker
