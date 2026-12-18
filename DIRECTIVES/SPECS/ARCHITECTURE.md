@@ -164,6 +164,7 @@ check out or rebuild Lurker.
 - Hide hardcoded expert defaults instead of exposing more knobs.
 - Derive create choices from the core's implemented capabilities and use the native OS default. Directory targets hide size and generic cipher fields; fixed native profiles hide alternate ciphers. Show keyfiles and physical-device creation only where the backend supports them.
 - Select the login-user route for eligible Linux VeraCrypt files when the helpers are ready. Never retry a failed credential or operation with elevated privileges. Close using the owning session. The UI has no privilege selector.
+- The sidebar stays charcoal in both themes. The appearance button toggles Light and Dark. Its menu also offers System, which follows desktop changes. Dark is the default and fallback. Save only the explicit appearance choice and preserve the current form when switching themes.
 - Keep the custom Slint controls unless you re-verify text zoom behavior.
 - `lurker/crates/lurker-desktop/build.rs` intentionally uses Slint `material`. Preserve runtime text zoom and layout.
 
