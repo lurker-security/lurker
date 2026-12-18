@@ -213,6 +213,10 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
     c
 }
 
+pub(crate) fn admit(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> AppResult<Mode> {
+    policy(std::env::consts::OS, action, kind, mode, fs, crate::effective_uid() == 0).require()
+}
+
 /// Only probe the selected path. Never prompt, create state or enumerate devices.
 pub fn choice(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice {
     let c = policy(

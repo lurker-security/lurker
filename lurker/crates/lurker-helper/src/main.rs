@@ -171,13 +171,7 @@ fn handle_native_list(as_root: bool) -> NativeVolumeListResponse {
     if as_root {
         return native_list_error("Authorized native listing requires an effective root identity.");
     }
-    match rerun_native_list("pkexec") {
-        Ok(response) => response,
-        Err(pkexec_error) => match rerun_native_list("sudo") {
-            Ok(response) => response,
-            Err(sudo_error) => native_list_error(format!("{pkexec_error}\n\n{sudo_error}")),
-        },
-    }
+    rerun_native_list(broker()).unwrap_or_else(native_list_error)
 }
 
 fn rerun_native_list(program: &str) -> Result<NativeVolumeListResponse, String> {
@@ -230,6 +224,25 @@ fn handle_payload(payload: &[u8], as_root: bool) -> OperationResponse {
         Ok(command) => command,
         Err(error) => return operation_error(format!("Failed to decode helper request: {error}")),
     };
+    if as_root && command.privilege_mode() == lurker_core::PrivilegeMode::Unprivileged {
+        return operation_error("Cannot forward an unprivileged request for administrator execution.");
+    }
+    #[cfg(target_os="macos")]
+    let command = {
+        use lurker_core::{PrivilegeMode, SourceKind, VolumeType};
+        let vc_file = command.volume_type() == VolumeType::Veracrypt && match &command {
+            CommandAction::Create(c) => c.source_kind == SourceKind::File,
+            CommandAction::Mount(c) => c.source.is_file(),
+            CommandAction::Unmount(c) => c.target.is_file(),
+            _ => false,
+        };
+        if vc_file && command.privilege_mode() == PrivilegeMode::Privileged {
+            if serde_json::from_slice::<serde_json::Value>(payload).ok().is_some_and(|obj| obj.get("privilege_mode").is_some()) {
+                return operation_error("macOS runs VeraCrypt file vaults as the login user.");
+            }
+            command.with_privilege_mode(PrivilegeMode::Unprivileged)
+        } else { command }
+    };
     if let Err(error) = lurker_core::validate_request(&command) {
         return operation_error(error.message);
     }
@@ -246,27 +259,28 @@ fn handle_payload(payload: &[u8], as_root: bool) -> OperationResponse {
         || as_root
         || is_root()
     {
-        return run_direct(payload);
+        return run_buffered(command);
     }
 
     rerun_with_elevation(payload)
 }
 
-fn run_direct(payload: &[u8]) -> OperationResponse {
-    match serde_json::from_slice::<CommandAction>(payload) {
-        Ok(command) => run_buffered(command),
-        Err(err) => operation_error(format!("Failed to decode helper request: {err}")),
+// Pick a transport before launching anything. A failed reply, including an
+// authorization denial or a lost acknowledgement, can never justify replay.
+fn broker() -> &'static str {
+    if (env::var_os("DISPLAY").is_some() || env::var_os("WAYLAND_DISPLAY").is_some())
+        && lurker_core::trusted_system_executable("pkexec").is_ok() {
+        "pkexec"
+    } else {
+        "sudo"
     }
 }
 
 fn rerun_with_elevation(payload: &[u8]) -> OperationResponse {
-    match rerun_with_pkexec(payload) {
-        Ok(response) => response,
-        Err(pkexec_error) => match rerun_with_sudo(payload) {
-            Ok(response) => response,
-            Err(sudo_error) => operation_error(format!("{pkexec_error}\n\n{sudo_error}")),
-        },
-    }
+    match broker() {
+        "pkexec" => rerun_with_pkexec(payload),
+        _ => rerun_with_sudo(payload),
+    }.unwrap_or_else(operation_error)
 }
 
 fn rerun_with_pkexec(payload: &[u8]) -> Result<OperationResponse, String> {
@@ -395,8 +409,10 @@ fn decode_json_output<T: serde::de::DeserializeOwned>(
 fn read_stdin() -> Result<Vec<u8>, String> {
     let mut payload = Vec::new();
     std::io::stdin()
+        .take(1024 * 1024 + 1)
         .read_to_end(&mut payload)
         .map_err(|err| format!("Failed to read helper request: {err}"))?;
+    if payload.len() > 1024 * 1024 { return Err("Oversized helper request.".into()); }
     if payload.is_empty() {
         return Err("Helper request was empty.".into());
     }
@@ -561,7 +577,7 @@ mod tests {
 
     #[test]
     fn malformed_payload_is_a_structured_error() {
-        let response = run_direct(b"{bad json}");
+        let response = handle_payload(b"{bad json}", false);
         assert!(!response.ok);
         assert!(response.error.unwrap().contains("decode helper request"));
     }
@@ -571,13 +587,22 @@ mod tests {
         let response = handle_payload(br#"{"action":"create","privilege_mode":"unprivileged","target":"unused","size_gb":"1","force":false,"source_kind":"file","volume_type":"luks","cipher":"aes","passphrase":"private"}"#, false);
         assert!(!response.ok);
         #[cfg(target_os = "linux")]
-        assert!(response.error.unwrap().contains("supports VeraCrypt"));
+        assert!(response.error.is_some_and(|e| e.contains("qualified Linux sector provider") || e.contains("login user")));
         #[cfg(target_os = "macos")]
-        assert!(response.error.unwrap().contains("not supported on macos"));
+        assert!(response.error.is_some_and(|e| e.contains("macOS") || e.contains("login user")));
         assert!(handle_payload(b"{invalid", false)
             .error
             .unwrap()
             .contains("decode helper request"));
+    }
+
+    #[test]
+    fn unknown_authority_fields_and_root_reentry_are_rejected_before_keyfile_access() {
+        let request = br#"{"action":"create","mode":"unprivileged","target":"unused","size_gb":"1","force":false,"source_kind":"file","volume_type":"luks","cipher":"aes","keyfile":"missing"}"#;
+        assert!(handle_payload(request, false).error.unwrap().contains("decode helper request"));
+        let request = br#"{"action":"create","privilege_mode":"unprivileged","target":"unused","size_gb":"1","force":false,"source_kind":"file","volume_type":"luks","cipher":"aes","keyfile":"missing"}"#;
+        assert!(handle_payload(request, true).error.unwrap().contains("Cannot forward"));
+        assert!(!handle_payload(request, false).error.unwrap().contains("inspect keyfile"));
     }
 
     #[test]
