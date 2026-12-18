@@ -441,7 +441,7 @@ static bool private_fuse(char *options)
     return matched;
 }
 
-static bool verified_mount(const char *path, bool readonly)
+static unsigned long verified_mount(const char *path, bool readonly)
 {
     int fd = pin(path);
     if (fd < 0)
@@ -476,7 +476,7 @@ static bool verified_mount(const char *path, bool readonly)
         fclose(fp);
     }
     free(line);
-    return ok;
+    return ok ? id : 0;
 }
 
 static struct fuse *new_volume(struct volume *v)
@@ -696,9 +696,12 @@ static const char *serve(char **args, int *diagnostic)
         return "raw location is not private and empty";
     int parent = openat(base, ".", O_RDONLY | O_CLOEXEC | O_DIRECTORY);
     close(base);
+    char mount_text[32];
+    struct notice mounted = { ".crypto-mount.tmp", "crypto-mount", mount_text, -1 };
     struct notice ready = { ".crypto-ready.tmp", "crypto-ready", "ready\n", -1 };
     struct notice stopped = { ".crypto-stopped.tmp", "crypto-stopped", "clean\n", -1 };
-    if (parent < 0 || !prepare_notice(parent, &ready) || !prepare_notice(parent, &stopped))
+    if (parent < 0 || !prepare_notice(parent, &mounted) ||
+        !prepare_notice(parent, &ready) || !prepare_notice(parent, &stopped))
         return "invalid or reused session";
 
     v.fd = lock_source(source, dev, ino, v.readonly);
@@ -720,7 +723,12 @@ static const char *serve(char **args, int *diagnostic)
         return "private FUSE mount failed";
     }
     const char *error = "private mount or worker confinement unavailable";
-    if (!verified_mount(path, v.readonly) || prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0))
+    /* Bind even an unsuccessful unlock to this precise private mount. The
+     * parent verifies the receipt before writing to the credential pipe. */
+    unsigned long id = verified_mount(path, v.readonly);
+    if (!id || prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) ||
+        snprintf(mount_text, sizeof(mount_text), "%lu\n", id) <= 0 ||
+        !publish(parent, &mounted))
         goto done;
     error = "required crypto policy or protected memory unavailable";
     if (storage_prepare() || !login_user() || prctl(PR_GET_DUMPABLE, 0, 0, 0, 0))
@@ -755,7 +763,7 @@ done:
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "--lurker-userspace-version") && login_user())
-        return puts("lurker-luks-1") == EOF || fflush(stdout) != 0;
+        return puts("lurker-luks-2") == EOF || fflush(stdout) != 0;
     int diagnostic = STDERR_FILENO;
     const char *error = argc == 8 && !strcmp(argv[1], "--serve") ?
                         serve(argv, &diagnostic) : "invalid request or caller";

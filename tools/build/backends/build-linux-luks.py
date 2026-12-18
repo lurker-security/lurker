@@ -53,7 +53,7 @@ CFLAGS = ["-O2", "-fstack-protector-strong", "-U_FORTIFY_SOURCE", "-D_FORTIFY_SO
           "-ffunction-sections", "-fdata-sections"]
 LDFLAGS = ["-pie", "-Wl,--gc-sections,-z,relro,-z,now,-z,noexecstack"]
 LIBRARIES = ["libgcrypt", "libargon2", "json-c", "uuid", "devmapper", "fuse3"]
-PROTOCOL = "lurker-luks-1"
+PROTOCOL = "lurker-luks-2"
 
 
 def sha(data):

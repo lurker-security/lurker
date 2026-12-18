@@ -25,7 +25,7 @@ from pathlib import Path
 
 SIZE = 128 * 1024**2
 ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
-VERSION = b"lurker-luks-1\n"
+VERSION = b"lurker-luks-2\n"
 EXIT = {"PASS": 0, "FAIL": 1, "ERROR": 2, "BLOCKED": 3}
 
 
@@ -387,6 +387,7 @@ class Probe:
         session = parent / ("lurker-sector-" + secrets.token_hex(16))
         raw = session / "raw"
         ready, stopped = session / "crypto-ready", session / "crypto-stopped"
+        mounted = session / "crypto-mount"
         session.mkdir(mode=0o700)
         raw.mkdir(mode=0o700)
         underlay = identity(raw.lstat())
@@ -411,6 +412,10 @@ class Probe:
             current = mount_id(raw, access)
             require(seen is None or current == seen, "mount-identity-changed")
             seen = current
+            if seen is not None:
+                marker(mounted, seen[0] + b"\n")
+            else:
+                require(stale and not present(mounted), "unbound-mount-receipt")
             if refuse:
                 require(child.poll() == 1 and not present(ready), "expected-refusal")
                 yield None
@@ -460,7 +465,7 @@ class Probe:
         self.unchanged()
         require(identity(path.lstat()) == identity(source), "fixture-identity-changed")
         raw.rmdir()
-        for notice in (ready, stopped):
+        for notice in (mounted, ready, stopped):
             notice.unlink(missing_ok=True)
             pending = session / ("." + notice.name + ".tmp")
             if refuse and present(pending):

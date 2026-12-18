@@ -766,7 +766,7 @@ impl Tools {
             directories.iter().map(|p| p.join("lurker-luks")).find(|p| executable(p))
                 .ok_or_else(|| AppError::new("Missing private LUKS sector provider."))?
         } else { crypto_path(&directories)? };
-        probe_helper(&crypto, if is_luks { "lurker-luks-1" } else { CRYPTO_HELPER_VERSION })?;
+        probe_helper(&crypto, if is_luks { "lurker-luks-2" } else { CRYPTO_HELPER_VERSION })?;
         if !needs_filesystem {
             return Ok(Self { crypto, filesystem: PathBuf::new(), fusermount });
         }
@@ -872,9 +872,12 @@ fn passphrase(supplied: Option<String>, create: bool) -> AppResult<Zeroizing<Str
 }
 
 fn mount_at(path: &Path) -> AppResult<Option<MountInfo>> {
-    Ok(read_mountinfo()?
-        .into_iter()
-        .find(|m| m.mount_point == path))
+    let mut matches = read_mountinfo()?.into_iter().filter(|m| m.mount_point == path);
+    let mount = matches.next();
+    if matches.next().is_some() {
+        return Err(AppError::new("Stacked mounts prevent safe volume identification."));
+    }
+    Ok(mount)
 }
 
 fn open_raw(
@@ -1171,7 +1174,9 @@ fn close_session(tools: &Tools, dir: &Path, session: &Session) -> AppResult<()> 
     }
     let raw = session.provider.raw(dir);
     if let Some(mount) = mount_at(raw.parent().unwrap())? {
-        if session.raw_mount_id != Some(mount.mount_id) {
+        if session.raw_mount_id != Some(mount.mount_id)
+            || (session.provider != Provider::Veracrypt4
+                && !luks::owns_mount(dir, &mount, session.readonly)?) {
             return Err(AppError::new(
                 "Encrypted image mount changed. Refusing to close an unrelated mount.",
             ));

@@ -144,18 +144,33 @@ fn notice(dir: &Path, name: &str, expected: &[u8]) -> AppResult<bool> {
     let m = file
         .metadata()
         .map_err(|e| AppError::io("Verify provider notice", e))?;
-    let mut buf = [0; 6];
+    let mut buf = vec![0; expected.len()];
     if !m.is_file()
         || m.uid() != crate::effective_uid()
         || m.mode() & 0o077 != 0
         || m.nlink() != 1
         || m.len() != buf.len() as u64
-        || file.take(6).read_exact(&mut buf).is_err()
+        || file
+            .take(expected.len() as u64)
+            .read_exact(&mut buf)
+            .is_err()
         || buf != expected
     {
         return Err(AppError::new("Untrusted LUKS provider notice."));
     }
     Ok(true)
+}
+
+pub(super) fn owns_mount(dir: &Path, mount: &MountInfo, readonly: bool) -> AppResult<bool> {
+    Ok(mount.mount_point == dir.join("raw")
+        && mount.fs_type == "fuse.lurker-luks"
+        && mount.source.as_deref() == Some(Path::new("lurker-luks"))
+        && mount.readonly == readonly
+        && notice(
+            dir,
+            "crypto-mount",
+            format!("{}\n", mount.mount_id).as_bytes(),
+        )?)
 }
 
 pub(super) fn serve(
@@ -166,6 +181,9 @@ pub(super) fn serve(
 ) -> AppResult<()> {
     require_login_user(crate::effective_uid())?;
     let raw = dir.join("raw");
+    if mount_at(&raw)?.is_some() || dir.join("crypto-mount").try_exists().unwrap_or(true) {
+        return Err(AppError::new("LUKS session path already in use."));
+    }
     let mut cmd = Command::new(&tools.crypto);
     cmd.arg("--serve")
         .arg(crate::actions::method_name(session.provider.method()))
@@ -191,12 +209,34 @@ pub(super) fn serve(
         .spawn()
         .map_err(|e| AppError::io("Start private LUKS provider", e))?;
     session.crypto_process = process_identity(child.id());
+    let mut original_mount = None;
     let attempt = (|| {
         if session.crypto_process.is_none() {
             return Err(AppError::new("Cannot identify the LUKS worker."));
         }
         save_session(dir, session)?;
         let deadline = Instant::now() + READY_TIMEOUT;
+        // Keep credentials out of the pipe until the private worker has
+        // verified its mount. A lock failure or stale helper gets no secret.
+        let bound = loop {
+            if child
+                .try_wait()
+                .map_err(|e| AppError::io("Check LUKS provider", e))?
+                .is_some()
+                || Instant::now() >= deadline
+            {
+                return Err(AppError::new(
+                    "LUKS worker failed to bind its private mount.",
+                ));
+            }
+            if let Some(mount) = mount_at(&raw)? {
+                if owns_mount(dir, &mount, session.readonly)? {
+                    original_mount = Some(mount.mount_id);
+                    break mount.mount_id;
+                }
+            }
+            thread::sleep(Duration::from_millis(25));
+        };
         let mut pipe = child.stdin.take().unwrap();
         let fd = pipe.as_raw_fd();
         // SAFETY: only change the write end of the child's private input pipe.
@@ -233,9 +273,11 @@ pub(super) fn serve(
             }
             if notice(dir, "crypto-ready", b"ready\n")? {
                 let mount = mount_at(&raw)?
-                    .filter(|m| m.fs_type == "fuse.lurker-luks")
                     .ok_or_else(|| AppError::new("Missing the expected LUKS raw mount."))?;
-                session.raw_mount_id = Some(mount.mount_id);
+                if bound != mount.mount_id || !owns_mount(dir, &mount, session.readonly)? {
+                    return Err(AppError::new("LUKS raw mount changed during unlock."));
+                }
+                session.raw_mount_id = Some(bound);
                 save_session(dir, session)?;
                 if !session.provider.raw(dir).is_file() {
                     return Err(AppError::new("LUKS view unavailable."));
@@ -251,10 +293,28 @@ pub(super) fn serve(
     if attempt.is_err() && session.raw_mount_id.is_none() {
         // Before activation no decrypted view was handed to a consumer.
         let _ = child.kill();
-        let _ = child.wait();
-        session.raw_mount_id = mount_at(&raw)?
-            .filter(|m| m.fs_type == "fuse.lurker-luks")
-            .map(|m| m.mount_id);
+        child
+            .wait()
+            .map_err(|e| AppError::io("Reap failed LUKS provider", e))?;
+        if let Some(mount) = mount_at(&raw)? {
+            if original_mount.is_some_and(|id| id != mount.mount_id)
+                || !owns_mount(dir, &mount, session.readonly)?
+            {
+                return Err(AppError::new(
+                    "Unidentified mount after failed LUKS startup. Session retained.",
+                ));
+            }
+            checked(
+                Command::new(&tools.fusermount).arg("-u").arg(&raw),
+                None,
+                None,
+            )?;
+            if mount_at(&raw)?.is_some() {
+                return Err(AppError::new(
+                    "LUKS startup mount still present. Session retained.",
+                ));
+            }
+        }
         session.crypto_process = None;
         save_session(dir, session)?;
     }
@@ -286,6 +346,33 @@ pub(super) fn confirm_stop(dir: &Path, identity: &ProcessIdentity) -> AppResult<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn raw_mount_requires_a_private_matching_worker_receipt() {
+        let d = tempfile::tempdir().unwrap();
+        let dir = d.path();
+        let mut mount = MountInfo {
+            mount_id: 755,
+            readonly: true,
+            mount_point: dir.join("raw"),
+            source: Some("lurker-luks".into()),
+            fs_type: "fuse.lurker-luks".into(),
+        };
+        assert!(!owns_mount(dir, &mount, true).unwrap());
+        let receipt = dir.join("crypto-mount");
+        fs::write(&receipt, b"755\n").unwrap();
+        fs::set_permissions(&receipt, fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(owns_mount(dir, &mount, true).unwrap());
+        assert!(!owns_mount(dir, &mount, false).unwrap());
+        mount.mount_id += 1;
+        assert!(owns_mount(dir, &mount, true).is_err());
+        mount.mount_id -= 1;
+        mount.source = Some("other".into());
+        assert!(!owns_mount(dir, &mount, true).unwrap());
+        mount.source = Some("lurker-luks".into());
+        fs::hard_link(&receipt, dir.join("alias")).unwrap();
+        assert!(owns_mount(dir, &mount, true).is_err());
+    }
+
     /// Development control only. Exercise the private implementation before
     /// admitting a new public route. Never use the operator's session registry.
     #[test]

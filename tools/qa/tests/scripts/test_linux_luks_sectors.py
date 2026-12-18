@@ -224,11 +224,14 @@ class Controls(unittest.TestCase):
         self.enterContext(mock.patch.object(os, "getuid", return_value=self.probe.image.stat().st_uid))
         self.enterContext(mock.patch.object(self.probe, "unchanged"))
         self.enterContext(mock.patch.object(sectors, "mount_id",
-                                            side_effect=[None, (31, "0:53"), (31, "0:53"), None]))
+                                            side_effect=[None, (b"31", b"0:53"), (b"31", b"0:53"), None]))
         command = self.enterContext(mock.patch.object(sectors, "command"))
 
         def fake_worker(argv, **kwargs):
             raw = argv[-2]
+            mounted = raw.parent / "crypto-mount"
+            mounted.touch(mode=0o600)
+            mounted.write_bytes(b"31\n")
             for marker in ("ready", "stopped"):
                 (raw.parent / (".crypto-" + marker + ".tmp")).touch(mode=0o600)
             return SimpleNamespace(poll=lambda: 1, wait=lambda **_: 1, stdin=io.BytesIO(),

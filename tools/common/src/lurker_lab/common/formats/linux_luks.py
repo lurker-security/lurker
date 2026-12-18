@@ -18,7 +18,7 @@ def verify_luks(manifest, read):
         raise ValueError("missing Linux LUKS engine or provenance")
     record = read(PROVENANCE)
     if (type(record.get("schema")) is not int or record["schema"] != 1
-            or record["target"] != "x86_64-linux" or record["version"] != "2.8.9" or record["protocol"] != "lurker-luks-1"
+            or record["target"] != "x86_64-linux" or record["version"] != "2.8.9" or record["protocol"] != "lurker-luks-2"
             or record["source_archive_sha256"] != "8667085a4f59174928948b501b4a2a68f7f1cce1cfe46170b8f40fa6534742b3"
             or record["signer_fingerprint"] != "2A2918243FDE46648D0686F9D9B0577BD93E98FC"
             or digest(record["binary_sha256"]) != files[BINARY]["sha256"]

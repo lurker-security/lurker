@@ -814,7 +814,7 @@ LUKS_NOTICES = {
     "licenses/cryptsetup/AUTHORS": "012a99c581df2f922c8996d25fb19b13eba7776bb7ceb6b79f97c31208845820",
 }
 LUKS_PIN = {
-    "schema": 1, "protocol": "lurker-luks-1", "version": "2.8.9",
+    "schema": 1, "protocol": "lurker-luks-2", "version": "2.8.9",
     "signer_fingerprint": "2A2918243FDE46648D0686F9D9B0577BD93E98FC",
     "source_archive_sha256": "8667085a4f59174928948b501b4a2a68f7f1cce1cfe46170b8f40fa6534742b3",
     "license_files": LUKS_NOTICES, "target": "x86_64-linux",
