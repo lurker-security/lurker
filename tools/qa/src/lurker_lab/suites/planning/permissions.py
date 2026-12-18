@@ -1,6 +1,33 @@
 """Match an operation to its independent host permissions."""
 
+from lurker_lab.common.recipes.release_profile import LINUX
 from .execution_order import REBOOT_OPERATIONS
+
+
+# Preserve historical recipes for offline reports. These drivers require
+# experimental implementations or development kernels on the indicated hosts.
+INACTIVE_FILESYSTEMS = {
+    "linux": {"apfs", "hammer2", "ufs1", "ufs2"},
+    "freebsd": {"hammer2", "apfs"},
+    "netbsd": {"ext4"},
+    "macos": {"ext4", "ufs2"},
+    "openbsd": {"apfs", "xfs"},
+    "dragonflybsd": {"ext4", "ntfs", "exfat"},
+}
+
+
+def inactive_filesystem(recipe):
+    # The negative Linux cases prove that an inactive driver is refused.
+    if recipe["operation"] == "linux-create-policy":
+        return None
+    key = recipe.get("key")
+    if not key:
+        return None
+    host, _, _, fs, *_ = key.split("/")
+    family = "linux" if host in LINUX else host
+    if fs in INACTIVE_FILESYSTEMS.get(family, ()):
+        return f"a stable {fs} driver on {host} (experimental path inactive)"
+    return None
 
 
 def required_permissions(recipe):
@@ -22,6 +49,8 @@ def has_assigned_disk(name, host):
 
 def missing_permission(recipe, host):
     """Return the explicit opt-in or fixture assignment needed before dispatch."""
+    if inactive := inactive_filesystem(recipe):
+        return inactive
     for flag in required_permissions(recipe):
         if host.get(flag) is not True:
             return flag + " = true"
