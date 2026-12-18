@@ -11,13 +11,19 @@ import sys
 import tempfile
 
 
+def require(condition, message="Invalid macOS qualification input or evidence"):
+    # These security and receipt checks must also run under python -O.
+    if not condition:
+        raise AssertionError(message)
+
+
 def verify_suite(summary, binary, commit, payload, keyfile):
     """Bind a successful suite to its artifact and required lifecycle receipts."""
-    assert summary["status"] == "passed"
+    require(summary["status"] == "passed")
     detail = json.loads(Path(summary["result"]).read_text())
-    assert detail["status"] == "passed" and detail["source_commit"] == commit
-    assert Path(detail["binary"]).resolve() == binary.resolve()
-    assert detail["binary_sha256"] == hashlib.sha256(binary.read_bytes()).hexdigest()
+    require(detail["status"] == "passed" and detail["source_commit"] == commit)
+    require(Path(detail["binary"]).resolve() == binary.resolve())
+    require(detail["binary_sha256"] == hashlib.sha256(binary.read_bytes()).hexdigest())
     cases = detail["cases"]
     names = {case["name"] for case in cases if case["status"] == "passed"}
     required = {"create", "no-overwrite", "unlock", "application-io", "duplicate",
@@ -27,9 +33,9 @@ def verify_suite(summary, binary, commit, payload, keyfile):
         required |= {"payload-write", "payload-append", "payload-reopen", "payload-verify",
                      "payload-close", "payload-repeat-reopen", "payload-repeat-verify",
                      "payload-repeat-close"}
-    assert required <= names, "Missing required lifecycle cases: " + str(sorted(required - names))
-    assert all(case["status"] == "passed" for case in cases)
-    assert summary["counts"] == detail["counts"] == {"passed": len(cases), "failed": 0, "skipped": 0}
+    require(required <= names, "Missing required lifecycle cases: " + str(sorted(required - names)))
+    require(all(case["status"] == "passed" for case in cases))
+    require(summary["counts"] == detail["counts"] == {"passed": len(cases), "failed": 0, "skipped": 0})
     return len(cases)
 
 
@@ -42,10 +48,10 @@ def main():
     parser.add_argument("--payload", type=Path, help="Downloaded bitcoin/ethereum/transformer PDFs and page.txt")
     parser.add_argument("--resume", type=Path, help="Resume this exact package after preserving its failed attempt")
     args = parser.parse_args()
-    assert platform.system() == "Darwin" and os.geteuid() == args.expected_uid != 0
-    assert len(args.commit) == 40 and all(c in "0123456789abcdef" for c in args.commit)
+    require(platform.system() == "Darwin" and os.geteuid() == args.expected_uid != 0)
+    require(len(args.commit) == 40 and all(c in "0123456789abcdef" for c in args.commit))
     dmg = args.dmg.resolve(strict=True)
-    assert hashlib.sha256(dmg.read_bytes()).hexdigest() == args.sha256
+    require(hashlib.sha256(dmg.read_bytes()).hexdigest() == args.sha256)
     payload_hashes = None
     if args.payload:
         args.payload = args.payload.resolve(strict=True)
@@ -53,14 +59,14 @@ def main():
                           for name in ["bitcoin.pdf", "ethereum.pdf", "transformer.pdf", "page.txt"]}
     previous = None
     if args.resume:
-        assert not args.resume.is_symlink()
+        require(not args.resume.is_symlink())
         root = args.resume.resolve(strict=True).parent
-        assert root.parent == Path("/private/tmp") and root.name.startswith("lurker-macos-package-")
-        assert root.stat().st_uid == os.geteuid() and root.stat().st_mode & 0o077 == 0
+        require(root.parent == Path("/private/tmp") and root.name.startswith("lurker-macos-package-"))
+        require(root.stat().st_uid == os.geteuid() and root.stat().st_mode & 0o077 == 0)
         previous = json.loads(args.resume.read_text())
-        assert previous["source_commit"] == args.commit and previous["dmg_sha256"] == args.sha256
-        assert previous["status"] == "failed"
-        assert previous.get("payload_sha256") == payload_hashes
+        require(previous["source_commit"] == args.commit and previous["dmg_sha256"] == args.sha256)
+        require(previous["status"] == "failed")
+        require(previous.get("payload_sha256") == payload_hashes)
     else:
         root = Path(tempfile.mkdtemp(prefix="lurker-macos-package-", dir="/private/tmp"))
     root.chmod(0o700)
@@ -79,7 +85,7 @@ def main():
     phase = "extract-and-verify-app"
     try:
         if previous:
-            assert hashlib.sha256((app / "Contents/MacOS/lurker").read_bytes()).hexdigest() == previous["binary_sha256"]
+            require(hashlib.sha256((app / "Contents/MacOS/lurker").read_bytes()).hexdigest() == previous["binary_sha256"])
             number = 1
             while (root / f"result-attempt-{number}.json").exists():
                 number += 1
@@ -131,7 +137,7 @@ def main():
             summary = json.loads(run.stdout.strip().splitlines()[-1])
             result["cases"].append({"case": phase, "exit": run.returncode, "summary": summary,
                                     "log": str(log), "harness_sha256": hashlib.sha256(harness.read_bytes()).hexdigest()})
-            assert run.returncode == 0 and summary["status"] == "passed", str(log)
+            require(run.returncode == 0 and summary["status"] == "passed", str(log))
             verify_suite(summary, binary, args.commit, args.payload, keyfile)
         result["status"] = "passed"
     except Exception as error:
