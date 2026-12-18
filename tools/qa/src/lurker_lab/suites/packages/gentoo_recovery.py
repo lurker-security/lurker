@@ -1,4 +1,4 @@
-"""Release only a Gentoo lock retained before package preparation began."""
+"""Recover verified Gentoo preparation or pre-input observer failures."""
 
 from dataclasses import asdict
 import hashlib
@@ -17,6 +17,7 @@ from lurker_lab.suites.coordinator import round_host
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.linux.linux_program import BASE_SOURCE
 from lurker_lab.suites.schema import digest
+from .gentoo_desktop_recovery import refused_desktop, restore_desktop
 
 
 # No package commands or deletion. In particular, an inaccessible journal
@@ -90,15 +91,21 @@ def recover_gentoo(root, site):
                 or collection != dict(host='gentoo', manifest_sha256=manifest, reason='ok', transfer='verified')):
             raise ValueError('original terminal Gentoo dispatch and collection required')
         bundle = verify_bundle(root / 'hosts/gentoo' / manifest, identifier, 'gentoo', sha, manifest)
-        prefix, transaction, pid, python = failed_preparation(bundle, plan, sha)
         inventory = bundle.json('host.json')
         transport = SSH(site.hosts['gentoo'])
         identity = identify(transport)
         job = qa_directory(host.resolved_roots(identity.home), identifier)
         if (identity.record() != request['identity'] or inventory['boot_ids'] != [identity.boot]
-                or inventory['cleanup'] != 'retained' or inventory['retained'] != [prefix, 'native-process-ownership']
+                or inventory['cleanup'] != 'retained'
                 or dispatch['job_root'] != state['root'] or Path(state['root']) != job):
             raise ValueError('original Gentoo identity, job or retention changed')
+        workspace = None
+        if any(name.endswith('-desktop-mismatch.json') for name in bundle.files):
+            transaction, python, artifact, workspace = refused_desktop(bundle, plan, sha, job)
+        else:
+            prefix, transaction, pid, python = failed_preparation(bundle, plan, sha)
+            if inventory['retained'] != [prefix, 'native-process-ownership']:
+                raise ValueError('additional Gentoo preparation resources remain')
         lock = HostLock(transport, identity, request['token'], identifier)
         owner = dict(schema=1, token=request['token'], operation=identifier, machine=identity.machine,
                      boot=identity.boot, uid=identity.uid, host_id='gentoo')
@@ -111,10 +118,14 @@ def recover_gentoo(root, site):
         else:
             if current != owner:
                 raise ValueError('machine lock belongs to another operation')
-            probe = transport.run([identity.sudo, '-n', python, '-I', '-S', '-B', '-c', PROBE],
-                                  data=json_bytes([owner, transaction, pid]), timeout=30)
-            if probe.stderr or probe.stdout != b'no-transaction\n':
-                raise ValueError('Gentoo transaction absence could not be proven')
+            if workspace is not None:
+                proof = restore_desktop(transport, owner, identity.sudo, python, transaction, artifact, workspace)
+                atomic_json(output / 'restoration.json', proof)
+            else:
+                probe = transport.run([identity.sudo, '-n', python, '-I', '-S', '-B', '-c', PROBE],
+                                      data=json_bytes([owner, transaction, pid]), timeout=30)
+                if probe.stderr or probe.stdout != b'no-transaction\n':
+                    raise ValueError('Gentoo transaction absence could not be proven')
             atomic_json(output / 'proof.json', receipt)
             if identify(transport).record() != request['identity'] or lock.inspect() != owner:
                 raise ValueError('Gentoo owner changed during recovery')
