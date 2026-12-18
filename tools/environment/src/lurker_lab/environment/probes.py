@@ -66,6 +66,8 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
         definitions["rustup"] = ["--version"]
     if identity.system == "Darwin":
         definitions.pop("readelf")
+    if identity.system == "Linux":
+        definitions["perl"] = ["-v"]
     if identity.system == "FreeBSD":
         definitions["gcc14"] = ["--version"]
     probes = [tool_probe(name, host, environment, args) for name, args in definitions.items()]

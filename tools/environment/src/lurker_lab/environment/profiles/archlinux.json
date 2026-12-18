@@ -8,10 +8,11 @@
   "tool_search": ["/usr/lib/jvm/java-25-openjdk/bin"],
   "bootstrap": ["git", "python", "ca-certificates", "curl", "xz"],
   "packages": [
+    "perl",
     "age",
     "bc",
     "direnv",
-    "base-devel", "linux-headers", "git", "python", "uv", "rustup", "go", "jdk-openjdk",
+    "base-devel", "git", "python", "uv", "rustup", "go", "jdk-openjdk",
     "maven", "cmake", "ninja", "boost", "boost-libs", "fuse2", "fuse3", "pcsclite",
     "cryptsetup", "btrfs-progs", "xfsprogs", "e2fsprogs", "ntfs-3g", "ntfsprogs", "exfatprogs",
     "dosfstools", "zstd", "zlib", "libtirpc", "lzo", "util-linux", "pkgconf", "libxkbcommon", "libxkbcommon-x11", "fontconfig",

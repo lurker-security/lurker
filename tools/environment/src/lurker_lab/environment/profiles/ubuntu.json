@@ -13,6 +13,7 @@
     "xz-utils"
   ],
   "packages": [
+    "perl",
     "age",
     "bc",
     "direnv",
@@ -61,8 +62,6 @@
     "maven",
     "python3-venv",
     "cryptsetup-bin",
-    "apfs-dkms",
-    "apfsprogs",
     "btrfs-progs",
     "xfsprogs",
     "zfsutils-linux",

@@ -8,6 +8,7 @@
   "bootstrap": ["dev-vcs/git", "dev-lang/python:3.14", "app-misc/ca-certificates", "net-misc/curl"],
   "tool_search": ["/opt/openjdk-bin-25/bin", "/etc/java-config-2/current-system-vm/bin"],
   "packages": [
+    "dev-lang/perl",
     "app-crypt/age",
     "sys-devel/bc", "dev-util/pahole",
     "dev-vcs/git", "dev-lang/python:3.14", "sys-devel/gcc", "dev-build/make", "dev-util/pkgconf",

@@ -23,9 +23,7 @@ from .profiles import check_setup_release, for_python, load_profile, select_tool
 from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
 from lurker_lab.common.checks import age_probe, cms_probe, gnupg_probe
-from . import activation, build_inputs, freebsd_guardian, linux_filesystem, linux_ufs2, report_runtime, sdks, tool_aliases
-from . import linux_drivers
-from .linux_ufs_formatter import prepare_formatter
+from . import activation, build_inputs, freebsd_guardian, linux_filesystem, report_runtime, sdks, tool_aliases
 
 
 class LocalTransport:
@@ -197,23 +195,6 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     elif request["git"]:
         requested = (previous.get("checkout") or {}).get("requested_commit") if previous else None
         checkout = observe_checkout(destination, requested, request["git"])
-    if host.id == "debian":
-        from . import debian_headers
-        changes.extend(debian_headers.prepare(identity, job, apply=request["action"] == "apply"))
-    if host.id == "fedora":
-        from . import fedora_headers
-        changes.extend(fedora_headers.prepare(identity, job, apply=request["action"] == "apply"))
-    if host.id == 'opensuse':
-        from . import opensuse_headers
-        native_changes, settings['kernel_headers'] = opensuse_headers.prepare(
-            identity, job, lock, lock_owner, apply=request['action'] == 'apply',
-            expected=(previous or {}).get('settings', {}).get('kernel_headers'))
-        changes.extend(native_changes)
-        header_settings = settings['kernel_headers']
-        capabilities.append(capability(
-            'kernel.header-packages', {'managed_packages': 'unchanged'},
-            {'packages': header_settings['package_state'], 'cohort': header_settings.get('observed_cohort', header_settings.get('cohort'))},
-            header_settings['packages_ready'], 'Restore the frozen native kernel development packages.'))
     # The first Apply must see the permissions and headers it just installed.
     capabilities.extend(probe_capabilities(host, identity, profile, alias_directory))
     exported = {"PATH": environment["PATH"]}
@@ -261,8 +242,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         if "cohort" in lockfile:
             context["native_cohort"] = lockfile["cohort"]["accepted"]
         if identity.system == "Linux":
-            recipes = ((linux_filesystem, {"tool.cc", "tool.c++", "tool.python", "tool.make", "tool.pkg-config", "headers.fuse3", "tool.readelf"}),
-                       (linux_ufs2, {"tool.cc", "tool.cargo", "tool.rustc", "tool.pkg-config", "headers.fuse3"}))
+            recipes = ((linux_filesystem, {"tool.cc", "tool.c++", "tool.python", "tool.make", "tool.perl", "tool.pkg-config", "headers.fuse3", "tool.readelf"}),)
         else:
             recipes = ((freebsd_guardian, {"tool.gcc14", "tool.python", "tool.make", "tool.pkg-config", "tool.readelf"}),)
         for module, required in recipes:
@@ -281,16 +261,11 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
             changes.extend(native_changes)
             capabilities.append(native_capability)
     if identity.system == "Linux":
-        drivers = linux_kernel.probe(identity, job)
-        driver_changes, drivers = linux_drivers.prepare(
-            host, identity, roots, build_source, build_environment, lock_owner, job, drivers)
-        changes.extend(driver_changes)
-        capabilities.extend(drivers)
-        formatter_changes, formatter_capability = prepare_formatter(
-            host, identity, roots, environment, lock_owner, job, apply=request["action"] == "apply",
-        )
-        changes.extend(formatter_changes)
-        capabilities.append(formatter_capability)
+        # Stable Setup observes vendor modules only. Optional ZFS is checked
+        # on demand. No host kernel build, patched drivers or UFS formatter.
+        required = {"kernel.module." + name for name in
+                    ("dm_crypt", "btrfs", "ext4", "xfs", "exfat", "fuse", "ntfs3")}
+        capabilities.extend(linux_kernel.probe(identity, job, required=required))
     if host.id == "gentoo":
         from . import gentoo_wtype
         native_changes, wtype = gentoo_wtype.prepare(

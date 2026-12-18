@@ -33,7 +33,7 @@ class DoctorTests(unittest.TestCase):
             probes = {
                 "sdks.prepare": (host, [], [], {}), "tool_aliases.prepare": ([], {"id": "alias", "status": "ready"}, None),
                 "probe_capabilities": [], "linux_kernel.probe": [], "report_runtime.prepare": (None, [], {"id": "report"}),
-                "prepare_formatter": ([], {}), "age_probe.probe": {"id": "file.age-pq", "status": "ready"},
+                "age_probe.probe": {"id": "file.age-pq", "status": "ready"},
                 "gnupg_probe.probe": [{"id": "file.gnupg-passphrase", "status": "ready"},
                                       {"id": "file.gnupg-pq", "status": "blocked"}],
                 "cms_probe.probe": [{"id": "file.cms-shared", "status": "blocked"},
@@ -49,8 +49,11 @@ class DoctorTests(unittest.TestCase):
             file_checks = {c["id"]: c["status"] for c in result["capabilities"] if c.get("id", "").startswith("file.")}
             self.assertEqual(file_checks, {"file.age-pq": "ready", "file.gnupg-passphrase": "ready",
                                            "file.cms-shared": "blocked"})
-            for name in ("sdks.prepare", "tool_aliases.prepare", "report_runtime.prepare", "prepare_formatter"):
+            for name in ("sdks.prepare", "tool_aliases.prepare", "report_runtime.prepare"):
                 self.assertIs(mocks[name].call_args.kwargs["apply"], False)
+            modules = mocks["linux_kernel.probe"].call_args.kwargs["required"]
+            self.assertIn("kernel.module.dm_crypt", modules)
+            self.assertTrue(modules.isdisjoint({"kernel.module." + name for name in ("ufs", "apfs", "hammer2")}))
             for method in forbidden:
                 method.assert_not_called()
             self.assertEqual(list(root.iterdir()), [])
