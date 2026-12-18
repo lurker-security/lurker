@@ -14,3 +14,11 @@ Record the expected modes in the build input manifest. Verify them on the mounte
 The login user must be able to read the resources after an administrator copies the app.
 
 Install the app by copying it off the mounted DMG before detaching the image. Keep the CLI, desktop, helper, private executables, notices and sealed runtime together. Physical-device operations require an administrator-controlled installation. The FUSE libraries remain host dependencies. Use ad-hoc signing for development and Developer ID signing and notarization for public releases.
+
+## Application icon
+
+The DMG builder uses the [verified icon exports](../README.md#application-icons)
+at 16, 32, 128, 256 and 512 points, each at 1× and 2×. It runs `iconutil` to
+assemble `Contents/Resources/Lurker.icns` and decodes all ten entries to
+check their dimensions before signing. The bundle retains `org.lurker.desktop`.
+Finder displays the bundled icon over the separate `dmg-background.tiff`.

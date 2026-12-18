@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 
 from lurker_lab.common.records import json_bytes
+from .desktop_assets import icon_digests
 from lurker_lab.suites.bundles import load_json, regular_bytes
 from lurker_lab.common.formats.mach_o import inspect_macho
 from lurker_lab.common.formats.macos_app import PRODUCTS, inspect_app, resolve_member, tree_files
@@ -24,11 +25,11 @@ MANIFESTS = {"veracrypt": RESOURCES + "backend-provenance.json", "cryptomator": 
              **{key: RESOURCES + key + "-provenance.json" for key in ("cryfs", "gocryptfs")}}
 
 # Reviewed recipe pins. Only the license and background are distributed verbatim.
-# The other two asset pins describe the profile, not recovered source evidence.
+# The icon set and launcher source describe the build inputs.
 ASSETS = {
     "LICENSE": "fb981668c18a279e285fc4d83fba1e836cc84dd4daa73c9697d3cfd2d8aca6e0",
     "assets/macos/dmg-background.tiff": "f2c2f1b2e6e891c70508b48f1fefe42e819d7e66aa5a56c82f768929f70e2686",
-    "assets/macos/lurker-circle.png": "834d12a90b18342a4c4008a323c12af415673ef2f1f04f5c5fc3c662fd5d09bb",
+    **icon_digests(),
     "lurker/native/macos/cryptomator-launcher.c": "8cccf27037a50772416cdb6732f0e1b39cb0f9e40c681d206c7611f77bf42798",
 }
 # SHA-256 over canonical JSON for the published patch maps and dependency locks.

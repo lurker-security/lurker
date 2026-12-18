@@ -77,6 +77,29 @@ def install_unix(prefix, read=read_file):
         target.chmod(0o644)
 
 
+def macos_slots():
+    for points in (16, 32, 128, 256, 512):
+        for scale, suffix in ((1, ""), (2, "@2x")):
+            yield f"icon_{points}x{points}{suffix}.png", points * scale
+
+
+def build_icns(work, destination, run):
+    assets = verified_icons()
+    iconset = work / "Lurker.iconset"
+    iconset.mkdir()
+    for filename, pixels in macos_slots():
+        (iconset / filename).write_bytes(assets[png(pixels)])
+    run("iconutil", "-c", "icns", iconset, "-o", destination)
+    # Decode the finished resource with Apple's reader before sealing the app.
+    decoded = work / "verify.iconset"
+    run("iconutil", "-c", "iconset", destination, "-o", decoded)
+    for filename, pixels in macos_slots():
+        with (decoded / filename).open("rb") as stream:
+            header = stream.read(24)
+        if header != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + struct.pack(">II", pixels, pixels):
+            raise ValueError(f"incorrect ICNS representation: {filename}")
+
+
 def render(check):
     version = subprocess.check_output(["rsvg-convert", "--version"], text=True).splitlines()[0]
     if version != RENDERER:

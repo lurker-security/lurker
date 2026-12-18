@@ -46,7 +46,7 @@ def required_tools(target):
         elif target == "openbsd":
             names.add("uv")
     elif target == "macos":
-        names.update({"uv", "clang", "xcrun", "otool", "lipo", "install_name_tool", "codesign", "diskutil"})
+        names.update({"uv", "clang", "xcrun", "otool", "lipo", "install_name_tool", "codesign", "diskutil", "iconutil"})
     else:
         names.update({"gcc", "g++", "strip", "uv"})
         if target == "archlinux":
