@@ -3,13 +3,6 @@
   <title id="title">Lurker</title>
   <desc id="description">A smiling teal anglerfish with a golden glowing lure, swimming above the Lurker wordmark in a circular blue underwater scene.</desc>
   <defs>
-    <radialGradient id="midnight" gradientUnits="userSpaceOnUse" cx="1070" cy="143" r="1510"
-                    gradientTransform="translate(0 -72) scale(1 1.5)">
-      <stop stop-color="#132e44"/>
-      <stop offset=".47" stop-color="#0d233c"/>
-      <stop offset=".75" stop-color="#07132c"/>
-      <stop offset="1" stop-color="#020726"/>
-    </radialGradient>
     <linearGradient id="depth" x2="0" y2="1">
       <stop stop-color="#074d7b"/>
       <stop offset=".36" stop-color="#06355f"/>
@@ -234,7 +227,6 @@
     </g>
   </defs>
   <g id="ocean">
-    <rect width="2048" height="2048" fill="url(#midnight)"/>
     <g clip-path="url(#badge)">
       <rect x="190" y="190" width="1670" height="1670" fill="url(#depth)"/>
       <rect x="190" y="190" width="1670" height="1670" fill="url(#sunlight)"/>
@@ -275,10 +267,10 @@
         <circle cx="1665" cy="1236" r="34" opacity=".75"/>
         <circle cx="1742" cy="884" r="39"/>
       </g>
+      <rect width="2048" height="2048" fill="url(#aura)"/>
+      <ellipse cx="1024" cy="1024" rx="831" ry="833" stroke="url(#surface)"
+               stroke-width="58" fill="none" filter="url(#distant)" opacity=".62"/>
     </g>
-    <rect width="2048" height="2048" fill="url(#aura)"/>
-    <ellipse cx="1024" cy="1024" rx="831" ry="833" stroke="url(#surface)"
-             stroke-width="58" fill="none" filter="url(#distant)" opacity=".62"/>
     <ellipse cx="1024.5" cy="1024.5" rx="831.5" ry="833.5" fill="none" stroke="url(#rim)" stroke-width="14"/>
   </g>
 
@@ -328,7 +320,7 @@
   <g id="anglerfish" fill="#030f35" stroke-linejoin="round" stroke-linecap="round">
     <use xlink:href="#outline" fill="#55faff" stroke="#55faff" filter="url(#halo)"/>
     <use xlink:href="#outline" fill="#a6ffff" stroke="#a6ffff" filter="url(#soft)" opacity=".55"/>
-    <circle cx="1525" cy="753" r="291" fill="url(#lanternLight)"/>
+    <circle cx="1525" cy="753" r="291" fill="url(#lanternLight)" clip-path="url(#badge)"/>
     <g id="fins">
       <g stroke="#030f35" stroke-width="22" fill="url(#fin)">
         <use xlink:href="#rearFins"/>
