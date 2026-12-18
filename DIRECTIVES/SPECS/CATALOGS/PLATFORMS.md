@@ -163,6 +163,10 @@ Lurker never takes a shutdown inhibitor, requests extra time or asks for
 confirmation, credentials or administrator approval during shutdown or
 reboot. An existing prompt cannot hold up either operation.
 
+Desktop `sessionClose` uses only the login session and refuses a close that
+requires administrator authorization. Use ordinary Close for interactive
+authorization or the CLI hook with existing authority.
+
 Cleanup is best effort within the time the OS provides. Shutdown and
 reboot never depend on a successful flush, unmount or close, even with a
 busy vault, expired authorization or an I/O error. Lurker never forces

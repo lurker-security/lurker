@@ -73,6 +73,23 @@ fn storage(cmd: CommandAction) -> AppResult<String> {
     helper::negotiate_vault(&helper, &cmd).map_err(AppError::new)?;
     response(run_helper(&helper, cmd))
 }
+// This route must never enter storage(), which can ask the OS for authorization.
+fn configured_session_close(cmd: lurker_core::UnmountCommand) -> AppResult<String> {
+    #[cfg(not(target_os = "macos"))]
+    if !cmd.force
+        && lurker_core::effective_uid() != 0
+        && (cmd.privilege_mode == lurker_core::PrivilegeMode::Unprivileged
+            || lurker_core::request_requires_user_session(&CommandAction::Unmount(cmd.clone()))?)
+    {
+        lurker_core::run_configured_close(cmd, lurker_core::Output::silent())?;
+        return Ok("Closed the configured source.".to_owned());
+    }
+    #[cfg(target_os = "macos")]
+    let _ = cmd;
+    Err(AppError::new(
+        "Session close requires existing authority. Use ordinary Close for interactive authorization.",
+    ))
+}
 fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
     let req = Request::parse(&args.iter().map(OsString::from).collect::<Vec<_>>())?;
     match req.route(&secrets)? {
@@ -107,18 +124,7 @@ fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
                 return Err(AppError::new("Use the encrypted source file or directory."));
             }
             let timeout = req.text("timeout").and_then(|s| s.parse::<u64>().ok());
-            let close = move || {
-                #[cfg(not(target_os = "macos"))]
-                if cmd.privilege_mode == lurker_core::PrivilegeMode::Unprivileged
-                    || lurker_core::request_requires_user_session(&CommandAction::Unmount(
-                        cmd.clone(),
-                    ))?
-                {
-                    lurker_core::run_configured_close(cmd, lurker_core::Output::silent())?;
-                    return Ok("Closed the configured source.".to_owned());
-                }
-                storage(CommandAction::Unmount(cmd))
-            };
+            let close = move || configured_session_close(cmd);
             if let Some(seconds) = timeout {
                 let (tx, rx) = std::sync::mpsc::channel();
                 thread::spawn(move || {
@@ -453,6 +459,26 @@ mod tests {
         static TEST_CLOCK: std::cell::Cell<Duration> = const { std::cell::Cell::new(Duration::ZERO) };
         static TEST_WINDOW: Rc<MinimalSoftwareWindow> =
             MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    }
+
+    #[test]
+    fn configured_close_refuses_native_or_forced_teardown_without_authorization() {
+        use lurker_core::{PrivilegeMode, UnmountCommand, VolumeType};
+        for (privilege_mode, force) in [
+            (PrivilegeMode::Privileged, false),
+            (PrivilegeMode::Unprivileged, true),
+        ] {
+            let command = UnmountCommand {
+                assert_file_vault: false,
+                force,
+                privilege_mode,
+                target: "/unopened-vault".into(),
+                tag: None,
+                volume_type: VolumeType::Luks1,
+            };
+            let error = configured_session_close(command).unwrap_err();
+            assert!(error.message.contains("requires existing authority"));
+        }
     }
 
     static TEST_LOCK: Mutex<()> = Mutex::new(());

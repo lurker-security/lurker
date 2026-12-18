@@ -175,7 +175,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (ChangeKey | MetadataBackup | MetadataRestore, 0) if os != "netbsd" => {
             "For VeraCrypt, run this action in a terminal to answer its native prompts."
         }
-        (SessionClose, _) => "Close the specified encrypted source using the shutdown workflow.",
+        (SessionClose, _) => "Close a login-user session without requesting administrator approval.",
         (GeneratePassphrase, _) => {
             "Generate a random passphrase. Store it securely before closing the result."
         }
