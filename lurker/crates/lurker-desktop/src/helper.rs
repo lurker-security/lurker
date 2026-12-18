@@ -564,6 +564,8 @@ mod tests {
                 "cryptomator_managed_close_protocol":1,
                 "cryptomator_fence_protocol":1,
                 "dragonfly_directory_protocol":1,
+                // Keep the OpenBSD member fence satisfied while isolating the guardian.
+                "raid1c_members":true,
                 "freebsd_native_guardian_protocol":capability
             });
             fs::write(
