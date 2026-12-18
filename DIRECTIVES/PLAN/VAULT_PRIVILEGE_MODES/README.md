@@ -18,6 +18,8 @@ Do not expand physical-device scope or change current support claims here.
 
 - [Hardening tasks, threat boundaries and supporting research](SECURITY.md)
 
+- [Native verification matrix and release gates](QUALIFICATION.md)
+
 ## Acceptance contract
 
 Mode is a choice for one operation on a **regular file**. It never changes
