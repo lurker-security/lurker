@@ -2,26 +2,26 @@
 
 ## Product Model
 
-`lurker` is a disk/container and directory encryption utility with two first-class frontends. The CLI also handles encryption and decryption of individual files. The two frontends share the volume workflows.
+Lurker protects vaults, directories and individual files. The CLI and desktop share the [37 actions](../../docs/actions.md), routing, credential rules and storage workflows.
 
 - `lurker`: CLI for terminal/scripting use
-- `lurker-desktop`: Slint desktop app for simple create/mount/unmount flows
+- `lurker-desktop`: Slint desktop app with Vault, Directory and File tabs
 
 Both frontends share `lurker-core`. Desktop privilege escalation goes through `lurker-helper`.
 
 ## CLI Terminology
 
 Use these terms consistently in specifications, documentation, help text and
-reviews, including when discussing proposed CLI interfaces:
+reviews.
 
 | Term | Meaning | Example |
 | --- | --- | --- |
-| Command | The complete invocation | `lurker mount --type veracrypt vault.hc /mnt/vault` |
+| Command | The complete invocation | `lurker mount --method veracrypt vault.hc /mnt/vault` |
 | Subcommand | The operation name following `lurker` | `mount` |
 | Action | The behavior performed by a subcommand or UI control | Mounting a vault |
-| Option | A named CLI setting | `--type` |
+| Option | A named CLI setting | `--method` |
 | Flag | An option that takes no value | `--force` |
-| Option value | The value supplied to an option | `veracrypt` after `--type` |
+| Option value | The value supplied to an option | `veracrypt` after `--method` |
 | Positional argument | An input identified by its position | `vault.hc`, `/mnt/vault` |
 
 Call operation names **subcommands** when describing CLI syntax. Use **action**
@@ -68,6 +68,7 @@ check out or rebuild Lurker.
   - `src/api.rs`: shared serde command/response types
   - `src/model.rs`: enums such as `VolumeType`, `CreateCipher`, `SourceKind`
   - `src/credentials.rs`: password/keyfile exclusivity and keyfile validation
+  - `src/actions/` holds the shared catalog, parser, routing, maintenance and migration logic
   - `src/keyslots.rs`: Linux LUKS keyslot inspection, addition and authenticated removal
   - `src/workflow.rs`: source of truth for hardcoded crypto profiles and Linux workflow dispatch
   - `src/macos.rs`: hdiutil/VeraCrypt file-container workflows and native volume discovery
@@ -79,11 +80,10 @@ check out or rebuild Lurker.
   - `src/system.rs`: tool discovery, subprocess execution, privilege-aware context
   - `src/output.rs`: structured human-facing output
 - `lurker/crates/lurker-cli`
-  - `src/file_cli.rs`: single-file encryption and decryption arguments and CLI dispatch
-  - `src/cli.rs`: manual argv parsing and help rendering
+  - `src/cli.rs`: help, terminal authorization and core dispatch
   - `src/main.rs`: parse -> run core
 - `lurker/crates/lurker-helper`
-  - `src/main.rs`: desktop helper; reads `CommandAction` JSON on stdin and writes `OperationResponse` JSON on stdout
+  - `src/main.rs`: desktop helper; reads `CommandAction` or restricted `Maintenance` JSON on stdin and writes `OperationResponse` JSON on stdout
   - Privileged Linux/BSD requests rerun through a trusted helper via `pkexec` first, then `sudo`; without a TTY, `sudo -n` uses existing authorization without prompting. Login-user directory engines and macOS operations run directly.
   - BSD `list-native` uses the same authorization boundary to expose the native session namespace without making its root-owned registry readable. OpenBSD includes that caller's authorized CryFS records; other login-user directory rows are merged separately by the desktop.
 - `lurker/crates/lurker-desktop`
@@ -91,9 +91,6 @@ check out or rebuild Lurker.
   - `src/logic.rs`: form validation and conversion into shared commands
   - `src/helper.rs`: helper discovery and process launch
   - `ui/app-window.slint`: main window
-  - `ui/controls.slint`: custom button/select/checkbox controls
-  - `ui/theme.slint`: layout tokens
-  - `ui/zoom-metrics.slint`: regression surface for text zoom tests
 
 ### Development tools
 
@@ -138,7 +135,7 @@ check out or rebuild Lurker.
 - Unprivileged Linux supports VeraCrypt regular files, with the same cipher profiles and Btrfs/zstd default. It never invokes sudo, pkexec, mount, losetup, or device-mapper. No fallback to elevation is permitted.
 - The unprivileged crypto helper exposes a FUSE image. The filesystem helper `lurker-fs` runs Linux filesystem code inside LKL. It may ship with Lurker or come from a separate package. Both run as the login user. Standard user FUSE mounting uses the system's existing fusermount3 helper.
 - Linux helper protocol support and installed prerequisites are separate. `capabilities --userspace-readiness` reports `userspace_backend_ready` and its error only for a login-user query; ordinary or administrator capability queries do not execute configured probes. The desktop checks explicit readiness failures before sending create/mount secrets. Missing backend executables do not block closing an owned session through its existing processes and fusermount.
-- The helper JSON command and active-volume records carry a serde-defaulted `privilege_mode`; missing mode retains the original privileged behavior. macOS hides the selector and uses its native user-session route, including APFS encrypted files and external data partitions.
+- The helper JSON command and active-volume records carry a serde-defaulted `privilege_mode`; missing mode retains the original privileged behavior. The desktop chooses access automatically. macOS uses its native user-session route, including APFS encrypted files and external data partitions.
 - Userspace state belongs to the current uid in a private runtime directory. Record source device/inode, mount IDs, and process start time; never close a replaced mount or reused process. Drain the filesystem before closing its crypto image. Preserve recoverable sessions on busy/failed unmounts.
 - New BSD/macOS external LKL routes require a live, correlated completion contract before admission. A persisted `drained` record and released file lock are supporting evidence, not sufficient success authority: final status sync/close can fail while valid-looking bytes remain visible. The external guardian must verify its owned worker's successful exit and all required source/status/mount identities before a positive reply; missing, failed or stale completion retains crypto and session state. Fence new leased sessions from legacy helpers before launching the worker.
 - Probe LUKS metadata before open; authenticate VeraCrypt during open instead of probing encrypted headers without a password.
@@ -148,14 +145,14 @@ check out or rebuild Lurker.
 
 ## Request Flow
 
-- CLI: parse args -> build `CommandAction` -> `lurker_core::run()`
-- Desktop: gather form state -> `lurker/crates/lurker-desktop/src/logic.rs` builds shared command -> `helper.rs` checks required capabilities -> `lurker-helper` runs core -> desktop refreshes active volumes
+- Both frontends parse `Request`, supply credentials separately and dispatch the resulting `Route`. File operations run as the current user. Storage operations retain typed `CommandAction` validation.
+- Desktop authorization uses the private helper. The helper reparses maintenance requests, checks absolute paths and restricts execution to actions that require authorization. The unlock protocol distinguishes open-only requests from mount and explicit forced close from normal teardown.
 - Active volume listing comes from `lurker_core::list_active_volumes()`, which scans `/dev/mapper/lurker_*` and correlates mountinfo on Linux, merged with private directory sessions. BSD native volumes come from their identity-checked registry and native mount tables. The ordinary-user desktop obtains those private native records through authorized `lurker-helper list-native`, separately from its own folder sessions; root's unrelated folder registry is excluded. On macOS it reads hdiutil plists and VeraCrypt verbose listings, showing the user's attached encrypted disk images and VeraCrypt volumes
 
 ## What Lives Where
 
 - Change shared behavior in `lurker-core` first.
-- Change CLI syntax/help in `lurker/crates/lurker-cli/src/cli.rs`.
+- Change syntax in `lurker-core/src/actions` and help in `lurker-cli/src/cli.rs`.
 - Change desktop validation/form semantics in `lurker/crates/lurker-desktop/src/logic.rs` and `ui/app-window.slint`.
 - Change desktop helper lookup/spawn behavior in `lurker/crates/lurker-desktop/src/helper.rs`.
 - Change desktop privilege escalation behavior in `lurker/crates/lurker-helper/src/main.rs`.
@@ -163,10 +160,10 @@ check out or rebuild Lurker.
 
 ## UI Rules
 
-- Keep the desktop app narrow: create, mount, unmount, active volumes and LUKS credentials. Linux Privileged mode exposes the LUKS keys screen; other modes hide it.
+- Derive tab actions, order and grouping from the shared catalog. Expose only the methods appropriate for the selected tab and host. File drop accepts one regular file. Clear submitted secrets and never pass them as command arguments.
 - Hide hardcoded expert defaults instead of exposing more knobs.
 - Derive create choices from the core's implemented capabilities and use the native OS default. Directory targets hide size and generic cipher fields; fixed native profiles hide alternate ciphers. Show keyfiles and physical-device creation only where the backend supports them.
-- Linux offers Privileged/Unprivileged in the main header. Unprivileged offers VeraCrypt files and portable directory engines, hides LUKS/devices, and cannot unmount privileged rows. Each row retains its own backend mode across selector changes. BSD/macOS hide the Linux selector and keyslot screen.
+- Select the login-user route for eligible Linux VeraCrypt files when the helpers are ready. Never retry a failed credential or operation with elevated privileges. Close using the owning session. The UI has no privilege selector.
 - Keep the custom Slint controls unless you re-verify text zoom behavior.
 - `lurker/crates/lurker-desktop/build.rs` intentionally uses Slint `material`. Preserve runtime text zoom and layout.
 

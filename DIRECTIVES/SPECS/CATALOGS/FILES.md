@@ -1,7 +1,7 @@
 # Single-file encryption
 
 `lurker` reads one regular input file and produces one output file. The
-[CLI](../../../lurker/crates/lurker-cli/src/file_cli.rs) calls the
+[shared action layer](../../../lurker/crates/lurker-core/src/actions/mod.rs) calls the
 [file encryption module](../../../lurker/crates/lurker-core/src/file_crypto/mod.rs)
 as the invoking user. The operation does not mount a volume, start the
 desktop helper or request elevation. An archive is an opaque byte stream.
@@ -27,28 +27,26 @@ for new public-key encryption.
 ## Commands
 
 ```text
-lurker encrypt --type age|gnupg|openssl [CREDENTIALS] INPUT OUTPUT
-lurker decrypt --type age|gnupg|openssl [CREDENTIALS] INPUT OUTPUT
-lurker keys --type gnupg
+lurker encrypt --method age|gnupg|openssl [CREDENTIALS] INPUT OUTPUT
+lurker decrypt --method age|gnupg|openssl [CREDENTIALS] INPUT OUTPUT
+lurker recipientList --method gnupg
 ```
 
-The backend and both paths are required for encryption and decryption.
+Supply both paths and select a method for encryption. Decryption can also identify supported file headers.
 `--passphrase` takes no value. The CLI prompts for a nonempty passphrase
 without NUL, CR or LF. Encryption requires a matching confirmation.
-`--public-key` is repeatable and applies only to encryption. `--private-key`
-and `--certificate` apply only to decryption.
+Repeat `--recipient` for multiple recipients. See the [action catalog](../../../docs/actions.md) for keys, recipient management, validation and signatures.
 
 ## Credentials
 
 | Backend | Encryption | Decryption |
 | --- | --- | --- |
-| age | Either `--passphrase` or one or more `--public-key FILE` recipients. Each file can contain multiple recipient lines. | Either `--passphrase` or `--private-key FILE` for an identity. |
-| GnuPG | A shared passphrase, one or more `--public-key RECIPIENT` values, or both. A recipient is a full key fingerprint or a public key file. | GnuPG selects a matching private key through the user's keyring and agent. A shared passphrase can also decrypt a message that has a symmetric recipient. |
-| OpenSSL CMS | Any nonempty combination of `--passphrase`, `--key-file FILE` and one or more `--public-key FILE` X.509 certificates. | Exactly one of `--passphrase`, `--key-file FILE` or `--private-key FILE`. Only the private-key option accepts an optional matching `--certificate FILE`. |
+| age | Either `--passphrase` or one or more `--recipient FILE` recipients. Each file can contain multiple recipient lines. | Either `--passphrase` or `--private-key FILE` for an identity. |
+| GnuPG | A shared passphrase, one or more `--recipient RECIPIENT` values, or both. A recipient is a full key fingerprint or a public key file. | GnuPG selects a matching private key through the user's keyring and agent. A shared passphrase can also decrypt a message that has a symmetric recipient. |
+| OpenSSL CMS | Any nonempty combination of `--passphrase`, `--key-file FILE` and one or more `--recipient FILE` X.509 certificates. | Exactly one of `--passphrase`, `--key-file FILE` or `--private-key FILE`. Only the private-key option accepts an optional matching `--certificate FILE`. |
 
-The meaning of `--key-file` depends on the backend. GnuPG reads the first
-line as the shared passphrase and rejects an empty line or NUL. It rejects
-the combination with `--passphrase`. CMS reads a shared AES key as 32 raw
+GnuPG reads the first line of `--passphrase-file` as the shared passphrase and rejects an empty line or NUL. It rejects
+the combination with `--passphrase`. CMS reads a shared AES key from `--key-file` as 32 raw
 bytes or 64 hexadecimal digits. The hexadecimal form accepts one trailing
 LF or CRLF. age has no shared key file option.
 
