@@ -35,3 +35,17 @@ Verify source and staging hashes with the Unix, BSD and DMG builders.
 - Use [source validation](BUILD.md#run-source-checks-separately) for workspace and component tests.
 - [Verify a saved operation](BUILD.md#verify-a-closed-operation-offline) to check the report, logs and package bytes.
 - Follow the [package interface](packaging/package-interface.md) for target paths, the release manifest and QA input checks.
+
+## Application icons
+
+Edit only `assets/branding/lurker.svg` for application artwork. The sidebar
+uses `lurker-fish-shield.svg` separately. The adjacent full-size PNGs are
+previews. Builds use the master and its checked-in exports in
+`assets/branding/generated/`.
+
+Run `python tools/build/packaging/desktop_icons.py --generate` from the
+repository root after changing the master. Commit the SVG, the eleven PNGs
+and their SHA-256 manifest together. Run the same command with `--check`
+to compare all rendered bytes. Both operations use rsvg-convert 2.63.5
+(the reference build uses Cairo 1.18.6). Run without arguments to verify
+the master, dimensions and hashes without installing a renderer.
