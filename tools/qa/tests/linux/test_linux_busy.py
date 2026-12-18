@@ -37,7 +37,7 @@ class LinuxBusyControls(unittest.TestCase):
             claim={'image': str(image), 'source': storage_source_record(image.stat()), 'mountpoint': str(self.mountpoint)},
             state={'status': 'open', 'next_phase': 0, 'current_chain': {'mount': mount}},
             mount_guard=Mock(return_value=self.guard))
-        self.argv = ['/usr/lib/lurker/bin/lurker', 'unmount', '--type', 'auto', str(self.mountpoint)]
+        self.argv = ['/usr/lib/lurker/bin/lurker', 'unmount', str(self.mountpoint)]
         self.frontend = SimpleNamespace(last_dispatched='open-write', next_action=2, state={},
                                         command_argv=Mock(return_value=self.argv))
         self.inventory = {'valid': True, 'mounts': [mount], 'devices': ['loop0']}
@@ -129,7 +129,7 @@ class LinuxBusyControls(unittest.TestCase):
         self.frontend.binary = binary
         self.frontend.identity = self.fixture.identity = SimpleNamespace(host_id=host, system=system, sudo=sudo)
         self.frontend.command_argv.side_effect = lambda *args: CliStorageFrontend.command_argv(self.frontend, *args)
-        expected = [sudo, '-n', '--', self.frontend.binary, 'session-close', '--type', backend,
+        expected = [sudo, '-n', '--', self.frontend.binary, 'sessionClose', '--method', 'luks2' if backend == 'luks' else backend,
                     '--', self.fixture.claim['image']]
         self.case.private_operation.return_value = self.terminal | {'argv': expected}
         module = 'lurker_lab.suites.storage.storage_cli_frontend.'

@@ -5,8 +5,7 @@ from lurker_lab.suites.schema import case_key
 
 
 FILESYSTEMS = ("apfs", "ufs2", "hammer2", "zfs")
-REFUSAL = ("Login-user VeraCrypt cannot use APFS, HAMMER2, UFS2 or OpenZFS; "
-           "the existing LKL helper has none of these drivers.")
+REFUSAL = "Invalid option --unprivileged."
 
 
 def linux_create_policy_recipe(host, filesystem):

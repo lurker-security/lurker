@@ -89,7 +89,7 @@ class StoragePromptControls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_linux_prompt_context(changed)
 
-        argv = ['/usr/lib/lurker/bin/lurker', 'mount', '--type', 'luks1', self.image, self.mountpoint]
+        argv = ['/usr/lib/lurker/bin/lurker', 'mount', '--method', 'luks1', self.image, self.mountpoint]
         prompts, credentials = ['linux-open'], [b'Assigned original test passphrase']
         deadline = utc_text(utc_now() + timedelta(seconds=30))
         intent = {'argv': argv, 'prompts': prompts, 'deadline': deadline,
@@ -269,13 +269,13 @@ class StoragePromptControls(unittest.TestCase):
         tools = {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}
         context = self.context() | {'lease_tools': tools, 'replace_source': storage_source_record(Path(self.image).stat())}
         cli = '/usr/lib/lurker/bin/lurker'
-        argv = [cli, 'create', '--force', self.image, '0.5']
+        argv = [cli, 'create', '--force', self.image, '--size=512MiB']
         self.assertEqual(storage_cli_command('debian', cli, 'create', self.image, self.mountpoint,
                                              replace_existing=True), argv)
         prompts = ['linux-format', 'linux-verify', 'linux-initialize']
         credentials = [b'Assigned original test passphrase'] * 3
         deadline = utc_text(utc_now() + timedelta(seconds=30))
-        unexpected = [cli, 'create', self.image, '0.5']
+        unexpected = [cli, 'create', self.image, '--size=512MiB']
         with (patch('lurker_lab.suites.interfaces.terminal.sha256_file', side_effect=InterruptedError('archive check')),
               patch('lurker_lab.suites.interfaces.terminal_worker.pty.fork', side_effect=InterruptedError('dispatch'))):
             for command, expected in ((argv, InterruptedError), (unexpected, ValueError)):

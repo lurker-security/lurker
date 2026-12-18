@@ -36,7 +36,7 @@ class LinuxDuplicateControls(unittest.TestCase):
             state={'status': 'open', 'next_phase': 0, 'current_chain': {'mount': mount}},
             mount_guard=Mock(return_value=self.guard))
         self.frontend = SimpleNamespace(last_dispatched='open-write', next_action=2, state={}, command_argv=Mock(
-            side_effect=lambda _action, image, target: ['lurker', 'mount', '--type', 'luks', image, target]))
+            side_effect=lambda _action, image, target: ['lurker', 'mount', '--method', 'luks2', image, target]))
         self.inventory = {'valid': True, 'mounts': [mount], 'devices': ['loop0']}
         self.payload = {'all_bytes_match': True, 'files': {'example': {'sha256': 'a' * 64}}}
         self.inputs = {'example': b'pinned payload'}
@@ -122,7 +122,7 @@ class LinuxDuplicateControls(unittest.TestCase):
         self.case.recipe = linux_duplicate_recipe('debian', backend='luks1')
         self.case.steps = self.case.recipe['assertions'][:len(self.case.steps)]
         self.frontend.command_argv.side_effect = lambda _action, image, target: [
-            'lurker', 'mount', '--type', 'luks1', image, target]
+            'lurker', 'mount', '--method', 'luks1', image, target]
         self.run_case()
         self.assertEqual([call.args[1][3] for call in self.case.private_operation.call_args_list], ['luks1', 'luks1'])
         self.assertEqual(list(self.parent.iterdir()), [self.image])

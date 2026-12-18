@@ -63,7 +63,7 @@ class PrivateTerminalTests(unittest.TestCase):
 
     def test_quick_format_accepts_only_the_exact_owned_linux_loop_command(self):
         image = '/var/db/lurker-lab/btrfs-devices/' + 'a' * 32 + '/journal/image'
-        argv = ['/usr/bin/sudo', '-n', '--', '/usr/lib/lurker/bin/lurker', 'create', '--type', 'veracrypt',
+        argv = ['/usr/bin/sudo', '-n', '--', '/usr/lib/lurker/bin/lurker', 'create', '--method', 'veracrypt',
                 '--cipher', 'aes', '--filesystem', 'btrfs', '--force', '/dev/loop5']
         for filesystem, directory in DEVICE_BASES.items():
             command = argv[:10] + [filesystem, *argv[11:]]

@@ -73,8 +73,8 @@ class StorageCliFrontendControls(unittest.TestCase):
                     command = CliStorageFrontend.command_argv(frontend, 'close-write', '/owned/image', '/owned/mount')
         resolve.assert_called_once_with(strict=True)
         check.assert_called_once_with(resolved)
-        self.assertEqual(command, [str(resolved), '-n', '--', frontend.binary, 'session-close',
-                                   '--type', 'luks', '--', '/owned/image'])
+        self.assertEqual(command, [str(resolved), '-n', '--', frontend.binary, 'sessionClose',
+                                   '--method', 'luks2', '--', '/owned/image'])
 
     def test_sqlite_uses_the_same_real_cli_protocol_and_helper_recipe_is_refused(self):
         for host,system in (('debian','Linux'),('freebsd','FreeBSD')):
@@ -97,7 +97,7 @@ class StorageCliFrontendControls(unittest.TestCase):
             call=self.case.private_terminal_operation.call_args
             if closing:
                 self.assertEqual(call.args[5:7],([],[]));self.assertNotIn('storage_context',call.kwargs)
-                self.assertEqual(call.args[1],[self.frontend.binary,'unmount','--type','auto','/protected/mount'])
+                self.assertEqual(call.args[1],[self.frontend.binary,'unmount','/protected/mount'])
             else:
                 self.assertEqual(call.kwargs['storage_context']['lock'],self.owner)
                 self.assertEqual(call.kwargs['storage_context']['source'],None if action=='create' else self.source_identity())
@@ -136,8 +136,8 @@ class StorageCliFrontendControls(unittest.TestCase):
                                   source=self.source_identity() if action.startswith("open-") else None)
             call = self.case.private_terminal_operation.call_args
             if action == "create":
-                self.assertEqual(call.args[1], [self.frontend.binary, "create", "--type", "luks",
-                                                "--filesystem", "ufs1", image, "0.5"])
+                self.assertEqual(call.args[1], [self.frontend.binary, "create", "--method", "luks2",
+                                                "--filesystem", "ufs1", image, "--size=512MiB"])
                 self.assertEqual(call.kwargs["storage_context"]["filesystem"], "ufs1")
             else:
                 self.assertNotIn("--filesystem", call.args[1])
@@ -149,8 +149,8 @@ class StorageCliFrontendControls(unittest.TestCase):
         self.complete_until('create-installed-source-match')
         self.frontend.command('create', '/owned/image', '/protected/mount', b'Private-CLI-NTFS-Secret')
         invocation = self.case.private_terminal_operation.call_args
-        self.assertEqual(invocation.args[1], [self.frontend.binary, 'create', '--type', 'luks', '--filesystem',
-                                              'ntfs', '/owned/image', '0.5'])
+        self.assertEqual(invocation.args[1], [self.frontend.binary, 'create', '--method', 'luks2', '--filesystem',
+                                              'ntfs', '/owned/image', '--size=512MiB'])
         self.assertEqual(invocation.kwargs['storage_context']['filesystem'], 'ntfs')
         assertions = [step['id'] for step in self.case.recipe['assertions']]
         self.assertEqual(assertions[1], 'native-ntfs-ready')
@@ -168,7 +168,7 @@ class StorageCliFrontendControls(unittest.TestCase):
             call=self.case.private_terminal_operation.call_args
             self.assertEqual(call.args[5],['Passphrase: ','Confirm passphrase: ']);self.assertNotIn('storage_context',call.kwargs)
             prefix=[self.identity.sudo,'-n','--'] if system in {'FreeBSD','NetBSD','OpenBSD','DragonFly'} else []
-            self.assertEqual(call.args[1],prefix+['/admitted/lurker','create','/owned/image','0.5'])
+            self.assertEqual(call.args[1],prefix+['/admitted/lurker','create','/owned/image','--size=512MiB'])
 
     def test_netbsd_refuses_an_unassigned_sudo_before_dispatch(self):
         self.setup_host('netbsd', 'NetBSD')
@@ -190,7 +190,7 @@ class StorageCliFrontendControls(unittest.TestCase):
         with patch('lurker_lab.suites.storage.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}):
             self.frontend.cleanup_close('write')
         self.assertEqual(self.case.cleanup_private_terminal_operation.call_args.args[1],
-                         ['/usr/local/bin/sudo','-n','--','/admitted/lurker','unmount','--type','auto','/protected/mount'])
+                         ['/usr/local/bin/sudo','-n','--','/admitted/lurker','unmount','/protected/mount'])
         self.assertEqual(self.sudo.call_args.args,('/usr/local/bin/sudo',))
 
     def test_freebsd_unsafe_or_changed_sudo_refuses_before_dispatch_or_secret_submission(self):
@@ -255,7 +255,7 @@ class StorageCliFrontendControls(unittest.TestCase):
             self.frontend.cleanup_close('write')
             with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
         call=self.case.cleanup_private_terminal_operation.call_args
-        self.assertEqual(call.args[1],[self.frontend.binary,'unmount','--type','auto','/protected/mount'])
+        self.assertEqual(call.args[1],[self.frontend.binary,'unmount','/protected/mount'])
         self.assertEqual(len(call.args),5);self.assertEqual(self.case.steps,original)
 
     def test_cleanup_cannot_replay_a_failed_normal_close_or_use_changed_package_bytes(self):
@@ -278,7 +278,7 @@ class StorageCliFrontendControls(unittest.TestCase):
                    return_value={'bytes_match': True, 'admin_owned': True}):
             self.frontend.cleanup_close('write')
         self.assertEqual(self.case.cleanup_private_terminal_operation.call_args.args[1],
-                         [self.frontend.binary, 'unmount', '--type', 'auto', '/protected/mount'])
+                         [self.frontend.binary, 'unmount', '/protected/mount'])
 
     def test_linux_helper_package_digest_is_mandatory_before_any_command_or_secret(self):
         for record in (None,{}, {'executable':False,'sha256':'d'*64},{'executable':True,'sha256':'bad'}):

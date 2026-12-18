@@ -50,7 +50,7 @@ class PayloadVolume(CrossMode):
             raise
 
     def storage_command(self, action, *arguments):
-        return self.execute_product(action, "--privileged", "--type", self.backend, *arguments)
+        return self.execute_product(action, "--method", "luks2" if self.backend == "luks" else self.backend, *arguments)
 
     def initialize(self):
         info = self.directory.lstat()
@@ -61,7 +61,7 @@ class PayloadVolume(CrossMode):
             with key.open("xb") as stream:
                 stream.write(os.urandom(32))
         self.mounts["privileged"].mkdir(mode=0o700)
-        if self.storage_command("create", "--filesystem", "ext4", "--key-file", self.key, self.source, "0.5") != 0:
+        if self.storage_command("create", "--filesystem", "ext4", "--key-file", self.key, self.source, "--size=512MiB") != 0:
             return False
         info = self.source.lstat()
         if (info.st_mode != stat.S_IFREG | 0o600 or info.st_uid != os.getuid() or info.st_nlink != 1
@@ -113,10 +113,10 @@ class PayloadVolume(CrossMode):
 def check(volume):
     yield volume.initialize()
     yield volume.open_and_close(volume.key, write=True)
-    yield volume.keyslot("add-key", "--slot", 1, "--key-file", volume.key, "--new-key-file", volume.survivor)
+    yield volume.keyslot("addKey", "--new-key-slot", 1, "--key-file", volume.key, "--new-key-file", volume.survivor)
     yield volume.open_and_close(volume.key)
     yield volume.open_and_close(volume.survivor)
-    yield volume.keyslot("remove-key", "--slot", 0, "--key-file", volume.survivor)
+    yield volume.keyslot("removeKey", "--key-slot", 0, "--key-file", volume.survivor)
     yield volume.removed_key_refused()
     yield volume.open_and_close(volume.survivor)
 

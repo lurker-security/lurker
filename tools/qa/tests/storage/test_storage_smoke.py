@@ -272,10 +272,10 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         commands = {step['id']: step['argv'] for step in case.steps if step['id'] in {
             'create-completed', 'open-write-completed', 'open-append-completed', 'open-verify-completed'}}
         if backend == 'luks1':
-            self.assertEqual(commands['create-completed'][2:6], ['--type', 'luks1', '--cipher', 'aes'])
-        self.assertEqual(commands['open-write-completed'][2:4], ['--type', backend])
+            self.assertEqual(commands['create-completed'][2:6], ['--method', 'luks1', '--cipher', 'aes'])
+        self.assertEqual(commands['open-write-completed'][2:4], ['--method', 'luks2' if backend == 'luks' else backend])
         for phase in ('append', 'verify'):
-            self.assertEqual(commands[f'open-{phase}-completed'][2:4], ['--type', 'auto'])
+            self.assertNotIn('--method', commands[f'open-{phase}-completed'])
 
     def test_wrong_luks_passphrase_case_reopens_with_its_original_passphrase(self):
         from lurker_lab.suites.linux.linux_luks_refusal_recipe import WRONG_OPEN_ASSERTIONS
@@ -360,9 +360,9 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual(observed.call_args.args[1]["device"], "253:7")
         command = next(step["argv"] for step in case.steps if step["id"] == "create-completed")
         self.assertEqual(command[command.index("--filesystem") + 1], selected_filesystem)
-        self.assertEqual(command[command.index("--type") + 1], backend)
+        self.assertEqual(command[command.index("--method") + 1], "luks2" if backend == "luks" else backend)
         opened = next(step["argv"] for step in case.steps if step["id"] == "open-write-completed")
-        self.assertEqual(opened[opened.index("--type") + 1], backend)
+        self.assertEqual(opened[opened.index("--method") + 1], "luks2" if backend == "luks" else backend)
         self.assertNotIn("--filesystem", opened)
         self.assertEqual(self.payload_calls, ["write", "namespace", "append", "verify"])
         self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ("PASS", "clean", "retire"))

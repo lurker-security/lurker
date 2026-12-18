@@ -58,11 +58,11 @@ class LinuxCreatePolicyControls(unittest.TestCase):
 
     def refuse(self, case, argv, environment):
         self.calls.append(argv)
-        self.assertEqual(argv[:8], ["/usr/lib/lurker/bin/lurker", "create", "--unprivileged", "--type",
+        self.assertEqual(argv[:8], ["/usr/lib/lurker/bin/lurker", "create", "--unprivileged", "--method",
                                   "veracrypt", "--cipher", "aes", "--filesystem"])
         self.assertEqual(argv[8], case.recipe["parameters"]["filesystem"])
         self.assertEqual(argv[9], "--key-file")
-        self.assertEqual(argv[-1], "0.5")
+        self.assertEqual(argv[-1], "--size=512MiB")
         key = Path(argv[10])
         self.assertEqual((key.stat().st_mode & 0o777, key.stat().st_size), (0o600, 32))
         runtime = Path(environment["TMPDIR"]) / ("lurker-userspace-" + str(os.getuid()))

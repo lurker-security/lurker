@@ -230,7 +230,8 @@ class DirectoryPreferences:
 
     def cli_argv(self, action, operands):
         backend = 'auto' if action == 'mount' and self.reopen else self.backend
-        return [self.cli, action, '--type', backend, *map(str, operands)]
+        options = [] if backend == 'auto' else ['--method', backend]
+        return [self.cli, action, *options, *map(str, operands)]
 
     def session_remains(self):
         return self.vault is not None and bool(case_sessions(self.vault, self.point))

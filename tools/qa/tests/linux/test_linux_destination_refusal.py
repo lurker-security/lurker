@@ -43,7 +43,7 @@ class DestinationScopeControls(unittest.TestCase):
             fixture.session_remains = Mock(return_value=False)
 
             def terminal(_label, argv, _cwd, _environment, _inputs, prompts, credentials, timeout_seconds):
-                self.assertEqual(argv[1:4], ['create', '--type', 'cryfs'])
+                self.assertEqual(argv[1:4], ['create', '--method', 'cryfs'])
                 self.assertEqual((prompts, credentials), ([], []))
                 (Path(argv[4]) / 'protected-content').write_bytes(b'changed contents')
                 return {'exit': 1, 'diagnostics': {'existing-destination': True}}
@@ -91,7 +91,7 @@ class DestinationRefusalControls(unittest.TestCase):
         case = self.case("veracrypt", "login-user")
         linux_destination_refusal(case, self.inputs, self.identity, {})
         _, argv, _, _, _, prompts, credentials = case.private_terminal_operation.call_args.args
-        self.assertEqual(argv[:7], [self.binary, "create", "--unprivileged", "--type", "veracrypt", "--filesystem", "btrfs"])
+        self.assertEqual(argv[:6], [self.binary, "create", "--method", "veracrypt", "--filesystem", "btrfs"])
         self.assertEqual(prompts, ["Passphrase: ", "Confirm passphrase: "])
         self.assertEqual(len(set(credentials)), 1)
         self.assertTrue(all(secret.decode() not in argv for secret in credentials))
@@ -104,7 +104,7 @@ class DestinationRefusalControls(unittest.TestCase):
         result = case.private_terminal_operation.return_value
         def mutate(*args, **_kwargs):
             _, argv, _, _, _, prompts, credentials = args
-            self.assertEqual(argv[2], "--privileged")
+            self.assertEqual(argv[2], "--method")
             self.assertEqual((prompts, credentials), ([], []))
             Path(argv[-2]).write_bytes(b"replacement")
             return result

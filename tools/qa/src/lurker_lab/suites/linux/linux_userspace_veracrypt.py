@@ -85,7 +85,7 @@ class UserspaceVeraCrypt:
         return (self.inventory(label, cleanup=cleanup) == self.before and no_private_sessions(self.temporary))
 
     def argv(self, action, operands):
-        return [self.binary, action, '--unprivileged', '--type', 'veracrypt', *map(str, operands)]
+        return [self.binary, action, '--method', 'veracrypt', *map(str, operands)]
 
     def terminal(self, label, action, operands, secret):
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if action == 'create' else ['Passphrase: ']
@@ -214,7 +214,7 @@ class UserspaceVeraCrypt:
 
     def create(self, secret):
         case = self.case
-        options = ['--cipher', 'aes', '--filesystem', self.filesystem_name, self.source, '0.5']
+        options = ['--cipher', 'aes', '--filesystem', self.filesystem_name, self.source, '--size=512MiB']
         result = self.terminal('create', 'create', options, secret)
         case.check('create-exit', result['exit'])
         self.original = self.source_record()

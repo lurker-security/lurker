@@ -17,7 +17,7 @@ class CaseStorageCleanupControls(unittest.TestCase):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
         self.inputs=SimpleNamespace(tools={'python':'/assigned/python'},tools_archive='/assigned/tools.zip',tools_sha256='1'*64)
         self.set_case('debian')
-        self.argv=['/installed/lurker','unmount','--type','auto','/owned/fixture/mnt']
+        self.argv=['/installed/lurker','unmount','/owned/fixture/mnt']
         self.result={'status':'completed','retained':False,'exit':0,'protocol_valid':True,
                      'guardian':{'pid':2001,'signature':'original guardian'},'process':{'pid':2002,'signature':'original CLI'}}
         def execute(argv,cwd,environment,root,*args,**kwargs):
@@ -61,7 +61,7 @@ class CaseStorageCleanupControls(unittest.TestCase):
         self.case.status = 'FAIL'
         argv = ['/usr/local/bin/sudo', '-n', '--', '/usr/local/bin/lurker', *self.argv[1:]]
         with patch('lurker_lab.common.recipes.pkg_inputs.administrator_file', return_value=(argv[0], 'a'*64)):
-            for invalid in (argv[3:], argv[:4] + ['session-close', *argv[5:]], argv + ['--force']):
+            for invalid in (argv[3:], argv[:4] + ['sessionClose', *argv[5:]], argv + ['--force']):
                 with self.subTest(command=invalid), self.assertRaises(ValueError):
                     self.close(invalid)
             self.assertEqual(self.close(argv)['argv'], argv)
@@ -103,7 +103,7 @@ class CaseStorageCleanupControls(unittest.TestCase):
         self.assertEqual(self.native.call_count, 1)
 
     def test_create_unlock_force_root_device_and_noncanonical_targets_cannot_enter_cleanup(self):
-        for argv in ([self.argv[0],'create','/image','0.5'],[self.argv[0],'mount','--type','auto','/mnt'],
+        for argv in ([self.argv[0],'create','/image','--size=512MiB'],[self.argv[0],'mount','/mnt'],
                      self.argv+['--force'],self.argv[:-1]+['/'],self.argv[:-1]+['/dev/sda'],
                      self.argv[:-1]+['/owned/../outside'],self.argv[:-1]+[None]):
             with self.assertRaises(ValueError):self.close(argv)

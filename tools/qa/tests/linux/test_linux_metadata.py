@@ -81,7 +81,7 @@ class LinuxMetadataControls(unittest.TestCase):
         self.exercise('keyfile', case, fixture)
         create, authenticate = (call.args[1] for call in case.private_operation.call_args_list)
         key = str(case.work / 'payload' / 'credential.bin')
-        self.assertEqual(create, [self.binary, 'create', '--type', 'luks1', '--cipher', 'twofish', '--key-file', key, self.image, '0.5'])
+        self.assertEqual(create, [self.binary, 'create', '--method', 'luks1', '--cipher', 'twofish', '--key-file', key, self.image, '--size=512MiB'])
         self.assertEqual(authenticate[-3:], ['--key-file', key, self.image])
         self.assertIn('--test-passphrase', authenticate)
         case.private_terminal_operation.assert_not_called()
@@ -114,8 +114,8 @@ class LinuxMetadataControls(unittest.TestCase):
         authentication = case.private_terminal_operation.call_args
         keyfile = case.work / 'payload' / 'credential.bin'
         self.assertEqual((len(keyfile.read_bytes()), keyfile.read_bytes()[:2]), (32, b'\x00\x0a'))
-        self.assertEqual(create, [self.binary, 'create', '--type', 'veracrypt', '--cipher', 'twofish',
-                                  '--key-file', str(keyfile), self.image, '0.5'])
+        self.assertEqual(create, [self.binary, 'create', '--method', 'veracrypt', '--cipher', 'twofish',
+                                  '--key-file', str(keyfile), self.image, '--size=512MiB'])
         self.assertEqual(authentication.args[1],
                          [self.cryptsetup, 'tcryptDump', '--veracrypt', '--batch-mode', '--key-file', str(keyfile), self.image])
         self.assertEqual(authentication.args[5:], (['Enter passphrase for ' + self.image + ': '], [b'']))
@@ -143,8 +143,8 @@ class LinuxMetadataControls(unittest.TestCase):
             self.exercise('passphrase', case, fixture)
         empty.assert_called_once_with(fixture.environment['TMPDIR'])
         create, read = case.private_terminal_operation.call_args_list
-        self.assertEqual(create.args[1], [self.binary, 'create', '--unprivileged', '--type', 'veracrypt',
-                                          '--cipher', 'twofish', self.image, '0.5'])
+        self.assertEqual(create.args[1], [self.binary, 'create', '--method', 'veracrypt',
+                                          '--cipher', 'twofish', self.image, '--size=512MiB'])
         self.assertEqual(create.args[5], ['Passphrase: ', 'Confirm passphrase: '])
         self.assertEqual(read.args[1], [self.cryptsetup, 'tcryptDump', '--veracrypt', '--batch-mode', self.image])
         self.assertEqual(create.args[6], read.args[6] * 2)
@@ -157,7 +157,7 @@ class LinuxMetadataControls(unittest.TestCase):
         with patch('lurker_lab.suites.linux.linux_metadata.closed_ciphertext_digest', return_value='a'*64):
             self.exercise('passphrase', case, fixture)
         create, read = case.private_terminal_operation.call_args_list
-        self.assertEqual(create.args[1], [self.binary, 'create', '--type', 'veracrypt', '--cipher', 'twofish', self.image, '0.5'])
+        self.assertEqual(create.args[1], [self.binary, 'create', '--method', 'veracrypt', '--cipher', 'twofish', self.image, '--size=512MiB'])
         self.assertEqual(create.args[5], ['linux-veracrypt-password', 'linux-veracrypt-confirm', 'linux-initialize'])
         self.assertEqual(create.kwargs['storage_context']['image'], self.image)
         self.assertEqual(create.args[6], read.args[6] * 3)

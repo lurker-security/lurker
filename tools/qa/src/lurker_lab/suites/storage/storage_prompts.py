@@ -65,7 +65,7 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
             if action != 'create' or lease_tools is None:
                 raise ValueError('explicit Linux LUKS prompts require the installed create command and lease proof')
             linux_explicit_create_profile(create_profile, filesystem)
-    if open_backend is not None and (action != 'open-write' or open_backend not in ('luks1', 'veracrypt') or lease_tools is None):
+    if open_backend is not None and ((action != 'open-write' and not (action.startswith('open-') and open_backend == 'veracrypt')) or open_backend not in ('luks1', 'veracrypt') or lease_tools is None):
         raise ValueError('explicit native open prompts require the first installed open and its lease proof')
     if replace_source is not None and (action != 'create' or lease_tools is None or filesystem is not None
                                        or create_profile is not None or not private_image_record(replace_source, owner['uid'])):

@@ -1,3 +1,4 @@
+from lurker_lab.suites.planning.catalog import LINUX
 import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
@@ -23,10 +24,10 @@ class StorageCommandControls(unittest.TestCase):
         image='/private/fixture/vault name.img';point='/protected/case/mount'
         for host in HOST_IDS:
             self.assertEqual(storage_cli_command(host,'/installed/lurker','create',image,point),
-                             ['/installed/lurker','create',image,'0.5'])
-            self.assertEqual(storage_cli_command(host,'/installed/lurker','open-write',image,point)[3],default_storage_profile(host)['backend'])
+                             ['/installed/lurker','create',image,'--size=512MiB'])
+            self.assertEqual(storage_cli_command(host,'/installed/lurker','open-write',image,point)[3], 'luks2' if host in LINUX else default_storage_profile(host)['backend'])
             for action in ('open-append','open-verify'):
-                self.assertEqual(storage_cli_command(host,'/installed/lurker',action,image,point)[3],'auto')
+                self.assertEqual(storage_cli_command(host,'/installed/lurker',action,image,point)[2:-2], ['--method', 'cgd'] if host == 'netbsd' else [])
             for action in STORAGE_COMMANDS:
                 argv=storage_cli_command(host,'/installed/lurker',action,image,point)
                 self.assertNotIn('--force',argv);self.assertNotIn('--filesystem',argv);self.assertNotIn('--readonly',argv)
@@ -52,8 +53,8 @@ class StorageCommandControls(unittest.TestCase):
             base = (host, "/installed/lurker")
             paths = ("/private/image", "/fixture/mount")
             self.assertEqual(storage_cli_command(*base, "create", *paths, filesystem=filesystem),
-                             [base[1], "create", "--type", backend, "--filesystem",
-                              filesystem, paths[0], "0.5"])
+                             [base[1], "create", "--method", "luks2" if backend == "luks" else backend, "--filesystem",
+                              filesystem, paths[0], "--size=512MiB"])
             self.assertEqual(storage_cli_command(*base, "open-append", *paths, filesystem=filesystem),
                              storage_cli_command(*base, "open-append", *paths))
         with self.assertRaises(ValueError):
@@ -66,8 +67,8 @@ class StorageCommandControls(unittest.TestCase):
                 return storage_cli_command('debian', binary, 'create', image, target, filesystem=filesystem,
                                            create_profile={'backend': 'luks1', 'cipher': cipher})
 
-            self.assertEqual(command('aes'), [binary, 'create', '--type', 'luks1', '--cipher', 'aes',
-                                              '--filesystem', filesystem, image, '0.5'])
+            self.assertEqual(command('aes'), [binary, 'create', '--method', 'luks1', '--cipher', 'aes',
+                                              '--filesystem', filesystem, image, '--size=512MiB'])
             with self.assertRaises(ValueError):
                 command('serpent')
 
@@ -75,7 +76,7 @@ class StorageCommandControls(unittest.TestCase):
         profile = {'backend': 'luks1', 'cipher': 'serpent'}
         command = ('/installed/lurker', 'create', '/private/image', '/fixture/mount')
         self.assertEqual(storage_cli_command('dragonflybsd', *command, create_profile=profile)[2:6],
-                         ['--type', 'luks1', '--cipher', 'serpent'])
+                         ['--method', 'luks1', '--cipher', 'serpent'])
         with self.assertRaises(ValueError):
             storage_cli_command('dragonflybsd', *command, create_profile=profile | {'backend': 'luks'})
         with self.assertRaises(ValueError):

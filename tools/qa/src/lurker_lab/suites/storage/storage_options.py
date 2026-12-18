@@ -71,6 +71,7 @@ def storage_option_refusal(case, inputs, identity, state, owner):
 
 
 def exercise_options(case, frontend, fixture):
+    from .storage_commands import method_options
     claim = observe_options_fixture(case, fixture, 'prepare', 'options-file-fixture-ready')['claim']
     image, mountpoint = claim['image'], claim['mountpoint']
     case.check('options-file-fixture-ready', claim['source'] is None and all(
@@ -88,8 +89,8 @@ def exercise_options(case, frontend, fixture):
     case.check('options-directory-fixture-ready', storage_leaf_matches(str(directory), leaf, os.getuid(), os.getgid()))
     profile = case.recipe['parameters']
     commands = (
-        ('readonly', 'removed-option', [frontend.binary, 'mount', '--type', profile['profile']['backend'], '--readonly', image, mountpoint]),
-        ('directory-filesystem', 'invalid-selection', [frontend.binary, 'create', '--type', profile['directory_backend'],
+        ('readonly', 'removed-option', [frontend.binary, 'mount', *method_options(profile['profile']['backend']), '--readonly', image, mountpoint]),
+        ('directory-filesystem', 'invalid-selection', [frontend.binary, 'create', '--method', profile['directory_backend'],
                                                        '--filesystem', 'ext4', str(directory)]),
     )
     for label, diagnostic, argv in commands:

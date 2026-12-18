@@ -19,10 +19,10 @@ class LinuxKeyslotPayloadTests(unittest.TestCase):
         self.assertEqual(volume.mock_calls, [
             call.initialize(),
             call.open_and_close(volume.key, write=True),
-            call.keyslot("add-key", "--slot", 1, "--key-file", volume.key, "--new-key-file", volume.survivor),
+            call.keyslot("addKey", "--new-key-slot", 1, "--key-file", volume.key, "--new-key-file", volume.survivor),
             call.open_and_close(volume.key),
             call.open_and_close(volume.survivor),
-            call.keyslot("remove-key", "--slot", 0, "--key-file", volume.survivor),
+            call.keyslot("removeKey", "--key-slot", 0, "--key-file", volume.survivor),
             call.removed_key_refused(),
             call.open_and_close(volume.survivor),
         ])

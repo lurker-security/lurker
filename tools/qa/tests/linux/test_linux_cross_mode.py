@@ -94,8 +94,10 @@ class CrossModeTests(unittest.TestCase):
                                if path == case.mounts["privileged"] else None):
                         self.assertEqual(case.race(), expected)
                         self.assertEqual(case.race_outcome["exits"], {"privileged": 0, "unprivileged": losing_status})
-                    self.assertEqual([call.args[0][1:3] for call in start.call_args_list],
-                                     [["mount", "--privileged"], ["mount", "--unprivileged"]])
+                    privileged, login = [call.args[0] for call in start.call_args_list]
+                    self.assertEqual(privileged[:3], [case.sudo, "-n", "--"])
+                    self.assertEqual(privileged[3:7], login[:4])
+                    self.assertEqual(login[:4], [case.binary, "mount", "--method", "veracrypt"])
 
     def test_native_command_timeout_retains_the_fixture(self):
         case = CrossMode("/usr/lib/lurker/bin/lurker", "/usr/bin/sudo", "/usr/bin/losetup",

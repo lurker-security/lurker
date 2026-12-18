@@ -187,7 +187,7 @@ def gentoo_ufs1_device(case, inputs, identity, state, archive, owner):
         closed = fixture.observe('closed') == {'loop': expected_loop}
         case.check('device-identity-before-create', closed)
         closed = False
-        case.command('create-exit', [*cli, 'create', '--type', 'luks', '--cipher', 'aes',
+        case.command('create-exit', [*cli, 'create', '--method', 'luks2', '--cipher', 'aes',
                      '--filesystem', 'ufs1', '--key-file', key, '--force', loop], case.work, env)
         profile = (fixture.observe('profile') or {}).get('profile')
         closed = profile is not None
@@ -196,7 +196,7 @@ def gentoo_ufs1_device(case, inputs, identity, state, archive, owner):
             closed = fixture.observe('closed') == {'loop': expected_loop}
             case.check('device-identity-before-open-' + phase, closed)
             closed = False
-            case.command('open-' + phase + '-exit', [*cli, 'mount', '--type', 'luks',
+            case.command('open-' + phase + '-exit', [*cli, 'mount', '--method', 'luks2',
                          '--key-file', key, loop, point], case.work, env)
             mounted = fixture.observe('mounted')
             same = mounted is not None and mounted['profile'] == profile
@@ -210,7 +210,7 @@ def gentoo_ufs1_device(case, inputs, identity, state, archive, owner):
             case.check('open-' + phase + '-driver-match', loaded['ready'] and
                        loaded['module']['sha256'] == driver['module']['sha256'])
             exercise_payload(case, phase, fixture, mounted, payload)
-            release = [*cli, 'unmount', '--type', 'luks', point]
+            release = [*cli, 'unmount', '--method', 'luks2', point]
             case.command('close-' + phase + '-exit', release, case.work, env)
             mounted = None
             closed = fixture.observe('closed') == {'loop': expected_loop}
@@ -222,7 +222,7 @@ def gentoo_ufs1_device(case, inputs, identity, state, archive, owner):
     finally:
         if prepared and not case.retained:
             if not closed and mounted is not None and fixture.observe('mounted', cleanup=True) == mounted:
-                close = case.cleanup_operation('device-unmount', [*cli, 'unmount', '--type', 'luks', point],
+                close = case.cleanup_operation('device-unmount', [*cli, 'unmount', '--method', 'luks2', point],
                                                case.work, env)
                 if close['exit'] == 0:
                     closed = fixture.observe('closed', cleanup=True) == {'loop': expected_loop}

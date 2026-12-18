@@ -38,8 +38,8 @@ class TaggedSource(CrossMode):
     def command(self, action, mode, *arguments):
         if mode != "privileged" or action not in {"create", "mount", "unmount"}:
             raise ValueError("L06 admits only its ordinary privileged LUKS operations")
-        tag = [] if action == "create" else ["-t", self.tag]
-        return [self.binary, action, "--privileged", "--type", "luks", *tag, *map(str, arguments)]
+        tag = [] if action == "create" else ["--tag", self.tag]
+        return [self.binary, action, "--method", "luks2", *tag, *map(str, arguments)]
 
     def execute_product(self, argv):
         process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -63,7 +63,7 @@ class TaggedSource(CrossMode):
             stream.write(os.urandom(32))
         self.mounts["privileged"].mkdir(mode=0o700)
         result = self.execute_product(self.command("create", "privileged", "--filesystem", "ext4",
-                                                   "--key-file", self.key, self.source, "0.5"))
+                                                   "--key-file", self.key, self.source, "--size=512MiB"))
         if result != 0:
             return False
         info = self.source.lstat()

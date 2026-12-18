@@ -90,7 +90,8 @@ class CrossMode:
         self.race_outcome = {}
 
     def command(self, action, mode, *arguments):
-        return [self.binary, action, "--" + mode, "--type", "veracrypt", *map(str, arguments)]
+        prefix = [self.sudo, "-n", "--"] if mode == "privileged" else []
+        return [*prefix, self.binary, action, "--method", "veracrypt", *map(str, arguments)]
 
     def run(self, argv):
         # Report only status and reviewed observations. Native output can include
@@ -112,7 +113,7 @@ class CrossMode:
         for mount in self.mounts.values():
             mount.mkdir(mode=0o700)
         result = self.run(self.command("create", "unprivileged", "--filesystem", "ext4", "--key-file",
-                                       self.key, self.source, "0.5"))
+                                       self.key, self.source, "--size=512MiB"))
         info = self.source.lstat() if result.returncode == 0 else None
         if (info is None or info.st_mode != stat.S_IFREG | 0o600 or info.st_uid != os.getuid()
                 or info.st_nlink != 1 or info.st_size != 512 * 1024**2):

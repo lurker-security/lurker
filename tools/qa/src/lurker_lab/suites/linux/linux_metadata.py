@@ -82,8 +82,6 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
                and storage_leaf_matches(claim['source_parent'], claim['source_parent_identity'], os.getuid(), os.getgid())
                and storage_leaf_matches(mountpoint, claim['mountpoint_identity'], os.getuid(), os.getgid()))
     create = storage_cli_command(fixture.identity.host_id, binary, 'create', image, mountpoint, create_profile=profile)
-    if login_user:
-        create[2:2] = ['--unprivileged']
     authenticate = [cryptsetup, 'open', '--type', 'luks', '--test-passphrase', '--key-slot', '0', '--tries', '1']
     environment = fixture.environment
     if credential == 'keyfile':

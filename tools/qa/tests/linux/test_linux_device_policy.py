@@ -59,7 +59,7 @@ class LinuxDevicePolicyControls(unittest.TestCase):
 
     def request(self,case,argv,environment):
         self.requests.append(argv)
-        self.assertEqual(argv[:9],['/usr/lib/lurker/bin/lurker','create','--unprivileged','--force','--type','veracrypt',
+        self.assertEqual(argv[:9],['/usr/lib/lurker/bin/lurker','create','--unprivileged','--force','--method','veracrypt',
                                    '--cipher','aes','--key-file'])
         self.assertEqual(argv[10:],['/dev/loop73']);key=Path(argv[9])
         self.assertEqual((key.stat().st_mode&0o777,key.stat().st_size),(0o600,32))

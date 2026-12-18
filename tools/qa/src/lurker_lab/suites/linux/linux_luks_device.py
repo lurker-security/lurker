@@ -204,12 +204,13 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
         closed = {'loop': expected_loop}
         # Cryptsetup names the verified backing image of an existing loop in its prompt.
         passphrase_prompt = f"Enter passphrase for {fixture.claim['image']}:"
-        release = [*cli, 'unmount', '--type', backend, point]
+        from lurker_lab.suites.storage.storage_commands import method_options
+        release = [*cli, 'unmount', *method_options(backend), point]
         case.check('device-identity-before-create', fixture.observe('closed') == closed)
         prompts = ['Enter password:', 'Re-enter password:', passphrase_prompt] if veracrypt else [
             passphrase_prompt, 'Verify passphrase:', passphrase_prompt,
         ]
-        terminal('create', ['create', '--type', backend, '--cipher', 'aes', '--filesystem', filesystem, '--force', loop],
+        terminal('create', ['create', *method_options(backend), '--cipher', 'aes', '--filesystem', filesystem, '--force', loop],
                  prompts, quick_image=fixture.claim['image'] if veracrypt else None)
         profile = (fixture.observe('profile') or {}).get('profile')
         geometry = profile if not veracrypt or profile is None else {name: profile[name] for name in ('format', 'payload_bytes')}
@@ -217,8 +218,8 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
                    and (filesystem != 'ufs1' or veracrypt or profile['sector_bytes'] == 512))
         for index, phase in enumerate(PHASES):
             case.check('device-identity-before-open-' + phase, fixture.observe('closed') == closed)
-            open_type = backend if phase == 'write' else 'auto'
-            terminal('open-' + phase, ['mount', '--type', open_type, loop, point], [passphrase_prompt])
+            open_type = backend if phase == 'write' or veracrypt else 'auto'
+            terminal('open-' + phase, ['mount', *method_options(open_type), loop, point], [passphrase_prompt])
             mounted = fixture.observe('mounted')
             # The current mount is verified separately at each open.
             current_fs = {name: value for name, value in (mounted or {}).get(filesystem, {}).items()

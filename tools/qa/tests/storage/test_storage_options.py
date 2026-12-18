@@ -187,9 +187,9 @@ class StorageOptionControls(unittest.TestCase):
         with patch('lurker_lab.suites.storage.storage_options.storage_fixture_image_hash', side_effect=digest):
             exercise_options(case, frontend, fixture)
         readonly, filesystem = case.private_operation.call_args_list
-        self.assertEqual(readonly.args[:2], ('readonly', [frontend.binary, 'mount', '--type', 'luks', '--readonly',
+        self.assertEqual(readonly.args[:2], ('readonly', [frontend.binary, 'mount', '--method', 'luks2', '--readonly',
                                                         str(image), str(case.work / 'mount')]))
-        self.assertEqual(filesystem.args[:2], ('directory-filesystem', [frontend.binary, 'create', '--type', 'gocryptfs',
+        self.assertEqual(filesystem.args[:2], ('directory-filesystem', [frontend.binary, 'create', '--method', 'gocryptfs',
             '--filesystem', 'ext4', str(case.work / 'payload' / 'invalid-directory')]))
         case.private_terminal_operation.assert_not_called()
         self.assertEqual([call.args[0] for call in fixture.call.call_args_list],

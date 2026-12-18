@@ -51,7 +51,7 @@ class StorageTerminalControls(unittest.TestCase):
         self.binary.write_text('#!'+sys.executable+'\n'+code);self.binary.chmod(0o700)
         options={'prompts':['linux-format','linux-verify','linux-initialize'],'credentials':[SECRET]*3,
                  'withhold_output':True,'storage_context':self.context}|changes
-        return execute_terminal(argv or [str(self.binary),'create',str(self.image),'0.5'],self.directory,
+        return execute_terminal(argv or [str(self.binary),'create',str(self.image),'--size=512MiB'],self.directory,
                                 {'HOME':str(self.directory),'PATH':'/usr/bin:/bin'},self.root,5,
                                 utc_text(utc_now()+timedelta(seconds=10)),python=sys.executable,
                                 tools_archive=self.archive,tools_sha256=self.packaged['sha256'],**options)
@@ -86,7 +86,7 @@ stage.rename(image)
         context = linux_prompt_context(
             'debian', 'create', str(self.image), str(self.mountpoint), self.owner, create_profile=profile,
         )
-        argv = [str(self.binary), 'create', '--type', 'veracrypt', '--cipher', 'serpent', str(self.image), '0.5']
+        argv = [str(self.binary), 'create', '--method', 'veracrypt', '--cipher', 'serpent', str(self.image), '--size=512MiB']
         header = HIDDEN.replace('sys.argv[2]', 'sys.argv[-2]')
         return self.execute(header + code, argv=argv, storage_context=context, prompts=storage_prompt_sequence(context))
 
@@ -160,7 +160,7 @@ marker.write_text('input' if select.select([tty],[],[],0)[0] else 'no-input')
         context=linux_prompt_context('debian','open-write',str(self.image),str(self.mountpoint),self.owner,source)
         code=HIDDEN.split('image=')[0]+"tty.write(b'Enter passphrase for /dev/loop8: ');time.sleep(0.2)\n"
         self.binary.write_text('#!'+sys.executable+'\n'+code);self.binary.chmod(0o700)
-        intent={'argv':[str(self.binary),'mount','--type','luks',str(self.image),str(self.mountpoint)],'cwd':str(self.directory),
+        intent={'argv':[str(self.binary),'mount','--method','luks2',str(self.image),str(self.mountpoint)],'cwd':str(self.directory),
                 'environment':{'HOME':str(self.directory),'PATH':'/usr/bin:/bin'},'prompts':['linux-open'],
                 'deadline':utc_text(utc_now()+timedelta(seconds=5)),'output_policy':'withhold','storage_context':context}
         atomic_json(self.root/'intent.json',intent)
@@ -191,7 +191,7 @@ marker.write_text('input' if select.select([tty],[],[],0)[0] else 'no-input')
         code=(prefix+"tty.write(b'Enter passphrase for /dev/loop8: ');value=tty.readline();tty.write(b'\\n');raise SystemExit(0 if len(value)>16 else 9)\n"
               if outcome!='early-failure' else prefix+"tty.write(b'[sudo] password for operator: ');time.sleep(0.1)\n")
         self.binary.write_text('#!'+sys.executable+'\n'+code);self.binary.chmod(0o700)
-        intent={'argv':['/usr/lib/lurker/bin/lurker','mount','--type','luks',str(self.image),str(self.mountpoint)],
+        intent={'argv':['/usr/lib/lurker/bin/lurker','mount','--method','luks2',str(self.image),str(self.mountpoint)],
                 'cwd':str(self.directory),'environment':{'HOME':str(self.directory),'PATH':'/usr/bin:/bin'},
                 'prompts':['linux-open'],'deadline':utc_text(utc_now()+timedelta(seconds=5)),
                 'output_policy':'withhold','storage_context':context}
@@ -274,7 +274,7 @@ stage.rename(image)
 time.sleep(0.6);marker.write_text('input' if select.select([tty],[],[],0)[0] else 'no-input')
 ''')
         self.binary.write_text('#!'+sys.executable+'\n'+code);self.binary.chmod(0o700)
-        intent={'argv':['/usr/lib/lurker/bin/lurker','create',str(self.image),'0.5'],'cwd':str(self.directory),
+        intent={'argv':['/usr/lib/lurker/bin/lurker','create',str(self.image),'--size=512MiB'],'cwd':str(self.directory),
                 'environment':{'HOME':str(self.directory),'PATH':'/usr/bin:/bin'},
                 'prompts':['linux-format','linux-verify','linux-initialize'],
                 'deadline':utc_text(utc_now()+timedelta(seconds=5)),'output_policy':'withhold','storage_context':context}

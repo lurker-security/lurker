@@ -94,9 +94,12 @@ def check_headers(cli, cryptsetup, directory, format_version):
         return run([cli, action, "--color=never", str(image), *map(str, arguments)])
 
     def listed(*slots):
-        result = product("keyslots")
-        expected = "==> LUKS" + str(format_version) + " active keyslots: " + ", ".join(map(str, slots))
-        return result.returncode == 0 and expected.encode("ascii") in result.stdout.splitlines()
+        result = product("metadataDump", "--json")
+        if result.returncode != 0:
+            return False
+        details = json.loads(result.stdout)
+        return (details["method"] == f"luks{format_version}" and
+                [row["id"] for row in details["keyslots"] if row["state"] == "active"] == list(slots))
 
     def authenticate(slot, key, expected_exit=0):
         if not same_image():
@@ -125,16 +128,16 @@ def check_headers(cli, cryptsetup, directory, format_version):
         raise ValueError("L01 payload region lies outside its disposable image")
     payload = digest_file(image, offset)
 
-    add = ("--slot", "1", "--key-file", original, "--new-key-file", survivor)
-    yield product("add-key", *add).returncode == 0 and listed(0, 1)
+    add = ("--new-key-slot", "1", "--key-file", original, "--new-key-file", survivor)
+    yield product("addKey", *add).returncode == 0 and listed(0, 1)
     added_profile, added_slots = native_dump(cryptsetup, image, format_version)
     yield authenticate(0, original) and authenticate(1, survivor)
-    yield refused("add-key", add, b"Selected keyslot is already occupied.")
-    yield refused("remove-key", ("--slot", "0", "--key-file", wrong))
-    yield refused("remove-key", ("--slot", "0", "--key-file", original))
-    yield product("remove-key", "--slot", "0", "--key-file", survivor).returncode == 0 and listed(1)
+    yield refused("addKey", add, b"Selected keyslot is already occupied.")
+    yield refused("removeKey", ("--key-slot", "0", "--key-file", wrong))
+    yield refused("removeKey", ("--key-slot", "0", "--key-file", original))
+    yield product("removeKey", "--key-slot", "0", "--key-file", survivor).returncode == 0 and listed(1)
     yield authenticate(1, survivor) and authenticate(1, original, expected_exit=2)
-    yield refused("remove-key", ("--slot", "1", "--key-file", survivor), b"Refusing to remove the last usable LUKS keyslot.")
+    yield refused("removeKey", ("--key-slot", "1", "--key-file", survivor), b"Refusing to remove the last usable LUKS keyslot.")
     final_profile, final_slots = native_dump(cryptsetup, image, format_version)
     expected_kdf = "pbkdf2" if format_version == 1 else "argon2id"
     yield (profile == added_profile == final_profile and profile[0] == "aes-xts-plain64"

@@ -4,7 +4,7 @@ from lurker_lab.suites.planning.catalog import DIMENSIONS,LINUX,assertion,key_fo
 from lurker_lab.suites.schema import case_key
 
 
-DEVICE_REFUSAL='Unprivileged mode supports file containers only. Use Privileged for disks and partitions.'
+DEVICE_REFUSAL = "Invalid option --unprivileged."
 
 
 def linux_device_policy_recipe(host):

@@ -17,7 +17,7 @@ from lurker_lab.suites.netbsd.netbsd_guard import root_path as netbsd_root_path
 from lurker_lab.common.openbsd_guard import root_path as openbsd_root_path
 from lurker_lab.suites.packages.pkg_guard import root_path as freebsd_root_path
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from .storage_commands import STORAGE_COMMANDS,storage_cli_command
+from .storage_commands import STORAGE_COMMANDS, method_options, storage_cli_command
 from .storage_prompts import linux_prompt_context, storage_prompt_sequence
 from .storage_recipe import UFS1_FILE_CASES, storage_command_assertions,storage_case_recipe
 from .storage_cleanup import cleanup_storage_close
@@ -80,7 +80,7 @@ class CliStorageFrontend:
         argv = storage_cli_command(self.identity.host_id, self.binary, action, image, mountpoint,
                                    filesystem=self.filesystem if action == 'create' else None,
                                    create_profile=self.create_profile if action == 'create' else None,
-                                   open_backend=self.open_backend if action == 'open-write' else None)
+                                   open_backend=self.open_backend if action == 'open-write' or (action.startswith('open-') and self.open_backend == 'veracrypt') else None)
         if configured_close and self.case.recipe['id'] == 'R04' and action.startswith('close-'):
             backend = self.case.recipe['parameters']['profile']['backend']
             root_path = {'Linux': linux_root_path, 'FreeBSD': freebsd_root_path,
@@ -92,7 +92,7 @@ class CliStorageFrontend:
             sudo = root_path(sudo_path)
             if not os.access(sudo, os.X_OK):
                 raise ValueError('Configured close requires an executable administrator sudo')
-            return [str(sudo), '-n', '--', self.binary, 'session-close', '--type', backend, '--', image]
+            return [str(sudo), '-n', '--', self.binary, 'sessionClose', *method_options(backend), '--', image]
         if self.identity.system in {'FreeBSD', 'DragonFly'}:
             assigned = {'FreeBSD': 'freebsd', 'DragonFly': 'dragonflybsd'}[self.identity.system]
             if self.identity.host_id != assigned or self.identity.sudo != '/usr/local/bin/sudo':
@@ -153,7 +153,7 @@ class CliStorageFrontend:
                                              lease_tools=None if veracrypt_create else self.lease_tools,
                                              filesystem=self.filesystem if action=="create" else None,
                                              create_profile=self.create_profile if action=="create" else None,
-                                             open_backend=self.open_backend if action=='open-write' else None,
+                                             open_backend=self.open_backend if action=='open-write' or (action.startswith('open-') and self.open_backend=='veracrypt') else None,
                                              after_reboot=self.after_reboot and not veracrypt_create)
                 prompts=storage_prompt_sequence(context)
             else:

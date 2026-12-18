@@ -13,7 +13,7 @@ QUICK_FORMAT_PROMPT = b'Are you sure you want to use Quick Format? (y=Yes/n=No) 
 def veracrypt_quick_format_loop(argv, image):
     if (not isinstance(argv, list) or len(argv) != 13
             or argv[:10] != ['/usr/bin/sudo', '-n', '--', '/usr/lib/lurker/bin/lurker', 'create',
-                             '--type', 'veracrypt', '--cipher', 'aes', '--filesystem']
+                             '--method', 'veracrypt', '--cipher', 'aes', '--filesystem']
             or argv[11] != '--force'):
         raise ValueError('VeraCrypt quick format requires the installed owned-device create command')
     filesystem, device = argv[10], argv[12]

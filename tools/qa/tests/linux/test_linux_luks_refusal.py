@@ -37,7 +37,7 @@ class LuksCredentialRefusalControls(unittest.TestCase):
         self.fixture.call = Mock(return_value={"state": self.fixture.state | {"release": release}})
         self.frontend = SimpleNamespace(last_dispatched="close-write", next_action=3, state={},
             lease_tools={"cli_sha256": "a" * 64, "helper_sha256": "b" * 64},
-            command_argv=Mock(return_value=["/usr/lib/lurker/bin/lurker", "mount", "--type", "luks", str(image), self.target]))
+            command_argv=Mock(return_value=["/usr/lib/lurker/bin/lurker", "mount", "--method", "luks2", str(image), self.target]))
         module = "lurker_lab.suites.linux.linux_luks_refusal."
         self.digest = self.enterContext(patch(module + "storage_fixture_image_hash", return_value="a" * 64))
         self.enterContext(patch(module + "installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}))

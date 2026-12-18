@@ -59,9 +59,9 @@ def linux_destination_refusal(case, inputs, identity, state):
                    and original.get("links") == 1 and original.get("uid") == identity.uid
                    and original.get("gid") == os.getgid() and original.get("bytes") == len(SENTINEL))
         login = recipe["privilege"] == "login-user"
-        mode = "--unprivileged" if login else "--privileged"
-        argv = [binary, "create", mode, "--type", recipe["parameters"]["backend"],
-                "--filesystem", recipe["parameters"]["filesystem"], str(target), "0.5"]
+        from lurker_lab.suites.storage.storage_commands import method_options
+        argv = [binary, "create", *method_options(recipe["parameters"]["backend"]),
+                "--filesystem", recipe["parameters"]["filesystem"], str(target), "--size=512MiB"]
         prompts = ["Passphrase: ", "Confirm passphrase: "] if login else []
         secret = secrets.token_urlsafe(24).encode("ascii") if login else None
         try:

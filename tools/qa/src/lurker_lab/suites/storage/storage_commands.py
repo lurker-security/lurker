@@ -70,6 +70,17 @@ def linux_explicit_create_profile(profile, filesystem):
     return backend, cipher
 
 
+def method_options(backend):
+    """Translate native profile identifiers to public CLI options."""
+    if backend == 'auto':
+        return []
+    return ['--method', 'luks2' if backend == 'luks' else backend]
+
+
+def cli_size(gib):
+    return '--size=512MiB' if gib == '0.5' else f'--size={gib}GiB'
+
+
 def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=None, create_profile=None,
                         open_backend=None, replace_existing=False):
     profile=default_storage_profile(host);storage_paths(image,mountpoint)
@@ -88,18 +99,18 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
     if replace_existing:
         if host not in LINUX or action != 'create' or any(value is not None for value in (filesystem, create_profile, open_backend)):
             raise ValueError('existing-file replacement requires the default Linux file create')
-        return [binary, 'create', '--force', image, profile['size_gb']]
+        return [binary, 'create', '--force', image, cli_size(profile['size_gb'])]
     if open_backend is not None:
-        if (host not in LINUX or action != 'open-write' or open_backend not in ('luks1', 'veracrypt')
+        if (host not in LINUX or (action != 'open-write' and not (action.startswith('open-') and open_backend == 'veracrypt')) or open_backend not in ('luks1', 'veracrypt')
                 or filesystem is not None or create_profile is not None):
-            raise ValueError('explicit encrypted open requires the first assigned Linux file mount')
-        return [binary, 'mount', '--type', open_backend, image, mountpoint]
+            raise ValueError('explicit encrypted open requires an assigned Linux file mount')
+        return [binary, 'mount', *method_options(open_backend), image, mountpoint]
     if create_profile is not None:
         if host == 'dragonflybsd' and action == 'create' and filesystem is None:
             backend, cipher = linux_create_cipher(create_profile)
             if backend != 'luks1':
                 raise ValueError('DragonFly explicit create requires its LUKS1 profile')
-            return [binary, 'create', '--type', backend, '--cipher', cipher, image, profile['size_gb']]
+            return [binary, 'create', *method_options(backend), '--cipher', cipher, image, cli_size(profile['size_gb'])]
         if host not in LINUX or action != 'create':
             raise ValueError('explicit Linux crypto profile requires its create action')
         if isinstance(create_profile, dict) and create_profile.get('backend') == 'veracrypt':
@@ -109,15 +120,15 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
         else:
             backend, cipher = linux_explicit_create_profile(create_profile, filesystem)
         options = ['--filesystem', filesystem] if filesystem is not None else []
-        return [binary, 'create', '--type', backend, '--cipher', cipher, *options, image, profile['size_gb']]
+        return [binary, 'create', *method_options(backend), '--cipher', cipher, *options, image, cli_size(profile['size_gb'])]
     if action=='create':
-        options = ["--type", profile["backend"], "--filesystem", filesystem] if filesystem is not None else []
+        options = [*method_options(profile["backend"]), "--filesystem", filesystem] if filesystem is not None else []
         size = netbsd_cgd_hammer2_size()['size_gb'] if host == 'netbsd' and filesystem == 'hammer2' else profile['size_gb']
-        return [binary,'create',*options,image,size]
+        return [binary,'create',*options,image,cli_size(size)]
     if action.startswith('open-'):
-        backend=profile['backend'] if action=='open-write' else 'auto'
-        return [binary,'mount','--type',backend,image,mountpoint]
-    return [binary,'unmount','--type','auto',mountpoint]
+        backend=profile['backend'] if action=='open-write' or host=='netbsd' else 'auto'
+        return [binary,'mount',*method_options(backend),image,mountpoint]
+    return [binary,'unmount',mountpoint]
 
 
 def storage_helper_request(host, action, image, mountpoint, passphrase=None):
