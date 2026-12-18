@@ -228,6 +228,22 @@ class UnixBuild(unittest.TestCase):
         self.assertEqual("timeout", result["stages"][0]["status"])
         self.assertEqual(124, result["stages"][0]["exit_code"])
 
+    def test_permission_error_requires_both_reaped_leader_and_absent_group(self):
+        for result, probe in [(None, None), (0, None), (0, PermissionError()), (0, ProcessLookupError())]:
+            child = mock.Mock(pid=987654321, returncode=None)
+            child.poll.return_value = result
+            with (mock.patch.object(builder.os, "killpg", side_effect=[None, PermissionError(), probe]) as kill,
+                  mock.patch.object(builder.time, "sleep")):
+                if isinstance(probe, ProcessLookupError):
+                    builder.stop_child(child)
+                else:
+                    with self.assertRaises(PermissionError):
+                        builder.stop_child(child)
+            calls = [mock.call(child.pid, builder.signal.SIGTERM), mock.call(child.pid, builder.signal.SIGKILL)]
+            if result is not None:
+                calls.append(mock.call(child.pid, 0))
+            self.assertEqual(kill.call_args_list, calls)
+
     def test_interrupt_terminates_owned_child_and_records_cancelled(self):
         work = self.root / "interrupted"
         work.mkdir()

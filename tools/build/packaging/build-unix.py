@@ -233,6 +233,17 @@ def stop_child(process):
         os.killpg(process.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
+    except PermissionError:
+        # Darwin can report EPERM for a group containing only an exited
+        # unreaped leader. Require a real child exit and proof that the
+        # group is gone. Never signal a recycled group after wait().
+        if process.poll() is None:
+            raise
+        try:
+            os.killpg(process.pid, 0)
+        except ProcessLookupError:
+            return
+        raise
     process.wait(timeout=2)
 
 
