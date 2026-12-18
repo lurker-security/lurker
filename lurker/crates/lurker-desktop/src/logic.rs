@@ -53,7 +53,8 @@ fn methods(spec: &Spec, tab: i32, os: &str) -> Vec<&'static str> {
             _ => true,
         })
         .collect::<Vec<_>>();
-    if let Some(i) = result.iter().position(|&m| m == "luks2") {
+    let preferred = lurker_core::VolumeType::default_create_for(os);
+    if let Some(i) = result.iter().position(|m| volume_type(m) == Some(preferred)) {
         result.swap(0, i)
     }
     result
@@ -689,6 +690,20 @@ pub fn drop_path(paths: &[PathBuf]) -> Result<&str, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn initial_vault_matches_each_hosts_native_cli_default() {
+        for (os, method) in [
+            ("linux", "luks2"),
+            ("macos", "apple"),
+            ("freebsd", "geli"),
+            ("netbsd", "cgd"),
+            ("openbsd", "softraid"),
+            ("dragonfly", "luks1"),
+        ] {
+            assert_eq!(methods(Create.spec(), 0, os).first(), Some(&method), "{os}");
+        }
+    }
+
     #[test]
     fn native_fields_follow_the_selected_action_and_backend() {
         let has = |a, tab, m, key: &str| form(a, tab, m).iter().any(|f| f.key == key);

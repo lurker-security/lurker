@@ -176,18 +176,17 @@ impl Display for ResolvedTargetKind {
 
 impl VolumeType {
     pub fn default_create() -> Self {
-        if cfg!(target_os = "macos") {
-            Self::Apple
-        } else if cfg!(target_os = "freebsd") {
-            Self::Geli
-        } else if cfg!(target_os = "netbsd") {
-            Self::Cgd
-        } else if cfg!(target_os = "openbsd") {
-            Self::Softraid
-        } else if cfg!(target_os = "dragonfly") {
-            Self::Luks1
-        } else {
-            Self::Luks
+        Self::default_create_for(std::env::consts::OS)
+    }
+
+    pub fn default_create_for(os: &str) -> Self {
+        match os {
+            "macos" => Self::Apple,
+            "freebsd" => Self::Geli,
+            "netbsd" => Self::Cgd,
+            "openbsd" => Self::Softraid,
+            "dragonfly" => Self::Luks1,
+            _ => Self::Luks,
         }
     }
 
