@@ -149,7 +149,7 @@ pub(crate) fn validate_command(command: &CommandAction) -> AppResult<()> {
         }
     };
     if !matches!(kind, VolumeType::Veracrypt | VolumeType::Luks | VolumeType::Luks1 | VolumeType::Auto)
-        || matches!(command, CommandAction::Create(c) if c.volume_type == VolumeType::Auto)
+        || (kind == VolumeType::Auto && !matches!(command, CommandAction::Unmount(_)))
     {
         return Err(AppError::new(
             "Unprivileged mode requires a supported LUKS or VeraCrypt file vault.",
@@ -1201,7 +1201,7 @@ fn close_session(tools: &Tools, dir: &Path, session: &Session) -> AppResult<()> 
     fs::remove_dir_all(dir).map_err(|e| AppError::io("Failed to remove closed session", e))
 }
 
-fn validate_source(source: &Path) -> AppResult<PathBuf> {
+fn validate_source(source: &Path, kind: VolumeType) -> AppResult<PathBuf> {
     let source = fs::canonicalize(expand(source)?)
         .map_err(|e| AppError::io("Failed to resolve container file", e))?;
     if !source.is_file() {
@@ -1209,16 +1209,40 @@ fn validate_source(source: &Path) -> AppResult<PathBuf> {
             "Unprivileged mode supports regular file containers only.",
         ));
     }
-    let mut header = [0; 6];
-    File::open(&source)
-        .and_then(|mut f| f.read_exact(&mut header))
-        .map_err(|e| AppError::io("Failed to read container", e))?;
-    if header == *b"LUKS\xba\xbe" {
-        return Err(AppError::new(
-            "This is a LUKS container. Switch to Privileged mode.",
-        ));
+    let mut file = OpenOptions::new().read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(&source)
+        .map_err(|e| AppError::io("Failed to open container", e))?;
+    crate::linux_source::verify_path_identity(&file, &source)?;
+    let mut header = [0; 8];
+    file.read_exact(&mut header).map_err(|e| AppError::io("Failed to read container", e))?;
+    let matches = match &header {
+        b"LUKS\xba\xbe\0\x01" => kind == VolumeType::Luks1,
+        b"LUKS\xba\xbe\0\x02" => kind == VolumeType::Luks,
+        _ => !header.starts_with(b"LUKS\xba\xbe") && kind == VolumeType::Veracrypt,
+    };
+    if !matches {
+        return Err(AppError::new("Vault header does not match the selected login-user provider."));
     }
     Ok(source)
+}
+
+#[test]
+fn user_source_header_is_bound_to_the_selected_provider() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("vault");
+    use VolumeType::{Luks, Luks1, Veracrypt};
+    for (header, expected) in [
+        (b"LUKS\xba\xbe\0\x01", Some(Luks1)),
+        (b"LUKS\xba\xbe\0\x02", Some(Luks)),
+        (b"LUKS\xba\xbe\0\x03", None),
+        (b"unmarked", Some(Veracrypt)),
+    ] {
+        fs::write(&path, header).unwrap();
+        for method in [Luks1, Luks, Veracrypt] {
+            assert_eq!(validate_source(&path, method).is_ok(), Some(method) == expected);
+        }
+    }
 }
 
 fn expand(path: &Path) -> AppResult<PathBuf> {
@@ -1275,13 +1299,13 @@ fn assert_unused(runtime: &Runtime, source: &Path) -> AppResult<()> {
 }
 
 fn mount(runtime: &Runtime, tools: &Tools, c: MountCommand, output: Output) -> AppResult<()> {
+    let source = validate_source(&c.source, c.volume_type)?;
+    assert_unused(runtime, &source)?;
     let secret = Zeroizing::new(if c.keyfile.is_some() {
         String::new()
     } else {
         passphrase(c.passphrase.as_deref(), false)?
     });
-    let source = validate_source(&c.source)?;
-    assert_unused(runtime, &source)?;
     if c.open_only {
         // No filesystem worker or recovery journal is needed for a raw view.
         let (dir, mut session) = runtime.reserve(&source, &runtime.path.join("unmounted"), c.readonly, false, Provider::for_method(c.volume_type)?)?;
