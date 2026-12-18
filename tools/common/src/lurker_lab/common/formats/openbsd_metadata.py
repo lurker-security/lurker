@@ -3,6 +3,7 @@
 import base64
 import re
 
+from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS
 from .bsd_payload import validate_bsd_files
 from lurker_lab.common.validation import digest
 
@@ -76,7 +77,7 @@ def inspect_plist(data, files, version, architecture, dependencies, wantlibs, si
     timestamps = {}
     for name, record in sorted(files.items()):
         relative = name.removeprefix(PREFIX)
-        if re.fullmatch(r'[A-Za-z0-9_./+-]+', relative) is None or lines[position:position+1] != [relative]:
+        if (relative not in DESKTOP_PATHS and re.fullmatch(r'[A-Za-z0-9_./+-]+', relative) is None) or lines[position:position+1] != [relative]:
             raise ValueError('OpenBSD packing list payload path or order differs from the verified stage')
         position += 1
         if 'symlink' in record:

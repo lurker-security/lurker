@@ -21,3 +21,12 @@ def desktop_digests(prefix):
     hashes = icon_digests()
     hashes[ENTRY] = hashlib.sha256(asset_bytes("_assets/lurker.desktop")).hexdigest()
     return {prefix + path: hashes[name] for name, path in DESKTOP_ASSETS.items()}
+
+
+def verify_desktop(inventory):
+    """A package's own stage manifest cannot attest to the approved artwork."""
+    expected = desktop_digests("")
+    for name, sha in expected.items():
+        if inventory.get(name) != {"sha256": sha, "executable": False}:
+            raise ValueError("desktop asset differs from approved artwork: " + name)
+    return expected.keys()

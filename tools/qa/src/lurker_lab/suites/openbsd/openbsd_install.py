@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 
+from .openbsd_program import CONFLICTS
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.common.openbsd_guard import administrator_python, root_path
@@ -31,11 +32,9 @@ def initial_installation(case, inputs):
         case.block('setup', {'capability': 'native-package-database', 'error': str(error)})
     query = case.operation('initial-package-query', ['/usr/sbin/pkg_info', '-q', '-e', 'lurker-*'],
                            inputs.source, inputs.environment, timeout_seconds=30)
-    roots = ('/usr/local/bin/lurker', '/usr/local/bin/lurker-helper', '/usr/local/bin/lurker-desktop',
-             '/usr/local/libexec/lurker', '/usr/local/share/lurker')
     observed = {'exit': query['exit'], 'output': Path(query['log']).read_text(), 'database': str(database),
                 'registrations': sorted(str(path) for pattern in ('lurker-*', 'partial-lurker-*') for path in database.glob(pattern)),
-                'conflicts': [name for name in roots if os.path.lexists(name)]}
+                'conflicts': [name for name in CONFLICTS if os.path.lexists(name)]}
     case.add_evidence('initial-installation', observed)
     if case.retained:
         case.check('initial-installation-restorable', False)

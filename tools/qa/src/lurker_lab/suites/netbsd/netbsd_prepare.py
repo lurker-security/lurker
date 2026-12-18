@@ -2,15 +2,14 @@
 
 import inspect
 
-from .netbsd_program import AUDITOR_SOURCE
+from .netbsd_program import CONFLICTS, AUDITOR_SOURCE
 from .netbsd_native import configuration_text
 
 
 def namespace_state(database, query):
     import os
     registered = query(['/usr/sbin/pkg_info', '-K', str(database), '-e', 'lurker-[0-9]*'])
-    conflicts = [value for value in ('/usr/pkg/bin/lurker', '/usr/pkg/bin/lurker-helper', '/usr/pkg/bin/lurker-desktop',
-                                     '/usr/pkg/libexec/lurker', '/usr/pkg/share/lurker') if os.path.lexists(value)]
+    conflicts = [value for value in CONFLICTS if os.path.lexists(value)]
     registrations = sorted(str(path) for path in Path(database).glob('lurker-*'))
     return {'package_absent': registered == {'exit': 1, 'stdout': '', 'stderr': ''} and not registrations,
             'registration': registered, 'registrations': registrations, 'conflicts': conflicts}

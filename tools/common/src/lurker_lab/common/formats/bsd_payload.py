@@ -1,5 +1,6 @@
 """Validate a complete BSD candidate inventory under its native package prefix."""
 
+from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS
 from lurker_lab.common.formats.pkg_package import validate_files
 from lurker_lab.common.validation import digest, evidence_path, fields
 
@@ -11,12 +12,17 @@ def validate_bsd_files(files, prefix):
     manifest = prefix + 'share/lurker/manifest.json'
     if not isinstance(files, dict) or not 0 < len(files) <= 250000 or not products | {manifest} <= files.keys():
         raise ValueError('BSD candidate expectation omits required product files or exceeds its bounds')
+    desktop = {prefix + name for name in DESKTOP_PATHS}
+    if not desktop <= files.keys():
+        raise ValueError("BSD package lacks the desktop launcher or icons")
     for name, record in files.items():
         evidence_path(name)
-        if name not in products and not name.startswith((prefix + 'libexec/lurker/', prefix + 'share/lurker/')):
+        if name not in products and name not in desktop and not name.startswith((prefix + 'libexec/lurker/', prefix + 'share/lurker/')):
             raise ValueError('BSD candidate expectation contains an unrelated native path')
         if not isinstance(record, dict):
             raise ValueError('BSD candidate expectation must be a file record')
+        if name in desktop and record.get("executable") is not False:
+            raise ValueError("BSD desktop assets must be regular non-executable files")
         if set(record) == {'symlink'}:
             if not isinstance(record['symlink'], str) or not record['symlink'] or '\0' in record['symlink']:
                 raise ValueError('BSD candidate symlink expectation is invalid')

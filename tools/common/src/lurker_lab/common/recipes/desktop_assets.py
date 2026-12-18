@@ -22,3 +22,10 @@ def desktop_assets():
 
 DESKTOP_ASSETS = desktop_assets()
 DESKTOP_PATHS = frozenset(DESKTOP_ASSETS.values())
+
+
+def bsd_conflicts(prefix):
+    """Public leaves and private roots, excluding shared XDG directories."""
+    paths = ("bin/lurker", "bin/lurker-helper", "bin/lurker-desktop",
+             "libexec/lurker", "share/lurker", *sorted(DESKTOP_PATHS))
+    return tuple("/" + prefix + name for name in paths)

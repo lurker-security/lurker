@@ -5,6 +5,7 @@ import struct
 import unittest
 from unittest.mock import patch
 
+from packages.test_desktop_assets import artwork
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.packages import portable_openbsd as reader
 from packages.test_elf_libraries import elf_fixture
@@ -47,6 +48,7 @@ class PortableOpenBSD(unittest.TestCase):
         binary = executable()
         licenses = 'share/lurker/licenses/'
         payload = {name: binary for name in reader.EXECUTABLES}
+        payload.update(artwork())
         for name in ('LURKER-LICENSE', 'fonts/InterTight-OFL.txt', 'fonts/JetBrainsMono-OFL.txt',
                      'fonts/README.md', 'cryfs/LICENSE.txt', 'veracrypt-bsd/VeraCrypt.txt',
                      'veracrypt-bsd/wxWidgets.txt', 'veracrypt-bsd/wxWidgets-LGPL.txt'):

@@ -27,6 +27,8 @@ class OpenbsdPreparationControls(unittest.TestCase):
 
     def test_both_normal_and_partial_registrations_block_initial_namespace_absence(self):
         scope = {'Path': Path, 'root_path': lambda value, directory=False: Path(value)}
+        from lurker_lab.suites.openbsd.openbsd_program import CONFLICTS
+        scope['CONFLICTS'] = CONFLICTS
         exec(inspect.getsource(namespace_state), scope)
         absent = {'exit': 1, 'stdout': '', 'stderr': ''}
         for registered in ([], ['/var/db/pkg/lurker-0.1.0'], ['/var/db/pkg/partial-lurker-0.1.0']):

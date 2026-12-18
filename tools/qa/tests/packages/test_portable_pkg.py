@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from packages.test_desktop_assets import artwork
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.packages import portable_pkg as pkg
 
@@ -46,6 +47,9 @@ class ArchiveTests(unittest.TestCase):
                          for name in ("lurker", "lurker-helper", "lurker-desktop")}
         self.data = {"+COMPACT_MANIFEST": (b"{}", 0o644), "+MANIFEST": (b"{}", 0o644)}
         self.data.update({"/usr/local/" + name: (b"fixture", 0o755) for name in self.products})
+        for name, data in artwork().items():
+            self.products[name] = file_record(data)
+            self.data["/usr/local/" + name] = (data, 0o644)
 
     def raw(self, **kwargs):
         self.data["/usr/local/share/lurker/manifest.json"] = (encode({"files": self.products}), 0o644)
@@ -55,7 +59,7 @@ class ArchiveTests(unittest.TestCase):
         self.path.write_bytes(lzma.compress(self.raw()))
         metadata, files, _, _, _ = read_payload(self.path)
         self.assertEqual(metadata["share/lurker/manifest.json"]["files"], self.products)
-        self.assertEqual(len(files), 4)
+        self.assertEqual(len(files), len(self.products) + 1)
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
 
     def test_both_archive_layers_must_end_cleanly(self):
@@ -119,7 +123,7 @@ class PortablePkgTests(unittest.TestCase):
             "native_dependencies": [],
         }
         self.manifest["host_tools"]["pefs"] = "/usr/local/sbin/pefs"
-        self.payload = {}
+        self.payload = {path: (data, 0o644) for path, data in artwork().items()}
         self.binary = elf_fixture((), None)
         self.sha = hashlib.sha256(self.binary).hexdigest()
         self.notice = hashlib.sha256(b"license").hexdigest()

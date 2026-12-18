@@ -8,6 +8,7 @@ import struct
 import tarfile
 import zlib
 
+from .desktop_assets import verify_desktop
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.common.formats.elf_libraries import elf_library_names
@@ -131,6 +132,7 @@ def _provenance(metadata, files):
             expected.add(path)
             if files[path] != {'sha256': sha, 'executable': False}:
                 raise ValueError('OpenBSD private backend notice differs: ' + path)
+    expected.update(verify_desktop(files))
     if set(files) != expected | EXECUTABLES | {CRYFS, VERACRYPT, RUST}:
         raise ValueError('unexpected OpenBSD package payload')
     return revision

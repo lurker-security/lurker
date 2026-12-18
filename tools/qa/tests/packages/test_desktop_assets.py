@@ -9,6 +9,11 @@ from lurker_lab.suites.packages.desktop_assets import desktop_digests
 from lurker_lab.suites.packages.installed_files import observe_files
 
 
+def artwork():
+    root = Path(__file__).resolve().parents[4]
+    return {path.removeprefix("usr/"): (root / name).read_bytes() for name, path in ASSETS.items()}
+
+
 class DesktopAssetTests(unittest.TestCase):
     def test_frozen_desktop_references_cover_every_installed_file(self):
         root = Path(__file__).resolve().parents[4]
@@ -23,3 +28,20 @@ class DesktopAssetTests(unittest.TestCase):
         path = "usr/share/icons/hicolor/48x48/apps/other.png"
         with self.assertRaisesRegex(ValueError, "unrelated"):
             observe_files({path: {"sha256": "b" * 64, "executable": False}})
+
+    def test_isolated_bsd_checks_include_the_original_controls_and_desktop_paths(self):
+        from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS
+        from lurker_lab.suites.netbsd import netbsd_program
+        from lurker_lab.suites.openbsd import openbsd_program
+        from lurker_lab.suites.packages import pkg_program
+
+        for program in (netbsd_program, openbsd_program, pkg_program):
+            with self.subTest(program=program.__name__):
+                scope = {}
+                exec(program.AUDITOR_SOURCE, scope)
+                self.assertEqual(scope["PREFIX"], program.PREFIX)
+                self.assertEqual(set(scope["DESKTOP_PATHS"]), DESKTOP_PATHS)
+                paths = {"/" + program.PREFIX + name for name in DESKTOP_PATHS}
+                self.assertTrue(paths <= set(scope["CONFLICTS"]))
+                if program is not pkg_program:
+                    self.assertEqual(scope["CONTROLS"], program.CONTROLS)

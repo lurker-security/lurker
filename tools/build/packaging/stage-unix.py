@@ -1468,6 +1468,10 @@ def stage(args):
         (share / "provenance/rust-binaries.json").write_text(json.dumps(provenance, indent=2) + "\n")
         (share / "licenses/LURKER-LICENSE").write_bytes(source.read("LICENSE"))
         if args.desktop:
+            if system != "Linux":
+                # Linux stages a private tree and adds public files in its wrapper.
+                from desktop_icons import install_unix
+                install_unix(prefix, source.read)
             fonts = share / "licenses/fonts"
             fonts.mkdir()
             for name in ("InterTight-OFL.txt", "JetBrainsMono-OFL.txt", "README.md"):

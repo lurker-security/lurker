@@ -2,6 +2,7 @@
 
 import inspect
 
+from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS, bsd_conflicts
 from lurker_lab.common.records import reject_constant, sha256_file, unique_object
 from lurker_lab.common.formats.bsd_archive import complete_tar_stream, payload_links
 from lurker_lab.common.formats.bsd_payload import validate_bsd_files
@@ -27,7 +28,9 @@ FUNCTIONS = (unique_object, reject_constant, load_json, sha256_file, fields, tex
              root_path, root_directory, save_record, boot_identity, confirmed_bsd_handoff, guard_owner, administrator_python,
              administrator_file, native_toolchain, open_mount_directory, boot_relinked_path, stock_relink_archive, relink_input,
              verify_context, bsd_active_references)
+CONFLICTS = bsd_conflicts(PREFIX)
 AUDITOR_SOURCE = 'import base64,hashlib,json,platform,re,stat,tarfile\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
-for name, value in (('PREFIX', PREFIX), ('CONTROLS', CONTROLS), ('NATIVE_TOOLS', NATIVE_TOOLS), ('PERL_ROOTS', PERL_ROOTS)):
+for name, value in (('PREFIX', PREFIX), ('CONTROLS', CONTROLS), ('NATIVE_TOOLS', NATIVE_TOOLS), ('PERL_ROOTS', PERL_ROOTS),
+                    ('DESKTOP_PATHS', sorted(DESKTOP_PATHS)), ('CONFLICTS', CONFLICTS)):
     AUDITOR_SOURCE += name+'='+repr(value)+'\n'
 AUDITOR_SOURCE += '\n'.join(inspect.getsource(function) for function in FUNCTIONS)

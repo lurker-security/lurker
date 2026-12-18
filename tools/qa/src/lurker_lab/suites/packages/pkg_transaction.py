@@ -2,7 +2,7 @@
 
 import inspect
 
-from .pkg_program import AUDITOR_SOURCE
+from .pkg_program import CONFLICTS, AUDITOR_SOURCE
 
 
 class NativeProbeTimeout(Exception):
@@ -130,8 +130,7 @@ def prepare_pkg(data):
         boot = query(["/sbin/sysctl", "-n", "kern.boottime"])
         require(boot["exit"] == 0 and not boot["stderr"] and boot["stdout"].strip() == owner["boot"], "PKG machine boot changed")
         registered = query(["/usr/local/sbin/pkg", "query", "%n\t%v\t%o\t%p", "lurker"])
-        conflicts = [path for path in ("/usr/local/bin/lurker", "/usr/local/bin/lurker-helper", "/usr/local/bin/lurker-desktop",
-                                       "/usr/local/libexec/lurker", "/usr/local/share/lurker") if os.path.lexists(path)]
+        conflicts = [path for path in CONFLICTS if os.path.lexists(path)]
         absent = registered["exit"] == 1 and not registered["stdout"] and not registered["stderr"]
         initial = {"package_absent": absent, "registration": registered, "conflicts": conflicts}
         if not absent or conflicts:

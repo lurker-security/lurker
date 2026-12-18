@@ -8,6 +8,7 @@ import tarfile
 import tempfile
 import unittest
 
+from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS
 from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.common.formats.openbsd_metadata import inspect_plist, validate_dependencies, validate_wantlibs
 
@@ -15,7 +16,7 @@ from lurker_lab.common.formats.openbsd_metadata import inspect_plist, validate_d
 def metadata():
     description = b'encrypted storage manager\nInert independent package control\n'
     contents = {'usr/local/'+name: ('inert OpenBSD '+name).encode() for name in
-                ['bin/lurker', 'bin/lurker-helper', 'bin/lurker-desktop', 'share/lurker/manifest.json', 'libexec/lurker/runtime/data']}
+                [*sorted(DESKTOP_PATHS), 'bin/lurker', 'bin/lurker-helper', 'bin/lurker-desktop', 'share/lurker/manifest.json', 'libexec/lurker/runtime/data']}
     files = {name: {'sha256': hashlib.sha256(data).hexdigest(), 'executable': '/bin/' in name} for name, data in contents.items()}
     files['usr/local/libexec/lurker/runtime/current'] = {'symlink': 'data'}
     sizes = {name: len(data) for name, data in contents.items()}

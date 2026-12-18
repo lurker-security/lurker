@@ -28,6 +28,8 @@ class NetbsdPreparationControls(unittest.TestCase):
 
     def state(self, result, registrations=(), conflicts=()):
         scope = {'Path': Path}
+        from lurker_lab.suites.netbsd.netbsd_program import CONFLICTS
+        scope['CONFLICTS'] = CONFLICTS
         exec(inspect.getsource(namespace_state), scope)
         with patch.object(Path, 'glob', return_value=[Path(value) for value in registrations]), \
                 patch('os.path.lexists', side_effect=lambda value: value in conflicts):

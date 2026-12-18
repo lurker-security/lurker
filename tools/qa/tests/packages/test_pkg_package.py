@@ -1,3 +1,4 @@
+from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS
 from copy import deepcopy
 import hashlib
 import io
@@ -17,6 +18,7 @@ from packages.test_elf_libraries import elf_fixture
 
 def expected_payload():
     data = {"usr/local/bin/" + name: ("native fixture " + name).encode() for name in ("lurker", "lurker-helper", "lurker-desktop")}
+    data.update({"usr/local/" + path: b"desktop fixture" for path in DESKTOP_PATHS})
     data["usr/local/share/lurker/manifest.json"] = b"fixed stage manifest\n"
     data["usr/local/libexec/lurker/runtime/java$Nested.class"] = b"fixed private runtime\n"
     files = {name: {"sha256": hashlib.sha256(value).hexdigest(), "executable": "/bin/" in name} for name, value in data.items()}

@@ -123,15 +123,30 @@ class PackagePayloadTests(unittest.TestCase):
             with patch.dict(BSD.PREFIXES, {"FreeBSD": directory}), self.assertRaisesRegex(ValueError, "not ELF"):
                 BSD.find_display_libraries("FreeBSD")
 
+    def test_desktop_requires_all_public_assets_and_only_allows_the_specific_hidpi_path(self):
+        files = {name: self.manifest["files"]["bin/lurker"] for name in BSD.PRODUCTS}
+        paths = set(BSD.unix_paths().values())
+        for system, backend in (("FreeBSD", "geli"), ("DragonFly", "luks1"),
+                                ("NetBSD", "cgd"), ("OpenBSD", "softraid")):
+            manifest = {"selected_backends": [backend], "files": files.copy()}
+            with self.subTest(system=system):
+                with self.assertRaisesRegex(ValueError, "missing the launcher"):
+                    BSD.payload_files(manifest, system)
+                manifest["files"].update({name: {"sha256": "a" * 64, "executable": False} for name in paths})
+                self.assertTrue(paths <= set(BSD.payload_files(manifest, system)))
+                manifest["files"]["share/icons/hicolor/512x512@2/apps/other.png"] = {}
+                with self.assertRaisesRegex(ValueError, "packing-list"):
+                    BSD.payload_files(manifest, system)
+
     def test_pkg_retains_jextract_names_without_allowing_plist_directives(self):
         executable = self.manifest["files"]["bin/lurker"]
         files = {"bin/lurker": executable, "bin/lurker-helper": executable}
         name = "libexec/lurker/backends/cryptomator/source/fuse_h$shared.java"
         files[name] = {"sha256": "0" * 64, "executable": False}
         manifest = {"selected_backends": ["cryptomator"], "files": files}
-        self.assertIn(name, BSD.payload_files(manifest, "DragonFly"))
+        self.assertIn(name, BSD.payload_files(manifest, "FreeBSD"))
         for unsafe in [name + "\n@exec command", name + "@exec"]:
             files[unsafe] = files[name]
             with self.assertRaisesRegex(ValueError, "packing-list"):
-                BSD.payload_files(manifest, "DragonFly")
+                BSD.payload_files(manifest, "FreeBSD")
             del files[unsafe]

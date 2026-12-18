@@ -6,6 +6,7 @@ import tarfile
 import unittest
 from unittest.mock import patch
 
+from packages.test_desktop_assets import artwork
 from lurker_lab.common.transport.ssh import Identity
 
 from netbsd import test_netbsd_package as fixtures
@@ -69,6 +70,7 @@ class ArchiveTests(unittest.TestCase):
             'libraries': {Path(name).name: sha(self.data[name]) for name in reader.PROVIDERS},
             'perfused_sha256': sha(self.data[reader.NETBSD_PRIVATE + 'perfused']),
         }).encode()
+        self.data.update(artwork())
         self.data[reader.NETBSD_NOTICE] = b'notice'
         for name, path in libraries.items():
             self.records.append({'file': str(Path(path).parent / name), 'bundled': False, 'dependencies': []})
