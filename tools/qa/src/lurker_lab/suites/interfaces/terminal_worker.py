@@ -22,7 +22,7 @@ from lurker_lab.suites.storage.storage_prompts import storage_prompt_command, Li
 from .terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt, visible_terminal_text
 from .terminal_credentials import PASSPHRASE_ENTRY, decode_terminal_credentials
 from .generated_passphrase import generated_passphrase_valid
-from lurker_lab.suites.storage.tcrypt_header import tcrypt_header_profile
+from lurker_lab.suites.storage.tcrypt_header import compact_tcrypt_cipher, tcrypt_header_profile
 from lurker_lab.suites.storage.veracrypt_device_confirmation import QUICK_FORMAT_PROMPT, verify_veracrypt_quick_format_loop
 
 
@@ -271,9 +271,9 @@ def serve(root, credentials):
             result['generated_passphrase_valid'] = bool(not failure and child_status is not None and eof
                                                        and generated_passphrase_valid(transcript))
         if options.get('output_profile') == 'tcrypt-header':
-            result['tcrypt_header'] = (
-                tcrypt_header_profile(transcript) if not failure and result['exit'] == 0 and eof else None
-            )
+            authenticated = not failure and result['exit'] == 0 and eof and supplied == 1
+            result['tcrypt_header'] = tcrypt_header_profile(transcript) if authenticated else None
+            result['tcrypt_compact_cipher'] = compact_tcrypt_cipher(transcript) if authenticated else None
         if authority is not None:result['loop_proof_processes']=authority.active()
         if lease_required:
             result['lease_retirement']={'required':True,'complete':not resource_retained,'observation':authority.retirement}

@@ -44,3 +44,27 @@ def tcrypt_header_profile(transcript):
         if fields.get(b'Cipher chain') == cipher.encode('ascii'):
             return expected_tcrypt_header(cipher)
     return None
+
+
+def compact_tcrypt_cipher(transcript):
+    """Recognize the short dump only. It cannot establish flags or payload length."""
+    if len(transcript) > 16 * 1024:
+        return None
+    lines = bytes(transcript).splitlines()
+    marker = b'VERACRYPT header information for '
+    starts = [i for i, line in enumerate(lines) if line.startswith(marker) and len(line) > len(marker)]
+    if len(starts) != 1:
+        return None
+    fields = {}
+    for line in lines[starts[0] + 1:]:
+        name, separator, value = line.partition(b':')
+        if not separator or name in fields:
+            return None
+        fields[name] = value.strip(b' \t')
+    expected = {name: raw for name, (_, _, raw) in HEADER_FIELDS.items()
+                if name not in {b'Flags', b'Volume size'}}
+    expected.update({b'Driver req.': b'1.b', b'Sector size': b'512', b'MK offset': b'131072'})
+    for cipher in TCRYPT_CIPHERS:
+        if fields == expected | {b'Cipher chain': cipher.encode('ascii')}:
+            return cipher
+    return None

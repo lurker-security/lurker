@@ -38,6 +38,7 @@ from .linux_luks1_profile import read_luks1_profile
 from .linux_luks2_profile import read_luks2_profile
 from .linux_plain_btrfs import plain_tool
 from .linux_state import storage_restored
+from .linux_tcrypt_profile import MissingHeaderObserver, verified_tcrypt_header
 from .linux_process_fds import linux_fdinfo
 from .linux_process_identity import decode_linux_process_status
 from .linux_userspace_file import PHASES, UserspaceFile, decode_raw_btrfs
@@ -275,10 +276,17 @@ class Interchange(UserspaceFile):
                 timeout_seconds=120, credential_mode=PASSPHRASE_ENTRY, output_profile='tcrypt-header')
             if (result['status'] != 'completed' or not result['protocol_valid'] or result['exit'] != 0
                     or result['prompts'] != 1 or result['terminal_eof'] is not True or result['retained']
-                    or self.key is not None and keyfile_snapshot(self.key) != self.original_key
-                    or result['tcrypt_header'] != expected_tcrypt_header(self.cipher)):
+                    or self.key is not None and keyfile_snapshot(self.key) != self.original_key):
                 return False
-            profile = result['tcrypt_header']
+            try:
+                profile = verified_tcrypt_header(self.case, result, self.cipher, self.source, self.original,
+                                                 secret=secret, key=self.original_key)
+            except MissingHeaderObserver:
+                if self.initial_headers != self.headers():
+                    return False
+                raise
+            if profile != expected_tcrypt_header(self.cipher):
+                return False
         self.case.add_evidence('verified-profile', profile)
         return self.initial_headers == self.headers()
 
@@ -522,11 +530,14 @@ def exercise_lifecycle(case, inputs, identity, state, archive, owner):
         case.block('setup', {'capability': 'native-storage-inventory'})
     case.check('native-inventory-readable', True)
     case.cleanup = 'unknown'
+    missing_observer = False
     try:
         lifecycle.exercise()
         match = installed_package_unchanged(state)
         case.add_evidence('installed-source-final', match)
         case.check('installed-source-unchanged', match.get('bytes_match') is True and match.get('admin_owned') is True)
+    except MissingHeaderObserver:
+        missing_observer = True
     except (OSError, ValueError, KeyError, TypeError) as error:
         case.add_evidence('interchange-error', {'error_type': type(error).__name__, 'errno': getattr(error, 'errno', None)})
         case.check(case.recipe['assertions'][len(case.steps)]['id'], False)
@@ -539,4 +550,8 @@ def exercise_lifecycle(case, inputs, identity, state, archive, owner):
         case.cleanup = 'clean' if cleanup['clean'] else 'retained'
         if not cleanup['clean'] and not case.retained:
             case.retained.append({'kind': 'cross-mode-fixture', 'operation': str(case.work), 'reason': 'protocol'})
+    if missing_observer:
+        if not cleanup['clean']:
+            case.check('closed-header-profile', False)
+        case.block('setup', {'capability': 'compact-tcrypt-dump-libgcrypt-xts'})
     case.check('cleanup-complete', cleanup['clean'])

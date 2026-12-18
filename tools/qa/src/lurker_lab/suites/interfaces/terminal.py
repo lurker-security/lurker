@@ -116,7 +116,10 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         valid = type(result.get('generated_passphrase_valid')) is bool
     if output_profile == 'tcrypt-header' and valid:
         header = result.get('tcrypt_header')
-        valid = 'tcrypt_header' in result and (header is None or (
+        compact = result.get('tcrypt_compact_cipher')
+        valid = ('tcrypt_compact_cipher' in result and compact in (None, *TCRYPT_CIPHERS)
+                 and (compact is None or header is None))
+        valid = valid and 'tcrypt_header' in result and (header is None or (
             isinstance(header, dict) and header.get('cipher') in TCRYPT_CIPHERS
             and json_bytes(header) == json_bytes(expected_tcrypt_header(header['cipher']))
         ))
@@ -138,6 +141,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
             result.setdefault('generated_passphrase_valid', False)
         if output_profile == 'tcrypt-header':
             result.setdefault('tcrypt_header', None)
+            result.setdefault('tcrypt_compact_cipher', None)
     if not result["retained"]:
         try:
             process.wait(timeout=max(0, observation_deadline - time.monotonic()))

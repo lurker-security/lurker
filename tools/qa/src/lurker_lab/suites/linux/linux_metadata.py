@@ -13,6 +13,7 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from .linux_create_policy import no_private_sessions
 from .linux_guard import root_path
 from .linux_metadata_recipe import linux_metadata_recipe
+from .linux_tcrypt_profile import MissingHeaderObserver, verified_tcrypt_header
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 from lurker_lab.suites.storage.storage_cli_frontend import linux_installed_lease_tools
 from lurker_lab.suites.storage.storage_commands import storage_cli_command
@@ -55,10 +56,12 @@ def linux_metadata(case, inputs, identity, state, owner):
     except (OSError, ValueError):
         case.block('setup', {'capability': 'protected-os-python', 'problem': 'native-storage-authority-unavailable'})
 
-    ready = False
+    ready = missing_observer = False
     try:
         exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile, credential)
         ready = True
+    except MissingHeaderObserver:
+        missing_observer = True
     finally:
         # This fixture permits only closed-state operations. It can prove
         # retirement without a frontend and cannot force-detach a resource.
@@ -68,6 +71,10 @@ def linux_metadata(case, inputs, identity, state, owner):
         if not private['clean'] and case.cleanup == 'clean':
             case.cleanup = 'retained'
             case.retained.append({'kind': 'metadata-private-files', 'operation': str(case.work), 'reason': 'protocol'})
+    if missing_observer:
+        if not cleanup['clean'] or not private['clean']:
+            case.check('metadata-header-matches', False)
+        case.block('setup', {'capability': 'compact-tcrypt-dump-libgcrypt-xts'})
     if ready:
         case.check('native-inventory-restored', cleanup['inventory_restored'] and not case.retained)
         case.check('cleanup-complete', cleanup['clean'] and private['clean'])
@@ -142,7 +149,17 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
     terminal_check(case, 'metadata-authenticate-terminal-protocol', result)
     case.check('metadata-authenticate-exit', result['exit'])
     if veracrypt:
-        native_header = result['tcrypt_header']
+        if credential == 'keyfile' and keyfile_snapshot(keyfile) != key:
+            case.check('metadata-header-matches', False)
+        try:
+            native_header = verified_tcrypt_header(
+                case, result, profile['cipher'], image, original['claim']['source'],
+                secret=passphrase if credential == 'passphrase' else None, key=key if credential == 'keyfile' else None)
+        except MissingHeaderObserver:
+            if original_hash != closed_ciphertext_digest(fixture):
+                fixture.uncertain = True
+                case.check('metadata-header-matches', False)
+            raise
         case.add_evidence('metadata-native-header', native_header)
         case.check('metadata-header-matches', native_header == expected_tcrypt_header(profile['cipher']))
     after = observe_metadata(case, fixture, 'verify-closed', 'metadata-closed-source-preserved')
