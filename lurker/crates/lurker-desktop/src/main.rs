@@ -21,10 +21,19 @@ use std::{
 slint::include_modules!();
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    BackendSelector::new()
+    let backend = BackendSelector::new()
         .backend_name("winit".into())
-        .renderer_name("software".into())
-        .select()?;
+        .renderer_name("software".into());
+    #[cfg(not(target_os = "macos"))]
+    let backend = backend.with_winit_window_attributes_hook(|attributes| {
+        let rgba = include_bytes!(concat!(env!("OUT_DIR"), "/window-icon.rgba"));
+        let icon = slint::winit_030::winit::window::Icon::from_rgba(rgba.to_vec(), 128, 128)
+            .expect("invalid embedded window icon");
+        attributes.with_window_icon(Some(icon))
+    });
+    backend.select()?;
+    #[cfg(not(target_os = "macos"))]
+    slint::set_xdg_app_id("io.lurker.desktop")?;
     let window = MainWindow::new()?;
     appearance::install(&window);
     bind(&window);

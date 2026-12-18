@@ -3116,10 +3116,13 @@ dependencies = [
 name = "lurker-desktop"
 version = "0.1.0"
 dependencies = [
+ "hex",
+ "image",
  "libc",
  "lurker-core",
  "serde",
  "serde_json",
+ "sha2",
  "slint",
  "slint-build",
  "tempfile",
