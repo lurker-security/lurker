@@ -84,6 +84,16 @@ from .snapshots import exit_code
 from lurker_lab.common.recipes.native_inputs import NativeInputs
 
 
+def netbsd_fuse_status(host, python, environment, journal):
+    from dataclasses import replace
+    from lurker_lab.common.checks import netbsd_fuse_probe
+
+    # Private providers are probed after installation. Bind the same interpreter
+    # checked at dispatch even when the frozen inventory has no Python override.
+    selected = replace(host, tools=host.tools | {"python": python})
+    return netbsd_fuse_probe.probe(selected, environment, journal)["status"]
+
+
 def required_capabilities(recipe):
     if (recipe['operation'] in {'dragonfly-preferences', 'openbsd-preferences'}
             and recipe['id'] == 'V09' and recipe['parameters']['backend'] == 'cryfs'):
@@ -627,8 +637,8 @@ def execute(request, job, *, resume=None, archive_inputs=None):
             if required:
                 capabilities = {item['id']: item['status'] for item in observed['capabilities']}
                 if 'host.netbsd-fuse' in required:
-                    from lurker_lab.common.checks import netbsd_fuse_probe
-                    capabilities['host.netbsd-fuse'] = netbsd_fuse_probe.probe(host, environment, current.work)['status']
+                    capabilities['host.netbsd-fuse'] = netbsd_fuse_status(
+                        host, request["python"], environment, current.work)
                 unavailable = {name: capabilities.get(name, 'missing') for name in sorted(required)
                                if capabilities.get(name) != 'ready'}
                 if unavailable:
