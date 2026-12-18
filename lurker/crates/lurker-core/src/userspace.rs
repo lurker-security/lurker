@@ -948,34 +948,68 @@ fn filesystem_type(raw: &Path) -> AppResult<String> {
             .map_err(|e| AppError::io("Failed to read filesystem signature", e))?;
         Ok(bytes)
     };
-    if at(65536 + 64, 8)? == b"_BHRfS_M" {
-        return Ok("btrfs".into());
+    let mut matches = [
+        ("btrfs", at(65536 + 64, 8)? == b"_BHRfS_M"),
+        ("ext4", at(1024 + 56, 2)? == [0x53, 0xef]),
+        ("exfat", at(3, 8)? == b"EXFAT   "),
+        ("ntfs3", at(3, 8)? == b"NTFS    "),
+        ("xfs", at(0, 4)? == b"XFSB"),
+        ("vfat", at(54, 3)? == b"FAT" || at(82, 3)? == b"FAT"),
+    ].into_iter().filter_map(|(name, found)| found.then_some(name));
+    match (matches.next(), matches.next()) {
+        (Some(name), None) => Ok(name.into()),
+        (Some(_), Some(_)) => Err(AppError::new("Conflicting filesystem signatures. Refusing to mount.")),
+        _ => Err(AppError::new("Unsupported userspace filesystem. Supported: Btrfs, ext2/3/4, exFAT, FAT and NTFS/XFS when enabled in the helper.")),
     }
-    if at(1024 + 56, 2)? == [0x53, 0xef] {
-        return Ok("ext4".into());
+}
+
+fn check_filesystem(actual: &str, requested: Option<crate::CreateFilesystem>, recorded: Option<&str>) -> AppResult<()> {
+    use crate::CreateFilesystem::*;
+    let expected = match requested {
+        Some(Btrfs) => Some("btrfs"),
+        Some(Ext4) => Some("ext4"),
+        Some(Exfat) => Some("exfat"),
+        Some(Ntfs) => Some("ntfs3"),
+        Some(Xfs) => Some("xfs"),
+        Some(Fat32) => Some("vfat"),
+        None => recorded,
+        _ => return Err(AppError::new("Unsupported login-user filesystem.")),
+    };
+    if expected.is_some_and(|name| name != actual) {
+        return Err(AppError::new("Decrypted filesystem differs from the requested or recorded type."));
     }
-    if at(3, 8)? == b"EXFAT   " {
-        return Ok("exfat".into());
-    }
-    if at(3, 8)? == b"NTFS    " {
-        return Ok("ntfs3".into());
-    }
-    if at(0, 4)? == b"XFSB" {
-        return Ok("xfs".into());
-    }
-    if at(54, 3)? == b"FAT" || at(82, 3)? == b"FAT" {
-        return Ok("vfat".into());
-    }
-    Err(AppError::new("Unsupported userspace filesystem. Supported: Btrfs, ext2/3/4, exFAT, FAT and NTFS/XFS when enabled in the helper."))
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn decrypted_view_must_have_one_matching_signature_before_mount_or_recovery() {
+    use crate::CreateFilesystem::*;
+    use std::os::unix::fs::FileExt;
+    let path = std::env::temp_dir().join(format!("lurker-fs-signature-{}", std::process::id()));
+    let file = File::create_new(&path).unwrap();
+    file.set_len(128 * 1024).unwrap();
+    assert!(filesystem_type(&path).is_err());
+    file.write_all_at(b"_BHRfS_M", 65536 + 64).unwrap();
+    assert_eq!(filesystem_type(&path).unwrap(), "btrfs");
+    assert!(check_filesystem("btrfs", Some(Btrfs), None).is_ok());
+    assert!(check_filesystem("btrfs", Some(Ext4), None).is_err());
+    assert!(check_filesystem("btrfs", None, Some("xfs")).is_err());
+    assert!(check_filesystem("btrfs", None, Some("btrfs")).is_ok());
+    assert!(check_filesystem("ext4", None, None).is_ok());
+    file.write_all_at(&[0x53, 0xef], 1024 + 56).unwrap();
+    assert!(filesystem_type(&path).unwrap_err().message.contains("Conflicting"));
+    fs::remove_file(path).unwrap();
 }
 
 fn start_filesystem(
     tools: &Tools,
     dir: &Path,
     session: &mut Session,
-    initialize_owner: bool,
+    initialize: Option<crate::CreateFilesystem>,
 ) -> AppResult<Child> {
     let filesystem = filesystem_type(&session.provider.raw(dir))?;
+    check_filesystem(&filesystem, initialize, session.filesystem.as_deref())?;
     let ready = dir.join("ready");
     let log = OpenOptions::new()
         .create(true)
@@ -1016,7 +1050,7 @@ fn start_filesystem(
                 .map_err(|e| AppError::io("Failed to open log", e))?,
         ))
         .stderr(Stdio::from(log));
-    if initialize_owner {
+    if initialize.is_some() {
         command.env("LURKER_INIT_OWNER", "1");
     }
     // A mounted filesystem outlives its CLI/helper. Give the foreground FUSE
@@ -1351,7 +1385,7 @@ fn mount(runtime: &Runtime, tools: &Tools, mut c: MountCommand, output: Output) 
     let result = (|| {
         open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref())?;
         drop(secret);
-        start_filesystem(tools, &dir, &mut session, false)?;
+        start_filesystem(tools, &dir, &mut session, None)?;
         Ok(())
     })();
     if let Err(error) = result {
@@ -1440,7 +1474,7 @@ fn unmount(
         recovered.process = None;
         recovered.filesystem_mount_id = None;
         save_session(dir, &recovered)?;
-        start_filesystem(&backends, dir, &mut recovered, false)?;
+        start_filesystem(&backends, dir, &mut recovered, None)?;
         close_session(&backends, dir, &recovered)?;
     }
     output.msg2(&format!(
@@ -1580,7 +1614,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
                 None,
                 None,
             )?;
-            start_filesystem(tools, &dir, &mut session, true)?;
+            start_filesystem(tools, &dir, &mut session, Some(filesystem))?;
             // Formatters commonly initialize the root as 0755. Protect only
             // this newly formatted root; reopening existing volumes preserves
             // their stored ownership and permissions.
