@@ -4,7 +4,7 @@
 
 **For Linux, MacOS, FreeBSD, OpenBSD, NetBSD and DragonFly BSD.**
 
-Protect disks, file containers and directories with the CLI or native desktop app. Encrypt individual files with the CLI.
+Protect disks, containers, directories and individual files with the CLI or the native desktop app. Choose Vault, Directory or File on the desktop. Drop one file into the File tab to get started.
 
 ## Encryption support
 
@@ -315,41 +315,41 @@ For file encryption, age is included with Lurker. GnuPG requires an installed `g
 ## Create. Unlock. Lock.
 
 ```bash
-lurker create vault.img 1
+lurker create vault.img --size 1GiB
 mkdir -p vault
 lurker mount vault.img vault
 lurker unmount vault
 ```
 
-Lurker chooses the native format for your OS. Use administrator authorization where required.
+Lurker chooses the native format for your OS. For VeraCrypt files, specify `--method veracrypt`. Lurker selects the least privilege available and asks for authorization when needed. See the [37 actions](docs/actions.md).
 
 FreeBSD GELI and VeraCrypt XFS/Btrfs containers and guarded data partitions require the separately installed native guardian and an empty, private mountpoint owned by the login user below administrator-controlled ancestors. VeraCrypt partitions also require the current private backend with native device-cache flush support. See [FreeBSD setup](DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md).
 
 ## Generate unlock credentials
 
-Use `lurker generate-passphrase` or the desktop **Generate** button to create a
-passphrase from 32 random bytes. Use `lurker generate-keyfile FILE` to save 32
+Use `lurker generatePassphrase` or the desktop **Generate passphrase** action to create a
+passphrase from 32 random bytes. Use `lurker generateKeyFile FILE` to save 32
 random bytes in a private file. Supply these credentials when creating a vault
 or adding a LUKS keyslot.
 
 ## Encrypt and decrypt a file
 
 ```bash
-lurker encrypt --type age --passphrase my_data encrypted_my_data
-lurker decrypt --type age --passphrase encrypted_my_data restored_my_data
+lurker encrypt --method age --passphrase my_data encrypted_my_data
+lurker decrypt --method age --passphrase encrypted_my_data restored_my_data
 ```
 
-Choose `--type age`, `--type gnupg` or `--type openssl` (CMS).
+Choose `--method age`, `--method gnupg` or `--method openssl` (CMS).
 
 - **age** accepts a passphrase or post-quantum public recipient files (`age1pq1…` and `age1tagpq1…`).
-- **GnuPG** accepts a passphrase or passphrase file (`--key-file`), one or more OpenPGP fingerprints or public key files, or both types of credential.
+- **GnuPG** accepts a passphrase or passphrase file (`--passphrase-file`), one or more OpenPGP fingerprints or public key files, or both types of credential.
 - **OpenSSL CMS** uses AES-256-GCM and accepts any combination of a passphrase, a shared AES `--key-file` and compatible X.509 recipient certificates, including RSA and EC.
 
 Only age requires post-quantum recipients. GnuPG and OpenSSL CMS accept classical recipients and offer no post-quantum guarantee.
 
-Repeat `--public-key` for multiple recipients. Use `--private-key` for age or CMS decryption. GnuPG finds the matching private key in its existing setup. Each enrolled credential can decrypt independently.
+Repeat `--recipient` for multiple recipients. Use `--private-key` for age or CMS decryption. GnuPG finds the matching private key in its existing setup. Each enrolled credential can decrypt independently.
 
-Each operation takes one file and produces one file. Archiving, compression and key management are outside the file-encryption workflow.
+Each operation takes one file and produces one file. Archiving and compression are outside the file-encryption workflow.
 
 See the [file encryption cases](DIRECTIVES/TEST_SUITES/FILE_CRYPTO.md) and [CLI examples](docs/usage.md#encrypt-and-decrypt-individual-files).
 

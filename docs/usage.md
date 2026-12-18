@@ -48,140 +48,70 @@ source directories from the checkout and combines them in one installed wheel.
 
 ### CLI
 
-```text
-lurker create [--type TYPE] [--cipher CIPHER] <file> <size-gb> [-F|--force]
-lurker create [--type TYPE] [--cipher CIPHER] <block-device> [-F|--force]
-lurker mount [--type TYPE] [-t TAG] <source> <mountpoint>
-lurker unmount [--type TYPE] [-t TAG] <target>
-```
-
-Mount and unmount are single actions, with no RO/RW selector or `--readonly`
-option. Mount uses writable access where the filesystem and driver support it.
-Reader-only access or unavailable creation is a degraded capability, not a
-completed create-and-write workflow.
-
-File-container creation and privileged Linux device creation accept
-`--filesystem NAME`. Names are `ext4`,
-`btrfs`, `xfs`, `apfs`, `ufs1`, `ufs2`, `hammer2`, `ntfs`, `exfat`, and `zfs`;
-availability depends on the OS, encryption route and installed formatter/mount
-driver. Unsupported combinations fail explicitly. Omit the option to retain
-the native default. Mounting detects the existing inner filesystem; it does
-not reformat it. Native APFS encryption remains APFS-only, and directory
-encryption engines do not take a filesystem selection. External macOS APFS
-data partitions may explicitly select `--filesystem apfs`.
-
-For example, on a Linux host with the required ext4 tools:
+Use `lurker help` for the ten groups and `lurker ACTION --help` for the syntax of one action. `lurker methodList --json` reports dependencies on the current host. A listed method may require additional tools, filesystem support or authorization for a specific task.
 
 ```sh
-lurker create --type luks --filesystem ext4 ./vault.img 1
-lurker mount ./vault.img /mnt/vault
-lurker unmount /mnt/vault
+lurker create vault.img --size 4GiB
+mkdir vault
+lurker mount vault.img vault
+lurker sessionStatus vault
+lurker unmount vault
+lurker open vault.img
+lurker sessionList
+lurker close vault.img
 ```
 
-From the repository root, build the CLI and show its help.
+| Action | Initial state | Result |
+| --- | --- | --- |
+| `open` | Closed | Unlocked without a filesystem mount |
+| `close` | Unlocked or mounted | Unmount if necessary, then lock |
+| `mount` | Closed | Mounted |
+| `unmount` | Mounted | Unmounted and locked |
 
-```bash
-cargo build --manifest-path lurker/Cargo.toml --locked --release -p lurker-cli
-./lurker/target/release/lurker help
-```
+Close refuses busy storage by default. `close --force` requests a forced close on supported backends and can lose unsaved writes. Use `sessionClose --method METHOD ABSOLUTE_SOURCE` for shutdown hooks on Linux and BSD with the existing authority of the session owner.
 
-Install the Rust CLI alone (native/private backend dependencies remain required):
+Choose `--method` to select a format. Files require a binary size such as `512MiB`. Device creation uses the entire selected device or partition, requires `--force` and destroys existing data. Directory creation takes no size. Use `--cipher aes|serpent|twofish` for LUKS or VeraCrypt and `--filesystem NAME` on platforms that offer a choice. Mount access follows the filesystem and driver. Choose an empty mountpoint.
 
-```bash
-install -m 755 ./lurker/target/release/lurker /usr/local/bin/lurker
-```
-
-Linux examples:
-
-```bash
-./lurker/target/release/lurker create ./vault.img 4
-./lurker/target/release/lurker create --cipher serpent ./vault-serpent.img 4
-./lurker/target/release/lurker create --cipher twofish /dev/sdb1 --force
-./lurker/target/release/lurker create --type veracrypt --cipher serpent ./vault.hc 4
-./lurker/target/release/lurker createvc --cipher twofish /dev/sdc1 --force
-./lurker/target/release/lurker mount ./vault.img /mnt/vault
-./lurker/target/release/lurker unmount /mnt/vault
-```
+For vaults and directories `encrypt` initializes storage and `decrypt` mounts it. Neither operation converts existing plaintext files in place. To migrate data, use `migrateEncryption SOURCE DESTINATION --method METHOD` with a fresh destination. The copy handles regular files and directories and verifies their contents. It refuses symlinks and special files.
 
 ### Encrypt and decrypt individual files
 
-Use `encrypt` and `decrypt` as your normal login user. Specify `--type age`,
-`--type gnupg`, or `--type openssl` and provide an input and an output path.
-Use `--force` to replace an existing regular output file after success.
-
 ```sh
-lurker encrypt --type age --passphrase report.pdf report.pdf.age
-lurker decrypt --type age --passphrase report.pdf.age restored.pdf
-lurker keys --type gnupg
-lurker encrypt --type gnupg --public-key Alice.asc report.pdf report.pdf.gpg
-lurker decrypt --type gnupg report.pdf.gpg restored.pdf
-lurker encrypt --type openssl --public-key Alice.crt report.pdf report.pdf.cms
-lurker decrypt --type openssl --private-key Alice.key --certificate Alice.crt report.pdf.cms restored.pdf
+lurker encrypt --method age --passphrase report.pdf report.age
+lurker decrypt --method age --passphrase report.age restored.pdf
+lurker generateKeyPair --method age --output identity.txt
+lurker recipientExport --method age --private-key identity.txt --output recipient.txt
+lurker encrypt --method age --recipient recipient.txt report.pdf shared.age
+lurker decrypt --method age --private-key identity.txt shared.age copy.pdf
+lurker recipientList --method gnupg
+lurker generateKeyFile transport.key
+lurker encrypt --method openssl --key-file transport.key report.pdf report.cms
+lurker decrypt --method openssl --key-file transport.key report.cms copy-cms.pdf
 ```
 
-Each example assumes a fresh output path. Repeat `--public-key` for multiple
-recipients. For age, use public recipient files and a matching `--private-key`
-identity file, or use `--passphrase` for both operations. GnuPG accepts a local
-key fingerprint or an exported public key file. It uses `--key-file` to read
-the first line of a passphrase file. GnuPG and OpenSSL CMS can add multiple
-credential types during encryption. Any one matching credential opens the file.
-For OpenSSL CMS, `--key-file` supplies a 256-bit AES key as 32 raw bytes or 64
-hex digits. `--passphrase` prompts for the shared passphrase.
-
-Age is built into the CLI. GnuPG requires an installed `gpg`. OpenSSL CMS
-requires installed OpenSSL and uses its matching `libcrypto` for shared AES
-keys and passphrases. See the [file tool prerequisites](../DIRECTIVES/ENVIRONMENT_SETUP/FILE_TOOLS.md).
-
-For opt-in session and shutdown integration, see [host shutdown setup](../DIRECTIVES/ENVIRONMENT_SETUP/SHUTDOWN.md).
+The original stays intact. Use fresh output paths. `--force` permits replacing a distinct regular output. Repeat `--recipient` for additional recipients. Only age requires hybrid recipients for new public-key encryption. GnuPG accepts OpenPGP fingerprints, public key files and `--passphrase-file`. OpenSSL CMS accepts compatible X.509 certificates and shared AES keys. GnuPG and OpenSSL are optional installed dependencies.
 
 ### Desktop App
 
-The desktop app is intentionally simple for now:
+Choose **Vault**, **Directory** or **File**, then an action and method. The sidebar follows the [CLI groups](actions.md). The File tab accepts one dropped regular file or a file picked in the form. Choose an output path and credential. Credentials are cleared after submission. Use the zoom controls for text sizing.
 
-- one main window
-- create / mount / unmount tabs
-- active volumes from the shared backend discovery
-- backend choices and create defaults from the approved OS matrix
-- file, directory and Linux physical-device targets, with backend-specific fields
-- status and errors in the application
-- built-in zoom controls for larger displays
-- Linux Privileged / Unprivileged selector; unprivileged mode handles VeraCrypt files and directory engines without administrator prompts
+### Linux VeraCrypt access
 
-It uses:
-
-- `lurker-core` for all shared logic
-- `lurker-helper` for desktop operations; native operations authorize when required, while portable directory engines run as the login user
-- Slint + winit + software renderer for the GUI shell
-
-See the [build and packaging guide](../DIRECTIVES/BUILD_AND_PACKAGING/README.md).
-
-## Linux Without Administrator Prompts
-
-Choose **Unprivileged** in the desktop header. It supports VeraCrypt file containers with AES, Serpent or Twofish, the same SHA-512/PIM defaults, and Btrfs with zstd compression. LUKS and physical devices remain available under **Privileged**. Both modes' volumes appear in Manage; unprivileged sessions keep their original mode when unmounted.
-
-The CLI exposes the same route:
-
-```bash
-./lurker/target/release/lurker create --unprivileged ./vault.hc 1
-./lurker/target/release/lurker mount --unprivileged ./vault.hc ~/Lurker-mount
-./lurker/target/release/lurker unmount --unprivileged ~/Lurker-mount
+```sh
+lurker create --method veracrypt vault.hc --size 1GiB
+mkdir private
+lurker mount --method veracrypt vault.hc private
+lurker unmount private
 ```
 
-Mount points must be empty. A missing final directory is created when its parent exists. New containers belong to your user. Existing containers preserve their permissions. Standard user FUSE support, including access to `/dev/fuse` and the installed `fusermount3` helper, is required; that system helper performs the restricted FUSE mount without prompting for administrator credentials.
+VeraCrypt has no public identifying header. Specify `--method veracrypt` for an unidentified volume. Lurker authenticates it locally. It accepts a password or one keyfile with the default PIM. Linux uses the login-user path for eligible regular files when the private crypto helper, filesystem helper and FUSE runtime are ready. Device operations and other kernel paths request authorization as needed. Failed authentication never triggers an elevated retry. Close uses the owning session.
 
-Native userspace components require transport protocol 4. It keeps an exclusive
-source-inode lock to prevent duplicate kernel/userspace attachment and forwards
-filesystem writeback barriers to the encrypted backing file. Close active
-sessions before upgrading the Rust helper and native components together.
-For kernel operations on unreadable root-owned images, run the CLI as root;
-the source-inode guard must open the image before permitting attachment.
-
-This mode is experimental. It supports ordinary file access rather than kernel Btrfs management ioctls such as snapshots or scrub. See `docs/research/linux-userspace.md` for architecture, supported filesystems, recovery, and tests. macOS keeps its existing native workflows.
+The native VeraCrypt console owns the entropy and confirmation prompts for `changeKey`, `metadataBackup` and `metadataRestore`. Run those actions in a terminal with `--method veracrypt` and follow the file prompt exactly. Linux `testKey` uses cryptsetup. The backup check authenticates a temporary header copy on Linux without proving a match to the original. Other platforms can check backup length only. Availability depends on the installed console or tcplay.
 
 ## Directory and native BSD CLI backends
 
 ```bash
-lurker create --type gocryptfs ./encrypted-profile
+lurker create --method gocryptfs ./encrypted-profile
 lurker mount ./encrypted-profile ./profile-mount
 lurker unmount ./profile-mount
 ```
@@ -210,7 +140,7 @@ parent. CryFS takes a passphrase, without a size, keyfile or alternate cipher.
 See the [OpenBSD profile](../DIRECTIVES/TEST_SUITES/platforms/OPENBSD.md) for applicable filesystems.
 
 Native BSD defaults are GELI/UFS (FreeBSD), CGD/FFSv2 (NetBSD), softraid CRYPTO/FFS
-(OpenBSD), and LUKS1/UFS (DragonFly). Native containers take `<file> <size-gb>` and
+(OpenBSD), and LUKS1/UFS (DragonFly). Native containers take `FILE --size SIZE` and
 administrator authorization. NetBSD CGD also accepts GPT data partitions.
 Keep NetBSD `.cgdparams` and PEFS `.pefs.conf`/`.pefs.db` metadata with their
 encrypted data. OpenBSD CRYPTO and RAID1C refuse read-only attachment.
@@ -219,8 +149,8 @@ encrypted data. OpenBSD CRYPTO and RAID1C refuse read-only attachment.
 On NetBSD, identify the intended GPT wedge before using destructive creation:
 
 ```sh
-sudo lurker create --type cgd --filesystem ufs2 /dev/dkN --force
-sudo lurker mount --type cgd /dev/dkN /mnt/vault
+sudo lurker create --method cgd --filesystem ufs2 /dev/dkN --force
+sudo lurker mount --method cgd /dev/dkN /mnt/vault
 sudo lurker unmount /mnt/vault
 ```
 
@@ -253,10 +183,10 @@ Packages built with the DragonFly VeraCrypt candidate include `lurker-tcplay`.
 Use the native administrator authorization path for these operations.
 
 ```bash
-lurker create --type veracrypt --cipher aes ./vault.hc 1
+lurker create --method veracrypt --cipher aes ./vault.hc --size 1GiB
 mkdir ./vault-mount
-lurker mount ./vault.hc ./vault-mount
-lurker list
+lurker mount --method veracrypt ./vault.hc ./vault-mount
+lurker sessionList
 lurker unmount ./vault-mount
 ```
 
@@ -289,15 +219,15 @@ image and use the native filesystem recovery tools on a verified copy.
 OpenBSD RAID1C is an explicit two-file mirror. Size is per member.
 
 ```bash
-lurker create --type raid1c --member ./mirror-b.img ./mirror-a.img 1
+lurker create --method raid1c --member ./mirror-b.img ./mirror-a.img --size 1GiB
 mkdir ./mirror-mount
-lurker mount --type raid1c --member ./mirror-b.img ./mirror-a.img ./mirror-mount
+lurker mount --method raid1c --member ./mirror-b.img ./mirror-a.img ./mirror-mount
 lurker unmount ./mirror-mount
 ```
 
 Keep both members and the `.raid1c.json` descriptor. To unlock an existing
 array with only one surviving member, use
-`lurker mount --type raid1c --degraded ./mirror-a.img ./mirror-mount`.
+`lurker mount --method raid1c --degraded ./mirror-a.img ./mirror-mount`.
 RAID1C uses a password and refuses forced replacement of existing files.
 
 ## macOS Drag-and-Drop Installer
@@ -315,7 +245,7 @@ Local builds are ad-hoc signed and are not Apple-notarized. Distribution signing
 The macOS backend implementations are:
 
 - **Apple Encryption** (default): an AES-256 encrypted, read/write `.dmg` virtual disk with APFS inside. Encryption protects the disk image, not individual files or the host filesystem. This uses Apple DiskImages encryption, not system FileVault.
-- **APFS (Encrypted)** (`--type apfs`): a plain disk image containing a natively encrypted APFS volume, or an unmounted external data partition initialized with `--force`. Password only. APFS unlock/lock uses `diskutil`; physical disks remain unqualified.
+- **APFS (Encrypted)** (`--method apfs`): a plain disk image containing a natively encrypted APFS volume, or an unmounted external data partition initialized with `--force`. Password only. APFS unlock/lock uses `diskutil`; physical disks remain unqualified.
 - **VeraCrypt**: a normal file container with AES, Serpent, or Twofish, SHA-512, and an exFAT filesystem inside.
 
 Apple encryption uses the built-in `/usr/bin/hdiutil`. VeraCrypt unmount uses `/usr/sbin/diskutil` to reject busy filesystems. The packaged private VeraCrypt backend uses separately installed macFUSE with its kernel extension approved. Directory vaults use local FUSE-T/FSKit. For a source build, stage the private backend with `tools/build/packaging/build-macos-backends.py`.
@@ -323,17 +253,17 @@ Apple encryption uses the built-in `/usr/bin/hdiutil`. VeraCrypt unmount uses `/
 Build and install the same binaries as above. Keep `lurker-helper` next to `lurker-desktop`. On macOS the helper runs in the login user session; Linux pkexec/sudo escalation is not used.
 
 ```bash
-lurker create ./vault.dmg 4
-lurker create --type apple ./apple-vault.dmg 4
-lurker create --type veracrypt --cipher serpent ./vault.hc 4
+lurker create ./vault.dmg --size 4GiB
+lurker create --method apple ./apple-vault.dmg --size 4GiB
+lurker create --method veracrypt --cipher serpent ./vault.hc --size 4GiB
 mkdir -p "$HOME/vault-mount"
 lurker mount ./vault.dmg "$HOME/vault-mount"
 lurker unmount "$HOME/vault-mount"
 ```
 
-macOS create supports regular files only (minimum 32 MiB). Mount points must be empty; the final directory is created by the native tool if it is missing and its parent exists. It refuses physical disks, partitions, symlink targets, and overwriting an attached container. `--force` can replace an existing unmounted regular file only after creation succeeds. Apple images accept only `--cipher aes`, which selects AES-256. Passphrases are passed through stdin, never command arguments; spaces are preserved and embedded NUL/newline characters are rejected.
+For Apple disk images, select a new regular file of at least 32 MiB. The encryption profile is AES-256. Use an empty mountpoint. Passphrases are passed through stdin, never command arguments; spaces are preserved and embedded NUL/newline characters are rejected.
 
-The desktop offers Apple Encryption and VeraCrypt on macOS, uses the same create/mount/unmount flows with no RO/RW selector. Its active list includes the current user's encrypted Apple disk images and VeraCrypt volumes, including containers mounted outside Lurker. Unmount accepts the container file, mountpoint, or its virtual device and detaches that one container. Tags remain Linux LUKS-only.
+The Vault tab supports Apple images, APFS and VeraCrypt. The session list includes the current user's encrypted Apple disk images and VeraCrypt volumes, including containers mounted outside Lurker. Unmount accepts the container file, mountpoint, or its virtual device and detaches that one container. Tags remain Linux LUKS-only.
 
 Existing Linux LUKS containers require Linux. Existing Linux VeraCrypt containers created by Lurker contain Btrfs, which macOS cannot mount natively. New macOS VeraCrypt containers use exFAT; Linux can read them with VeraCrypt. Apple disk images require macOS.
 
@@ -343,72 +273,37 @@ Apple disk-image background: https://support.apple.com/guide/disk-utility/create
 
 VeraCrypt command reference: https://veracrypt.io/en/Command%20Line%20Usage%20for%20Unix.html
 
-## Notes
+## Credentials and LUKS keyslots
 
-- `create` defaults to `luks` on Linux and `apple` on macOS. Use `--type veracrypt` or `createvc` for VeraCrypt creation.
-- `create` defaults to `--cipher aes`. The only supported single-cipher create profiles are `aes`, `serpent`, and `twofish`.
-- The create profiles are intentionally hardcoded and opinionated. They are defined in the code, not in an external config file.
-- AES uses the updated LUKS2 + Argon2id profile from `VAULTS.md`.
-- Serpent uses the heavier Argon2id profile from `VAULTS.md`.
-- Twofish uses the `VAULTS.md` sector-size tuning and automatically applies the documented open-time perf flags when a Twofish LUKS header is detected.
-- VeraCrypt create supports the same three single-cipher choices and keeps `SHA-512` fixed. Device creation uses the full device size detected by VeraCrypt, with quick format.
-- On Linux, `mount` recognizes LUKS metadata first; other sources are authenticated as VeraCrypt when opening. Encrypted VeraCrypt headers cannot be identified without the unlock credential. `unmount` reads the active mapper type. Use `--type` to pin the format.
-- Privileged Linux VeraCrypt mounts use `cryptsetup --type tcrypt --veracrypt`, with the same `lurker_*` mapper naming, active-volume listing, filesystem handling, and cleanup as LUKS. Unprivileged mode uses the file-only userspace helpers.
-- VeraCrypt supports normal volumes with either a password or one keyfile, using the default PIM. Password and keyfile together are deliberately unsupported. Hidden-volume controls and custom PIM are not exposed.
-- Supplied passwords cannot be empty or contain NUL or line breaks. Leading/trailing spaces and Unicode are preserved. VeraCrypt keyfile-only authentication uses an empty native password internally.
-- `-t TAG` is supported for LUKS source-path mount/unmount.
-- VeraCrypt tags are still unsupported.
-- Btrfs volumes are mounted with `compress=zstd`.
-- File-backed create uses same-directory temporary files, atomic publication without overwriting unless forced, and atomic replacement when forced.
-- The desktop app offers passphrase or keyfile authentication for LUKS and VeraCrypt. The Generate button uses the same passphrase generator as the CLI. Confirm the passphrase before creation. Linux Privileged mode also offers a LUKS keys screen to list, add and remove independent credentials.
-- The desktop app does not call the CLI binary. It talks to `lurker-helper` over a local stdin/stdout JSON contract.
-- The CLI supports interactive terminal prompting; macOS create also confirms the passphrase. Passphrases are passed to crypto tools through terminal input or stdin, never command-line arguments.
-- New Linux/BSD containers and recovery metadata belong to the user who authorized creation. Newly formatted filesystem roots use that user's ownership and private permissions, so ordinary applications can write after mounting. Existing filesystem owners and permissions remain unchanged when unlocked.
+`generatePassphrase` prints a 43-character URL-safe password. `generateKeyFile FILE` writes 32 random bytes to a new private file. Both use the OS random source and take no method. Use `--key-file FILE` for LUKS, VeraCrypt, FreeBSD GELI and PEFS where supported.
 
-### Credentials and LUKS keyslots
-
-Both generators use 32 random bytes and require no `--type` option.
-
-- `lurker generate-passphrase` prints a 43-character, URL-safe Base64 password without padding.
-- `lurker generate-keyfile FILE` writes the raw bytes to a new private file and refuses to overwrite an existing path.
-
-OpenSSL CMS accepts the binary file as an AES-256 wrapping key. For GnuPG, use a text passphrase file. GnuPG reads only the first line.
-
-`create` and `mount` accept `--key-file FILE` for LUKS, VeraCrypt, FreeBSD GELI and PEFS. Select an existing, non-empty regular file; its binary contents are used without trimming or text conversion. Without this option, the CLI prompts for a password. Apple disk images retain password authentication.
-
-```bash
-lurker create --type luks --key-file ./vault.key ./vault.img 4
-lurker createvc --key-file ./vault.key ./vault.hc 4
-lurker mount --key-file ./vault.key ./vault.hc /mnt/vault
+```sh
+lurker generateKeyFile vault.key
+lurker generateKeyFile backup.key
+lurker create --method luks2 --key-file vault.key vault.img --size 4GiB
+lurker metadataDump vault.img --json
+lurker addKey vault.img --new-key-slot 1 --key-file vault.key --new-key-file backup.key
+lurker testKey vault.img --key-slot 1 --key-file backup.key
+lurker metadataBackup vault.img --output vault.header
+lurker check vault.img --backup vault.header
+lurker removeKey vault.img --key-slot 1 --key-file vault.key
 ```
 
-On Linux, manage independent LUKS credentials with `keyslots`, `add-key`, and `remove-key`. LUKS1 has slots 0–7; LUKS2 has up to 32 slots, numbered 0–31, subject to header space. Each enrolled password or keyfile unlocks independently.
-
-```bash
-lurker keyslots ./vault.img
-lurker add-key ./vault.img --new-key-file ./backup.key  # existing password is prompted
-lurker add-key ./vault.img --key-file ./backup.key     # new password is prompted and confirmed
-lurker add-key ./vault.img --key-file ./backup.key --new-key-file ./second.key
-lurker remove-key ./vault.img --slot 1 --key-file ./second.key
-```
-
-`add-key --slot N` selects a free slot explicitly; omitting it lets cryptsetup choose. Existing slots are never overwritten. `remove-key` requires a credential for a slot you are keeping and refuses to remove the last usable slot. Slot management uses Linux Privileged mode; accessible regular-file headers can be managed by the CLI without elevation or mounting.
-
-VeraCrypt keyfiles are an alternative to a password, not an independent backup slot: a container created with a keyfile requires that keyfile's contents. Lurker does not combine a password with a VeraCrypt keyfile.
+LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` verifies a replacement in a spare slot before retiring the original. `removeKey` requires a surviving credential and refuses to remove the last usable slot. Protect backups separately. Old headers can restore access through retired credentials. A matching UUID alone cannot prove successful recovery.
 
 ### Native APFS vaults on macOS
 
 ```bash
-lurker create --type apfs ./native-apfs.dmg 1
-lurker mount --type apfs ./native-apfs.dmg ~/vault-mount
+lurker create --method apfs ./native-apfs.dmg --size 1GiB
+lurker mount --method apfs ./native-apfs.dmg ~/vault-mount
 lurker unmount ~/vault-mount
 ```
 
-Auto detection supports these vaults. The outer image attaches without credentials while the inner APFS volume remains locked. Creation on a selected external data partition requires `--force` and erases that partition. Whole disks and internal disks are refused. Physical-hardware qualification remains pending.
+Auto detection supports these vaults. For APFS maintenance actions select the volume device with `--method apfs`. The outer image attaches without credentials while the inner APFS volume remains locked. Creation on a selected external data partition requires `--force` and erases that partition. Whole disks and internal disks are refused. Physical-hardware qualification remains pending.
 
 ## CLI action reference
 
-**37 public actions.** The CLI specification uses `--method` and camelCase subcommands. The [installed CLI examples](#cli) show the current release syntax, including `--type` and hyphenated commands. Run `lurker help` to check availability in your build.
+**37 public actions.** Both frontends use the same action catalog. See the [CLI examples](#cli) and run `lurker help` to inspect your build.
 
 [Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Removed actions](#3-removed-actions)
 
@@ -491,7 +386,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `addKey` | LUKS, GELI | — | — |
 | `removeKey` | LUKS, GELI | — | — |
 | `changeKey` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, Cryptomator³ | age, GnuPG, CMS |
-| `testKey` | LUKS, VC (tcplay), APFS, GELI | PEFS | — |
+| `testKey` | LUKS, VC (Linux or tcplay), APFS, GELI | PEFS | — |
 | `generatePassphrase` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `generateKeyFile` | LUKS, VC, GELI | PEFS | CMS |
 | `generateKeyPair` | — | — | age, GnuPG, CMS |

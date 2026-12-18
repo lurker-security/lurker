@@ -106,7 +106,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>37 public actions.</strong> The CLI specification uses <code>--method</code> and camelCase subcommands. The <a href="usage.md#cli">installed CLI examples</a> show the current release syntax, including <code>--type</code> and hyphenated commands. Run <code>lurker help</code> to check availability in your build.</p>
+<p><strong>37 public actions.</strong> Both frontends use the same action catalog. See the <a href="usage.md#cli">CLI examples</a> and run <code>lurker help</code> to inspect your build.</p>
 <p><a href="actions.md#main-actions">Actions by group</a> · <a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
@@ -193,7 +193,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>addKey</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>removeKey</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>changeKey</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, Cryptomator³</td><td>age, GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>testKey</code></th><td>LUKS, VC (tcplay), APFS, GELI</td><td>PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>testKey</code></th><td>LUKS, VC (Linux or tcplay), APFS, GELI</td><td>PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>generatePassphrase</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>generateKeyFile</code></th><td>LUKS, VC, GELI</td><td>PEFS</td><td>CMS</td></tr>
 <tr><th scope="row"><code>generateKeyPair</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
@@ -268,7 +268,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <p><strong>Paths.</strong> <code>SOURCE</code> identifies a backing file, device or volume. <code>TARGET</code> identifies an active vault by its source or mountpoint. Brackets mark optional arguments and a vertical bar separates alternatives.</p>
 <p><strong>Encryption methods.</strong> <code>--method METHOD</code> accepts <code>luks1</code>, <code>luks2</code>, <code>veracrypt</code>, <code>apple</code>, <code>apfs</code>, <code>geli</code>, <code>cgd</code>, <code>softraid</code> and <code>raid1c</code> where supported. Use stored metadata or an active session when available. A failed LUKS probe cannot identify VeraCrypt. Select <code>--method veracrypt</code> for an unidentified VeraCrypt source and authenticate the header locally. NetBSD CGD requires the original parameters even with <code>--method cgd</code>. An explicit mismatch fails without conversion.</p>
 <p><strong>Credentials.</strong> Each credential is a prompted password or one binary keyfile where supported. <code>--key-file FILE</code> supplies the initial or authorizing credential. <code>--new-key-file FILE</code> supplies the credential being enrolled. Neither option accepts a raw volume key.</p>
-<p><strong>Linux.</strong> Vault operations default to <code>--privileged</code>. Only regular VeraCrypt files support <code>--unprivileged</code>. A LUKS <code>--tag TAG</code> identifies a mapping for the lifetime of the session.</p>
+<p><strong>Linux.</strong> Lurker uses the login-user path for eligible VeraCrypt files when the helpers are ready. Other operations request authorization when needed. Authentication failures never trigger an elevated retry. A LUKS <code>--tag TAG</code> identifies a mapping for its lifetime.</p>
 <p><strong>Output.</strong> <code>--json</code> returns structured results without color or secrets. <code>--color auto|always|never</code> controls human-readable output. <code>--help</code> displays command usage.</p>
 </details>
 <p class="scroll-hint">Scroll across to compare methods. Column headings link to archived references. The cryptsetup columns describe Linux. DragonFly BSD uses an older LUKS1 interface and the native tcplay commands shown under VeraCrypt.</p>
@@ -610,11 +610,11 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <th scope="row"><code>testKey</code><small>Credential check</small></th>
 <td class="syntax">
 <code>lurker testKey SOURCE <span>[--key-slot N]</span> <span>[--key-file FILE]</span></code>
-<p>Verify a credential without opening or mounting the vault. Specify N to test only that LUKS or GELI slot. For VeraCrypt, use DragonFly tcplay.</p>
+<p>Verify a credential without opening or mounting the vault. Specify N to test only that LUKS or GELI slot. VeraCrypt supports Linux cryptsetup and DragonFly tcplay.</p>
 </td>
 <td class="method"><code>cryptsetup open <span>--type</span> luks <span>--test-passphrase</span> <span>--key-slot</span> N DEV</code><small>Omit --key-slot N to try any eligible slot.</small></td>
 <td class="method"><code>cryptsetup open <span>--type</span> luks <span>--test-passphrase</span> <span>--key-slot</span> N DEV</code><small>Omit --key-slot N to try any eligible slot.</small></td>
-<td class="method"><strong>VeraCrypt Unix</strong>—<strong>DragonFly tcplay</strong><code>tcplay <span>--info</span> <span>--device</span> DEV</code><small>Authenticates the header without creating a mapping.</small></td>
+<td class="method"><strong>Linux</strong><code>cryptsetup open --type tcrypt --veracrypt --test-passphrase DEV</code><strong>DragonFly tcplay</strong><code>tcplay <span>--info</span> <span>--device</span> DEV</code><small>Authenticates the header without creating a mapping.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><code>diskutil apfs unlockVolume VOLUME -verify</code></td>
 <td class="method"><code>geli attach -C PROVIDER</code><small>Use -n N to select a specific slot.</small></td>
@@ -760,7 +760,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </td>
 <td class="method"><code>cryptsetup luksDump FILE</code><small>Inspect the saved header. Lurker also compares the backup with the source. A readable header alone cannot prove recovery.</small></td>
 <td class="method"><code>cryptsetup luksDump FILE</code><small>Inspect the saved header. Lurker also compares the backup with the source. A readable header alone cannot prove recovery.</small></td>
-<td class="method"><strong>Lurker</strong><small>Authenticate a copy of the saved header with the supplied credential. Report whether the source match can be verified.</small></td>
+<td class="method"><strong>Lurker</strong><small>On Linux, authenticate a temporary header copy. The source match remains unverified. Other platforms check length only.</small></td>
 <td class="method"><code>hdiutil verify IMAGE</code><small>Requires a stored checksum. This check covers the image, not the mounted filesystem.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><strong>Lurker</strong><small>Check saved provider metadata and compare its recorded geometry with the source.</small></td>
@@ -1002,10 +1002,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <p><strong>Paths.</strong> <code>INPUT</code> and <code>OUTPUT</code> are different files. <code>KEY</code> selects an age identity, an OpenPGP fingerprint or a CMS private key. <code>SIGNATURE</code> holds a detached signature. <code>IDENTITY</code> is an age secret identity file, <code>PRIVATE</code> a private key, <code>CERT</code> one X.509 certificate and <code>ROOTS</code> a trusted CA bundle. <code>FPR</code> is a verified full OpenPGP fingerprint. Quote a <code>USER_ID</code> containing spaces.</p>
 <p><strong>Shared secrets.</strong> <code>--passphrase</code> prompts without taking a value. Confirm a new passphrase. For GnuPG, <code>--passphrase-file FILE</code> requires a nonempty first line and ignores later lines. For CMS, <code>--key-file FILE</code> supplies a 256-bit AES key as 32 raw bytes or 64 hexadecimal digits. Never put a secret in a command argument.</p>
 <p><strong>Credentials.</strong> <code>CREDENTIAL</code> selects an input secret as in <code>decrypt</code>. <code>CREDENTIALS</code> sets the output policy as in <code>encrypt</code>. <code>RECIPIENT</code> is an age recipient file, an OpenPGP fingerprint or public key file, or a CMS certificate.</p>
-<p><strong>Recipients.</strong> Repeat <code>--recipient</code> to give each recipient independent access. New public-key encryption requires hybrid age recipients, a post-quantum OpenPGP encryption subkey or an ML-KEM-768 or ML-KEM-1024 certificate. Reject unsupported recipients without dropping them. Existing compatible files can still be decrypted.</p>
+<p><strong>Recipients.</strong> Repeat <code>--recipient</code> to give each recipient independent access. Only age requires hybrid recipients for new public-key encryption. GnuPG and CMS accept compatible classical recipients. Reject unsupported recipients without dropping them. Existing compatible files can still be decrypted.</p>
 <p><strong>Output.</strong> Stage results privately. Publish only after the operation succeeds, including all applicable integrity checks. <code>--force</code> permits replacing a different regular output file. Reject links to the input, symbolic links and directories. Native examples assume fresh output paths because tools differ on overwrites and partial output.</p>
 </details>
-<p class="scroll-hint">Within a cell, choose the command for your credential. GnuPG post-quantum options depend on the installed build. CMS certificate encryption needs OpenSSL 3.6 or later with ML-KEM support.</p>
+<p class="scroll-hint">Within a cell, choose the command for your credential. GnuPG and OpenSSL CMS use optional installed tools.</p>
 <div class="table-wrap" role="region" aria-label="File CLI comparison" tabindex="0">
 <table><caption>Lurker file actions and native equivalents</caption>
 <thead><tr>
@@ -1025,7 +1025,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <p><strong>CMS</strong> · Combine any of <code>--recipient CERT</code>, <code>--passphrase</code> and <code>--key-file FILE</code> in one AES-256-GCM envelope.</p>
 </td>
 <td class="method"><strong>Public recipients</strong><code>AGE_PQC_REQUIRED=ALLOW_ONLY_DECRYPT age -R RECIPIENTS -o OUTPUT INPUT</code><small>Repeat -R for more files. Supply native or tagged hybrid recipients.</small><strong>Shared passphrase</strong><code>age -p -o OUTPUT INPUT</code><small>age applies scrypt to the passphrase and uses ChaCha20-Poly1305 for the payload.</small></td>
-<td class="method"><strong>Public recipients</strong><code>gpg <span>--require-pqc-encryption</span> <span>--encrypt</span> <span>--recipient FPR</span> <span>--output OUTPUT</span> INPUT</code><small>Repeat --recipient or use --recipient-file PUBLIC_FILE. Add --symmetric to allow a passphrase as another way to decrypt.</small><strong>Shared passphrase</strong><code>gpg <span>--symmetric</span> <span>--cipher-algo AES256</span> <span>--s2k-mode 3</span> <span>--s2k-digest-algo SHA512</span> <span>--s2k-count 65011712</span> <span>--output OUTPUT</span> INPUT</code></td>
+<td class="method"><strong>Public recipients</strong><code>gpg <span>--encrypt</span> <span>--recipient FPR</span> <span>--output OUTPUT</span> INPUT</code><small>Repeat --recipient or use --recipient-file PUBLIC_FILE. Add --symmetric to allow a passphrase as another way to decrypt.</small><strong>Shared passphrase</strong><code>gpg <span>--symmetric</span> <span>--cipher-algo AES256</span> <span>--s2k-mode 3</span> <span>--s2k-digest-algo SHA512</span> <span>--s2k-count 65011712</span> <span>--output OUTPUT</span> INPUT</code></td>
 <td class="method"><strong>Certificate recipients</strong><code>openssl cms <span>-encrypt</span> <span>-binary</span> <span>-aes-256-gcm</span> <span>-outform DER</span> <span>-in INPUT</span> <span>-out OUTPUT</span> <span>-recip CERT</span></code><small>Repeat -recip for additional certificates.</small><strong>Shared credentials</strong><small>Use libcrypto for password and AES key recipients. The native CLI exposes their values through -pwri_password or -secretkey in the process arguments.</small></td>
 </tr>
 <tr id="file-decrypt">
@@ -1082,8 +1082,8 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <p>Create a recipient key for encryption. Keep secret files private and refuse existing paths. GnuPG stores the new identity in the keyring and reports its fingerprint. CMS also needs a matching X.509 certificate.</p>
 </td>
 <td class="method"><code>age-keygen -o IDENTITY</code><small>Version 1.4 generates a hybrid ML-KEM-768 and X25519 identity by default.</small></td>
-<td class="method"><code>gpg <span>--quick-generate-key</span> USER_ID pqc default</code><small>Requires support for the pqc profile. Check the new encryption subkey before use.</small></td>
-<td class="method"><code>openssl genpkey <span>-algorithm ML-KEM-768</span> <span>-aes-256-cbc</span> <span>-out PRIVATE</span></code><small>Protect the private key at the prompt. Obtain the recipient certificate separately.</small></td>
+<td class="method"><code>gpg <span>--quick-generate-key</span> USER_ID default default never</code><small>Check the new encryption subkey before use.</small></td>
+<td class="method"><code>openssl genpkey <span>-algorithm RSA</span> <span>-pkeyopt rsa_keygen_bits:3072</span> <span>-aes-256-cbc</span> <span>-out PRIVATE</span></code><small>Protect the private key at the prompt. Obtain the recipient certificate separately.</small></td>
 </tr>
 <tr id="file-metadataDump">
 <th scope="row"><code>metadataDump</code><small>Envelope metadata</small></th>
@@ -1099,7 +1099,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <th scope="row"><code>recipientList</code><small>OpenPGP keyring</small></th>
 <td class="syntax">
 <code>lurker recipientList <span>--method gnupg</span> [--json]</code>
-<p>List local encryption-capable public keys and full fingerprints. Indicate which recipients meet the post-quantum requirement. Use a verified fingerprint with <code>--recipient</code>.</p>
+<p>List local encryption-capable public keys and full fingerprints. Use a verified fingerprint with <code>--recipient</code>.</p>
 </td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><code>gpg <span>--with-colons</span> <span>--with-subkey-fingerprint</span> <span>--list-keys</span></code><small>Check encryption capability, expiry and revocation on each primary key and its subkeys.</small></td>
