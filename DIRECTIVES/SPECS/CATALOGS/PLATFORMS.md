@@ -149,11 +149,27 @@ resources owned by the operation. A busy mount or uncertain identity can
 leave a session open for retry. Routine close excludes forced or lazy
 unmounts and indiscriminate process termination.
 
-Normal shutdown hooks depend on the operating system. Encryption alone
-cannot guarantee recovery of pending writes after power loss, authenticated
-integrity, safe concurrent access or protection from malware running in an
-unlocked account. Login-user execution provides no sandbox guarantee for
-debugger access, memory dumps, swap or hibernation.
+Encryption alone cannot guarantee recovery of pending writes after power
+loss, authenticated integrity, safe concurrent access or protection from
+malware running in an unlocked account. Login-user execution provides no
+sandbox guarantee for debugger access, memory dumps, swap or hibernation.
+
+## Shutdown and reboot
+
+**Lurker never attempts to prevent, cancel or delay shutdown or reboot
+under any circumstances.** This applies to every platform, backend and
+privilege mode, including the desktop, CLI, helpers and optional hooks.
+Lurker never takes a shutdown inhibitor, requests extra time or asks for
+confirmation, credentials or administrator approval during shutdown or
+reboot. An existing prompt cannot hold up either operation.
+
+Cleanup is best effort within the time the OS provides. Shutdown and
+reboot never depend on a successful flush, unmount or close, even with a
+busy vault, expired authorization or an I/O error. Lurker never forces
+a detach or reports a failed close as successful to meet a deadline.
+
+Users may need to cut power immediately by unplugging a computer, removing
+a battery or holding the power button. Lurker assumes cleanup may never run.
 
 ## Integration and release requirements
 

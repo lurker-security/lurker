@@ -194,6 +194,12 @@ lurker unmount /home/alex/vault
   source and Mac sessions discovered outside Lurker. Mark uncertain legacy
   mode as unknown, correlate with the native owner and refuse unsafe inference.
   Keep normal busy-close, crash and explicit force policies distinct.
+- [ ] Apply the [shutdown and reboot rule](../../SPECS/CATALOGS/PLATFORMS.md#shutdown-and-reboot)
+  to all four modes. Never block, cancel or delay shutdown or reboot,
+  request extra time, or wait for confirmation or credentials. Interactive
+  filesystem authorization ends when shutdown or reboot begins. Use only
+  existing authority for best-effort cleanup. Do not require a shutdown
+  service or assume a final close runs before power is lost.
 
 ## Delivery order
 

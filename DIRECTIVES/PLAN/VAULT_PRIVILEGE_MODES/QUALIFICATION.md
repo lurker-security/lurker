@@ -99,6 +99,11 @@ opened at each phase. Never collect secret buffers or raw mapper tables.
   teardown. Require truthful errors, recoverable state and preserved
   acknowledged data. Verify no unrelated resource was released. Use only
   disposable authorized guests for reboot. Never reboot the physical Mac.
+- [ ] Simulate shutdown and reboot during a write, a busy close and a
+  pending filesystem authorization. Include expired authority and failed
+  flushes. Verify no Lurker component requests a delay, vetoes shutdown
+  or reboot, prompts, waits for user input or requires cleanup to succeed.
+  Never report an interrupted close as successful.
 
 ## 4. Verify the shipping clients and release
 
