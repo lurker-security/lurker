@@ -14,6 +14,7 @@ from lurker_lab.suites.bundles import load_json
 from lurker_lab.common.formats.elf_libraries import elf_library_names
 from lurker_lab.common.formats.gentoo_metadata import REPOSITORY, inspect_metadata
 from lurker_lab.common.formats.gentoo_package import DistfileReader, REPOSITORY_DIRECTORIES, member_identity
+from lurker_lab.common.formats import linux_luks
 from lurker_lab.common.formats.linux_payload import validate_files
 from .desktop_assets import desktop_digests
 from lurker_lab.suites.schema import digest, fields, schema, sequence, text
@@ -201,7 +202,7 @@ _CRYPTO = _ENGINE + "cryptomator/"
 _PROVENANCE = "share/lurker/provenance/"
 _RUST = "share/lurker/licenses/rust/"
 _VERACRYPT = _PROVENANCE + "veracrypt-userspace/artifact-manifest.json"
-_METADATA = {MANIFEST, _RUST + "packages.json", _PROVENANCE + "rust-binaries.json",
+_METADATA = {MANIFEST, linux_luks.PROVENANCE, _RUST + "packages.json", _PROVENANCE + "rust-binaries.json",
              _PROVENANCE + "cryfs.json", _PROVENANCE + "gocryptfs.json", _CRYPTO + "manifest.json", _VERACRYPT}
 _BACKENDS = {"luks", "luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator"}
 
@@ -217,7 +218,8 @@ def _provenance(metadata, files, binaries, members):
     if manifest["files"] != files or any(type(record.get("executable", False)) is not bool
                                          for record in manifest["files"].values()):
         raise ValueError("Gentoo payload bytes, paths or modes differ from the installed manifest")
-    engines = ("cryfs", "gocryptfs", "lurker-veracrypt", "lurker-veracrypt-create", "cryptomator/runtime/bin/java")
+    linux_luks.verify_luks(manifest, metadata.__getitem__)
+    engines = ("lurker-luks", "cryfs", "gocryptfs", "lurker-veracrypt", "lurker-veracrypt-create", "cryptomator/runtime/bin/java")
     required = {"bin/" + product for product in PRODUCTS} | {_ENGINE + name for name in engines}
     if not required <= binaries.keys() or any(files[name].get("executable") is not True
                                                for name in required | {_CRYPTO + "lurker-cryptomator"}):

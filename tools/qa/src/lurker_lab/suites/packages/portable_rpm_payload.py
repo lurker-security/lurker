@@ -8,6 +8,7 @@ import stat
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.common.formats.cpio import inspect_newc
 from lurker_lab.common.formats.elf_libraries import elf_library_names
+from lurker_lab.common.formats import linux_luks
 from lurker_lab.common.formats.linux_payload import validate_files
 from .desktop_assets import desktop_digests
 from lurker_lab.suites.schema import digest, evidence_path, fields, schema, sequence, text
@@ -21,7 +22,7 @@ VERA = 'share/lurker/provenance/veracrypt-userspace/'
 RUST_LICENSES = 'share/lurker/licenses/rust/'
 BACKENDS = {'cryfs', 'cryptomator', 'gocryptfs', 'luks', 'luks1', 'veracrypt'}
 EXECUTABLES = {'bin/' + name for name in PRODUCTS} | {
-    ENGINES + name for name in ('gocryptfs', 'cryfs', 'lurker-veracrypt', 'lurker-veracrypt-create',
+    ENGINES + name for name in ('gocryptfs', 'cryfs', 'lurker-luks', 'lurker-veracrypt', 'lurker-veracrypt-create',
                                 'cryptomator/runtime/bin/java', 'cryptomator/lurker-cryptomator')}
 # These public integration files sit outside the private manifest.
 ASSETS = desktop_digests("usr/")
@@ -130,6 +131,7 @@ def inspect_payload(stream, product_commit=None):
     inventory = manifest['files']
     if inventory != {name: value for name, value in private.items() if name != MANIFEST}:
         raise ValueError('RPM private manifest differs from the complete payload')
+    linux_luks.verify_luks(manifest, metadata)
     for name in sorted(EXECUTABLES):
         if inventory.get(name, {}).get('executable') is not True:
             raise ValueError('RPM omits a required executable: ' + name)

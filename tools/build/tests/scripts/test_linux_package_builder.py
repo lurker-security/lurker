@@ -22,6 +22,10 @@ class NativeSelection(unittest.TestCase):
             path = self.prefix / "bin" / product
             path.write_bytes(b"test executable")
             path.chmod(0o755)
+        provider = self.prefix / "libexec/lurker/backends/lurker-luks"
+        provider.parent.mkdir(parents=True)
+        provider.write_bytes(b"inert")
+        provider.chmod(0o755)
         self.manifest = {"selected_backends": sorted(builder.REQUIRED_BACKENDS),
                          "bundled_artifacts": sorted(builder.REQUIRED_ARTIFACTS),
                          "desktop_runtime": {"renderer": "software"},
@@ -72,6 +76,16 @@ class NativeSelection(unittest.TestCase):
             builder.require_full_package(self.prefix, self.manifest)
         del self.manifest["userspace_filesystem"]
         with self.assertRaisesRegex(ValueError, "external host filesystem contract"):
+            builder.require_full_package(self.prefix, self.manifest)
+
+    def test_requires_luks_provider_and_manifest_entry(self):
+        self.manifest["bundled_artifacts"].append("veracrypt-userspace")
+        self.manifest["bundled_artifacts"].remove("luks-userspace")
+        with self.assertRaisesRegex(ValueError, "full Linux package"):
+            builder.require_full_package(self.prefix, self.manifest)
+        self.manifest["bundled_artifacts"].append("luks-userspace")
+        (self.prefix / "libexec/lurker/backends/lurker-luks").unlink()
+        with self.assertRaisesRegex(ValueError, "lurker-luks"):
             builder.require_full_package(self.prefix, self.manifest)
 
     def test_requires_all_products_and_desktop_runtime(self):

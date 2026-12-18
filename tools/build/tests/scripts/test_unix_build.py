@@ -64,6 +64,19 @@ class UnixBuild(unittest.TestCase):
         self.assertIn("build-cryptomator", stages)
         self.assertTrue(any(value.startswith("veracrypt-userspace=") for value in stages["package"]))
 
+    def test_linux_luks_build_is_shared_and_never_selected_for_dragonfly(self):
+        for selection in ({"luks1"}, {"luks"}, {"luks", "luks1"}):
+            plan = self.recipe("Linux", selection)
+            self.assertEqual(1, sum(name == "build-luks-userspace" for name, _ in plan))
+            command = dict(plan)["build-luks-userspace"]
+            provider = Path(command[command.index("--output") + 1])
+            self.assertEqual(provider.name, "lurker-luks")
+            self.assertIn("luks-userspace=" + str(provider.parent), dict(plan)["package"])
+        self.assertNotIn("build-luks-userspace", dict(self.recipe("DragonFly", {"luks1"})))
+        self.assertNotIn("build-luks-userspace", dict(self.recipe("Linux", {"veracrypt"})))
+        with self.assertRaisesRegex(ValueError, "native OS"):
+            builder.supplied_artifacts(["luks-userspace=" + str(self.root)], {"luks1"}, "DragonFly", self.module)
+
     def test_bsd_uses_native_engine_without_linux_builds(self):
         stages = dict(self.recipe("FreeBSD", {"veracrypt", "gocryptfs", "geli", "pefs"}))
         self.assertIn("build-veracrypt-bsd", stages)

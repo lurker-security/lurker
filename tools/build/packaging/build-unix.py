@@ -72,7 +72,9 @@ def supplied_artifacts(values, selected, system, module):
         if kind in result:
             raise ValueError("duplicate backend artifact: " + kind)
         backend = module.ARTIFACTS[kind]
-        if backend not in selected:
+        if kind == "luks-userspace" and system != "Linux":
+            raise ValueError("LUKS userspace artifact does not match the native OS")
+        if backend not in selected and not (kind == "luks-userspace" and "luks1" in selected):
             raise ValueError("artifact supplied for an unselected backend: " + kind)
         if backend == "veracrypt" and kind not in module.VERACRYPT_ARTIFACTS.get(system, set()):
             raise ValueError("VeraCrypt artifact does not match the native OS")
@@ -154,6 +156,14 @@ def recipe(args, system, selected, artifacts, cache, work, module):
         if not (directory / marker).is_file():
             stages.append(("build-" + kind, command))
 
+    if system == "Linux" and selected & {"luks", "luks1"} and "luks-userspace" not in artifacts:
+        # Build from the signed upstream archive each time. A user-controlled
+        # object cache is not evidence that these internals match this executable.
+        directory = work / "luks-userspace"
+        artifacts["luks-userspace"] = str(directory)
+        stages.append(("build-luks-userspace", [
+            python, str(scripts / "backends/build-linux-luks.py"),
+            "--output", str(directory / "lurker-luks"), "--work-dir", str(work / "luks-build")]))
     if "veracrypt" in selected and not any(kind.startswith("veracrypt-") for kind in artifacts):
         directory = cache / ("veracrypt-" + args.native_keys["veracrypt"]) / "output"
         if system == "Linux":
@@ -296,7 +306,9 @@ def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=
 def prerequisites(stages, args, system):
     tools = {"cargo"}
     for name, _ in stages:
-        if name == "build-veracrypt-userspace":
+        if name == "build-luks-userspace":
+            tools.update(("cc", "make", "pkg-config", "gpg", "gpgv", "gpgrt-config", "patch", "strip", "readelf"))
+        elif name == "build-veracrypt-userspace":
             tools.update(("gcc", "g++", "make", "pkg-config", "patch", "strip"))
         elif name == "build-veracrypt-bsd":
             tools.update(("gmake", "c++", "pkg-config", "patch"))

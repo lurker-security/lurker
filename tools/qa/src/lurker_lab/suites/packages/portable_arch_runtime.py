@@ -10,7 +10,7 @@ from lurker_lab.common.formats.unix_stage import PRODUCTS, resolve_bundled_depen
 BACKENDS = 'libexec/lurker/backends/'
 CRYPTO = BACKENDS + 'cryptomator/'
 REQUIRED = ({'bin/' + name for name in PRODUCTS}
-            | {BACKENDS + name for name in ('gocryptfs', 'cryfs', 'lurker-veracrypt', 'lurker-veracrypt-create')}
+            | {BACKENDS + name for name in ('gocryptfs', 'cryfs', 'lurker-luks', 'lurker-veracrypt', 'lurker-veracrypt-create')}
             | {CRYPTO + 'runtime/bin/java'})
 LOADER = '/lib64/ld-linux-x86-64.so.2'
 

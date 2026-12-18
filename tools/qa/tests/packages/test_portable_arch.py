@@ -6,6 +6,8 @@ import tarfile
 import tempfile
 import unittest
 
+from packages import test_linux_luks as luks
+
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.packages.portable_arch import (
     BACKENDS, BACKEND_NAMES, CRYPTO, LICENSES, MANIFEST, PRODUCTS, PROVENANCE, ROOT, inspect_package,
@@ -44,6 +46,8 @@ class PortableArchTests(unittest.TestCase):
         platform = {'architecture': 'x86_64', 'os': 'Linux'}
         for name in sorted(runtime.REQUIRED):
             private(name, runtime.elf(), True)
+        for name, data in luks.components(sha(runtime.elf()), needed=()).items():
+            private(name, data)
         for product in ('lurker', 'lurker-desktop'):
             self.expected['usr/bin/' + product] = {'symlink': '../lib/lurker/bin/' + product}
         for backend in ('cryfs', 'gocryptfs'):
@@ -71,6 +75,7 @@ class PortableArchTests(unittest.TestCase):
         private(CRYPTO + 'manifest.json', encoded(platform | {'backend': 'cryptomator', 'files': crypto}))
         files = {key.removeprefix(ROOT): value for key, value in self.expected.items() if key.startswith(ROOT)}
         manifest = platform | {'schema': 1, 'source_commit': self.commit, 'selected_backends': BACKEND_NAMES,
+                               'bundled_artifacts': luks.ARTIFACTS,
                                'files': files, 'desktop_runtime': {'X11': True}, 'native_dependencies': runtime.dependencies()}
         private(MANIFEST, encoded(manifest))
         from lurker_lab.common.recipes.linux_assets import ASSETS
