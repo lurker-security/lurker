@@ -480,6 +480,10 @@ mod split_helper_tests {
     }
 }
 
+pub(crate) fn veracrypt_program() -> AppResult<PathBuf> {
+    Ok(Tools::resolve(true)?.crypto)
+}
+
 /// Check installed login-user prerequisites without creating state or opening storage.
 /// Root never resolves or executes user-configured helper probes.
 pub fn unprivileged_veracrypt_readiness() -> AppResult<()> {

@@ -28,7 +28,7 @@ pub(super) enum DetachIntent {
     Backing,
 }
 
-fn device_name<'a>(value: &'a str, prefix: &str) -> AppResult<&'a str> {
+pub(super) fn device_name<'a>(value: &'a str, prefix: &str) -> AppResult<&'a str> {
     let value = value.strip_prefix("/dev/").unwrap_or(value);
     let value = value.strip_prefix('r').unwrap_or(value);
     let value = value

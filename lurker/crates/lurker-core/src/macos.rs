@@ -131,7 +131,7 @@ fn executable(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-fn require_veracrypt() -> AppResult<PathBuf> {
+pub(crate) fn require_veracrypt() -> AppResult<PathBuf> {
     veracrypt().ok_or_else(|| AppError::new("The private VeraCrypt backend is missing. Install a complete Lurker package or build tools/build/packaging/build-macos-backends.py, with its matching FUSE runtime installed separately."))
 }
 

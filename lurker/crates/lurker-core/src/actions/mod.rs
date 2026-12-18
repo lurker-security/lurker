@@ -5,6 +5,7 @@ mod apple;
 pub(crate) mod cgd;
 #[cfg(any(target_os = "freebsd", test))]
 mod freebsd;
+mod veracrypt;
 mod workflows;
 pub use workflows::availability;
 #[cfg(target_os = "linux")]

@@ -104,6 +104,34 @@ pub(crate) fn geli_maintenance(
     result
 }
 
+#[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
+pub(crate) fn veracrypt_program() -> AppResult<PathBuf> {
+    veracrypt::backend()
+}
+
+#[cfg(target_os = "openbsd")]
+pub(crate) fn softraid_password(
+    kind: VolumeType, source: &Path, secrets: &crate::actions::Secrets,
+) -> AppResult<String> {
+    let registry = Registry::open()?;
+    let records = registry.records()?;
+    let source = source.canonicalize().map_err(|e| AppError::io("Resolve softraid source", e))?;
+    let record = records.iter().find(|s| s.backend == kind &&
+        (s.source == source || s.mapped.as_deref().map(Path::new) == Some(source.as_path())))
+        .ok_or_else(|| AppError::new("Open this softraid volume before changing its password."))?;
+    verify_session(record)?;
+    let mapped = record.mapped.as_deref().ok_or_else(|| AppError::new("Missing softraid mapping."))?;
+    let name = openbsd::device_name(mapped, "sd")?;
+    let old = secrets.password(false)?;
+    let new = secrets.password(true)?;
+    if old.len() > 1023 || new.len() > 1023 {
+        return Err(AppError::new("Softraid passwords must fit in 1023 bytes."));
+    }
+    let input = format!("{old}\n{new}\n{new}\n");
+    exec("/sbin/bioctl", &args(&["-s", "-P", name]), Some(input.as_bytes()))?;
+    Ok("Changed the active softraid credential.".into())
+}
+
 const STATE: &str = "/var/run/lurker-bsd";
 
 pub(super) struct PhysicalDevice {

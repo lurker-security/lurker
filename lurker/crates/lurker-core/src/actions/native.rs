@@ -90,6 +90,11 @@ impl Request {
         if kind.is_directory() && kind != VolumeType::Pefs {
             return crate::folder::maintain(self, kind, secrets);
         }
+        #[cfg(target_os = "openbsd")]
+        if matches!(kind, VolumeType::Softraid | VolumeType::Raid1c) && self.action == ChangeKey {
+            self.only("method")?;
+            return crate::bsd::softraid_password(kind, &self.paths[0], secrets);
+        }
         if matches!(kind, VolumeType::Apple | VolumeType::Apfs) {
             return self.apple(kind, secrets);
         }
@@ -108,6 +113,9 @@ impl Request {
         ) || (kind == VolumeType::Veracrypt && self.action == TestKey)
         {
             return self.luks(kind, secrets);
+        }
+        if kind == VolumeType::Veracrypt {
+            return self.veracrypt(secrets);
         }
         Err(AppError::new(format!(
             "{} is unavailable for {} on this host.",
