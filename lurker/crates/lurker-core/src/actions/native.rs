@@ -33,6 +33,7 @@ impl Request {
                 ) || self.paths.first().is_some_and(|p| !p.is_file())
             }
             VolumeType::Pefs | VolumeType::Geli | VolumeType::Softraid | VolumeType::Raid1c => true,
+            VolumeType::Cryfs => cfg!(target_os = "openbsd") && self.action == Convert,
             VolumeType::Cgd => self.action == ChangeKey,
             _ => false,
         }
@@ -67,6 +68,9 @@ impl Request {
                 || self.has("backup"))
         {
             return self.metadata(kind);
+        }
+        if kind.is_directory() && kind != VolumeType::Pefs {
+            return crate::folder::maintain(self, kind, secrets);
         }
         #[cfg(target_os = "linux")]
         if matches!(

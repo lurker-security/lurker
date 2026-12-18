@@ -134,7 +134,7 @@ fn session_for_directory(root: &Path, canonical_dir: &Path) -> AppResult<Session
         .ok_or_else(|| AppError::new("Supervisor requires an existing private folder session."))
 }
 
-fn run(dir: PathBuf, executable: PathBuf, initializing: bool, descriptor: Option<i32>) -> AppResult<()> {
+fn run(dir: PathBuf, executable: PathBuf, initializing: bool, upgrade: bool, descriptor: Option<i32>) -> AppResult<()> {
     if crate::effective_uid() == 0 && !cfg!(any(target_os = "openbsd", target_os = "dragonfly")) {
         return Err(AppError::new(
             "Folder supervisor must run as the login user.",
@@ -180,6 +180,12 @@ fn run(dir: PathBuf, executable: PathBuf, initializing: bool, descriptor: Option
         &session.mountpoint,
         session.readonly,
     )?;
+    if upgrade {
+        if session.backend != VolumeType::Cryfs || initializing || detect_type(&session.source)? != VolumeType::Cryfs {
+            return Err(AppError::new("An upgrade requires an existing CryFS directory."));
+        }
+        args.insert(0,"--allow-filesystem-upgrade".into());
+    }
     if held_fence.is_some() { args.push("--fenced-mountpoint".into()); }
     #[cfg(target_os = "freebsd")]
     if session.managed.is_some() {
@@ -357,7 +363,7 @@ pub(super) fn dispatch() -> Option<i32> {
     }
     let initializing = match args[4].to_str() {
         Some("init") => true,
-        Some("mount") => false,
+        Some("mount" | "upgrade") => false,
         _ => return Some(64),
     };
     let descriptor = if args.len() == 6 {
@@ -366,7 +372,7 @@ pub(super) fn dispatch() -> Option<i32> {
         }
     } else { None };
     Some(
-        match run(args[2].clone().into(), args[3].clone().into(), initializing, descriptor) {
+        match run(args[2].clone().into(), args[3].clone().into(), initializing, args[4] == "upgrade", descriptor) {
             Ok(()) => 0,
             // The caller retains the session if no durable backend result exists.
             Err(_) => 1,

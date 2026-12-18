@@ -1018,6 +1018,7 @@ fn create_common(runtime: &Runtime, c: CreateCommand, output: Output) -> AppResu
                 },
                 Output::silent(),
                 true,
+                false,
             )?;
             unmount(
                 runtime,
@@ -1151,7 +1152,157 @@ fn sync_tree(path: &Path) -> AppResult<()> {
 }
 
 fn mount(runtime: &Runtime, c: MountCommand, output: Output) -> AppResult<()> {
-    mount_inner(runtime, c, output, false)
+    mount_inner(runtime, c, output, false, false)
+}
+
+pub(crate) fn maintain(
+    req: &crate::actions::Request,
+    kind: VolumeType,
+    secrets: &crate::actions::Secrets,
+) -> AppResult<String> {
+    use crate::actions::{
+        common::{io_error, run_piped},
+        Action::*,
+    };
+    let source = req.paths[0].canonicalize().map_err(io_error)?;
+    let runtime = user_runtime()?;
+    let identity = Identity::read(&source)?;
+    if runtime
+        .sessions()?
+        .iter()
+        .any(|(_, s)| s.source_identity == identity)
+    {
+        return Err(AppError::new("Close this directory first."));
+    }
+    let legacy = req.action == Convert
+        && kind == VolumeType::Cryptomator
+        && !source.join("vault.cryptomator").exists()
+        && source.join("masterkey.cryptomator").is_file();
+    if !legacy && detect_type(&source)? != kind {
+        return Err(AppError::new("Directory method mismatch."));
+    }
+    if req.action == Convert && !req.has("upgrade") {
+        return Err(AppError::new("Directory conversion requires --upgrade."));
+    }
+    if kind == VolumeType::Cryfs && req.action == Convert {
+        req.only("method upgrade")?;
+        let mp = runtime
+            .path
+            .join(format!("upgrade-{}-{}", std::process::id(), nonce()));
+        secure_dir(&mp)?;
+        let privilege_mode = if cfg!(target_os = "openbsd") {
+            PrivilegeMode::Privileged
+        } else {
+            PrivilegeMode::Unprivileged
+        };
+        let command = MountCommand {
+            open_only: false,
+            peer_sources: vec![],
+            allow_degraded: false,
+            privilege_mode,
+            source,
+            mountpoint: mp.clone(),
+            tag: None,
+            volume_type: kind,
+            passphrase: Some(secrets.password(false)?),
+            keyfile: None,
+            readonly: false,
+        };
+        #[cfg(target_os = "openbsd")]
+        openbsd::validate_command(&CommandAction::Mount(command.clone()))?;
+        mount_inner(&runtime, command, Output::silent(), false, true)?;
+        unmount(
+            &runtime,
+            UnmountCommand {
+                force: false,
+                privilege_mode,
+                target: mp.clone(),
+                tag: None,
+                volume_type: kind,
+            },
+            Output::silent(),
+            false,
+        )?;
+        if mp.exists() {
+            fs::remove_dir(mp).map_err(io_error)?;
+        }
+        return Ok("CryFS upgrade completed and the temporary view closed.".into());
+    }
+    let mut cmd = backend_command(kind, &find_program(kind)?);
+    let mut input = String::new();
+    match (kind, req.action) {
+        (VolumeType::Gocryptfs, Check) => {
+            req.only("method")?;
+            cmd.args(["-q", "-fsck", "-passfile", "/dev/stdin"]);
+        }
+        (VolumeType::Gocryptfs, ChangeKey) => {
+            req.only("method recovery-key")?;
+            cmd.args(["-q", "-passwd"]);
+            if let Some(path) = req.path("recovery-key") {
+                if !path.is_file() || path.metadata().map_err(io_error)?.len() > 256 {
+                    return Err(AppError::new("Expected a gocryptfs recovery key file."));
+                }
+                let raw = fs::read_to_string(path).map_err(io_error)?;
+                let raw = raw.trim().replace('-', "");
+                if raw.len() != 64 || !raw.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err(AppError::new("Invalid gocryptfs recovery key."));
+                }
+                // The independent recovery key must first decrypt the existing
+                // tree. Never let -passwd replace a config based on syntax alone.
+                let mut verify = backend_command(kind, &find_program(kind)?);
+                run_piped(
+                    verify
+                        .args(["-q", "-fsck", "-masterkey=stdin"])
+                        .arg(&source),
+                    format!("{raw}\n").as_bytes(),
+                )?;
+                let count = fs::read_dir(&source)
+                    .map_err(io_error)?
+                    .filter_map(Result::ok)
+                    .filter(|e| {
+                        !matches!(
+                            e.file_name().to_str(),
+                            Some("gocryptfs.conf" | "gocryptfs.diriv")
+                        )
+                    })
+                    .count();
+                if count == 0 {
+                    return Err(AppError::new(
+                        "No encrypted entries to authenticate the recovery key.",
+                    ));
+                }
+                cmd.arg("-masterkey=stdin");
+                input = raw;
+            }
+        }
+        (VolumeType::Cryptomator, ChangeKey) => {
+            req.only("method")?;
+            cmd.arg("changeKey");
+        }
+        (VolumeType::Cryptomator, Convert) => {
+            req.only("method upgrade")?;
+            cmd.arg("upgrade");
+        }
+        _ => return Err(AppError::new("Unsupported directory action.")),
+    }
+    if input.is_empty() {
+        input = secrets.password(false)?;
+    }
+    input.push('\n');
+    if req.action == ChangeKey {
+        input.push_str(&secrets.password(true)?);
+        input.push('\n');
+    }
+    let result = run_piped(cmd.arg(source), input.as_bytes())?;
+    if kind == VolumeType::Cryptomator && req.action == Convert {
+        return Ok(String::from_utf8_lossy(&result).trim().to_string());
+    }
+    Ok(if req.action == Check {
+        "Directory integrity check passed."
+    } else {
+        "Directory password updated."
+    }
+    .into())
 }
 
 fn mount_inner(
@@ -1159,6 +1310,7 @@ fn mount_inner(
     mut c: MountCommand,
     output: Output,
     initializing: bool,
+    upgrade: bool,
 ) -> AppResult<()> {
     if c.volume_type == VolumeType::Auto {
         c.volume_type = detect_type(&c.source)?;
@@ -1307,7 +1459,7 @@ fn mount_inner(
     #[cfg(target_os = "dragonfly")]
     dragonfly::configure_supervisor(&mut command, &executable)?;
     command.arg("--lurker-folder-supervisor").arg(&dir).arg(&executable)
-        .arg(if initializing { "init" } else { "mount" })
+        .arg(if initializing { "init" } else if upgrade { "upgrade" } else { "mount" })
         .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
     let fence_descriptor = held_fence.as_ref().map(|(_, file)| file.as_raw_fd());
     if let Some(fd) = fence_descriptor { command.arg(fd.to_string()); }

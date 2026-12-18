@@ -445,7 +445,7 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             "Metadata backup if checking recovery",
         )
     }
-    if a == ChangeKey && directory {
+    if a == ChangeKey && m == "gocryptfs" {
         add(
             "recovery-key",
             "Recovery key",
@@ -478,7 +478,9 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     if !directory && matches!(a, Create | MigrateEncryption) && m != "apfs" {
         fields.push(field("filesystem", "Filesystem", "text", "Host default"))
     }
-    let current = if file {
+    let current = if directory && (a == Convert || (a == Check && m == "gocryptfs")) {
+        true
+    } else if file {
         matches!(
             a,
             Decrypt | RecipientSet | Check | ChangeKey | RecipientExport | SignatureCreate
