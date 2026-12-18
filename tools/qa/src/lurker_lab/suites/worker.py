@@ -217,7 +217,11 @@ def required_capabilities(recipe):
     if recipe['operation'] == 'linux-create-refusal' and recipe['privilege'] == 'login-user':
         return {'host.linux-filesystem'}
     if recipe['operation'] == 'linux-cross-mode':
-        return {'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse', 'kernel.module.dm_crypt'}
+        modes = recipe['parameters'].get('modes', ['privileged', 'unprivileged'])
+        requirements = {'kernel.module.dm_crypt'} if 'privileged' in modes else set()
+        if 'unprivileged' in modes:
+            requirements.update({'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse'})
+        return requirements
     if recipe['operation'] in {'linux-tagged-mount', 'linux-keyslot-payload'}:
         return {'kernel.module.dm_crypt'}
     if recipe['operation'] == 'file-dependencies':
@@ -273,7 +277,7 @@ def required_tools(recipe):
         return {'python', 'cc'}
     if operation in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile', 'bsd-file-destination-refusal',
                      'linux-userspace-veracrypt-refusal',
-                     'linux-userspace-veracrypt-file'}:
+                     'linux-userspace-veracrypt-file', 'linux-cross-mode'}:
         return {'python'}
     if operation == 'storage-option-refusal' and recipe['host'] in {'openbsd', 'dragonflybsd'}:
         return {'python', 'cc'}
