@@ -11,13 +11,7 @@ class MacSmokeProtocolControls(unittest.TestCase):
         self.fixture = fixtures.WorkspaceAdapterTests()
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
-        self.binary = self.fixture.executable('inert-mac-cli', r"""
-import sys
-if sys.argv[1:] == ['lurker-lab-unrecognized-subcommand']:
-    raise SystemExit(17)
-if sys.argv[1:] == ['--help']:
-    print('lurker create FILE\nlurker mount FILE\nlurker unmount FILE\nlurker encrypt A B\nlurker decrypt A B')
-""")
+        self.binary = self.fixture.executable("lurker", fixtures.CLI_STUB)
         self.observations = [{'valid': True, 'disks': ['native-control-disk'], 'images': []}] * 2
         self.timeout = None
 

@@ -9,8 +9,8 @@ import test_workspace as fixtures
 
 class HelpObservationTests(unittest.TestCase):
     def test_command_examples_are_parsed_without_counting_unrelated_prose(self):
-        content = "Usage:\n lurker create FILE\n /usr/bin/lurker mount FILE\n lurker unmount FILE\n lurker encrypt INPUT OUTPUT\n lurker decrypt INPUT OUTPUT\n"
-        self.assertEqual(help_commands(content), ["create", "decrypt", "encrypt", "mount", "unmount"])
+        self.assertEqual(len(help_commands(fixtures.CLI_HELP)), 37)
+        self.assertEqual(help_commands("Core\n  open    Unlock\n  addKey  Add credential"), ["addKey", "open"])
         self.assertEqual(help_commands("The prose mentions create mount unmount encrypt decrypt."), [])
 
 
@@ -20,7 +20,7 @@ class NativeCliSmokeTests(unittest.TestCase):
         self.fixture = fixtures.WorkspaceAdapterTests()
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
-        self.binary = self.fixture.executable("lurker", "import sys\nif '--help' in sys.argv: print('lurker create FILE\\nlurker mount FILE\\nlurker unmount FILE\\nlurker encrypt A B\\nlurker decrypt A B');raise SystemExit(0)\nraise SystemExit(17)")
+        self.binary = self.fixture.executable("lurker", fixtures.CLI_STUB)
 
     def installed(self, case, state):
         case.artifact_sha256 = "3" * 64
@@ -47,6 +47,6 @@ class NativeCliSmokeTests(unittest.TestCase):
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "unknown-exit"))
 
     def test_successful_help_without_the_frozen_commands_stops_before_unknown(self):
-        self.binary.write_text(self.binary.read_text().replace("lurker decrypt A B", "unrelated decryption prose"))
+        self.binary.write_text(self.binary.read_text().replace("  decrypt ", "unrelated decryption prose"))
         result = self.execute()
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "help-subcommands"))

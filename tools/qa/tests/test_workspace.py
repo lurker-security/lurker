@@ -14,11 +14,22 @@ from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
 from lurker_lab.build.cargo_observations import MANIFESTS
 from lurker_lab.suites.cases import Case
-from lurker_lab.suites.planning.catalog import bounded_close_recipe, pilot_recipes
+from lurker_lab.suites.planning.catalog import CLI_ACTIONS, bounded_close_recipe, pilot_recipes
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.build.source_controls import script_tests, workspace_check, workspace_tests
 from archive_inputs import ArchiveInputs
 from test_schema import plan
+
+CLI_HELP = "\n".join(f"  {action:<21} Example" for action in CLI_ACTIONS)
+CLI_STUB = f"""import sys
+if sys.argv[1:] == ['--help']:
+    print({CLI_HELP!r})
+    raise SystemExit(0)
+if sys.argv[1:] == ['lurker-lab-unrecognized-subcommand']:
+    raise SystemExit(17)
+raise SystemExit(1)
+"""
+
 
 
 class WorkspaceAdapterTests(unittest.TestCase):

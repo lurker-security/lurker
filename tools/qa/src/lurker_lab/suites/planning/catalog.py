@@ -13,6 +13,14 @@ from lurker_lab.suites.schema import case_key, digest, fields, sequence, slug
 
 DIMENSIONS = ("backend", "filesystem", "role", "source", "privilege", "frontend", "credential", "cipher", "variant")
 PILOT_IDS = ("B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01")
+CLI_ACTIONS = (
+    "create open close mount unmount encrypt decrypt suspend resume resize convert "
+    "enableEncryption disableEncryption replaceEncryption migrateEncryption "
+    "sessionList sessionStatus sessionClose addKey removeKey changeKey testKey "
+    "generatePassphrase generateKeyFile generateKeyPair metadataDump metadataBackup "
+    "metadataRestore metadataRepair recipientList recipientExport recipientSet "
+    "signatureCreate signatureVerify methodList methodBenchmark check"
+).split()
 BITCOIN = {"name": "bitcoin.pdf", "url": "https://bitcoin.org/bitcoin.pdf", "bytes": 184292,
            "sha256": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553"}
 
@@ -74,9 +82,9 @@ def pilot_recipes(host, lockfile_sha256):
          [assertion("all-live-resources-closed"), assertion("candidate-remove-exit", 0), assertion("owned-package-files-absent"),
           assertion("candidate-reinstall-exit", 0), assertion("reinstalled-bytes-match"), assertion("initial-installation-restored")]),
         ("S01", "smoke", "cli-smoke", "installed", 600, ["B05"], "installed", "inventory-unchanged",
-         {"commands": ["create", "mount", "unmount", "encrypt", "decrypt"], "unknown": "lurker-lab-unrecognized-subcommand"},
+         {"commands": CLI_ACTIONS, "unknown": "lurker-lab-unrecognized-subcommand"},
          [assertion("installed-artifact-match")] + ([assertion("storage-inventory-readable")] if host in {"freebsd", "dragonflybsd", "netbsd", "openbsd", "macos"} else []) + [assertion("help-exit", 0),
-          assertion("help-subcommands", ["create", "mount", "unmount", "encrypt", "decrypt"], "set"),
+          assertion("help-subcommands", CLI_ACTIONS, "set"),
           assertion("unknown-completed"), assertion("unknown-exit", {"min": 1, "max": 255}, "integer-range"), assertion("storage-unchanged")]),
         ("E01", "file", "age-passphrase", "installed", 600, ["B05"], "bitcoin-pdf", "private-files-removed",
          {"input": BITCOIN, "private_diagnostics": {"age-wrong-decrypt": {"wrong": "Decrypting age file:"}}},

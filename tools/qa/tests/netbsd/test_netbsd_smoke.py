@@ -39,7 +39,7 @@ class NativeNetbsdSmokeControls(unittest.TestCase):
         self.fixture = fixtures.WorkspaceAdapterTests()
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
-        self.binary = self.fixture.executable('lurker', "import sys\nif '--help' in sys.argv: print('lurker create FILE\\nlurker mount FILE\\nlurker unmount FILE\\nlurker encrypt A B\\nlurker decrypt A B');raise SystemExit(0)\nraise SystemExit(17)")
+        self.binary = self.fixture.executable("lurker", fixtures.CLI_STUB)
         tools = self.fixture.root/'tools.zip'
         frozen = package_tools(tools)
         self.inputs = replace(self.fixture.inputs, tools=self.fixture.inputs.tools | {'python': sys.executable},

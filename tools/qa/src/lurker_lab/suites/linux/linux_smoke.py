@@ -9,7 +9,7 @@ from .linux_state import storage_state
 
 def help_commands(content):
     visible = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", content)
-    return sorted(set(re.findall(r"(?:^|\s)(?:[^\s]*[/])?lurker\s+(create|mount|unmount|encrypt|decrypt)\b", visible)))
+    return sorted(re.findall(r"^  ([a-z][A-Za-z0-9]*)[ \t]{2,}\S", visible, flags=re.MULTILINE))
 
 
 def cli_smoke(case, inputs, identity, state):
