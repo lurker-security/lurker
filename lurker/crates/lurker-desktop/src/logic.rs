@@ -29,6 +29,29 @@ fn methods(spec: &Spec, tab: i32, os: &str) -> Vec<&'static str> {
         .methods
         .split_whitespace()
         .filter(|m| category(m) == tab && on_platform(m, os))
+        .filter(|&m| match (m, spec.action) {
+            // Native console prompts cannot safely be filled by a GUI worker.
+            ("veracrypt", ChangeKey | MetadataBackup | MetadataRestore) => false,
+            ("veracrypt", TestKey | Check) => os == "linux",
+            ("veracrypt", MetadataDump) => os != "dragonfly",
+            ("luks1", _) if os == "dragonfly" => matches!(
+                spec.action,
+                Create
+                    | Open
+                    | Mount
+                    | Close
+                    | Unmount
+                    | SessionList
+                    | SessionStatus
+                    | SessionClose
+                    | GenerateKeyFile
+                    | GeneratePassphrase
+                    | MethodList
+                    | MethodBenchmark
+                    | MigrateEncryption
+            ),
+            _ => true,
+        })
         .collect::<Vec<_>>();
     if let Some(i) = result.iter().position(|&m| m == "luks2") {
         result.swap(0, i)
@@ -142,6 +165,9 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (Encrypt, 2) => "Write an encrypted copy and leave the original file intact.",
         (Decrypt, 2) => "Write a separate plaintext file using one matching credential.",
         (Mount, _) => "Unlock the source and expose its contents at a mountpoint.",
+        (ChangeKey | MetadataBackup | MetadataRestore, 0) if os != "netbsd" => {
+            "For VeraCrypt, run this action in a terminal to answer its native prompts."
+        }
         (SessionClose, _) => "Close the specified encrypted source using the shutdown workflow.",
         (GeneratePassphrase, _) => {
             "Generate a random passphrase. Store it securely before closing the result."
@@ -431,13 +457,18 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             )
         }
     }
-    if a.spec().accepts("output") && !(gpg && matches!(a, ChangeKey | GenerateKeyPair)) {
+    if a == MetadataBackup
+        || (a == Convert && m == "apple")
+        || (file
+            && a.spec().accepts("output")
+            && !(gpg && matches!(a, ChangeKey | GenerateKeyPair)))
+    {
         add("output", "Output", "save", "New output path")
     }
     if a == MetadataRestore {
         add("input", "Recovery copy", "file", "Original metadata backup")
     }
-    if !file && a == Check {
+    if !file && a == Check && m != "apple" {
         add(
             "backup",
             "Recovery copy",
@@ -478,7 +509,11 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     if !directory && matches!(a, Create | MigrateEncryption) && m != "apfs" {
         fields.push(field("filesystem", "Filesystem", "text", "Host default"))
     }
-    let current = if directory && (a == Convert || (a == Check && m == "gocryptfs")) {
+    let current = if (directory
+        && (a == Convert || (a == Check && matches!(m, "Automatic" | "gocryptfs"))))
+        || (a == Check && m == "veracrypt")
+        || (m == "apple" && matches!(a, Resize | Check | MetadataDump))
+    {
         true
     } else if file {
         matches!(
@@ -531,6 +566,7 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
         ));
     }
     if a.spec().accepts("key-file")
+        && (a != Check || file || m == "veracrypt")
         && (cms
             || luks
             || matches!(m, "veracrypt" | "Automatic" | "pefs" | "geli")
@@ -648,4 +684,20 @@ pub fn drop_path(paths: &[PathBuf]) -> Result<&str, String> {
     }
     path.to_str()
         .ok_or_else(|| "The file path cannot be displayed.".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn native_fields_follow_the_selected_action_and_backend() {
+        let has = |a, tab, m, key: &str| form(a, tab, m).iter().any(|f| f.key == key);
+        assert!(!has(ChangeKey, 0, "luks2", "output"));
+        assert!(!has(Convert, 1, "cryfs", "output"));
+        assert!(has(Convert, 0, "apple", "output"));
+        assert!(!has(Check, 0, "apple", "backup"));
+        assert!(has(Check, 0, "veracrypt", "$current"));
+        assert!(!methods(MetadataRestore.spec(), 0, "linux").contains(&"veracrypt"));
+        assert!(methods(TestKey.spec(), 0, "linux").contains(&"veracrypt"));
+    }
 }
