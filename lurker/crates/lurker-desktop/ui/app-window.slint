@@ -216,10 +216,11 @@ export component MainWindow inherits Window {
     VerticalLayout {
         Rectangle { height: 72px * Style.z; background: Style.bar;
             Rectangle { x: 0; width: root.rail; background: Style.rail;
-                Rectangle { x: 24px * Style.z; y: 18px * Style.z; width: 36px * Style.z; height: self.width; border-radius: 10px * Style.z;
-                    background: #bc2530;
-                    border-width: 1px; border-color: #ffffff1c;
-                    Image { source: @image-url("icons/shield.svg"); width: 20px * Style.z; height: self.width; x: (parent.width - self.width)/2; y: self.x; image-fit: contain; colorize: white; }
+                Image {
+                    source: @image-url("../../../../assets/branding/lurker-fish-shield.svg");
+                    x: 18px * Style.z; y: (parent.height - self.height) / 2;
+                    width: 46px * Style.z; height: 52px * Style.z;
+                    image-fit: contain;
                 }
                 Text { x: 72px * Style.z; text: "Lurker"; font-size: 24px * Style.z; letter-spacing: -0.7px * Style.z; font-weight: 700; color: white; vertical-alignment: center; }
                 AppearanceSwitch {
