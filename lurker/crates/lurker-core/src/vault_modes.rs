@@ -214,7 +214,15 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
 }
 
 pub(crate) fn admit(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> AppResult<Mode> {
-    policy(std::env::consts::OS, action, kind, mode, fs, crate::effective_uid() == 0).require()
+    policy(
+        std::env::consts::OS,
+        action,
+        kind,
+        mode,
+        fs,
+        crate::effective_uid() == 0,
+    )
+    .require()
 }
 
 /// Only probe the selected path. Never prompt, create state or enumerate devices.
@@ -236,7 +244,7 @@ pub fn choice(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice 
             let probe = if kind == Kind::Veracrypt {
                 crate::userspace::veracrypt_readiness(action != Action::Open)
             } else {
-                crate::userspace::luks_readiness(kind,action != Action::Open)
+                crate::userspace::luks_readiness(kind, action != Action::Open)
             };
             if let Err(e) = probe {
                 let reason = if e.message.starts_with("Incompatible") {
@@ -281,6 +289,77 @@ pub fn choice(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice 
         }
     }
     c
+}
+
+/// Non-secret description of a file request. Both sides compute the same
+/// plan before the desktop may transmit a command containing credentials.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Preflight {
+    protocol: u32,
+    operation: String,
+    method: Kind,
+    mode: Mode,
+    filesystem: Option<Fs>,
+    cipher: Option<crate::CreateCipher>,
+    keyfile: bool,
+}
+
+impl Preflight {
+    pub fn for_command(command: &crate::CommandAction) -> Option<Self> {
+        use crate::CommandAction::*;
+        let method = command.volume_type();
+        if !eligible(std::env::consts::OS, method) {
+            return None;
+        }
+        let (operation, filesystem, cipher, keyfile) = match command {
+            Create(c) if c.source_kind == SourceKind::File => (
+                Action::Create,
+                c.filesystem,
+                Some(c.cipher),
+                c.keyfile.is_some(),
+            ),
+            Mount(c) if c.source.is_file() => (
+                if c.open_only {
+                    Action::Open
+                } else {
+                    Action::Mount
+                },
+                None,
+                None,
+                c.keyfile.is_some(),
+            ),
+            _ => return None,
+        };
+        Some(Self {
+            protocol: PROTOCOL,
+            operation: operation.spec().name.into(),
+            method,
+            mode: command.privilege_mode(),
+            filesystem,
+            cipher,
+            keyfile,
+        })
+    }
+
+    pub fn response(&self) -> AppResult<serde_json::Value> {
+        let operation = Action::parse(&self.operation)
+            .filter(|a| matches!(a, Action::Create | Action::Open | Action::Mount))
+            .ok_or_else(|| AppError::new("Invalid vault operation."))?;
+        if self.protocol != PROTOCOL
+            || self.cipher.is_some() != (operation == Action::Create)
+            || (self.filesystem.is_some() && operation != Action::Create)
+        {
+            return Err(AppError::new("Invalid vault preflight."));
+        }
+        let choice = choice(operation, self.method, self.mode, self.filesystem);
+        if !choice.available {
+            return Err(AppError::new(choice.reason));
+        }
+        Ok(
+            serde_json::json!({"request":self,"plan":choice,"detect_after_unlock":operation==Action::Mount}),
+        )
+    }
 }
 
 #[cfg(test)]

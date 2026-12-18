@@ -98,6 +98,18 @@ fn list_native_from_helper(helper_path: &Path) -> Result<Vec<ActiveVolume>, Stri
     Ok(response.volumes)
 }
 
+pub fn negotiate_vault(helper_path:&Path, command:&CommandAction) -> Result<(),String> {
+    let Some(probe) = lurker_core::vault_modes::Preflight::for_command(command) else { return Ok(()); };
+    let expected = probe.response().map_err(|e| e.message)?;
+    let query = serde_json::to_string(&probe).map_err(|e|e.to_string())?;
+    let output = Command::new(helper_path).args(["vault-plan",&query])
+        .stdin(Stdio::null()).stderr(Stdio::null()).output().map_err(|e|e.to_string())?;
+    if !output.status.success() || serde_json::from_slice::<serde_json::Value>(&output.stdout).ok().as_ref()!=Some(&expected) {
+        return Err("Helper did not confirm this vault mode, method and filesystem plan. Update the helper and refresh the form.".into());
+    }
+    Ok(())
+}
+
 pub fn run_helper(helper_path: &Path, command: CommandAction) -> Result<OperationResponse, String> {
     let cryptomator_fence =
         lurker_core::request_requires_cryptomator_fence(&command).map_err(|error| error.message)?;
@@ -125,10 +137,12 @@ fn run_helper_checked(
     // Directory requests have their own login-session capability. A row's
     // Unprivileged mode must not require Linux's separate VeraCrypt transport.
     let unprivileged =
-        !directory_backend && command.privilege_mode() == lurker_core::PrivilegeMode::Unprivileged;
+        cfg!(target_os="linux") && !directory_backend && command.privilege_mode() == lurker_core::PrivilegeMode::Unprivileged;
     // Closing an owned userspace session needs its existing processes and
     // fusermount, even if package helpers have since been removed.
-    let check_userspace_ready = unprivileged && !matches!(&command, CommandAction::Unmount(_));
+    let check_userspace_ready = unprivileged && command.volume_type() == lurker_core::VolumeType::Veracrypt
+        && !matches!(&command, CommandAction::Unmount(_))
+        && !matches!(&command, CommandAction::Mount(c) if c.open_only);
     let privileged_tools = !cfg!(target_os = "macos")
         && !user_session
         && command.privilege_mode() == lurker_core::PrivilegeMode::Privileged;

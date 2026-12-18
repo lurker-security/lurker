@@ -25,6 +25,14 @@ fn run() -> i32 {
     }
 
     match action.as_deref() {
+        Some("vault-plan") if !as_root => {
+            let Some(payload) = args.next().filter(|v| v.len() < 2048 && args.next().is_none()) else { return 64; };
+            let Ok(query) = serde_json::from_str::<lurker_core::vault_modes::Preflight>(&payload) else { return 64; };
+            match query.response() {
+                Ok(reply) => { println!("{reply}"); 0 }
+                Err(_) => 1,
+            }
+        }
         Some("capabilities") => {
             let check_userspace = match args.next().as_deref() {
                 None => false,
@@ -37,6 +45,7 @@ fn run() -> i32 {
                 "{}",
                 serde_json::json!({
                     "protocol_version": 3,
+                    "vault_mode_protocol": lurker_core::vault_modes::PROTOCOL,
                     "unlock_protocol": 1,
                     "maintenance_protocol": 1,
                     "directory_backends": true,

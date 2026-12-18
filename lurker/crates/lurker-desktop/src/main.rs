@@ -68,6 +68,7 @@ fn response(r: Result<OperationResponse, String>) -> AppResult<String> {
 }
 fn storage(cmd: CommandAction) -> AppResult<String> {
     let helper = resolve_helper_path().map_err(AppError::new)?;
+    helper::negotiate_vault(&helper, &cmd).map_err(AppError::new)?;
     response(run_helper(&helper, cmd))
 }
 fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
