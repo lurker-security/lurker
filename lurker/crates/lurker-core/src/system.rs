@@ -657,6 +657,10 @@ fn validate_creator_libraries(program: &Path) -> AppResult<()> {
     Ok(())
 }
 
+pub(crate) fn creator_installed() -> bool {
+    creator_candidates(crate::effective_uid() == 0).iter().any(|p| is_executable(p))
+}
+
 fn resolve_veracrypt_creator(will_elevate: bool) -> AppResult<PathBuf> {
     let root = crate::effective_uid() == 0;
     for candidate in creator_candidates(root) {

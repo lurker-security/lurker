@@ -33,7 +33,7 @@ impl Fs {
 }
 
 #[cfg(target_os = "linux")]
-fn linux_missing(fs: Fs, userspace: bool) -> Option<String> {
+pub(crate) fn linux_missing(fs: Fs, userspace: bool) -> Option<String> {
     use crate::system;
     let name = system::linux_formatter(Some(fs)).ok()?;
     if userspace {

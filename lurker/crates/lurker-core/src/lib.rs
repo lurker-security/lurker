@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod vault_modes;
 mod api;
 #[cfg(any(
     target_os = "freebsd",
