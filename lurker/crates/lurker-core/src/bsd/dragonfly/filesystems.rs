@@ -33,15 +33,12 @@ pub(in crate::bsd) fn validate_filesystem(
         selected,
         CreateFilesystem::Ufs1
             | CreateFilesystem::Hammer2
-            | CreateFilesystem::Ext4
-            | CreateFilesystem::Ntfs
-            | CreateFilesystem::Exfat
     ) || (backend == VolumeType::Veracrypt && selected == CreateFilesystem::Fat32)
     {
         return Ok(());
     }
     Err(AppError::new(format!(
-        "DragonFly cannot create {} with this encryption route; use UFS1, HAMMER2, ext4, NTFS or exFAT with the required native tools (VeraCrypt also supports FAT32).",
+        "DragonFly cannot create {} with this encryption route; use UFS1 or HAMMER2 (VeraCrypt also supports FAT32).",
         selected.as_str()
     )))
 }
@@ -126,7 +123,9 @@ pub(in crate::bsd) fn mount_filesystem(
     target: &Path,
     readonly: bool,
 ) -> AppResult<()> {
-    match probe(mapped)? {
+    let detected = probe(mapped)?;
+    detected.require_stable("dragonfly")?;
+    match detected {
         CreateFilesystem::Hammer2 => {
             super::veracrypt::mount_hammer2_local(mapped, target, readonly)
         }
@@ -184,7 +183,7 @@ mod tests {
                 CreateFilesystem::Ntfs,
                 CreateFilesystem::Exfat,
             ] {
-                assert!(validate_filesystem(Some(fs), backend).is_ok());
+                assert!(validate_filesystem(Some(fs), backend).is_err());
             }
             for fs in [
                 CreateFilesystem::Btrfs,

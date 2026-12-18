@@ -1273,13 +1273,16 @@ fn mount_open_mapper(
     if filesystem_type.as_deref() == Some("zfs_member") {
         return mount_zfs(ctx, mapper_name, mountpoint, readonly);
     }
-    if let Some(filesystem_type) = &filesystem_type {
-        ctx.output
-            .msg2(&format!("Detected filesystem: {}", filesystem_type));
-    } else {
-        ctx.output.msg2(
-            "Filesystem type could not be detected; mounting without filesystem-specific options",
-        );
+    // Never delegate unknown signatures to mount's driver auto-selection.
+    match filesystem_type.as_deref() {
+        Some("vfat") => CreateFilesystem::Fat32,
+        Some(kind) => CreateFilesystem::parse(kind)
+            .ok_or_else(|| AppError::new("Unsupported Linux filesystem."))?,
+        None => return Err(AppError::new("Cannot identify the filesystem. Mount refused.")),
+    }
+    .require_stable("linux")?;
+    if let Some(kind) = &filesystem_type {
+        ctx.output.msg2(&format!("Detected filesystem: {kind}"));
     }
 
     ctx.output

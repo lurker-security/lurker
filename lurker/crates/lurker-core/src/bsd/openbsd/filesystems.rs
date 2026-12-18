@@ -157,6 +157,9 @@ pub(in crate::bsd) fn mount_filesystem_with_view(
     view: Option<&Path>,
 ) -> AppResult<()> {
     let fs = probe(mapped)?;
+    if matches!(fs, Filesystem::Xfs | Filesystem::Apfs) {
+        return Err(AppError::new("Experimental OpenBSD reader disabled."));
+    }
     if !readonly && readonly_driver(fs) {
         return Err(AppError::new(
             "The installed OpenBSD driver cannot provide writable access to this filesystem.",

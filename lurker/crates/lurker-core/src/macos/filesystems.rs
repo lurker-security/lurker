@@ -1590,6 +1590,9 @@ fn start_driver(
     apple: bool,
 ) -> AppResult<bool> {
     require_persistent_driver(kind)?;
+    if matches!(kind, Kind::Ext4 | Kind::Ufs2) {
+        return Err(AppError::new("Experimental macOS filesystem driver disabled."));
+    }
     let driver = if kind == Kind::Ufs2 {
         ufs2_driver()?
     } else {

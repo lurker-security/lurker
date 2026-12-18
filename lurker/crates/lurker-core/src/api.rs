@@ -128,9 +128,10 @@ pub struct CreateCommand {
 
 impl CreateCommand {
     pub fn validate_filesystem(&self, os: &str) -> crate::AppResult<()> {
-        if self.filesystem.is_none() {
+        let Some(filesystem) = self.filesystem else {
             return Ok(());
-        }
+        };
+        filesystem.require_stable(os)?;
         let native_device = self.source_kind == SourceKind::Block
             && self.privilege_mode == PrivilegeMode::Privileged
             && ((os == "linux"
@@ -186,6 +187,27 @@ pub enum CreateFilesystem {
 }
 
 impl CreateFilesystem {
+    /// Stable release boundary. Native adapters further restrict each route.
+    pub(crate) fn require_stable(self, os: &str) -> crate::AppResult<()> {
+        use CreateFilesystem::*;
+        let eligible = match os {
+            "linux" => matches!(self, Ext4 | Btrfs | Xfs | Ntfs | Exfat | Fat32 | Zfs),
+            "macos" => matches!(self, Apfs | Exfat | Fat32 | Ntfs | Zfs | Btrfs | Xfs),
+            "freebsd" => matches!(self, Ufs1 | Ufs2 | Zfs | Ntfs | Exfat | Ext4 | Btrfs | Xfs),
+            "openbsd" => matches!(self, Ufs1 | Ufs2 | Ntfs | Exfat),
+            "netbsd" => matches!(self, Ufs1 | Ufs2 | Zfs | Ntfs | Exfat | Fat32 | Hammer2),
+            "dragonfly" => matches!(self, Ufs1 | Hammer2 | Fat32),
+            _ => false,
+        };
+        if eligible {
+            Ok(())
+        } else {
+            Err(crate::AppError::new(format!(
+                "{} is unavailable in stable builds on {os}.", self.as_str()
+            )))
+        }
+    }
+
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "ext4" => Some(Self::Ext4),
@@ -338,6 +360,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn stable_builds_exclude_experimental_filesystems() {
+        use CreateFilesystem::*;
+        for (os, excluded) in [
+            ("linux", &[Ufs1, Ufs2, Hammer2, Apfs][..]),
+            ("macos", &[Ufs2, Ext4]),
+            ("freebsd", &[Hammer2, Apfs]),
+            ("openbsd", &[Xfs, Apfs]),
+            ("netbsd", &[Ext4]),
+            ("dragonfly", &[Ext4, Ntfs, Exfat]),
+        ] {
+            for fs in excluded {
+                assert!(fs.require_stable(os).is_err(), "{os} {fs:?}");
+            }
+        }
+        assert!(Hammer2.require_stable("netbsd").is_ok());
+        assert!(Ext4.require_stable("freebsd").is_ok());
+    }
+
+    #[test]
     fn macos_veracrypt_device_filesystem_uses_the_native_route() {
         let mut command: CreateCommand = serde_json::from_value(serde_json::json!({
             "target": "/dev/disk9s1", "source_kind": "block", "force": true,
@@ -412,9 +453,6 @@ mod tests {
             for filesystem in [
                 CreateFilesystem::Ufs1,
                 CreateFilesystem::Hammer2,
-                CreateFilesystem::Ext4,
-                CreateFilesystem::Ntfs,
-                CreateFilesystem::Exfat,
             ] {
                 command.filesystem = Some(filesystem);
                 command.privilege_mode = PrivilegeMode::Privileged;

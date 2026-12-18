@@ -319,8 +319,9 @@ pub(in super::super) fn mount_filesystem(
     let (device, kind) = probe(mapped)?;
     match kind.as_str() {
         "hammer2" => require_hammer2()?,
+        "ext2fs" => return Err(AppError::new("Experimental NetBSD ext driver disabled.")),
         "ntfs" => super::super::netbsd_access::require_perfuse()?,
-        "ext2fs" | "exfat" => super::super::netbsd_access::require_refuse()?,
+        "exfat" => super::super::netbsd_access::require_refuse()?,
         _ => {}
     }
     let owner = crate::new_filesystem::invoking_owner()?;

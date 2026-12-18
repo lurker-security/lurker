@@ -252,6 +252,9 @@ pub(super) fn reader_only(mapped: &str) -> AppResult<bool> {
 
 pub(super) fn mount(mapped: &str, target: &Path, readonly: bool) -> AppResult<()> {
     let fs = probe(mapped)?;
+    if matches!(fs.as_str(), "apfs" | "hammer2") {
+        return Err(AppError::new("Experimental FreeBSD filesystem disabled."));
+    }
     let mode = if readonly { "ro" } else { "rw" };
     let owner = crate::new_filesystem::invoking_owner()?;
     let ownership = format!(

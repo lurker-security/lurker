@@ -563,10 +563,7 @@ fn probe_filesystem(mapped: &str, sectors: u64) -> AppResult<CreateFilesystem> {
     }
     if let Ok(
         filesystem @ (CreateFilesystem::Hammer2
-        | CreateFilesystem::Ufs1
-        | CreateFilesystem::Ext4
-        | CreateFilesystem::Ntfs
-        | CreateFilesystem::Exfat),
+        | CreateFilesystem::Ufs1),
     ) = super::filesystems::probe(mapped)
     {
         return Ok(filesystem);
