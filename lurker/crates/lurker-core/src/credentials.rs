@@ -19,6 +19,13 @@ pub fn generate_passphrase() -> AppResult<String> {
 }
 
 pub fn generate_keyfile(path: &Path) -> AppResult<()> {
+    // Refuse an occupied name before generating or staging any secret.
+    // persist_noclobber remains necessary if another process wins the race.
+    match fs::symlink_metadata(path) {
+        Ok(_) => return Err(AppError::new("Key file destination already exists.")),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(AppError::io("Inspect key file destination", error)),
+    }
     let parent = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
@@ -268,6 +275,27 @@ mod tests {
         assert!(validate(None, Some(Path::new("/missing/keyfile"))).is_err());
         assert!(validate(None, None).is_ok()); // interactive password entry
     }
+    #[test]
+    fn key_generation_rejects_existing_entries_before_staging() {
+        let root = tempfile::tempdir().unwrap();
+        let key = root.path().join("existing");
+        generate_keyfile(&key).unwrap();
+        let original = fs::read(&key).unwrap();
+        assert_eq!(original.len(), 32);
+        let link = root.path().join("link");
+        let missing = root.path().join("missing");
+        std::os::unix::fs::symlink(&missing, &link).unwrap();
+        for path in [&key, &link] {
+            assert_eq!(
+                generate_keyfile(path).unwrap_err().message,
+                "Key file destination already exists."
+            );
+        }
+        assert_eq!(fs::read(key).unwrap(), original);
+        assert_eq!(fs::read_link(link).unwrap(), missing);
+        assert!(!missing.exists());
+    }
+
     #[test]
     fn keyfiles_are_binary_and_cannot_be_overwritten_by_create() {
         let root = std::env::temp_dir().join(format!("lurker-credentials-{}", std::process::id()));
