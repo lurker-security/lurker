@@ -97,7 +97,15 @@ def guard_owner(owner, *, allow_confirmed_reboot=False):
                  and confirmed_linux_handoff(active, original, boot))
     if (owner != original and not confirmed) or root_path(active/'token').read_text().strip() != owner['token']:
         raise ValueError('Linux administrator operation does not own the active machine lock')
-    machine = 'machine-id:' + root_path('/etc/machine-id').read_text().strip()
+    if os.path.lexists('/etc/machine-id'):
+        machine = 'machine-id:' + root_path('/etc/machine-id').read_text().strip()
+    else:
+        # Match the SSH preflight identity on OpenRC installations without a
+        # machine ID. Only the public host key's type and data enter the hash.
+        parts = root_path('/etc/ssh/ssh_host_ed25519_key.pub').read_text().split()
+        if len(parts) < 2 or parts[0] != 'ssh-ed25519':
+            raise ValueError('invalid native SSH host identity')
+        machine = 'ssh-key:' + ' '.join(parts[:2])
     if (hashlib.sha256(machine.encode()).hexdigest() != owner['machine']
             or (boot != owner['boot'] and not confirmed)):
         raise ValueError('Linux machine or boot identity changed')

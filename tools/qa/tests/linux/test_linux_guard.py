@@ -12,6 +12,28 @@ from lurker_lab.suites.linux.linux_guard import administrator_python, confirmed_
 
 @unittest.skipUnless(sys.platform == 'linux', 'native Linux OS Python paths are required')
 class LinuxAdministratorPaths(unittest.TestCase):
+    def test_openrc_without_machine_id_must_match_frozen_public_host_identity(self):
+        from hashlib import sha256
+        from lurker_lab.suites.linux.linux_guard import guard_owner
+        boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+        machine = sha256(b'ssh-key:ssh-ed25519 abc').hexdigest()
+        owner = dict(schema=1, token='1' * 32, operation='mock', machine=machine, boot=boot, uid=1000, host_id='gentoo')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'owner.json').write_text(json.dumps(owner))
+            (root/'token').write_text(owner['token'])
+            (root/'os-release').write_text('ID=gentoo')
+            public = root/'ssh_host_ed25519_key.pub'
+            public.write_text('ssh-ed25519 abc host-comment')
+            def fixture(value, directory=False):
+                return root if directory else root/Path(value).name
+            with (patch('os.geteuid', return_value=0), patch('os.path.lexists', return_value=False),
+                  patch('pwd.getpwuid'), patch('lurker_lab.suites.linux.linux_guard.root_path', side_effect=fixture)):
+                self.assertEqual(guard_owner(owner), owner)
+                public.write_text('ssh-ed25519 changed host-comment')
+                with self.assertRaisesRegex(ValueError, 'identity changed'):
+                    guard_owner(owner)
+
     def test_handoff_requires_original_owner_new_boot_and_current_kernel(self):
         owner = {'boot': 'a1111111-b111-c111-d111-e11111111111', 'token': '1' * 32}
         boot = 'a2222222-b222-c222-d222-e22222222222'
