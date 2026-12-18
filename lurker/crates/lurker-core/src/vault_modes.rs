@@ -253,12 +253,8 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
                 "Unsupported filesystem for this vault.",
             );
         }
-        if os == "macos" && matches!(c.filesystem, Some(Fs::Xfs | Fs::Btrfs)) {
-            return c.disabled(
-                Reason::Unqualified,
-                "No qualified persistent macOS driver for this filesystem.",
-            );
-        }
+        // Btrfs and XFS on macOS use the current native guardian. Its
+        // runtime probe is independent of the retired VM and FUSE drivers.
         if user && c.filesystem == Some(Fs::Zfs) {
             return c.disabled(
                 Reason::Unqualified,
@@ -498,7 +494,7 @@ mod tests {
                 linux,
                 &[Btrfs, Ext4, Xfs, Ntfs, Exfat, Fat32],
             ),
-            ("macos", Veracrypt, &[], &[Exfat, Apfs, Fat32, Ntfs]),
+            ("macos", Veracrypt, &[], &[Exfat, Apfs, Fat32, Ntfs, Btrfs, Xfs]),
             ("freebsd", Veracrypt, native, &[]),
             ("openbsd", Veracrypt, &[Ufs2, Ufs1, Ntfs, Exfat], &[]),
             ("dragonfly", Luks1, &[Ufs1, Hammer2], &[]),
