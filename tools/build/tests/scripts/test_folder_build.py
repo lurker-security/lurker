@@ -128,6 +128,10 @@ class NoticeTests(unittest.TestCase):
             license = root / "share/doc/golang-go/copyright"
             license.parent.mkdir(parents=True)
             license.write_text("Debian notice")
+            # Reproduce the macOS alias on a case-sensitive filesystem too.
+            alias = license.with_name("COPYRIGHT")
+            if not alias.exists():
+                alias.hardlink_to(license)
             with patch.dict(BUILD.os.environ, {}, clear=True):
                 with patch.object(BUILD, "capture", return_value=str(root / "lib/go-1.26")):
                     inventory = BUILD.go_runtime_notices(root, root / "notices")

@@ -174,8 +174,11 @@ def go_runtime_notices(src: Path, destination: Path) -> dict[str, str]:
         if license:
             copy_notice(license, destination / "LICENSE")
             for name in ("PATENTS", "NOTICE", "COPYRIGHT"):
-                if (directory / name).is_file():
-                    copy_notice(directory / name, destination / name)
+                notice = directory / name
+                # On case-insensitive volumes COPYRIGHT may be the Debian
+                # copyright file already installed as LICENSE.
+                if notice.is_file() and not notice.samefile(license):
+                    copy_notice(notice, destination / name)
             break
     else:
         fedora = goroot.parent.parent / "share/licenses/golang"
