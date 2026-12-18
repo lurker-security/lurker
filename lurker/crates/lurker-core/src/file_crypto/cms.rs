@@ -50,6 +50,10 @@ pub(super) fn run(request: &FileRequest, staged: &Path) -> AppResult<()> {
     }
 }
 
+pub(super) fn command() -> AppResult<std::process::Command> {
+    Ok(std::process::Command::new(Openssl::find(false)?.executable))
+}
+
 struct Openssl {
     executable: PathBuf,
     version: String,

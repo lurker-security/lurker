@@ -7,7 +7,7 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{self, Path};
 use std::process::{Command, Output, Stdio};
 
-fn command() -> AppResult<Command> {
+pub(super) fn command() -> AppResult<Command> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     let elevated = unsafe { libc::geteuid() } == 0;
     let directories = std::env::split_paths(&path).chain(
@@ -51,11 +51,11 @@ fn command() -> AppResult<Command> {
     Ok(command)
 }
 
-fn fingerprint(value: &str) -> bool {
+pub(super) fn fingerprint(value: &str) -> bool {
     matches!(value.len(), 40 | 64) && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-fn add_recipient(command: &mut Command, recipient: &OsStr) -> AppResult<()> {
+pub(super) fn add_recipient(command: &mut Command, recipient: &OsStr) -> AppResult<()> {
     if recipient.to_str().is_some_and(fingerprint) {
         command.arg("--recipient").arg(recipient);
         return Ok(());

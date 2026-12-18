@@ -1,3 +1,4 @@
+mod operations;
 mod age_backend;
 mod cms;
 mod gpg;
@@ -152,7 +153,7 @@ fn validate_credentials(request: &FileRequest, password: bool) -> AppResult<()> 
     };
     if invalid_direction {
         return Err(AppError::new(
-            "Use --public-key for encryption and --private-key or --certificate for decryption.",
+            "Use --recipient for encryption and --private-key or --certificate for decryption.",
         ));
     }
 
@@ -169,11 +170,11 @@ fn validate_credentials(request: &FileRequest, password: bool) -> AppResult<()> 
     };
     if !valid {
         let message = match (request.backend, request.operation) {
-            (Age, Encrypt) => "Choose --passphrase or one or more --public-key recipients for age.",
+            (Age, Encrypt) => "Choose --passphrase or one or more --recipient recipients for age.",
             (Age, Decrypt) => "Choose --passphrase or --private-key for age decryption.",
-            (GnuPg, Encrypt) => "Choose --passphrase or --key-file, one or more --public-key recipients, or a combination of those.",
-            (GnuPg, Decrypt) => "GnuPG finds the matching private key. You can also choose --passphrase or --key-file.",
-            (OpenSsl, Encrypt) => "Choose --passphrase, --key-file, --public-key, or any combination.",
+            (GnuPg, Encrypt) => "Choose --passphrase or --passphrase-file, one or more --recipient recipients, or a combination of those.",
+            (GnuPg, Decrypt) => "GnuPG finds the matching private key. You can also choose --passphrase or --passphrase-file.",
+            (OpenSsl, Encrypt) => "Choose --passphrase, --key-file, --recipient, or any combination.",
             (OpenSsl, Decrypt) => "Choose one of --passphrase, --key-file, or --private-key, with --certificate if needed.",
         };
         return Err(AppError::new(message));

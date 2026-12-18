@@ -1,5 +1,7 @@
 //! The UI and CLI share the same command contract. Paths stay native OS
 //! strings and secrets are supplied separately, never as command arguments.
+pub(crate) mod common;
+pub use common::Secrets;
 mod catalog;
 use crate::{AppError, AppResult, ColorMode, CreateCipher, CreateFilesystem, VolumeType};
 pub use catalog::{Action, Spec, ACTIONS};

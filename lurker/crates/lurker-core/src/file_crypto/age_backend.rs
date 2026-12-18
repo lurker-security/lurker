@@ -75,7 +75,7 @@ fn decrypt(request: &FileRequest, input: BufReader<File>, mut output: File) -> A
         .map_err(|err| AppError::io("Writing decrypted age file", err))
 }
 
-fn read_recipients(path: &Path, recipients: &mut Vec<Box<dyn Recipient>>) -> AppResult<()> {
+pub(super) fn read_recipients(path: &Path, recipients: &mut Vec<Box<dyn Recipient>>) -> AppResult<()> {
     let input = File::open(path)
         .map_err(|err| AppError::io(format!("Opening age recipient {path:?}"), err))?;
     let initial_count = recipients.len();
