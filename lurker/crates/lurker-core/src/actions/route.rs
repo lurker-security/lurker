@@ -47,6 +47,10 @@ fn storage_kind(path: &Path) -> AppResult<SourceKind> {
 }
 
 pub(crate) fn luks_header(path: &Path) -> Option<VolumeType> {
+    let m = path.metadata().ok()?;
+    if !m.is_file() && !m.file_type().is_block_device() {
+        return None;
+    }
     let mut header = [0; 8];
     File::open(path).ok()?.read_exact(&mut header).ok()?;
     match &header {
@@ -209,6 +213,15 @@ impl Request {
                     return Err(AppError::new("Unidentified source. Select --method veracrypt for a VeraCrypt vault or specify the file method."));
                 }
             }
+        }
+        // A device header may only be readable by the authorized process.
+        // The keyslot engine checks the actual LUKS version before any change.
+        if cfg!(target_os = "linux")
+            && kind == VolumeType::Auto
+            && matches!(action, AddKey | RemoveKey)
+            && storage_kind(source)? == SourceKind::Block
+        {
+            kind = VolumeType::Luks;
         }
         if kind != VolumeType::Auto {
             let name = method_name(kind);

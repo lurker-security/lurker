@@ -585,7 +585,7 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
     } else if c.allow_degraded {
         vec![primary.clone()]
     } else {
-        return Err(AppError::new("RAID1C mount needs --member or its .raid1c.json descriptor; single-member recovery requires explicit --type raid1c --degraded."));
+        return Err(AppError::new("RAID1C mount needs --member or its .raid1c.json descriptor; single-member recovery requires explicit --method raid1c --degraded."));
     };
     let registry = Registry::open()?;
     let mut members = Vec::new();

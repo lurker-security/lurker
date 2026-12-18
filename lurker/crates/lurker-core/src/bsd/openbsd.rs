@@ -244,7 +244,7 @@ fn probe_crypto_reader(reader: &mut (impl Read + Seek)) -> AppResult<bool> {
     // after acquiring its complete metadata sector.
     let mut sector = [0u8; 512];
     match reader.read_exact(&mut sector) {
-        Ok(()) if is_raid1c_header(sector[..56].try_into().unwrap()) => Err(AppError::new("This is a native RAID1C member. Use --type raid1c --member PATH, its .raid1c.json descriptor, or explicit --degraded recovery; a member is not a single CRYPTO volume.")),
+        Ok(()) if is_raid1c_header(sector[..56].try_into().unwrap()) => Err(AppError::new("This is a native RAID1C member. Use --method raid1c --member PATH, its .raid1c.json descriptor, or explicit --degraded recovery; a member is not a single CRYPTO volume.")),
         Ok(()) => Ok(is_crypto_header(sector[..56].try_into().unwrap())),
         Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => Ok(false),
         Err(error) => Err(AppError::io("Read softraid metadata", error)),
@@ -613,7 +613,7 @@ mod tests {
             bytes[8192 + offset..8192 + offset + 4].copy_from_slice(&value.to_ne_bytes());
         }
         let error = probe_crypto_reader(&mut std::io::Cursor::new(bytes)).unwrap_err();
-        assert!(error.message.contains("--type raid1c --member"));
+        assert!(error.message.contains("--method raid1c --member"));
         assert!(error.message.contains("--degraded"));
     }
 

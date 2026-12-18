@@ -104,6 +104,11 @@ pub(crate) fn geli_maintenance(
     result
 }
 
+#[cfg(target_os = "dragonfly")]
+pub(crate) fn veracrypt_program() -> AppResult<PathBuf> {
+    dragonfly_vc::backend()
+}
+
 #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
 pub(crate) fn veracrypt_program() -> AppResult<PathBuf> {
     veracrypt::backend()

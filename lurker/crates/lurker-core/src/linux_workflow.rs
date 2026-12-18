@@ -42,7 +42,7 @@ fn create_device(ctx: &mut AppContext, command: CreateCommand) -> AppResult<()> 
     let owner = crate::new_filesystem::invoking_owner()?;
     if command.volume_type == VolumeType::Auto {
         return Err(AppError::new(
-            "Option --type auto is not valid with create.",
+            "Option --method auto is not valid with create.",
         ));
     }
     if command.volume_type == VolumeType::Veracrypt {
@@ -86,7 +86,7 @@ fn create_device(ctx: &mut AppContext, command: CreateCommand) -> AppResult<()> 
         }
         VolumeType::Apple => Err(AppError::new("Apple encrypted disk images require macOS.")),
         VolumeType::Auto => Err(AppError::new(
-            "Option --type auto is not valid with create.",
+            "Option --method auto is not valid with create.",
         )),
         other => Err(AppError::new(format!(
             "Backend {other} is not a Linux block-container backend."
@@ -1018,7 +1018,7 @@ fn resolve_volume_type(
             && !(requested_type == VolumeType::Luks && actual_type == VolumeType::Luks1)
         {
             return Err(AppError::new(format!(
-                "Requested --type {} but detected {} container for {}: {}",
+                "Requested --method {} but detected {} container for {}: {}",
                 requested_type,
                 actual_type,
                 subject_kind,
@@ -1033,7 +1033,7 @@ fn resolve_volume_type(
             return Ok(requested_type);
         }
         return Err(AppError::new(format!(
-            "Requested --type {} but could not verify that {} as a {} container: {}",
+            "Requested --method {} but could not verify that {} as a {} container: {}",
             requested_type,
             subject_kind,
             requested_type,

@@ -123,7 +123,7 @@ pub(crate) fn detect_type(path: &Path) -> AppResult<VolumeType> {
             "Directory has no recognized encrypted-vault configuration.",
         )),
         _ => Err(AppError::new(
-            "Directory contains conflicting encrypted-vault configurations; select --type explicitly.",
+            "Directory contains conflicting encrypted-vault configurations; select --method explicitly.",
         )),
     }
 }

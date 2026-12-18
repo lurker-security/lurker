@@ -215,7 +215,9 @@ fn tool(method: &str) -> &str {
         "gnupg" => "gpg",
         "luks1" if cfg!(target_os = "dragonfly") => "cryptsetup",
         "luks1" | "luks2" => "cryptsetup",
-        "veracrypt" if cfg!(target_os = "dragonfly") => "tcplay",
+        "veracrypt" if cfg!(target_os = "dragonfly") => "lurker-tcplay",
+        "veracrypt" if cfg!(target_os = "linux") => "cryptsetup or Lurker userspace helpers",
+        "veracrypt" => "private VeraCrypt backend",
         "apple" => "hdiutil",
         "apfs" => "diskutil",
         "cgd" => "cgdconfig",
@@ -236,9 +238,23 @@ pub fn availability(method: &str) -> Result<(), String> {
                 .map(|_| ())
                 .map_err(|e| e.message)
         }
-        "veracrypt" if cfg!(target_os = "linux") => {
+        #[cfg(target_os = "macos")]
+        "veracrypt" => {
+            return crate::macos::require_veracrypt()
+                .map(|_| ())
+                .map_err(|e| e.message)
+        }
+        #[cfg(any(target_os = "openbsd", target_os = "freebsd", target_os = "dragonfly"))]
+        "veracrypt" => {
+            return crate::bsd::veracrypt_program()
+                .map(|_| ())
+                .map_err(|e| e.message)
+        }
+        #[cfg(target_os = "linux")]
+        "veracrypt" => {
             return crate::trusted_system_executable("cryptsetup")
                 .map(|_| ())
+                .or_else(|_| crate::unprivileged_veracrypt_readiness())
                 .map_err(|e| e.message)
         }
         _ => (),

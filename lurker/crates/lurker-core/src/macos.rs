@@ -190,7 +190,7 @@ fn require_type(kind: VolumeType) -> AppResult<()> {
         VolumeType::Auto | VolumeType::Apple | VolumeType::Veracrypt
     ) {
         Err(AppError::new(
-            "This container backend is unavailable on macOS. Use --type apple or --type veracrypt.",
+            "This container backend is unavailable on macOS. Use --method apple or --method veracrypt.",
         ))
     } else {
         Ok(())
@@ -566,7 +566,7 @@ fn create(c: CreateCommand, output: Output) -> AppResult<()> {
     require_type(c.volume_type)?;
     if c.volume_type == VolumeType::Auto {
         return Err(AppError::new(
-            "Option --type auto is not valid with create.",
+            "Option --method auto is not valid with create.",
         ));
     }
     if c.source_kind == SourceKind::Block && c.volume_type == VolumeType::Veracrypt {

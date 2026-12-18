@@ -17,6 +17,9 @@ impl Request {
         ) || self.has("force")
     }
     pub fn native_authorization(&self, kind: VolumeType) -> bool {
+        if kind == VolumeType::Auto && !cfg!(any(target_os = "linux", target_os = "macos")) {
+            return self.native_authorization(VolumeType::default_create());
+        }
         if cfg!(target_os = "macos") {
             return false;
         }
@@ -59,6 +62,10 @@ impl Request {
             } else if cfg!(target_os = "linux") && matches!(self.action, Suspend | Resume | Resize)
             {
                 VolumeType::Auto
+            } else if cfg!(target_os = "linux") && !self.has("header") && self.action != Convert {
+                super::route::luks_header(&self.paths[0]).ok_or_else(|| {
+                    AppError::new("Unidentified source. Choose the encryption method explicitly.")
+                })?
             } else if cfg!(target_os = "linux") && self.has("header") {
                 VolumeType::Luks
             } else {
