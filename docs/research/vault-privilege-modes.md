@@ -164,6 +164,12 @@ passes a decrypted FUSE pathname to the formatter and LKL. The pinned
 FUSE service checks UID. It cannot distinguish the filesystem worker from
 other processes under that UID. A private path is useful against other users.
 
+The [earlier Linux study](linux-userspace.md) describes a historical
+`--unprivileged` switch and desktop selector. At this baseline the
+[core router](../../lurker/crates/lurker-core/src/actions/route.rs)
+selects eligible files automatically. The [new plan](../../DIRECTIVES/PLAN/VAULT_PRIVILEGE_MODES/README.md)
+keeps automatic defaults when the user omits the new two-value option.
+
 - https://raw.githubusercontent.com/veracrypt/VeraCrypt/7afc449f2bc69366e8b67b82ad66201325d318c3/src/Driver/Fuse/FuseService.cpp
 - https://github.com/lkl/linux
 
@@ -208,6 +214,13 @@ attach the already decrypted view for filesystem work. This is unproven.
 Running the current core as root and dropping privilege later still fails.
 Keep Unprivileged disabled. A future split would still require administrator
 authority on every native FUSE mount and unmount.
+
+Lurker's [OpenBSD CryFS route](../../lurker/crates/lurker-core/src/folder/openbsd.rs)
+illustrates the distinction. It confines normal ciphertext I/O to the
+invoking account and regains root for FUSE setup. The adapter explicitly
+requires Privileged. Its [directory workflow](../../DIRECTIVES/SPECS/CATALOGS/FOLDERS.md)
+offers a reference for mount identity and cleanup. It supplies no
+independent VeraCrypt sector service or proof of a keyless handoff.
 
 - https://man.openbsd.org/OpenBSD-8.0/fuse_mount.3
 - https://raw.githubusercontent.com/openbsd/src/master/sys/kern/vfs_syscalls.c#L109
