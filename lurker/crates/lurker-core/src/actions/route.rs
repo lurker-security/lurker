@@ -19,6 +19,7 @@ pub enum Route {
     Generate,
     File(FileBackend),
     Methods,
+    Migrate,
     Native(VolumeType),
 }
 
@@ -154,6 +155,7 @@ impl Request {
             SessionList | SessionStatus => return Ok(Route::Sessions),
             GeneratePassphrase | GenerateKeyFile => return Ok(Route::Generate),
             MethodList | MethodBenchmark => return Ok(Route::Methods),
+            MigrateEncryption => return Ok(Route::Migrate),
             _ => (),
         }
         if let Some(backend) = self.method().and_then(FileBackend::parse) {

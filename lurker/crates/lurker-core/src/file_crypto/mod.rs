@@ -213,3 +213,8 @@ pub(super) fn prompt_passphrase(label: &str) -> AppResult<String> {
     crate::credentials::prompt_passphrase(label)
         .map_err(|error| AppError::io("Cannot read passphrase from terminal", error))
 }
+
+pub(crate) fn available(method: &str) -> AppResult<()> {
+    if method == "gnupg" { gpg::command()?; } else { cms::command()?; }
+    Ok(())
+}

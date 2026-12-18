@@ -162,7 +162,7 @@ fn executable(path: &Path) -> bool {
     fs::metadata(path).is_ok_and(|m| m.is_file() && m.mode() & 0o111 != 0)
 }
 
-fn find_program(kind: VolumeType) -> AppResult<PathBuf> {
+pub(crate) fn find_program(kind: VolumeType) -> AppResult<PathBuf> {
     private_program(program_name(kind)?)
 }
 
