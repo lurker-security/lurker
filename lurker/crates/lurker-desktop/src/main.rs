@@ -3,6 +3,7 @@ mod devices;
 mod filesystems;
 mod helper;
 mod logic;
+mod modes;
 
 use helper::{resolve_helper_path, run_helper};
 use logic::{model, select, switch};
@@ -141,12 +142,13 @@ fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
         return Ok(());
     }
     let fields = window.get_fields().iter().collect();
-    let (args, secrets) = logic::prepare(
+    let (mut args, secrets) = logic::prepare(
         &window.get_action(),
         &window.get_method(),
         fields,
         confirmed,
     )?;
+    modes::apply(window, &mut args)?;
     let req = Request::parse(&args.iter().map(OsString::from).collect::<Vec<_>>())
         .map_err(|e| e.message)?;
     if req.needs_confirmation() && !confirmed {
@@ -178,6 +180,7 @@ fn update(window: &MainWindow, index: usize, path: &str) {
     if let Some(mut field) = fields.row_data(index) {
         field.value = path.into();
         fields.set_row_data(index, field);
+        if index == 0 { modes::refresh(window); }
         if index == 0 && window.get_action() == "create" {
             filesystems::refresh(window, false);
         }
@@ -208,6 +211,10 @@ fn install_drop(window: &MainWindow) {
             return EventResult::Propagate;
         }
         match event {
+            WindowEvent::Focused(true) if !w.get_busy() => {
+                modes::refresh(&w);
+                if w.get_advanced() { filesystems::refresh(&w, true); }
+            }
             WindowEvent::HoveredFile(_) => w.set_dragging(true),
             WindowEvent::HoveredFileCancelled => w.set_dragging(false),
             WindowEvent::DroppedFile(path) => {
@@ -275,9 +282,16 @@ fn picker(kind: &str) -> Result<Option<String>, String> {
 }
 fn bind(window: &MainWindow) {
     let w = window.as_weak();
+    window.on_choose_mode(move |mode| {
+        if let Some(w) = w.upgrade() {
+            modes::choose(&w, &mode);
+        }
+    });
+    let w = window.as_weak();
     window.on_destination_edited(move || {
         if let Some(w) = w.upgrade() {
             filesystems::refresh(&w, false);
+            modes::refresh(&w);
         }
     });
     let w = window.as_weak();
@@ -518,6 +532,40 @@ mod tests {
             .dispatch_event(WindowEvent::PointerReleased { position, button });
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn unavailable_modes_cannot_be_activated_or_silently_replaced() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(0);
+        w.invoke_choose_action("create".into());
+        w.invoke_choose_method("luks2".into());
+        // Deterministic pending and disabled states, without spawning a backend.
+        assert!(w.get_mode_visible());
+        assert!(w.get_mode_blocked());
+        w.set_user_reason("Unavailable".into());
+        w.set_admin_reason("".into());
+        render(&surface);
+        click(&w, 1130., 270.);
+        assert!(w.get_requested_mode().is_empty());
+        click(&w, 990., 270.);
+        assert_eq!(w.get_requested_mode(), "privileged");
+        let mut args = vec!["create".to_owned(), "--".to_owned()];
+        assert!(modes::apply(&w, &mut args).is_err());
+        w.set_mode_blocked(false);
+        modes::apply(&w, &mut args).unwrap();
+        assert_eq!(args[1], "--mode=privileged");
+        w.invoke_credential("Key file".into());
+        assert_eq!(w.get_requested_mode(), "privileged");
+        w.invoke_change_tab(2);
+        assert!(!w.get_mode_visible());
+        assert!(w.get_requested_mode().is_empty());
+        w.hide().unwrap();
+    }
+
     #[test]
     fn dropdown_clicks_apply_method_and_credential() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -540,9 +588,10 @@ mod tests {
             render(&surface);
             assert_eq!(w.get_method(), "veracrypt");
             assert_eq!(w.get_auth(), "Passphrase");
-            click(&w, 1060., 273.);
+            let offset = if w.get_mode_visible() { 110. } else { 0. };
+            click(&w, 1060., 273. + offset);
             render(&surface);
-            click(&w, 1060., 351.);
+            click(&w, 1060., 351. + offset);
             render(&surface);
             assert_eq!(w.get_auth(), "Key file");
             assert!(w.get_fields().iter().any(|f| f.key == "key-file"));
@@ -588,12 +637,12 @@ mod tests {
         fs.reasons = logic::strings(["", "", "", "Missing mkntfs", "", "", "Missing zpool"]);
         fields.set_row_data(index, fs);
         render(&surface);
-        click(&w, 815., 696.);
+        click(&w, 815., 806.);
         render(&surface);
-        click(&w, 815., 543.);
+        click(&w, 815., 653.);
         render(&surface);
         assert_eq!(fields.row_data(index).unwrap().value, "Btrfs");
-        click(&w, 815., 466.);
+        click(&w, 815., 576.);
         render(&surface);
         assert_eq!(fields.row_data(index).unwrap().value, "ext4");
         w.invoke_more();
