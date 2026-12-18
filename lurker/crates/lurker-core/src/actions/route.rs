@@ -399,6 +399,13 @@ impl Request {
             return Err(AppError::new("sessionClose is available on Linux and BSD."));
         }
         let privilege_mode = access(self, kind, source)?;
+        #[cfg(target_os = "linux")]
+        if close && kind == VolumeType::Auto && privilege_mode == PrivilegeMode::Unprivileged {
+            // Carry the verified provider through helper negotiation. The final
+            // close rechecks it under the operation lock.
+            kind = crate::userspace::owner(source)?
+                .ok_or_else(|| AppError::new("Login-user session changed before close."))?;
+        }
         if self.has("tag")
             && (privilege_mode == PrivilegeMode::Unprivileged
                 || !matches!(

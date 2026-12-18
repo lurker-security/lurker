@@ -61,6 +61,7 @@ fn run() -> i32 {
                     "noninteractive_sudo": !cfg!(target_os = "macos"),
                     "trusted_privileged_tools": !cfg!(target_os = "macos"),
                     "unprivileged_veracrypt": cfg!(target_os = "linux"),
+                    "luks_session_protocol": if cfg!(target_os = "linux") { Some(2) } else { None },
                     "userspace_backend_protocol": if cfg!(target_os = "linux") { Some(5) } else { None },
                     "userspace_backend_ready": userspace_ready,
                     "userspace_backend_error": userspace_error,

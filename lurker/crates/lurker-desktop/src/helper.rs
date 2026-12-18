@@ -195,6 +195,9 @@ fn run_helper_checked(
         return Err("This platform does not support unprivileged file vaults.".into());
     }
     let unprivileged = cfg!(target_os = "linux") && user_vault;
+    let luks = unprivileged && matches!(
+        command.volume_type(), lurker_core::VolumeType::Luks | lurker_core::VolumeType::Luks1
+    );
     // Closing an owned userspace session needs its existing processes and
     // fusermount, even if package helpers have since been removed.
     let check_userspace_ready = unprivileged && command.volume_type() == lurker_core::VolumeType::Veracrypt
@@ -288,7 +291,13 @@ fn run_helper_checked(
         {
             return Err("Installed lurker-helper does not support the current DragonFly directory lifecycle. Update it together with the desktop app.".into());
         }
-        if unprivileged && capabilities["unprivileged_veracrypt"] != true {
+        if luks && (capabilities["protocol_version"] != 3
+            || capabilities["luks_session_protocol"].as_u64() != Some(2)
+            || capabilities["vault_mode_protocol"] != lurker_core::vault_modes::PROTOCOL)
+        {
+            return Err("Installed lurker-helper cannot manage this login-user LUKS session.".into());
+        }
+        if unprivileged && !luks && capabilities["unprivileged_veracrypt"] != true {
             return Err("Installed lurker-helper does not support unprivileged operation. Update it together with the desktop app.".into());
         }
         let userspace_protocol = capabilities["userspace_backend_protocol"].as_u64();
@@ -297,7 +306,7 @@ fn run_helper_checked(
         } else {
             matches!(userspace_protocol, Some(4 | 5))
         };
-        if unprivileged
+        if unprivileged && !luks
             && (capabilities["protocol_version"] != 3 || !userspace_protocol_supported)
         {
             return Err("Installed lurker-helper does not support the durable userspace backend protocol. Update the helper and native components together.".into());
@@ -1199,6 +1208,41 @@ fi
         );
         assert!(!directory.join("old-helper.ran").exists());
         fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn luks_close_negotiates_its_own_session_protocol_without_veracrypt() {
+        let _guard = HELPER_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("lurker-luks-helper-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let helper = dir.join("helper");
+        for (version, accepted) in [("null", false), ("1", false), ("true", false), ("2", true)] {
+            fs::write(&helper, format!(r#"#!/bin/sh
+if [ "$1" = capabilities ] && [ "$#" -eq 1 ]; then
+  printf '%s\n' '{{"protocol_version":3,"vault_mode_protocol":2,"luks_session_protocol":{version},"unprivileged_veracrypt":false}}'
+else
+  cat > "$0.input"
+  printf '%s\n' '{{"ok":true,"logs":[],"error":null}}'
+fi
+"#)).unwrap();
+            fs::set_permissions(&helper, fs::Permissions::from_mode(0o700)).unwrap();
+            for volume_type in [VolumeType::Luks1, VolumeType::Luks] {
+                let command = CommandAction::Unmount(UnmountCommand {
+                    assert_file_vault: true, force: false, privilege_mode: PrivilegeMode::Unprivileged,
+                    target: dir.join("unused"), tag: None, volume_type,
+                });
+                let result = run_helper(&helper, command);
+                assert_eq!(dir.join("helper.input").exists(), accepted);
+                if accepted {
+                    assert!(result.unwrap().ok);
+                    fs::remove_file(dir.join("helper.input")).unwrap();
+                } else {
+                    assert!(result.unwrap_err().contains("login-user LUKS session"));
+                }
+            }
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[cfg(target_os = "linux")]

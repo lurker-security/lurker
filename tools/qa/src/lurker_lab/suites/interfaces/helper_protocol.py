@@ -22,6 +22,7 @@ def helper_capabilities(system):
             'macos_native_guardian_protocol': 1 if mac else None,
             'raid1c_members': system == 'OpenBSD', 'dragonfly_veracrypt_filesystem': system == 'DragonFly',
             'noninteractive_sudo': not mac, 'trusted_privileged_tools': not mac,
+            'luks_session_protocol': 2 if linux else None,
             'unprivileged_veracrypt': linux, 'userspace_backend_protocol': 5 if linux else None,
             'userspace_backend_ready': None, 'userspace_backend_error': None,
             'linux_loop_lease_protocol': 1 if linux else None,
