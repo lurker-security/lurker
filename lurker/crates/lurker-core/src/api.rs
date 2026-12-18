@@ -310,6 +310,10 @@ fn legacy_readonly<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UnmountCommand {
+    /// An explicit --mode can only assert an existing file vault's owner.
+    /// Carry that scope through authorization and recheck the actual session.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub assert_file_vault: bool,
     #[serde(default)]
     pub force: bool,
     #[serde(default)]

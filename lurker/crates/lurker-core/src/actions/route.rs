@@ -163,22 +163,7 @@ fn close_access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<Pri
             #[cfg(target_os = "linux")]
             {
                 let target = crate::linux::resolve_umount_target(source, req.text("tag"))?;
-                if !target.mapper_name.starts_with("lurker_") {
-                    return Err(mismatch());
-                }
-                // For a mountpoint require a single loop backing. File targets
-                // are also checked against the live loop inode during teardown.
-                if target.target_kind == ResolvedTargetKind::Mountpoint {
-                    let mapper = fs::canonicalize(target.mapper_path).map_err(|_| mismatch())?;
-                    let slaves = Path::new("/sys/class/block")
-                        .join(mapper.file_name().ok_or_else(mismatch)?)
-                        .join("slaves");
-                    let mut entries = fs::read_dir(slaves).map_err(|_| mismatch())?;
-                    let dev = entries.next().and_then(Result::ok).ok_or_else(mismatch)?;
-                    if entries.next().is_some() || !dev.path().join("loop/backing_file").is_file() {
-                        return Err(mismatch());
-                    }
-                }
+                crate::linux::verify_file_vault_target(&target)?;
             }
             #[cfg(not(target_os = "linux"))]
             if !matches!(
@@ -493,6 +478,7 @@ impl Request {
             })
         } else if close {
             let close = UnmountCommand {
+                assert_file_vault: self.requested_mode().is_some(),
                 target: source.clone(),
                 tag,
                 volume_type: kind,

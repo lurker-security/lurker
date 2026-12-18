@@ -1592,6 +1592,11 @@ fn unmount_matching(c: UnmountCommand, output: Output, source_only: bool) -> App
             "Ambiguous BSD session target; refusing cleanup.",
         ));
     }
+    if c.assert_file_vault && (session.physical.is_some()
+        || !crate::vault_modes::eligible(std::env::consts::OS, session.backend))
+    {
+        return Err(AppError::new("Mode assertion requires an owned regular-file vault."));
+    }
     if c.volume_type != VolumeType::Auto && c.volume_type != session.backend {
         return Err(AppError::new(
             "Requested backend differs from the recorded BSD session.",
@@ -2553,6 +2558,7 @@ mod tests {
         let (output, messages) = Output::buffered();
         run(
             CommandAction::Unmount(UnmountCommand {
+                assert_file_vault: false,
                 force: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 target: requested,
@@ -2609,6 +2615,7 @@ mod tests {
         let close = || {
             unmount(
                 UnmountCommand {
+                    assert_file_vault: false,
                     force: false,
                     privilege_mode: PrivilegeMode::Privileged,
                     target: mountpoint.clone(),
@@ -2857,6 +2864,7 @@ mod tests {
             );
             unmount(
                 UnmountCommand {
+                    assert_file_vault: false,
                     force: false,
                     privilege_mode: PrivilegeMode::Privileged,
                     target: mountpoint.clone(),

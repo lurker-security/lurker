@@ -335,6 +335,7 @@ mod tests {
         assert_eq!(crate::actions::file_method_hint(&image), Some(kind));
         let close = || {
             let cmd = UnmountCommand {
+                assert_file_vault: false,
                 target: image.clone(),
                 tag: None,
                 volume_type: kind,

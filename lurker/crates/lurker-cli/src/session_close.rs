@@ -80,7 +80,10 @@ pub fn close(
             "--method",
             lurker_core::actions::method_name(command.volume_type),
         ])
-        .args(lurker_core::vault_modes::eligible(std::env::consts::OS,command.volume_type).then(|| format!("--mode={}", command.privilege_mode.as_str())))
+        .args((command.assert_file_vault
+            || (lurker_core::vault_modes::eligible(std::env::consts::OS, command.volume_type)
+                && (unprivileged || command.target.is_file())))
+            .then(|| format!("--mode={}", command.privilege_mode.as_str())))
         .current_dir("/")
         .process_group(0)
         .stdin(Stdio::null())

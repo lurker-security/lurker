@@ -169,6 +169,9 @@ fn unmount_device(ctx: &mut AppContext, command: UnmountCommand) -> AppResult<()
         None
     };
     let resolved = resolve_umount_target(&command.target, command.tag.as_deref())?;
+    if command.assert_file_vault {
+        crate::linux::verify_file_vault_target(&resolved)?;
+    }
     match (resolved.target_kind, source_guard.as_ref()) {
         (ResolvedTargetKind::File, Some(source)) => {
             verify_mapper_source(ctx, &resolved.mapper_name, source, &resolved.origin)?;

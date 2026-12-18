@@ -1023,6 +1023,7 @@ fn create_common(runtime: &Runtime, c: CreateCommand, output: Output) -> AppResu
             unmount(
                 runtime,
                 UnmountCommand {
+                    assert_file_vault: false,
                     force: false,
                     privilege_mode: initialize_privilege,
                     target: mp.clone(),
@@ -1214,6 +1215,7 @@ pub(crate) fn maintain(
         unmount(
             &runtime,
             UnmountCommand {
+                assert_file_vault: false,
                 force: false,
                 privilege_mode,
                 target: mp.clone(),
