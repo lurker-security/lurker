@@ -90,8 +90,9 @@ class CrossMode:
         self.race_outcome = {}
 
     def command(self, action, mode, *arguments):
-        prefix = [self.sudo, "-n", "--"] if mode == "privileged" else []
-        return [*prefix, self.binary, action, "--method", "veracrypt", *map(str, arguments)]
+        # Both product routes start as the same login user. Only the independent
+        # read-only loop inventory receives the observer's authority.
+        return [self.binary, action, "--method", "veracrypt", "--mode", mode, *map(str, arguments)]
 
     def run(self, argv):
         # Report only status and reviewed observations. Native output can include
@@ -109,7 +110,7 @@ class CrossMode:
                     or stat.S_IMODE(info.st_mode) != 0o700 or info.st_uid != os.getuid() or any(directory.iterdir())):
                 raise ValueError("cross-mode test requires empty login-owned directories")
         with self.key.open("xb") as stream:
-            stream.write(os.urandom(32))
+            stream.write(b'\0\n' + os.urandom(30))
         for mount in self.mounts.values():
             mount.mkdir(mode=0o700)
         result = self.run(self.command("create", "unprivileged", "--filesystem", "ext4", "--key-file",
