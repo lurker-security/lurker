@@ -12,6 +12,11 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from .private_cleanup import cleanup_private_trees
 
 
+def fields(item):
+    return (item.st_dev, item.st_ino, item.st_uid, item.st_gid, item.st_mode,
+            item.st_nlink, item.st_size, item.st_mtime_ns, item.st_ctime_ns)
+
+
 def keyfile_snapshot(path):
     """Keep credential bytes in memory. Do not return a public digest."""
     descriptor = None
@@ -24,8 +29,6 @@ def keyfile_snapshot(path):
         data = os.read(descriptor, 33)
         after = os.fstat(descriptor)
         current = Path(path).lstat()
-        fields = lambda item: (item.st_dev, item.st_ino, item.st_uid, item.st_gid, item.st_mode,
-                               item.st_nlink, item.st_size, item.st_mtime_ns, item.st_ctime_ns)
         if len(data) != 32 or fields(info) != fields(after) or fields(after) != fields(current):
             return None
         return fields(after), data
@@ -59,20 +62,25 @@ def credential_smoke(case, inputs, identity, state):
         terminal_check(case, "passphrase-terminal-protocol", result)
         case.check("passphrase-exit", result["exit"])
         case.check("passphrase-format", result["generated_passphrase_valid"])
+        # Measure ctime around the refused operation itself, without a test
+        # read or descriptor close between those two metadata observations.
+        before_repeat = fields(keyfile.lstat())
         result = case.private_operation("keyfile-repeat", [binary, "generateKeyFile", str(keyfile)],
                                         case.work, environment, inputs)
         terminal_check(case, "keyfile-repeat-terminal-protocol", result)
         case.check("keyfile-repeat-exit", result["exit"])
+        after_repeat = fields(keyfile.lstat()) if os.path.lexists(keyfile) else None
         repeated = keyfile_snapshot(keyfile)
         # Record only comparisons. Neither bytes nor a key digest belong in receipts.
         case.add_evidence("keyfile-preservation", {
             "private_regular": repeated is not None,
             "same_file": repeated is not None and original[0][:7] == repeated[0][:7],
             "same_mtime": repeated is not None and original[0][7] == repeated[0][7],
-            "same_ctime": repeated is not None and original[0][8] == repeated[0][8],
+            "same_ctime": after_repeat is not None and before_repeat[8] == after_repeat[8],
             "same_bytes": repeated is not None and original[1] == repeated[1],
         })
-        case.check("keyfile-original-preserved", repeated == original)
+        case.check("keyfile-original-preserved", repeated is not None and before_repeat == after_repeat
+                   and original[0][:-1] == before_repeat[:-1] == repeated[0][:-1] and original[1] == repeated[1])
         observed = installed_package_unchanged(state)
         case.add_evidence("installed-source-final", observed)
         case.check("installed-source-unchanged", observed.get("bytes_match") is True and observed.get("admin_owned") is True)

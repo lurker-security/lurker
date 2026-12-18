@@ -73,6 +73,13 @@ class CredentialSmokeTests(unittest.TestCase):
         result, _ = self.execute()
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "keyfile-original-preserved"))
 
+    def test_same_bytes_in_a_replacement_file_fail_preservation(self):
+        self.binary.write_text(self.binary.read_text().replace(
+            "# REPEAT", "other=path.with_suffix('.new');other.write_bytes(path.read_bytes());"
+            "other.chmod(0o600);other.replace(path)"))
+        result, _ = self.execute()
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "keyfile-original-preserved"))
+
     def test_public_keyfile_permissions_fail_before_passphrase_generation(self):
         self.binary.write_text(self.binary.read_text().replace("# CREATED", "path.chmod(0o644)"))
         result, case = self.execute()
