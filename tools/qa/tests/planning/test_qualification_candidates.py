@@ -263,7 +263,7 @@ class QualificationCandidateTests(unittest.TestCase):
             cipher = recipe['parameters']['profile']['cipher']
             argv = storage_cli_command(host, '/usr/local/bin/lurker', 'create', '/private/image', '/private/mnt',
                                        create_profile=recipe['parameters']['create_profile'])
-            self.assertEqual(argv, ['/usr/local/bin/lurker', 'create', '--type', 'luks1', '--cipher', cipher, '/private/image', '0.5'])
+            self.assertEqual(argv, ['/usr/local/bin/lurker', 'create', '--method', 'luks1', '--cipher', cipher, '/private/image', '--size=512MiB'])
             self.assertEqual(required_capabilities(recipe), {'setting.dragonfly.device-mapper'})
             self.assertLess(row['assertions'].index('original-ufs1-authenticated'),
                             row['assertions'].index('original-resources-released'))
@@ -505,7 +505,8 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertIn('payload-verify-verify-' + name, row['assertions'])
         for phase, kind in (('open-write', 'luks1'), ('open-append', 'auto'), ('open-verify', 'auto')):
             command = storage_cli_command('dragonflybsd', '/usr/local/bin/lurker', phase, '/tmp/image', '/tmp/mnt')
-            self.assertEqual(command[1:4], ['mount', '--type', kind])
+            options = [] if kind == 'auto' else ['--method', kind]
+            self.assertEqual(command[1:], ['mount', *options, '/tmp/image', '/tmp/mnt'])
 
     def test_dragonfly_platform_selection_uses_one_package_cycle_for_its_native_storage_cases(self):
         _, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
@@ -918,7 +919,7 @@ class QualificationCandidateTests(unittest.TestCase):
                 recipe = catalog['recipes'][row['recipe_sha256']]
                 self.assertEqual(recipe['parameters']['profile']['native_filesystem'], 'ext2fs')
                 create = storage_cli_command('freebsd', '/usr/local/bin/lurker', 'create', '/tmp/image', '/tmp/mnt', filesystem='ext4')
-                self.assertEqual(create[1:], ['create', '--type', 'geli', '--filesystem', 'ext4', '/tmp/image', '0.5'])
+                self.assertEqual(create[1:], ['create', '--method', 'geli', '--filesystem', 'ext4', '/tmp/image', '--size=512MiB'])
             if row['key'].startswith(('freebsd/V01/geli/exfat/', 'freebsd/V01/geli/ntfs/')):
                 recipe = catalog['recipes'][row['recipe_sha256']]
                 filesystem = row['key'].split('/')[3]
@@ -927,7 +928,7 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertNotIn('ntfs-prerequisites-ready', steps)
                 create = storage_cli_command('freebsd', '/usr/local/bin/lurker', 'create', '/tmp/image', '/tmp/mnt',
                                              filesystem=filesystem)
-                self.assertEqual(create[1:6], ['create', '--type', 'geli', '--filesystem', filesystem])
+                self.assertEqual(create[1:6], ['create', '--method', 'geli', '--filesystem', filesystem])
             if row['key'].startswith('netbsd/V01/cgd/ufs1/'):
                 parameters = catalog['recipes'][row['recipe_sha256']]['parameters']
                 self.assertEqual(parameters['filesystem_option'], 'ufs1')
@@ -943,7 +944,7 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertEqual(parameters['filesystem_option'], 'fat32')
                 self.assertEqual(parameters['profile']['native_filesystem'], 'msdos')
                 create = storage_cli_command('netbsd', '/usr/pkg/bin/lurker', 'create', '/tmp/image', '/tmp/mnt', filesystem='fat32')
-                self.assertEqual(create[1:6], ['create', '--type', 'cgd', '--filesystem', 'fat32'])
+                self.assertEqual(create[1:6], ['create', '--method', 'cgd', '--filesystem', 'fat32'])
                 self.assertIn('open-verify-source-chain-match', steps)
             if row['key'].startswith('netbsd/V01/cgd/hammer2/'):
                 parameters = catalog['recipes'][row['recipe_sha256']]['parameters']
@@ -951,8 +952,8 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertEqual((profile['native_filesystem'], profile['source_bytes']), ('hammer2', 1032 * 1024**2))
                 create = storage_cli_command('netbsd', '/usr/pkg/bin/lurker', 'create', '/tmp/image', '/tmp/mnt',
                                              filesystem='hammer2')
-                self.assertEqual(create[1:], ['create', '--type', 'cgd', '--filesystem', 'hammer2', '/tmp/image', '1.0078125'])
-                self.assertEqual(create[-1], profile['size_gb'])
+                self.assertEqual(create[1:], ['create', '--method', 'cgd', '--filesystem', 'hammer2', '/tmp/image', '--size=1.0078125GiB'])
+                self.assertEqual(create[-1], f"--size={profile['size_gb']}GiB")
                 self.assertIn('open-verify-source-chain-match', steps)
             if row['key'].startswith(('netbsd/V01/cgd/ext4/', 'netbsd/V01/cgd/exfat/')):
                 filesystem = row['key'].split('/')[3]
@@ -960,13 +961,13 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertEqual(recipe['parameters']['profile']['native_filesystem'], 'puffs')
                 self.assertEqual(required_capabilities(recipe), {'host.netbsd-fuse'})
                 create = storage_cli_command('netbsd', '/usr/pkg/bin/lurker', 'create', '/tmp/image', '/tmp/mnt', filesystem=filesystem)
-                self.assertEqual(create[1:], ['create', '--type', 'cgd', '--filesystem', filesystem, '/tmp/image', '0.5'])
+                self.assertEqual(create[1:], ['create', '--method', 'cgd', '--filesystem', filesystem, '/tmp/image', '--size=512MiB'])
                 self.assertIn('open-verify-source-chain-match', steps)
             if row['key'].startswith('netbsd/V01/cgd/zfs/'):
                 recipe = catalog['recipes'][row['recipe_sha256']]
                 self.assertEqual(recipe['parameters']['profile']['native_filesystem'], 'zfs')
                 create = storage_cli_command('netbsd', '/usr/pkg/bin/lurker', 'create', '/tmp/image', '/tmp/mnt', filesystem='zfs')
-                self.assertEqual(create[1:], ['create', '--type', 'cgd', '--filesystem', 'zfs', '/tmp/image', '0.5'])
+                self.assertEqual(create[1:], ['create', '--method', 'cgd', '--filesystem', 'zfs', '/tmp/image', '--size=512MiB'])
                 self.assertIn('open-verify-source-chain-match', steps)
             if row['key'].startswith('dragonflybsd/V01/luks1/hammer2/'):
                 parameters = catalog['recipes'][row['recipe_sha256']]['parameters']
@@ -981,11 +982,11 @@ class QualificationCandidateTests(unittest.TestCase):
                                                                   'setting.dragonfly.device-mapper'})
                 create = storage_cli_command('dragonflybsd', '/usr/local/bin/lurker', 'create', '/tmp/image', '/tmp/mnt',
                                              filesystem=filesystem)
-                self.assertEqual(create[1:], ['create', '--type', 'luks1', '--filesystem', filesystem, '/tmp/image', '0.5'])
+                self.assertEqual(create[1:], ['create', '--method', 'luks1', '--filesystem', filesystem, '/tmp/image', '--size=512MiB'])
                 self.assertNotIn('ntfs-prerequisites-ready', steps)
                 create = storage_cli_command('dragonflybsd', '/usr/local/bin/lurker', 'create', '/tmp/image', '/tmp/mnt',
                                              filesystem='hammer2')
-                self.assertEqual(create[1:6], ['create', '--type', 'luks1', '--filesystem', 'hammer2'])
+                self.assertEqual(create[1:6], ['create', '--method', 'luks1', '--filesystem', 'hammer2'])
                 self.assertIn('open-verify-source-chain-match', steps)
             if row['host'] == 'freebsd' and row['key'].split('/')[3] in {'xfs', 'btrfs'}:
                 recipe = catalog['recipes'][row['recipe_sha256']]

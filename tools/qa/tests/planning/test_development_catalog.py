@@ -480,7 +480,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         self.assertEqual(len(selected), 30)
         files=[recipe for recipe in selected if recipe['parameters']['source']=='file']
         devices=[recipe for recipe in selected if recipe['parameters']['source']=='device']
-        self.assertEqual({recipe["parameters"]["filesystem"] for recipe in files}, {"apfs", "ufs2", "hammer2", "zfs"})
+        self.assertEqual({recipe["parameters"]["filesystem"] for recipe in files}, {"apfs", "ufs2", "hammer2", "ufs1"})
         self.assertEqual(len(files),24);self.assertEqual({recipe['host'] for recipe in devices},LINUX)
         self.assertTrue(all(recipe['parameters']['force'] and not recipe['parameters']['physical_device_credit'] for recipe in devices))
         with self.assertRaisesRegex(ValueError, "requires Linux"):
