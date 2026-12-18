@@ -16,6 +16,7 @@ use std::process::{Command, Output as ProcessOutput, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 mod apfs;
+mod authority;
 mod filesystems;
 pub(crate) use filesystems::missing_prerequisite;
 mod veracrypt_device;
@@ -105,7 +106,9 @@ fn veracrypt() -> Option<PathBuf> {
     let current = std::env::current_exe().ok()?;
     private_veracrypt_candidates(&current)
         .into_iter()
-        .find(|path| executable(path))
+        .find(|path| {
+            executable(path) && fs::metadata(path).is_ok_and(|meta| meta.mode() & 0o6000 == 0)
+        })
 }
 
 fn private_veracrypt_candidates(current: &Path) -> Vec<PathBuf> {
@@ -422,7 +425,7 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     Ok(volumes()?
         .into_iter()
         .map(|v| ActiveVolume {
-            privilege_mode: crate::PrivilegeMode::Privileged,
+            privilege_mode: authority::mode(&v),
             mapper_name: v
                 .source
                 .file_name()
@@ -488,6 +491,9 @@ fn plain_image_info(bytes: &[u8]) -> AppResult<Option<bool>> {
 
 pub fn run(command: CommandAction, output: Output) -> AppResult<()> {
     match &command {
+        CommandAction::Unmount(c) if c.privilege_mode == crate::PrivilegeMode::Unprivileged => {
+            return unmount(c.clone(), output);
+        }
         CommandAction::Create(c) if c.volume_type == VolumeType::Apfs => {
             return apfs::create(c.clone(), output);
         }
@@ -575,6 +581,9 @@ fn create(c: CreateCommand, output: Output) -> AppResult<()> {
     }
     if c.source_kind != SourceKind::File {
         return Err(AppError::new("macOS create supports file containers only."));
+    }
+    if c.volume_type == VolumeType::Veracrypt {
+        authority::require_login()?;
     }
     if c.volume_type == VolumeType::Apple && c.cipher != CreateCipher::Aes {
         return Err(AppError::new(
@@ -756,8 +765,14 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
     require_no_tag(c.tag.as_deref())?;
     let source = existing(&c.source)?;
     let device = if source.is_file() {
+        if c.volume_type == VolumeType::Veracrypt {
+            authority::require_login()?;
+        }
         None
     } else {
+        if c.privilege_mode == crate::PrivilegeMode::Unprivileged {
+            return Err(AppError::new("Unprivileged mode requires a regular file."));
+        }
         if !matches!(c.volume_type, VolumeType::Auto | VolumeType::Veracrypt) {
             return Err(AppError::new(
                 "This macOS backend requires a file container.",
@@ -982,15 +997,36 @@ fn unmount(c: UnmountCommand, output: Output) -> AppResult<()> {
     require_type(c.volume_type)?;
     require_no_tag(c.tag.as_deref())?;
     let target = existing(&c.target)?;
-    if filesystems::unmount(&target, c.volume_type)? {
-        output.msg2(&format!("Unmounted {}", target.display()));
-        return Ok(());
-    }
     let matches_target = |v: &Volume| {
         same_path(&v.source, &target)
             || v.mountpoint.as_ref().is_some_and(|p| same_path(p, &target))
             || v.devices.iter().any(|p| same_path(p, &target))
     };
+    if c.privilege_mode == crate::PrivilegeMode::Unprivileged {
+        authority::require_login()?;
+        // Resolve even a virtual-device target to the exact file before any
+        // teardown. An external filesystem lease must be drained first.
+        let mut matches = vera_volumes()?.into_iter().filter(matches_target);
+        let volume = matches
+            .next()
+            .filter(|v| {
+                matches!(c.volume_type, VolumeType::Auto | VolumeType::Veracrypt)
+                    && matches.next().is_none()
+                    && authority::mode(v) == crate::PrivilegeMode::Unprivileged
+            })
+            .ok_or_else(|| {
+                AppError::new("Target must identify a verified login-user VeraCrypt file session.")
+            })?;
+        if !filesystems::unmount(&volume.source, VolumeType::Veracrypt)? {
+            detach_with_flags(&volume, c.force)?;
+        }
+        output.msg2(&format!("Unmounted {}", volume.source.display()));
+        return Ok(());
+    }
+    if filesystems::unmount(&target, c.volume_type)? {
+        output.msg2(&format!("Unmounted {}", target.display()));
+        return Ok(());
+    }
     let mut matches: Vec<_> = apple_volumes()?
         .into_iter()
         .filter(matches_target)
