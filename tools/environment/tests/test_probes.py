@@ -85,6 +85,8 @@ class ProbeTests(unittest.TestCase):
         identity = SimpleNamespace(system="DragonFly")
         with patch("lurker_lab.environment.probes.tool_probe", return_value={"observed": {}, "status": "ready"}) as probe:
             rows = probe_capabilities(self.host, identity, profile)
+            self.assertIn("tool.tcplay", [row.get("id") for row in rows])
+            self.assertNotIn("tcplay", [call.args[0] for call in probe.call_args_list])
             self.assertNotIn("fuse.device-access", [row.get("id") for row in rows])
             self.assertTrue({"jextract", "java", "maven"}.isdisjoint(call.args[0] for call in probe.call_args_list))
 

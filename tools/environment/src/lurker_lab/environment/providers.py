@@ -5,20 +5,28 @@ from pathlib import Path
 import re
 
 from . import age_sdk, go_sdk
+from .sdk_inputs import JDK_MINIMUM
 from .probes import resolve_tool, tool_environment, tool_probe
 
 
 TOOLS = {
     "git": ("git", "git-base", "dev-vcs/git"),
-    "python": ("python", "python3", "python312", "python313", "python314", "python315"),
+    "python": ("python", "python3", "dev-lang/python"),
     "uv": ("uv", "dev-python/uv"),
     "rustup": ("rustup", "rustup-init"),
-    "go": ("go", "go126", "golang", "golang-go", "dev-lang/go"),
-    "java": ("openjdk", "openjdk25", "jdk-openjdk", "dev-java/openjdk-bin:25",
-             "openjdk-25-jdk-headless", "java-25-openjdk-devel", "java-25-openjdk-jmods"),
-    "maven": ("maven", "maven39", "dev-java/maven-bin"),
+    "go": ("go", "golang", "golang-go", "dev-lang/go"),
+    "java": ("openjdk", "jdk-openjdk", "dev-java/openjdk-bin"),
+    "maven": ("maven", "dev-java/maven-bin"),
     "age": ("age", "app-crypt/age"),
     "direnv": ("direnv", "app-shells/direnv"),
+}
+
+
+VERSIONED = {
+    "python": r"python(?:@3[.]|3)\d+",
+    "go": r"go\d+",
+    "java": r"openjdk\d+|openjdk-\d+-jdk-headless|java-\d+-openjdk-(?:devel|jmods)|dev-java/openjdk-bin:\d+",
+    "maven": r"maven\d+",
 }
 
 
@@ -32,10 +40,12 @@ def alternatives(profile, installed):
     found = {}
     for tool, names in TOOLS.items():
         targets = missing.intersection(names)
+        if tool in VERSIONED:
+            targets.update(name for name in missing if re.fullmatch(VERSIONED[tool], name))
         if not targets:
             continue
         args = {"go": ["version"], "java": ["-version"]}.get(tool, ["--version"])
-        result = tool_probe(tool, host, environment, args, minimum=25 if tool == "java" else None)
+        result = tool_probe(tool, host, environment, args, minimum=JDK_MINIMUM if tool == "java" else None)
         observed = result["observed"]
         if result["status"] != "ready":
             continue
