@@ -90,7 +90,8 @@ fn verify(
 impl Request {
     pub(super) fn pefs_test(&self, secrets: &Secrets) -> AppResult<String> {
         self.only("method key-file")?;
-        let mut cmd = Command::new("/usr/local/sbin/pefs");
+        let pefs = crate::trusted_privileged_executable(Path::new("/usr/local/sbin/pefs"))?;
+        let mut cmd = Command::new(pefs);
         cmd.args(["showchains", "-f", "-i", "600000"]);
         let input = credential(&mut cmd, self.path("key-file"), secrets)?;
         let output = run_piped(
