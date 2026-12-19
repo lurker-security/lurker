@@ -193,7 +193,9 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
                 raise ValueError("retained FreeBSD guardian recipe identity mismatch")
         else:
             operation = lock["operation"]
-            work = private_directory(directory / "work" / operation)
+            work = directory / "work" / operation
+            fresh = not work.exists()
+            private_directory(work)
             parent = private_directory(directory / "outputs")
             output = parent / operation
             proof = {"schema": 1, "fingerprint": key, "inputs": inputs, "source": source_record, "operation": operation}
@@ -217,6 +219,8 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
             shutil.copyfile(receipt_path, output / "kernel-inputs.json")
             atomic_json(output / "lab-inputs.json", proof)
             atomic_json(selected, {"schema": 1, "fingerprint": key, "operation": operation, "files": artifact_inventory(output)})
+            if fresh:
+                shutil.rmtree(work)
         verify_output(output, proof, environment)
         step = install(ROLE, "lklfuse", output, lock, identity, journal)
         if step["observed"]["changed"]:

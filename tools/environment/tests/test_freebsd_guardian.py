@@ -112,6 +112,8 @@ class FreeBSDGuardianTests(unittest.TestCase):
             self.assertEqual(proof["build"]["source"]["source"]["commit"], "original")
             self.assertNotIn("build", proof["build"]["source"])
             self.assertEqual(proof["kernel"]["object_sha256"], "object")
+            self.assertTrue((kernel / "kernel-inputs.json").is_file())
+            self.assertFalse((output.parents[1] / "work" / operation).exists())
             self.assertEqual(capability["status"], "ready")
             self.assertEqual(changes, [])
 
