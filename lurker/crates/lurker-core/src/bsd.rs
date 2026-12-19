@@ -1815,9 +1815,9 @@ fn close_session_with_flags(registry: &Registry, s: &mut Session, force: bool) -
         if s.physical.is_none() {
             #[cfg(target_os = "dragonfly")]
             {
-                if s.backend == VolumeType::Veracrypt {
-                    dragonfly_vc::sync_backing(s)?;
-                }
+                // Both LUKS1 and VeraCrypt write through a vnode. Sync the
+                // verified ciphertext before recording intent to detach.
+                dragonfly::sync_source(s)?;
                 s.dragonfly_backing_detach_requested = true;
                 registry.save(s)?;
             }
@@ -1832,6 +1832,8 @@ fn close_session_with_flags(registry: &Registry, s: &mut Session, force: bool) -
                 registry.save(s)?;
             }
             native::detach_file(backing)?;
+            #[cfg(target_os = "dragonfly")]
+            dragonfly::sync_source(s)?;
         }
         s.backing = None;
         #[cfg(target_os = "freebsd")]
