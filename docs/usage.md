@@ -1,8 +1,6 @@
 # Usage
 
-[CLI action reference](#cli-action-reference) · [Installed CLI examples](#cli) · [Native command comparison](usage.html#disk)
-
-See the [product support tables](../README.md), [environment setup](../DIRECTIVES/ENVIRONMENT_SETUP/README.md), [build and packaging](../DIRECTIVES/BUILD_AND_PACKAGING/README.md), and [test suites](../DIRECTIVES/TEST_SUITES/README.md).
+[Install](#installation-requirements) · [CLI examples](#cli) · [Desktop](#desktop-app) · [Supported methods](../README.md) · [Action reference](#cli-action-reference) · [Native commands](usage.html#disk)
 
 ## Installation requirements
 
@@ -21,45 +19,16 @@ inside it. You may need to enable user mounts, load a module, update
 `mkinitcpio` hooks or approve macFUSE with Reduced Security on macOS.
 Check the release notes for [experimental filesystem limits](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
 
-## Repository layout
+### After an upgrade
 
-| Directory | Contents |
-| --- | --- |
-| [lurker/](../lurker/) | Rust workspace with [Cargo.toml](../lurker/Cargo.toml) and [Cargo.lock](../lurker/Cargo.lock) |
-| [lurker/crates/](../lurker/crates/) | Shared Rust core, CLI, desktop helper and desktop application. `lurker/crates/lurker-desktop/ui/` contains the Slint theme, fonts and icons. |
-| [assets/](../assets/) | Master artwork in `branding/`, design references in `design/`, README images in `readme/` and installer artwork in `linux/` and `macos/` |
-| [lurker/native/](../lurker/native/) | OS-specific adapters, shared patches and headers in `shared/`, directory engines in `folder/` |
-| [tools/](../tools/) | `lurker-env`, `lurker-build` and `lurker-test` share one private [site configuration](../tools/conf/site.toml.example) |
-| [tools/common/](../tools/common/) | Shared SSH transport, site configuration, package formats and worker archive support |
-| [tools/environment/](../tools/environment/) | Host preparation and prerequisite builders |
-| [tools/build/](../tools/build/) | Source checks, private backends and packaging |
-| [tools/qa/](../tools/qa/) | Package tests, [case descriptions](../tools/qa/cases/inventory.json), [fixtures](../tools/qa/fixtures/) and [templates](../tools/qa/templates/) |
-| [tools/standalone/dragonfly/](../tools/standalone/dragonfly/) | [Inactive DragonFly directory pilots](../DIRECTIVES/TEST_SUITES/platforms/DRAGONFLYBSD.md) that combine staged components with mount checks |
-| `DIRECTIVES/` | Markdown instructions, specifications, open plans and roadmap |
-| [docs/qa/](qa/) | Generated [test case inventory](qa/TEST_CASES.html) |
-| [docs/research/](research/) | Engineering studies and inactive source and patch samples |
+If a vault stops opening, check `reason` and `requires` in
+`lurker methodList --json`. Check filesystem drivers separately.
+Never use `create` to reopen existing data.
 
-## Development tools
-
-Use Python 3.11 or later with the dependencies in [tools/pyproject.toml](../tools/pyproject.toml).
-Copy `tools/conf/site.toml.example` to `tools/conf/site.toml` and set the eleven SSH aliases.
-All three tools use this private file by default. Use `--config PATH` to override it.
-Run each launcher from the repository root. These commands show the available options without contacting any hosts.
-
-```sh
-python tools/environment/lurker_env.py --help
-python tools/build/lurker_build.py --help
-python tools/qa/lurker_test.py --help
-```
-
-The installed commands are `lurker-env`, `lurker-build` and `lurker-test`.
-Each accepts the same arguments as its checkout launcher. Setup prepares the hosts.
-Build produces the packages. QA accepts existing packages and can test them repeatedly.
-Use `lurker-build validate` for [source checks](../DIRECTIVES/BUILD_AND_PACKAGING/CHECKS.md#source-validation) on the configured hosts.
-
-For Python imports from the checkout, set `PYTHONPATH=tools/common/src`.
-Each tool has its own `src/` and `tests/`. The shared package loads the other
-source directories from the checkout and combines them in one installed wheel.
+- **FreeBSD PEFS** needs `pefs-kmod` matching the running kernel. Update
+  the package after a kernel change and keep `.pefs.conf` and `.pefs.db`.
+- **NetBSD CGD** needs the original `.cgdparams`. Restore it from backup
+  if missing. A new file will not work with the old password.
 
 ## Current Products
 
@@ -127,7 +96,14 @@ lurker mount --method veracrypt vault.hc private
 lurker unmount private
 ```
 
-VeraCrypt has no public identifying header. Specify `--method veracrypt` for an unidentified volume. Lurker authenticates it locally. It accepts a password or one keyfile with the default PIM. Linux uses the login-user path for eligible regular files when the bundled crypto helper, [separately installed filesystem helper](../DIRECTIVES/ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md) and FUSE runtime are ready. Device operations and other kernel paths request authorization as needed. Failed authentication never triggers an elevated retry. Close uses the owning session.
+Specify `--method veracrypt` if Lurker cannot identify the volume.
+Use a password or a single keyfile with the default PIM.
+
+Eligible regular files can open as the login user with FUSE and
+`lurker-fs`. The Linux package includes the VeraCrypt engine. Check
+your release for the [filesystem helper](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#linux).
+Device operations request authorization as needed. A wrong password
+never triggers an elevated retry.
 
 The native VeraCrypt console owns the entropy and confirmation prompts for `changeKey`, `metadataBackup` and `metadataRestore`. Run those actions in a terminal with `--method veracrypt` and follow the file prompt exactly. Linux `testKey` uses cryptsetup. The backup check authenticates a temporary header copy on Linux without proving a match to the original. Other platforms can check backup length only. Availability depends on the console or tcplay backend included for your platform.
 
@@ -139,36 +115,22 @@ lurker mount ./encrypted-profile ./profile-mount
 lurker unmount ./profile-mount
 ```
 
-Directory create takes no size, `--cipher` or replacement flag. Select `cryfs`,
-`cryptomator` or FreeBSD `pefs` in the same form where the approved matrix allows
-it. Packaged gocryptfs, CryFS and Cryptomator on macOS require separately
-installed FUSE-T with its File System Extensions entry enabled in System
-Settings. For gocryptfs, install the versioned helper listed in the
-[macOS requirements](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
-for your Lurker release.
+Choose `gocryptfs`, `cryfs`, `cryptomator` or FreeBSD `pefs` where
+[supported](../DIRECTIVES/SPECS/CATALOGS/README.md#folder-encryption).
+Omit the size, cipher and replacement options.
 
-FreeBSD uses the bundled CryFS engine with the host's FUSE
-facilities. It runs as the login user.
+| Platform | Directory requirements |
+| --- | --- |
+| macOS | Install FUSE-T and enable File System Extensions in System Settings. For gocryptfs use the [helper version for your release](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes). |
+| FreeBSD | Run CryFS and Cryptomator as the login user. Cryptomator includes Java and needs native FUSE3 and `fusefs`. Keep the desktop and helper together. For PEFS use the native `pefs-kmod` package. |
+| OpenBSD | Authorize CryFS through the CLI or desktop helper. Use base FUSE and private parent directories owned by your account for the vault and mountpoint. |
 
-FreeBSD/amd64 Cryptomator uses a private Java runtime and the separately
-installed native FUSE3 library and fusefs module. Run it as the login user.
-Normal close preserves a busy vault; close its consumers and retry. Install
-the helper and desktop from the same candidate: explicit Cryptomator and Auto
-requests require the helper's managed-close capability.
+### Native BSD volumes
 
-OpenBSD can use privately packaged stable CryFS with base FUSE. Run CLI
-create/mount/unmount through administrator authorization while preserving the
-invoking account; the desktop uses its trusted helper. Use a private directory
-owned by that account for both the new vault's parent and the mountpoint's
-parent. CryFS takes a passphrase, without a size, keyfile or alternate cipher.
-See the [OpenBSD profile](../DIRECTIVES/TEST_SUITES/platforms/OPENBSD.md) for applicable filesystems.
-
-Native BSD defaults are GELI/UFS (FreeBSD), CGD/FFSv2 (NetBSD), softraid CRYPTO/FFS
-(OpenBSD), and LUKS1/UFS (DragonFly). Native containers take `FILE --size SIZE` and
-administrator authorization. NetBSD CGD also accepts GPT data partitions.
-Keep NetBSD `.cgdparams` and PEFS `.pefs.conf`/`.pefs.db` metadata with their
-encrypted data. OpenBSD CRYPTO and RAID1C refuse read-only attachment.
-
+Native containers require administrator authorization and `FILE --size SIZE`.
+The defaults are GELI/UFS2 on FreeBSD, CGD/FFSv2 on NetBSD, softraid
+CRYPTO/FFS on OpenBSD and LUKS1/UFS on DragonFly BSD. OpenBSD CRYPTO
+and RAID1C require writable attachments.
 
 On NetBSD, identify the intended GPT wedge before using destructive creation:
 
@@ -190,16 +152,15 @@ filesystem. Lurker reserves and syncs that space before formatting when the
 filesystem supports native preallocation. On filesystems that decline
 preallocation, new images use sparse files.
 
-FreeBSD Btrfs and XFS selections require separately installed native formatters
-and `/usr/local/sbin/lklfuse-host-guardian` with guardian marker5. New GELI
-containers or data partitions with either explicit filesystem use 512-byte
-encrypted sectors. Other GELI selections retain 4096-byte sectors and the same
-AES-XTS/password profile. Existing volumes keep their geometry. See the [FreeBSD host requirements](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md).
+On FreeBSD, Btrfs and XFS need native formatters and the
+[guardian](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#freebsd).
+Check for the matching helper in your release. New GELI volumes use
+512-byte encrypted sectors for these filesystems and 4096 bytes otherwise.
+Existing volumes keep their geometry.
 
-DragonFly uses the stock `dm_target_linear` module. Unlock accepts the
-DragonFly LUKS1 cipher and keyslot profiles in
-`DIRECTIVES/SPECS/CATALOGS/VAULTS.md` and uses a private metadata copy during each
-session. Preserve the complete original container as usual.
+DragonFly BSD uses the stock `dm_target_linear` module for
+[LUKS1](../DIRECTIVES/SPECS/CATALOGS/VAULTS.md#native-bsd-create-profiles).
+Keep the entire original container. Each session uses a private metadata copy.
 
 ### DragonFly BSD VeraCrypt file containers
 
@@ -241,7 +202,9 @@ the journaled resources. After an interrupted create, close by the original
 destination and inspect the staging path reported by Lurker. Keep the original
 image and use the native filesystem recovery tools on a verified copy.
 
-OpenBSD RAID1C is an explicit two-file mirror. Size is per member.
+### OpenBSD RAID1C
+
+Specify the size of each member of the two-file mirror.
 
 ```bash
 lurker create --method raid1c --member ./mirror-b.img ./mirror-a.img --size 1GiB
@@ -257,25 +220,17 @@ RAID1C uses a password and refuses forced replacement of existing files.
 
 ## macOS Drag-and-Drop Installer
 
-Open `dist/Lurker-0.1.0-macos-arm64.dmg` on Apple Silicon (or the `x86_64` DMG when built on Intel), then drag **Lurker.app** onto **Applications** and eject the image. The app bundles its CLI, helper, selected private backends, fonts, icons and UI resources. No `.pkg`, terminal installation, or separately installed Lurker CLI is needed.
-
-The installer opens an 800-point-wide Finder window with an illustrated Retina background, fixed app/Applications icon positions, and hidden supporting files. Its saved Finder settings are authored directly, so building does not require Finder automation or changing system preferences.
-
-The script builds the architecture of the current Rust toolchain, derives the minimum macOS version from the binaries, verifies the bundle signature and disk-image checksum, and writes a `.sha256` checksum next to the DMG. Apple encryption uses built-in system tools. The private VeraCrypt backend is bundled; its matching FUSE runtime remains a separately installed prerequisite. Optional directory backends include their private runtimes; a system Java or Go installation is not required. See the [macOS packaging guide](../DIRECTIVES/BUILD_AND_PACKAGING/packaging/macos-backends.md).
-
-Local builds are ad-hoc signed and are not Apple-notarized. Distribution signing can use `CODESIGN_IDENTITY`, but notarization is a separate release step requiring a Developer ID distribution certificate and Apple credentials. See https://developer.apple.com/developer-id/.
+Open the DMG for your Mac, drag **Lurker.app** to **Applications** and
+eject the image. The app includes the desktop, helper and CLI. Run the
+CLI at `/Applications/Lurker.app/Contents/MacOS/lurker`.
 
 ## macOS Containers
 
-The macOS backend implementations are:
-
-- **Apple Encryption** (default): an AES-256 encrypted, read/write `.dmg` virtual disk with APFS inside. Encryption protects the disk image, not individual files or the host filesystem. This uses Apple DiskImages encryption, not system FileVault.
-- **APFS (Encrypted)** (`--method apfs`): a plain disk image containing a natively encrypted APFS volume, or an unmounted external data partition initialized with `--force`. Password only. APFS unlock/lock uses `diskutil`; physical disks remain unqualified.
-- **VeraCrypt**: a normal file container with AES, Serpent, or Twofish, SHA-512, and an exFAT filesystem inside.
-
-Apple encryption uses the built-in `/usr/bin/hdiutil`. VeraCrypt unmount uses `/usr/sbin/diskutil` to reject busy filesystems. The packaged private VeraCrypt backend uses separately installed macFUSE with its kernel extension approved. Directory vaults use local FUSE-T/FSKit. For a source build, stage the private backend with `tools/build/packaging/build-macos-backends.py`.
-
-Build and install the same binaries as above. Keep `lurker-helper` next to `lurker-desktop`. On macOS the helper runs in the login user session; Linux pkexec/sudo escalation is not used.
+| Method | What it encrypts | Requirements |
+| --- | --- | --- |
+| Apple disk image (default) | An AES-256 encrypted disk image with APFS inside by default | Built-in `hdiutil` |
+| APFS Encrypted | The APFS volume inside a plain image or on an external data partition | Built-in `diskutil` and a password |
+| VeraCrypt | A volume with exFAT inside by default | Bundled engine and separately installed macFUSE with its kernel extension approved |
 
 ```bash
 lurker create ./vault.dmg --size 4GiB
@@ -290,13 +245,30 @@ For Apple disk images, select a new regular file of at least 32 MiB. The encrypt
 
 The Vault tab supports Apple images, APFS and VeraCrypt. The session list includes the current user's encrypted Apple disk images and VeraCrypt volumes, including containers mounted outside Lurker. Unmount accepts the container file, mountpoint, or its virtual device and detaches that one container. Tags remain Linux LUKS-only.
 
-Existing Linux LUKS containers require Linux. Existing Linux VeraCrypt containers created by Lurker contain Btrfs, which macOS cannot mount natively. New macOS VeraCrypt containers use exFAT; Linux can read them with VeraCrypt. Apple disk images require macOS.
+For exchange with Linux, use VeraCrypt with exFAT. Opening Btrfs or XFS
+on macOS requires the [guardian](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#macos)
+and a regular VeraCrypt file. Lurker on macOS cannot open LUKS containers.
 
-Native tool limitations are returned as errors and never justify replacing a previous container. During native testing, macOS rejected creating an encrypted APFS image directly on a mounted exFAT disk-image host; mounting an existing encrypted image from that host succeeded. Create on a supported host filesystem and copy the closed container if this native error occurs.
+If macOS refuses to create an encrypted APFS image on a mounted exFAT
+disk image, create it on a supported filesystem and copy it after closing.
 
-Apple disk-image background: https://support.apple.com/guide/disk-utility/create-a-disk-image-dskutl11888/mac
+### Native APFS vaults on macOS
 
-VeraCrypt command reference: https://veracrypt.io/en/Command%20Line%20Usage%20for%20Unix.html
+```bash
+lurker create --method apfs ./native-apfs.dmg --size 1GiB
+mkdir -p ~/vault-mount
+lurker mount --method apfs ./native-apfs.dmg ~/vault-mount
+lurker unmount ~/vault-mount
+```
+
+Lurker detects APFS vaults automatically. The plain image can attach while
+the inner volume stays locked. For maintenance, select the volume device
+with `--method apfs`.
+
+**Creating an APFS vault on an external partition erases that partition.**
+Select an unmounted data partition and use `--force`. Lurker refuses
+whole disks, internal disks and existing APFS containers. See the
+[device limits](../DIRECTIVES/SPECS/CATALOGS/VAULTS.md#native-apfs-encrypted-data-volumes-macos).
 
 ## Credentials and LUKS keyslots
 
@@ -315,16 +287,6 @@ lurker removeKey vault.img --key-slot 1 --key-file vault.key
 ```
 
 LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` verifies a replacement in a spare slot before retiring the original. `removeKey` requires a surviving credential and refuses to remove the last usable slot. Protect backups separately. Old headers can restore access through retired credentials. A matching UUID alone cannot prove successful recovery.
-
-### Native APFS vaults on macOS
-
-```bash
-lurker create --method apfs ./native-apfs.dmg --size 1GiB
-lurker mount --method apfs ./native-apfs.dmg ~/vault-mount
-lurker unmount ~/vault-mount
-```
-
-Auto detection supports these vaults. For APFS maintenance actions select the volume device with `--method apfs`. The outer image attaches without credentials while the inner APFS volume remains locked. Creation on a selected external data partition requires `--force` and erases that partition. Whole disks and internal disks are refused. Physical-hardware qualification remains pending.
 
 ## CLI action reference
 
@@ -468,6 +430,48 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `setLabel` | LUKS2 | Volume label management |
 | `selfTest` | VeraCrypt | Provider-specific diagnostics |
 | `compact` | Apple sparse images | Lurker creates fixed-size images |
+
+## Repository layout
+
+| Directory | Contents |
+| --- | --- |
+| [lurker/](../lurker/) | Rust workspace with [Cargo.toml](../lurker/Cargo.toml) and [Cargo.lock](../lurker/Cargo.lock) |
+| [lurker/crates/](../lurker/crates/) | Shared Rust core, CLI, desktop helper and desktop application. `lurker/crates/lurker-desktop/ui/` contains the Slint theme, fonts and icons. |
+| [assets/](../assets/) | Master artwork in `branding/`, design references in `design/`, README images in `readme/` and installer artwork in `linux/` and `macos/` |
+| [lurker/native/](../lurker/native/) | OS-specific adapters, shared patches and headers in `shared/`, directory engines in `folder/` |
+| [tools/](../tools/) | `lurker-env`, `lurker-build` and `lurker-test` share one private [site configuration](../tools/conf/site.toml.example) |
+| [tools/common/](../tools/common/) | Shared SSH transport, site configuration, package formats and worker archive support |
+| [tools/environment/](../tools/environment/) | Host preparation and prerequisite builders |
+| [tools/build/](../tools/build/) | Source checks, private backends and packaging |
+| [tools/qa/](../tools/qa/) | Package tests, [case descriptions](../tools/qa/cases/inventory.json), [fixtures](../tools/qa/fixtures/) and [templates](../tools/qa/templates/) |
+| [tools/standalone/dragonfly/](../tools/standalone/dragonfly/) | [Inactive DragonFly directory pilots](../DIRECTIVES/TEST_SUITES/platforms/DRAGONFLYBSD.md) that combine staged components with mount checks |
+| `DIRECTIVES/` | Markdown instructions, specifications, open plans and roadmap |
+| [docs/qa/](qa/) | Generated [test case inventory](qa/TEST_CASES.html) |
+| [docs/research/](research/) | Engineering studies and inactive source and patch samples |
+
+## Development tools
+
+[Environment setup](../DIRECTIVES/ENVIRONMENT_SETUP/README.md) · [Build and packaging](../DIRECTIVES/BUILD_AND_PACKAGING/README.md) · [Test suites](../DIRECTIVES/TEST_SUITES/README.md)
+
+Use Python 3.11 or later with the dependencies in [tools/pyproject.toml](../tools/pyproject.toml).
+Copy `tools/conf/site.toml.example` to `tools/conf/site.toml` and set the eleven SSH aliases.
+All three tools use this private file by default. Use `--config PATH` to override it.
+Run each launcher from the repository root. These commands show the available options without contacting any hosts.
+
+```sh
+python tools/environment/lurker_env.py --help
+python tools/build/lurker_build.py --help
+python tools/qa/lurker_test.py --help
+```
+
+The installed commands are `lurker-env`, `lurker-build` and `lurker-test`.
+Each accepts the same arguments as its checkout launcher. Setup prepares the hosts.
+Build produces the packages. QA accepts existing packages and can test them repeatedly.
+Use `lurker-build validate` for [source checks](../DIRECTIVES/BUILD_AND_PACKAGING/CHECKS.md#source-validation) on the configured hosts.
+
+For Python imports from the checkout, set `PYTHONPATH=tools/common/src`.
+Each tool has its own `src/` and `tests/`. The shared package loads the other
+source directories from the checkout and combines them in one installed wheel.
 
 ## License
 

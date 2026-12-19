@@ -15,6 +15,12 @@ The login user must be able to read the resources after an administrator copies 
 
 Install the app by copying it off the mounted DMG before detaching the image. Keep the CLI, desktop, helper, private executables, notices and sealed runtime together. Physical-device operations require an administrator-controlled installation. The FUSE libraries remain host dependencies. Use ad-hoc signing for development and Developer ID signing and notarization for public releases.
 
+The builder targets the active Rust architecture, derives the minimum
+macOS version from the binaries, verifies the signature and image checksum
+and writes a `.sha256` file. Set `CODESIGN_IDENTITY` for distribution
+signing. Notarize the signed release separately.
+https://developer.apple.com/developer-id/
+
 ## Application icon
 
 The DMG builder uses the [verified icon exports](../README.md#application-icons)
