@@ -34,6 +34,10 @@ class AgeSDKTests(unittest.TestCase):
                 _, changes, records = prepare(host, SimpleNamespace(system="Linux", uid=1401), {}, root / "cache", root, apply=False)
                 self.assertEqual(changes, [])
                 self.assertEqual(records[0]["status"], "ready")
+                explicit = replace(host, tools={"age": "/configured/age"})
+                tools, changes, records = prepare(explicit, SimpleNamespace(system="Linux", uid=1401),
+                                                  {}, root / "cache", root, apply=True)
+                self.assertEqual((tools, changes, records[0]["status"]), ({}, [], "blocked"))
                 resolve.assert_called_once()
 
 
