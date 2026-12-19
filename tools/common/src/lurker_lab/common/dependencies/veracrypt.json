@@ -5,6 +5,7 @@
     "revision": "7afc449f2bc69366e8b67b82ad66201325d318c3",
     "sha256": "1bf27ae89671943fbd2ff0cc63e9c727951a774a5c6c3cb26e058bdea0ca39d1"
   },
+  "macos_fuse_t_minimum": "1.2.9",
   "wxwidgets": {
     "version": "3.2.8.1",
     "url": "https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.8.1/wxWidgets-3.2.8.1.tar.bz2",

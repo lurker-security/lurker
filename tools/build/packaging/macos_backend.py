@@ -15,23 +15,15 @@ PROJECT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(PROJECT / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import inputs
+    from lurker_lab.common.recipes.veracrypt import macos_sources
 finally:
     sys.path.pop(0)
 
-VC_REVISION = "7afc449f2bc69366e8b67b82ad66201325d318c3"
-VERACRYPT_PATCHES = ("native/shared/veracrypt/utf8-console.patch",
-                     "native/shared/veracrypt/macos-fuset-loopback.patch")
-VERACRYPT_FUSE_T_MINIMUM = "1.2.9"
-SOURCES = {
-    "veracrypt": (
-        f"https://codeload.github.com/veracrypt/VeraCrypt/tar.gz/{VC_REVISION}",
-        "1bf27ae89671943fbd2ff0cc63e9c727951a774a5c6c3cb26e058bdea0ca39d1",
-    ),
-    "wxwidgets": (
-        "https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.8.1/wxWidgets-3.2.8.1.tar.bz2",
-        "ad0cf6c18815dcf1a6a89ad3c3d21a306cd7b5d99a602f77372ef1d92cb7d756",
-    ),
-}
+RELEASE = inputs("veracrypt", PROJECT)
+VC_REVISION = RELEASE["veracrypt"]["revision"]
+VERACRYPT_PATCHES = RELEASE["patch_series"]["Darwin"]
+VERACRYPT_FUSE_T_MINIMUM = RELEASE["macos_fuse_t_minimum"]
+SOURCES = macos_sources(RELEASE)
 
 FOLDER_FUSE_MOUNT = {"runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"}
 GOCRYPTFS_FUSE_HELPER = Path("/Library/Application Support/fuse-t/bin/go-nfsv4-1.2.9")
@@ -59,7 +51,7 @@ def sha256(path):
 
 
 def source(name, cache, offline=False, *, patches=(), variant=None):
-    url, digest = SOURCES[name]
+    url, digest = SOURCES[name]["url"], SOURCES[name]["sha256"]
     archive = cache / f"{name}-{digest[:16]}.archive"
     tag = f"{name}-{digest[:16]}"
     if patches:
@@ -76,15 +68,17 @@ def source(name, cache, offline=False, *, patches=(), variant=None):
             raise RuntimeError(f"Missing pinned source archive: {archive}")
         temporary = archive.with_suffix(".download")
         try:
-            with urllib.request.urlopen(url, timeout=120) as response, temporary.open("wb") as output:
+            with urllib.request.urlopen(url, timeout=120) as response, temporary.open("xb") as output:
                 shutil.copyfileobj(response, output)
             if sha256(temporary) != digest:
                 raise RuntimeError(f"Source checksum mismatch for {name}")
             temporary.replace(archive)
         finally:
             temporary.unlink(missing_ok=True)
-    if sha256(archive) != digest:
+    if archive.is_symlink() or sha256(archive) != digest:
         raise RuntimeError(f"Cached source checksum mismatch: {archive}")
+    if destination.is_symlink() or manifest.is_symlink():
+        raise RuntimeError(f"Unverified source cache: {destination}")
     if not destination.exists():
         temporary = cache / f".{name}-extract-{os.getpid()}"
         temporary.mkdir()
@@ -208,14 +202,17 @@ def verify_manifest_files(root, files):
             raise RuntimeError(f"Private backend provenance mismatch: {relative}")
 
 
+def veracrypt_patches(project_root):
+    return verified_patches(project_root, VERACRYPT_PATCHES, RELEASE["patches"])
+
+
 def verify_veracrypt_manifest(root, provenance, project_root):
     runtime = veracrypt_fuse_runtime(provenance)
     if runtime != "macfuse":
         raise RuntimeError("VeraCrypt product packages require native macFUSE; network-based FUSE-T builds are retained for historical development only.")
-    expected = {name: {"url": spec[0], "sha256": spec[1]} for name, spec in SOURCES.items()}
-    patches = {name: sha256(Path(project_root) / "lurker" / name) for name in VERACRYPT_PATCHES}
+    patches = veracrypt_patches(project_root)
     if (provenance.get("veracrypt_revision") != VC_REVISION
-            or provenance.get("source_archives") != expected
+            or provenance.get("source_archives") != SOURCES
             or provenance.get("patches") != patches):
         raise RuntimeError("Private VeraCrypt manifest differs from the current reviewed source/patch pins")
     artifacts = provenance.get("artifacts", {})

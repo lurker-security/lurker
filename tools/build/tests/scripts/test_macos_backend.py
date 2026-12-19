@@ -17,7 +17,7 @@ SPEC.loader.exec_module(backend)
 
 class MacBackendTests(unittest.TestCase):
     def test_external_fuse_allowlist_does_not_allow_homebrew_or_arbitrary_libraries(self):
-        for path in ["/usr/local/lib/libfuse-t.dylib", "/usr/local/lib/libfuse-t-1.2.9.dylib"]:
+        for path in ["/usr/local/lib/libfuse-t.dylib", f"/usr/local/lib/libfuse-t-{backend.VERACRYPT_FUSE_T_MINIMUM}.dylib"]:
             self.assertTrue(backend.is_external_fuse(path))
         for path in ["/usr/local/lib/libfuse.2.dylib", "/usr/local/lib/libosxfuse.2.dylib",
                      "/opt/homebrew/lib/libfuse-t.dylib", "/usr/local/lib/libcrypto.dylib",
@@ -46,12 +46,16 @@ class MacBackendTests(unittest.TestCase):
             project_root = Path(__file__).parents[4]
             manifest = {"fuse_runtime": {"implementation": "macfuse", "version": "2.9.9"},
                         "veracrypt_revision": backend.VC_REVISION,
-                        "source_archives": {n: {"url": s[0], "sha256": s[1]} for n, s in backend.SOURCES.items()},
+                        "source_archives": backend.SOURCES,
                         "patches": {name: backend.sha256(project_root / "lurker" / name) for name in backend.VERACRYPT_PATCHES},
                         "artifacts": {"lurker-veracrypt": backend.sha256(root / "lurker-veracrypt")}}
             self.assertEqual(backend.verify_veracrypt_manifest(root, manifest, project_root), "macfuse")
+            patch_name = backend.VERACRYPT_PATCHES[0]
+            with patch.dict(backend.RELEASE["patches"], {patch_name: "0" * 64}):
+                with self.assertRaisesRegex(RuntimeError, "patch checksum mismatch"):
+                    backend.verify_veracrypt_manifest(root, manifest, project_root)
             old_runtime = copy.deepcopy(manifest)
-            old_runtime["fuse_runtime"] = {"implementation": "fuse-t", "version": "1.2.9"}
+            old_runtime["fuse_runtime"] = {"implementation": "fuse-t", "version": backend.VERACRYPT_FUSE_T_MINIMUM}
             with self.assertRaisesRegex(RuntimeError, "require native macFUSE"):
                 backend.verify_veracrypt_manifest(root, old_runtime, project_root)
             missing_fix = copy.deepcopy(manifest)
@@ -200,7 +204,7 @@ class MacBackendTests(unittest.TestCase):
     def test_corrupt_cached_download_is_rejected_even_with_existing_source(self):
         with tempfile.TemporaryDirectory() as temporary:
             cache = Path(temporary)
-            digest = backend.SOURCES["veracrypt"][1]
+            digest = backend.SOURCES["veracrypt"]["sha256"]
             (cache / f"veracrypt-{digest[:16]}.archive").write_bytes(b"corrupt")
             (cache / f"veracrypt-{digest[:16]}").mkdir()
             with self.assertRaisesRegex(RuntimeError, "checksum mismatch"):
@@ -219,7 +223,7 @@ class MacBackendTests(unittest.TestCase):
             archive.rename(cache / f"fixture-{digest[:16]}.archive")
             approved_patch = cache / "approved.patch"
             approved_patch.write_text("--- a/input.txt\n+++ b/input.txt\n@@ -1 +1 @@\n-original\n+approved\n")
-            with patch.dict(backend.SOURCES, {"fixture": ("unused", digest)}):
+            with patch.dict(backend.SOURCES, {"fixture": {"url": "unused", "sha256": digest}}):
                 original = backend.source("fixture", cache, offline=True)
                 modified = backend.source("fixture", cache, offline=True, patches=(approved_patch,))
                 self.assertNotEqual(original, modified)
@@ -240,6 +244,9 @@ class MacBackendTests(unittest.TestCase):
             stamp = cache / "wx-built.json"
             stamp.write_text(json.dumps(original | {"flags": ["WXSTATIC=FULL"]}))
             self.assertEqual(builder.toolchain_suffix(cache, original), "")
+            current = original | {"source_archives": backend.SOURCES}
+            upgraded = original | {"source_archives": {"wxwidgets": {"sha256": "new"}}}
+            self.assertNotEqual(builder.toolchain_suffix(cache, current), builder.toolchain_suffix(cache, upgraded))
             changed = original | {"compiler": "Apple clang 21"}
             suffix = builder.toolchain_suffix(cache, changed)
             self.assertTrue(suffix)
@@ -256,7 +263,7 @@ class MacBackendTests(unittest.TestCase):
                 stream.addfile(info, io.BytesIO(b"same"))
             digest = backend.sha256(archive)
             archive.rename(cache / f"fixture-{digest[:16]}.archive")
-            with patch.dict(backend.SOURCES, {"fixture": ("unused", digest)}):
+            with patch.dict(backend.SOURCES, {"fixture": {"url": "unused", "sha256": digest}}):
                 a = backend.source("fixture", cache, offline=True, variant="macfuse")
                 b = backend.source("fixture", cache, offline=True, variant="fuse-t")
                 self.assertNotEqual(a, b)
