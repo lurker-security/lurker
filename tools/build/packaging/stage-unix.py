@@ -1030,18 +1030,23 @@ def stage_netbsd_providers(prefix, directory, source):
     root = safe_root(directory)
     manifest = json_file(root / "manifest.json")
     builder = "tools/environment/scripts/build-netbsd-fuse-prerequisite.py"
-    original = source.constant(builder, "SOURCE_SHA256") | source.constant(builder, "RELAY_SOURCES")
-    patched = source.constant(builder, "PATCHED_SHA256") | source.constant(builder, "RELAY_PATCHED")
+    recipe = json.loads(source.read("tools/common/src/lurker_lab/common/dependencies/netbsd-fuse.json"))
+    original = recipe["sources"] | recipe["relay_sources"]
+    patched = recipe["patched"] | recipe["relay_patched"]
     if (manifest["kind"] != "netbsd-private-fuse" or manifest["release"] != platform.release()
             or manifest["architecture"] != platform.machine() or manifest["os"] != "NetBSD"
-            or manifest["upstream_commit"] != source.constant(builder, "REVISION")
+            or manifest["upstream_commit"] != recipe["revision"]
             or manifest["features"] != source.constant(builder, "VERSIONS")
             or manifest["original_sources"] != original or manifest["patched_sources"] != patched
             or set(manifest["libraries"]) != NETBSD_LIBS):
         fail("NetBSD FUSE providers differ from the package recipe")
-    for field, patch in (("patch_sha256", "fuse-access"), ("relay_patch_sha256", "perfuse-private")):
-        if manifest[field] != hashlib.sha256(source.read("lurker/native/netbsd/" + patch + ".patch")).hexdigest():
-            fail("NetBSD provider patch differs from source")
+    sources = prefix / "share/lurker/sources/netbsd-fuse"
+    sources.mkdir(parents=True)
+    for field, patch in (("patch_sha256", "fuse-access.patch"), ("relay_patch_sha256", "perfuse-private.patch")):
+        data = source.read("lurker/native/netbsd/" + patch)
+        if manifest[field] != recipe["patches"][patch] or hashlib.sha256(data).hexdigest() != manifest[field]:
+            fail("NetBSD provider patch differs from source: " + patch)
+        (sources / patch).write_bytes(data)
     dest = prefix / NETBSD_PRIVATE
     dest.mkdir()
     for name, sha in (manifest["libraries"] | {"perfused": manifest["perfused_sha256"]}).items():
@@ -1054,9 +1059,15 @@ def stage_netbsd_providers(prefix, directory, source):
             fail("private NetBSD binary digest mismatch: " + name)
     notices = {}
     for name, sha in (original | patched).items():
-        data = (root / "source" / name).read_bytes()
+        src = root / "source" / relative(name)
+        if src.is_symlink() or not src.is_file():
+            fail("invalid NetBSD provider source: " + name)
+        data = src.read_bytes()
         if hashlib.sha256(data).hexdigest() != sha:
             fail("NetBSD provider source digest mismatch: " + name)
+        target = sources / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
         for block in re.findall(rb"/\*.*?\*/", data, re.S):
             if b"copyright" in block.lower():
                 notices.setdefault(block, []).append(name)
