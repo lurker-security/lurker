@@ -17,6 +17,10 @@ fn scope(tab: i32, action: Action, source: &Path) -> bool {
         && !source.starts_with("/dev")
 }
 
+fn selectable(kind: lurker_core::VolumeType) -> bool {
+    vault_modes::file_modes(std::env::consts::OS, kind).len() > 1
+}
+
 fn preview(
     action: Action,
     method: &str,
@@ -34,7 +38,7 @@ fn preview(
     } else {
         volume_type(method)?
     };
-    vault_modes::eligible(std::env::consts::OS, kind).then(|| {
+    selectable(kind).then(|| {
         [Mode::Privileged, Mode::Unprivileged].map(|m| {
             vault_modes::choice_with_tag(action, kind, m, fs, tagged)
                 .for_profile(credential, cipher)
@@ -107,9 +111,11 @@ pub fn refresh(w: &MainWindow) {
     };
     let source = field("@source");
     let method = w.get_method().to_string();
-    let typed =
-        volume_type(&method).is_some_and(|k| vault_modes::eligible(std::env::consts::OS, k));
-    if !scope(w.get_tab(), action, Path::new(&source)) || (!typed && method != "Automatic") {
+    let typed = volume_type(&method).is_some_and(selectable);
+    // Automatic detection recognizes only LUKS headers.
+    let automatic = method == "Automatic"
+        && (selectable(lurker_core::VolumeType::Luks) || selectable(lurker_core::VolumeType::Luks1));
+    if !scope(w.get_tab(), action, Path::new(&source)) || (!typed && !automatic) {
         return clear(w);
     }
     let fs = Fs::parse(&field("filesystem").to_ascii_lowercase());

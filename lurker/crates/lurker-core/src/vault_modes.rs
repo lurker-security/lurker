@@ -104,24 +104,28 @@ impl Choice {
     }
 }
 
-pub fn eligible(os: &str, kind: Kind) -> bool {
-    matches!(
-        (os, kind),
-        ("linux", Kind::Luks | Kind::Luks1 | Kind::Veracrypt)
-            | ("macos" | "openbsd" | "freebsd", Kind::Veracrypt)
-            | ("dragonfly", Kind::Veracrypt | Kind::Luks1)
-    )
+/// Platform support is independent of installed tools. A missing helper
+/// never turns a two-mode platform into a single-mode one.
+pub fn file_modes(os: &str, kind: Kind) -> &'static [Mode] {
+    use Mode::*;
+    match (os, kind) {
+        ("linux", Kind::Luks | Kind::Luks1 | Kind::Veracrypt) => &[Privileged, Unprivileged],
+        ("macos", Kind::Veracrypt) => &[Unprivileged],
+        ("openbsd" | "freebsd", Kind::Veracrypt)
+        | ("dragonfly", Kind::Veracrypt | Kind::Luks1) => &[Privileged],
+        _ => &[],
+    }
 }
 
-/// Only VeraCrypt has a login-user default. A missing prerequisite on
-/// macOS must leave that route disabled since it has no native alternative.
+pub fn eligible(os: &str, kind: Kind) -> bool {
+    !file_modes(os, kind).is_empty()
+}
+
 pub fn preferred_file_mode(kind: Kind, login_ready: impl FnOnce() -> bool) -> Mode {
-    if kind == Kind::Veracrypt
-        && (cfg!(target_os = "macos") || (cfg!(target_os = "linux") && login_ready()))
-    {
-        Mode::Unprivileged
-    } else {
-        Mode::Privileged
+    match file_modes(std::env::consts::OS, kind) {
+        [only] => *only,
+        [_, _] if kind == Kind::Veracrypt && login_ready() => Mode::Unprivileged,
+        _ => Mode::Privileged,
     }
 }
 
@@ -495,6 +499,7 @@ mod tests {
                 Action::Decrypt,
             ] {
                 for (mode, want) in [(Mode::Privileged, privileged), (Mode::Unprivileged, user)] {
+                    assert_eq!(file_modes(os, kind).contains(&mode), want, "{os} {kind}");
                     let c = policy(os, action, kind, mode, None, false);
                     assert_eq!(c.available, want, "{os} {kind} {action:?} {mode:?}");
                     if !want {
