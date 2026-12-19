@@ -1,8 +1,9 @@
-"""Configure the documented OpenBSD prerequisite for native process maps."""
+"""Select OpenBSD tools and prepare native process maps and Xvfb."""
 
 import inspect
 import json
 import os
+import re
 import subprocess
 import tarfile
 import tempfile
@@ -12,6 +13,25 @@ from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.openbsd_configuration import OBSERVE, native_python, observe_memory, protected_path
 from .packages import command
+
+
+def openssl_path(default):
+    """Prefer the newest installed OpenSSL, keeping its native alias on ties."""
+    alias = Path(default)
+    releases = {}
+    for path in (alias, *sorted(alias.parent.glob(alias.name + '[0-9]*'))):
+        if path != alias and not path.name.removeprefix(alias.name).isdigit():
+            continue
+        if not path.is_file() or not os.access(path, os.X_OK):
+            continue
+        try:
+            probe = subprocess.run([path, 'version'], capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        version = re.match(r'OpenSSL ([0-9]+(?:\.[0-9]+){2})\b', probe.stdout)
+        if probe.returncode == 0 and version:
+            releases.setdefault(tuple(map(int, version[1].split('.'))), str(path))
+    return releases[max(releases)] if releases else default
 
 
 def publish_memory(original, updated, identity, check_owner, read_configuration):

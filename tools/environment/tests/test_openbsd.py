@@ -5,10 +5,25 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.environment.openbsd import configure_memory, prepare
+from lurker_lab.environment.openbsd import configure_memory, openssl_path, prepare
 
 
 class OpenbsdSetupControls(unittest.TestCase):
+    def test_native_openssl_tracks_installed_branches_and_keeps_matching_alias(self):
+        with tempfile.TemporaryDirectory() as root:
+            alias = Path(root) / 'eopenssl'
+            self.assertEqual(openssl_path(str(alias)), str(alias))
+            old, current = (Path(root) / name for name in ('eopenssl35', 'eopenssl310'))
+            for path, version in ((old, '3.5.1'), (current, '3.10.2'), (Path(root) / 'eopenssl99-old', '9.9.9')):
+                path.write_text(f'#!/bin/sh\necho OpenSSL {version}\n')
+                path.chmod(0o700)
+            alias.symlink_to(old)
+            self.assertEqual(openssl_path(str(alias)), str(current))
+            current.chmod(0o600)
+            self.assertEqual(openssl_path(str(alias)), str(alias))
+            alias.unlink()
+            self.assertEqual(openssl_path(str(alias)), str(old))
+
     def test_xvfb_observation_and_unmatched_releases_never_install(self):
         from lurker_lab.environment import openbsd
         compile(openbsd.INSTALL_XVFB, 'install-xvfb', 'exec')
