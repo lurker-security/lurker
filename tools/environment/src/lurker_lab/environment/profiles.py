@@ -15,18 +15,13 @@ def load_profile(host_id):
     profile = json.loads(raw)
     if profile["schema"] != 1 or profile["id"] != host_id:
         raise ValueError("invalid setup profile identity")
-    for name in profile["bootstrap"] + profile["packages"]:
+    for name in profile["bootstrap"] + profile["packages"] + profile.get("optional_packages", []):
         if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_+./:@%-]*", name):
             raise ValueError("invalid profile package name")
     # Git and Python start the worker. Check support packages in the native inventory.
     profile["packages"] = list(dict.fromkeys(profile["packages"] + profile["bootstrap"][2:]))
-    pins = profile.get("package_pins", {})
-    if (not isinstance(pins, dict) or not pins.keys() <= set(profile["packages"])
-            or any(not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_+.:,%~-]*", value)
-                   for value in pins.values())):
-        raise ValueError("invalid profile package version pin")
     minimums = profile.get("package_minimums", {})
-    if (not isinstance(minimums, dict) or not minimums.keys() <= set(profile["packages"]) - pins.keys()
+    if (not isinstance(minimums, dict) or not minimums.keys() <= set(profile["packages"])
             or any(not isinstance(v, str) or not re.fullmatch(r"[0-9]+(?:[.][0-9]+)*", v) for v in minimums.values())):
         raise ValueError("invalid profile package minimum")
     profile["sha256"] = hashlib.sha256(raw).hexdigest()

@@ -29,12 +29,11 @@ def prepare(identity, journal, *, apply):
     if not re.search(r"^\s*Candidate: " + re.escape(version) + r"$", policy.stdout, re.MULTILINE):
         return []
 
-    package = apt.argument(name, version)
     change = {"id": "debian-kernel-headers", "owner": "root", "before": before["observed"],
-              "requested": {"package": package, "release": release}, "status": "started"}
+              "requested": {"package": name, "release": release}, "status": "started"}
     receipt = Path(journal) / "debian-headers.json"
     atomic_json(receipt, change)
-    command([*apt.install, "--no-upgrade", package], timeout=600)
+    command([*apt.install, "--no-upgrade", name], timeout=600)
     after = headers(release)
     if apt.installed(name) != version or after["status"] != "ready":
         raise RuntimeError("Debian headers do not match the running kernel after installation")

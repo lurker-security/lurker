@@ -7,9 +7,9 @@ from lurker_lab.environment.rpm_packages import dnf_candidate, installed, zypper
 
 
 class RPMTests(unittest.TestCase):
-    def test_each_manager_receives_its_native_version_syntax(self):
-        self.assertEqual(package_adapter("dnf", "/usr/bin/sudo").argument("cmake", "4.3.0-7.fc45"), "cmake-4.3.0-7.fc45")
-        self.assertEqual(package_adapter("zypper", "/usr/bin/sudo").argument("cmake", "3.31.7-160100.2.1"), "cmake=3.31.7-160100.2.1")
+    def test_install_by_native_package_name(self):
+        self.assertEqual(package_adapter("dnf", "/usr/bin/sudo").argument("cmake", "4.3.0-7.fc45"), "cmake")
+        self.assertEqual(package_adapter("zypper", "/usr/bin/sudo").argument("cmake", "3.31.7-160100.2.1"), "cmake")
 
     def test_install_can_download_frozen_packages_without_refreshing_metadata(self):
         install = package_adapter("dnf", "/usr/bin/sudo").install

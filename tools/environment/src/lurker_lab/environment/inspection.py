@@ -20,7 +20,7 @@ def inventory(profile, sudo):
         from .arch_packages import inventory as arch_inventory
         rows = arch_inventory()
     else:
-        adapter = package_adapter(manager, sudo, profile.get("package_pins", {}))
+        adapter = package_adapter(manager, sudo)
         return installed_versions(adapter, profile["packages"]), None
     return {name: rows.get(name) for name in profile["packages"]}, rows
 
@@ -42,7 +42,7 @@ def inspect_native(host, identity, profile, bootstrap, scratch):
     for name, version in installed.items():
         if name not in providers and not satisfies(profile, name, version):
             proposals.append({"package": name, "action": "install" if version is None else "reconcile-version",
-                              "before": version, "requested_pin": profile.get("package_pins", {}).get(name),
+                              "before": version,
                               "minimum": profile.get("package_minimums", {}).get(name)})
     roots = host.resolved_roots(identity.home)
     receipt_path = Path(roots["result_root"]) / "latest-setup.json"

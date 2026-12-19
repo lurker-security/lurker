@@ -1,15 +1,10 @@
 """Render one checklist from native observations, before or after setup."""
 
-from .packages import satisfies
-
 
 def requirement(profile, name):
     minimum = profile.get("package_minimums", {}).get(name)
-    pin = profile.get("package_pins", {}).get(name)
     if minimum:
         return ">= " + minimum
-    if pin:
-        return "= " + pin
     return "installed"
 
 
@@ -53,6 +48,7 @@ def checklist(profile, identity, bootstrap, native):
     elif bootstrap and "xcode" in bootstrap:
         for tool in ("python", "git"):
             add("Host", tool, "executable", "unchecked", "unchecked")
+    pending = {row["package"] for row in (native or {}).get("proposed", [])}
     for name in profile["packages"]:
         needed = requirement(profile, name)
         if native is None:
@@ -62,7 +58,7 @@ def checklist(profile, identity, bootstrap, native):
         alternative = native.get("providers", {}).get(name)
         if alternative:
             add("Packages", name, "provided by", describe(alternative))
-        elif satisfies(profile, name, version):
+        elif version and name not in pending:
             add("Packages", name, needed, version)
         else:
             add("Packages", name, needed, version or "missing", "incompatible" if version else "missing",

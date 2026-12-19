@@ -49,12 +49,12 @@ class InspectionTests(unittest.TestCase):
             manager = load_profile(host.id)["manager"]
             installed = {"emerge": "app-shells/bash", "brew": "cmake"}.get(manager, "bash")
             profile = {"manager": manager, "packages": [installed, "lurker-lab-inspection-absent"],
-                       "package_pins": {installed: "fixture-version"}, "sha256": "profile"}
+                       "sha256": "profile"}
             result = packages(LocalInspection(root / "native"), sys.executable, host, identity, profile, path.read_bytes())
             self.assertIsNotNone(result["installed"][installed])
             self.assertIsNone(result["installed"]["lurker-lab-inspection-absent"])
             self.assertEqual([(row["package"], row["action"]) for row in result["proposed"]],
-                             [(installed, "reconcile-version"), ("lurker-lab-inspection-absent", "install")])
+                             [("lurker-lab-inspection-absent", "install")])
             self.assertIsNone(result["accepted_receipt"])
             self.assertEqual(list((root / "native").iterdir()), [])
             self.assertFalse((root / "results").exists())

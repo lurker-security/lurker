@@ -21,7 +21,7 @@ class DebianHeaders(unittest.TestCase):
              patch.object(debian_headers, "command", return_value=SimpleNamespace(stdout="  Candidate: 6.12.122-1\n")) as run:
             changes = debian_headers.prepare(self.identity, Path(root), apply=True)
         command = run.call_args.args[0]
-        self.assertEqual(command[-1], "linux-headers-" + self.release + "=" + self.version)
+        self.assertEqual(command[-1], "linux-headers-" + self.release)
         self.assertIn("--no-remove", command)
         self.assertIn("--no-upgrade", command)
         self.assertEqual(changes[0]["observed"], self.ready["observed"])
