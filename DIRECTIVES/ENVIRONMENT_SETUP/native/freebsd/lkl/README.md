@@ -1,16 +1,9 @@
-# External FreeBSD LKL host driver
+# FreeBSD LKL guardian
 
-This maintainer recipe produces a staging directory. For release use,
-[deliver the helper](../../../../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
-with its sources and patches if a suitable package is unavailable.
-The upstream port alone does not supply the Lurker integration.
-
-This recipe builds a native FreeBSD filesystem tool, separately from Lurker's
-private encryption backends and packages. It embeds Linux Kernel Library
-filesystem code in a FreeBSD ELF process using native threads, disk I/O and
-host-installed FUSE 2. It uses no virtual machine, Linuxulator or network
-filesystem. The FreeBSD `fusefs` module and FUSE userspace library remain host
-prerequisites.
+Build the [guardian](../../../../BUILD_AND_PACKAGING/packaging/unix-packaging.md#filesystem-components)
+separately from the encryption engines. It runs Linux Kernel Library
+filesystem code in a native FreeBSD process. The host supplies FUSE 2
+and the `fusefs` module.
 
 The source is the official `filesystems/lkl` port's Linux revision
 `86dd3afb590eccc1903611bdaa8bac87757eb80d`, with all seven port patches pinned
