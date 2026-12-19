@@ -1,8 +1,9 @@
 # OpenBSD cases
 
-Keep XFS and APFS imports inactive.
-The procedures below include [experimental cases](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
-for reference only.
+For experimental XFS and APFS imports, verify that access remains
+read-only. Keep compatible ext4 import independent.
+Apply the [installation and test requirements](../FILESYSTEMS.md) and
+[operation limits](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
 
 Use the native amd64 package. Test softraid CRYPTO, RAID1C, private VeraCrypt and confined CryFS.
 Use FFSv2 for default backing tests. Use passwords for CRYPTO, RAID1C and CryFS.

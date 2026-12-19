@@ -229,7 +229,7 @@ body:has(dialog[open]) { overflow:hidden; }
 </form>
 <details class="reference" id="guide">
 <summary>Scope and exceptions</summary>
-<p>The inventory includes experimental cases. Check the <a href="../../DIRECTIVES/SPECS/CATALOGS/README.md">stable support catalog</a> before preparing a host. A selected case does not authorize a development kernel or an experimental driver.</p>
+<p>The inventory includes experimental cases. Use the target stable OS. Check the <a href="../../DIRECTIVES/SPECS/CATALOGS/README.md">support catalog</a> and <a href="../../DIRECTIVES/TEST_SUITES/FILESYSTEMS.md">installation requirements</a>. A selected case can require a component or operation missing from the release.</p>
 <p><strong>Core</strong> covers shared behavior across the eleven hosts. The V03 inventory includes reader cases for FreeBSD and OpenBSD. V10, R04 and R05 exclude macOS. R08 applies to hosts with a supported binary keyfile route, which excludes NetBSD.</p>
 <p><strong>Platform family</strong> covers shared Linux checks. Arch Linux D01 and Ubuntu D03 share an experimental UFS1 write procedure. <strong>Platform specific</strong> covers individual distributions and operating systems.</p>
 <p><strong>Selected</strong> counts unique package QA variants for this configuration before host checks. <strong>Excluded</strong> shows available variants that require additional permission or an assigned disk. Neither count is a test result.</p>

@@ -5,10 +5,13 @@ Use the installed distribution package. Use the actual login UID for payload I/O
 
 Use the [stable distribution kernel](../../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation).
 Only qualify OpenZFS where a supported package installation provides
-compatible tools and a matching module. Keep the experimental APFS,
-UFS1, UFS2 and HAMMER2 writers below inactive, including backing
-filesystems, L05 and the UFS workloads in D01–D06. Preserve native
-package checks and L08 refusal tests.
+compatible tools and a matching module. Test the stock drivers for
+ordinary Linux filesystems. Use [experimental cases](../FILESYSTEMS.md)
+for packaged extensions such as HAMMER2 on disposable images. Check the
+[operation limits](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+before testing APFS, UFS1, UFS2 or HAMMER2, including backing filesystems,
+L05 and D01–D06. Preserve package checks and L08 refusal tests even
+when the writer is unavailable.
 
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |

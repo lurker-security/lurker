@@ -10,7 +10,7 @@ read/write, close it normally and reopen it with the data intact.
 - Assess each applicable OS, filesystem, encryption backend and source kind.
   Record whether the filesystem is an inner filesystem or directory-vault
   backing storage. One passing backend does not qualify every combination.
-- The README filesystem table benchmarks VeraCrypt or native OS disk/container
+- The README filesystem table lists the ordinary options for VeraCrypt or native OS disk/container
   encryption. Assess directory-vault backings separately; their engine-specific
   restrictions do not lower a disk/container filesystem cell. Routine packages,
   drivers, configuration and matching kernel modules are prerequisites, not
@@ -21,6 +21,10 @@ read/write, close it normally and reopen it with the data intact.
   independently of whether the driver loads. Verify an upstream extension
   or patch through its documented installation path on the stock system.
   A working custom build left on a test machine gives no release credit.
+- For [experimental cases](FILESYSTEMS.md), record the installation path,
+  access mode, limitations and outcome on disposable data. Check read-only
+  imports independently of creation and writes. A pass establishes that
+  limited operation only. It does not remove an upstream warning.
 - Repeat affected checks when a platform update changes the available
   operations or module compatibility. A test on one Linux distribution
   cannot qualify the other five. Missing optional prerequisites block

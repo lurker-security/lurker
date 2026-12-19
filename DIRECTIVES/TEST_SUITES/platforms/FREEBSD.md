@@ -1,8 +1,9 @@
 # FreeBSD cases
 
-Keep HAMMER2 writes and APFS imports inactive.
-The procedures below include [experimental cases](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
-for reference only.
+Test packaged HAMMER2 writes on disposable images only. For experimental
+APFS import, verify that access remains read-only.
+Apply the [installation and test requirements](../FILESYSTEMS.md) and
+[operation limits](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
 
 Use the native amd64 package and the matching kernel modules. Use UFS2 for default backing tests.
 Test installed GELI and PEFS system integrations. Test the private VeraCrypt, gocryptfs, CryFS and Cryptomator engines.

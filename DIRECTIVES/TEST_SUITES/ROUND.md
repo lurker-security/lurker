@@ -12,9 +12,9 @@ Replace `BUILD_ID` with the operation ID printed by Build.
 The runner checks the assigned hosts directly. It never installs missing prerequisites or requires a previous installer run.
 
 The suite lists below describe the executable inventory, which also
-contains [experimental cases](CASE_SELECTION.md). For stable work,
-follow the [filesystem](FILESYSTEMS.md) and [encryption](ENCRYPTION.md)
-exclusions throughout. Do not provision a driver or change the host
+contains [experimental cases](CASE_SELECTION.md). Apply the
+[filesystem](FILESYSTEMS.md) and [encryption](ENCRYPTION.md) limits
+throughout. Do not provision a driver or change the host
 kernel just because a named suite lists it.
 
 ## Package console
@@ -220,7 +220,7 @@ Use `--suite linux-ntfs` for L04, the V01 LUKS1, LUKS2, and kernel-backed VeraCr
 Provide `mkntfs` and a writable kernel `ntfs3` or `ntfs` driver. A host with only the NTFS-3G userspace driver reports a block for this procedure.
 Use `--suite linux-exfat` for the V01 LUKS1, LUKS2, and kernel-backed VeraCrypt file cases and the V02 directory cases on plain exFAT backing. For V01, the suite checks the original volume serial, mapper, private mount, file hashes, and release after close. Provide `mkfs.exfat` and the exFAT driver for the running kernel.
 
-**Inactive.** The `linux-hammer2` suite defines V01 on LUKS1, LUKS2, and kernel-backed VeraCrypt. Each backend uses a separate regular file and a disposable loop device. The same selection runs V02 for CryFS, gocryptfs, and Cryptomator on plain HAMMER2. It assumes a writable HAMMER2 kernel driver and `newfs_hammer2`. The suite checks the volume checksum, UUID, original mount, payload, and release.
+**Experimental HAMMER2.** Requires a [delivered module and formatter](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths) and a Lurker package that enables the requested operation. Limit writes to disposable images. The `linux-hammer2` suite defines V01 on LUKS1, LUKS2, and kernel-backed VeraCrypt. Each backend uses a separate regular file and a disposable loop device. The same selection runs V02 for CryFS, gocryptfs, and Cryptomator on plain HAMMER2. It assumes a writable HAMMER2 kernel driver and `newfs_hammer2`. The suite checks the volume checksum, UUID, original mount, payload, and release.
 The Linux HAMMER2 driver can report an anonymous superblock device in the mount table and on the held descriptor. Match those two device numbers, the mount ID, and the inode.
 For V01, resolve the recorded mount source to the verified writable mapper. Verify the mapper's link to the original image and read its single-volume HAMMER2 header.
 For V02, match the recorded mount source to the verified whole loop device. Read the single-volume HAMMER2 header from the original backing image.
@@ -272,7 +272,7 @@ Use the packaged private VeraCrypt tools, `cryptsetup`, `losetup`, writable ext4
 The running kernel must support FUSE and dm-crypt. The login user needs access to `/dev/fuse` and passwordless sudo for the native loop inspection and privileged mode.
 Use `--suite linux-force` on a Linux host for the four smoke cases plus the two L03 credential cases. The script creates and replaces a private closed LUKS2 file. It verifies that the old file bytes stay the same and that the new file enters the directory in one rename after the write. It opens the new vault, writes fixed data, and tries the force command while the vault is open. The command must refuse it and preserve the mounted data. The script closes and removes the test fixture.
 
-**Inactive UFS2 cases.** The `linux-ufs2-namespace` suite includes the eight base cases, L05 with LUKS2 and the three directory engines, and V01 with LUKS1, LUKS2, and kernel-backed VeraCrypt on separate files and devices.
+**Experimental UFS2 cases.** Require a packaged driver and formatter and an enabled operation. The `linux-ufs2-namespace` suite includes the eight base cases, L05 with LUKS2 and the three directory engines, and V01 with LUKS1, LUKS2, and kernel-backed VeraCrypt on separate files and devices.
 For each directory case, format a private UFS2 image. Bind the native FUSE process and superblock to that image. Verify each namespace action and all five final digests. Close the vault and release the original UFS2 image and driver.
 The file cases use the installed CLI and the corrected UFS2 driver. They check namespace changes, five hashes after the last reopen, and driver exit after normal close. V01 also verifies access for the owner and an unrelated account and records the optional filesystem features.
 Each device case uses a loop with a separate 512 MiB backing file. The cases assume `makefs-freebsd`, dm-crypt, FUSE and the experimental UFS2 driver. The device cases check the original UFS2 filesystem, stop the driver with normal close, and release the loop. They give coverage for the owned block device path. For a physical sample, use its assigned physical device case.
@@ -283,7 +283,7 @@ Provide native loop and dm-crypt support, `cryptsetup`, `losetup`, writable ext4
 Use `--suite linux-wayland` for L07. The script starts a private Sway compositor with software rendering. It verifies a shared-memory buffer commit on the installed Lurker window. It sends one Tab press and release and verifies that the window receives both. It checks normal close on the same toplevel, application exit, and display release.
 Provide `sway`, `swaymsg`, and `wtype` on the selected Linux host.
 
-**Inactive UFS workloads.** The `distribution` suite includes four smoke cases and the host's assigned filesystem case D01–D06.
+**Conditional UFS workloads.** Keep disabled operations out of ordinary qualification. Never rebuild the host driver to enable writes. The `distribution` suite includes four smoke cases and the host's assigned filesystem case D01–D06.
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
 On all six Linux hosts, this selection also runs V01 on LUKS1, LUKS2, and VeraCrypt with native UFS1. V02 uses plain UFS1 backing for gocryptfs, CryFS, and Cryptomator. The suite checks the loaded UFS module, both accounts, and optional filesystem features. The workload assumes a writable UFS module and `makefs-freebsd`. When the verified build configuration disables UFS write support, the suite blocks the writable cases before they create a vault. The test records unknown build configuration separately and checks writable access on the owned fixture.
 

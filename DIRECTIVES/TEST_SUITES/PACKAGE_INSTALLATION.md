@@ -271,6 +271,8 @@ These development controls do not complete filesystem, device, desktop, recovery
 
 The same developer can prepare the host and run the suite. Check the files
 on the host directly. Do not require a separate installer record.
+Verify each deployed component against the [documented delivery route](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions).
+A developer's locally installed binary alone cannot qualify a release.
 
 For the Linux userspace filesystem helper, follow Lurker's installed search
 order. Look for `lurker-fs` in `/usr/local/libexec`, `/usr/local/bin`,
@@ -278,7 +280,8 @@ order. Look for `lurker-fs` in `/usr/local/libexec`, `/usr/local/bin`,
 resolved path and SHA-256. If its protocol differs from `lurker-userspace-5`,
 block the dependent cases. Do not select a later copy to get a passing probe.
 
-The following `linux-ufs2` checks are [inactive](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
+The following `linux-ufs2` checks apply to the [experimental writer](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+when an installable build enables it.
 They describe the retained driver at `/usr/local/bin/fuse-ufs`.
 Check root ownership of the protected files and match the executable SHA-256.
 Read the proof beside the resolved executable or in the component directory

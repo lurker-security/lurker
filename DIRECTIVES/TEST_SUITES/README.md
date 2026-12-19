@@ -43,9 +43,9 @@ pass requires verified results for all applicable cases and cleanup on eleven ho
 The two report views summarize the round and show individual assertions.
 
 Check the [QA catalog](CASE_SELECTION.md) before full dispatch. The
-generated inventory includes retained experiments. A selected row does
-not establish [stable eligibility](../SPECS/DEVELOPMENT.md) or authorize
-installing experimental prerequisites.
+generated inventory includes [experimental cases](FILESYSTEMS.md).
+Verify that the release exposes the operation and users can install its
+prerequisites on the selected stable OS.
 
 ## Coordinator specifications
 

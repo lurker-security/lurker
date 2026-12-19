@@ -3,11 +3,14 @@
 Create the case plan before contacting the hosts. Use the suite revision for selection and expected values.
 Never derive an expectation from the candidate, a tool probe, a previous pass or a model response.
 
-The full inventory includes pending and experimental cases. The
-[support catalog](../SPECS/CATALOGS/README.md) defines stable scope.
-Keep the case definitions for reference. Apply the selection rules below
-only to eligible operations for stable qualification. Keep refusal checks
-that exercise no experimental driver.
+The full inventory includes pending and experimental cases. Select by
+the [support catalog](../SPECS/CATALOGS/README.md), target and documented
+[delivery route](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions).
+Test the ordinary driver where it already provides the operation. Include
+experimental filesystem cases on the same stable target when the driver
+and application support the operation through a user installation.
+Report their scope separately. Preserve refusal checks for unavailable
+operations.
 
 The executable catalog still includes cases outside that scope. For
 example, DragonFly directory cases require writable FUSE and engines
