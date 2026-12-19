@@ -307,6 +307,7 @@ mod tests {
         let session = supervisor::read_record::<Session>(&directory, "fixture-session.json").unwrap().unwrap();
         let held = inherited(Some(descriptor), &session).unwrap().unwrap();
         supervisor::write_record(&directory, "guardian-ready.json", &true).unwrap();
+        std::io::Write::write_all(&mut std::io::stderr(), b"ready\n").unwrap();
         guard_until_requested(&directory, &session, &held).unwrap();
     }
 
@@ -319,10 +320,15 @@ mod tests {
         let state = root.join("session"); secure_dir(&state).unwrap();
         supervisor::write_record(&state, "fixture-session.json", &session).unwrap();
         let fd = file.as_raw_fd();
+        // The child's private stderr socket signals that it holds the original
+        // descriptor and has finished publishing the durable record.
+        let (mut ready, signal) = std::os::unix::net::UnixStream::pair().unwrap();
+        ready.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
         let mut command = Command::new(std::env::current_exe().unwrap());
         command.args(["--exact", "folder::fence::tests::guardian_subprocess", "--nocapture"])
             .env("LURKER_FENCE_UNIT_DIR", &state).env("LURKER_FENCE_UNIT_FD", fd.to_string())
-            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+            .stdin(Stdio::null()).stdout(Stdio::null())
+            .stderr(Stdio::from(std::os::fd::OwnedFd::from(signal)));
         unsafe {
             command.pre_exec(move || {
                 if libc::fcntl(fd, libc::F_SETFD, 0) == -1 { return Err(std::io::Error::last_os_error()); }
@@ -330,15 +336,23 @@ mod tests {
             });
         }
         let mut child = command.spawn().unwrap();
-        let started = Instant::now();
-        while !state.join("guardian-ready.json").exists() && started.elapsed() < Duration::from_secs(5) {
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        let ready = state.join("guardian-ready.json").exists();
+        drop(command);
+        let mut message = [0; 6];
+        let signaled = std::io::Read::read_exact(&mut ready, &mut message).is_ok();
         session.supervisor = process_identity(child.id());
-        // Child owns the inherited descriptor, and is still our unreaped child.
-        child.kill().unwrap(); child.wait().unwrap();
-        assert!(ready, "Guardian did not accept its inherited descriptor");
+        let accepted = signaled && message == *b"ready\n" && session.supervisor.is_some()
+            && matches!(supervisor::read_record::<bool>(&state, "guardian-ready.json"), Ok(Some(true)));
+        // Only terminate our own unreaped child. Never leave an inaccessible
+        // mode-zero fixture behind when a child fails before readiness.
+        let active = child.try_wait().unwrap().is_none();
+        if active {
+            child.kill().unwrap();
+            child.wait().unwrap();
+        }
+        if !accepted || !active {
+            cleanup(root, &file, 0o700);
+            panic!("Guardian did not accept its inherited descriptor");
+        }
         assert!(request_restore(&state, &session).unwrap_err().message.contains("descriptor was lost"));
         assert_eq!(target.metadata().unwrap().mode() & 0o7777, 0);
         if crate::effective_uid() != 0 { assert!(fs::write(target.join("plaintext"), b"forbidden").is_err()); }
