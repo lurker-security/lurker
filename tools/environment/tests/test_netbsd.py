@@ -49,10 +49,13 @@ class NetBSDSettingsTests(unittest.TestCase):
         identity = SimpleNamespace(sudo="/usr/pkg/bin/sudo", uid=123)
         for live, boot in ((262144, MIN_SOCKBUF), (MIN_SOCKBUF, 0), (MIN_SOCKBUF, 2 * MIN_SOCKBUF)):
             state = {"sbmax": live, "sbmax_at_boot": boot}
-            with self.subTest(**state), patch("lurker_lab.environment.netbsd.command") as command:
+            with self.subTest(**state), patch.object(netbsd, "trusted_path") as trust, \
+                 patch.object(netbsd, "command") as command:
                 command.return_value.stdout = json.dumps(state)
                 self.assertEqual(snapshot(identity), {"sbmax_ready": live >= MIN_SOCKBUF,
                                                       "sbmax_at_boot_ready": boot >= MIN_SOCKBUF})
+                trust.assert_called_once_with(netbsd.NATIVE_PYTHON)
+                self.assertEqual(command.call_args.args[0][2], netbsd.NATIVE_PYTHON)
                 self.assertEqual(command.call_args.args[0][-3:], ["inspect", "123", "4194304"])
 
     def test_repeat_and_read_only_verification(self):

@@ -12,6 +12,7 @@ from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import atomic_json
 from .packages import command
 from .profiles import load_profile
+from .protected_install import trusted_path
 
 
 # pkgsrc installs python3.X under the package name python3X.
@@ -119,6 +120,7 @@ print(json.dumps(observe()))
 
 
 def snapshot(identity, action="inspect"):
+    trusted_path(NATIVE_PYTHON)
     result = command([identity.sudo, "-n", NATIVE_PYTHON, "-I", "-S", "-c", SETTINGS, action, str(identity.uid),
                       str(MIN_SOCKBUF)])
     state = json.loads(result.stdout)
