@@ -1,6 +1,12 @@
 # Selectable privilege for LUKS and VeraCrypt file vaults
 
-Status — TODO
+Status — IN PROGRESS
+
+The [shared mode policy](../../SPECS/ARCHITECTURE.md) and
+[CLI and desktop controls](../../../docs/usage.md#luks-and-veracrypt-file-modes)
+are implemented. Keep package integration, the remaining security review and
+native release qualification open. A compiled route still needs its matching
+helpers and host prerequisites.
 
 Limit privilege selection to [implemented file vaults](PLATFORMS.md#current-implementations).
 Cover LUKS1, LUKS2 and VeraCrypt on all six Linux distributions, VeraCrypt
@@ -107,20 +113,6 @@ live session.
 
 ## 2. CLI and desktop
 
-- [ ] Add one value-taking option `--mode privileged|unprivileged` to the
-  shared action catalog and parser. Accept both option syntaxes and exactly
-  one value. Reject duplicates, unknown values, `auto`, and the removed
-  `--unprivileged` flag. Retain canonical methods `luks1`, `luks2` and
-  `veracrypt`. Update CLI general and per-action help.
-
-```text
-lurker create --method luks2 --mode unprivileged --size 4GiB vault.luks
-lurker open --method luks1 --mode privileged archive.luks
-lurker close archive.luks
-lurker mount --method veracrypt --mode unprivileged vault.hc /home/alex/vault
-lurker unmount /home/alex/vault
-```
-
 - [ ] Apply to `create`, `open`, `mount` and vault forms of `encrypt` and
   `decrypt`. Use the resolved method, including Linux default creation and
   positively identified LUKS headers. Keep the requirement to name
@@ -203,15 +195,12 @@ lurker unmount /home/alex/vault
 
 ## Delivery order
 
-1. Land the registry contract, migration tests and authority checks before
-   either frontend can offer a new route. First make current Linux paths
-   independently selectable and enforce explicit refusals on each target.
+1. Verify the registry contract, migration behavior, explicit refusals and
+   compatibility with existing sessions before release.
 2. Qualify Linux login-user LUKS2 and LUKS1 separately. In parallel, audit
    actual authority on existing macOS and BSD paths. Gate each new adapter
    independently. Keep unavailable modes disabled with a reason.
 3. Require security checks and native evidence for every advertised tuple.
-   Update [architecture](../../SPECS/ARCHITECTURE.md), catalog, setup, build
-   and test specifications with the corresponding implementation. Retire
-   the current no-selector rule only when clients ship together. Update
-   CLI help, generated action docs, README support matrix and migration notes.
+   Keep packages, migration notes, setup and test specifications consistent with the
+   [vault profiles](../../SPECS/CATALOGS/VAULTS.md) and protocol versions.
    Verify every task before retiring completed plans. Keep unresolved work explicit.

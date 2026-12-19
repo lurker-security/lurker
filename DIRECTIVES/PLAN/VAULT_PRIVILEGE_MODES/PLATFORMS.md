@@ -1,17 +1,19 @@
 # Vault engines and platform work
 
-Status — TODO
+Status — IN PROGRESS
 
 ## Current implementations
 
 This table lists the crypto paths in the [current file vault backends](../../SPECS/CATALOGS/VAULTS.md).
 A dash means no implementation. The columns describe execution authority.
-Availability of a user-facing selector and native qualification are separate.
+The [private Linux LUKS worker](../../../lurker/native/linux/luks/README.md)
+requires a matching installation. The Linux rows describe shared code.
+Distribution packaging and native qualification remain separate.
 
 | Platform | File vault | Privileged | Unprivileged |
 | --- | --- | --- | --- |
-| Linux × 6 | LUKS2 | cryptsetup and dm-crypt | — |
-| Linux × 6 | LUKS1 | cryptsetup and dm-crypt | — |
+| Linux × 6 | LUKS2 | cryptsetup and dm-crypt | Private `lurker-luks` and LKL |
+| Linux × 6 | LUKS1 | cryptsetup and dm-crypt | Private `lurker-luks` and LKL |
 | Linux × 6 | VeraCrypt | cryptsetup TCRYPT | Private VeraCrypt and LKL |
 | macOS | VeraCrypt | — | Upstream login session |
 | FreeBSD | VeraCrypt | Private VeraCrypt and md | — |
