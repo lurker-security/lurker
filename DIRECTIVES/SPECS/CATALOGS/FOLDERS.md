@@ -7,22 +7,24 @@ for platform coverage.
 
 ## Directory create profiles
 
-Engine versions describe the selected builds. [Review them each release](../DEVELOPMENT.md#release-updates)
-and verify existing vaults still open. An engine update need not change
-the on-disk format or create profile.
+The [folder builder](../../../tools/build/backends/build-folder-backends.py)
+selects gocryptfs and CryFS versions and patches. [Check existing vaults](../DEVELOPMENT.md#release-updates)
+when upgrading. Keep format settings separate from engine versions.
 
-- gocryptfs 2.7: native AES-256-GCM contents, EME names and HKDF; explicit scrypt `N=2^16` for password wrapping.
-- CryFS stable 1.0.3: AES-256-GCM, 16384-byte blocks and the stable upstream scrypt configuration. CryFS 2.x alpha is excluded.
-- Cryptomator format 8: upstream `SIV_GCM` suite (AES-SIV names, AES-GCM contents), with upstream scrypt key wrapping.
-- gocryptfs, CryFS and Cryptomator accept a password and their fixed format profile. They take no size, keyfile, alternate `--cipher` or destructive replacement option. PEFS has a separate native FreeBSD profile and module qualification.
-- FreeBSD PEFS: AES-256-XTS with PBKDF2/600000, a verifier chain in `.pefs.db` and profile metadata in `.pefs.conf`; password or binary keyfile. Requires the matching kernel module and native utility. Preserve these metadata files with the encrypted directory.
+| Method | New directory profile |
+| --- | --- |
+| gocryptfs | AES-256-GCM contents, EME names, HKDF and scrypt `N=2^16` for password wrapping |
+| Stable CryFS | AES-256-GCM, 16384-byte blocks and upstream scrypt settings |
+| Cryptomator format 8 | `SIV_GCM` with AES-SIV names, AES-GCM contents and upstream scrypt key wrapping |
+| FreeBSD PEFS | AES-256-XTS, PBKDF2 with 600000 iterations, verifier chain in `.pefs.db` and profile in `.pefs.conf` |
+
+All four accept passwords. Only PEFS also accepts a binary keyfile.
+Keep both PEFS metadata files with the directory. Directory creation
+takes no size, alternate cipher or replacement flag.
 
 ## Platform differences
 
-- **Linux** supports all three portable formats through the appropriate
-  local FUSE runtime. The [folder builder](../../../tools/build/backends/build-folder-backends.py)
-  selects the required patches per OS. A private copy of an existing engine
-  alone adds no new method.
+- **Linux** uses local FUSE for the three portable engines.
 - **macOS** uses local FUSE-T FSKit for all three. Upstream gocryptfs
   describes its macOS support as beta. Lurker supplies the specific local
   integration with the [selected FUSE-T helper](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
@@ -30,8 +32,8 @@ the on-disk format or create profile.
   Cryptomator uses its upstream FSKit provider.
   https://raw.githubusercontent.com/rfjakob/gocryptfs/master/README.md
 - **FreeBSD** supports basic gocryptfs upstream. Lurker corrects timestamp
-  changes to use the open file descriptor. CryFS uses unmodified 1.0.3.
-  PEFS requires a kernel module matching the installed kernel.
+  changes to use the open file descriptor. CryFS uses unmodified upstream
+  code. Lurker wraps PEFS from the kernel's matching `pefs-kmod` package.
 - FreeBSD Cryptomator uses the private native Java runtime and genuine FreeBSD/amd64
   FUSE3 provider as the login user. It requires managed close protocol 1: a
   correlated native FSID normal-unmount worker receipt and natural FUSE loop
@@ -63,22 +65,10 @@ the on-disk format or create profile.
 
 ## Experimental DragonFly BSD paths
 
-All three folder engines require [writable FUSE](FILESYSTEMS.md#experimental-paths).
-The stable package omits them. Reassess the native mount, write, sync
-and close operations on a stable OS before qualifying any engine.
-The retained adapters have the following behavior.
-
-- gocryptfs and Cryptomator run engine I/O as the login user with
-  authorized mount and close. Cryptomator uses jFUSE 0.7.3, upstream
-  jextract bindings and stock libfuse2.
-- DragonFly CryFS uses administrator authorization for the trusted private engine,
-  retaining upstream key allocation and memory locking. Stock libfuse's inherited
-  descriptor interface shares the existing native held-target mount/close path.
-  Creation initializes in protected root storage and reuses the shared invoking-user
-  publication code; the published vault is private to that account. Upstream
-  integrity state persists per caller under `/var/db/lurker-cryfs/`. Block-publication
-  durability and the 180-second startup allowance remain enabled. No custom locked
-  allocator/bootstrap is included. Verify the packaged lifecycle separately.
+The package omits directory engines until the stable system supports
+[writable FUSE](FILESYSTEMS.md#experimental-paths). See the inactive
+[prototypes](../../ROADMAP/DRAGONFLY_DIRECTORY_ENCRYPTION/README.md)
+and [jFUSE port](../../ROADMAP/DRAGONFLY_JFUSE_PORT/README.md).
 
 ## Backing filesystem limits
 
@@ -88,9 +78,8 @@ The retained adapters have the following behavior.
   https://raw.githubusercontent.com/cryfs/cryfs/1.0.3/README.md
 - **macOS CryFS** cannot publish new blocks exclusively on Apple's exFAT
   driver. The [macFUSE exFAT adapter](../../ENVIRONMENT_SETUP/native/macos/exfat-macfuse.md)
-  provides the missing operation for folder backing. Verify that the
-  patched driver is available as an installable package before relying
-  on this route. This restriction does not affect exFAT inside a disk image.
+  supplies that operation but still needs [release packaging](../../PLAN/OPTIONAL_STORAGE.md#release-delivery).
+  This restriction does not affect exFAT inside a disk image.
 - **OpenBSD and NetBSD CryFS** exclude exFAT backing because the required
   hard links are unavailable.
 - **FreeBSD PEFS** excludes NTFS after nested access fails with `EBADF`

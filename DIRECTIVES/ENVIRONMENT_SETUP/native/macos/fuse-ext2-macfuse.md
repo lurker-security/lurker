@@ -1,17 +1,10 @@
 # Experimental macOS ext4 backing
 
-This maintainer recipe describes a candidate for a stable OS. Follow the
-[filesystem limits](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
-For an experiment, use an installable driver or [supply the source, patch
-and build](../../../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
-with the release. Use disposable data only.
+**Use disposable data only.** The [upstream write warning](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+applies to both transports. This experiment uses macFUSE because FUSE-T
+FSKit lacks the hard links and exclusive rename that CryFS needs.
 
-The FUSE-T FSKit transport lacks the hard links and exclusive rename
-used for CryFS block publication. The macFUSE variant explored a
-different transport. Changing transport leaves the upstream writer's
-data-loss warning in effect.
-
-Use fuse-ext2 revision `ae35afb9ab08d87c66c1e021df792b3a7c4308b0`:
+This recipe uses fuse-ext2 revision `ae35afb9ab08d87c66c1e021df792b3a7c4308b0`.
 https://github.com/alperakcan/fuse-ext2
 
 Apply `fuse-ext2-macfuse-xattr.patch` only to the macFUSE variant. Its SDK uses a

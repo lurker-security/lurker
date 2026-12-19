@@ -23,26 +23,16 @@ need a working combination on the same OS and source type.
 
 ## Stable installation paths
 
-Apply the [filesystem source rules](../DEVELOPMENT.md#filesystem-sources)
-to each formatter, driver, extension and patch. A packaged formatter
-alone cannot supply missing kernel support. The [current create list](../../../lurker/crates/lurker-core/src/api.rs)
-limits the filesystems an installed driver can enable. Check both the
-application and driver. For separately built helpers, verify the
-[release package](../../BUILD_AND_PACKAGING/BUILD.md#experimental-filesystems-and-companion-packages)
-as well as the development recipe.
+Check the [creation options](../../../lurker/crates/lurker-core/src/api.rs),
+formatter and mount driver separately. See [release packaging work](../../PLAN/OPTIONAL_STORAGE.md#release-delivery)
+for helpers that Setup builds outside the main package.
 
 ### Linux
 
-All six distributions use the same filesystem policy. Use the kernel or
-stable packaged drivers and formatters for ext4, Btrfs, XFS, NTFS, exFAT
-and FAT32. Test these paths without replacement drivers. NTFS and exFAT both count as platform read/write support.
-
-OpenZFS is optional. Require stable utilities and a compatible module
-for the running distribution kernel. Prefer the distribution's packages,
-including automatic module builds. If the tools and module are
-incompatible on a distribution, leave ZFS unavailable there. Do not
-pin newer upstream ZFS to accommodate a different kernel. See [Linux setup](../../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation)
-and [open qualification work](../../PLAN/OPTIONAL_STORAGE.md#filesystem-support).
+Use the distribution drivers and formatters for ext4, Btrfs, XFS, NTFS,
+exFAT and FAT32. OpenZFS needs [compatible tools and a module](../../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation)
+for the running stable kernel. Leave ZFS unavailable where these are
+missing. Never force a newer upstream ZFS to fit a test kernel.
 
 [Unprivileged VeraCrypt](VAULTS.md#linux-unprivileged-veracrypt) adds
 regular-file access to ext4, Btrfs, XFS, NTFS, exFAT and FAT32 using
@@ -89,8 +79,8 @@ Keep the CGD recovery parameters with each image.
   copies the initialized metadata, checks it with read-only exfatfsck and
   refuses mounts whose volume or cluster heap exceeds the slice.
 - **HAMMER2** uses the optional [module and tools package](../../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#netbsd)
-  for NetBSD 11.1 GENERIC amd64. Load the matching module before selecting
-  HAMMER2. The data filesystem is `@DATA`.
+  for the running GENERIC kernel and architecture. Load the matching module
+  before selecting HAMMER2. The data filesystem is `@DATA`.
   https://github.com/kusumi/netbsd_hammer2
 
 ### DragonFly BSD
@@ -102,23 +92,19 @@ independently of writable FUSE.
 
 ## Experimental paths
 
-Use the [experimental support policy](../DEVELOPMENT.md#experimental-filesystem-support).
-Check delivery, safety and test results for the specific operation. An
-experimental label alone neither authorizes writes nor rules out packaging.
+Apply the [same delivery rules](../DEVELOPMENT.md#delivery-of-patches-and-extensions)
+to extensions for these operations. Use disposable data for experiments.
 
 - **Linux APFS.** No creation or writes. The writer warns of corruption.
   Only a separately qualified read-only import could enter stable scope.
   https://raw.githubusercontent.com/linux-apfs/linux-apfs-rw/80f5db04ecd3b240fee4c67829a5b5465f11f63f/README.rst
-- **Linux HAMMER2.** A reasonable extension where Linux lacks the
-  filesystem. The [builder](../../../tools/environment/scripts/build-linux-hammer2.py)
-  stages an upstream module and formatter. The current package omits
-  them and the application disables creation. Prefer a matching upstream package
-  or include the source, patches and built package in Lurker. Test writes
-  only on disposable images as upstream directs.
-  **FreeBSD HAMMER2** can use a matching platform package for experimental
-  evaluation. Its writes also remain experimental. The native DragonFly
-  implementation and the NetBSD port have separate support decisions.
+- **Linux HAMMER2.** The [builder](../../../tools/environment/scripts/build-linux-hammer2.py)
+  stages a module and formatter. The package omits both and Lurker disables
+  creation. Use a matching package or bundle the upstream sources, patches
+  and binaries for the stable kernel. Upstream limits writes to disposable images.
   https://raw.githubusercontent.com/jdmanring/linux_hammer2/84b431b67b26e8f0f56f23455ac063be52e31757/README.md
+- **FreeBSD HAMMER2.** Use the platform package matching the kernel.
+  Keep experimental writes on disposable images.
   https://raw.githubusercontent.com/freebsd/freebsd-ports/main/filesystems/hammer2/Makefile
 - **Linux UFS1.** The kernel marks `CONFIG_UFS_FS_WRITE` dangerous.
   Use only capabilities already present on the target. Never rebuild the
@@ -131,9 +117,7 @@ experimental label alone neither authorizes writes nor rules out packaging.
   address allocation and short writes and refuse directory moves between
   parents. The [Linux recipe](../../ENVIRONMENT_SETUP/native/linux-ufs2/README.md)
   has different safeguards. Neither writer is a standard create option.
-  Any experimental package must carry its fixes and respect upstream
-  data-loss warnings.
-  Native BSD UFS/FFS drivers are independent.
+  The upstream data-loss warning still applies.
   https://github.com/realchonk/fuse-ufs
 - **macOS and NetBSD ext4.** The `fuse-ext2` writer carries a data-loss
   warning. Limit experiments to disposable data. Keep ordinary writes
@@ -145,7 +129,5 @@ experimental label alone neither authorizes writes nor rules out packaging.
   enforcement and unchanged media before offering either reader.
   https://raw.githubusercontent.com/libyal/libfsapfs/main/README
   https://raw.githubusercontent.com/libyal/libfsxfs/main/README
-- **DragonFly BSD ext4, NTFS and exFAT.** The retained writers require
-  writable FUSE. Reconsider them when a supported stable kernel and
-  userland provide the required operations. Qualify each driver and
-  backend through a normal package installation before enabling writes.
+- **DragonFly BSD ext4, NTFS and exFAT.** Writes require writable FUSE.
+  Revisit each driver when the stable kernel and userland support it.

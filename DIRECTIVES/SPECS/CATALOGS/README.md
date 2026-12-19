@@ -125,14 +125,8 @@ filesystem **inside** an encrypted volume.
 | exFAT | Unprivileged RW | — | — | RW via [private ReFUSE](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-exfat) |
 | FAT32 | Unprivileged RW | — | — | — |
 
-The [NetBSD package](../../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#netbsd)
-leaves system libraries intact. [NTFS](FILESYSTEMS.md#netbsd) uses fixed
-ownership and modes and disallows named ACL changes. The optional HAMMER2
-package targets NetBSD 11.1 GENERIC amd64.
-
-[Remaining NetBSD checks](../../PLAN/NOTES.md#remaining-netbsd-qualification)
-cover CryFS and CGD with NTFS, exFAT and HAMMER2 on file containers and
-GPT data partitions.
+See [NetBSD access limits](FILESYSTEMS.md#netbsd) and
+[remaining checks](../../PLAN/NOTES.md#remaining-netbsd-qualification).
 
 ### Experimental support
 

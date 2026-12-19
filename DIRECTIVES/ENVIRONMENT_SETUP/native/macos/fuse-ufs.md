@@ -1,24 +1,13 @@
 # Experimental macOS UFS2 writer
 
-This maintainer recipe targets the stable OS. The current package omits
-the writer. Apply the [filesystem limits](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
-and [delivery rules](../../../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions).
-Review the patch set and supply a packaged build for any user-facing
-experiment. Restrict testing to disposable images.
+**Use disposable images only.** The upstream writer warns of data loss.
+The current package omits it. UFS2Tool formats the image and fuse-ufs
+mounts it. Both use BSD-2-Clause. Use separately installed native macFUSE.
 
-This development adapter combines a free formatter and a free writable driver.
-UFS2Tool creates the filesystem; fuse-ufs mounts it. Both are BSD-2-Clause.
-The packaged VeraCrypt engine uses native macFUSE, installed and approved
-separately. Network-backed FUSE-T builds are excluded.
-There is one mount/unmount action, with no selectable access mode.
-
-The upstream writer is **very experimental** and warns of data loss. Passing
-Lurker's ordinary payload workflow does not establish a complete or production
-quality UFS implementation. Cross-parent directory moves are explicitly refused
-before mutation because upstream does not update `..` and the parent link counts.
-Same-parent file/directory renames and cross-parent regular-file moves pass native
-controls. Extended attributes, ACLs, crash recovery and full metadata parity are
-unqualified. Use disposable data for development.
+The adapter refuses directory moves between parents because upstream
+leaves `..` and link counts stale. Same-parent renames and regular file
+moves work. Extended attributes, ACLs, crash recovery and full metadata
+preservation remain unverified.
 
 ## Pinned sources
 

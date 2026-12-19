@@ -1,21 +1,15 @@
 # Experimental Linux UFS2 driver and formatter
 
-The current Setup worker does not install these components. This
-maintainer recipe records inputs for the userspace driver. Reassess the
-upstream code and patch provenance before packaging. Apply the
-[delivery rules](../../../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
-to the driver and formatter. Preserve the BSD notice in `LICENSE.fuse-ufs`.
-Use disposable images and observe the [write limitations](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
+Setup omits this writer. Use [disposable images](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
+Before packaging, check patch origins and preserve the BSD notice in
+`LICENSE.fuse-ufs`.
 
 Upstream: https://github.com/realchonk/fuse-ufs
 
-Base upstream pin: `ee5c4a447da98220a11edb69a225d51379afc4fb`.
-The Ubuntu retained prerequisite source is
-`51f0f3cc5c1c68b2b1e93d23cfdd6e0d720c841f`, with the already reviewed
-NOREPLACE, file/directory barriers and readdir continuation patches. The
-retained-prerequisites.patch is the exact seven-file source diff from the public
-upstream pin to that local prerequisite pin; it makes the build reproducible
-without fetching an unpublished commit. The correction applies to either source because `rufs/src/ufs/balloc.rs` is identical
+This recipe reproduces the Ubuntu build. `retained-prerequisites.patch`
+recreates revision `51f0f3cc5c1c68b2b1e93d23cfdd6e0d720c841f` from the
+public commit below. It covers NOREPLACE, file and directory barriers and
+readdir continuation. Both revisions have the same `rufs/src/ufs/balloc.rs`
 (SHA256 `917fc29e0abb2c761e90877978c06e65b1f6c46671bee13f95a4f3a084e89c53`).
 
 Reproducible source build, using existing Rust and FUSE3 development prerequisites:
