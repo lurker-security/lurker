@@ -13,7 +13,7 @@ The ordinary Linux path uses authorized kernel mappings. Lurker adds
 [unprivileged regular files](#linux-unprivileged-veracrypt) on Linux and
 a private `lurker-tcplay` adapter for files and guarded GPT data partitions
 on DragonFly BSD. The latter uses the native device mapper and works
-independently of the development kernel's FUSE support.
+independently of writable FUSE.
 https://veracrypt.io/en/Supported%20Operating%20Systems.html
 
 Prefer LUKS2 for new Linux volumes. Keep LUKS1 for compatibility and
@@ -160,7 +160,7 @@ The defaults below apply to stable creation.
 - Creation sizes each FAT explicitly to cover the data clusters and the two reserved entries. Imports must also have enough FAT entries for their declared data region.
 - The core writes and syncs random data through the private staging file descriptor before vnode attachment. The private wrapper creates the VeraCrypt header on the attached, fully initialized file.
 - Accept a nonempty password of up to 64 UTF-8 bytes or one nonempty binary keyfile. VeraCrypt uses up to the first 1 MiB of keyfile contents. Both credentials enter the wrapper through its inherited input pipe.
-- FAT32 assigns private, per-mount ownership to the authorized invoking user. New HAMMER2 filesystems store that user's ownership and mode `0700`. Close syncs the verified ciphertext file after filesystem and mapper teardown and before vnode detach. Read-only VeraCrypt requests fail before vnode attachment because the DragonFly 6.4.2 device mapper does not enforce read-only writes.
+- FAT32 assigns private, per-mount ownership to the authorized invoking user. New HAMMER2 filesystems store that user's ownership and mode `0700`. Close syncs the verified ciphertext file after filesystem and mapper teardown and before vnode detach. Refuse read-only VeraCrypt requests before vnode attachment when the native mapper cannot enforce write protection.
 
 ## VeraCrypt Authentication Decision
 

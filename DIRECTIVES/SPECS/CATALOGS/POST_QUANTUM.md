@@ -1,9 +1,11 @@
 # Post-quantum support
 
-The tables cover the [stable Lurker catalog](README.md) on the latest stable
-OS releases with current official packages. They include Debian `contrib`,
-Homebrew on macOS and components shipped with Lurker. They exclude the AUR,
-third-party repositories, testing branches and private development builds.
+This assessment records a snapshot of the [stable Lurker catalog](README.md).
+It covers official platform packages including Debian `contrib`, components
+shipped with Lurker and, separately, the selected Homebrew tools on macOS.
+It excludes other third-party repositories, testing branches and private
+development builds. Follow the [dependency policy](../DEVELOPMENT.md)
+when refreshing this assessment.
 
 **December 2026** · Arch Linux, Debian 13, Ubuntu 26.10, Fedora 45,
 openSUSE 16.1, Gentoo stable, macOS 27, FreeBSD 15.2, OpenBSD 8.0,
@@ -60,8 +62,8 @@ Linux VeraCrypt privilege modes use the same encryption profile.
 
 The [directory profiles](FOLDERS.md#directory-create-profiles) use AES-256
 for file contents. gocryptfs, CryFS and Cryptomator use scrypt for password
-derivation. PEFS uses PBKDF2. On DragonFly BSD the portable engines
-require writable FUSE from the 6.5 development kernel.
+derivation. PEFS uses PBKDF2. The stable DragonFly BSD package omits the
+[folder engines that require writable FUSE](FOLDERS.md#experimental-dragonfly-bsd-paths).
 
 ## Single-file encryption
 

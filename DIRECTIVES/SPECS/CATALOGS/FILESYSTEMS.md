@@ -23,14 +23,24 @@ need a working combination on the same OS and source type.
 
 ## Stable installation paths
 
+Apply the [filesystem source rules](../DEVELOPMENT.md#filesystem-sources)
+to each formatter, driver, extension and patch. A packaged formatter
+alone cannot supply missing kernel support. A private adapter cannot
+qualify an experimental driver.
+
 ### Linux
 
 All six distributions use the same filesystem policy. Use the kernel or
 stable packaged drivers and formatters for ext4, Btrfs, XFS, NTFS, exFAT
 and FAT32. NTFS and exFAT both count as platform read/write support.
-OpenZFS needs a compatible kernel and module. Debian `contrib` and automatic
-module builds are eligible. Check that combination on each distribution
-before offering ZFS.
+
+OpenZFS is optional. Require stable utilities and a compatible module
+for the running distribution kernel. Prefer the distribution's packages,
+including automatic module builds. Verify a normal installation on each
+distribution before offering ZFS. If the supported versions do not work
+together, leave ZFS unavailable there. Do not pin newer upstream ZFS to
+accommodate a different kernel. See [Linux setup](../../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation)
+and [open qualification work](../../PLAN/OPTIONAL_STORAGE.md#filesystem-support).
 
 [Unprivileged VeraCrypt](VAULTS.md#linux-unprivileged-veracrypt) adds
 regular-file access to ext4, Btrfs, XFS, NTFS, exFAT and FAT32 using
@@ -85,8 +95,8 @@ Keep the CGD recovery parameters with each image.
 
 Use native UFS1 and HAMMER2. FAT32 covers VeraCrypt file exchange.
 Ordinary HAMMER2 read/write coverage does not establish recovery after
-power loss or storage exhaustion. The stable 6.4.2 system can use the
-native vault mappings independently of writable FUSE.
+power loss or storage exhaustion. Native vault mappings work
+independently of writable FUSE.
 
 ## Experimental paths
 
@@ -119,7 +129,7 @@ Keep the following paths inactive under the [development policy](../DEVELOPMENT.
   implementations as experimental.
   https://raw.githubusercontent.com/libyal/libfsapfs/main/README
   https://raw.githubusercontent.com/libyal/libfsxfs/main/README
-- **DragonFly BSD ext4, NTFS and exFAT.** The tested writable paths
-  depend on FUSE writes available in 6.5 development. The 6.4 kernel
-  disables the write operation. Keep those drivers out of stable workflows.
-  https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/DragonFly_RELEASE_6_4/sys/vfs/fuse/fuse_vnops.c#L1294
+- **DragonFly BSD ext4, NTFS and exFAT.** The retained writers require
+  writable FUSE. Reconsider them when a supported stable kernel and
+  userland provide the required operations. Qualify each driver and
+  backend through a normal package installation before enabling writes.

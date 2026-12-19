@@ -219,9 +219,8 @@ broker can never supply missing user-level cryptography.
 - [ ] Verify whether a maintained user-level provider can serve payload
   I/O without privileged vnode or mapper setup for the ciphertext. Header
   support alone is insufficient. A privileged formatter cannot fix this.
-  Require a stable local filesystem transport. Stock 6.4 FUSE writes are
-  disabled and `xdisk` is a remote service. Keep this mode disabled until
-  those conditions change or another eligible path is proven. Do not run
-  the retained development kernel workflow. Recheck LUKS1 separately
+  Require a stable local filesystem transport with verified writes.
+  Exclude remote services such as `xdisk`. Keep this mode disabled until
+  an eligible path passes on the stable OS. Recheck LUKS1 separately
   against its old cryptsetup implementation and SHA-256 profile.
   https://man.dragonflybsd.org/?command=xdisk&section=ANY

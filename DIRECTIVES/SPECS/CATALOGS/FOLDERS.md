@@ -58,9 +58,10 @@ for platform coverage.
 
 ## Experimental DragonFly BSD paths
 
-The 6.4.2 release lacks [writable FUSE](FILESYSTEMS.md#experimental-paths).
-Keep all three folder engines inactive on stable DragonFly BSD. The
-6.5 development work preserves the following behavior.
+All three folder engines require [writable FUSE](FILESYSTEMS.md#experimental-paths).
+The stable package omits them. Reassess the native mount, write, sync
+and close operations on a stable OS before qualifying any engine.
+The retained adapters have the following behavior.
 
 - gocryptfs and Cryptomator run engine I/O as the login user with
   authorized mount and close. Cryptomator uses jFUSE 0.7.3, upstream

@@ -6,15 +6,17 @@
 - **macOS** · Apple silicon
 - **BSD** · FreeBSD, OpenBSD, NetBSD and DragonFly BSD on x86-64
 
-Use the latest stable release of each platform. The six Linux distributions
-share a column. See [platform requirements](PLATFORMS.md) for differences.
+Use the [stable target and dependency rules](../DEVELOPMENT.md).
+The six Linux distributions share a column. Check package availability
+on each distribution separately. [Platform requirements](PLATFORMS.md#stable-installation)
+explain which engines ship with Lurker and which use installed tools.
 [Planned integrations](PLATFORMS.md#planned-integrations) include Windows,
 BitLocker, EFS and securefs.
 
 - **Platform or upstream support** comes with the OS, a platform repository
   or a stable upstream release.
 - **Lurker-provided support** adds a capability through Lurker's own
-  integration or patches. The same method can appear in both tables.
+  integration or eligible upstream patches. The same method can appear in both tables.
 - **Experimental support** stays out of stable builds. These entries describe
   retained work, including drivers that require a development OS.
 
@@ -74,9 +76,9 @@ It supports neither exFAT backing nor SQLite WAL.
 
 | Encryption method | DragonFly BSD |
 | --- | --- |
-| gocryptfs | 6.5 development |
-| CryFS 1.x | 6.5 development |
-| Cryptomator | 6.5 development |
+| gocryptfs | Requires writable FUSE |
+| CryFS 1.x | Requires writable FUSE |
+| Cryptomator | Requires writable FUSE |
 
 ## Single-file encryption
 
@@ -112,7 +114,7 @@ affected operation only.
 | NTFS | RW | RW | RW | RW | — | — |
 | exFAT | RW | RW | RW | RW | — | — |
 | FAT32 | RW | RW | — | — | RW | RW |
-| ZFS / OpenZFS | RW | RW | RW | — | RW | — |
+| ZFS / OpenZFS | [RW where available](FILESYSTEMS.md#linux) | RW | RW | — | RW | — |
 
 ### Lurker-provided support
 
@@ -139,11 +141,11 @@ containers and GPT data partitions.
 
 | Filesystem | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD |
 | --- | --- | --- | --- | --- | --- | --- |
-| ext4 | — | Writes | — | — | Writes | 6.5 development |
+| ext4 | — | Writes | — | — | Writes | Writable FUSE |
 | XFS | — | — | — | RO | — | — |
 | APFS | Writes | — | RO | RO | — | — |
 | UFS1 / FFSv1 | Writes | — | — | — | — | — |
 | UFS2 / FFSv2 | Writes | Writes | — | — | — | — |
 | HAMMER2 | Writes | — | Writes | — | — | — |
-| NTFS | — | — | — | — | — | 6.5 development |
-| exFAT | — | — | — | — | — | 6.5 development |
+| NTFS | — | — | — | — | — | Writable FUSE |
+| exFAT | — | — | — | — | — | Writable FUSE |
