@@ -33,10 +33,10 @@ sudo install -o root -g wheel -m 0555 /absolute/output/lkl/lklfuse /usr/local/sb
 sudo /usr/local/sbin/lklfuse-host-guardian --freebsd-guardian-version
 ```
 
-The marker must be `freebsd-lkl-guardian-5`; an old stock lklfuse binary cannot
-satisfy this contract. The driver and native FUSE remain external dependencies,
-not private Lurker encryption engines. Every privileged executable and ancestor
-must be administrator-controlled. No user-owned build executable is elevated.
+The marker must be `freebsd-lkl-guardian-5`. The installed package supplies
+`/usr/local/libexec/lurker/filesystems/lklfuse-host-guardian`. Lurker
+prefers this path. Every privileged executable and ancestor must be
+administrator-controlled.
 
 Setup installs the guardian as a root-owned regular executable at
 `/usr/local/sbin/lklfuse-host-guardian`. If a previous setup used a symbolic link

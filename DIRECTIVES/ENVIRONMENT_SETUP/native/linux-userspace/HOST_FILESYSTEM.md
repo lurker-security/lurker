@@ -65,25 +65,19 @@ configuration bytes remain unchanged after rebuilding host objects. This option
 does not adopt arbitrary old objects or relabel an earlier build. Without a
 qualified cache receipt, build from fresh sources. No UFS1 configuration is added.
 
-An administrator reviews the source/configuration, licenses, native FUSE ABI and
-loader dependencies, then installs the executable with mode 0755 at
-`/usr/local/libexec/lurker-fs` and retains its manifest/notices separately under
-`/usr/local/share/lurker-fs`. All executable ancestors must be root-owned and
-not writable by group or others. Install FUSE and `fusermount3` through the host
-package manager. No private FUSE library is copied by this recipe. Drain active
-sessions before replacing the host driver; never replace a running binary.
+The installed package supplies `libexec/lurker/filesystems/lurker-fs` under
+the same prefix as `bin/lurker`. Install FUSE and `fusermount3` through
+the host package manager. Setup installs a separate development copy at
+`/usr/local/libexec/lurker-fs`. Lurker prefers the packaged helper and
+checks root ownership and write permissions along the resolved path.
+Drain active sessions before replacing the helper.
 
-Lurker checks the host helper independently of its private crypto directory.
-Other fixed locations are `/usr/local/bin/lurker-fs`, `/usr/libexec/lurker-fs`
-and `/usr/bin/lurker-fs`. It requires `lurker-userspace-5`. Ordinary upstream
-`lklfuse` is not a drop-in substitute: the integration includes source locking,
-caller ownership, readiness/drain acknowledgements and virtual-block flush
-forwarding to the actual host backing descriptor. Native qualification must
-verify ordinary payload persistence, namespace behavior and host-FD fsync/error
-propagation; an LKL-only fsync call is insufficient evidence.
+Require `lurker-userspace-5` for source locking, caller ownership,
+readiness and drain acknowledgements, and virtual-block flush forwarding
+to the backing file descriptor. Verify payload persistence, namespace
+behavior and host fsync error propagation.
 
-The private crypto transport remains protocol 4; the external filesystem driver
-must provide protocol 5 for new create/mount operations. Older combined SDKs
+The private crypto transport uses protocol 4. Older combined SDKs
 need an explicit upgraded filesystem-helper override for development. Existing
 owned protocol-4 sessions can still close without either backend executable.
 

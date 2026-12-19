@@ -8,11 +8,10 @@ Use the builder's host FLUSH and symbol checks. Build the native
 formatter dependencies with `tools/environment/scripts/build-macos-ntfs2btrfs.py`
 and `tools/environment/scripts/build-macos-xfsprogs.py`.
 
-Install the guardian under
-`/usr/local/libexec/lurker-filesystems/native-guardian-v2`, containing
-`lklfuse-macfuse`, `mkfs.xfs`, `mkntfs` and `ntfs2btrfs`. It may be an
-administrator-controlled link to a versioned protected prefix. Every resolved
-component and ancestor must be root-owned without group/other write access.
-Use the trusted installer to copy the reviewed files. Run drivers and
-formatters as the login user, never through sudo.
+The app ships `lklfuse-macfuse`, `mkfs.xfs`, `mkntfs` and `ntfs2btrfs`
+in `Contents/Helpers`. Use an administrator-controlled app or have an
+administrator copy the four tools to
+`/usr/local/libexec/lurker-filesystems/native-guardian-v2`.
+Each resolved component and ancestor must be root-owned without group or
+other write access. Run the tools as the login user.
 Install and approve macFUSE separately.
