@@ -16,6 +16,11 @@ def version(lock, artifact):
     return jar(lock, artifact).removeprefix(artifact + "-").removesuffix(".jar")
 
 
+def patch_inputs(lock, artifact):
+    """Pair the source classifier with its locked binary JAR."""
+    return f"org.cryptomator:{artifact}:{version(lock, artifact)}:jar:sources", jar(lock, artifact)
+
+
 def bindings(lock):
     return jar(lock, "jfuse-api"), jar(lock, "fuse-nio-adapter")
 

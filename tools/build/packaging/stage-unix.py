@@ -565,7 +565,8 @@ def verify_cryptomator_patches(root, manifest, source, lock):
         if not isinstance(record, dict):
             fail("Cryptomator Linux patch module record is invalid")
         module = entry.get("module")
-        if module not in allowed or (entry.get("artifact"), entry.get("base_jar")) != tuple(allowed[module]):
+        if (module not in allowed or
+                (entry.get("artifact"), entry.get("base_jar")) != cryptomator.patch_inputs(lock, allowed[module])):
             fail("Cryptomator Linux patch module is unreviewed")
         if any(record.get(key) != value for key, value in entry.items()):
             fail("Cryptomator Linux patch record differs from source")

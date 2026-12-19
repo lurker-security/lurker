@@ -62,9 +62,7 @@ def linux_patch_configuration(project: Path) -> list[dict]:
         if not isinstance(module, str) or module in seen or module not in LINUX_PATCH_MODULES:
             raise SystemExit("Unreviewed or duplicate Linux Cryptomator patch module")
         seen.add(module)
-        name = LINUX_PATCH_MODULES[module]
-        artifact = f"org.cryptomator:{name}:{jars.version(lock, name)}:jar:sources"
-        if (entry.get("artifact"), entry.get("base_jar")) != (artifact, jars.jar(lock, name)):
+        if (entry.get("artifact"), entry.get("base_jar")) != jars.patch_inputs(lock, LINUX_PATCH_MODULES[module]):
             raise SystemExit("Linux Cryptomator patch does not match its pinned module")
         if not isinstance(entry["source_sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", entry["source_sha256"]):
             raise SystemExit("Linux Cryptomator source checksum is missing")

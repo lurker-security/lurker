@@ -1016,8 +1016,11 @@ Version needs section '.gnu.version_r' contains 2 entries:
         source = mock.Mock()
         source.files.return_value = list(inputs)
         source.read.side_effect = inputs.__getitem__
-        source.constant.return_value = {module: (entry["artifact"], entry["base_jar"])}
+        inputs["tools/build/backends/build-cryptomator.py"] = (SCRIPT.parents[1] / "backends/build-cryptomator.py").read_bytes()
+        source.constant.side_effect = lambda path, key: stager.Source.constant(source, path, key)
         stager.verify_cryptomator_patches(self.root, manifest, source, lock)
+        with self.assertRaisesRegex(ValueError, "module is unreviewed"):
+            stager.verify_cryptomator_patches(self.root, manifest, source, {"sha256": {"cryptofs-999.jar": "other"}})
         for file, message in ((base, "base module differs"), (binary, "binary differs"), (archive, "upstream source differs")):
             original = file.read_bytes()
             file.write_bytes(b"changed")
