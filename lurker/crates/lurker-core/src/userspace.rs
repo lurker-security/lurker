@@ -21,6 +21,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const CRYPTO_HELPER_VERSION: &str = "lurker-userspace-4";
+const LUKS_HELPER_VERSION: &str = "lurker-luks-2";
 const FILESYSTEM_HELPER_VERSION: &str = "lurker-userspace-5";
 const READY_TIMEOUT: Duration = Duration::from_secs(45);
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
@@ -117,10 +118,11 @@ fn run_inner(command: CommandAction, output: Output, source_only: bool) -> AppRe
     }
     validate_command(&command)?;
     let runtime = Runtime::lock()?;
-    let tools = Tools::for_operation(
-        !matches!(command, CommandAction::Unmount(_)),
-        !matches!(&command, CommandAction::Mount(c) if c.open_only),
-    )?;
+    let tools = match &command {
+        CommandAction::Unmount(_) => Tools::for_operation(None, false)?,
+        CommandAction::Mount(c) => Tools::for_operation(Some(c.volume_type), !c.open_only)?,
+        _ => Tools::for_operation(Some(command.volume_type()), true)?,
+    };
     match command {
         CommandAction::Create(c) => create(&runtime, &tools, c, output),
         CommandAction::Mount(c) => mount(&runtime, &tools, c, output),
@@ -490,26 +492,31 @@ mod split_helper_tests {
 
     #[test]
     fn readiness_probes_bound_output_and_reject_old_protocols() {
-        let path = std::env::temp_dir().join(format!("lurker-probe-{}", std::process::id()));
-        for (body, valid) in [
-            ("printf 'lurker-userspace-4\\n'", true),
-            ("printf 'lurker-userspace-3\\n'", false),
-            ("exec /bin/sleep 10", false),
-            (
-                "while :; do printf xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx; done",
-                false,
-            ),
-        ] {
+        let dir = tempfile::tempdir().unwrap();
+        let checks = [
+            ("printf 'lurker-userspace-4\\n'", CRYPTO_HELPER_VERSION, true),
+            ("printf 'lurker-userspace-3\\n'", CRYPTO_HELPER_VERSION, false),
+            ("exec /bin/sleep 10", CRYPTO_HELPER_VERSION, false),
+            ("while :; do printf xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx; done", CRYPTO_HELPER_VERSION, false),
+            ("printf 'lurker-userspace-4\\n'", FILESYSTEM_HELPER_VERSION, false),
+            ("printf 'lurker-userspace-5\\n'", FILESYSTEM_HELPER_VERSION, true),
+            ("printf 'lurker-userspace-5\\n'", CRYPTO_HELPER_VERSION, false),
+            ("printf 'lurker-luks-1\\n'", LUKS_HELPER_VERSION, false),
+            ("printf 'lurker-luks-2\\n'", LUKS_HELPER_VERSION, true),
+            ("printf 'lurker-luks-2\\nextra\\n'", LUKS_HELPER_VERSION, false),
+        ];
+        for (index, (body, protocol, valid)) in checks.into_iter().enumerate() {
+            let path = dir.path().join(format!("probe-{index}"));
             fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
             fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
-            assert_eq!(probe_helper(&path, CRYPTO_HELPER_VERSION).is_ok(), valid);
+            let result = probe_helper(&path, protocol);
+            if valid {
+                result.unwrap_or_else(|e| panic!("{protocol} probe {index} failed: {}", e.message));
+            } else {
+                let message = result.unwrap_err().message;
+                assert!(message.contains(protocol), "{message}");
+            }
         }
-        fs::write(&path, "#!/bin/sh\nprintf 'lurker-userspace-4\\n'\n").unwrap();
-        assert!(probe_helper(&path, FILESYSTEM_HELPER_VERSION).is_err());
-        fs::write(&path, "#!/bin/sh\nprintf 'lurker-userspace-5\\n'\n").unwrap();
-        assert!(probe_helper(&path, FILESYSTEM_HELPER_VERSION).is_ok());
-        assert!(probe_helper(&path, CRYPTO_HELPER_VERSION).is_err());
-        fs::remove_file(path).unwrap();
     }
 
     #[test]
@@ -637,14 +644,13 @@ mod split_helper_tests {
 }
 
 pub(crate) fn veracrypt_program() -> AppResult<PathBuf> {
-    Ok(Tools::resolve(true)?.crypto)
+    Ok(Tools::for_operation(Some(VolumeType::Veracrypt), false)?.crypto)
 }
 
 /// Check installed login-user prerequisites without creating state or opening storage.
 /// Root never resolves or executes user-configured helper probes.
 pub fn unprivileged_veracrypt_readiness() -> AppResult<()> {
-    require_login_user(crate::effective_uid())?;
-    Tools::resolve(true).map(|_| ())
+    veracrypt_readiness(true)
 }
 
 fn require_login_user(uid: u32) -> AppResult<()> {
@@ -657,7 +663,7 @@ fn require_login_user(uid: u32) -> AppResult<()> {
 }
 
 pub(crate) fn veracrypt_readiness(needs_filesystem: bool) -> AppResult<()> {
-    Tools::for_operation(true, needs_filesystem).map(|_| ())
+    Tools::for_operation(Some(VolumeType::Veracrypt), needs_filesystem).map(|_| ())
 }
 
 fn crypto_path(directories: &[PathBuf]) -> AppResult<PathBuf> {
@@ -666,13 +672,17 @@ fn crypto_path(directories: &[PathBuf]) -> AppResult<PathBuf> {
         .ok_or_else(|| AppError::new("Private VeraCrypt crypto helper is missing. Install a Lurker package with unprivileged crypto support."))
 }
 
+#[cfg(test)]
 fn helper_paths(
     crypto_directories: &[PathBuf],
     filesystem_override: Option<PathBuf>,
     legacy_directory: Option<&Path>,
     host_candidates: &[PathBuf],
 ) -> AppResult<(PathBuf, PathBuf)> {
-    let crypto = crypto_path(crypto_directories)?;
+    Ok((crypto_path(crypto_directories)?, filesystem_path(filesystem_override, legacy_directory, host_candidates)?))
+}
+
+fn filesystem_path(filesystem_override: Option<PathBuf>, legacy_directory: Option<&Path>, host_candidates: &[PathBuf]) -> AppResult<PathBuf> {
     let filesystem = if let Some(path) = filesystem_override {
         path
     } else if let Some(directory) = legacy_directory {
@@ -687,7 +697,7 @@ fn helper_paths(
             "Configured host filesystem helper is not executable.",
         ));
     }
-    Ok((crypto, filesystem))
+    Ok(filesystem)
 }
 
 fn probe_helper(program: &Path, version: &str) -> AppResult<()> {
@@ -739,66 +749,64 @@ fn probe_helper(program: &Path, version: &str) -> AppResult<()> {
     if !valid {
         let _ = child.kill();
         let _ = child.wait();
-        return Err(AppError::new(format!("Incompatible or unresponsive userspace helper: {}. Expected {version}; install protocol-4 crypto and protocol-5 host filesystem components.", program.display())));
+        return Err(AppError::new(format!("Incompatible or unresponsive userspace helper: {}. Expected {version}. Install the matching component.", program.display())));
     }
     Ok(())
 }
 
 impl Tools {
-    fn resolve(backends_needed: bool) -> AppResult<Self> {
-        Self::for_operation(backends_needed, true)
-    }
-
-    fn for_operation(backends_needed: bool, needs_filesystem: bool) -> AppResult<Self> {
+    // An ordinary close only needs fusermount3. Journal recovery may need
+    // the filesystem driver, but never reopens crypto or accepts credentials.
+    fn for_operation(crypto: Option<VolumeType>, needs_filesystem: bool) -> AppResult<Self> {
         require_login_user(crate::effective_uid())?;
-        let fusermount = find_program("fusermount3")?;
-        if !backends_needed {
-            return Ok(Self {
-                crypto: PathBuf::new(),
-                filesystem: PathBuf::new(),
-                fusermount,
-            });
-        }
+        let mut tools = Self {
+            crypto: PathBuf::new(),
+            filesystem: PathBuf::new(),
+            fusermount: crate::trusted_system_executable("fusermount3")?,
+        };
         let legacy = std::env::var_os("LURKER_USERSPACE_DIR").map(PathBuf::from);
-        let directories = if let Some(path) = &legacy {
-            vec![path.clone()]
-        } else {
-            let mut paths = Vec::new();
-            if let Ok(exe) = std::env::current_exe() {
-                if let Some(parent) = exe.parent() {
-                    paths.push(parent.join("userspace"));
-                    paths.push(parent.join("backends"));
-                    paths.push(parent.join("../libexec/lurker/backends"));
+        if let Some(kind) = crypto {
+            let mut directories = Vec::new();
+            if let Some(path) = &legacy {
+                directories.push(path.clone());
+            } else {
+                if let Ok(exe) = std::env::current_exe() {
+                    if let Some(parent) = exe.parent() {
+                        directories.push(parent.join("backends"));
+                        directories.push(parent.join("../libexec/lurker/backends"));
+                        directories.push(parent.join("userspace"));
+                    }
                 }
+                directories.push("/usr/lib/lurker/backends".into());
+                directories.push("/usr/lib/lurker/userspace".into());
             }
-            paths.push("/usr/lib/lurker/userspace".into());
-            paths
-        };
-        if !needs_filesystem {
-            let crypto = crypto_path(&directories)?;
-            probe_helper(&crypto, CRYPTO_HELPER_VERSION)?;
-            return Ok(Self { crypto, filesystem: PathBuf::new(), fusermount });
+            let (path, version) = match kind {
+                VolumeType::Luks1 | VolumeType::Luks => {
+                    let helper = directories.iter().map(|p| p.join("lurker-luks"))
+                        .find(|p| executable(p))
+                        .ok_or_else(|| AppError::new("Missing private LUKS sector provider."))?;
+                    (helper, LUKS_HELPER_VERSION)
+                }
+                VolumeType::Veracrypt | VolumeType::Auto => (crypto_path(&directories)?, CRYPTO_HELPER_VERSION),
+                _ => return Err(AppError::new("Unsupported login-user vault provider.")),
+            };
+            probe_helper(&path, version)?;
+            tools.crypto = path;
         }
-        let host_candidates = [
-            "/usr/local/libexec/lurker-fs",
-            "/usr/local/bin/lurker-fs",
-            "/usr/libexec/lurker-fs",
-            "/usr/bin/lurker-fs",
-        ]
-        .map(PathBuf::from);
-        let (crypto, filesystem) = helper_paths(
-            &directories,
-            std::env::var_os("LURKER_FILESYSTEM_HELPER").map(PathBuf::from),
-            legacy.as_deref(),
-            &host_candidates,
-        )?;
-        let tools = Self {
-            crypto,
-            filesystem,
-            fusermount,
-        };
-        probe_helper(&tools.crypto, CRYPTO_HELPER_VERSION)?;
-        probe_helper(&tools.filesystem, FILESYSTEM_HELPER_VERSION)?;
+        if needs_filesystem {
+            let host_candidates = [
+                "/usr/local/libexec/lurker-fs",
+                "/usr/local/bin/lurker-fs",
+                "/usr/libexec/lurker-fs",
+                "/usr/bin/lurker-fs",
+            ].map(PathBuf::from);
+            tools.filesystem = filesystem_path(
+                std::env::var_os("LURKER_FILESYSTEM_HELPER").map(PathBuf::from),
+                legacy.as_deref(),
+                &host_candidates,
+            )?;
+            probe_helper(&tools.filesystem, FILESYSTEM_HELPER_VERSION)?;
+        }
         Ok(tools)
     }
 }
@@ -1403,7 +1411,7 @@ fn unmount(
             return Err(error);
         }
         output.warn("The filesystem stopped unexpectedly. Recovering its journal before closing the encrypted image.");
-        let backends = Tools::resolve(true)?;
+        let backends = Tools::for_operation(None, true)?;
         OpenOptions::new()
             .write(true)
             .create(true)
