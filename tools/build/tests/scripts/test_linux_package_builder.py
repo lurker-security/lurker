@@ -25,7 +25,7 @@ class NativeSelection(unittest.TestCase):
         self.manifest = {"selected_backends": sorted(builder.REQUIRED_BACKENDS),
                          "bundled_artifacts": sorted(builder.REQUIRED_ARTIFACTS),
                          "desktop_runtime": {"renderer": "software"},
-                         "userspace_filesystem": {"bundled": False, "helper": "lurker-fs", "protocol": 5,
+                         "userspace_filesystem": {"bundled": True, "helper": "lurker-fs", "protocol": 5,
                             "contract": "private-crypto-external-filesystem"}}
 
     def test_native_layout_and_rpm_own_only_the_desktop_files(self):
@@ -51,7 +51,16 @@ class NativeSelection(unittest.TestCase):
         for artifact in builder.VERACRYPT_ARTIFACTS:
             with self.subTest(artifact=artifact):
                 self.manifest["bundled_artifacts"] = sorted(builder.REQUIRED_ARTIFACTS | {artifact})
+                if artifact == "veracrypt-userspace":
+                    with self.assertRaisesRegex(ValueError, "executable"):
+                        builder.require_full_package(self.prefix, self.manifest)
+                    helper = self.prefix / builder.STAGE.filesystem_delivery.LINUX_BINARY
+                    helper.parent.mkdir(parents=True)
+                    helper.write_bytes(b"helper")
+                    helper.chmod(0o755)
                 builder.require_full_package(self.prefix, self.manifest)
+                if artifact == "veracrypt-userspace":
+                    helper.unlink()
 
     def test_rejects_missing_ambiguous_and_unknown_artifacts(self):
         for extra in (set(), builder.VERACRYPT_ARTIFACTS, {"veracrypt-create", "unknown"}):
@@ -60,7 +69,7 @@ class NativeSelection(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "full Linux package"):
                     builder.require_full_package(self.prefix, self.manifest)
 
-    def test_rejects_bundled_filesystem_or_fuse_and_missing_contract(self):
+    def test_rejects_misplaced_helper_or_fuse_and_missing_contract(self):
         self.manifest["bundled_artifacts"].append("veracrypt-userspace")
         for name in ("lurker-fs", "lklfuse", "libfuse3.so.4"):
             path = self.prefix / name; path.write_bytes(b"forbidden")
@@ -68,10 +77,10 @@ class NativeSelection(unittest.TestCase):
                 builder.require_full_package(self.prefix, self.manifest)
             path.unlink()
         self.manifest["userspace_filesystem"]["protocol"] = 4
-        with self.assertRaisesRegex(ValueError, "external host filesystem contract"):
+        with self.assertRaisesRegex(ValueError, "bundled filesystem contract"):
             builder.require_full_package(self.prefix, self.manifest)
         del self.manifest["userspace_filesystem"]
-        with self.assertRaisesRegex(ValueError, "external host filesystem contract"):
+        with self.assertRaisesRegex(ValueError, "bundled filesystem contract"):
             builder.require_full_package(self.prefix, self.manifest)
 
     def test_requires_all_products_and_desktop_runtime(self):

@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import DIRECTORY
-    from lurker_lab.common.recipes import folders
+    from lurker_lab.common.recipes import filesystem_delivery, folders
     from lurker_lab.common.recipes.veracrypt import bsd_sources
 finally:
     sys.path.pop(0)
@@ -1519,6 +1519,10 @@ def stage(args):
                         copied_file(name, target / name)
         if system == "NetBSD":
             stage_netbsd_providers(prefix, args.netbsd_fuse, source)
+        elif system == "FreeBSD" and selected & {"geli", "veracrypt"}:
+            filesystem_delivery.stage_freebsd(prefix, source)
+        elif "veracrypt-userspace" in artifacts:
+            filesystem_delivery.stage_linux(prefix, source, args.filesystem_sources)
         dependencies = audit_dependencies(prefix)
         host_fuse = {}
         if "veracrypt-bsd" in artifacts:
@@ -1539,8 +1543,8 @@ def stage(args):
                     "selected_backends": sorted(selected), "bundled_artifacts": sorted(artifacts),
                     "host_tools": requirements, "native_dependencies": dependencies, "host_fuse": host_fuse,
                     "host_libraries": host_libraries,
-                    "userspace_filesystem": ({"bundled": False, "helper": "lurker-fs", "protocol": 5,
-                        "contract": "private-crypto-external-filesystem"} if "veracrypt-userspace" in artifacts else None),
+                    "userspace_filesystem": (filesystem_delivery.LINUX_CONTRACT
+                                             if "veracrypt-userspace" in artifacts else None),
                     "desktop_authorization": authorization,
                     "desktop_runtime": desktop_display_requirements(system, args.desktop),
                     "host_tool_requirements": {backend: TOOLS.get(system, {}).get(backend, []) for backend in sorted(selected)},
@@ -1561,7 +1565,7 @@ def stage(args):
                             ["Cryptomator requires the separately installed native libfuse2, fuse module and administrator-authorized mount/close; Java is private"]
                             if system == "DragonFly" else ["Cryptomator's qualified Linux adapter requires libfuse3 and fusermount3"])
                            if "cryptomator" in selected else [])
-                        + (["VeraCrypt userspace requires host FUSE/fusermount3 and a separately installed protocol-5 lurker-fs filesystem driver"] if "veracrypt-userspace" in artifacts else [])
+                        + (["VeraCrypt userspace uses the packaged lurker-fs helper and host FUSE3/fusermount3"] if "veracrypt-userspace" in artifacts else [])
                         + (["VeraCrypt's creator requires the declared native host FUSE userspace ABI; FUSE libraries remain external prerequisites"]
                            if any(host_libraries.values()) else [])
                         + (["VeraCrypt requires the declared native host FUSE2 userspace library and kernel interface"] if "veracrypt-bsd" in artifacts else [])
@@ -1618,6 +1622,7 @@ def main():
     record_parser.add_argument("--cargo-log", type=Path, help="Collect Rust dependency notices from this Cargo JSON build log")
     stage_parser = sub.choices["stage"]
     stage_parser.add_argument("--netbsd-fuse", type=Path)
+    stage_parser.add_argument("--filesystem-sources", type=Path)
     stage_parser.add_argument("--binaries", type=Path, required=True)
     stage_parser.add_argument("--binary-manifest", type=Path, required=True)
     stage_parser.add_argument("--select", action="append", default=[])

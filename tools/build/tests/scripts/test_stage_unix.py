@@ -863,6 +863,8 @@ Version needs section '.gnu.version_r' contains 2 entries:
 
     def test_userspace_package_keeps_creator_loader_inventory_beside_executables(self):
         args, source = self._stage_fixture()
+        args.filesystem_sources = self.root / "filesystem-sources"
+        self.enterContext(mock.patch.object(stager.filesystem_delivery, "stage_linux"))
         directory = self.root / "userspace"
         (directory / "lib").mkdir(parents=True)
         (directory / "licenses").mkdir()
@@ -877,7 +879,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         self.assertEqual("{}", (args.output / name).read_text())
         manifest = json.loads((args.output / "share/lurker/manifest.json").read_text())
         self.assertEqual(stager.digest(args.output / name), manifest["files"][name]["sha256"])
-        self.assertEqual(manifest["userspace_filesystem"], {"bundled": False,
+        self.assertEqual(manifest["userspace_filesystem"], {"bundled": True,
             "helper": "lurker-fs", "protocol": 5, "contract": "private-crypto-external-filesystem"})
         self.assertFalse((args.output / "libexec/lurker/backends/lurker-fs").exists())
 

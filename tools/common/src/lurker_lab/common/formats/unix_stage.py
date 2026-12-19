@@ -7,6 +7,7 @@ import re
 import tarfile
 from collections import deque
 
+from lurker_lab.common.recipes.filesystem_delivery import FREEBSD_BINARY, HELPERS, LINUX_BINARY, LINUX_CONTRACT
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.records import load_json
 from lurker_lab.common.validation import digest, evidence_path, fields, sequence, text
@@ -23,6 +24,47 @@ NETBSD_PROVIDERS = "share/lurker/provenance/netbsd-fuse.json"
 NETBSD_NOTICE = "share/lurker/licenses/NetBSD-FUSE"
 
 
+def check_sources(files, role, sources):
+    root = f"share/lurker/sources/{role}/"
+    expected = {root + evidence_path(name): {"sha256": digest(sha), "executable": False}
+                for name, sha in sources.items()}
+    if not expected or expected != {name: meta for name, meta in files.items() if name.startswith(root)}:
+        raise ValueError("filesystem sources differ from their build record: " + role)
+
+
+def check_filesystem_helper(manifest, metadata):
+    files = manifest["files"]
+    if manifest["os"] == "Linux" and "veracrypt-userspace" in manifest.get("bundled_artifacts", []):
+        role, binary = "linux-filesystem", LINUX_BINARY
+        proof = metadata("share/lurker/provenance/linux-filesystem.json")
+        if (manifest.get("userspace_filesystem") != LINUX_CONTRACT or proof["role"] != role
+                or proof["protocol"] != LINUX_CONTRACT["protocol"]):
+            raise ValueError("Linux filesystem helper protocol differs")
+        outputs = proof["files"]
+        checksum = outputs["lurker-fs"]["sha256"]
+        licenses = {name[9:]: info["sha256"] for name, info in outputs.items() if name.startswith("licenses/")}
+        sources = proof["sources"] | {"verified-source-inputs.json": outputs["verified-source-inputs.json"]["sha256"]}
+        if sources.get("build-config") != outputs["build-config"]["sha256"] or "Linux.txt" not in licenses:
+            raise ValueError("missing Linux filesystem configuration or notices")
+    elif manifest["os"] == "FreeBSD" and set(manifest["selected_backends"]) & {"geli", "veracrypt"}:
+        role, binary = "freebsd-guardian", FREEBSD_BINARY
+        proof = metadata("share/lurker/provenance/freebsd-guardian.json")
+        if proof["guardian_protocol"] != "freebsd-lkl-guardian-5":
+            raise ValueError("FreeBSD filesystem guardian protocol differs")
+        checksum, sources = proof["binary_sha256"], proof["sources"]
+        licenses = {"COPYING": proof["copying_sha256"]}
+    else:
+        return None
+    check_sources(files, role, sources)
+    for name, sha in licenses.items():
+        path = f"share/lurker/licenses/{role}/" + evidence_path(name)
+        if files.get(path) != {"sha256": digest(sha), "executable": False}:
+            raise ValueError("filesystem license differs from its build record: " + name)
+    if files.get(binary) != {"sha256": digest(checksum), "executable": True}:
+        raise ValueError("filesystem helper differs from its build record")
+    return binary
+
+
 def check_netbsd_providers(manifest, record):
     files = manifest["files"]
     if (record.get("kind") != "netbsd-private-fuse" or record.get("os") != "NetBSD"
@@ -31,6 +73,8 @@ def check_netbsd_providers(manifest, record):
             or record.get("features") != {"puffs_access_abi_version": 1, "perfuse_access_cache_version": 1,
                                           "refuse_access_policy_version": 2}):
         raise ValueError("invalid private NetBSD FUSE provider metadata")
+    check_sources(files, "netbsd-fuse", record["original_sources"] | record["patched_sources"] | {
+        "fuse-access.patch": record["patch_sha256"], "perfuse-private.patch": record["relay_patch_sha256"]})
     expected = record["libraries"] | {"perfused": record["perfused_sha256"]}
     for name, sha in expected.items():
         if files.get(NETBSD_PRIVATE + name) != {"sha256": digest(sha), "executable": name == "perfused"}:
@@ -154,6 +198,7 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
             raise ValueError("staged manifest does not cover the complete payload")
         if system == "NetBSD" and (manifest["selected_backends"] or NETBSD_PROVIDERS in inventory):
             check_netbsd_providers(manifest, metadata(NETBSD_PROVIDERS))
+        helper = check_filesystem_helper(manifest, metadata)
         for name, expected in inventory.items():
             member = members[name]
             if member.issym():
@@ -169,7 +214,10 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
                     raise ValueError("staged file bytes differ from their inventory")
             if system == "NetBSD" and NETBSD_PROVIDERS in inventory and name in {NETBSD_PRIVATE + lib for lib in NETBSD_LIBS}:
                 continue
-            if HOST_FUSE.fullmatch(PurePosixPath(name).name) or PurePosixPath(name).name in {"lurker-fs", "lklfuse"}:
+            if helper == name:
+                continue
+            base = PurePosixPath(name).name
+            if name.startswith(HELPERS) or HOST_FUSE.fullmatch(base) or base in {"lurker-fs", "lklfuse", "lklfuse-host-guardian"}:
                 raise ValueError("application payload bundles an external filesystem prerequisite")
         for product in PRODUCTS:
             name = "bin/" + product
@@ -222,7 +270,10 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
         if not manifest.get("desktop_runtime") or not manifest.get("native_dependencies"):
             raise ValueError("staged desktop or native dependency inventory is missing")
         dependency_products = {item.get("file") for item in manifest["native_dependencies"] if item.get("bundled") is True}
-        if not {"bin/" + name for name in PRODUCTS}.issubset(dependency_products):
+        required = {"bin/" + name for name in PRODUCTS}
+        if helper:
+            required.add(helper)
+        if not required.issubset(dependency_products):
             raise ValueError("native dependency inventory omits a shipped product")
         library_roots = [Path(name).resolve() for name in ("/lib", "/lib64", "/usr/lib", "/usr/lib64", "/usr/local/lib", "/usr/pkg/lib")]
         system_loader = {"FreeBSD": "/libexec/ld-elf.so.1", "NetBSD": "/libexec/ld.elf_so",

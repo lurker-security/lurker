@@ -59,6 +59,9 @@ class UnixBuild(unittest.TestCase):
         stages = dict(self.recipe("Linux", {"luks", "luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator"}))
         self.assertIn("--crypto-only", stages["build-veracrypt-userspace"])
         self.assertIn("userspace-provenance", stages)
+        export = stages["linux-filesystem"]
+        self.assertEqual(export[export.index("--release-sources") + 1],
+                         stages["package"][stages["package"].index("--filesystem-sources") + 1])
         self.assertIn("build-gocryptfs", stages)
         self.assertIn("build-cryfs", stages)
         self.assertIn("build-cryptomator", stages)
@@ -180,7 +183,9 @@ class UnixBuild(unittest.TestCase):
         directory.mkdir(parents=True)
         (directory / "userspace-crypto-source.json").write_text("{}")
         stages = self.recipe("Linux", {"veracrypt"})
-        self.assertEqual("userspace-cache-verification", stages[0][0])
+        names = [name for name, _ in stages]
+        for step in ("userspace-cache-verification", "linux-filesystem"):
+            self.assertLess(names.index(step), names.index("rust-build"))
         self.assertFalse(any(name == "build-veracrypt-userspace" for name, _ in stages))
 
     def test_failed_stage_stops_and_retains_source_identity(self):

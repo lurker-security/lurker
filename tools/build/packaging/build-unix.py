@@ -191,6 +191,14 @@ def recipe(args, system, selected, artifacts, cache, work, module):
         native("cryptomator", directory, "manifest.json", command)
     stage = [python, str(scripts / "packaging/stage-unix.py"), "stage", *source_args, "--binaries", str(binaries),
              "--binary-manifest", str(binary_record), "--output", str(args.output)]
+    if "veracrypt-userspace" in artifacts:
+        exported = work / "linux-filesystem"
+        installed = module.filesystem_delivery.LINUX_PROGRAM.resolve().parent
+        stages.insert(0, ("linux-filesystem", [
+            python, str(ROOT / "tools/environment/scripts/build-host-filesystem.py"),
+            "--verify-output", str(installed), "--source-dir", str(cache.parents[1] / "downloads"),
+            "--release-sources", str(exported)]))
+        stage += ["--filesystem-sources", str(exported)]
     if system == "NetBSD":
         providers = work / "netbsd-fuse"
         stages.append(("netbsd-providers", [
