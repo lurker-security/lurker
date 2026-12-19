@@ -23,12 +23,11 @@ It holds only the initial empty filesystem metadata.
 Install the optional [HAMMER2 package](../../../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#netbsd)
 that matches the running GENERIC kernel and architecture. Load it before
 creating or opening a HAMMER2 vault. Check for the `hammer2` VFS entry
-with `modstat`. This example uses the current builder's NetBSD 11.1 amd64
-artifact. On upgrade use the new matching package and module path.
+with `modstat`.
 
 ```sh
-sudo /usr/sbin/pkg_add ./netbsd-hammer2-1.2.13.tgz
-sudo /sbin/modload /usr/pkg/lib/modules/amd64/11.1/hammer2.kmod
+sudo /usr/sbin/pkg_add ./netbsd-hammer2-VERSION.tgz
+sudo /sbin/modload /usr/pkg/lib/modules/ARCH/RELEASE/hammer2.kmod
 ```
 
 ## CGD with NTFS
