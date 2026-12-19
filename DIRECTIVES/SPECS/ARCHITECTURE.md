@@ -86,7 +86,7 @@ check out or rebuild Lurker.
   - `src/main.rs`: parse -> run core
 - `lurker/crates/lurker-helper`
   - `src/main.rs`: desktop helper; reads `CommandAction` or restricted `Maintenance` JSON on stdin and writes `OperationResponse` JSON on stdout
-  - Privileged Linux/BSD requests rerun through a trusted helper using a single available broker, preferring `pkexec` over `sudo`. Without a TTY, `sudo -n` uses existing authorization without prompting. Login-user directory engines and macOS operations run directly.
+  - Privileged Linux/BSD requests use a trusted helper and one authorization broker. A graphical session prefers `pkexec`. On Linux, a display without a terminal, session bus address, runtime directory, session ID or session manager prefers trusted `sudo -n` when installed. These environment hints grant no authority. Without a TTY, `sudo -n` uses existing authorization without prompting. The helper never retries a request through another broker. Login-user directory engines and macOS operations run directly.
   - BSD `list-native` uses the same authorization boundary to expose the native session namespace without making its root-owned registry readable. OpenBSD includes that caller's authorized CryFS records; other login-user directory rows are merged separately by the desktop.
 - `lurker/crates/lurker-desktop`
   - `src/main.rs`: UI callbacks, zoom state, background threading, refresh flow
