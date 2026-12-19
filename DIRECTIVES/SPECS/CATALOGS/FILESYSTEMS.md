@@ -30,9 +30,7 @@ for both, including any required helpers.
 ### Linux
 
 Use the distribution drivers and formatters for ext4, Btrfs, XFS, NTFS,
-exFAT and FAT32. OpenZFS needs [compatible tools and a module](../../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation)
-for the running stable kernel. Leave ZFS unavailable where these are
-missing. Never force a newer upstream ZFS to fit a test kernel.
+exFAT and FAT32. ZFS requires the [OpenZFS module and tools](../../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation).
 
 [Unprivileged VeraCrypt](VAULTS.md#linux-unprivileged-veracrypt) adds
 regular-file access to ext4, Btrfs, XFS, NTFS, exFAT and FAT32 using
@@ -102,8 +100,8 @@ to extensions for these operations. Use disposable data for experiments.
   Where packages lack them, bundle the upstream source, patches and
   binaries. Limit writes to disposable images. See [open work](../../PLAN/OPTIONAL_STORAGE.md#release-delivery).
   https://raw.githubusercontent.com/jdmanring/linux_hammer2/84b431b67b26e8f0f56f23455ac063be52e31757/README.md
-- **FreeBSD HAMMER2.** Use the platform package matching the kernel.
-  Keep experimental writes on disposable images.
+- **FreeBSD HAMMER2.** Use the platform package for experimental writes
+  on disposable images.
   https://raw.githubusercontent.com/freebsd/freebsd-ports/main/filesystems/hammer2/Makefile
 - **Linux UFS1.** The kernel marks `CONFIG_UFS_FS_WRITE` dangerous.
   Use only capabilities already present on the target. Never rebuild the

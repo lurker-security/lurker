@@ -26,22 +26,16 @@ Use the distribution’s stable kernel, cryptsetup and
 [official filesystem packages](../SPECS/DEVELOPMENT.md#filesystem-sources).
 The [Setup worker](../../tools/environment/src/lurker_lab/environment/worker.py)
 checks `dm_crypt`, `btrfs`, `ext4`, `xfs`, `exfat`, `fuse` and `ntfs3`.
-Keep the distribution's driver configuration.
 
-- **OpenZFS** is optional. Ubuntu's profile requests `zfsutils-linux`.
-  For [ZFS cases](../PLAN/OPTIONAL_STORAGE.md#filesystem-support), check
-  the package source, tools and module against the running kernel. A
-  compatible upstream package or an automatic module build can fill a
-  repository gap. If none works, report ZFS unavailable on that kernel.
+- **OpenZFS** is optional. Use the distribution's packages where available
+  (`zfsutils-linux` on Ubuntu). Upstream packages and package-managed
+  module builds can fill gaps on the stable kernel.
 - **HAMMER2** needs a matching module and formatter for
   [experimental use](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
   Use a suitable package or prepare both for the Lurker release.
 - **Unprivileged VeraCrypt** needs login-user FUSE access and
   [`lurker-fs`](native/linux-userspace/HOST_FILESYSTEM.md). Its embedded
   LKL runs in userspace.
-
-Keep the distribution's NTFS3 and UFS drivers. Do not change kernels
-or force a newer ZFS version to pass a test.
 
 ## Distribution packages and host tools
 

@@ -4,8 +4,7 @@ Apply this profile independently to Arch Linux, Debian, Ubuntu, Fedora, openSUSE
 Use the installed distribution package. Use the actual login UID for payload I/O.
 
 Use the [stable distribution kernel](../../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation)
-and stock drivers. Include ZFS where compatible tools and a matching
-module are available.
+and stock drivers. Include ZFS where OpenZFS is available.
 
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
@@ -20,8 +19,6 @@ UFS2 or HAMMER2. Keep APFS writes disabled.
 
 Use Btrfs for the default fixtures. Test each LUKS and VeraCrypt cipher with a password and a binary keyfile.
 Use a password and the fixed profile for each directory engine.
-Record the running kernel and each module used by the selected cases.
-A missing module blocks dependent cases only.
 
 ## Linux regressions
 

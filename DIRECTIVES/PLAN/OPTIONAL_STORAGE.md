@@ -2,42 +2,24 @@
 
 Status — TODO
 
-Keep these dependencies optional for operations that do not need them. Use only
-[eligible dependencies](../SPECS/DEVELOPMENT.md#filesystem-sources)
-in Setup recipes and keep Doctor checks read-only. Report a missing prerequisite
-only against the operation that needs it. Work over SSH without KVM changes.
-
 ## Filesystem support
 
-- [ ] **NetBSD HAMMER2.** Use the [existing builder](../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#netbsd)
-  to produce the package for the selected GENERIC kernel and architecture.
-  Include the corresponding source and publish the matching package with
-  the release. Have Setup install that package on the test host and load
-  the matching module. Check the formatter, mount tool and live module.
-  Test a CGD/HAMMER2 file vault.
-- [ ] **Linux ZFS.** On each distribution, check the available OpenZFS
-  tools and module against the running stable kernel. Follow the
-  [Linux package rules](../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation).
-  Include Ubuntu's existing tools in the check. Add compatible packages
-  to optional Setup recipes and try a LUKS2/ZFS file vault.
+- [ ] **NetBSD HAMMER2.** Ship the optional [module and tools](../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#netbsd)
+  with their source. Install the package through Setup and test a CGD/HAMMER2 vault.
+- [ ] **Linux ZFS.** Add [OpenZFS packages](../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation)
+  to optional Setup recipes where available. Test a LUKS2/ZFS vault.
 
-For both checks, create, open, write, close, reopen and compare the data.
+For both, write data, close the vault, reopen it and compare the contents.
 
 ## Release delivery
 
-- [ ] **Filesystem helpers.** For Linux `lurker-fs`, the macOS and FreeBSD
-  guardians and the patched macOS exFAT driver, [ship the source, patches
-  and built components](../BUILD_AND_PACKAGING/BUILD.md#experimental-filesystems-and-companion-packages)
-  wherever the OS or upstream packages lack them. Keep macFUSE separate.
-- [ ] **Experimental cases.** Reconcile the [executable inventory](../TEST_SUITES/CASE_SELECTION.md)
-  with the packaged operations and documented prerequisites. Distinguish
-  a missing dependency from an operation the product disables. Keep
-  refusal checks and report experiments separately.
-- [ ] **Linux HAMMER2.** The [builder](../../tools/environment/scripts/build-linux-hammer2.py)
-  stages the module and formatter. The package omits them and Lurker
-  disables creation. Check for compatible packages on each stable target.
-  Where needed, bundle both components for experimental use and verify
-  creation and writes on disposable images.
+- [ ] **Filesystem helpers.** Include Linux `lurker-fs`, the macOS and FreeBSD
+  guardians and the patched macOS exFAT driver in the [release build](../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs).
+- [ ] **Experimental cases.** Align the [case inventory](../TEST_SUITES/CASE_SELECTION.md)
+  with enabled operations. Keep refusal checks for disabled operations.
+- [ ] **Linux HAMMER2.** Where packages are missing, ship the module and
+  formatter from the [builder](../../tools/environment/scripts/build-linux-hammer2.py).
+  Enable and test experimental creation and writes on disposable images.
 
 ## Targeted tests
 
