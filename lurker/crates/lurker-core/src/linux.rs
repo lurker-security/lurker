@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MountInfo {
     pub mount_id: u64,
+    pub private_fuse_uid: Option<u32>,
     pub readonly: bool,
     pub mount_point: PathBuf,
     pub source: Option<PathBuf>,
@@ -485,14 +486,22 @@ fn parse_mountinfo_line(line: &str) -> Option<MountInfo> {
         return None;
     }
 
+    let options = *left_parts.get(5)?;
+    let superblock = *right_parts.get(2)?;
+    let private_fuse_uid = if right_parts[0].starts_with("fuse.")
+        && left_parts[3] == "/"
+        && options.split(',').any(|o| o == "nosuid")
+        && options.split(',').any(|o| o == "nodev")
+        && !superblock.split(',').any(|o| matches!(o, "allow_other" | "allow_root"))
+    {
+        superblock.split(',').find_map(|o| o.strip_prefix("user_id=")?.parse().ok())
+    } else {
+        None
+    };
     Some(MountInfo {
+        private_fuse_uid,
         mount_id: left_parts[0].parse().ok()?,
-        readonly: left_parts
-            .get(5)
-            .is_some_and(|options| options.split(',').any(|o| o == "ro"))
-            || right_parts
-                .get(2)
-                .is_some_and(|options| options.split(',').any(|o| o == "ro")),
+        readonly: options.split(',').chain(superblock.split(',')).any(|o| o == "ro"),
         mount_point: PathBuf::from(unescape_mount_field(left_parts[4])),
         source: Some(PathBuf::from(unescape_mount_field(right_parts[1]))),
         fs_type: right_parts[0].to_string(),
@@ -611,6 +620,21 @@ mod tests {
             std::path::Path::new("/dev/mapper/lurker_test")
         );
         assert_eq!(entry.fs_type, "btrfs");
+    }
+
+    #[test]
+    fn only_private_restricted_fuse_mounts_identify_a_login_owner() {
+        let line = "33 30 0:30 / /view rw,nosuid,nodev - fuse.veracrypt veracrypt rw,user_id=1300,group_id=1300";
+        let owner = |s: &str| parse_mountinfo_line(s).unwrap().private_fuse_uid;
+        assert_eq!(owner(line), Some(1300));
+        for unsafe_mount in [
+            line.replace("nosuid", "suid"),
+            line.replace("nodev", "dev"),
+            format!("{line},allow_other"),
+            line.replace(" / ", " /subtree "),
+        ] {
+            assert_eq!(owner(&unsafe_mount), None);
+        }
     }
 
     #[test]

@@ -938,6 +938,22 @@ fn mount_at(path: &Path) -> AppResult<Option<MountInfo>> {
     Ok(mount)
 }
 
+fn private_fuse(mount: &MountInfo, provider: &str) -> bool {
+    mount.private_fuse_uid == Some(crate::effective_uid())
+        && mount.fs_type.strip_prefix("fuse.") == Some(provider)
+        && mount.source.as_deref() == Some(Path::new(provider))
+}
+
+fn owns_raw(dir: &Path, session: &Session, mount: &MountInfo) -> AppResult<bool> {
+    if session.raw_mount_id != Some(mount.mount_id) {
+        return Ok(false);
+    }
+    match session.provider {
+        Provider::Veracrypt4 => Ok(private_fuse(mount, "veracrypt")),
+        _ => luks::owns_mount(dir, mount, session.readonly),
+    }
+}
+
 fn open_raw(
     tools: &Tools,
     dir: &Path,
@@ -978,7 +994,9 @@ fn open_raw(
         Some(&dir.join("raw")),
     );
     // Persist a partial attachment too, so failure recovery only closes our mount.
-    session.raw_mount_id = mount_at(session.provider.raw(dir).parent().unwrap())?.map(|m| m.mount_id);
+    session.raw_mount_id = mount_at(session.provider.raw(dir).parent().unwrap())?
+        .filter(|m| private_fuse(m, "veracrypt"))
+        .map(|m| m.mount_id);
     save_session(dir, session)?;
     result?;
     if session.raw_mount_id.is_none() || !session.provider.raw(dir).is_file() {
@@ -1124,10 +1142,20 @@ fn start_filesystem(
     save_session(dir, session)?;
     let deadline = Instant::now() + READY_TIMEOUT;
     loop {
-        session.filesystem_mount_id = mount_at(&session.mountpoint)?.map(|m| m.mount_id);
-        if ready.exists() && session.filesystem_mount_id.is_some() {
-            save_session(dir, session)?;
-            return Ok(child);
+        if let Some(mount) = mount_at(&session.mountpoint)? {
+            if !private_fuse(&mount, "lurker-fs")
+                || session.filesystem_mount_id.is_some_and(|id| id != mount.mount_id)
+            {
+                return Err(AppError::new("Unexpected filesystem mount or unsafe FUSE permissions."));
+            }
+            session.filesystem_mount_id = Some(mount.mount_id);
+            if ready.exists() {
+                save_session(dir, session)?;
+                if mount.readonly != session.readonly {
+                    return Err(AppError::new("The filesystem mounted with unexpected access."));
+                }
+                return Ok(child);
+            }
         }
         if child
             .try_wait()
@@ -1225,7 +1253,7 @@ fn needs_recovery(dir: &Path) -> AppResult<bool> {
 
 fn close_session(tools: &Tools, dir: &Path, session: &Session) -> AppResult<()> {
     if let Some(mount) = mount_at(&session.mountpoint)? {
-        if session.filesystem_mount_id != Some(mount.mount_id) {
+        if session.filesystem_mount_id != Some(mount.mount_id) || !private_fuse(&mount, "lurker-fs") {
             return Err(AppError::new(
                 "Mountpoint now belongs to a different mount. Refusing to unmount it.",
             ));
@@ -1266,9 +1294,7 @@ fn close_session(tools: &Tools, dir: &Path, session: &Session) -> AppResult<()> 
     }
     let raw = session.provider.raw(dir);
     if let Some(mount) = mount_at(raw.parent().unwrap())? {
-        if session.raw_mount_id != Some(mount.mount_id)
-            || (session.provider != Provider::Veracrypt4
-                && !luks::owns_mount(dir, &mount, session.readonly)?) {
+        if !owns_raw(dir, session, &mount)? {
             return Err(AppError::new(
                 "Encrypted image mount changed. Refusing to close an unrelated mount.",
             ));
@@ -1476,8 +1502,7 @@ fn unmount(
         if !needs_recovery(dir)?
             || mount_at(&session.mountpoint)?.is_some()
             || session.process.as_ref().is_some_and(process_alive)
-            || raw_mount.as_ref().map(|m| m.mount_id) != session.raw_mount_id
-            || raw_mount.is_none()
+            || !matches!(&raw_mount, Some(m) if owns_raw(dir, session, m)?)
         {
             return Err(error);
         }

@@ -219,8 +219,7 @@ fn notice(dir: &Path, name: &str, expected: &[u8]) -> AppResult<bool> {
 
 pub(super) fn owns_mount(dir: &Path, mount: &MountInfo, readonly: bool) -> AppResult<bool> {
     Ok(mount.mount_point == dir.join("raw")
-        && mount.fs_type == "fuse.lurker-luks"
-        && mount.source.as_deref() == Some(Path::new("lurker-luks"))
+        && private_fuse(mount, "lurker-luks")
         && mount.readonly == readonly
         && notice(
             dir,
@@ -408,6 +407,7 @@ mod tests {
         let dir = d.path();
         let mut mount = MountInfo {
             mount_id: 755,
+            private_fuse_uid: Some(crate::effective_uid()),
             readonly: true,
             mount_point: dir.join("raw"),
             source: Some("lurker-luks".into()),

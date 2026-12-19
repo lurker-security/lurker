@@ -2833,6 +2833,7 @@ mod tests {
         use StatVfsMountFlags as Flags;
         let mut mount = MountInfo {
             mount_id: 123,
+            private_fuse_uid: None,
             readonly: false,
             mount_point: "/private/vault".into(),
             source: Some("/dev/mapper/lurker_test".into()),
@@ -2900,6 +2901,7 @@ mod tests {
         let directory = File::open(root.path()).unwrap();
         let mut mount = MountInfo {
             mount_id: descriptor_mount_id(&directory).unwrap(),
+            private_fuse_uid: None,
             readonly: false,
             mount_point: root.path().canonicalize().unwrap(),
             source: None,
@@ -2942,6 +2944,7 @@ mod tests {
     fn zfs_export_refuses_unrecorded_children_snapshots_and_root_aliases() {
         let mount = |source: &str, target: &str| crate::linux::MountInfo {
             mount_id: 1,
+            private_fuse_uid: None,
             readonly: false,
             mount_point: target.into(),
             source: Some(source.into()),
