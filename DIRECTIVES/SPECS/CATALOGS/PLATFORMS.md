@@ -47,7 +47,7 @@ implementation compiled for the target.
 | Target | Native storage and private engines |
 | --- | --- |
 | Linux | The kernel route uses cryptsetup for LUKS and for opening VeraCrypt. VeraCrypt creation uses a private creator. The login-user file route uses FUSE with `lurker-luks` or `lurker-veracrypt`. Creation and mounting also use `lurker-fs`. This route refuses root. |
-| macOS | Apple disk images use `hdiutil`. Encrypted APFS device operations use `diskutil`. VeraCrypt uses a private backend and native macFUSE with its kernel extension. |
+| macOS | Apple disk images use `hdiutil`. Encrypted APFS device operations use `diskutil`. VeraCrypt files use a private backend in the login session and native macFUSE with its kernel extension. |
 | FreeBSD | GELI uses native device tools. Lurker calls `pefs` from the native `pefs-kmod` package. VeraCrypt uses a private build. |
 | NetBSD | CGD uses native device tools. |
 | OpenBSD | The softraid CRYPTO and RAID1C workflows use `bioctl`. VeraCrypt uses a private build. |

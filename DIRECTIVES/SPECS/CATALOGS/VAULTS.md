@@ -145,7 +145,10 @@ The defaults below apply to stable creation.
   - `--volume-type=normal`
   - `--hash=SHA-512`
   - `--filesystem=none` on Linux. Format the decrypted storage separately. Btrfs is the default.
-  - `--filesystem=exFAT` by default on macOS (VeraCrypt formats the virtual disk)
+  - macOS defaults to exFAT for files. For exFAT and APFS, use
+    `--filesystem=none` and run the native formatter as the login user on
+    the verified decrypted virtual disk. VeraCrypt formats FAT32 directly.
+    ZFS may require separate authorization for filesystem operations.
   - Native macOS XFS/Btrfs file containers use `--filesystem=none` followed by
     separately installed native formatters and the regular-file guardian route.
     Cipher/hash/PIM/keyfile profiles are unchanged. New roots are caller-owned
