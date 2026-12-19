@@ -7,6 +7,7 @@ import unittest
 
 from lurker_lab.environment.netbsd import EXPECTED, MIN_SOCKBUF, prepare, snapshot
 from lurker_lab.environment import netbsd
+from lurker_lab.environment.profiles import load_profile
 
 
 class NetBSDSettingsTests(unittest.TestCase):
@@ -18,14 +19,19 @@ class NetBSDSettingsTests(unittest.TestCase):
             self.assertEqual(result["observed"]["missing"], ["xcomp", "xetc", "xbase", "xserver"])
             fetch.assert_not_called()
 
-    def test_only_matching_release_installs_missing_pinned_x11_members(self):
-        identity = SimpleNamespace(system="NetBSD", arch="amd64", release="11.0", sudo="/usr/pkg/bin/sudo")
+    def test_x11_sets_cover_the_selected_profile(self):
+        profile = load_profile("netbsd")
+        self.assertRegex(netbsd.RELEASE, "^" + profile["release_pattern"] + "$")
+        self.assertEqual(set(netbsd.X11_SETS), set(netbsd.NETBSD["x11"]))
+
+    def test_only_matching_release_installs_missing_x11_members(self):
+        identity = SimpleNamespace(system="NetBSD", arch=netbsd.ARCH, release="other", sudo="/usr/pkg/bin/sudo")
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(netbsd, "missing_x11", return_value=["xserver"]), \
              patch.object(netbsd, "fetch_pinned") as fetch, patch.object(netbsd.subprocess, "run") as run:
             self.assertEqual(netbsd.install_x11(identity, directory), [])
             fetch.assert_not_called()
-            identity.release = "11.1"
+            identity.release = netbsd.RELEASE
             archive = Path(directory) / "xserver"
             archive.touch()
             fetch.return_value = archive
@@ -44,14 +50,17 @@ class NetBSDSettingsTests(unittest.TestCase):
         identity = SimpleNamespace(sudo="/usr/pkg/bin/sudo", uid=123)
         for live, boot in ((262144, MIN_SOCKBUF), (MIN_SOCKBUF, 0), (MIN_SOCKBUF, 2 * MIN_SOCKBUF)):
             state = {"sbmax": live, "sbmax_at_boot": boot}
-            with self.subTest(**state), patch("lurker_lab.environment.netbsd.command") as command:
+            with self.subTest(**state), patch.object(netbsd, "trusted_path") as trust, \
+                 patch.object(netbsd, "command") as command:
                 command.return_value.stdout = json.dumps(state)
                 self.assertEqual(snapshot(identity), {"sbmax_ready": live >= MIN_SOCKBUF,
                                                       "sbmax_at_boot_ready": boot >= MIN_SOCKBUF})
+                trust.assert_called_once_with(netbsd.NATIVE_PYTHON)
+                self.assertEqual(command.call_args.args[0][2], netbsd.NATIVE_PYTHON)
                 self.assertEqual(command.call_args.args[0][-3:], ["inspect", "123", "4194304"])
 
     def test_repeat_and_read_only_verification(self):
-        identity = SimpleNamespace(system="NetBSD", arch="amd64", release="11.1")
+        identity = SimpleNamespace(system="NetBSD", arch=netbsd.ARCH, release=netbsd.RELEASE)
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(netbsd, "missing_x11", return_value=[]), \
              patch("lurker_lab.environment.netbsd.snapshot", return_value=EXPECTED) as snapshot:

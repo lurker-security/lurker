@@ -84,7 +84,7 @@ class HomebrewBootstrapTests(unittest.TestCase):
         from lurker_lab.environment.profiles import load_profile
 
         profile = load_profile("macos")
-        ready = {"python": "/opt/homebrew/bin/python3.15", "git": "/usr/bin/git"}
+        ready = {"python": "/opt/homebrew/bin/python3", "git": "/usr/bin/git"}
         identity = SimpleNamespace(**vars(MAC), sudo="/usr/bin/sudo")
         for has_python in (True, False):
             with self.subTest(has_python=has_python), tempfile.TemporaryDirectory() as directory:
@@ -98,7 +98,7 @@ class HomebrewBootstrapTests(unittest.TestCase):
                         steps.append("homebrew")
                     else:
                         self.assertEqual(script, bootstrap.INSTALL)
-                        self.assertEqual(arguments, [identity.sudo, "brew", "python@3.15"])
+                        self.assertEqual(arguments, [identity.sudo, "brew", profile["bootstrap"][1]])
                         steps.append("python")
                     return {"status": "terminal", "exit": 0}
 

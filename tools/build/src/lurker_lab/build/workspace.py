@@ -8,6 +8,7 @@ from lurker_lab.common.layout import tool_environment_paths
 from lurker_lab.common.capacity import GIB, MIB, allocation_capacity
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.source import checkout_source, private_directory
+from lurker_lab.common.validation import evidence_path
 from .prerequisites import check
 from .source_check import BuildInputs
 from .stage import BuildStopped
@@ -43,10 +44,10 @@ def check_space(job, roots, temporary, environment, stage, report):
         raise BuildStopped("BLOCKED", f"Insufficient or unverified storage for {stage} — " + ", ".join(problems))
 
 
-def observe(job, host, identity, roots, python, temporary, report, *, source=False, deadline=None):
+def observe(job, host, identity, roots, python, temporary, report, *, profile, source=False, deadline=None):
     home = Path(identity.home)
     cache = Path(roots["cache_root"])
-    configured = host.tools | {"python": python}
+    configured = profile.get("tools", {}) | host.tools | {"python": python}
     # An explicit system Python or Git must not shadow other selected SDKs.
     search = [str(Path(path).parent) for path in configured.values()]
     search = [path for path in search if path not in ("/usr/bin", "/bin")]
@@ -55,21 +56,10 @@ def observe(job, host, identity, roots, python, temporary, report, *, source=Fal
     managed = tool_environment_paths(roots)
     if managed:
         search.append(str(Path(managed["CARGO_HOME"]) / "bin"))
-    search.extend([str(home / ".local/bin"), str(home / ".cargo/bin"), "/opt/homebrew/bin",
-                   "/opt/homebrew/opt/openjdk/bin"])
-    if identity.system == "Darwin":
-        search.append("/opt/homebrew/opt/llvm@19/bin")
-    if identity.system in {"DragonFly", "FreeBSD"}:
-        search.append("/usr/local/go127/bin")
-    if host.id == "archlinux":
-        search.append("/usr/lib/jvm/java-25-openjdk/bin")
-    if host.id == "gentoo":
-        search.append("/opt/openjdk-bin-25/bin")
-    search.extend(["/usr/local/go126/bin", "/usr/local/openjdk25/bin",
-                   "/etc/java-config-2/current-system-vm/bin", "/usr/local/bin", "/usr/local/sbin",
+    search.extend([str(home / ".local/bin"), str(home / ".cargo/bin")])
+    search.extend(str(home / path[2:]) if path.startswith("~/") else path for path in profile.get("tool_search", []))
+    search.extend(["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin",
                    "/usr/pkg/bin", "/usr/pkg/sbin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
-    if identity.system == "Darwin":
-        search.append("/opt/homebrew/opt/rustup/bin")
     search_path = os.pathsep.join(dict.fromkeys(search))
     if identity.system in {"OpenBSD", "FreeBSD", "NetBSD", "DragonFly", "Darwin"}:
         for name in ("make", "patch"):
@@ -83,7 +73,7 @@ def observe(job, host, identity, roots, python, temporary, report, *, source=Fal
             env[name] = os.environ[name]
     env.update(managed)
     env["TMPDIR"] = str(temporary)
-    rows = check(host, identity, configured, env, source=source, deadline=deadline)
+    rows = check(host, identity, configured, env, minimums=profile["minimums"], source=source, deadline=deadline)
     atomic_json(job / "prerequisites.json", rows)
     report["tools"] = {item["id"]: {key: item["observed"][key] for key in ("version", "sha256", "minimum")
                                    if key in item["observed"]} for item in rows}
@@ -126,6 +116,10 @@ def checkout(job, request, roots, selected, env):
     if (observed["dirty"] or observed["commit"] != product["commit"] or observed["tree"] != product["tree"]
             or sha256_file(path / "lurker/Cargo.lock") != request["lockfile_sha256"]):
         raise ValueError("checkout differs from frozen Build request")
+    for name, expected in request["dependencies"].items():
+        file = path / evidence_path(name)
+        if file.is_symlink() or sha256_file(file) != expected:
+            raise ValueError("release input differs from the Build request: " + name)
     atomic_json(job / "checkout.json", observed)
     return BuildInputs(path, product, selected, env, request["host"]["build_jobs"],
                        Path(request["tools_path"]), request["tools_sha256"])

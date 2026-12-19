@@ -10,6 +10,26 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
+#[cfg(target_os = "freebsd")]
+pub(crate) const FREEBSD_GUARDIANS: [&str; 2] = [
+    "/usr/local/libexec/lurker/filesystems/lklfuse-host-guardian",
+    "/usr/local/sbin/lklfuse-host-guardian",
+];
+
+#[cfg(target_os = "freebsd")]
+pub(crate) fn freebsd_guardian() -> AppResult<&'static str> {
+    for path in FREEBSD_GUARDIANS {
+        if Path::new(path)
+            .try_exists()
+            .map_err(|e| AppError::io("Inspect FreeBSD guardian", e))?
+        {
+            trusted_privileged_executable(Path::new(path))?;
+            return Ok(path);
+        }
+    }
+    Err(AppError::new("Requires the FreeBSD LKL guardian"))
+}
+
 /// Resolve first and execute only the returned path. Every canonical ancestor
 /// must be administrator-controlled, including the executable itself. Sticky
 /// directories such as /tmp deliberately do not satisfy this boundary.

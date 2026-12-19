@@ -11,7 +11,7 @@ from xml.parsers.expat import ExpatError
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.common.formats.macos_app import inspect_app, tree_files
+from lurker_lab.common.formats.macos_app import FILESYSTEM_HELPERS, inspect_app, tree_files
 from lurker_lab.common.formats.macos_images import attachment, image_inventory, readonly_volume
 from lurker_lab.common.recipes.macos_inputs import ASSETS
 from lurker_lab.common.commands import native_command
@@ -68,18 +68,20 @@ def validate_inputs(expected, request):
             or expected['files']['Contents/Resources/LICENSE.txt']['sha256'] != request['assets']['LICENSE']):
         raise ValueError('DMG input manifest differs from its frozen source and backend selection')
     files = expected['files']
-    for name in ('lurker-veracrypt', 'gocryptfs', 'cryfs', 'lurker-cryptomator'):
+    for name in ('lurker-veracrypt', 'gocryptfs', 'cryfs', 'lurker-cryptomator', *FILESYSTEM_HELPERS):
         if 'native' not in files.get('Contents/Helpers/' + name, {}):
             raise ValueError('DMG input manifest omits a selected native private engine')
     if 'native' not in files.get('Contents/Resources/backends/cryptomator/runtime/bin/java', {}):
         raise ValueError('DMG input manifest omits its private Java runtime')
     for name in ('backend-provenance.json', 'gocryptfs-provenance.json', 'cryfs-provenance.json',
+                 'filesystems-provenance.json', 'backend-sources/filesystems/lkl.tar.gz',
+                 'backend-sources/filesystems/exfat.tar.gz',
                  'backends/cryptomator/manifest.json', 'backends/cryptomator/lurker-cryptomator',
                  'backend-licenses/VeraCrypt-LICENSE.txt', 'backend-licenses/wxWidgets-LICENSE.txt'):
         record = files.get('Contents/Resources/' + name, {})
         if 'sha256' not in record or record.get('bytes', 0) <= 0:
             raise ValueError('DMG input manifest omits a private backend manifest, helper or notice')
-    for name in ('gocryptfs', 'cryfs', 'cryptomator'):
+    for name in ('gocryptfs', 'cryfs', 'cryptomator', 'filesystems'):
         if not any(path.startswith('Contents/Resources/backend-licenses/' + name + '/') and 'sha256' in record
                    and record.get('bytes', 0) > 0 for path, record in files.items()):
             raise ValueError('DMG input manifest omits selected backend notices')

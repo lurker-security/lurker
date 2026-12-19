@@ -671,9 +671,9 @@ fn create(c: CreateCommand, output: Output) -> AppResult<()> {
         c.passphrase.is_none() && c.keyfile.is_none(),
     )?;
     #[cfg(target_os = "dragonfly")]
-    let vc_program = if backend == VolumeType::Veracrypt {
+    let tcplay = if backend == VolumeType::Veracrypt {
         dragonfly_vc::validate_create_size(size)?;
-        Some(dragonfly_vc::validate(&credential, Some(&target))?)
+        Some(dragonfly_vc::validate(&registry, &credential, &target)?)
     } else {
         None
     };
@@ -771,7 +771,7 @@ fn create(c: CreateCommand, output: Output) -> AppResult<()> {
         #[cfg(target_os = "dragonfly")]
         {
             private_owned(&source, false)?;
-            if vc_program.is_some() {
+            if tcplay.is_some() {
                 dragonfly_vc::initialize_image(&file, size)?;
                 stage.verify_path()?;
             }
@@ -813,14 +813,9 @@ fn create(c: CreateCommand, output: Output) -> AppResult<()> {
             session.mapped = Some(native::unlock(backing, false, &credential)?);
         }
         #[cfg(target_os = "dragonfly")]
-        if let Some(program) = &vc_program {
-            dragonfly_vc::create_header(&registry, &session, program, c.cipher, &credential)?;
-            session.mapped = Some(dragonfly_vc::activate(
-                &registry,
-                &mut session,
-                program,
-                &credential,
-            )?);
+        if let Some(tc) = &tcplay {
+            dragonfly_vc::create_header(&session, tc, c.cipher)?;
+            session.mapped = Some(dragonfly_vc::activate(&registry, &mut session, tc)?);
             initialize_acquired_mapping(&registry, &session, |mapped| {
                 dragonfly_vc::make_filesystem(&registry, mapped, size, vc_filesystem)
             })?;
@@ -1124,7 +1119,7 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
     let vc = (backend == VolumeType::Veracrypt)
         .then(|| -> AppResult<_> {
             Ok((
-                dragonfly_vc::validate(&credential, Some(&source))?,
+                dragonfly_vc::validate(&registry, &credential, &source)?,
                 crate::new_filesystem::invoking_owner()?,
             ))
         })
@@ -1246,8 +1241,8 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
                 }
                 #[cfg(target_os = "dragonfly")]
                 {
-                    session.mapped = Some(if let Some((program, _)) = &vc {
-                        dragonfly_vc::activate(&registry, &mut session, program, &credential)?
+                    session.mapped = Some(if let Some((tc, _)) = &vc {
+                        dragonfly_vc::activate(&registry, &mut session, tc)?
                     } else {
                         dragonfly::linear::activate(
                             &registry,
@@ -1894,7 +1889,7 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
                 .filter(|m| current.iter().any(|now| now == *m));
             Ok(ActiveVolume {
                 backend: Some(match (std::env::consts::OS, s.backend) {
-                    ("dragonfly", VolumeType::Veracrypt) => "lurker-tcplay",
+                    ("dragonfly", VolumeType::Veracrypt) => "tcplay",
                     ("dragonfly", VolumeType::Luks1) => "cryptsetup",
                     ("freebsd", VolumeType::Veracrypt) => "veracrypt-md",
                     ("openbsd", VolumeType::Veracrypt) => "veracrypt-vnd",
@@ -1955,7 +1950,7 @@ pub fn probe_system() -> AppResult<SystemProbe> {
     }
     #[cfg(target_os = "dragonfly")]
     tools.push(ToolStatus {
-        name: "lurker-tcplay".into(),
+        name: "tcplay".into(),
         path: dragonfly_vc::backend().ok(),
         required: false,
     });

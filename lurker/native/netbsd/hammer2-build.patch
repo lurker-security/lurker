@@ -1,0 +1,16 @@
+--- a/src/sys/fs/hammer2/Makefile
++++ b/src/sys/fs/hammer2/Makefile
+@@ -1,3 +1,3 @@
+-.include "/usr/src/sys/modules/Makefile.inc"
++.include "${NETBSDSRCDIR}/sys/modules/Makefile.inc"
+ 
+ KMOD=	hammer2
+--- a/src/sbin/hammer2/Makefile
++++ b/src/sbin/hammer2/Makefile
+@@ -19,5 +19,5 @@
+ 
+ DPADD+=		${LIBZ}
+-LDADD+=		-lz
++LDADD+= -lcrypto		-lz
+ 
+ .include <bsd.prog.mk>

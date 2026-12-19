@@ -13,15 +13,27 @@ import secrets
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[3]
-PATCH = ROOT / "lurker/native/macos/gocryptfs-fuse-t.patch"
-GOCRYPTFS = "756cd453d7afe69fd2a00a7592fd2d9869a6f756"
-GO_FUSE = "2d50fff207d78c197869fa492eff3a79bc1d8408"
-HELPER = Path("/Library/Application Support/fuse-t/bin/go-nfsv4-1.2.9")
-HELPER_SHA256 = "348361a699b768d555ec41803e492075b9179691dbfac6b9020db5c20add5fa7"
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+try:
+    from lurker_lab.common.dependencies import inputs
+    from lurker_lab.common.macos import FUSE_T_HELPER as HELPER, administrator_file
+finally:
+    sys.path.pop(0)
+
+RELEASE = inputs("folders", ROOT)
+GOCRYPTFS, GO_FUSE = RELEASE["gocryptfs"], RELEASE["go_fuse"]
+FUSE_PATCH = GO_FUSE["patches"]["Darwin"]
+PATCH = ROOT / "lurker" / FUSE_PATCH
+SOURCES = {
+    "gocryptfs_commit": GOCRYPTFS["revision"], "gocryptfs_tree": GOCRYPTFS["tree"],
+    "go_fuse_commit": GO_FUSE["revision"], "go_fuse_tree": GO_FUSE["tree"],
+    "patch_sha256": RELEASE["patch_sha256"][FUSE_PATCH],
+}
 
 
 def digest(path: Path) -> str:
@@ -33,15 +45,17 @@ def capture(command: list[str], **options) -> str:
     return subprocess.check_output(command, text=True, timeout=15, **options).strip()
 
 
-def checkout(url: str, revision: str, destination: Path) -> None:
+def checkout(spec: dict, destination: Path) -> None:
+    url, revision = spec["url"], spec["revision"]
     destination.mkdir()
     subprocess.run(["git", "init", "-q", str(destination)], check=True)
     subprocess.run(["git", "fetch", "--depth=1", url, revision], cwd=destination,
                    check=True, timeout=120)
     subprocess.run(["git", "checkout", "-q", "--detach", "FETCH_HEAD"], cwd=destination,
                    check=True, timeout=15)
-    if capture(["git", "rev-parse", "HEAD"], cwd=destination) != revision:
-        raise RuntimeError(f"source pin mismatch for {url}")
+    ids = capture(["git", "rev-parse", "HEAD", "HEAD^{tree}"], cwd=destination)
+    if ids.splitlines() != [revision, spec["tree"]]:
+        raise RuntimeError(f"source revision or tree mismatch for {url}")
 
 
 def build(output: Path, cache: Path, jobs: int) -> None:
@@ -52,10 +66,12 @@ def build(output: Path, cache: Path, jobs: int) -> None:
         raise RuntimeError("candidate output already exists")
     work = Path(tempfile.mkdtemp(prefix="sources-", dir=output))
     source, fuse = work / "gocryptfs", work / "go-fuse"
-    checkout("https://github.com/rfjakob/gocryptfs.git", GOCRYPTFS, source)
-    checkout("https://github.com/hanwen/go-fuse.git", GO_FUSE, fuse)
-    subprocess.run(["git", "apply", "--unidiff-zero", "--check", str(PATCH)], cwd=fuse, check=True)
-    subprocess.run(["git", "apply", "--unidiff-zero", str(PATCH)], cwd=fuse, check=True)
+    checkout(GOCRYPTFS, source)
+    checkout(GO_FUSE, fuse)
+    patch = PATCH.read_bytes()
+    if hashlib.sha256(patch).hexdigest() != SOURCES["patch_sha256"]:
+        raise RuntimeError("FUSE-T patch checksum differs from the selected release")
+    subprocess.run(["git", "apply", "--unidiff-zero"], cwd=fuse, input=patch, check=True)
     env = dict(os.environ, GOTOOLCHAIN="local", CGO_ENABLED="0", GOOS="darwin",
                GOARCH="arm64", GOMAXPROCS=str(jobs), GOCACHE=str(cache / "objects"),
                GOMODCACHE=str(cache / "modules"))
@@ -67,11 +83,10 @@ def build(output: Path, cache: Path, jobs: int) -> None:
     subprocess.run([go, "mod", "verify"], cwd=source, env=env, check=True, timeout=180)
     binary = output / "gocryptfs"
     subprocess.run([go, "build", "-p", str(jobs), "-mod=readonly", "-tags", "lurkerfuset",
-                    "-trimpath", "-ldflags=-X main.GitVersion=v2.7.0", "-o", str(binary), "."],
+                    "-trimpath", f"-ldflags=-X main.GitVersion={GOCRYPTFS['version']}", "-o", str(binary), "."],
                    cwd=source, env=env, check=True, timeout=600)
     record = {
-        "gocryptfs_commit": GOCRYPTFS, "go_fuse_commit": GO_FUSE,
-        "patch_sha256": digest(PATCH), "binary_sha256": digest(binary),
+        **SOURCES, "binary_sha256": digest(binary),
         "go_version": capture([go, "version"], env=env),
         "module_identities": capture([go, "version", "-m", str(binary)], env=env).splitlines(),
         "macho_dependencies": capture(["/usr/bin/otool", "-L", str(binary)]).splitlines(),
@@ -176,15 +191,16 @@ def read_wal(point):
 
 
 def probe(output: Path, transport: str, results: Path, debug: bool) -> bool:
-    if digest(HELPER) != HELPER_SHA256:
-        raise RuntimeError("installed FUSE-T helper differs from the pinned 1.2.9 release")
+    if not administrator_file(HELPER):
+        raise RuntimeError("Install the administrator-controlled FUSE-T helper")
     subprocess.run(["/usr/bin/codesign", "--verify", "--strict", str(HELPER)], check=True,
                    timeout=15)
     results.mkdir(mode=0o700, parents=True, exist_ok=True)
     binary = output / "gocryptfs"
     built = json.loads((output / "build.json").read_text())
-    if digest(binary) != built["binary_sha256"] or digest(PATCH) != built["patch_sha256"]:
-        raise RuntimeError("candidate identity differs from its build record")
+    if (digest(binary) != built["binary_sha256"] or digest(PATCH) != SOURCES["patch_sha256"]
+            or any(built.get(name) != value for name, value in SOURCES.items())):
+        raise RuntimeError("candidate identity differs from the build record or selected release")
     env = dict(os.environ, LURKER_EXPERIMENT_FUSE_T_TRANSPORT=transport)
     root = Path(tempfile.mkdtemp(prefix="lurker-gocryptfs-fuset-", dir="/private/tmp"))
     source, point = root / "encrypted", root / "view"
@@ -192,7 +208,7 @@ def probe(output: Path, transport: str, results: Path, debug: bool) -> bool:
     point.mkdir()
     password = (secrets.token_urlsafe(24) + "\n").encode()
     record = {"status": "failed", "transport": transport, "fixture": str(root),
-              "binary_sha256": built["binary_sha256"], "helper_sha256": HELPER_SHA256,
+              "binary_sha256": built["binary_sha256"], "helper_sha256": digest(HELPER),
               "sqlite_version": sqlite3.sqlite_version,
               "boot": capture(["/usr/sbin/sysctl", "-n", "kern.boottime"]),
               "mounts": [], "checks": [], "failures": []}

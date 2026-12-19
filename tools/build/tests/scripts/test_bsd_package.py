@@ -18,6 +18,27 @@ SPEC.loader.exec_module(BSD)
 
 
 class NativeDependencyTests(unittest.TestCase):
+    def test_freebsd_uses_the_native_pefs_utility_owner(self):
+        manifest = {"selected_backends": ["pefs"], "host_tools": {"pefs": "/usr/local/sbin/pefs"},
+                    "native_dependencies": []}
+        _, paths = BSD.dependency_paths("FreeBSD", manifest, False)
+        self.assertEqual(paths, ["/usr/local/sbin/pefs"])
+        with patch.object(BSD, "command", side_effect=["pefs-kmod-1", "pefs-kmod 1 sysutils/pefs-kmod"]):
+            self.assertEqual(BSD.pkg_dependencies(paths), {"pefs-kmod": {"origin": "sysutils/pefs-kmod", "version": "1"}})
+        with patch.object(BSD, "command", side_effect=["other-1", "other 1 sysutils/other"]):
+            with self.assertRaisesRegex(ValueError, "pefs-kmod"):
+                BSD.pkg_dependencies(paths)
+
+    def test_netbsd_accepts_newer_runtime_packages_and_keeps_exact_build_owners(self):
+        owners = ["fuse-ntfs-3g-2022.10.3nb1", "sudo-1.9.17p1"]
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+                BSD, "command", side_effect=[*owners, "x86_64", "20250101", ""]) as command:
+            work = Path(folder)
+            _, dependencies = BSD.netbsd_package(work, work, ["bin/lurker"], "1.0.0", "Lurker", ["ntfs-3g", "sudo"])
+            self.assertEqual(dependencies, owners)
+            args = command.call_args.args
+            self.assertEqual(args[args.index("-P") + 1], "fuse-ntfs-3g>=2022.10.3nb1 sudo>=1.9.17p1")
+
     def test_netbsd_build_info_is_public_under_a_private_umask(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(BSD, "command", return_value="fixture"):
             work = Path(folder)

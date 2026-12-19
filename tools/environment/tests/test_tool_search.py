@@ -6,6 +6,7 @@ import unittest
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.environment.probes import resolve_tool, tool_environment
+from lurker_lab.environment.profiles import load_profile
 
 
 class ToolSearchTests(unittest.TestCase):
@@ -28,11 +29,11 @@ class ToolSearchTests(unittest.TestCase):
                     self.assertEqual(directories[0], str(expected))
                     self.assertIn(str(aliases), directories)
 
-    def test_system_python_does_not_shadow_versioned_sdk_directories(self):
+    def test_system_python_does_not_shadow_the_default_arch_jdk(self):
         host = SimpleNamespace(tools={"python": "/usr/bin/python3"})
-        profile = {"tool_search": ["/usr/local/go127/bin"]}
+        profile = load_profile("archlinux")
         directories = tool_environment(host, profile)["PATH"].split(":")
-        self.assertLess(directories.index("/usr/local/go127/bin"), directories.index("/usr/bin"))
+        self.assertLess(directories.index("/usr/lib/jvm/default/bin"), directories.index("/usr/bin"))
         self.assertEqual(directories.count("/usr/bin"), 1)
 
     def test_site_tools_precede_profile_search_directories(self):

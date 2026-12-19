@@ -7,6 +7,8 @@ import shutil
 import subprocess
 
 from lurker_lab.common.checks.probes import capability, resolve_tool, tool_environment
+from lurker_lab.common.recipes.component_proof import trusted_path
+from .sdk_inputs import JDK_MINIMUM
 
 
 def tool_probe(name, host, environment, args, *, minimum=None):
@@ -45,6 +47,16 @@ def jdk_tool(name, host, environment):
     return None
 
 
+def ntfs_fallback(kernel):
+    for directory in ("/usr/bin", "/usr/sbin", "/bin", "/sbin"):
+        path = Path(directory) / "ntfs-3g"
+        if path.is_file() and os.access(path, os.X_OK):
+            trusted_path(path)
+            return capability("filesystem.ntfs", {"writable_driver": True},
+                              {"path": str(path), "ntfs3": kernel["observed"]}, True)
+    return kernel
+
+
 def probe_capabilities(host, identity, profile, alias_directory=None):
     environment = tool_environment(host, profile, alias_directory)
     definitions = {
@@ -70,25 +82,36 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
         definitions["gcc14"] = ["--version"]
     probes = [tool_probe(name, host, environment, args) for name, args in definitions.items()]
     if identity.system in ("FreeBSD", "DragonFly"):
+        name, path = (("pefs", Path("/usr/local/sbin/pefs")) if identity.system == "FreeBSD"
+                      else ("tcplay", Path("/sbin/tcplay")))
+        observed = {"path": str(path)}
+        try:
+            trusted_path(path)
+            ready = path.is_file() and os.access(path, os.X_OK)
+        except (ValueError, OSError) as error:
+            observed["error"] = str(error)
+            ready = False
+        probes.append(capability("tool." + name, {"executable": True}, observed, ready,
+                                 f"Restore the native {name} utility."))
         sqlite = tool_probe("python", host, environment, ["-I", "-B", "-c", "import sqlite3;print(sqlite3.sqlite_version)"])
         probes.append(capability("python.sqlite3", {"import": True}, sqlite["observed"], sqlite["status"] == "ready",
                                  "Provide the SQLite module for the selected Python interpreter."))
     if identity.system == "NetBSD":
         probes.append(tool_probe("bash", host, environment, ["--noprofile", "--norc", "-c", 'echo "$BASH_VERSION"'],
-                                 minimum=5))
+                                 minimum=int(profile["package_minimums"]["bash"])))
     java_tools = ("javac", "jlink") if "cryptomator" in engines else ()
     if java_tools:
-        probes.append(tool_probe("java", host, environment, ["-version"], minimum=25))
+        probes.append(tool_probe("java", host, environment, ["-version"], minimum=JDK_MINIMUM))
     for tool in java_tools:
         path = jdk_tool(tool, host, environment)
         args = ["-version"] if tool == "javac" else ["--version"]
         if path:
             from dataclasses import replace
             selected = replace(host, tools=dict(host.tools, **{tool: path}))
-            probes.append(tool_probe(tool, selected, environment, args, minimum=25))
+            probes.append(tool_probe(tool, selected, environment, args, minimum=JDK_MINIMUM))
         else:
-            probes.append(capability("tool." + tool, {"minimum_major": 25}, {"path": None}, False,
-                                     "Select a complete JDK 25 or later."))
+            probes.append(capability("tool." + tool, {"minimum_major": JDK_MINIMUM}, {"path": None}, False,
+                                     f"Select a complete JDK {JDK_MINIMUM} or later."))
     native_package = {"apt": "dpkg-deb", "pacman": "makepkg", "dnf": "rpmbuild", "zypper": "rpmbuild",
                       "emerge": "emerge", "pkg": "pkg", "pkgin": "pkg_create", "pkg_add": "pkg_create",
                       "brew": "hdiutil"}[profile["manager"]]

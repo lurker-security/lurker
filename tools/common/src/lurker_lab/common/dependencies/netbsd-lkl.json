@@ -1,0 +1,13 @@
+{
+  "patches": {
+    "host.patch": "8fd825c96c6fb0c16db834d3e406a367fcf5eaf1610696d1d39d8b392b333780",
+    "refuse-bridge.patch": "8ec94145ba752171460d9159b7c4bd7d2ce5c38fb290b3ad68d65916355bdedd"
+  },
+  "refuse_source_sha256": "2689a4647e2079b24bc0aacf6fa658b27e4d00e247a6d2fe72ef22fe0518ee07",
+  "timer_header_sha256": "8b302afe51ba85e2a83b9fd22df81257358b5731e725ace276a137a127355197",
+  "observer": {
+    "mount-observer.c": "717d4d0726fca40bd8d093256b83c5b6b6c7d05cfb3d4362e6cf03370734f9be",
+    "netbsd-observer.h": "2e92acbe41443ce85d3e6980def791a007535d83fd70b5bb0d7980559eec4c2f",
+    "netbsd-mount.h": "7a4b40f832e6fe90c0bd1a7fe4aa2c43866947e12ec976c177d4b6b17da05ac0"
+  }
+}

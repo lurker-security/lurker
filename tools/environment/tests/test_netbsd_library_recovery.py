@@ -33,7 +33,7 @@ class NetBSDLibraryRecoveryTests(unittest.TestCase):
                  patch("lurker_lab.environment.netbsd_library_recovery.parse_identity", return_value=identity), \
                  patch("lurker_lab.environment.netbsd_library_recovery.execute", return_value={"observed": {"status": "ready"}}) as execute:
                 self.assertEqual(reconcile(job, digest, owner["token"]), {"status": "ready"})
-                execute.assert_called_once_with(identity, owner, job, recover=True)
+                execute.assert_called_once_with(identity, owner, job)
 
     def test_changed_boot_request_or_lock_cannot_invoke_native_recovery(self):
         for mutation in ("boot", "request", "lock"):

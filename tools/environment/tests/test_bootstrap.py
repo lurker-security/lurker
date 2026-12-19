@@ -43,6 +43,7 @@ class BootstrapTests(unittest.TestCase):
             for path in (pkg_add, sudo):
                 path.chmod(0o755)
             script = INSTALL.replace('/usr/pkg/bin/pkgin', shlex.quote(str(pkgin))).replace('/usr/sbin/pkg_add', shlex.quote(str(pkg_add)))
+            script = script.replace("$(uname -m)", "amd64").replace("$(uname -r)", "11.1")
             for _ in range(2):
                 subprocess.run(['/bin/sh', '-c', script, 'native-netbsd-bootstrap', str(sudo), 'pkgin', 'git-base', 'python314'],
                                capture_output=True, check=True)

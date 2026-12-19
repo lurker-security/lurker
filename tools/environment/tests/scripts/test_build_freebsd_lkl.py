@@ -23,12 +23,11 @@ class ExternalHostToolInputs(unittest.TestCase):
             previous = root / "previous"
             previous.mkdir()
             (previous / "lklfuse").write_bytes(b"verified-native-tool")
-            original = {"source_revision": BUILD.REVISION, "source_sha256": BUILD.SOURCE_SHA256,
-                        "port_revision": BUILD.PORT_REVISION, "port_patches": BUILD.PORT_PATCHES,
-                        "host_patch_sha256": BUILD.HOST_PATCH_SHA256,
+            original = {**BUILD.source_identity(False),
                         "protocol": "freebsd-lkl-host-io-1",
                         "binary_sha256": BUILD.digest(previous / "lklfuse"), "compiler": "native"}
             for key, value in [("source_revision", "foreign"), ("host_patch_sha256", "0" * 64),
+                               ("port_patches", original["port_patches"][::-1]),
                                ("binary_sha256", "f" * 64), ("protocol", "different")]:
                 (previous / "host-tool.json").write_text(json.dumps({**original, key: value}))
                 with self.subTest(key=key), mock.patch.object(BUILD.subprocess, "check_output", return_value="native"):
@@ -67,15 +66,15 @@ class ExternalHostToolInputs(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "kernel/build inputs"):
             BUILD.kernel_source_changes(previous, {**current, "arch/lkl/Kconfig": {"sha256": "different"}})
 
-    def test_reviewed_host_patch_has_the_pinned_digest(self):
-        self.assertEqual(BUILD.digest(BUILD.ROOT / BUILD.HOST_PATCH), BUILD.HOST_PATCH_SHA256)
+    def test_reviewed_host_patch_matches_the_release(self):
+        self.assertEqual(BUILD.digest(BUILD.ROOT / BUILD.HOST_PATCH), BUILD.RELEASE["host_patch_sha256"])
 
     def test_guardian_patch_and_all_headers_bind_the_pilot_source(self):
         inputs = BUILD.guardian_inputs()
         self.assertEqual(set(inputs), set(BUILD.GUARDIAN_FILES))
         for name, expected in inputs.items():
             self.assertEqual(BUILD.digest(BUILD.ROOT / name), expected)
-        self.assertEqual(BUILD.digest(BUILD.ROOT / BUILD.GUARDIAN_PATCH), BUILD.GUARDIAN_PATCH_SHA256)
+        self.assertEqual(BUILD.digest(BUILD.ROOT / BUILD.GUARDIAN_PATCH), BUILD.RELEASE["guardian_patch_sha256"])
 
     def test_kernel_reuse_allows_only_named_userspace_guardian_headers(self):
         previous = {"arch/lkl/Kconfig": {"sha256": "kernel"},
@@ -290,7 +289,7 @@ int main(void)
             source = Path(directory) / "channel.c"
             binary = Path(directory) / "channel"
             source.write_text(program)
-            command = ["/usr/local/bin/gcc14", "-D_FILE_OFFSET_BITS=64",
+            command = [BUILD.RELEASE["default_cc"], "-D_FILE_OFFSET_BITS=64",
                        '-DLKL_HOST_CLIENT="' + str(Path(client).resolve()) + '"',
                        "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
                        "-Wl,-z,noexecstack", "-O2", "-I" + str(Path(headers).resolve()),
@@ -377,7 +376,7 @@ int main(void)
             source = Path(directory) / "poison.c"
             binary = Path(directory) / "poison"
             source.write_text(program)
-            command = ["/usr/local/bin/gcc14", "-D_FILE_OFFSET_BITS=64",
+            command = [BUILD.RELEASE["default_cc"], "-D_FILE_OFFSET_BITS=64",
                        '-DLKL_HOST_CLIENT="' + str(Path(client).resolve()) + '"',
                        "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
                        "-Wl,-z,noexecstack", "-O2", "-I" + str(Path(headers).resolve()),

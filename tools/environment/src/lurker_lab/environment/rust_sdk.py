@@ -37,16 +37,16 @@ def prepare(host, identity, profile, cache, journal, *, apply):
             native = str(fetch_pinned(source["installer"], Path(cache) / "downloads"))
             Path(native).chmod(0o700)
         changes.append(command("sdk-rustup", ["rustup-init", "-y", "--no-modify-path", "--profile", "minimal",
-                                                "--default-toolchain", source["version"]],
+                                                "--default-toolchain", "stable"],
                                environment, journal, source=source, executable=native))
         cargo_home = Path(environment.get("CARGO_HOME", str(Path.home() / ".cargo")))
         rustup = str(cargo_home / "bin/rustup")
     selected = active_toolchain(rustup, environment) if rustup else None
     if rustup and not selected and apply:
         source = rust_input(identity)
-        changes.append(command("sdk-rust-toolchain", [rustup, "toolchain", "install", source["version"], "--profile", "minimal"],
+        changes.append(command("sdk-rust-toolchain", [rustup, "toolchain", "install", "stable", "--profile", "minimal"],
                                environment, journal, source=source))
-        changes.append(command("sdk-rust-default", [rustup, "default", source["version"]], environment, journal))
+        changes.append(command("sdk-rust-default", [rustup, "default", "stable"], environment, journal))
         selected = active_toolchain(rustup, environment)
     tools, records = {}, []
     if rustup and selected:

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.environment.protected_install import ROOT_INSTALL, artifact_inventory, install
+from lurker_lab.environment.protected_install import ROOT_INSTALL, artifact_inventory, install, replacement_required
 
 
 class ProtectedInstallTests(unittest.TestCase):
@@ -31,6 +31,15 @@ class ProtectedInstallTests(unittest.TestCase):
 
     def test_privileged_program_uses_the_same_checked_native_process_functions(self):
         compile(ROOT_INSTALL, "protected-installer", "exec")
+
+    def test_linux_filesystem_publication_tracks_the_artifact_even_with_identical_binaries(self):
+        target = Path("/new/lurker-fs")
+        old = {"sha256": "same", "link": "/previous/lurker-fs"}
+        self.assertTrue(replacement_required("linux-filesystem", old, "same", target))
+        self.assertTrue(replacement_required("linux-filesystem", old | {"link": None}, "same", target))
+        self.assertFalse(replacement_required("linux-filesystem", old | {"link": str(target)}, "same", target))
+        self.assertFalse(replacement_required("linux-ufs2", old, "same", target))
+        self.assertTrue(replacement_required("freebsd-guardian", old, "same", target))
 
     def test_foreign_platform_cannot_start_an_administrator_install(self):
         with patch("subprocess.run") as command:

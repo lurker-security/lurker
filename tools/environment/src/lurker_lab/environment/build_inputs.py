@@ -53,7 +53,7 @@ def compatible_retained_inputs(original, requested):
     """Keep original build provenance when the installed recipe still applies."""
     if not original or not requested or original["files"] != requested["files"]:
         return False
-    changing_tools = {"packages", "toolchains", "profile_sha256"}
+    changing_tools = {"packages", "native_cohort", "toolchains", "profile_sha256"}
     original_context = {name: value for name, value in original["context"].items() if name not in changing_tools}
     requested_context = {name: value for name, value in requested["context"].items() if name not in changing_tools}
     return original_context == requested_context

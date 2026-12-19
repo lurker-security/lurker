@@ -42,7 +42,7 @@ fn session_details(v: &ActiveVolume) -> (&str, &'static str) {
     let authority = match (v.mountpoint.is_some(), v.privilege_mode, backend) {
         (false, _, _) => "none",
         (_, PrivilegeMode::Unprivileged, "lurker-veracrypt" | "lurker-luks") => "login-user",
-        (_, PrivilegeMode::Privileged, "cryptsetup" | "cryptsetup-tcrypt" | "lurker-tcplay"
+        (_, PrivilegeMode::Privileged, "cryptsetup" | "cryptsetup-tcrypt" | "tcplay"
             | "veracrypt-md" | "veracrypt-vnd") => "administrator",
         // A macOS filesystem service may have separate authority. Never
         // derive its privileges from the VeraCrypt process or a display path.
@@ -62,6 +62,9 @@ fn a_mapper_path_cannot_prove_session_backend_or_filesystem_authority() {
     assert_eq!(session_details(&row), ("lurker-luks", "login-user"));
     row.backend = Some("veracrypt-macfuse".into());
     assert_eq!(session_details(&row), ("veracrypt-macfuse", "unknown"));
+    row.backend = Some("tcplay".into());
+    row.privilege_mode = PrivilegeMode::Privileged;
+    assert_eq!(session_details(&row), ("tcplay", "administrator"));
 }
 
 fn storage_kind(path: &Path) -> AppResult<SourceKind> {

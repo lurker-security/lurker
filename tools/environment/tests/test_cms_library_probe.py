@@ -1,31 +1,53 @@
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
+from types import SimpleNamespace
 import unittest
+
+from lurker_lab.common.checks.cms_probe import libraries, openssl_version
+from lurker_lab.common.checks.probe_commands import ProbeCommands
+from lurker_lab.common.checks.probes import resolve_tool, tool_environment
+from lurker_lab.environment.profiles import load_profile, select_tools
 
 
 class CMSLibraryTests(unittest.TestCase):
+    def test_only_native_library_names_within_the_selected_installation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "lib").mkdir()
+            for name in ("libcrypto.dylib", "libcrypto.99.dylib", "libcrypto.so.99", "libcrypto.so.old"):
+                (root / "lib" / name).touch()
+            paths = libraries(root / "bin/openssl", ProbeCommands(root, os.environ))
+            self.assertEqual([path.name for path in paths], ["libcrypto.99.dylib", "libcrypto.dylib", "libcrypto.so.99"])
+
+    def test_accepts_openssl_at_or_above_the_cms_minimum(self):
+        self.assertIsNone(openssl_version("LibreSSL 4.0"))
+        self.assertIsNone(openssl_version("OpenSSL 1.1.1w"))
+        self.assertEqual(openssl_version("OpenSSL 3.0.0"), "3.0.0")
+        self.assertEqual(openssl_version("OpenSSL 10.0.1"), "10.0.1")
+
     def test_matching_native_library_restores_authenticated_payload_and_rejects_wrong_version(self):
-        candidates = [shutil.which("openssl"), "/usr/local/bin/eopenssl40", "/usr/local/bin/openssl",
-                      "/usr/pkg/bin/openssl", "/opt/homebrew/opt/openssl@4/bin/openssl"]
+        profile = {}
+        if sys.platform.startswith("openbsd"):
+            profile = load_profile("openbsd")
+        elif sys.platform == "darwin":
+            profile = load_profile("macos")
+        host = SimpleNamespace(tools=select_tools(profile, {}))
+        candidates = [shutil.which("openssl"), resolve_tool("openssl", host, tool_environment(host, profile))]
         errors = []
+        trace = ProbeCommands(self.enterContext(tempfile.TemporaryDirectory()), os.environ)
         for executable in candidates:
             if not executable or not Path(executable).is_file():
                 continue
-            output = subprocess.run([executable, "version"], capture_output=True, text=True, timeout=30)
-            fields = output.stdout.split()
-            if output.returncode or len(fields) < 2 or fields[0] != "OpenSSL":
+            output = trace.run("version", [executable, "version"])
+            version = openssl_version(output.stdout.decode()) if output is not None and output.returncode == 0 else None
+            if not version:
                 continue
-            version = fields[1]
-            modules = subprocess.run([executable, "info", "-modulesdir"], capture_output=True, text=True, timeout=30)
-            directories = [Path(executable).resolve().parent.parent / name for name in ("lib", "lib64")]
-            if modules.returncode == 0 and Path(modules.stdout.strip()).is_absolute():
-                directories.insert(0, Path(modules.stdout.strip()).parent)
-            paths = sorted({path.resolve() for directory in directories for pattern in ("libcrypto.so*", "libcrypto.*.dylib")
-                            for path in directory.glob(pattern) if path.is_file()})
-            for path in paths:
+            for path in libraries(executable, trace):
                 argv = [sys.executable, "-m", "lurker_lab.common.checks.cms_library_probe", str(path), version]
                 result = subprocess.run(argv, capture_output=True, text=True, timeout=30)
                 if result.returncode:

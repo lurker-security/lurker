@@ -8,6 +8,7 @@ import subprocess
 import sys
 import traceback
 
+from lurker_lab.common.dependencies import check_release
 from lurker_lab.common.layout import prepare_layout, tool_environment_paths
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.transport.jobs import start_worker
@@ -18,8 +19,8 @@ from lurker_lab.common.transport.ssh import IDENTITY_PROBE, parse_identity
 from lurker_lab.common import linux_kernel
 from .packages import prepare_packages
 from .package_checkpoint import prepare as prepare_package_stage
-from .probes import capability, probe_capabilities, tool_environment
-from .profiles import check_setup_release, for_python, load_profile, select_tools
+from .probes import capability, probe_capabilities, tool_environment, ntfs_fallback
+from .profiles import for_python, load_profile, select_tools
 from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
 from lurker_lab.common.checks import age_probe, cms_probe, gnupg_probe
@@ -45,7 +46,7 @@ def execute(request, job):
     if identity.record() != request["identity"]:
         raise ValueError("native host identity changed after dispatch")
     profile = for_python(load_profile(host.id), sys.version_info)
-    check_setup_release(profile, identity)
+    check_release(profile, identity)
     if profile["sha256"] != request["profile_sha256"]:
         raise ValueError("setup profile differs from the frozen request")
     host = replace(host, tools=select_tools(profile, host.tools) |
@@ -89,24 +90,20 @@ def execute(request, job):
     details = evaluate(host, identity, profile, request, job, lockfile, previous, changes, capabilities,
                        lock=lock, lock_owner=lock_owner)
     if request["action"] == "verify":
-        matching = previous is not None and previous["identity"] == identity.record() and previous["profile_sha256"] == profile["sha256"]
+        stable = ("host_id", "system", "arch", "machine", "uid", "home")
+        matching = (previous is not None and previous["profile_sha256"] == profile["sha256"]
+                    and all(previous["identity"][key] == request["identity"][key] for key in stable))
         capabilities.append(capability("receipt.identity", {"matching": True}, {"matching": matching}, matching,
                                        "Apply setup for the current host identity and profile."))
         if matching:
-            expected = previous["dependency_lock"]["packages"]
-            observed = lockfile.get("observed_before", lockfile["packages"])
-            capabilities.append(capability("packages.lock", expected, observed, expected == observed,
-                                           "Reconcile changed native packages and apply setup again."))
-            if lockfile.get("manager") == "pacman":
-                expected_cohort = previous["dependency_lock"].get("cohort", {}).get("accepted")
-                observed_cohort = lockfile["cohort"]["accepted"]
-                capabilities.append(capability("packages.native-cohort", expected_cohort, observed_cohort,
-                                               expected_cohort is not None and expected_cohort == observed_cohort,
-                                               "Apply setup to accept the current complete native Arch package cohort."))
-            expected_tools = previous.get("toolchains")
-            capabilities.append(capability("toolchains.lock", expected_tools, details["toolchains"],
-                                           expected_tools == details["toolchains"],
-                                           "Reconcile changed user SDKs and apply setup again."))
+            prior = previous.get("dependency_lock", {})
+            for name, before, after in (
+                ("package_changes", prior.get("cohort", {}).get("accepted", prior.get("packages", {})),
+                 lockfile.get("cohort", {}).get("accepted", lockfile["packages"])),
+                ("toolchain_changes", previous.get("toolchains", {}), details["toolchains"]),
+            ):
+                details[name] = {key: {"before": before.get(key), "after": after.get(key)}
+                                 for key in sorted(before.keys() | after.keys()) if before.get(key) != after.get(key)}
     blocked = [record["id"] for record in capabilities if record["status"] == "blocked"]
     receipt = receipt_identity | {
         "dependency_lock_sha256": sha256_file(job / "dependency-lock.json"),
@@ -176,7 +173,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         xvfb_changes, executable = openbsd.prepare_xvfb(identity, job, apply=apply, owner=lock_owner)
         changes.extend(xvfb_changes)
         capabilities.append(capability("desktop.openbsd-xvfb", True, executable, executable,
-                                       "Install Xvfb from the OpenBSD xserv set or run Apply on 8.0 amd64."))
+                                       "Install Xvfb from the OpenBSD xserv set or run Apply on the target."))
         x11_changes, x11_settings = x11_directory.prepare(identity, job, apply=apply)
         changes.extend(x11_changes)
         capabilities.append(capability("setting.openbsd.x11-directory", x11_directory.EXPECTED, x11_settings,
@@ -227,15 +224,13 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
             exported[name] = os.environ[name]
     exported.update(tool_environment_paths(roots))
     reporting, report_changes, report_capability = report_runtime.prepare(
-        host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply",
-        packages_sha256=report_runtime.package_fingerprint(lockfile))
+        host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply")
     changes.extend(report_changes)
     capabilities.append(report_capability)
     prerequisites = {"report-runtime": reporting}
     if identity.system == "Darwin":
         packaging, packaging_changes, packaging_capability = report_runtime.prepare(
-            host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply",
-            packages_sha256=report_runtime.package_fingerprint(lockfile), kind="macos-dmg")
+            host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply", kind="macos-dmg")
         prerequisites["macos-dmg-runtime"] = packaging
         changes.extend(packaging_changes)
         capabilities.append(packaging_capability)
@@ -274,7 +269,10 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         # on demand. No host kernel build, patched drivers or UFS formatter.
         required = {"kernel.module." + name for name in
                     ("dm_crypt", "btrfs", "ext4", "xfs", "exfat", "fuse", "ntfs3")}
-        capabilities.extend(linux_kernel.probe(identity, job, required=required))
+        for row in linux_kernel.probe(identity, job, required=required):
+            if row["id"] == "kernel.module.ntfs3" and row["status"] != "ready":
+                row = ntfs_fallback(row)
+            capabilities.append(row)
     if host.id == "gentoo":
         from . import gentoo_wtype
         native_changes, wtype = gentoo_wtype.prepare(

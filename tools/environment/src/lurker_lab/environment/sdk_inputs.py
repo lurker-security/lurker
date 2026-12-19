@@ -6,7 +6,11 @@ import re
 import tomllib
 from urllib.parse import unquote, urlsplit
 
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import https_bytes
+
+
+JDK_MINIMUM = inputs("setup")["jdk"]["minimum"]
 
 
 def metadata(url, **options):
@@ -18,6 +22,10 @@ def version(value):
     if not re.fullmatch(r"\d+[.]\d+[.]\d+", value):
         raise ValueError("vendor did not supply a stable release version")
     return value
+
+
+def at_least(value, minimum):
+    return tuple(map(int, value.split("."))) >= tuple(map(int, minimum.split(".")))
 
 
 def uv_input(identity):
@@ -56,10 +64,18 @@ def go_input(identity):
     raise ValueError("vendor has no stable Go archive for the native platform")
 
 
+def jdk_major(release):
+    match = re.fullmatch(r"jdk-(\d+)(?:[.]\d+){0,3}[+]\d+", release)
+    if not match:
+        raise ValueError("invalid stable JDK release")
+    return int(match[1])
+
+
 def java_input(identity):
     if (identity.system, identity.arch) != ("Linux", "x86_64"):
         raise ValueError("no managed JDK archive for the native platform")
-    url = "https://api.adoptium.net/v3/assets/latest/25/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse"
+    url = (f"https://api.adoptium.net/v3/assets/latest/{JDK_MINIMUM}/hotspot"
+           "?architecture=x64&image_type=jdk&os=linux&vendor=eclipse")
     raw, origin = metadata(url, headers={"Accept": "application/json", "User-Agent": "lurker-lab/1"})
     fields = {"architecture": "x64", "image_type": "jdk", "jvm_impl": "hotspot", "os": "linux"}
     assets = [asset for asset in json.loads(raw) if asset["vendor"] == "eclipse"
@@ -68,12 +84,13 @@ def java_input(identity):
         raise ValueError("vendor has no unique Temurin JDK archive for the native platform")
     asset = assets[0]
     release = asset["release_name"]
-    if not re.fullmatch(r"jdk-25(?:[.]\d+){0,3}[+]\d+", release):
-        raise ValueError("vendor did not supply a stable JDK 25 release")
+    if jdk_major(release) != JDK_MINIMUM:
+        raise ValueError(f"vendor did not supply a stable JDK {JDK_MINIMUM} release")
     package = asset["binary"]["package"]
-    name = "OpenJDK25U-jdk_x64_linux_hotspot_" + release.removeprefix("jdk-").replace("+", "_") + ".tar.gz"
+    build = release.removeprefix("jdk-").replace("+", "_")
+    name = f"OpenJDK{JDK_MINIMUM}U-jdk_x64_linux_hotspot_{build}.tar.gz"
     download = urlsplit(package["link"])
-    expected = f"/adoptium/temurin25-binaries/releases/download/{release}/{name}"
+    expected = f"/adoptium/temurin{JDK_MINIMUM}-binaries/releases/download/{release}/{name}"
     if (package["name"] != name or download.scheme != "https" or download.netloc != "github.com"
             or unquote(download.path) != expected or download.query or download.fragment):
         raise ValueError("unexpected Temurin JDK archive origin")

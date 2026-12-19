@@ -2,7 +2,7 @@
 """Build and stage private BSD VeraCrypt; never install packages or elevate.
 
 The output is an input to Lurker packaging, not an installed privileged helper.
-Build natively as a normal user on FreeBSD >=14 or OpenBSD >=7.8 (amd64).
+Build natively as a normal user on FreeBSD or OpenBSD (amd64).
 """
 import argparse
 import hashlib
@@ -19,32 +19,18 @@ import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[3] / "lurker"
-PATCH_SHA256 = "b532ade3b7944a414162efe5d2b21a137698a0a05bbe3b6cdd146a861a4ace9d"
-COMMON_PATCH_SHA256 = "3d945f1ed832ffa61d7fb1ab817b36d5b15de858cd864a65ea181567cf6986e0"
-OPENBSD_VND_PATCH_SHA256 = "4173de985131b068615bf4a7f16d75fd300a02245007b35af353faa6e999abd0"
-OPENBSD_FFS_SHUTDOWN_PATCH_SHA256 = "a5cb728ce738ca621d13e4a16109b7a97fd2555fdf31e26fc030ee32e0f56255"
-OPENBSD_DEVICE_DISCOVERY_PATCH_SHA256 = "d7f3ce8e8b1ee274c455f2b029d044cacaad20b69c56e12458de8ca2152b6d1e"
-FREEBSD_MD_PATCH_SHA256 = "5358ba352aa59823be58e386d64888e55a7c69db5d60b848ba85a9c6a239c130"
+sys.path.insert(0, str(ROOT.parent / "tools/common/src"))
+try:
+    from lurker_lab.common.dependencies import inputs as release_inputs
+    from lurker_lab.common.recipes.veracrypt import bsd_sources
+finally:
+    sys.path.pop(0)
+
+RELEASE = release_inputs("veracrypt", ROOT.parent)
+PINS = bsd_sources(RELEASE)
 PATCH_TARGET = "src/Main/UserInterface.cpp"
 PATCH_TARGETS = (PATCH_TARGET, "src/Core/Unix/CoreUnix.cpp", "src/Driver/Fuse/FuseService.cpp", "src/Core/Unix/OpenBSD/CoreOpenBSD.cpp", "src/Main/TextUserInterface.cpp")
 WX_NOTICES = {"docs/licence.txt": "wxWidgets.txt", "docs/lgpl.txt": "wxWidgets-LGPL.txt"}
-PINS = {
-    "veracrypt": {
-        "url": "https://codeload.github.com/veracrypt/VeraCrypt/tar.gz/7afc449f2bc69366e8b67b82ad66201325d318c3",
-        "revision": "7afc449f2bc69366e8b67b82ad66201325d318c3",
-        "sha256": "1bf27ae89671943fbd2ff0cc63e9c727951a774a5c6c3cb26e058bdea0ca39d1",
-    },
-    "wxwidgets": {
-        "url": "https://codeload.github.com/wxWidgets/wxWidgets/tar.gz/refs/tags/v3.2.8.1",
-        "revision": "v3.2.8.1",
-        "sha256": "65654b00e8d6901f53cee31b0175720620a4153f32bd95980d03aa4424a26978",
-    },
-    "libiconv": {
-        "url": "https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.18.tar.gz",
-        "revision": "1.18",
-        "sha256": "3b08f5f4f9b4eb82f151a7040bfd6fe6c6fb922efe4b1659c66ea933276965e8",
-    },
-}
 
 
 def digest(path):
@@ -61,9 +47,10 @@ def patched_inputs(archive):
             originals[target] = tar.extractfile(top + "/" + target).read()
     for entry in patch_inventory():
         patch = ROOT / entry["path"]
-        if digest(patch) != entry["sha256"]:
+        content = patch.read_bytes()
+        if patch.is_symlink() or hashlib.sha256(content).hexdigest() != entry["sha256"]:
             raise RuntimeError("BSD private backend patch failed SHA-256 verification")
-        lines = patch.read_bytes().splitlines(keepends=True)
+        lines = content.splitlines(keepends=True)
         index = 0
         seen = set()
         while index < len(lines):
@@ -97,21 +84,9 @@ def patched_inputs(archive):
     return originals
 
 
-def patch_inventory():
-    patches = [{"path": "native/shared/veracrypt/utf8-console.patch", "sha256": COMMON_PATCH_SHA256},
-               {"path": "native/shared/bsd-veracrypt/auxiliary-path.patch", "sha256": PATCH_SHA256}]
-    system = platform.system()
-    if system == "FreeBSD":
-        patches.append({"path": "native/shared/bsd-veracrypt/freebsd-md-sync.patch",
-                        "sha256": FREEBSD_MD_PATCH_SHA256})
-    elif system == "OpenBSD":
-        patches.append({"path": "native/shared/bsd-veracrypt/openbsd-vnd-io.patch",
-                        "sha256": OPENBSD_VND_PATCH_SHA256})
-        patches.append({"path": "native/shared/bsd-veracrypt/openbsd-ffs-shutdown.patch",
-                        "sha256": OPENBSD_FFS_SHUTDOWN_PATCH_SHA256})
-        patches.append({"path": "native/shared/bsd-veracrypt/openbsd-device-discovery.patch",
-                        "sha256": OPENBSD_DEVICE_DISCOVERY_PATCH_SHA256})
-    return patches
+def patch_inventory(target=None):
+    return [{"path": path, "sha256": RELEASE["patches"][path]}
+            for path in RELEASE["patch_series"][target or platform.system()]]
 
 
 def prepare(name, cache, offline=False):
@@ -124,25 +99,24 @@ def prepare(name, cache, offline=False):
             raise RuntimeError(f"Missing pinned archive: {archive}")
         temporary = archive.with_suffix(".download")
         try:
-            with urllib.request.urlopen(pin["url"], timeout=120) as response, temporary.open("wb") as out:
+            with urllib.request.urlopen(pin["url"], timeout=120) as response, temporary.open("xb") as out:
                 shutil.copyfileobj(response, out)
             if digest(temporary) != pin["sha256"]:
                 raise RuntimeError(f"Downloaded {name} archive failed SHA-256 verification")
             temporary.replace(archive)
         finally:
             temporary.unlink(missing_ok=True)
-    if digest(archive) != pin["sha256"]:
+    if archive.is_symlink() or digest(archive) != pin["sha256"]:
         raise RuntimeError(f"Cached {name} archive failed SHA-256 verification")
-    # Preserve old qualified sources and their wx output across engine updates.
-    # wx and libiconv keep their existing pinned cache layout.
-    cache_name = f"{name}-{pin['revision'][:16]}" if name == "veracrypt" else name
-    if name == "veracrypt" and platform.system() == "FreeBSD":
-        # Keep the prior qualified source/object tree and wx prefix intact.
-        # A reviewed FreeBSD patch change gets a fresh adjacent engine tree.
-        variant = hashlib.sha256(json.dumps(patch_inventory(), sort_keys=True).encode()).hexdigest()[:12]
-        cache_name += "-" + variant
+    cache_name = f"{name}-{pin['revision']}"
+    if name == "veracrypt":
+        # The engine tree also contains the compiled wx libraries and patched objects.
+        variant = [patch_inventory(), RELEASE["wxwidgets"]["bsd_sha256"]]
+        cache_name += "-" + hashlib.sha256(json.dumps(variant, sort_keys=True).encode()).hexdigest()[:12]
     source = cache / cache_name
     stamp = cache / f"{cache_name}.inputs.json"
+    if source.is_symlink() or stamp.is_symlink():
+        raise RuntimeError(f"Unverified source cache {source}; use an empty --source-dir")
     if not source.exists():
         with tempfile.TemporaryDirectory(prefix=f".{name}-", dir=cache) as tmp:
             temporary = Path(tmp)
@@ -303,6 +277,13 @@ def host_fuse_identity(binary, dependencies, target):
     return {"api": "fuse2", "library": soname[0], "path": str(entry), "sha256": digest(provider)}
 
 
+def iconv_package(library):
+    owner = subprocess.check_output(["pkg", "which", "-q", str(library)], text=True).strip()
+    if not re.fullmatch(r"libiconv-[^/\s]+", owner):
+        raise RuntimeError(f"Unexpected FreeBSD libiconv provider: {owner}")
+    return owner
+
+
 def stage(binary, output, source, wx, target, build_options, iconv_source=None):
     output.mkdir(parents=True, exist_ok=True)
     if (output / "lib").is_dir() and any(p.name.startswith("libfuse") for p in (output / "lib").iterdir()):
@@ -330,8 +311,10 @@ def stage(binary, output, source, wx, target, build_options, iconv_source=None):
         # A repeated stage already resolves ORIGIN to the previous private copy.
         # Refresh from the known installed build dependency rather than trusting
         # that prior generated artifact as its own provenance.
-        shutil.copy2((Path("/usr/local/lib") / library.name).resolve(), copied)
-        private.append({"name": copied.name, "sha256": digest(copied)})
+        provider = (Path("/usr/local/lib") / library.name).resolve(strict=True)
+        owner = iconv_package(provider)
+        shutil.copy2(provider, copied)
+        private.append({"name": copied.name, "sha256": digest(copied), "package": owner})
     if private:
         dynamic = subprocess.check_output(["readelf", "-d", str(temporary)], text=True)
         if "$ORIGIN/lib" not in dynamic:
@@ -352,19 +335,16 @@ def stage(binary, output, source, wx, target, build_options, iconv_source=None):
         shutil.copy2(wx / upstream, licenses / installed)
     if iconv_source is not None:
         shutil.copy2(iconv_source / "COPYING.LIB", licenses / "libiconv-LGPL-2.1.txt")
-    # Private copies of OS packages retain their upstream notices. Base system
-    # libraries are external; their installed OS license inventory remains host-owned.
-    for component in ["libiconv"]:
-        if any(p["name"].startswith("libiconv") for p in private):
-            candidates = list(Path("/usr/local/share/licenses").glob(component + "-*"))
-            if not candidates:
-                raise RuntimeError(f"Missing installed package notices for {component}")
-            shutil.copytree(candidates[0], licenses / component, dirs_exist_ok=True)
+    if private:
+        notices = Path("/usr/local/share/licenses") / private[0]["package"]
+        if not notices.is_dir():
+            raise RuntimeError(f"Missing installed package notices for {notices.name}")
+        shutil.copytree(notices, licenses / "libiconv", dirs_exist_ok=True)
     manifest = {
         "schema": 1, "backend": "veracrypt", "platform": target,
         "os_release": platform.release(), "architecture": platform.machine(),
         "sources": {name: pin for name, pin in PINS.items() if name != "libiconv" or iconv_source is not None},
-        "patches": patch_inventory(), "build_options": build_options,
+        "patches": patch_inventory(target), "build_options": build_options,
         "version": version, "binary": destination.name, "binary_sha256": digest(destination),
         "private_libraries": private,
         "host_fuse": host_fuse,
@@ -378,10 +358,8 @@ def stage(binary, output, source, wx, target, build_options, iconv_source=None):
                licenses / "VeraCrypt.txt", *[licenses / name for name in WX_NOTICES.values()]]
     if iconv_source is not None:
         members.append(licenses / "libiconv-LGPL-2.1.txt")
-    for name in ("libiconv",):
-        owned = licenses / name
-        if owned.is_dir():
-            members.extend(p for p in owned.rglob("*") if p.is_file())
+    if private:
+        members.extend(p for p in (licenses / "libiconv").rglob("*") if p.is_file())
     manifest["files"] = {str(p.relative_to(output)): digest(p) for p in sorted(members)}
     (output / "bsd-veracrypt-source.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     return manifest
@@ -397,9 +375,6 @@ def main():
     target = platform.system()
     if target not in ("FreeBSD", "OpenBSD") or platform.machine() not in ("amd64", "x86_64"):
         parser.error("Build natively on FreeBSD/OpenBSD amd64; other targets are outside the approved matrix")
-    release = tuple(int(x) for x in platform.release().split("-", 1)[0].split(".")[:2])
-    if release < ((14,) if target == "FreeBSD" else (7, 8)):
-        parser.error("Pinned VeraCrypt requires FreeBSD 14+ or OpenBSD 7.8+")
     if os.geteuid() == 0:
         parser.error("Build as a normal user; this script never installs or elevates")
     if options.jobs < 1:

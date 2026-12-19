@@ -4,7 +4,7 @@ Install the [common build tools](COMMON.md) on each x86_64 host. Prepare both a 
 Setup checks `xkbcommon`, `xkbcommon-x11`, and `wayland-client` separately through
 the selected `pkg-config`. A base xkbcommon library does not prove that its X11
 development interface or the Wayland client interface is available.
-On Fedora, Arch Linux, and openSUSE Leap, install `ntfsprogs` for `mkntfs` and `ntfs-3g` for the userspace driver. The native NTFS test cases also need the writable kernel driver.
+On Fedora, Arch Linux, and openSUSE Leap, install `ntfsprogs` for `mkntfs` and `ntfs-3g` for the userspace driver. Kernel-specific NTFS cases require the writable kernel driver.
 For the installed L07 Wayland case, provide `sway`, `swaymsg`, and `wtype`. Setup installs `sway` and `wtype` on Arch Linux, Debian, Fedora, openSUSE Leap, and Ubuntu. On openSUSE Leap, setup uses `sway-branding-upstream` for the private compositor. The case starts a private display under the test account.
 
 For Debian and Gentoo, Apply checks that direnv supports `status --json`
@@ -26,13 +26,16 @@ Use the distribution’s stable kernel, cryptsetup and
 [official filesystem packages](../SPECS/DEVELOPMENT.md#filesystem-sources).
 The [Setup worker](../../tools/environment/src/lurker_lab/environment/worker.py)
 checks `dm_crypt`, `btrfs`, `ext4`, `xfs`, `exfat`, `fuse` and `ntfs3`.
+Where the stable kernel lacks `ntfs3`, Setup accepts the distribution’s NTFS-3G.
 
-- **OpenZFS** is optional. Use the distribution's packages where available
-  (`zfsutils-linux` on Ubuntu). Upstream packages and package-managed
-  module builds can fill gaps on the stable kernel.
+- **OpenZFS** is optional. Setup records the native packages where
+  available. Use `zfsutils-linux` on Ubuntu, `zfsutils-linux` and
+  `zfs-dkms` from Debian `contrib`, or `sys-fs/zfs` and `sys-fs/zfs-kmod`
+  on Gentoo. Upstream packages and package-managed module builds can fill
+  gaps on the stable kernel.
 - **HAMMER2** needs a matching module and formatter for
   [experimental use](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
-  Use a suitable package or prepare both for the Lurker release.
+  Use a suitable package or the [matching Lurker bundle](../BUILD_AND_PACKAGING/packaging/linux-native-packaging.md#optional-hammer2-bundle).
 - **Unprivileged VeraCrypt** needs login-user FUSE access and
   [`lurker-fs`](native/linux-userspace/HOST_FILESYSTEM.md). Its embedded
   LKL runs in userspace.

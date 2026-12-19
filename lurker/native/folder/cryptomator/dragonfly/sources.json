@@ -1,0 +1,18 @@
+{
+  "jfuse-api-0.7.3-sources.jar": {
+    "artifact": "org.cryptomator:jfuse-api:0.7.3:jar:sources",
+    "sha256": "2e26b00f7722e3c218e19b0db677726856a47cabc1f104bfb35501094a102aca"
+  },
+  "jfuse-mac-0.7.3-sources.jar": {
+    "artifact": "org.cryptomator:jfuse-mac:0.7.3:jar:sources",
+    "sha256": "7c8d4137a587fa85c9f58b1bc2ac1274685247e916728c8a301057d93364b422"
+  },
+  "fuse-nio-adapter-5.1.0-sources.jar": {
+    "artifact": "org.cryptomator:fuse-nio-adapter:5.1.0:jar:sources",
+    "sha256": "479f1aa10f00f08b83c970d855daaf38da8c027213e3c4a9d280c02e30be3a3d"
+  },
+  "annotations-26.0.2.jar": {
+    "artifact": "org.jetbrains:annotations:26.0.2:jar",
+    "sha256": "2037be378980d3ba9333e97955f3b2cde392aa124d04ca73ce2eee6657199297"
+  }
+}

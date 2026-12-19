@@ -1,17 +1,38 @@
-"""Configure the documented OpenBSD prerequisite for native process maps."""
+"""Select OpenBSD tools and prepare native process maps and Xvfb."""
 
 import inspect
 import json
 import os
+import re
 import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
 
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import atomic_json
-from lurker_lab.common.openbsd_configuration import NATIVE_PYTHON, OBSERVE, observe_memory, protected_path
+from lurker_lab.common.openbsd_configuration import OBSERVE, native_python, observe_memory, protected_path
 from .packages import command
+
+
+def openssl_path(default):
+    """Prefer the newest installed OpenSSL, keeping its native alias on ties."""
+    alias = Path(default)
+    releases = {}
+    for path in (alias, *sorted(alias.parent.glob(alias.name + '[0-9]*'))):
+        if path != alias and not path.name.removeprefix(alias.name).isdigit():
+            continue
+        if not path.is_file() or not os.access(path, os.X_OK):
+            continue
+        try:
+            probe = subprocess.run([path, 'version'], capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        version = re.match(r'OpenSSL ([0-9]+(?:\.[0-9]+){2})\b', probe.stdout)
+        if probe.returncode == 0 and version:
+            releases.setdefault(tuple(map(int, version[1].split('.'))), str(path))
+    return releases[max(releases)] if releases else default
 
 
 def publish_memory(original, updated, identity, check_owner, read_configuration):
@@ -74,8 +95,7 @@ SETTINGS = '\n'.join((OBSERVE, inspect.getsource(publish_memory),
 
 
 def snapshot(identity, owner, action='inspect'):
-    protected_path(NATIVE_PYTHON)
-    result = command([identity.sudo, '-n', NATIVE_PYTHON, '-I', '-S', '-B', '-c', SETTINGS,
+    result = command([identity.sudo, '-n', native_python(), '-I', '-S', '-B', '-c', SETTINGS,
                       action, str(identity.uid), json.dumps(owner, sort_keys=True)])
     return json.loads(result.stdout)
 
@@ -99,12 +119,12 @@ def prepare(identity, journal, *, apply, owner):
 
 # A headless installation may have xbase and xshare but no xserv set.
 XVFB = Path('/usr/X11R6/bin/Xvfb')
-XSERV = {'url': 'https://cdn.openbsd.org/pub/OpenBSD/8.0/amd64/xserv80.tgz',
-         'bytes': 12021505, 'sha256': '2aaf32fc22e987d36dd2f0b8182a557eaa1b03e76a6d7c43c6a56776c83b9a45'}
+XSERV = inputs('openbsd-xserv')
 INSTALL_XVFB = OBSERVE + r"""
 import hashlib, json, os, sys, tempfile
-data = sys.stdin.buffer.read(2570161)
-if len(data) != 2570160 or hashlib.sha256(data).hexdigest() != '679c712d6469250c93442aa0af218acebad8fc26d09cf3cb71f7c34aba46f643':
+expected = json.loads(sys.argv[3])
+data = sys.stdin.buffer.read(expected['bytes'] + 1)
+if len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
     raise ValueError('unexpected Xvfb payload')
 destination = protected_path('/usr/X11R6/bin', True)
 with tempfile.NamedTemporaryFile(dir=destination) as temporary:
@@ -119,18 +139,18 @@ with tempfile.NamedTemporaryFile(dir=destination) as temporary:
 
 def prepare_xvfb(identity, journal, *, apply, owner):
     changes = []
-    if (apply and not os.path.lexists(XVFB)
-            and (identity.system, identity.release, identity.arch) == ('OpenBSD', '8.0', 'amd64')):
-        protected_path(NATIVE_PYTHON)
+    target = f"/{identity.release}/{identity.arch}/xserv{identity.release.replace('.', '')}.tgz"
+    if apply and not os.path.lexists(XVFB) and identity.system == 'OpenBSD' and XSERV['url'].endswith(target):
         with tempfile.TemporaryDirectory(dir=journal) as scratch:
             with tarfile.open(fetch_pinned(XSERV, scratch), 'r:gz') as archive:
                 member = archive.getmember('./usr/X11R6/bin/Xvfb')
-                if not member.isfile() or member.size != 2570160:
-                    raise ValueError('unexpected Xvfb member in OpenBSD xserv80')
+                if not member.isfile() or member.size != XSERV['xvfb']['bytes']:
+                    raise ValueError('unexpected Xvfb member in OpenBSD xserv')
                 payload = archive.extractfile(member).read()
-        subprocess.run([identity.sudo, '-n', NATIVE_PYTHON, '-I', '-S', '-B', '-c', INSTALL_XVFB,
-                        str(identity.uid), json.dumps(owner)], input=payload, capture_output=True, check=True, timeout=60)
+        subprocess.run([identity.sudo, '-n', native_python(), '-I', '-S', '-B', '-c', INSTALL_XVFB,
+                        str(identity.uid), json.dumps(owner), json.dumps(XSERV['xvfb'])],
+                       input=payload, capture_output=True, check=True, timeout=60)
         if not os.access(protected_path(XVFB), os.X_OK):
-            raise RuntimeError('OpenBSD xserv80 did not supply an executable Xvfb')
+            raise RuntimeError('OpenBSD xserv did not supply an executable Xvfb')
         changes.append({'id': 'openbsd-xvfb', 'owner': 'root', 'source': XSERV, 'status': 'ready'})
     return changes, XVFB.is_file() and os.access(XVFB, os.X_OK)

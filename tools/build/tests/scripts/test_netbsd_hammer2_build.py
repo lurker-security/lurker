@@ -1,5 +1,6 @@
 """Check HAMMER2 package prerequisites without loading a filesystem."""
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -14,19 +15,20 @@ spec.loader.exec_module(builder)
 
 class Hammer2PackageTests(unittest.TestCase):
     def test_kernel_and_unprivileged_builder_must_match(self):
-        host = dict(sysname="NetBSD", release="11.1", machine="amd64", version="NetBSD 11.1 (GENERIC) #0")
+        host = dict(sysname="NetBSD", release=builder.RELEASE, machine=builder.ARCH,
+                    version=f"NetBSD {builder.RELEASE} (GENERIC) #0")
         with patch.object(builder.os, "uname") as uname, patch.object(builder.os, "geteuid") as uid, \
                 patch.object(builder.subprocess, "check_output") as revision:
             uname.return_value = SimpleNamespace(**host)
             uid.return_value = 1300
-            revision.return_value = "1101000000\n"
+            revision.return_value = builder.NETBSD["kernel_revision"] + "\n"
             builder.check_host()
-            for change in ({"release": "11.0"}, {"machine": "arm64"}, {"version": "NetBSD 11.1 (CUSTOM) #0"}):
+            for change in ({"release": "other"}, {"machine": "other"}, {"version": host["version"].replace("GENERIC", "CUSTOM")}):
                 uname.return_value = SimpleNamespace(**(host | change))
                 with self.subTest(change=change), self.assertRaisesRegex(ValueError, "GENERIC"):
                     builder.check_host()
             uname.return_value = SimpleNamespace(**host)
-            revision.return_value = "1101000001\n"
+            revision.return_value = "other"
             with self.assertRaisesRegex(ValueError, "GENERIC"):
                 builder.check_host()
             uid.return_value = 0
@@ -43,22 +45,50 @@ class Hammer2PackageTests(unittest.TestCase):
                     builder.extract(work, Path(root), name)
             run.assert_not_called()
 
+    def test_unverified_build_patch_fails_before_extracting_inputs(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(builder, "extract") as extract:
+            path = Path(root) / builder.PATCH.name
+            path.write_text("unexpected patch")
+            work = Path(root) / "build"
+            work.mkdir()
+            with patch.object(builder, "PATCH", path), self.assertRaisesRegex(ValueError, "patch checksum"):
+                builder.compile_sources(work, None)
+            extract.assert_not_called()
+
     def test_build_requires_effective_write_flag_and_private_release_tree(self):
         with tempfile.TemporaryDirectory() as root, patch.object(builder, "extract"), \
                 patch.object(builder.subprocess, "check_output") as flags, patch.object(builder.subprocess, "run") as run:
             work = Path(root)
-            src = work / f"netbsd_hammer2-{builder.REVISION}/src"
-            module = src / "sys/fs/hammer2/Makefile"
-            tool = src / "sbin/hammer2/Makefile"
-            module.parent.mkdir(parents=True)
-            tool.parent.mkdir(parents=True)
-            module.write_text('.include "/usr/src/sys/modules/Makefile.inc"\n')
-            tool.write_text("LDADD+= -lz\n")
             flags.return_value = "-O2 -DHAMMER2_WRITE_DISABLED"
             with self.assertRaisesRegex(ValueError, "write support"):
                 builder.compile_sources(work, None)
-            run.assert_not_called()
+            run.assert_called_once()
+            self.assertIn("--fuzz=0", run.call_args.args[0])
+            self.assertEqual(run.call_args.args[0][-1].read_bytes(), builder.PATCH.read_bytes())
             self.assertIn("HAMMER2_WRITE=yes", flags.call_args.args[0])
             self.assertIn(f"NETBSDSRCDIR={work}/usr/src", flags.call_args.args[0])
-            self.assertIn('"${NETBSDSRCDIR}/sys/modules/Makefile.inc"', module.read_text())
-            self.assertIn("-lcrypto -lz", tool.read_text())
+
+    def test_package_includes_upstream_source_and_build_inputs(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(builder.subprocess, "run"), \
+                patch.object(builder.subprocess, "check_output", side_effect=["20250101", "x86_64"]):
+            work = Path(root)
+            source = work / "source"
+            files = [source / "src/sys/fs/hammer2/hammer2.kmod", source / "COPYRIGHT",
+                     work / "usr/src/sbin/mount/pathadj.c", work / "hammer2.tgz"]
+            for tool in builder.TOOLS:
+                binary = source / "src/sbin" / tool / tool
+                files.extend([binary, binary.with_suffix(".8")])
+            for path in files:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(path.name.encode())
+            (work / builder.PATCH.name).write_bytes(builder.PATCH.read_bytes())
+            builder.package(work, source)
+            plist = (work / "PLIST").read_text().splitlines()
+            self.assertIn(builder.MODULE, plist)
+            prefix = "share/doc/netbsd-hammer2/source"
+            for name in ("hammer2.tgz", "pathadj.c", builder.PATCH.name, "inputs.json"):
+                self.assertIn(f"{prefix}/{name}", plist)
+            packaged = work / "stage" / prefix
+            self.assertEqual((packaged / builder.PATCH.name).read_bytes(), builder.PATCH.read_bytes())
+            self.assertEqual((packaged / "hammer2.tgz").read_bytes(), (work / "hammer2.tgz").read_bytes())
+            self.assertEqual(json.loads((packaged / "inputs.json").read_bytes())["hammer2"], builder.HAMMER2)

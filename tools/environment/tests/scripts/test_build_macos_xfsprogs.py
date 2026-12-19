@@ -105,7 +105,7 @@ class FormatterBuilderTests(unittest.TestCase):
     def test_replaced_git_content_inventory_is_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            names = [f"file{i:03d}.c" for i in range(738)]
+            names = [f"file{i:03d}.c" for i in range(builder.XFS["tracked_files"])]
             (root / ".gitcensus").write_text("\n".join(names) + "\n")
             for name in names:
                 (root / name).write_text("modified source\n")

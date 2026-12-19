@@ -20,7 +20,7 @@ class BuildWorkerControls(unittest.TestCase):
         self.host = Host("debian", "example", roots, {}, 2, (), False)
         identity = Identity("debian", "Linux", "x86_64", "6", "debian", "12", 1001,
                             str(self.job), "machine", "boot", "/usr/bin/sudo")
-        self.request = dict(host={"id": "debian"}, operation="build-example", identity=identity.record(),
+        self.request = dict(host={"id": "debian"}, target={"minimums": {}}, operation="build-example", identity=identity.record(),
                             token="a" * 32, python=sys.executable, version="1.2.3", deadline="deadline",
                             assets=dict.fromkeys(worker.LINUX_ASSETS, "a" * 64))
         self.lock = self.enterContext(patch.object(worker, "HostLock")).return_value

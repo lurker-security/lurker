@@ -28,6 +28,7 @@ class NativeSourcePreparation(unittest.TestCase):
         patches.mkdir(parents=True)
         self.patch = patches / 'example.patch'
         self.patch.write_text('--- a/example.c\n+++ b/example.c\n@@ -1 +1 @@\n-upstream\n+patched\n')
+        self.builder.PATCHES = {self.patch.relative_to(self.root / 'lurker').as_posix(): hashlib.sha256(self.patch.read_bytes()).hexdigest()}
         self.cache = self.root / 'cache'
         self.source = self.cache / 'example'
         self.source.mkdir(parents=True)
@@ -76,9 +77,30 @@ class NativeSourcePreparation(unittest.TestCase):
         self.assertEqual(self.prepare(), self.source.resolve())
         self.assertEqual((self.source / 'example.c').read_text(), 'patched\n')
 
+    def test_veracrypt_uses_one_archive_and_separately_patched_trees(self):
+        archive = self.cache / 'veracrypt-fixed-revision.tar.gz'
+        self.archive.rename(archive)
+        for name in ('veracrypt-create', 'veracrypt'):
+            self.builder.SOURCES[name] = self.builder.SOURCES['example']
+            self.builder.SOURCE_ARCHIVE_SHA256[name] = self.builder.SOURCE_ARCHIVE_SHA256['example']
+            patch = self.patch.with_name(name + '.patch')
+            patch.write_text(self.patch.read_text().replace('+patched', '+' + name))
+            self.builder.PATCHES[patch.relative_to(self.root / 'lurker').as_posix()] = hashlib.sha256(patch.read_bytes()).hexdigest()
+            self.builder.prepare(name, self.cache, offline=True)
+        for name in ('veracrypt-create', 'veracrypt'):
+            self.assertEqual((self.cache / name / 'example.c').read_text(), name + '\n')
+        self.assertEqual(list(self.cache.glob('*.tar.gz')), [archive])
+
+    def test_rejects_modified_release_patch_before_first_use(self):
+        self.patch.write_text(self.patch.read_text().replace('+patched', '+unexpected'))
+        with self.assertRaisesRegex(RuntimeError, 'Patch changed since release selection'):
+            self.prepare()
+        self.assertEqual((self.source / 'example.c').read_text(), 'upstream\n')
+
     def test_changed_patches_refuse_reusing_old_generated_sources(self):
         self.prepare()
         self.patch.write_text(self.patch.read_text().replace('+patched', '+new-patch'))
+        self.builder.PATCHES[self.patch.relative_to(self.root / 'lurker').as_posix()] = hashlib.sha256(self.patch.read_bytes()).hexdigest()
         with self.assertRaisesRegex(RuntimeError, 'Patch changed'):
             self.prepare()
 
@@ -169,6 +191,7 @@ class NativeSourcePreparation(unittest.TestCase):
         self.builder.SOURCE_ARCHIVE_SHA256['lkl'] = hashlib.sha256(archive.read_bytes()).hexdigest()
         lkl_patch = self.patch.with_name('lkl.patch')
         lkl_patch.write_text(self.patch.read_text().replace('-upstream', '-stable'))
+        self.builder.PATCHES[lkl_patch.relative_to(self.root / 'lurker').as_posix()] = hashlib.sha256(lkl_patch.read_bytes()).hexdigest()
         stable = self.cache / 'patch-test.xz'
         stable.write_bytes(lzma.compress(b'--- a/example.c\n+++ b/example.c\n@@ -1 +1 @@\n-upstream\n+stable\n'
                                         b'diff --git a/removed/empty.h b/removed/empty.h\ndeleted file mode 100644\n'

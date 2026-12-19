@@ -16,8 +16,10 @@ import time
 
 SCRIPT = Path(__file__).resolve()
 NATIVE = SCRIPT.parents[4] / "lurker/native/openbsd/lkl"
-SOURCE = "7f8cd122383ebca3ba5f497c6eddfcf302a35c6ed108be56b7823f2528dd370a"
-PATCH = "2079b42fad7998d69d8fa4aa9739c68ea614f33318b8fbeab1713af2929c444f"
+DEPENDENCIES = SCRIPT.parents[4] / "tools/common/src/lurker_lab/common/dependencies"
+OPENBSD = json.loads((DEPENDENCIES / "openbsd-lkl.json").read_bytes())
+SOURCE = OPENBSD["virtio_blk_sha256"]
+PATCH = OPENBSD["patches"]["flush.patch"]
 
 
 def sha(path):
@@ -91,7 +93,7 @@ def main(argv=None):
     if sha(out / "baseline-host-recheck.o") != sha(lib / "lib/liblkl-in.o"):
         raise RuntimeError("Baseline host objects do not reproduce the archive member")
 
-    # Apply the pinned patch in a private one-file tree. Leave the baseline intact.
+    # Apply the verified patch in a private one-file tree. Leave the baseline intact.
     tree = out / "source/tools/lkl/lib"
     tree.mkdir(parents=True)
     (tree / "virtio_blk.c").write_bytes((lib / "lib/virtio_blk.c").read_bytes())

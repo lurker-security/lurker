@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.inventory import load_site
 from lurker_lab.environment import age_sdk, dragonfly_sdk
 from lurker_lab.environment.profiles import load_profile
@@ -17,7 +18,7 @@ class DragonFlySDKTests(unittest.TestCase):
         self.host = replace(site.hosts["dragonflybsd"], tools={"go": "/native/go"})
         self.identity = SimpleNamespace(system="DragonFly")
 
-    def test_builds_pinned_commands_once_and_verifies_cached_files(self):
+    def test_builds_selected_commands_once_and_verifies_cached_files(self):
         def build(name, argv, env, journal, *, source):
             self.assertEqual(argv[:3], ["/native/go", "install", "-trimpath"])
             self.assertEqual(env["GOSUMDB"], "sum.golang.org")
@@ -36,8 +37,10 @@ class DragonFlySDKTests(unittest.TestCase):
             self.assertEqual((tools, steps, checks[0]["status"]), ({}, [], "blocked"))
             self.assertFalse((Path(root) / "cache").exists())
             tools, steps, checks = dragonfly_sdk.prepare(*args, apply=True)
-            self.assertEqual(steps, [["filippo.io/age/cmd/age@v1.4.0", "filippo.io/age/cmd/age-keygen@v1.4.0"],
-                                     ["github.com/direnv/direnv/v2@v2.38.2"]])
+            selected = inputs("setup")["dragonfly"]
+            age, direnv = selected["age"], selected["direnv"]
+            self.assertEqual(steps, [[f"filippo.io/age/cmd/age@v{age}", f"filippo.io/age/cmd/age-keygen@v{age}"],
+                                     [f"github.com/direnv/direnv/v2@v{direnv}"]])
             self.assertEqual(checks[0]["status"], "ready")
             host = replace(self.host, tools=self.host.tools | tools)
             self.assertEqual(age_sdk.prepare(host, *args[1:], apply=False)[2][0]["status"], "ready")

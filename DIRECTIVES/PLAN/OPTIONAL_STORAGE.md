@@ -4,22 +4,19 @@ Status — TODO
 
 ## Filesystem support
 
-- [ ] **NetBSD HAMMER2.** Ship the optional [module and tools](../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#netbsd)
-  with their source. Install the package through Setup and test a CGD/HAMMER2 vault.
-- [ ] **Linux ZFS.** Add [OpenZFS packages](../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation)
-  to optional Setup recipes where available. Test a LUKS2/ZFS vault.
+- [ ] **NetBSD HAMMER2.** Install the optional [package](../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#netbsd)
+  through Setup and test a CGD/HAMMER2 vault.
+- [ ] **Linux ZFS.** Test a LUKS2/ZFS vault with the
+  [native packages](../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation).
 
 For both, write data, close the vault, reopen it and compare the contents.
 
 ## Release delivery
 
-- [ ] **Filesystem helpers.** Include Linux `lurker-fs`, the macOS and FreeBSD
-  guardians and the patched macOS exFAT driver in the [release build](../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs).
 - [ ] **Experimental cases.** Align the [case inventory](../TEST_SUITES/CASE_SELECTION.md)
   with enabled operations. Keep refusal checks for disabled operations.
-- [ ] **Linux HAMMER2.** Where packages are missing, ship the module and
-  formatter from the [builder](../../tools/environment/scripts/build-linux-hammer2.py).
-  Enable and test experimental creation and writes on disposable images.
+- [ ] **Linux HAMMER2.** Enable and test experimental creation and writes
+  on disposable images with the [matching module and formatter](../BUILD_AND_PACKAGING/packaging/linux-native-packaging.md#optional-hammer2-bundle).
 
 ## Targeted tests
 

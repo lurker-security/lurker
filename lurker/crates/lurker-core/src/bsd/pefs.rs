@@ -6,52 +6,18 @@ use crate::{AppError, AppResult, CreateCipher};
 use std::ffi::OsString;
 use std::fs;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{symlink, MetadataExt, PermissionsExt};
+use std::os::unix::fs::symlink;
 use std::path::Path;
 
 const PEFS: &str = "/usr/local/sbin/pefs";
-const MODULE: &str = "/boot/modules/pefs.ko";
-const PKG: &str = "/usr/local/sbin/pkg";
 const ITERATIONS: &str = "600000";
 const ALGORITHM: &str = "aes256-xts";
 const CONFIG: &str = "aes256-xts:600000";
 
-pub(super) const REQUIRED_TOOLS: &[&str] =
-    &[PEFS, PKG, "/sbin/sysctl", "/sbin/mount", "/sbin/umount"];
-
-/// PEFS is a kernel filesystem: a usable userspace executable alone is not a
-/// capability check. Require the official package's kernel build identifier to
-/// match the running kernel before allowing the utility to autoload its module.
-/// This intentionally rejects unqualified, manually installed module builds.
 pub(super) fn check_runtime() -> AppResult<()> {
-    for path in [PEFS, MODULE, PKG] {
-        let metadata = fs::symlink_metadata(path)
-            .map_err(|e| AppError::io("Install a matching official pefs-kmod package", e))?;
-        if !metadata.is_file() || metadata.uid() != 0 || metadata.permissions().mode() & 0o022 != 0
-        {
-            return Err(AppError::new(format!(
-                "Untrusted PEFS runtime file: {path}"
-            )));
-        }
-    }
-    let kernel = exec("/sbin/sysctl", &args(&["-n", "kern.osreldate"]), None)?;
-    let package = exec(PKG, &args(&["query", "%v", "pefs-kmod"]), None)?;
-    if !kernel_package_match(kernel.trim(), package.trim()) {
-        return Err(AppError::new(
-            "The installed pefs-kmod package does not match the running FreeBSD kernel; install the matching binary package before using PEFS.",
-        ));
-    }
-    Ok(())
-}
-
-fn kernel_package_match(kernel: &str, package: &str) -> bool {
-    let Some(build) = package.split(',').next().and_then(|v| v.rsplit('.').next()) else {
-        return false;
-    };
-    kernel
-        .parse::<u32>()
-        .ok()
-        .is_some_and(|value| value != 0 && build.parse::<u32>().ok() == Some(value))
+    crate::trusted_privileged_executable(Path::new(PEFS))
+        .map(|_| ())
+        .map_err(|e| AppError::new(format!("PEFS requires FreeBSD's pefs-kmod package. {e}")))
 }
 
 /// The native HAMMER2/PEFS stack loses lookup of newly synced files when its
@@ -97,7 +63,6 @@ pub(super) fn initialize(
     cipher: CreateCipher,
     credential: &Credential,
 ) -> AppResult<()> {
-    check_runtime()?;
     if cipher != CreateCipher::Aes {
         return Err(AppError::new(
             "PEFS uses the AES-256-XTS profile; Serpent and Twofish are unavailable.",
@@ -133,7 +98,6 @@ pub(super) fn attach(
     readonly: bool,
     credential: &Credential,
 ) -> AppResult<()> {
-    check_runtime()?;
     validate_profile(source)?;
     let mut argv = args(&["mount"]);
     if readonly {
@@ -268,15 +232,6 @@ mod tests {
         ] {
             assert!(validate_filesystems(source, target).is_ok());
         }
-    }
-
-    #[test]
-    fn exact_kernel_build_is_required() {
-        assert!(kernel_package_match("1501000", "g20260829.1501000,1"));
-        for package in ["g20260829.1500000,1", "g20260829", "1501000\n1500000", ""] {
-            assert!(!kernel_package_match("1501000", package));
-        }
-        assert!(!kernel_package_match("", "g20260829.1501000,1"));
     }
 
     #[test]

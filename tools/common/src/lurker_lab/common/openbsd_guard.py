@@ -95,11 +95,11 @@ def guard_owner(owner, *, allow_confirmed_reboot=False):
 
 def administrator_python():
     from pathlib import Path
-    for minor in range(15, 10, -1):
-        path = Path('/usr/local/bin/python3.'+str(minor))
-        if path.exists():
-            selected = root_path(path.resolve(strict=True), single=True)
-            if selected.parent != Path('/usr/local/bin') or selected.name != path.name or not selected.stat().st_mode & 0o111:
-                raise ValueError('OpenBSD administrator Python is outside its versioned native package prefix')
-            return str(selected)
-    raise ValueError('OpenBSD native administrator Python is unavailable')
+    import re
+    from .openbsd_configuration import native_python
+
+    selected = Path(native_python())
+    match = re.fullmatch(r'python3\.([0-9]+)', selected.name)
+    if not match or int(match[1]) < 11 or not selected.stat().st_mode & 0o111:
+        raise ValueError('OpenBSD native administrator Python is unavailable')
+    return str(selected)

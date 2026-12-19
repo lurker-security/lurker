@@ -155,6 +155,8 @@ def main():
                        for p in SOURCE.rglob('*') if p.is_file()
                        and 'target' not in p.relative_to(SOURCE).parts
                        and '__pycache__' not in p.parts}
+    jar_recipe = 'tools/common/src/lurker_lab/common/recipes/cryptomator.py'
+    source_manifest[jar_recipe] = digest(ROOT / jar_recipe)
     source_manifest['tools/build/backends/build-freebsd-cryptomator.py'] = digest(__file__)
     source_manifest['tools/build/backends/build-cryptomator.py'] = digest(ROOT / 'tools/build/backends/build-cryptomator.py')
     report = {'schema': 1, 'role': 'FreeBSD Cryptomator source candidate only',
@@ -207,9 +209,9 @@ def main():
         classes.mkdir()
         units = output / (label + '-sources.txt')
         units.write_text(''.join('"' + str(p) + '"\n' for p in sorted(sources.rglob('*.java'))))
-        run(label + '-javac', [java / 'bin/javac', '--release', '25',
+        run(label + '-javac', [java / 'bin/javac', '--release', release,
             '--module-path', os.pathsep.join(map(str, path)), '-d', classes, '@' + str(units)])
-        run(label + '-jar', [java / 'bin/jar', '--create', '--date=2026-11-27T00:00:00Z',
+        run(label + '-jar', [java / 'bin/jar', '--create', '--date=' + date,
                             '--file', destination, '-C', classes, '.'])
 
     save()
@@ -226,6 +228,10 @@ def main():
         sys.path.insert(0, str(PORT))
         import prepare
         import generate
+        lock = json.loads((SOURCE / 'dependencies.lock.json').read_bytes())
+        api_jar, nio_jar = shared.jars.bindings(lock)
+        platform_jar = shared.jars.provider(lock, 'freebsd-amd64')
+        release, date = shared.jars.build_settings(SOURCE)
         project = output / 'original-helper-source'
         shutil.copytree(SOURCE, project, ignore=shutil.ignore_patterns('target', '__pycache__'))
         maven = [args.maven, '-B', '-q'] + (['--offline'] if args.offline else [])
@@ -243,10 +249,10 @@ def main():
         image = output / 'image'
         image.mkdir()
         shutil.copytree(modules, image / 'mods')
-        shutil.copy2(project / 'target/lurker-cryptomator-1.0.0.jar', image / 'mods')
+        shutil.copy2(project / 'target' / shared.jars.helper_jar(project), image / 'mods')
         preserved = image / 'source/base-jars'
         preserved.mkdir(parents=True)
-        for name in ['jfuse-api-0.7.3.jar', 'fuse-nio-adapter-5.1.0.jar']:
+        for name in (api_jar, nio_jar):
             shutil.move(image / 'mods' / name, preserved / name)
         derived = image / 'source/derived'
         api, platform_source, provider = [derived / n for n in ['jfuse-api', 'jfuse-freebsd-amd64', 'fuse-nio-adapter']]
@@ -257,10 +263,10 @@ def main():
         generate.write_functions(platform_source)
         prepare.prepare_provider(inputs['fuse-nio-adapter'], provider, PORT)
         path = [image / 'mods', inputs['annotations']]
-        compile_module('jfuse-api', api, path, image / 'mods/jfuse-api-0.7.3.jar')
+        compile_module('jfuse-api', api, path, image / 'mods' / api_jar)
         compile_module('jfuse-freebsd-amd64', platform_source, path,
-                       image / 'mods/jfuse-freebsd-amd64-0.7.3.jar')
-        compile_module('fuse-nio-freebsd', provider, path, image / 'mods/fuse-nio-adapter-5.1.0.jar')
+                       image / 'mods' / platform_jar)
+        compile_module('fuse-nio-freebsd', provider, path, image / 'mods' / nio_jar)
         run('jlink-native-runtime', [java / 'bin/jlink', *shared.runtime_link_options(java),
             '--add-modules', 'java.base,java.compiler,java.naming,java.xml,jdk.unsupported,jdk.net',
             '--no-header-files', '--no-man-pages', '--strip-debug', '--compress', 'zip-6',
@@ -269,7 +275,7 @@ def main():
         run('private-runtime-jdk-net', [runtime_java, '--describe-module', 'jdk.net'])
         lifecycle = output / 'lifecycle-test-classes'
         lifecycle.mkdir()
-        run('compile-lifecycle-controls', [java / 'bin/javac', '--release', '25',
+        run('compile-lifecycle-controls', [java / 'bin/javac', '--release', release,
             '--module-path', os.pathsep.join(map(str, path)), '--patch-module',
             'org.cryptomator.jfuse.freebsd.amd64=' + str(PORT),
             '-d', lifecycle, PORT / 'LifecycleProbe.java', PORT / 'WorkerProtocolProbe.java'])
@@ -290,7 +296,7 @@ def main():
             raise RuntimeError('Memory-only lifecycle controls failed')
         adapter_tests = output / 'adapter-test-classes'
         adapter_tests.mkdir()
-        run('compile-adapter-lifecycle-controls', [java / 'bin/javac', '--release', '25',
+        run('compile-adapter-lifecycle-controls', [java / 'bin/javac', '--release', release,
             '--module-path', os.pathsep.join(map(str, path)), '--patch-module',
             'org.cryptomator.frontend.fuse=' + str(PORT),
             '-d', adapter_tests, PORT / 'AdapterLifecycleProbe.java'])
@@ -305,7 +311,7 @@ def main():
             raise RuntimeError('Memory-only adapter lifecycle controls failed')
         tests = output / 'provider-test-classes'
         tests.mkdir()
-        run('compile-provider-probe', [java / 'bin/javac', '--release', '25',
+        run('compile-provider-probe', [java / 'bin/javac', '--release', release,
             '--module-path', image / 'mods', '--add-modules', 'ALL-MODULE-PATH',
             '-d', tests, PORT / 'ProviderProbe.java'])
         log = run('native-provider-probe', [runtime_java,
@@ -355,10 +361,10 @@ def main():
             'source_files': source_manifest, 'port_inputs': configuration,
             'complete_build_source_kit': source_kit,
             'original_runtime_dependencies': report['locked_runtime_jars'],
-            'freebsd_platform_sha256': digest(image / 'mods/jfuse-freebsd-amd64-0.7.3.jar'),
+            'freebsd_platform_sha256': digest(image / 'mods' / platform_jar),
             'derivations': {n: {'original_sha256': report['locked_runtime_jars'][n],
                                'derived_sha256': digest(image / 'mods' / n)}
-                            for n in ['jfuse-api-0.7.3.jar', 'fuse-nio-adapter-5.1.0.jar']},
+                            for n in (api_jar, nio_jar)},
             'crypto_algorithms_changed': False, 'fsyncdir': 'upstream operation not registered; no stub added',
             'qualification_limit': 'Provider registration uses a memory-only constructor fixture; the upstream FileStore factory and all mounted behavior require separate native qualification.',
             'files': image_files(image)}

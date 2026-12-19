@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "macos_mount": {"runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"},
+  "gocryptfs": {
+    "url": "https://github.com/rfjakob/gocryptfs.git",
+    "version": "v2.7.0",
+    "revision": "756cd453d7afe69fd2a00a7592fd2d9869a6f756",
+    "tree": "f73ae6b50e08674a3423a6839dd731ac6e2faabe",
+    "go_minimum": "1.26",
+    "patches": {
+      "FreeBSD": [
+        "native/folder/gocryptfs/freebsd-futimes.patch"
+      ],
+      "DragonFly": [
+        "native/folder/gocryptfs/dragonfly/gocryptfs.patch"
+      ]
+    }
+  },
+  "dragonfly_abi": {
+    "gocryptfs_archive_sha256": "6969e36aad99027ba87a1113eb9aff995af7457eb99b59f84ebd93ff42f84175",
+    "stock_wire_header_revision": "e17b9176356e3afb3427d71c21108a8a849cd4d5",
+    "stock_wire_header": "sys/vfs/fuse/fuse_abi.h",
+    "stock_wire_header_sha256": "0f74fd0c9e3b84c454029777b75cf7b5aac207bef5d10dff2a5af16043fb9936",
+    "go_fuse_module_sha256": "36c636fdcff1b570b10cfd68cdd02e32be67614688e0a9560508fc582c55c049"
+  },
+  "cryfs": {
+    "url": "https://github.com/cryfs/cryfs.git",
+    "version": "1.0.3",
+    "revision": "5d0cc36785d93e12250696a3ffc928042f2e8d61",
+    "tree": "3568afb2080baea93d0270d036022733654df605",
+    "patches": {
+      "Linux": [
+        "native/folder/cryfs/fsyncdir.patch",
+        "native/folder/cryfs/linux-localstate.patch",
+        "native/folder/cryfs/linux-exclusive-publication.patch"
+      ],
+      "Darwin": [
+        "native/folder/cryfs/fsyncdir.patch",
+        "native/macos/cryfs-fuse-t.patch",
+        "native/folder/cryfs/macos-exclusive-publication.patch"
+      ],
+      "DragonFly": [
+        "native/folder/cryfs/fsyncdir.patch",
+        "native/folder/cryfs/dragonfly-platform.patch",
+        "native/folder/cryfs/dragonfly-exclusive-create.patch"
+      ],
+      "NetBSD": [
+        "native/folder/cryfs/fsyncdir.patch",
+        "native/folder/cryfs/netbsd-platform.patch"
+      ],
+      "OpenBSD": [
+        "native/folder/cryfs/fsyncdir.patch",
+        "native/folder/cryfs/openbsd-platform.patch"
+      ]
+    }
+  },
+  "go_fuse": {
+    "url": "https://github.com/hanwen/go-fuse.git",
+    "revision": "2d50fff207d78c197869fa492eff3a79bc1d8408",
+    "tree": "fd2fc03fbf09715437caca5ac4830d4beb2712f7",
+    "version": "v2.12.1-0.20261018182834-2d50fff207d7",
+    "patches": {
+      "Darwin": "native/macos/gocryptfs-fuse-t.patch",
+      "DragonFly": "native/folder/gocryptfs/dragonfly/go-fuse.patch"
+    }
+  },
+  "patch_sha256": {
+    "native/folder/cryfs/dragonfly-exclusive-create.patch": "3de5f79c2164ea3fb191805bc64801123e531b81caf96af72f243c4645c22bd2",
+    "native/folder/cryfs/dragonfly-platform.patch": "3ec3454395aea0c4378174b032097d7150948bcf14e54740d142d77b8587c89b",
+    "native/folder/cryfs/fsyncdir.patch": "407bde343553b88077eaec342213f4f0c5d735e148e504ed04351ed60e34a68f",
+    "native/folder/cryfs/linux-exclusive-publication.patch": "6d556e70ec29505eb44d69d881d9420e2e18e4e03d7adb2c1a071a000b6be302",
+    "native/folder/cryfs/linux-localstate.patch": "f35e3eac428a59d13eb2c226f3adc0c325f5745a5a06cfae9376446da755d3af",
+    "native/folder/cryfs/macos-exclusive-publication.patch": "510d4d943b7dc30ef8b025da7b0e14ade901a9bf80d4e1a79d1e7ab6d19dc178",
+    "native/folder/cryfs/netbsd-platform.patch": "cc14de4a04d7c811e5e55253461adafab3f316fdb19cc9db3d0978a62dd0ae5e",
+    "native/folder/cryfs/openbsd-platform.patch": "18b6c821e121b5bcb52d433b6041587d1a414d42e94032d8405bb0fc94d35087",
+    "native/folder/gocryptfs/dragonfly/go-fuse.patch": "bf5b67e013612b1efaab16ed0608982851c89fbe549c3a0e7a3e7c2996e4e525",
+    "native/folder/gocryptfs/dragonfly/gocryptfs.patch": "77bb0d2b22913e3adcd54d5f2d373964a540c488eacf704ffb77e2181dbed535",
+    "native/folder/gocryptfs/freebsd-futimes.patch": "2af4172bbd5d123402c19b4e116b5754fb663b7ba95db381c4e269ddce299855",
+    "native/macos/cryfs-fuse-t.patch": "37a0fe59a2e67c7132cd15eb518d033d7c05f43b218c2152dd09ec8fb0be9b67",
+    "native/macos/gocryptfs-fuse-t.patch": "05724fc4ca37338f7b5366f4ac28493681b78805be925d176f9bcb1863ef1fa2"
+  },
+  "conan": "2.32.0",
+  "notices": {
+    "boost-license": {
+      "url": "https://raw.githubusercontent.com/NetBSD/pkgsrc/trunk/licenses/boost-license",
+      "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
+    },
+    "spdlog": {
+      "url": "https://raw.githubusercontent.com/gabime/spdlog/v{version}/LICENSE",
+      "sha256": "d678c20826e1392578508e1c78649a1e3c31bda05ef4388d967dbd654461b140"
+    },
+    "fmt": {
+      "url": "https://raw.githubusercontent.com/fmtlib/fmt/{version}/LICENSE",
+      "sha256": "07580f2a3b35709ce703d523f447b242f6dfec7582a8c0df102c7fa2849375f8"
+    },
+    "fmtlib": {
+      "url": "https://raw.githubusercontent.com/fmtlib/fmt/{version}/LICENSE",
+      "sha256": "a65fcc5a1095fc33cc37e4fff69366e49d7e92f613558a2b95ed1b70e33758b4"
+    }
+  }
+}

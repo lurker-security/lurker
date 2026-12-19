@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import re
 import tempfile
 
 from lurker_lab.common.records import atomic_json
@@ -16,19 +17,28 @@ LIBRARY_CHILD = "import sys; sys.path.insert(0,sys.argv.pop(1)); from lurker_lab
 def libraries(executable, trace):
     prefix = Path(executable).resolve().parent.parent
     directories = [prefix / "lib", prefix / "lib64"]
+    if prefix == Path("/usr"):
+        directories.append(Path("/lib"))
     result = trace.run("modules-directory", [executable, "info", "-modulesdir"])
     if result is not None and result.returncode == 0:
         directory = Path(result.stdout.decode().strip())
         if directory.is_absolute():
             directories = [directory.parent, directory.parent.parent, *directories]
-    paths, seen = [], set()
+    paths = {}
     for directory in directories:
-        for pattern in ("libcrypto.so*", "libcrypto.*.dylib"):
-            for path in sorted(directory.glob(pattern)):
-                if path.is_file() and path.resolve() not in seen:
-                    paths.append(path.resolve())
-                    seen.add(path.resolve())
-    return paths
+        for path in sorted(directory.glob("libcrypto.*")):
+            if re.fullmatch(r"libcrypto(?:\.so(?:\.[0-9]+)*|(?:\.[0-9]+)*\.dylib)", path.name) and path.is_file():
+                paths[path.resolve()] = None
+    return list(paths)
+
+
+def openssl_version(description):
+    fields = description.split()
+    if len(fields) >= 2 and fields[0] == "OpenSSL":
+        major = fields[1].split(".")[0]
+        if major.isdecimal() and int(major) >= 3:
+            return fields[1]
+    return None
 
 
 def probe(host, environment, journal):
@@ -44,11 +54,11 @@ def probe(host, environment, journal):
             root = Path(directory)
             trace = ProbeCommands(root, env)
             result = trace.run("version", [executable, "version"])
-            fields = result.stdout.decode().split() if result is not None and result.returncode == 0 else []
-            if len(fields) >= 2 and fields[0] == "OpenSSL":
+            version = openssl_version(result.stdout.decode()) if result is not None and result.returncode == 0 else None
+            if version:
                 import_root = str(Path(__file__).parents[3])
                 for index, path in enumerate(libraries(executable, trace)):
-                    result = trace.run("library-" + str(index), [host.tools["python"], "-c", LIBRARY_CHILD, import_root, path, fields[1]])
+                    result = trace.run("library-" + str(index), [host.tools["python"], "-c", LIBRARY_CHILD, import_root, path, version])
                     if result is not None and result.returncode == 0:
                         selected_library = json.loads(result.stdout)
                         break

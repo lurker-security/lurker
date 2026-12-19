@@ -119,7 +119,7 @@ def main():
     parser.add_argument("--offline", action="store_true")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--only-creator", action="store_true", help="Build only the private header/container creator")
-    mode.add_argument("--crypto-only", action="store_true", help="Build private crypto and creator only (the default); filesystem drivers are installed separately")
+    mode.add_argument("--crypto-only", action="store_true", help="Build private crypto and creator only (the default); the filesystem helper is staged separately")
     args = parser.parse_args()
     if sys.platform != "linux":
         parser.error("These helpers are Linux-only.")
@@ -161,7 +161,7 @@ def main():
     publish_creator(vc, output)
     finalize_private_libraries(output, ["lurker-veracrypt", "lurker-veracrypt-create"], wx_metadata, args.tool_cache_dir, args.offline)
     publish_crypto_manifest(output)
-    print(f"Private crypto helpers built in {output}. Install the host filesystem prerequisite separately.")
+    print(f"Private crypto helpers built in {output}. Stage the filesystem helper separately.")
 
 
 if __name__ == "__main__":

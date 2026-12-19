@@ -8,6 +8,9 @@ from lurker_lab.common.checks import xcode
 from lurker_lab.common.checks.probes import capability
 
 
+# The FUSE-T installer redirects this link on upgrades.
+FUSE_T_HELPER = Path("/Library/Application Support/fuse-t/bin/go-nfsv4")
+
 DESKTOP_APPROVAL_PREFLIGHT = '''\
 import ctypes as ct
 
@@ -43,7 +46,7 @@ def capabilities(identity, python=None):
                               "Verify the macOS SDK and clang with xcrun."))
     for name, path in {
         "macfuse": "/Library/Filesystems/macfuse.fs/Contents/Resources/mount_macfuse",
-        "fuse-t": "/Library/Application Support/fuse-t/bin/go-nfsv4-1.2.9",
+        "fuse-t": str(FUSE_T_HELPER),
     }.items():
         controlled = administrator_file(path)
         records.append(capability("macos." + name + "-installation", {"administrator_controlled": True},

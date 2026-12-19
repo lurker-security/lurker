@@ -31,15 +31,14 @@ def inventory():
 
 
 def prepare(profile, sudo, journal, *, apply):
-    if profile.get("package_pins"):
-        raise ValueError("Arch package version pins require one qualified repository snapshot")
+    from .packages import satisfies
     journal = Path(journal)
     before = inventory()
     managed = {name: before.get(name) for name in profile["packages"]}
     from .providers import alternatives
     providers = alternatives(profile, managed)
     managed = {name: version for name, version in managed.items() if name not in providers}
-    missing = [name for name, version in managed.items() if version is None]
+    missing = [name for name, version in managed.items() if not satisfies(profile, name, version)]
     repository = None
     planned = {}
     if missing and apply:
@@ -49,10 +48,10 @@ def prepare(profile, sudo, journal, *, apply):
         if planned.keys() & before.keys():
             raise ValueError("Arch prerequisites require changes to installed packages. Update the host separately.")
         selected = {name: planned.get(name, before.get(name)) for name in managed}
-        if any(version is None for version in selected.values()):
+        if any(not satisfies(profile, name, version) for name, version in selected.items()):
             raise ValueError("native pacman install plan omits a required package")
     else:
-        selected = {name: version or native.candidate(name) for name, version in managed.items()}
+        selected = managed
     repository = native.repository_state()
     cohort = {"before": before, "planned": planned, "expected": before | planned}
     lock = {"schema": 1, "profile_sha256": profile["sha256"], "manager": "pacman", "packages": selected,

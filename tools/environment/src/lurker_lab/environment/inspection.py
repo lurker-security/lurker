@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 
+from lurker_lab.common.dependencies import check_release
 from lurker_lab.common.records import read_json, sha256_file
 from .packages import installed_versions, package_adapter, satisfies
 from .profiles import select_tools
@@ -19,15 +20,14 @@ def inventory(profile, sudo):
         from .arch_packages import inventory as arch_inventory
         rows = arch_inventory()
     else:
-        adapter = package_adapter(manager, sudo, profile.get("package_pins", {}))
-        return installed_versions(adapter, profile["packages"]), None
+        adapter = package_adapter(manager, sudo)
+        return installed_versions(adapter, profile["packages"] + profile.get("optional_packages", [])), None
     return {name: rows.get(name) for name in profile["packages"]}, rows
 
 
 def inspect_native(host, identity, profile, bootstrap, scratch):
     from .probes import capability, tool_environment
     from .resources import measure
-    from .profiles import check_setup_release
 
     os.environ.update(GOTOOLCHAIN="local", RUSTUP_AUTO_INSTALL="0", HOMEBREW_NO_AUTO_UPDATE="1",
                       GIT_OPTIONAL_LOCKS="0", PYTHONDONTWRITEBYTECODE="1", UV_OFFLINE="1")
@@ -37,12 +37,13 @@ def inspect_native(host, identity, profile, bootstrap, scratch):
     native = replace(host, tools=selected)
     os.environ["PATH"] = tool_environment(native, profile)["PATH"]
     installed, cohort = inventory(profile, identity.sudo)
+    optional = {name: installed.pop(name, None) for name in profile.get("optional_packages", [])}
     providers = alternatives(profile | {"probe_host": native}, installed) if bootstrap else {}
     proposals = []
     for name, version in installed.items():
         if name not in providers and not satisfies(profile, name, version):
             proposals.append({"package": name, "action": "install" if version is None else "reconcile-version",
-                              "before": version, "requested_pin": profile.get("package_pins", {}).get(name),
+                              "before": version,
                               "minimum": profile.get("package_minimums", {}).get(name)})
     roots = host.resolved_roots(identity.home)
     receipt_path = Path(roots["result_root"]) / "latest-setup.json"
@@ -57,6 +58,8 @@ def inspect_native(host, identity, profile, bootstrap, scratch):
     checks = []
     result = {"schema": 1, "installed": installed, "proposed": proposals, "providers": providers,
               "accepted_receipt": accepted, "scope": ["native-packages", "accepted-receipt"], "capabilities": checks}
+    if optional:
+        result["optional_packages"] = optional
     if not bootstrap:
         return result
     result["scope"].append("environment")
@@ -64,7 +67,7 @@ def inspect_native(host, identity, profile, bootstrap, scratch):
     if profile["manager"] == "pacman":
         lock["cohort"] = {"accepted": cohort}
     try:
-        check_setup_release(profile, identity)
+        check_release(profile, identity)
         _, resources = measure(roots, identity.system, host.build_jobs, 2 * 1024**3)
         checks.extend(resources)
         if host.id == "gentoo":

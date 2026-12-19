@@ -221,7 +221,7 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
                 "DragonFly BSD requires privileged attachment and mapping of the encrypted file.",
             ),
             ("dragonfly", Kind::Luks1, _) => "cryptsetup",
-            ("dragonfly", _, _) => "lurker-tcplay",
+            ("dragonfly", _, _) => "tcplay",
             ("freebsd", _, _) => "veracrypt-md",
             ("openbsd", _, _) => "veracrypt-vnd",
             _ => unreachable!(),
@@ -502,6 +502,9 @@ mod tests {
                     assert_eq!(file_modes(os, kind).contains(&mode), want, "{os} {kind}");
                     let c = policy(os, action, kind, mode, None, false);
                     assert_eq!(c.available, want, "{os} {kind} {action:?} {mode:?}");
+                    if os == "dragonfly" && kind == Veracrypt && want {
+                        assert_eq!(c.backend, Some("tcplay"));
+                    }
                     if !want {
                         assert!(!c.reason.is_empty());
                     }

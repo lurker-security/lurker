@@ -137,9 +137,7 @@ fn tool(name: &str) -> AppResult<PathBuf> {
     host_tool_candidates(name)
         .into_iter()
         .find(|path| executable(path))
-        .ok_or_else(|| AppError::new(format!(
-            "Host macOS filesystem tool {name} is missing. Install its native formatter/driver separately; filesystem tools are not bundled with Lurker."
-        )))
+        .ok_or_else(|| AppError::new(format!("Install the missing macOS filesystem tool {name}.")))
 }
 
 fn host_tool_candidates(name: &str) -> Vec<PathBuf> {

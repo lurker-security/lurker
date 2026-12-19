@@ -10,7 +10,7 @@ from lurker_lab.common.downloads import extract_sdk, fetch_pinned, verify_sdk
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .probes import capability, tool_environment, tool_probe
-from .sdk_inputs import java_input
+from .sdk_inputs import JDK_MINIMUM, java_input, jdk_major
 from .sdk_steps import observe
 
 
@@ -19,7 +19,7 @@ CAPABILITY = "sdk.java-runtime-image"
 
 
 def runtime_observation(host, environment, journal):
-    java = tool_probe("java", host, environment, ["-version"], minimum=25)
+    java = tool_probe("java", host, environment, ["-version"], minimum=JDK_MINIMUM)
     observed = java["observed"]
     home = Path(observed.get("java_home") or ".")
     if java["status"] != "ready" or not home.is_absolute() or not (home / "bin/javac").is_file():
@@ -55,12 +55,14 @@ def legal_notice_links(archive, root):
 def managed_observation(host, environment, identity, cache, journal, native, *, apply):
     selected = cache / "sdks/java-selected.json"
     prior = read_json(selected) if selected.exists() else None
+    if prior is not None and jdk_major(prior["source"]["release"]) < JDK_MINIMUM:
+        prior = None
     if prior is None and not apply:
         return native, False, []
     source = prior["source"] if prior else java_input(identity)
     release, digest = source["release"], source["sha256"]
-    if not re.fullmatch(r"jdk-25(?:[.]\d+){0,3}[+]\d+", release) or not re.fullmatch(r"[0-9a-f]{64}", digest):
-        raise ValueError("invalid managed JDK release or archive digest")
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ValueError("invalid managed JDK archive digest")
     archive = cache / "downloads" / digest
     destination = cache / "sdks/jdk" / release
     pending = prior is None or not archive.exists() or not destination.exists()
@@ -104,7 +106,7 @@ def prepare(host, identity, profile, cache, journal, *, apply):
     if not ready and "java" not in host.tools:
         observed, ready, changes = managed_observation(host, environment, identity, Path(cache), journal, observed,
                                                        apply=apply)
-    record = capability(CAPABILITY, {"modules": list(MODULES)}, observed, ready,
-                        "Apply setup or configure a complete JDK 25 or later that can create the required runtime image.")
+    record = capability(CAPABILITY, {"modules": list(MODULES), "minimum_major": JDK_MINIMUM}, observed, ready,
+                        f"Apply setup or select JDK {JDK_MINIMUM} or later with runtime image support.")
     tools = {"java": observed["path"]} if ready else {}
     return tools, changes, [record]

@@ -9,16 +9,17 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.inventory import load_site
-from lurker_lab.common.records import sha256_file
+from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.environment.java_sdk import MODULES, prepare
+from lurker_lab.environment.sdk_inputs import JDK_MINIMUM
 
 
-JAVA = b'''#!/bin/sh
+JAVA = f'''#!/bin/sh
 if [ "$1" = -XshowSettings:properties ]; then
     printf '    java.home = %s\n' "$(dirname "$(dirname "$0")")"
 fi
-echo 'openjdk version "25.0.5.1"'
-'''
+echo 'openjdk version "{JDK_MINIMUM}.0.5.1"'
+'''.encode()
 JLINK = ('''#!/bin/sh
 while [ "$#" -gt 1 ]; do shift; done
 mkdir -p "$1/bin"
@@ -29,7 +30,7 @@ RUNTIME
 chmod +x "$1/bin/java"
 ''').encode()
 FAIL = b"#!/bin/sh\necho 'JDK runtime file has been modified' >&2\nexit 1\n"
-RELEASE = "jdk-25.0.5.1+2"
+RELEASE = f"jdk-{JDK_MINIMUM}.0.5.1+2"
 
 
 class JavaSDKTests(unittest.TestCase):
@@ -66,6 +67,8 @@ class JavaSDKTests(unittest.TestCase):
 
     def test_managed_jdk_has_functional_proof_and_repeats_without_mutation(self):
         archive, source = self.fixture_archive()
+        stale = source | {"release": f"jdk-{JDK_MINIMUM - 1}+1"}
+        atomic_json(self.cache / "sdks/java-selected.json", {"schema": 1, "source": stale})
 
         def fetch(record, directory):
             directory.mkdir(parents=True, mode=0o700)

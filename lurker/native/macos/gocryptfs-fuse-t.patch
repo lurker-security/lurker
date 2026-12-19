@@ -1,4 +1,4 @@
-# Experimental Darwin FUSE-T adapter for the exact Go-FUSE 2d50fff207d7 pin.
+# Darwin FUSE-T adapter for the selected Go-FUSE release.
 # Transport precedent is the FUSE-T maintainers' Go-FUSE fork.
 # https://github.com/macos-fuse-t/go-fuse/tree/37474d962a878555599c596487277ad7b1266a70
 diff --git a/fuse/api.go b/fuse/api.go
@@ -161,7 +161,7 @@ index 1e733aede1b82b25cc17551c704dccf673ae50c6..03e22ca66b2174a8e40601d88247676d
 +
 diff --git a/fuse/mount_fuset_darwin.go b/fuse/mount_fuset_darwin.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..15b642fb6f392874163203e37782b2d6c8651cb3
+index 0000000000000000000000000000000000000000..aea73711de8219bd0bf5e2d56c4ae447e0292441
 --- /dev/null
 +++ b/fuse/mount_fuset_darwin.go
 @@ -0,0 +1,187 @@
@@ -187,7 +187,7 @@ index 0000000000000000000000000000000000000000..15b642fb6f392874163203e37782b2d6
 +)
 +
 +const (
-+	fuseTHelper  = "/Library/Application Support/fuse-t/bin/go-nfsv4-1.2.9"
++	fuseTHelper  = "/Library/Application Support/fuse-t/bin/go-nfsv4"
 +	mountTimeout = 20 * time.Second
 +	closeTimeout = 5 * time.Second
 +)
@@ -204,7 +204,7 @@ index 0000000000000000000000000000000000000000..15b642fb6f392874163203e37782b2d6
 +	if opts.AllowOther {
 +		return -1, fmt.Errorf("allow_other is unavailable in the FUSE-T experiment")
 +	}
-+	// The pinned FUSE-T helper advertises extended rename support but
++	// The FUSE-T helper advertises extended rename support but
 +	// sends the compatibility request. Negotiate the compatibility layout.
 +	opts.DisabledCapabilities |= CAP_RENAME_SWAP
 +	transport := fuseTTransport

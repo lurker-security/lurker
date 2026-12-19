@@ -11,7 +11,7 @@ PREFIX = 'usr/pkg/'
 
 def validate_dependencies(dependencies):
     if (not isinstance(dependencies, list) or any(not isinstance(name, str) or len(name) > 255
-            or re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_+.-]*-[0-9][A-Za-z0-9._+-]*', name) is None for name in dependencies)
+            or re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_+.-]*-[0-9][A-Za-z0-9._+]*', name) is None for name in dependencies)
             or dependencies != sorted(set(dependencies)) or len(dependencies) > 10000):
         raise ValueError('NetBSD dependencies must be ordered unique exact native package identities')
 
@@ -62,7 +62,9 @@ def inspect_plist(data, files, version, dependencies, native_md5):
             raise ValueError('NetBSD packing list has an unapproved header directive')
         observed[fields[0]].append(fields[1])
         position += 1
-    if any(sorted(value) != dependencies for value in observed.values()) or lines[position:position+2] != ['@owner root', '@group wheel']:
+    runtime = sorted('>='.join(owner.rsplit('-', 1)) for owner in dependencies)
+    if (sorted(observed['@blddep']) != dependencies or sorted(observed['@pkgdep']) != runtime
+            or lines[position:position+2] != ['@owner root', '@group wheel']):
         raise ValueError('NetBSD packing list dependencies or root/wheel ownership differ from the verified inputs')
     position += 2
     for name, record in sorted(files.items()):

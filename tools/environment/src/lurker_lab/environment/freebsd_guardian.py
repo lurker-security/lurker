@@ -1,12 +1,12 @@
-"""Build the approved native FreeBSD guardian with independently fixed pins."""
+"""Build the native FreeBSD guardian from the selected checkout's release inputs."""
 
 from pathlib import Path
 import os
 import re
 import shutil
-import subprocess
 from urllib.error import URLError
 
+from lurker_lab.common.dependencies import DIRECTORY, inputs as dependency_inputs
 from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.layout import setup_directory
 from lurker_lab.common.checks.filesystem_probes import GUARDIAN_PROTOCOL, guardian_marker as marker
@@ -26,21 +26,19 @@ GUARDIAN_INPUTS = ("native/shared/lkl/guardian-protocol.h", "native/shared/lkl/g
                    "native/freebsd/lkl/guardian-native.h", "native/freebsd/lkl/guardian-worker.h",
                    "native/freebsd/lkl/guardian-launch.h")
 BUILDER = "prerequisites/build-freebsd-lkl.py"
-RECIPES = ["lurker/native/freebsd/lkl/host-io.patch",
+RECIPES = [f"{DIRECTORY}/{ROLE}.json", "lurker/native/freebsd/lkl/host-io.patch",
            "lurker/native/freebsd/lkl/guardian-io.patch", *("lurker/" + name for name in GUARDIAN_INPUTS)]
-PINS = {"source_revision": "86dd3afb590eccc1903611bdaa8bac87757eb80d",
-        "source_sha256": "d63cccf64ab8938389b0054e3e68ee467100bfc98475b1864ab7dac542d51317",
-        "port_revision": "46cf3d9696491c61d91ecd22db11c7f7c1e62c24",
-        "host_patch_sha256": "4fd6e10bbd70b132c0c0742acd574eec458d2f16725406c65a4f738e32ec10f6",
-        "guardian_patch_sha256": "19552a495f841b3f0b86ec8ef5e16f0ecf1a1c0419a96f3f59c413a336cfeacb",
-        "protocol": "freebsd-lkl-host-io-1", "guardian_protocol": GUARDIAN_PROTOCOL}
 
 
-def stage_archive(cache, work):
+def release_inputs(source=None):
+    return dependency_inputs(ROLE, source) | {"protocol": "freebsd-lkl-host-io-1", "guardian_protocol": GUARDIAN_PROTOCOL}
+
+
+def stage_archive(cache, work, release):
     """Reuse the FreeBSD port's distfile when GitHub throttles large archives."""
-    revision = PINS["source_revision"]
-    archive = {"sha256": PINS["source_sha256"], "bytes": 164254140}
-    distfile = f"lkl-linux-4.16.g20180628-{revision}_GH0.tar.gz"
+    revision = release["source_revision"]
+    archive = {"sha256": release["source_sha256"], "bytes": release["source_bytes"]}
+    distfile = release["port_distfile"].format(revision=revision)
     try:
         path = fetch_pinned(archive | {"url": "https://pkg.freebsd.org/ports-distfiles/" + distfile}, cache)
     except (URLError, TimeoutError):
@@ -50,13 +48,23 @@ def stage_archive(cache, work):
 
 def verify_output(output, proof, environment):
     manifest = read_json(output / "host-tool.json")
-    if any(manifest.get(name) != value for name, value in PINS.items()):
-        raise ValueError("FreeBSD guardian output differs from its approved source and protocol pins")
+    release = proof["inputs"]["context"][ROLE]
+    if any(manifest.get(name) != value for name, value in release.items()):
+        raise ValueError("FreeBSD guardian output differs from its approved source and protocols")
     if set(manifest["guardian_inputs"]) != set(GUARDIAN_INPUTS):
         raise ValueError("FreeBSD guardian output has an incomplete header input set")
     for name, digest in manifest["guardian_inputs"].items():
         if not digest or proof["inputs"]["files"].get("lurker/" + name) != digest:
             raise ValueError("FreeBSD guardian header input differs from the verified recipe")
+    sources = {"sources/linux.tar.gz": release["source_sha256"]}
+    sources.update(("sources/" + name, digest) for name, digest in release["port_patches"])
+    for path, digest in proof["inputs"]["files"].items():
+        name = path.removeprefix("lurker/") if path.startswith("lurker/") else Path(path).name
+        sources["sources/" + name] = digest
+    actual = {"sources/" + name: record["sha256"] for name, record in artifact_inventory(output / "sources").items()}
+    if (manifest.get("sources") != sources or actual != sources
+            or sha256_file(output / "COPYING") != manifest["copying_sha256"]):
+        raise ValueError("FreeBSD guardian release sources or license differ from the verified build")
     if sha256_file(output / "lklfuse") != manifest["binary_sha256"] or not marker(output / "lklfuse", environment):
         raise ValueError("FreeBSD guardian binary or protocol differs before administrator installation")
 
@@ -138,7 +146,8 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
         raise ValueError("the FreeBSD guardian recipe requires a native FreeBSD host")
     if apply:
         builder = script_input(source, BUILDER)
-        key, inputs = fingerprint(source, [builder, *RECIPES], context | {"approved_pins": PINS})
+        release = release_inputs(source)
+        key, inputs = fingerprint(source, [builder, *RECIPES], context | {ROLE: release})
     else:
         key, inputs = (expected.get("fingerprint"), expected.get("inputs")) if expected else (None, None)
     installed = observe_installation(ROLE, "lklfuse")
@@ -184,21 +193,23 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
                 raise ValueError("retained FreeBSD guardian recipe identity mismatch")
         else:
             operation = lock["operation"]
-            work = private_directory(directory / "work" / operation)
+            work = directory / "work" / operation
+            fresh = not work.exists()
+            private_directory(work)
             parent = private_directory(directory / "outputs")
             output = parent / operation
             proof = {"schema": 1, "fingerprint": key, "inputs": inputs, "source": source_record, "operation": operation}
             atomic_json(Path(journal) / "freebsd-guardian-inputs.json", proof)
-            stage_archive(Path(roots["cache_root"]) / "downloads", work)
+            stage_archive(Path(roots["cache_root"]) / "downloads", work, release)
             step = command("build-freebsd-guardian", [host.tools["python"], str(Path(source) / builder),
-                           "--guardian", "--cc", "/usr/local/bin/gcc14", "--work-dir", str(work), "--output", str(output)],
+                           "--guardian", "--work-dir", str(work), "--output", str(output)],
                            environment, journal, source=proof)
             proof = proof | {"build": step}
             verify_output(output, proof, environment)
             kernel_parent = private_directory(directory / "kernels")
             kernel_cache = kernel_parent / operation
             command("audit-freebsd-guardian-kernel", [host.tools["python"], str(Path(source) / builder),
-                    "--work-dir", str(work), "--cc", "/usr/local/bin/gcc14", "--capture-kernel-from", str(output),
+                    "--work-dir", str(work), "--capture-kernel-from", str(output),
                     "--output", str(kernel_cache)], environment, journal, source={"fingerprint": key})
             receipt_path = kernel_cache / "kernel-inputs.json"
             kernel_receipt = read_json(receipt_path)
@@ -208,6 +219,8 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
             shutil.copyfile(receipt_path, output / "kernel-inputs.json")
             atomic_json(output / "lab-inputs.json", proof)
             atomic_json(selected, {"schema": 1, "fingerprint": key, "operation": operation, "files": artifact_inventory(output)})
+            if fresh:
+                shutil.rmtree(work)
         verify_output(output, proof, environment)
         step = install(ROLE, "lklfuse", output, lock, identity, journal)
         if step["observed"]["changed"]:

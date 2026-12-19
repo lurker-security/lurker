@@ -120,15 +120,8 @@ fn bsd_tools(os: &str, fs: Fs) -> &'static [&'static str] {
         ],
         ("freebsd", Exfat) => &["/usr/local/sbin/mkexfatfs", "/usr/local/sbin/mount.exfat"],
         ("freebsd", Ext4) => &["/usr/local/sbin/mkfs.ext4"],
-        ("freebsd", Xfs) => &[
-            "/usr/local/sbin/mkfs.xfs",
-            "/usr/local/sbin/lklfuse-host-guardian",
-        ],
-        ("freebsd", Btrfs) => &[
-            "/usr/local/sbin/mkntfs",
-            "/usr/local/sbin/ntfs2btrfs",
-            "/usr/local/sbin/lklfuse-host-guardian",
-        ],
+        ("freebsd", Xfs) => &["/usr/local/sbin/mkfs.xfs"],
+        ("freebsd", Btrfs) => &["/usr/local/sbin/mkntfs", "/usr/local/sbin/ntfs2btrfs"],
         _ => &[],
     }
 }
@@ -147,6 +140,10 @@ fn bsd_missing(fs: Fs) -> Option<String> {
                 path.rsplit('/').next().unwrap_or(path)
             ));
         }
+    }
+    #[cfg(target_os = "freebsd")]
+    if matches!(fs, Fs::Xfs | Fs::Btrfs) && crate::trust::freebsd_guardian().is_err() {
+        return Some("Requires the FreeBSD LKL guardian".into());
     }
     #[cfg(target_os = "netbsd")]
     if crate::bsd::check_cgd_filesystem(fs).is_err() {

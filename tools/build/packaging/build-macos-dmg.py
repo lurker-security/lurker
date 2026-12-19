@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Build a native release app and a drag-to-Applications DMG using Apple tools."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import plistlib
 import re
 import shutil
@@ -20,6 +20,11 @@ from macos_backend import (
 )
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+try:
+    from lurker_lab.common.formats.macos_app import FILESYSTEM_HELPERS, verify_filesystem_stage
+finally:
+    sys.path.pop(0)
 
 
 def run(*arguments, capture=False, umask=-1):
@@ -55,7 +60,8 @@ def signing_entitlements(target, helpers, java_executables, backend_plist, java_
         return ["--entitlements", java_plist]
     # These native consumers load separately installed, differently signed FUSE
     # libraries. Keep the exception off the Rust frontends and Go executable.
-    if target in {helpers / "lurker-veracrypt", helpers / "cryfs"}:
+    if (target in {helpers / "lurker-veracrypt", helpers / "cryfs"}
+            or (target.parent == helpers and FILESYSTEM_HELPERS.get(target.name))):
         return ["--entitlements", backend_plist]
     return []
 
@@ -155,6 +161,16 @@ def main():
         shutil.copyfile(provenance_file, resources / "backend-provenance.json")
         if external != provenance["external_libraries"]:
             raise SystemExit("Staged backend external dependencies differ from its build manifest.")
+        filesystem_root = backend_root.parent / "macos-filesystems"
+        if options.prebuilt_dir is None:
+            filesystem_root = working / "macos-filesystems"
+            run(sys.executable, "-I", "-B", ROOT / "tools/build/backends/build-macos-filesystems.py",
+                "--output-dir", filesystem_root, "--jobs", os.environ.get("CARGO_BUILD_JOBS", "1"))
+        verify_filesystem_stage(ROOT, filesystem_root, architecture)
+        for helper in FILESYSTEM_HELPERS:
+            stage_executable(filesystem_root / "Helpers" / helper, helper_dir / helper)
+            native_targets.append(helper_dir / helper)
+        shutil.copytree(filesystem_root / "Resources", resources, dirs_exist_ok=True)
         folder_root = Path(metadata["target_directory"]) / "release/backends"
         java_executables = []
         backend_minimum_versions = []
@@ -198,7 +214,7 @@ def main():
                 if options.prebuilt_dir is not None:
                     stage_executable(binaries / launcher.name, launcher)
                 else:
-                    run("xcrun", "clang", "-arch", architecture, "-mmacosx-version-min=12.0",
+                    run("xcrun", "clang", "-arch", architecture,
                         "-Os", "-Wall", "-Wextra", "-Werror",
                         ROOT / "lurker/native/macos/cryptomator-launcher.c", "-o", launcher)
                 native_targets.append(launcher)
@@ -297,16 +313,19 @@ def main():
             + (f"VeraCrypt support is included. Install FUSE-T {VERACRYPT_FUSE_T_MINIMUM} or later.\n"
                if selected_fuse == "fuse-t" else
                "VeraCrypt support is included. Install macFUSE and approve its kernel extension.\n")
+            + "VeraCrypt Btrfs and XFS require macFUSE and administrator-owned helpers.\n"
+              "Use a protected app or have an administrator install lklfuse-macfuse, mkfs.xfs,\n"
+              "mkntfs and ntfs2btrfs from Contents/Helpers in /usr/local/libexec/lurker-filesystems/native-guardian-v2.\n"
             + ("Included directory backends: " + ", ".join(options.folder_backends) + ".\n"
                if options.folder_backends else "")
-            + ("The bundled directory backends require FUSE-T with FSKit enabled (macOS 26+).\n"
+            + ("The bundled directory backends require FUSE-T with FSKit enabled.\n"
                "Enable FUSE-T in System Settings > General > Login Items & Extensions > File System Extensions.\n"
                if options.folder_backends else "")
-            + ("gocryptfs uses the qualified FUSE-T 1.2.9 helper.\n"
-               if "gocryptfs" in options.folder_backends else "")
+            + ("The optional macFUSE exFAT driver for CryFS is Contents/Helpers/fuse-exfat-macfuse.\n"
+               if "cryfs" in options.folder_backends else "")
             +
             "The CLI is Lurker.app/Contents/MacOS/lurker.\n\n"
-            + signature_note + f"Requires macOS {minimum} or later; architecture: {architecture}.\n",
+            + signature_note + f"Built on macOS {platform.mac_ver()[0]} for {architecture}. Requires macOS {minimum} or later.\n",
             encoding="utf-8",
         )
         writable_dmg = working / "layout.dmg"
@@ -325,7 +344,7 @@ def main():
         run("hdiutil", "verify", staged_dmg)
         destination = output / name
         staged_dmg.replace(destination)
-        checksum = hashlib.sha256(destination.read_bytes()).hexdigest()
+        checksum = sha256(destination)
         (output / f"{name}.sha256").write_text(f"{checksum}  {name}\n", encoding="ascii")
     print(f"\nDrag-and-drop installer: {destination}")
     print(f"Signing: {'ad-hoc; not notarized' if identity == '-' else identity}")

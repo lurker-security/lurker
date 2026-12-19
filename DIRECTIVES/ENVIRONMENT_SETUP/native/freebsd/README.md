@@ -14,5 +14,4 @@ operating system from continuing shutdown.
 
 The host must have sufficient memory for the selected mounts. The shutdown
 timeout must cover the measured close time and the other system services.
-FUSE permissions and the [filesystem guardian](lkl/README.md) are separate
-host prerequisites.
+Configure FUSE permissions for the [packaged filesystem guardian](lkl/README.md).

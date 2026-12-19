@@ -11,7 +11,7 @@ class PortageTests(unittest.TestCase):
             self.assertEqual(installed("sys-fs/fuse:3"), "sys-fs/fuse-3.18.3")
             self.assertEqual(query.call_args.args[0][-1], "sys-fs/fuse:3")
         adapter = package_adapter("emerge", "/usr/bin/sudo")
-        self.assertEqual(adapter.argument("sys-fs/fuse:3", "sys-fs/fuse-3.18.3"), "=sys-fs/fuse-3.18.3")
+        self.assertEqual(adapter.argument("sys-fs/fuse:3", "sys-fs/fuse-3.18.3"), "sys-fs/fuse:3")
         self.assertIn("--autounmask=n", adapter.install)
         self.assertIn("--usepkg", adapter.install)
         self.assertIn("--getbinpkg", adapter.install)

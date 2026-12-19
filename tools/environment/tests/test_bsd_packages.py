@@ -11,13 +11,14 @@ class BSDPackageTests(unittest.TestCase):
     def test_profile_requires_cms_support_without_pinning_a_patch_release(self):
         from lurker_lab.environment.profiles import load_profile
         from lurker_lab.environment.packages import satisfies
-        profile = load_profile("openbsd")
-        for value in ("3.0.0v0", "3.5.10v0", "3.6.0v0", "3.10.0p1v0", "4.0.5v0"):
-            self.assertTrue(satisfies(profile, "openssl", value))
-        for value in (None, "1.1.1v0", "unknown", "4.0.0-beta"):
-            self.assertFalse(satisfies(profile, "openssl", value))
-        self.assertTrue(satisfies(load_profile("netbsd"), "bash", "5.3.22nb1"))
-        self.assertFalse(satisfies(load_profile("netbsd"), "bash", "4.4.23nb3"))
+        with patch("lurker_lab.environment.packages.command") as run:
+            for target, name, rule in (("openbsd", "openssl", "openssl->=3.0"), ("netbsd", "bash", "bash>=5")):
+                profile = load_profile(target)
+                for status in (0, 1):
+                    run.return_value.returncode = status
+                    self.assertEqual(satisfies(profile, name, "installed"), status == 0)
+                    self.assertEqual(run.call_args.args[0][-1], rule)
+                self.assertFalse(satisfies(profile, name, None))
 
     def test_coinstalled_openbsd_branches_prefer_latest_release_unless_locked(self):
         catalog = 'openssl-3.5.10v0\nopenssl-4.0.3v0\n'
@@ -49,9 +50,9 @@ class BSDPackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ambiguous"):
             one_version("python-3.13\npython-3.14\n", "python", required=True)
 
-    def test_native_package_arguments_include_the_frozen_version(self):
-        for manager in ("pkgin", "pkg_add"):
-            self.assertEqual(package_adapter(manager, "/usr/bin/sudo").argument("cmake", "4.4.3"), "cmake-4.4.3")
+    def test_only_openbsd_needs_a_specific_branch_to_avoid_a_prompt(self):
+        self.assertEqual(package_adapter("pkgin", "sudo").argument("cmake", "4.4.3"), "cmake")
+        self.assertEqual(package_adapter("pkg_add", "sudo").argument("cmake", "4.4.3"), "cmake-4.4.3")
 
     def test_openbsd_unrelated_stable_match_does_not_hide_a_base_repository_package(self):
         stable = 'debug-xwayland-24.1.15\nxwayland-24.1.15\n'

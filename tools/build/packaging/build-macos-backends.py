@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a pinned private macOS VeraCrypt backend; the selected FUSE stays external."""
+"""Build the private macOS VeraCrypt backend; the selected FUSE stays external."""
 import argparse
 import hashlib
 import json
@@ -10,7 +10,7 @@ import shutil
 import sys
 
 from macos_backend import (
-    FUSE_RUNTIMES, SOURCES, VC_REVISION, VERACRYPT_PATCHES, fuse_runtime_info,
+    FUSE_RUNTIMES, SOURCES, VC_REVISION, fuse_runtime_info, veracrypt_patches,
     require_veracrypt_fuse_t_version, run, sha256, source, stage_macho, write_json,
 )
 
@@ -52,12 +52,15 @@ def main():
     if cache.is_symlink() or cache.stat().st_uid != os.geteuid() or cache.stat().st_mode & 0o022:
         parser.error("--cache-dir must be a real, user-owned directory without group/world write access")
     cache = cache.resolve()
-    patches = [ROOT / name for name in VERACRYPT_PATCHES]
+    patch_hashes = veracrypt_patches(ROOT.parent)
+    patches = [ROOT / name for name in patch_hashes]
     toolchain = {"architecture": platform.machine(),
                  "sdk": run("xcrun", "--show-sdk-version", capture=True).strip(),
                  "compiler": run("clang", "--version", capture=True).splitlines()[0]}
-    suffix = toolchain_suffix(cache, toolchain)
-    vc = source("veracrypt", cache, args.offline, patches=patches, variant=args.fuse_runtime + suffix)
+    wx_specification = {**toolchain, "source_archives": SOURCES}
+    suffix = toolchain_suffix(cache, wx_specification)
+    variant = args.fuse_runtime + toolchain_suffix(cache, {**wx_specification, "fuse_runtime": runtime})
+    vc = source("veracrypt", cache, args.offline, patches=patches, variant=variant)
     wx = source("wxwidgets", cache, args.offline)
     # Use the supported native Cocoa build with a static wxWidgets dependency;
     # Lurker calls only its text interface. Console-only and reduced GUI builds
@@ -65,17 +68,14 @@ def main():
     wx_flags = ["WXSTATIC=FULL", f"WX_ROOT={wx}", f"WX_BUILD_DIR={cache / ('wx-build' + suffix)}",
                 "LOCAL_DEVELOPMENT_BUILD=true", "WX_CONFIGURE_EXTRA_FLAGS=--with-regex=builtin"]
     flags = wx_flags + FUSE_RUNTIMES[args.fuse_runtime]["flags"]
-    specification = {"schema": 1, "sources": SOURCES, **toolchain,
-                     "patches": {str(patch.relative_to(ROOT)): sha256(patch) for patch in patches},
+    specification = {"schema": 1, **wx_specification, "patches": patch_hashes,
                      "flags": flags, "fuse_runtime": runtime}
     stamp = vc / ".lurker-native-build-spec.json"
     serialized = json.dumps(specification, sort_keys=True)
     if stamp.exists() and stamp.read_text() != serialized:
         raise RuntimeError("Native build inputs changed; use a new --cache-dir to avoid stale objects.")
     stamp.write_text(serialized)
-    wx_specification = toolchain.copy()
     wx_specification["flags"] = wx_flags
-    wx_specification.update(wxwidgets=SOURCES["wxwidgets"], veracrypt_build_revision=VC_REVISION)
     wx_serialized = json.dumps(wx_specification, sort_keys=True)
     wx_stamp = cache / f"wx-built{suffix}.json"
     if wx_stamp.exists() and wx_stamp.read_text() != wx_serialized:
@@ -112,7 +112,6 @@ def main():
         run(temporary / "lurker-veracrypt", "-t", "--test")
         write_json(temporary / "provenance.json", {
             **specification, "veracrypt_revision": VC_REVISION,
-            "source_archives": {name: {"url": spec[0], "sha256": spec[1]} for name, spec in SOURCES.items()},
             "external_libraries": external,
             "artifacts": {str(path.relative_to(temporary)): sha256(path) for path in targets},
         })

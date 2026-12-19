@@ -5,11 +5,20 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.environment.packages import prepare_packages
-from lurker_lab.environment.profiles import for_python, load_profile
+from lurker_lab.environment.profiles import bsd_python, for_python, load_profile
 from lurker_lab.environment.providers import alternatives
 
 
 class ProviderTests(unittest.TestCase):
+    def test_native_installers_use_the_profile_package_even_with_user_python(self):
+        for host, prefix in (("freebsd", "/usr/local/bin"), ("netbsd", "/usr/pkg/bin")):
+            profile = load_profile(host) | {"probe_host": SimpleNamespace(id=host, tools={})}
+            package = profile["bootstrap"][1]
+            self.assertEqual(bsd_python(host), prefix + "/" + package.replace("python3", "python3."))
+            with patch("lurker_lab.environment.providers.tool_probe") as probe:
+                probe.return_value = {"status": "ready", "observed": {"version": "Python 3.14.0"}}
+                self.assertEqual(alternatives(profile, {package: None}), {})
+
     def test_pkg_sqlite_binding_matches_the_selected_interpreter(self):
         for name in ("freebsd", "dragonflybsd"):
             profile = for_python(load_profile(name), (3, 14, 2))

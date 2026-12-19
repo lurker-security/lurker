@@ -5,7 +5,7 @@
   "manager": "pacman",
   "candidate_format": "pkg.tar.zst",
   "rust": "rustup",
-  "tool_search": ["/usr/lib/jvm/java-25-openjdk/bin"],
+  "tool_search": ["/usr/lib/jvm/default/bin"],
   "bootstrap": ["git", "python", "ca-certificates", "curl", "xz"],
   "packages": [
     "perl",

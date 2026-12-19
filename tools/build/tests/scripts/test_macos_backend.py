@@ -17,7 +17,7 @@ SPEC.loader.exec_module(backend)
 
 class MacBackendTests(unittest.TestCase):
     def test_external_fuse_allowlist_does_not_allow_homebrew_or_arbitrary_libraries(self):
-        for path in ["/usr/local/lib/libfuse-t.dylib", "/usr/local/lib/libfuse-t-1.2.9.dylib"]:
+        for path in ["/usr/local/lib/libfuse-t.dylib", f"/usr/local/lib/libfuse-t-{backend.VERACRYPT_FUSE_T_MINIMUM}.dylib"]:
             self.assertTrue(backend.is_external_fuse(path))
         for path in ["/usr/local/lib/libfuse.2.dylib", "/usr/local/lib/libosxfuse.2.dylib",
                      "/opt/homebrew/lib/libfuse-t.dylib", "/usr/local/lib/libcrypto.dylib",
@@ -46,12 +46,16 @@ class MacBackendTests(unittest.TestCase):
             project_root = Path(__file__).parents[4]
             manifest = {"fuse_runtime": {"implementation": "macfuse", "version": "2.9.9"},
                         "veracrypt_revision": backend.VC_REVISION,
-                        "source_archives": {n: {"url": s[0], "sha256": s[1]} for n, s in backend.SOURCES.items()},
+                        "source_archives": backend.SOURCES,
                         "patches": {name: backend.sha256(project_root / "lurker" / name) for name in backend.VERACRYPT_PATCHES},
                         "artifacts": {"lurker-veracrypt": backend.sha256(root / "lurker-veracrypt")}}
             self.assertEqual(backend.verify_veracrypt_manifest(root, manifest, project_root), "macfuse")
+            patch_name = backend.VERACRYPT_PATCHES[0]
+            with patch.dict(backend.RELEASE["patches"], {patch_name: "0" * 64}):
+                with self.assertRaisesRegex(RuntimeError, "patch checksum mismatch"):
+                    backend.verify_veracrypt_manifest(root, manifest, project_root)
             old_runtime = copy.deepcopy(manifest)
-            old_runtime["fuse_runtime"] = {"implementation": "fuse-t", "version": "1.2.9"}
+            old_runtime["fuse_runtime"] = {"implementation": "fuse-t", "version": backend.VERACRYPT_FUSE_T_MINIMUM}
             with self.assertRaisesRegex(RuntimeError, "require native macFUSE"):
                 backend.verify_veracrypt_manifest(root, old_runtime, project_root)
             missing_fix = copy.deepcopy(manifest)
@@ -68,15 +72,14 @@ class MacBackendTests(unittest.TestCase):
     def test_folder_package_binds_darwin_patches_private_libraries_and_notices(self):
         import copy
         project = Path(__file__).parents[4]
-        recipe = "tools/build/backends/build-folder-backends.py"
+        engine = backend.inputs("folders", project)["cryfs"]
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             for relative in ["cryfs", "cryfs-libs/libomp.dylib", "licenses/cryfs/LICENSE.txt", "licenses/cryfs/native/llvm-openmp/LICENSE.TXT"]:
                 path = root / relative; path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(b"fixture")
-            url, revision, _ = backend.source_constant(project, recipe, "PINS")["cryfs"]
-            paths = backend.source_constant(project, recipe, "PATCHES")["cryfs"]
-            paths += backend.source_constant(project, recipe, "PLATFORM_PATCHES")["Darwin"]["cryfs"]
-            manifest = {"source": url, "revision": revision, "target": {"os": "Darwin", "machine": "arm64"},
+            paths = engine["patches"]["Darwin"]
+            manifest = {"source": engine["url"], "revision": engine["revision"], "tree": engine["tree"],
+                        "target": {"os": "Darwin", "machine": "arm64"},
                         "patches": {r: backend.sha256(project / "lurker" / r) for r in paths},
                         "sha256": backend.sha256(root / "cryfs"),
                         "private_libraries": {"cryfs-libs/libomp.dylib": backend.sha256(root / "cryfs-libs/libomp.dylib")},
@@ -85,6 +88,7 @@ class MacBackendTests(unittest.TestCase):
                         "fuse_runtime": {"implementation": "fuse-t"}, "mount": backend.FOLDER_FUSE_MOUNT}
             backend.verify_folder_manifest(root, "cryfs", manifest, project, "arm64")
             for changes, reason in [
+                ({"tree": "other"}, "reviewed source/patch"),
                 ({"mount": {"transport": "nfs"}}, "requires the FUSE-T FSKit profile"),
                 ({"fuse_runtime": {"implementation": "macfuse"}}, "manifest must select FUSE-T"),
             ]:
@@ -101,6 +105,13 @@ class MacBackendTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "provenance mismatch"):
                 backend.verify_folder_manifest(root, "cryfs", manifest, project, "arm64")
 
+    def test_gocryptfs_uses_the_system_fuse_t_helper_with_native_signature_checks(self):
+        with patch.object(backend, "require_administrator_controlled") as controlled, \
+             patch.object(backend, "run") as run:
+            backend.verify_gocryptfs_fuse_helper()
+        controlled.assert_called_once_with(backend.FUSE_T_HELPER)
+        run.assert_called_once_with("codesign", "--verify", "--strict", backend.FUSE_T_HELPER)
+
     def test_cryptomator_package_rejects_old_helper_even_with_current_dependency_lock(self):
         import json
         project = Path(__file__).parents[4]
@@ -111,8 +122,7 @@ class MacBackendTests(unittest.TestCase):
                 path = root / "source" / relative
                 path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes((source / relative).read_bytes())
                 files["source/" + relative] = backend.sha256(path)
-            mount = {"provider": "org.cryptomator.frontend.fuse.mount.FuseTMountProvider",
-                     "runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"}
+            mount = {"provider": "org.cryptomator.frontend.fuse.mount.FuseTMountProvider", **backend.FOLDER_FUSE_MOUNT}
             manifest = {"os": "Darwin", "architecture": "arm64", "files": files, "mount": mount,
                         "sources": json.loads((source / "dependencies.lock.json").read_text())}
             backend.verify_cryptomator_manifest(root, manifest, project, "arm64")
@@ -200,7 +210,7 @@ class MacBackendTests(unittest.TestCase):
     def test_corrupt_cached_download_is_rejected_even_with_existing_source(self):
         with tempfile.TemporaryDirectory() as temporary:
             cache = Path(temporary)
-            digest = backend.SOURCES["veracrypt"][1]
+            digest = backend.SOURCES["veracrypt"]["sha256"]
             (cache / f"veracrypt-{digest[:16]}.archive").write_bytes(b"corrupt")
             (cache / f"veracrypt-{digest[:16]}").mkdir()
             with self.assertRaisesRegex(RuntimeError, "checksum mismatch"):
@@ -219,7 +229,7 @@ class MacBackendTests(unittest.TestCase):
             archive.rename(cache / f"fixture-{digest[:16]}.archive")
             approved_patch = cache / "approved.patch"
             approved_patch.write_text("--- a/input.txt\n+++ b/input.txt\n@@ -1 +1 @@\n-original\n+approved\n")
-            with patch.dict(backend.SOURCES, {"fixture": ("unused", digest)}):
+            with patch.dict(backend.SOURCES, {"fixture": {"url": "unused", "sha256": digest}}):
                 original = backend.source("fixture", cache, offline=True)
                 modified = backend.source("fixture", cache, offline=True, patches=(approved_patch,))
                 self.assertNotEqual(original, modified)
@@ -240,6 +250,9 @@ class MacBackendTests(unittest.TestCase):
             stamp = cache / "wx-built.json"
             stamp.write_text(json.dumps(original | {"flags": ["WXSTATIC=FULL"]}))
             self.assertEqual(builder.toolchain_suffix(cache, original), "")
+            current = original | {"source_archives": backend.SOURCES}
+            upgraded = original | {"source_archives": {"wxwidgets": {"sha256": "new"}}}
+            self.assertNotEqual(builder.toolchain_suffix(cache, current), builder.toolchain_suffix(cache, upgraded))
             changed = original | {"compiler": "Apple clang 21"}
             suffix = builder.toolchain_suffix(cache, changed)
             self.assertTrue(suffix)
@@ -256,7 +269,7 @@ class MacBackendTests(unittest.TestCase):
                 stream.addfile(info, io.BytesIO(b"same"))
             digest = backend.sha256(archive)
             archive.rename(cache / f"fixture-{digest[:16]}.archive")
-            with patch.dict(backend.SOURCES, {"fixture": ("unused", digest)}):
+            with patch.dict(backend.SOURCES, {"fixture": {"url": "unused", "sha256": digest}}):
                 a = backend.source("fixture", cache, offline=True, variant="macfuse")
                 b = backend.source("fixture", cache, offline=True, variant="fuse-t")
                 self.assertNotEqual(a, b)

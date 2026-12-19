@@ -268,41 +268,53 @@ Version needs section '.gnu.version_r' contains 2 entries:
         with mock.patch.object(stager.platform, "system", return_value="DragonFly"), mock.patch.object(stager.platform, "machine", return_value="x86_64"):
             stager.verify_platform({"target": {"GOOS": "dragonfly", "GOARCH": "amd64"}})
 
+    @staticmethod
+    def verify_folder_patches(kind, manifest, source):
+        stager.folders.verify_patches(source.dependency("folders"), kind, stager.platform.system(), manifest, source.read)
+
+    def test_retained_cryfs_must_match_the_selected_source_tree_and_lock(self):
+        source = lambda path: (stager.ROOT / path).read_bytes()
+        data = json.loads(source(stager.DIRECTORY + "/folders.json"))
+        spec = data["cryfs"]
+        lock = hashlib.sha256(source("lurker/native/folder/cryfs/conan.lock")).hexdigest()
+        artifact = {"source": spec["url"], "revision": spec["revision"], "tree": spec["tree"],
+                    "patches": {p: data["patch_sha256"][p] for p in spec["patches"]["Linux"]},
+                    "conan": data["conan"], "dependencies": {"conan.lock": lock}, "license_files": {"conan.lock": lock}}
+        stager.folders.verify_source(data, "cryfs", "Linux", artifact, source)
+        for changed in ({"tree": "old"}, {"conan": "old"}, {"dependencies": {}}, {"license_files": {}}):
+            with self.assertRaises(ValueError):
+                stager.folders.verify_source(data, "cryfs", "Linux", artifact | changed, source)
+
     def test_folder_durability_patch_provenance_rejects_stale_or_missing_patch(self):
         import hashlib
         name = "native/folder/cryfs/fsyncdir.patch"
         source = mock.Mock()
-        source.constant.side_effect = lambda _, constant: {"cryfs": [name]} if constant == "PATCHES" else {}
         source.read.return_value = b"final durability patch"
         correct = {"patches": {name: hashlib.sha256(source.read.return_value).hexdigest()}}
-        stager.verify_folder_patches("cryfs", correct, source)
+        source.dependency.return_value = {"cryfs": {"patches": {stager.platform.system(): [name]}},
+                                          "gocryptfs": {"patches": {}}, "patch_sha256": correct["patches"]}
+        self.verify_folder_patches("cryfs", correct, source)
         for stale in ({}, {"patches": {}}, {"patches": {name: "old-patch-sha256"}}):
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", stale, source)
+                self.verify_folder_patches("cryfs", stale, source)
         with mock.patch.object(stager.platform, "system", return_value="Linux"):
-            stager.verify_folder_patches("gocryptfs", {}, source)
-            stager.verify_folder_patches("gocryptfs", {"patches": {}}, source)
+            self.verify_folder_patches("gocryptfs", {}, source)
+            self.verify_folder_patches("gocryptfs", {"patches": {}}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("gocryptfs", correct, source)
+                self.verify_folder_patches("gocryptfs", correct, source)
 
     def test_dragonfly_go_requires_both_reviewed_patches_and_its_native_tool(self):
-        import ast
-        def constant(name, variable):
-            for node in ast.parse((stager.ROOT / name).read_bytes()).body:
-                if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == variable for t in node.targets):
-                    return ast.literal_eval(node.value)
-            raise AssertionError("Source constant missing")
         source = mock.Mock()
-        source.constant.side_effect = constant
+        source.dependency.return_value = json.loads((stager.ROOT / stager.DIRECTORY / "folders.json").read_bytes())
         source.read.side_effect = lambda name: (stager.ROOT / name).read_bytes()
         paths = ["native/folder/gocryptfs/dragonfly/gocryptfs.patch", "native/folder/gocryptfs/dragonfly/go-fuse.patch"]
         hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in paths}
         with mock.patch.object(stager.platform, "system", return_value="DragonFly"):
             self.assertEqual(stager.backend_entries("gocryptfs"), ["gocryptfs", "lurker-dragonfly-native"])
-            stager.verify_folder_patches("gocryptfs", {"patches": hashes}, source)
+            self.verify_folder_patches("gocryptfs", {"patches": hashes}, source)
             for missing in paths:
                 with self.assertRaisesRegex(ValueError, "patch provenance"):
-                    stager.verify_folder_patches("gocryptfs", {"patches": {n: h for n, h in hashes.items() if n != missing}}, source)
+                    self.verify_folder_patches("gocryptfs", {"patches": {n: h for n, h in hashes.items() if n != missing}}, source)
         for system in ["Linux", "FreeBSD"]:
             with mock.patch.object(stager.platform, "system", return_value=system):
                 self.assertEqual(stager.backend_entries("gocryptfs"), ["gocryptfs"])
@@ -311,7 +323,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         binding = "native/folder/gocryptfs/dragonfly/native.c"
         manifest = {"native_mount_adapter": {"name": binary.name, "source": binding,
                     "source_sha256": stager.digest(stager.ROOT / "lurker" / binding), "sha256": stager.digest(binary)},
-                    "go_fuse_module": {"path": "github.com/hanwen/go-fuse/v2", "version": constant("tools/build/backends/build-folder-backends.py", "DRAGONFLY_GO_FUSE_VERSION"), "sum": "h1:" + "a" * 43 + "="}}
+                    "go_fuse_module": {"path": "github.com/hanwen/go-fuse/v2", "version": source.dependency("folders")["go_fuse"]["version"], "sum": "h1:" + "a" * 43 + "="}}
         stager.verify_dragonfly_gocryptfs(self.root, manifest, source)
         for field in ["name", "source", "source_sha256", "sha256"]:
             changed = json.loads(json.dumps(manifest)); changed["native_mount_adapter"][field] = "stale"
@@ -347,79 +359,72 @@ Version needs section '.gnu.version_r' contains 2 entries:
             stager.verify_dragonfly_cryfs(self.root, manifest, source)
 
     def test_platform_publication_patches_do_not_change_freebsd_inputs(self):
-        import ast
-        def constant(name, variable):
-            for node in ast.parse((stager.ROOT / name).read_bytes()).body:
-                if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == variable for t in node.targets):
-                    return ast.literal_eval(node.value)
-            raise AssertionError("Source constant missing")
         source = mock.Mock()
-        source.constant.side_effect = constant
+        source.dependency.return_value = json.loads((stager.ROOT / stager.DIRECTORY / "folders.json").read_bytes())
         source.read.side_effect = lambda name: (stager.ROOT / name).read_bytes()
         common = "native/folder/cryfs/fsyncdir.patch"
         local = "native/folder/cryfs/linux-localstate.patch"
         publication = "native/folder/cryfs/linux-exclusive-publication.patch"
         hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in (common, local, publication)}
         with mock.patch.object(stager.platform, "system", return_value="Linux"):
-            stager.verify_folder_patches("cryfs", {"patches": hashes}, source)
+            self.verify_folder_patches("cryfs", {"patches": hashes}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", {"patches": {name: hashes[name] for name in (common, local)}}, source)
+                self.verify_folder_patches("cryfs", {"patches": {name: hashes[name] for name in (common, local)}}, source)
         mac = [common, "native/macos/cryfs-fuse-t.patch", "native/folder/cryfs/macos-exclusive-publication.patch"]
         mac_hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in mac}
         with mock.patch.object(stager.platform, "system", return_value="Darwin"):
-            stager.verify_folder_patches("cryfs", {"patches": mac_hashes}, source)
+            self.verify_folder_patches("cryfs", {"patches": mac_hashes}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", {"patches": {name: mac_hashes[name] for name in mac[:-1]}}, source)
+                self.verify_folder_patches("cryfs", {"patches": {name: mac_hashes[name] for name in mac[:-1]}}, source)
         with mock.patch.object(stager.platform, "system", return_value="FreeBSD"):
-            stager.verify_folder_patches("cryfs", {"patches": {}}, source)
+            self.verify_folder_patches("cryfs", {"patches": {}}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", {"patches": {common: hashes[common]}}, source)
+                self.verify_folder_patches("cryfs", {"patches": {common: hashes[common]}}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", {"patches": hashes}, source)
+                self.verify_folder_patches("cryfs", {"patches": hashes}, source)
         netbsd = [common, "native/folder/cryfs/netbsd-platform.patch"]
         netbsd_hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in netbsd}
         with mock.patch.object(stager.platform, "system", return_value="NetBSD"):
-            stager.verify_folder_patches("cryfs", {"patches": netbsd_hashes}, source)
+            self.verify_folder_patches("cryfs", {"patches": netbsd_hashes}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", {"patches": {common: hashes[common]}}, source)
+                self.verify_folder_patches("cryfs", {"patches": {common: hashes[common]}}, source)
         openbsd = [common, "native/folder/cryfs/openbsd-platform.patch"]
         openbsd_hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in openbsd}
         with mock.patch.object(stager.platform, "system", return_value="OpenBSD"):
-            stager.verify_folder_patches("cryfs", {"patches": openbsd_hashes}, source)
+            self.verify_folder_patches("cryfs", {"patches": openbsd_hashes}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", {"patches": {common: hashes[common]}}, source)
+                self.verify_folder_patches("cryfs", {"patches": {common: hashes[common]}}, source)
 
 
     def test_freebsd_gocryptfs_requires_its_platform_patch(self):
         name = "native/folder/gocryptfs/freebsd-futimes.patch"
         patch = stager.ROOT / "lurker" / name
         source = mock.Mock()
-        source.constant.side_effect = lambda _, key: {"FreeBSD": {"gocryptfs": [name]}} if key == "PLATFORM_PATCHES" else {}
+        source.dependency.return_value = json.loads((stager.ROOT / stager.DIRECTORY / "folders.json").read_bytes())
         source.read.return_value = patch.read_bytes()
         patched = {"patches": {name: stager.digest(patch)}}
         with mock.patch.object(stager.platform, "system", return_value="FreeBSD"):
-            stager.verify_folder_patches("gocryptfs", patched, source)
+            self.verify_folder_patches("gocryptfs", patched, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("gocryptfs", {}, source)
+                self.verify_folder_patches("gocryptfs", {}, source)
         with mock.patch.object(stager.platform, "system", return_value="Linux"):
-            stager.verify_folder_patches("gocryptfs", {}, source)
+            self.verify_folder_patches("gocryptfs", {}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("gocryptfs", patched, source)
+                self.verify_folder_patches("gocryptfs", patched, source)
 
     def test_bsd_patch_identity_binds_both_patches_to_exact_source_bytes(self):
         import hashlib
         patches = {"native/shared/veracrypt/utf8-console.patch": b"shared utf8 patch",
                    "native/shared/bsd-veracrypt/auxiliary-path.patch": b"bsd auxiliary patch"}
-        constants = {"COMMON_PATCH_SHA256": hashlib.sha256(patches["native/shared/veracrypt/utf8-console.patch"]).hexdigest(),
-                     "PATCH_SHA256": hashlib.sha256(patches["native/shared/bsd-veracrypt/auxiliary-path.patch"]).hexdigest()}
         source = mock.Mock()
         source.read.side_effect = lambda name: patches[name.removeprefix("lurker/")]
-        source.constant.side_effect = lambda path, name: constants[name]
-        manifest = {"patches": [{"path": name, "sha256": hashlib.sha256(data).hexdigest()} for name, data in patches.items()]}
+        source.dependency.return_value = {"patch_series": {"FreeBSD": list(patches)},
+                                          "patches": {k: hashlib.sha256(v).hexdigest() for k, v in patches.items()}}
+        manifest = {"platform": "FreeBSD", "patches": [{"path": name, "sha256": hashlib.sha256(data).hexdigest()} for name, data in patches.items()]}
         stager.verify_bsd_patches(manifest, source)
         for absent in ([], manifest["patches"][:1], manifest["patches"][1:]):
             with self.assertRaisesRegex(ValueError, "artifact patch provenance"):
-                stager.verify_bsd_patches({"patches": absent}, source)
+                stager.verify_bsd_patches({"platform": "FreeBSD", "patches": absent}, source)
         for name in list(patches):
             original = patches[name]
             patches[name] = b"changed patch"
@@ -429,25 +434,16 @@ Version needs section '.gnu.version_r' contains 2 entries:
 
     def test_bsd_patches_require_the_platform_specific_patches(self):
         source = mock.Mock()
-        source.read.side_effect = lambda name: name.removeprefix("lurker/").encode()
-        entries = [
-            ("native/shared/veracrypt/utf8-console.patch", "COMMON_PATCH_SHA256"),
-            ("native/shared/bsd-veracrypt/auxiliary-path.patch", "PATCH_SHA256"),
-            ("native/shared/bsd-veracrypt/openbsd-vnd-io.patch", "OPENBSD_VND_PATCH_SHA256"),
-            ("native/shared/bsd-veracrypt/openbsd-ffs-shutdown.patch", "OPENBSD_FFS_SHUTDOWN_PATCH_SHA256"),
-            ("native/shared/bsd-veracrypt/openbsd-device-discovery.patch", "OPENBSD_DEVICE_DISCOVERY_PATCH_SHA256"),
-            ("native/shared/bsd-veracrypt/freebsd-md-sync.patch", "FREEBSD_MD_PATCH_SHA256"),
-        ]
-        hashes = {constant: stager.hashlib.sha256(name.encode()).hexdigest() for name, constant in entries}
-        source.constant.side_effect = lambda _path, name: hashes[name]
-        provenance = [{"path": name, "sha256": hashes[constant]} for name, constant in entries]
-        common = provenance[:2]
-        openbsd = provenance[2:5]
-        freebsd = provenance[5:]
-        for system, local, other in (("OpenBSD", openbsd, freebsd), ("FreeBSD", freebsd, openbsd)):
+        source.read.side_effect = lambda name: (stager.ROOT / name).read_bytes()
+        release = stager.Source.dependency(source, "veracrypt")
+        source.dependency.return_value = release
+        for system, other in (("FreeBSD", "OpenBSD"), ("OpenBSD", "FreeBSD")):
             with self.subTest(platform=system):
-                stager.verify_bsd_patches({"platform": system, "patches": common + local}, source)
-                for invalid in (common + local[:-1], common + other, provenance):
+                def series(name):
+                    return [{"path": p, "sha256": release["patches"][p]} for p in release["patch_series"][name]]
+                patches = series(system)
+                stager.verify_bsd_patches({"platform": system, "patches": patches}, source)
+                for invalid in (patches[:-1], series(other), patches[::-1]):
                     with self.assertRaisesRegex(ValueError, "artifact patch provenance"):
                         stager.verify_bsd_patches({"platform": system, "patches": invalid}, source)
 
@@ -475,6 +471,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
                      "FLAGS": ("--disable-shared", "--disable-secretstore"), "LICENSES": ("docs/licence.txt", "3rdparty/pcre/LICENCE"),
                      "ENV_FLAGS": ("CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS")}
         source.constant.side_effect = lambda path, key: constants[key]
+        source.dependency.return_value = {"wxwidgets": {key.lower(): constants[key] for key in ("VERSION", "URL", "SHA256")}}
         notices = ["licenses/wxwidgets/" + name for name in constants["LICENSES"]]
         for name in notices:
             path = self.root / name
@@ -685,10 +682,13 @@ Version needs section '.gnu.version_r' contains 2 entries:
         (self.root / "licenses").mkdir()
         exception = self.root / "licenses/wxWidgets.txt"
         exception.write_text("Exception notice")
-        pins = {"veracrypt": {"revision": "qualified"}}
+        release = json.loads((stager.ROOT / stager.DIRECTORY / "veracrypt.json").read_bytes())
+        pins = {name: data for name, data in stager.bsd_sources(release).items()
+                if name != "libiconv" or stager.platform.system() == "FreeBSD"}
         notices = {"docs/licence.txt": "wxWidgets.txt", "docs/lgpl.txt": "wxWidgets-LGPL.txt"}
         source = mock.Mock()
-        source.constant.side_effect = lambda _, name: {"PINS": pins, "WX_NOTICES": notices}[name]
+        source.dependency.return_value = release
+        source.constant.return_value = notices
         manifest = {"sources": pins, "binary": engine.name, "binary_sha256": stager.digest(engine),
                     "files": {engine.name: stager.digest(engine), "licenses/wxWidgets.txt": stager.digest(exception)}}
         receipt = self.root / "bsd-veracrypt-source.json"
@@ -863,6 +863,8 @@ Version needs section '.gnu.version_r' contains 2 entries:
 
     def test_userspace_package_keeps_creator_loader_inventory_beside_executables(self):
         args, source = self._stage_fixture()
+        args.filesystem_sources = self.root / "filesystem-sources"
+        self.enterContext(mock.patch.object(stager.filesystem_delivery, "stage_linux"))
         directory = self.root / "userspace"
         (directory / "lib").mkdir(parents=True)
         (directory / "licenses").mkdir()
@@ -877,7 +879,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         self.assertEqual("{}", (args.output / name).read_text())
         manifest = json.loads((args.output / "share/lurker/manifest.json").read_text())
         self.assertEqual(stager.digest(args.output / name), manifest["files"][name]["sha256"])
-        self.assertEqual(manifest["userspace_filesystem"], {"bundled": False,
+        self.assertEqual(manifest["userspace_filesystem"], {"bundled": True,
             "helper": "lurker-fs", "protocol": 5, "contract": "private-crypto-external-filesystem"})
         self.assertFalse((args.output / "libexec/lurker/backends/lurker-fs").exists())
 
@@ -885,22 +887,25 @@ Version needs section '.gnu.version_r' contains 2 entries:
         root = self.root / "crypto-contract"; root.mkdir()
         (root / "lurker-veracrypt").write_bytes(b"crypto")
         (root / "private-libraries.json").write_text("{}")
-        pin = {"veracrypt": ["upstream", "revision"]}; archives = {"veracrypt": "archive"}
-        source = mock.Mock(); source.read.return_value = b"patch"
+        source = mock.Mock()
+        source.read.return_value = b"patch"
+        source.dependency.return_value = {
+            "veracrypt": {"repository": "upstream", "revision": "revision", "sha256": "archive"},
+            "patches": {"native/linux/userspace/patches/veracrypt.patch": hashlib.sha256(b"patch").hexdigest()}}
         manifest = {"schema": 1, "protocol": "lurker-userspace-4",
-            "contract": "private-crypto-external-filesystem", "source": pin["veracrypt"],
+            "contract": "private-crypto-external-filesystem", "source": ["upstream", "revision"],
             "source_archive_sha256": "archive", "patch_sha256": hashlib.sha256(b"patch").hexdigest(),
             "binary_sha256": stager.digest(root / "lurker-veracrypt"),
             "private_libraries_sha256": stager.digest(root / "private-libraries.json")}
         path = root / "userspace-crypto-source.json"; path.write_text(json.dumps(manifest))
-        stager.verify_linux_crypto_contract(root, source, pin, archives)
+        stager.verify_linux_crypto_contract(root, source)
         driver = root / "lurker-fs"; driver.write_bytes(b"external only")
         with self.assertRaisesRegex(ValueError, "filesystem driver"):
-            stager.verify_linux_crypto_contract(root, source, pin, archives)
+            stager.verify_linux_crypto_contract(root, source)
         driver.unlink()
         manifest["contract"] = "legacy-bundled-filesystem"; path.write_text(json.dumps(manifest))
         with self.assertRaisesRegex(ValueError, "contract or provenance"):
-            stager.verify_linux_crypto_contract(root, source, pin, archives)
+            stager.verify_linux_crypto_contract(root, source)
 
     def test_dragonfly_binding_derivatives_cannot_change_crypto_or_add_modules(self):
         modules = self.root / "mods"
@@ -911,7 +916,9 @@ Version needs section '.gnu.version_r' contains 2 entries:
         lock = {"sha256": {n: hashlib.sha256(b).hexdigest() for n, b in originals.items()}}
         for name, data in originals.items():
             (modules / name).write_bytes(data)
-        (modules / "lurker-cryptomator-1.0.0.jar").write_bytes(b"helper")
+        (self.root / "source").mkdir(exist_ok=True)
+        (self.root / "source/pom.xml").write_text("<project><version>9</version></project>")
+        (modules / "lurker-cryptomator-9.jar").write_bytes(b"helper")
         derived = {}
         for name in ("jfuse-api-0.7.3.jar", "fuse-nio-adapter-5.1.0.jar", "jfuse-dragonfly-0.7.3.jar"):
             (modules / name).write_bytes(("native " + name).encode())
@@ -1009,8 +1016,11 @@ Version needs section '.gnu.version_r' contains 2 entries:
         source = mock.Mock()
         source.files.return_value = list(inputs)
         source.read.side_effect = inputs.__getitem__
-        source.constant.return_value = {module: (entry["artifact"], entry["base_jar"])}
+        inputs["tools/build/backends/build-cryptomator.py"] = (SCRIPT.parents[1] / "backends/build-cryptomator.py").read_bytes()
+        source.constant.side_effect = lambda path, key: stager.Source.constant(source, path, key)
         stager.verify_cryptomator_patches(self.root, manifest, source, lock)
+        with self.assertRaisesRegex(ValueError, "module is unreviewed"):
+            stager.verify_cryptomator_patches(self.root, manifest, source, {"sha256": {"cryptofs-999.jar": "other"}})
         for file, message in ((base, "base module differs"), (binary, "binary differs"), (archive, "upstream source differs")):
             original = file.read_bytes()
             file.write_bytes(b"changed")
@@ -1032,7 +1042,9 @@ Version needs section '.gnu.version_r' contains 2 entries:
     def test_cryptomator_module_path_matches_the_actual_locked_dependency_bytes(self):
         modules = self.root / "mods"
         modules.mkdir()
-        (modules / "lurker-cryptomator-1.0.0.jar").write_bytes(b"helper")
+        (self.root / "source").mkdir(exist_ok=True)
+        (self.root / "source/pom.xml").write_text("<project><version>9</version></project>")
+        (modules / "lurker-cryptomator-9.jar").write_bytes(b"helper")
         dependency = modules / "backend.jar"
         dependency.write_bytes(b"locked dependency")
         lock = {"sha256": {dependency.name: stager.digest(dependency)}}
@@ -1050,7 +1062,8 @@ Version needs section '.gnu.version_r' contains 2 entries:
         source_bytes = {prefix + "freebsd/sources.json": json.dumps({"archives": {}}).encode(),
                         prefix + "src/main/java/Main.java": b"native helper",
                         "tools/build/backends/build-freebsd-cryptomator.py": b"native builder",
-                        "tools/build/backends/build-cryptomator.py": b"shared builder"}
+                        "tools/build/backends/build-cryptomator.py": b"shared builder",
+                        "tools/common/src/lurker_lab/common/recipes/cryptomator.py": b"jar names"}
         source = mock.Mock()
         source.files.return_value = [name for name in source_bytes if name.startswith(prefix)]
         source.read.side_effect = source_bytes.__getitem__
@@ -1064,7 +1077,9 @@ Version needs section '.gnu.version_r' contains 2 entries:
             path.write_bytes(data)
         modules = self.root / "mods"
         modules.mkdir()
-        (modules / "lurker-cryptomator-1.0.0.jar").write_bytes(b"helper")
+        (self.root / "source").mkdir(exist_ok=True)
+        (self.root / "source/pom.xml").write_text("<project><version>9</version></project>")
+        (modules / "lurker-cryptomator-9.jar").write_bytes(b"helper")
         derivations = {}
         for name, data in originals.items():
             changed = name != "cryptofs.jar"
@@ -1099,6 +1114,24 @@ Version needs section '.gnu.version_r' contains 2 entries:
             path.write_bytes(b"different source")
             with self.assertRaisesRegex(ValueError, "checksum differs"):
                 stager.verify_freebsd_cryptomator(self.root, manifest, source, lock)
+
+    def test_package_records_native_or_rolling_release(self):
+        for distro, version, release in (("debian", "stable", "stable"), ("arch", "", "rolling"),
+                                         ("gentoo", "snapshot", "rolling")):
+            with mock.patch.object(stager.platform, "freedesktop_os_release", return_value={"ID": distro, "VERSION_ID": version}):
+                self.assertEqual(stager.release_target("Linux"),
+                                 {"os": "Linux", "distribution": distro, "release": release})
+        with mock.patch.object(stager.platform, "release", return_value="stable"):
+            self.assertEqual(stager.release_target("FreeBSD"), {"os": "FreeBSD", "release": "stable"})
+
+    def test_package_release_uses_the_staged_architecture(self):
+        system, machine = stager.platform.system(), stager.platform.machine()
+        manifest = {"os": system, "architecture": machine, "target": stager.release_target(system)}
+        stager.verify_platform(manifest)
+        with self.assertRaisesRegex(ValueError, "OS/architecture"):
+            stager.verify_platform(manifest | {"architecture": "wrong"})
+        with self.assertRaisesRegex(ValueError, "staged operating system"):
+            stager.verify_platform(manifest | {"os": "other"})
 
     def _stage_fixture(self):
         binaries = self.root / "binaries"

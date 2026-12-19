@@ -39,9 +39,10 @@ class DependencyLockTests(unittest.TestCase):
 
 class RuntimeLinkTests(unittest.TestCase):
     def test_reviewed_native_mount_profiles_do_not_fall_back_to_network_or_macfuse(self):
-        self.assertEqual(BUILD.MOUNT_PROFILES["Darwin"], {
+        from lurker_lab.common.dependencies import inputs
+        self.assertEqual(BUILD.mount_profile("Darwin"), {
             "provider": "org.cryptomator.frontend.fuse.mount.FuseTMountProvider",
-            "runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0",
+            "runtime": "fuse-t", "transport": "fskit", "minimum_os": inputs("folders")["macos_mount"]["minimum_os"],
         })
         self.assertEqual(BUILD.MOUNT_PROFILES["Linux"]["transport"], "fuse3")
 
@@ -68,9 +69,11 @@ class LinuxPatchTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         (self.root / "linux-patches").mkdir()
+        lock = {"sha256": {"cryptofs-9.jar": "b" * 64}}
+        (self.root / "dependencies.lock.json").write_text(json.dumps(lock))
         self.entry = {"module": "org.cryptomator.cryptofs",
-                      "artifact": "org.cryptomator:cryptofs:2.8.0:jar:sources",
-                      "base_jar": "cryptofs-2.8.0.jar", "source_sha256": "a" * 64,
+                      "artifact": "org.cryptomator:cryptofs:9:jar:sources",
+                      "base_jar": "cryptofs-9.jar", "source_sha256": "a" * 64,
                       "patch": "cryptofs-linux.patch", "jar": "cryptofs-linux.jar"}
 
     def save(self, modules):

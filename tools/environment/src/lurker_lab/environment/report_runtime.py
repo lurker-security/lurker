@@ -17,11 +17,6 @@ from .sdk_steps import observe
 
 
 _retained = []
-def package_fingerprint(lock):
-    selected = {"manager": lock.get("manager"), "packages": lock["packages"]}
-    if "cohort" in lock:
-        selected["native_cohort"] = lock["cohort"]["accepted"]
-    return hashlib.sha256(json_bytes(selected)).hexdigest()
 
 
 def native_step(label, argv, environment, journal):
@@ -53,7 +48,7 @@ def probe(python, site, environment, kind="report"):
     return json.loads(result.stdout)
 
 
-def prepare(host, identity, profile, cache, journal, *, apply, packages_sha256, kind="report"):
+def prepare(host, identity, profile, cache, journal, *, apply, kind="report"):
     if kind not in RUNTIMES or kind == "macos-dmg" and identity.system != "Darwin":
         raise ValueError("private Python runtime does not match this native host")
     specification = RUNTIMES[kind]
@@ -65,7 +60,7 @@ def prepare(host, identity, profile, cache, journal, *, apply, packages_sha256, 
     if python_record.get("exit") != 0:
         return None, [], capability(specification["capability"], {"ready": True}, {"ready": False}, False, "Restore the selected Python interpreter.")
     source = inputs(kind)
-    context = {"python": python_record, "profile_sha256": profile["sha256"], "packages_sha256": packages_sha256, "inputs": source}
+    context = {"python": python_record, "inputs": source}
     key = hashlib.sha256(json_bytes(context)).hexdigest()
     parent = Path(cache) / specification["role"]
     destination, changes = parent / key, []

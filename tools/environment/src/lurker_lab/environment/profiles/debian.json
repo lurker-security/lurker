@@ -6,6 +6,7 @@
   "candidate_format": "deb",
   "rust": "rustup",
   "bootstrap": ["git", "python3", "ca-certificates", "curl", "xz-utils"],
+  "optional_packages": ["zfsutils-linux", "zfs-dkms"],
   "packages": [
     "perl",
     "age",

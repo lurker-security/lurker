@@ -4,21 +4,23 @@ from pathlib import Path
 import re
 from subprocess import SubprocessError
 
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import extract_sdk, fetch_pinned, verify_sdk
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from . import fedora_go
 from .probes import capability, resolve_tool, tool_environment
-from .sdk_inputs import go_input
+from .sdk_inputs import at_least, go_input
 from .sdk_steps import observe
 
 
 LICENSE_SDKS = {"fedora", "gentoo"}
+GO_MINIMUM = inputs("folders")["gocryptfs"]["go_minimum"]
 
 
 def suitable(record):
-    match = re.search(r"\bgo(\d+)[.](\d+)(?:[.]\d+)?\b", record.get("version", ""))
-    return record.get("exit") == 0 and bool(match) and (int(match[1]), int(match[2])) >= (1, 26)
+    match = re.search(r"\bgo(\d+[.]\d+(?:[.]\d+)?)(?=\s|$)", record.get("version", ""))
+    return record.get("exit") == 0 and bool(match) and at_least(match[1], GO_MINIMUM)
 
 
 def runtime_license(directory):
@@ -69,7 +71,7 @@ def prepare(host, identity, profile, cache, journal, *, apply):
     prior = read_json(selected) if selected.exists() else None
     path = resolve_tool("go", host, environment)
     before = observe_go(path, environment, host.id)
-    if not configured and not usable(before, require_license) and prior:
+    if not configured and not usable(before, require_license) and prior and suitable(prior):
         path = prior["path"]
         if not Path(path).is_file() or sha256_file(path) != prior["sha256"]:
             raise ValueError("managed Go compiler digest mismatch")
@@ -79,7 +81,7 @@ def prepare(host, identity, profile, cache, journal, *, apply):
     changes = []
     if not usable(before, require_license) and apply and not configured:
         source = go_input(identity)
-        if tuple(map(int, source["version"].split(".")[:2])) < (1, 26):
+        if not at_least(source["version"], GO_MINIMUM):
             raise ValueError("vendor Go release is below the project requirement")
         step = {"id": "sdk-go", "owner": identity.uid, "before": before, "source": source, "status": "started"}
         atomic_json(Path(journal) / "sdk-go.json", step)
@@ -101,8 +103,8 @@ def prepare(host, identity, profile, cache, journal, *, apply):
         changes.append(step)
     actual = observe_go(path, environment, host.id)
     ready = suitable(actual)
-    record = capability("sdk.go", {"minimum_version": "1.26", "exit": 0}, actual, ready,
-                        "Install Go 1.26 or later, or configure its exact executable path.")
+    record = capability("sdk.go", {"minimum_version": GO_MINIMUM, "exit": 0}, actual, ready,
+                        f"Install Go {GO_MINIMUM} or later, or configure its exact executable path.")
     records = [record]
     if require_license:
         action = ("Restore the matching Fedora Go compiler and notice RPMs, or select a complete Go SDK."

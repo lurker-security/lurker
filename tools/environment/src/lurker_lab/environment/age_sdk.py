@@ -43,17 +43,18 @@ def supports_pq(path, environment):
 def prepare(host, identity, profile, cache, journal, *, apply):
     environment = tool_environment(host, profile)
     state = Path(cache) / "sdks/age-selected.json"
-    prior = read_json(state) if state.exists() else None
     paths = {name: resolve_tool(name, host, environment) for name in ("age", "age-keygen")}
+    configured = "age" in host.tools or "age-keygen" in host.tools
     ready = bool(paths["age"]) and supports_pq(paths["age-keygen"], environment)
-    if not ready and prior:
+    if not ready and not configured and state.exists():
+        prior = read_json(state)
         paths = prior["paths"]
         for name, path in paths.items():
             if not Path(path).is_file() or sha256_file(path) != prior["files"][name]:
                 raise ValueError("managed age fixture executable digest mismatch")
         ready = supports_pq(paths["age-keygen"], environment)
     changes = []
-    if not ready and apply and identity.system in ("Linux", "Darwin", "FreeBSD"):
+    if not ready and not configured and apply and identity.system in ("Linux", "Darwin", "FreeBSD"):
         source = release_input(identity)
         step = {"id": "sdk-age", "owner": identity.uid, "source": source, "before": paths, "status": "started"}
         atomic_json(Path(journal) / "sdk-age.json", step)

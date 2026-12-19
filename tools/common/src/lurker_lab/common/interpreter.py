@@ -9,6 +9,14 @@ PROBE = r'''
 set -eu
 PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/pkg/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 export PATH
+versioned_pythons() {
+    IFS=:
+    for dir in $PATH; do
+        for file in "$dir"/python3.[1-9][0-9]; do
+            if [ -x "$file" ]; then printf '%s\n' "${file##*/}"; fi
+        done
+    done | LC_ALL=C sort -ru
+}
 check() {
     if [ -n "$1" ] && [ -x "$1" ] && "$1" -IB -c 'import sys;sys.exit(sys.version_info < (3,11))' 2>/dev/null; then
         printf '%s\n' "$1"
@@ -25,7 +33,7 @@ if [ -n "$uv" ] && [ -x "$uv" ]; then
     check "$("$uv" python find --offline --managed-python --no-python-downloads --no-project --no-config "${3:-3}" 2>/dev/null || true)"
 fi
 if [ -n "${3:-}" ]; then exit 0; fi
-for name in python3 python3.15 python3.14 python3.13 python3.12 python3.11; do
+for name in python3 $(versioned_pythons); do
     check "$(command -v "$name" || true)"
 done
 '''

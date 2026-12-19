@@ -255,7 +255,7 @@ The icons show how each platform provides encryption. See the [support catalog](
 
 OpenBSD and NetBSD exclude exFAT backing for CryFS. FreeBSD uses unmodified upstream CryFS. FreeBSD PEFS excludes NTFS and exFAT. NetBSD CryFS uses the packaged puffs and ReFUSE libraries and requires [user-mount permissions](DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md#cryfs). SQLite WAL remains unsupported.
 
-🛈 DragonFly BSD uses native LUKS1 and includes a private tcplay backend for VeraCrypt. Directory engines require writable FUSE and are absent from the stable package. LUKS1 has limited sudden-power-loss resilience. HAMMER2 has known risks of data loss, stalls on full storage and kernel panics.
+🛈 DragonFly BSD uses native LUKS1 and the system tcplay library for VeraCrypt. Directory engines require writable FUSE and are absent from the stable package. LUKS1 has limited sudden-power-loss resilience. HAMMER2 has known risks of data loss, stalls on full storage and kernel panics.
 
 ## Dependencies
 

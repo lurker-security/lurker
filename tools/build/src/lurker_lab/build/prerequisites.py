@@ -11,6 +11,7 @@ from lurker_lab.common.commands import stop_group
 from lurker_lab.common.validation import seconds_left
 from lurker_lab.common.transport.jobs import birth_signature
 from lurker_lab.common.records import sha256_file
+from lurker_lab.common.runtime_inputs import RUNTIMES, inputs as runtime_inputs
 
 
 PACKAGERS = {
@@ -46,7 +47,8 @@ def required_tools(target):
         elif target == "openbsd":
             names.add("uv")
     elif target == "macos":
-        names.update({"uv", "clang", "xcrun", "otool", "lipo", "install_name_tool", "codesign", "diskutil", "iconutil"})
+        names.update({"uv", "clang", "xcrun", "otool", "lipo", "install_name_tool", "codesign", "diskutil", "iconutil",
+                      "ninja", "autoreconf", "clang-scan-deps", "gpg", "gpgv"})
     else:
         names.update({"gcc", "g++", "strip", "uv"})
         if target == "archlinux":
@@ -105,7 +107,7 @@ def _probe(path, args, environment, deadline=None):
         return {"argv": argv, "error": str(error)}
 
 
-def _tool(name, path, environment, deadline):
+def _tool(name, path, environment, deadline, minimums):
     observed = {"command": name, "path": str(path) if path else None}
     if not path or not Path(path).is_absolute() or not Path(path).is_file() or not os.access(path, os.X_OK):
         return observed | {"error": "missing or non-executable"}, False
@@ -119,16 +121,15 @@ def _tool(name, path, environment, deadline):
     if observed.get("exit") != 0:
         return observed, False
     version = observed["version"]
-    if name == "go":
-        match = re.search(r"\bgo(\d+)\.(\d+)\b", version)
-        return observed | {"minimum": "1.26"}, bool(match and (int(match[1]), int(match[2])) >= (1, 26))
-    if name == "bash":
-        match = re.match(r"(\d+)\.", version)
-        return observed | {"minimum": "5"}, bool(match and int(match[1]) >= 5)
+    if name in ("go", "bash"):
+        minimum = str(minimums[name])
+        match = re.search(r"\bgo(\d+\.\d+(?:\.\d+)?)\b" if name == "go" else r"^(\d+(?:\.\d+)+)", version)
+        return observed | {"minimum": minimum}, bool(match and tuple(map(int, match[1].split("."))) >= tuple(map(int, minimum.split("."))))
     if name in {"java", "javac", "jlink"}:
         match = re.search(r'(?m)^(?:(?:openjdk|java) version "|javac )?(\d+)\b', version)
-        if not match or int(match[1]) < 25:
-            return observed | {"minimum": "25"}, False
+        observed["minimum"] = str(minimums["java"])
+        if not match or int(match[1]) < int(minimums["java"]):
+            return observed, False
         if name == "java":
             settings = _probe(path, ["-XshowSettings:properties", "-version"], environment, deadline)
             home = re.search(r"(?m)^\s*java\.home\s*=\s*(.+)$", settings.get("version", ""))
@@ -144,7 +145,7 @@ def _tool(name, path, environment, deadline):
     return observed, True
 
 
-def check(host, identity, tools, environment, *, source=False, deadline=None):
+def check(host, identity, tools, environment, *, minimums, source=False, deadline=None):
     """Return ordered observations for the release worker, without provisioning the host."""
     target = host if isinstance(host, str) else host.id
     env = environment | {"LC_ALL": "C", "GOTOOLCHAIN": "local", "RUSTUP_AUTO_INSTALL": "0",
@@ -156,7 +157,7 @@ def check(host, identity, tools, environment, *, source=False, deadline=None):
         names = {"python", "git", "rustc", "cargo", "cc", "make"}
     for name in sorted(names):
         path = _resolve(name, tools, env)
-        observed, ready = _tool(name, path, env, deadline)
+        observed, ready = _tool(name, path, env, deadline, minimums)
         if ready and name == "java":
             env["JAVA_HOME"] = observed["java_home"]
         if ready and name == "pkg-config":
@@ -185,11 +186,12 @@ def check(host, identity, tools, environment, *, source=False, deadline=None):
             cache = Path(env["HOME"]) / cache[2:]
         runtime = packaging_runtime(python["observed"]["path"], env, cache, deadline) if python["status"] == "ready" else None
         rows.append(_record("build.macos-dmg-runtime", runtime or {"required": DMG_VERSIONS}, bool(runtime),
-                            "Provide ds-store 1.3.3 and mac-alias 2.2.2 for the selected Mac Python."))
+                            "Provide the declared ds-store and mac-alias packages for the selected Mac Python."))
     return rows
 
 
-DMG_VERSIONS = {"ds-store": "1.3.3", "mac-alias": "2.2.2"}
+DMG_PACKAGES = runtime_inputs("macos-dmg")["packages"]
+DMG_VERSIONS = {name: DMG_PACKAGES[name]["version"] for name in RUNTIMES["macos-dmg"]["packages"]}
 DMG_CHECK = """
 import importlib.metadata as metadata, json, pathlib, sys, tempfile
 site = pathlib.Path(sys.argv[1]).resolve()
@@ -208,12 +210,6 @@ with tempfile.TemporaryDirectory() as root:
             raise ValueError("DMG metadata probe failed")
 print(json.dumps({name: metadata.version(name) for name in ("ds-store", "mac-alias")}))
 """
-
-
-def runtime_inputs(kind):
-    if kind != "macos-dmg":
-        raise ValueError("unknown Build runtime")
-    return {"schema": 1, "packages": {name: {"version": ver} for name, ver in DMG_VERSIONS.items()}}
 
 
 def inventory(site):

@@ -6,7 +6,7 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
-// Installed sys/diskslice.h and sys/ioccom.h, stock DragonFly 6.5.
+// DragonFly sys/diskslice.h and sys/ioccom.h.
 #[repr(C)]
 struct PartInfo {
     media_offset: u64,
@@ -369,9 +369,9 @@ pub(in crate::bsd) fn create_physical(
         command.keyfile.as_deref(),
         command.passphrase.is_none() && command.keyfile.is_none(),
     )?;
-    let program = if backend == VolumeType::Veracrypt {
+    let tcplay = if backend == VolumeType::Veracrypt {
         super::veracrypt::validate_create_size(bytes)?;
-        Some(super::veracrypt::validate(&credential, Some(&source))?)
+        Some(super::veracrypt::validate(&registry, &credential, &source)?)
     } else {
         None
     };
@@ -399,19 +399,13 @@ pub(in crate::bsd) fn create_physical(
     let initialized = (|| {
         verify_session(&session)?;
         ensure_physical_idle(&session.source)?;
-        let mapped = if let Some(program) = &program {
+        let mapped = if let Some(tc) = &tcplay {
             let descriptor = super::open_source(&session, true)?;
             super::veracrypt::initialize_image(&descriptor, bytes)?;
             session.physical.as_ref().unwrap().verify(&session.source)?;
             drop(descriptor);
-            super::veracrypt::create_header(
-                &registry,
-                &session,
-                program,
-                command.cipher,
-                &credential,
-            )?;
-            super::veracrypt::activate(&registry, &mut session, program, &credential)?
+            super::veracrypt::create_header(&session, tc, command.cipher)?;
+            super::veracrypt::activate(&registry, &mut session, tc)?
         } else {
             super::format(
                 session.backing.as_deref().unwrap(),
@@ -423,7 +417,7 @@ pub(in crate::bsd) fn create_physical(
         session.mapped = Some(mapped);
         registry.save(&session)?;
         initialize_acquired_mapping(&registry, &session, |mapped| {
-            if program.is_some() {
+            if tcplay.is_some() {
                 super::veracrypt::make_filesystem(
                     &registry,
                     mapped,

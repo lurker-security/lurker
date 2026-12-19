@@ -1,0 +1,18 @@
+{
+  "bc": {
+    "version": "1.08.2",
+    "url": "https://ftp.gnu.org/gnu/bc/bc-1.08.2.tar.gz",
+    "bytes": 457557,
+    "sha256": "ae470fec429775653e042015edc928d07c8c3b2fc59765172a330d3d87785f86"
+  },
+  "patches": {
+    "host.patch": "8d418903144152e49276e2b2b52071d31170bd7f0b29bdee926ed1bbbba63be6",
+    "flush.patch": "2079b42fad7998d69d8fa4aa9739c68ea614f33318b8fbeab1713af2929c444f"
+  },
+  "virtio_blk_sha256": "7f8cd122383ebca3ba5f497c6eddfcf302a35c6ed108be56b7823f2528dd370a",
+  "helpers": {
+    "openbsd-timer.h": "909eee1a37cb065ccb1e9ed9958b9633d9226ec1411f6fd860d3eba0655c23a5",
+    "openbsd-memory.h": "78a87d48e189ec91f81f4e1ed8b996d26a23089c10b4435ea31ff5c8a4e2ddb5",
+    "byteswap.h": "f9259837ff0538b2f0de392d38bfd45ec3dc7f506d8b4b5c22a9aa37a9b18af0"
+  }
+}

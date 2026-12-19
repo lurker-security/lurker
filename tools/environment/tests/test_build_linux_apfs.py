@@ -9,6 +9,7 @@ SCRIPT = Path(__file__).parents[1] / "scripts/build-linux-apfs.py"
 SPEC = importlib.util.spec_from_file_location("build_linux_apfs", SCRIPT)
 APFS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(APFS)
+from lurker_lab.common.recipes.linux_experimental import check_module
 
 
 class ApfsBuildTests(unittest.TestCase):
@@ -16,8 +17,8 @@ class ApfsBuildTests(unittest.TestCase):
         for name, release in (("apfs", "7.3.0"), ("other", "7.3.0-15-generic")):
             with self.subTest(name=name, release=release), \
                  patch.object(APFS.subprocess, "check_output", side_effect=[name, release + " SMP"]), \
-                 self.assertRaisesRegex(ValueError, "Expected an apfs module"):
-                APFS.check_module("apfs.ko", "7.3.0-15-generic")
+                 self.assertRaisesRegex(ValueError, "Expected apfs.ko"):
+                check_module("apfs.ko", "7.3.0-15-generic")
 
     def test_formatter_must_write_container_magic_and_never_reuse_an_image(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(APFS.subprocess, "run") as run:
@@ -32,7 +33,7 @@ class ApfsBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(Path, "is_file", return_value=True), patch.object(APFS.subprocess, "run") as run:
             root = Path(directory)
-            source = root / APFS.SOURCES["linux-apfs-rw"][2]
+            source = root / APFS.SOURCES["linux-apfs-rw"]["sha256"]
             source.write_bytes(b"invalid archive")
             with self.assertRaisesRegex(ValueError, "digest mismatch"):
                 APFS.build(root / "output", root, 2)

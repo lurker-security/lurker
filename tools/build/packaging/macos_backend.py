@@ -1,5 +1,4 @@
 """Native backend provenance and Mach-O staging; no package installation or FUSE copy."""
-import ast
 import hashlib
 import json
 import os
@@ -8,27 +7,26 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tarfile
 import urllib.request
 
-VC_REVISION = "7afc449f2bc69366e8b67b82ad66201325d318c3"
-VERACRYPT_PATCHES = ("native/shared/veracrypt/utf8-console.patch",
-                     "native/shared/veracrypt/macos-fuset-loopback.patch")
-VERACRYPT_FUSE_T_MINIMUM = "1.2.9"
-SOURCES = {
-    "veracrypt": (
-        f"https://codeload.github.com/veracrypt/VeraCrypt/tar.gz/{VC_REVISION}",
-        "1bf27ae89671943fbd2ff0cc63e9c727951a774a5c6c3cb26e058bdea0ca39d1",
-    ),
-    "wxwidgets": (
-        "https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.8.1/wxWidgets-3.2.8.1.tar.bz2",
-        "ad0cf6c18815dcf1a6a89ad3c3d21a306cd7b5d99a602f77372ef1d92cb7d756",
-    ),
-}
+PROJECT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(PROJECT / "tools/common/src"))
+try:
+    from lurker_lab.common.dependencies import inputs
+    from lurker_lab.common.macos import FUSE_T_HELPER
+    from lurker_lab.common.recipes.veracrypt import macos_sources
+finally:
+    sys.path.pop(0)
 
-FOLDER_FUSE_MOUNT = {"runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"}
-GOCRYPTFS_FUSE_HELPER = Path("/Library/Application Support/fuse-t/bin/go-nfsv4-1.2.9")
-GOCRYPTFS_FUSE_HELPER_SHA256 = "348361a699b768d555ec41803e492075b9179691dbfac6b9020db5c20add5fa7"
+RELEASE = inputs("veracrypt", PROJECT)
+VC_REVISION = RELEASE["veracrypt"]["revision"]
+VERACRYPT_PATCHES = RELEASE["patch_series"]["Darwin"]
+VERACRYPT_FUSE_T_MINIMUM = RELEASE["macos_fuse_t_minimum"]
+SOURCES = macos_sources(RELEASE)
+
+FOLDER_FUSE_MOUNT = inputs("folders", PROJECT)["macos_mount"]
 # Explicit native transport for hosts with the separately approved kernel driver.
 MACFUSE_REFERENCE = {"package": "fuse", "library": "/usr/local/lib/libfuse.2.dylib",
                      "info": "/Library/Filesystems/macfuse.fs/Contents/Info.plist"}
@@ -52,7 +50,7 @@ def sha256(path):
 
 
 def source(name, cache, offline=False, *, patches=(), variant=None):
-    url, digest = SOURCES[name]
+    url, digest = SOURCES[name]["url"], SOURCES[name]["sha256"]
     archive = cache / f"{name}-{digest[:16]}.archive"
     tag = f"{name}-{digest[:16]}"
     if patches:
@@ -69,15 +67,17 @@ def source(name, cache, offline=False, *, patches=(), variant=None):
             raise RuntimeError(f"Missing pinned source archive: {archive}")
         temporary = archive.with_suffix(".download")
         try:
-            with urllib.request.urlopen(url, timeout=120) as response, temporary.open("wb") as output:
+            with urllib.request.urlopen(url, timeout=120) as response, temporary.open("xb") as output:
                 shutil.copyfileobj(response, output)
             if sha256(temporary) != digest:
                 raise RuntimeError(f"Source checksum mismatch for {name}")
             temporary.replace(archive)
         finally:
             temporary.unlink(missing_ok=True)
-    if sha256(archive) != digest:
+    if archive.is_symlink() or sha256(archive) != digest:
         raise RuntimeError(f"Cached source checksum mismatch: {archive}")
+    if destination.is_symlink() or manifest.is_symlink():
+        raise RuntimeError(f"Unverified source cache: {destination}")
     if not destination.exists():
         temporary = cache / f".{name}-extract-{os.getpid()}"
         temporary.mkdir()
@@ -201,14 +201,17 @@ def verify_manifest_files(root, files):
             raise RuntimeError(f"Private backend provenance mismatch: {relative}")
 
 
+def veracrypt_patches(project_root):
+    return verified_patches(project_root, VERACRYPT_PATCHES, RELEASE["patches"])
+
+
 def verify_veracrypt_manifest(root, provenance, project_root):
     runtime = veracrypt_fuse_runtime(provenance)
     if runtime != "macfuse":
         raise RuntimeError("VeraCrypt product packages require native macFUSE; network-based FUSE-T builds are retained for historical development only.")
-    expected = {name: {"url": spec[0], "sha256": spec[1]} for name, spec in SOURCES.items()}
-    patches = {name: sha256(Path(project_root) / "lurker" / name) for name in VERACRYPT_PATCHES}
+    patches = veracrypt_patches(project_root)
     if (provenance.get("veracrypt_revision") != VC_REVISION
-            or provenance.get("source_archives") != expected
+            or provenance.get("source_archives") != SOURCES
             or provenance.get("patches") != patches):
         raise RuntimeError("Private VeraCrypt manifest differs from the current reviewed source/patch pins")
     artifacts = provenance.get("artifacts", {})
@@ -218,25 +221,29 @@ def verify_veracrypt_manifest(root, provenance, project_root):
     return runtime
 
 
-def source_constant(project_root, filename, name):
-    for node in ast.parse((Path(project_root) / filename).read_text()).body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
-            return ast.literal_eval(node.value)
-    raise RuntimeError(f"Missing reviewed build constant: {name}")
+def verified_patches(project_root, paths, checksums):
+    expected = {}
+    for name in paths:
+        path = Path(project_root) / "lurker" / name
+        if path.is_symlink() or sha256(path) != checksums[name]:
+            raise RuntimeError(f"Release patch checksum mismatch: {name}")
+        expected[name] = checksums[name]
+    return expected
 
 
 def verify_folder_manifest(root, backend, manifest, project_root, architecture):
-    recipe = "tools/build/backends/build-folder-backends.py"
-    url, revision, _ = source_constant(project_root, recipe, "PINS")[backend]
-    patches = source_constant(project_root, recipe, "PATCHES").get(backend, [])
-    patches += source_constant(project_root, recipe, "PLATFORM_PATCHES").get("Darwin", {}).get(backend, [])
+    release = inputs("folders", project_root)
+    engine = release[backend]
+    patches = list(engine["patches"].get("Darwin", []))
     if backend == "gocryptfs":
-        patches.append(source_constant(project_root, recipe, "DARWIN_GO_FUSE_PATCH"))
-        revision_go_fuse = source_constant(project_root, recipe, "DARWIN_GO_FUSE")[1]
-        if manifest.get("go_fuse_revision") != revision_go_fuse or manifest.get("external_libraries") != []:
+        fuse = release["go_fuse"]
+        patches.append(fuse["patches"]["Darwin"])
+        if (manifest.get("go_fuse_revision") != fuse["revision"] or manifest.get("go_fuse_tree") != fuse["tree"]
+                or manifest.get("external_libraries") != []):
             raise RuntimeError("Private gocryptfs must use the reviewed FUSE-T helper transport")
-    expected = {relative: sha256(Path(project_root) / "lurker" / relative) for relative in patches}
-    if manifest.get("source") != url or manifest.get("revision") != revision or manifest.get("patches", {}) != expected:
+    expected = verified_patches(project_root, patches, release["patch_sha256"])
+    if (manifest.get("source") != engine["url"] or manifest.get("revision") != engine["revision"]
+            or manifest.get("tree") != engine["tree"] or manifest.get("patches", {}) != expected):
         raise RuntimeError(f"Private {backend} differs from reviewed source/patch pins")
     target = manifest.get("target", {})
     if target not in ({"GOOS": "darwin", "GOARCH": {"arm64": "arm64", "x86_64": "amd64"}[architecture]},
@@ -259,16 +266,13 @@ def verify_folder_manifest(root, backend, manifest, project_root, architecture):
 
 
 def verify_gocryptfs_fuse_helper():
-    require_administrator_controlled(GOCRYPTFS_FUSE_HELPER)
-    if sha256(GOCRYPTFS_FUSE_HELPER) != GOCRYPTFS_FUSE_HELPER_SHA256:
-        raise RuntimeError("Install the qualified FUSE-T 1.2.9 helper for gocryptfs")
-    run("codesign", "--verify", "--strict", GOCRYPTFS_FUSE_HELPER)
+    require_administrator_controlled(FUSE_T_HELPER)
+    run("codesign", "--verify", "--strict", FUSE_T_HELPER)
 
 
 def verify_cryptomator_manifest(root, manifest, project_root, architecture):
     source = Path(project_root) / "lurker/native/folder/cryptomator"
-    expected_mount = {"provider": "org.cryptomator.frontend.fuse.mount.FuseTMountProvider",
-                      "runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"}
+    expected_mount = {"provider": "org.cryptomator.frontend.fuse.mount.FuseTMountProvider", **FOLDER_FUSE_MOUNT}
     if manifest.get("mount") != expected_mount:
         raise RuntimeError("macOS Cryptomator requires the qualified FUSE-T FSKit profile")
     if (manifest.get("os") != "Darwin" or manifest.get("architecture") != architecture

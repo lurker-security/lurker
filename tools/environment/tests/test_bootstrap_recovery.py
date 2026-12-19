@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.source import package_tools
@@ -28,8 +29,8 @@ class BaseShellOnly:
 
 
 class BootstrapRecoveryTests(unittest.TestCase):
-    def fixture(self, root):
-        host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts["debian"]
+    def fixture(self, root, target="debian"):
+        host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts[target]
         profile = load_profile(host.id)
         identity = SimpleNamespace(home="/home/tester", uid=1001, machine="machine", boot="boot", sudo="/usr/bin/sudo")
         operation = "20261207T003914Z-46870c06"
@@ -52,6 +53,20 @@ class BootstrapRecoveryTests(unittest.TestCase):
                 proof = observe_failure(transport, host, identity, manifest, root)
             self.assertTrue(proof["eligible"])
             self.assertEqual(transport.commands, [["/bin/ps", "-ax", "-o", "pid=", "-o", "pgid=", "-o", "state=", "-o", "comm="]])
+
+    def test_homebrew_recovery_checks_the_archive_selection_even_after_a_tool_upgrade(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            host, identity, manifest, _ = self.fixture(root, "macos")
+            local = root / "hosts" / host.id
+            installer = inputs("setup")["homebrew"]
+            owner = {"machine": identity.machine, "boot": identity.boot, "uid": identity.uid}
+            atomic_json(local / "homebrew-bootstrap.json", {"owner": owner, "installer": installer})
+            (local / "bootstrap-downloads").mkdir()
+            (local / "bootstrap-downloads" / installer["sha256"]).write_bytes(b"changed")
+            with patch("lurker_lab.environment.homebrew_bootstrap.INSTALLER", {}), \
+                    self.assertRaisesRegex(ValueError, "restore the frozen Homebrew installer"):
+                observe_failure(BaseShellOnly(), host, identity, manifest, root)
 
     def test_uncertain_or_successful_initial_steps_require_resume_instead_of_lock_release(self):
         with tempfile.TemporaryDirectory() as temporary:

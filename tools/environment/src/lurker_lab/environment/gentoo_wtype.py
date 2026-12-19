@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import extract_sdk, fetch_pinned
 from lurker_lab.common.records import sha256_file
 from .probes import capability
@@ -13,11 +14,7 @@ from .protected_install import install, trusted_path
 from .sdk_steps import command
 
 
-SOURCE = {
-    "url": "https://codeload.github.com/atx/wtype/tar.gz/refs/tags/v0.4",
-    "version": "0.4", "bytes": 8546,
-    "sha256": "da91786d828b6a6e29b884bc510473939eda052658ebef87d7bdeafa6a8746f9",
-}
+SOURCE = inputs("setup")["wtype"]
 
 
 def build(identity, roots, environment, lock, journal):

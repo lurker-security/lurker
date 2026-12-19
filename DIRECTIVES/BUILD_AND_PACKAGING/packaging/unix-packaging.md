@@ -92,6 +92,9 @@ libexec/lurker/backends/lurker-veracrypt-bsd   # FreeBSD and OpenBSD
 libexec/lurker/backends/gocryptfs
 libexec/lurker/backends/cryfs
 libexec/lurker/backends/cryptomator/        # launcher, private runtime, modules, sources/notices
+libexec/lurker/filesystems/lurker-fs        # Linux
+libexec/lurker/filesystems/lklfuse-host-guardian   # FreeBSD
+share/lurker/sources/                      # filesystem sources, patches and build inputs
 share/lurker/licenses/
 share/lurker/provenance/
 share/lurker/manifest.json

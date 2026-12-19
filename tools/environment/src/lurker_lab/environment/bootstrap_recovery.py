@@ -64,7 +64,7 @@ def observe_failure(transport, host, identity, manifest, directory):
         if homebrew.exists():
             saved = read_json(homebrew)
             expected = {"machine": identity.machine, "boot": identity.boot, "uid": identity.uid}
-            installer = literal(archive, "homebrew_bootstrap", "INSTALLER")
+            installer = json.loads(archive.read("lurker_lab/common/dependencies/setup.json"))["homebrew"]
             if saved["owner"] != expected or saved["installer"] != installer:
                 raise ValueError("Homebrew bootstrap recovery inputs changed")
             download = local / "bootstrap-downloads" / installer["sha256"]
@@ -132,7 +132,7 @@ def recover(site, host, identity, operation, manifest, transport):
         return {"status": "blocked", "reason": "bootstrap lock has a different owner, boot, or machine identity"}
     try:
         proof = observe_failure(transport, host, identity, manifest, directory)
-    except (OSError, ValueError, RuntimeError) as error:
+    except (OSError, ValueError, RuntimeError, KeyError) as error:
         proof = {"eligible": False, "reason": str(error)}
     record = {"schema": 1, "operation": operation, "host_id": host.id, "identity": identity.record(),
               "kind": "pre-worker-bootstrap", "proof": proof, "status": "blocked"}

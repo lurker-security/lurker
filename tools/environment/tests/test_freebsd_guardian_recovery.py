@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from lurker_lab.environment.freebsd_guardian import GUARDIAN_INPUTS, PINS, recover_completed_output
+from lurker_lab.environment.freebsd_guardian import GUARDIAN_INPUTS, ROLE, recover_completed_output, release_inputs
 
 
 class FreeBSDGuardianRecoveryTests(unittest.TestCase):
@@ -19,11 +19,20 @@ class FreeBSDGuardianRecoveryTests(unittest.TestCase):
         for path in (output, kernel / "headers", work, job):
             path.mkdir(parents=True)
         (output / "lklfuse").write_bytes(b"native guardian")
-        headers = {name: "a" * 64 for name in GUARDIAN_INPUTS}
-        inputs = {"files": {"lurker/" + name: digest for name, digest in headers.items()}}
+        (output / "COPYING").write_bytes(b"license")
+        sources = {}
+        for name in (*GUARDIAN_INPUTS, "linux.tar.gz"):
+            path = output / "sources" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(name)
+            sources["sources/" + name] = sha256_file(path)
+        headers = {name: sources["sources/" + name] for name in GUARDIAN_INPUTS}
+        release = release_inputs() | {"source_sha256": sources["sources/linux.tar.gz"], "port_patches": []}
+        inputs = {"files": {"lurker/" + name: digest for name, digest in headers.items()}, "context": {ROLE: release}}
         proof = {"operation": operation, "fingerprint": "recipe", "inputs": inputs,
                  "source": {"commit": "product", "tree": "tree"}}
-        manifest = PINS | {"guardian_inputs": headers, "binary_sha256": sha256_file(output / "lklfuse")}
+        manifest = release | {"guardian_inputs": headers, "binary_sha256": sha256_file(output / "lklfuse"),
+                              "copying_sha256": sha256_file(output / "COPYING"), "sources": sources}
         atomic_json(output / "host-tool.json", manifest)
         (kernel / "lkl.o").write_bytes(b"kernel object")
         (kernel / "headers/api.h").write_bytes(b"kernel header")

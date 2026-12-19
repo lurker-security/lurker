@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "lkl": {
+    "repository": "lkl/linux",
+    "revision": "d0f76a77e8c2ca68bd7d96190b8da09040eab072",
+    "bytes": 250488013,
+    "sha256": "ef6e5b7cd66c023bc16193013fdacbc1285b9eb86df864b8c6cefe0ad4e0e168"
+  },
+  "stable_patch": {
+    "version": "6.12.118",
+    "url": "https://cdn.kernel.org/pub/linux/kernel/v6.x/patch-6.12.118.xz",
+    "sha256": "422a33351c5ac482c3b4a1f3897b17f9dc5670eb6938eb9eadd9cef84b948ee5"
+  },
+  "patches": {
+    "native/linux/userspace/patches/lkl.patch": "05de9e7a2db08085225b5425f8d861ad18a7c01da1a29fc7e9933faa6037e773",
+    "native/linux/userspace/patches/host-io-error.patch": "76dc54054dccc06c5be0d3fd966b319a5edf94948fb2b7fad395ef450ddaa5aa"
+  }
+}

@@ -1,5 +1,4 @@
-//! Native DragonFly vnode and device-mapper support. LUKS1 uses the base
-//! cryptsetup 1.1.2 interface, while VeraCrypt uses the private tcplay adapter.
+//! DragonFly vnode and device-mapper support via system cryptsetup and libtcplay.
 use super::{Credential, Identity, Registry, Session, args, exec, exec_interruptible};
 use crate::{AppError, AppResult, CreateCipher};
 use serde::{Deserialize, Serialize};

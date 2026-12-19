@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Capture an unprivileged native NetBSD LKL diagnostic build; never install.
-
-This external filesystem prerequisite is separate from Lurker's backend bundle.
-An artifact from this script is not permission to use it for privileged mounts.
-"""
+"""Capture an unprivileged NetBSD LKL diagnostic build without installing it."""
 import argparse
 import hashlib
 import importlib.util
@@ -18,29 +14,29 @@ import subprocess
 import sys
 import tarfile
 import time
-import urllib.request
 
-REVISION = "d0f76a77e8c2ca68bd7d96190b8da09040eab072"
-SOURCE_SHA256 = "ef6e5b7cd66c023bc16193013fdacbc1285b9eb86df864b8c6cefe0ad4e0e168"
-SOURCE_URL = f"https://codeload.github.com/lkl/linux/tar.gz/{REVISION}"
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+from lurker_lab.common.dependencies import inputs
+from lurker_lab.common.downloads import fetch_pinned
+
+
+LKL = inputs("linux-filesystem", ROOT)["lkl"]
+REVISION = LKL["revision"]
+LKL["url"] = f"https://codeload.github.com/{LKL['repository']}/tar.gz/{REVISION}"
+ELF_HEADER = inputs("glibc-elf", ROOT)
+NETBSD = inputs("netbsd", ROOT)
+DIAGNOSTIC = inputs("netbsd-lkl", ROOT)
 HOST_PATCH = "lurker/native/netbsd/lkl/host.patch"
-HOST_PATCH_SHA256 = "8fd825c96c6fb0c16db834d3e406a367fcf5eaf1610696d1d39d8b392b333780"
+HOST_PATCH_SHA256 = DIAGNOSTIC["patches"]["host.patch"]
 TIMER_HEADER = "lurker/native/netbsd/lkl/netbsd-timer.h"
-TIMER_HEADER_SHA256 = "8b302afe51ba85e2a83b9fd22df81257358b5731e725ace276a137a127355197"
+TIMER_HEADER_SHA256 = DIAGNOSTIC["timer_header_sha256"]
 REFUSE_PATCH = "lurker/native/netbsd/lkl/refuse-bridge.patch"
-REFUSE_PATCH_SHA256 = "8ec94145ba752171460d9159b7c4bd7d2ce5c38fb290b3ad68d65916355bdedd"
-REFUSE_SOURCE_SHA256 = "2689a4647e2079b24bc0aacf6fa658b27e4d00e247a6d2fe72ef22fe0518ee07"
-PUFFS_PROVIDER_SHA256 = "8705ccd3ff268666b0973905b44648ef014efcca10051355677f02b0f5a64099"
-OBSERVER_INPUTS = {
-    "mount-observer.c": "717d4d0726fca40bd8d093256b83c5b6b6c7d05cfb3d4362e6cf03370734f9be",
-    "netbsd-observer.h": "2e92acbe41443ce85d3e6980def791a007535d83fd70b5bb0d7980559eec4c2f",
-    "netbsd-mount.h": "7a4b40f832e6fe90c0bd1a7fe4aa2c43866947e12ec976c177d4b6b17da05ac0",
-}
+REFUSE_PATCH_SHA256 = DIAGNOSTIC["patches"]["refuse-bridge.patch"]
+REFUSE_SOURCE_SHA256 = DIAGNOSTIC["refuse_source_sha256"]
+OBSERVER_INPUTS = DIAGNOSTIC["observer"]
 FLUSH_PATCH = "lurker/native/macos/lkl-darwin-flush.patch"
-FLUSH_PATCH_SHA256 = "0dd2c89942ede5a2c373191601054dcd9b2e4e17c4e1b1c568d02a2bfc8fcf8b"
-ELF_HEADER_URL = "https://raw.githubusercontent.com/bminor/glibc/glibc-2.42/elf/elf.h"
-ELF_HEADER_SHA256 = "fd6e7f3e3c74ee9d64b9f92ce3cc31b34413ca2622a167320ea053ce9a68110f"
+FLUSH_PATCH_SHA256 = inputs("macos-filesystems", ROOT)["patches"]["lkl-darwin-flush.patch"]
 PATCH_TARGETS = {"tools/lkl/Makefile", "tools/lkl/Makefile.autoconf", "tools/lkl/Targets",
                  "tools/lkl/lib/posix-host.c", "tools/lkl/lib/virtio_blk.c", "tools/lkl/lklfuse.c",
                  "tools/lkl/include/lkl.h", "arch/lkl/kernel/setup.c",
@@ -50,26 +46,6 @@ PATCH_TARGETS = {"tools/lkl/Makefile", "tools/lkl/Makefile.autoconf", "tools/lkl
 def digest(path):
     with Path(path).open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def fetch(path, url=None, expected=None):
-    """Only the pinned archive is accepted, including on cache hits."""
-    path = Path(path)
-    url = SOURCE_URL if url is None else url
-    expected = SOURCE_SHA256 if expected is None else expected
-    if path.is_symlink():
-        raise RuntimeError("Source cache must not be a symlink")
-    if not path.exists():
-        temporary = path.with_suffix(path.suffix + ".partial")
-        with temporary.open("xb") as output:
-            with urllib.request.urlopen(url, timeout=90) as response:
-                shutil.copyfileobj(response, output)
-        if digest(temporary) != expected:
-            raise RuntimeError("Source download failed SHA-256 verification; partial retained")
-        temporary.rename(path)
-    if digest(path) != expected:
-        raise RuntimeError("Source cache failed SHA-256 verification")
-    return path
 
 
 def verify_source(archive, source, overrides=None):
@@ -105,7 +81,7 @@ def verify_source(archive, source, overrides=None):
 
 
 def patched_inputs(archive, patches):
-    """Render exact reviewed contexts against the pinned archive, without fuzz."""
+    """Render exact reviewed contexts against the selected archive, without fuzz."""
     result = {}
     with tarfile.open(archive) as tar:
         for patch, expected in patches:
@@ -143,7 +119,7 @@ def patched_inputs(archive, patches):
 
 
 def prepare(work, adapted=False):
-    archive = fetch(work / "linux-current.tar.gz")
+    archive = fetch_pinned(LKL, work / "sources")
     source = work / f"linux-{REVISION}"
     if source.is_symlink():
         raise RuntimeError("Source directory must not be a symlink")
@@ -160,7 +136,7 @@ def prepare(work, adapted=False):
     overrides = {}
     identity = None
     if adapted:
-        identity = {"source_sha256": SOURCE_SHA256, "host_patch_sha256": HOST_PATCH_SHA256,
+        identity = {"source_sha256": LKL["sha256"], "host_patch_sha256": HOST_PATCH_SHA256,
                     "flush_patch_sha256": FLUSH_PATCH_SHA256,
                     "timer_header_sha256": TIMER_HEADER_SHA256}
         header = ROOT / TIMER_HEADER
@@ -219,7 +195,7 @@ def native_overlay(work):
     # modpost parses several target architectures even for a native x86 build.
     # This unmodified portable ELF file-format header has only a stdint.h
     # dependency; it supplies no libc implementation or runtime ABI.
-    header = fetch(work / "glibc-2.42-elf.h", ELF_HEADER_URL, ELF_HEADER_SHA256)
+    header = fetch_pinned(ELF_HEADER, work / "sources")
     shutil.copyfile(header, overlay / "elf.h")
     return overlay
 
@@ -261,21 +237,19 @@ def build_refuse_bridge(cache, output, timeout):
     patch = ROOT / REFUSE_PATCH
     if patch.is_symlink() or digest(patch) != REFUSE_PATCH_SHA256:
         raise RuntimeError("Diagnostic ReFUSE patch checksum differs")
-    # Reuse the independently pinned native source acquisition/access patch.
-    # This does not run that builder's installation or replace its output.
+    # Build from the same checked sources and access policy as the private package.
     spec = importlib.util.spec_from_file_location("native_fuse_inputs", ROOT / "tools/environment/scripts/build-netbsd-fuse-prerequisite.py")
     base = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(base)
     if base.PATCH.is_symlink() or digest(base.PATCH) != base.PATCH_SHA256:
         raise RuntimeError("Native access prerequisite patch checksum differs")
-    if digest("/usr/lib/libpuffs.so.2.0") != PUFFS_PROVIDER_SHA256:
-        raise RuntimeError("This diagnostic requires the exact qualified native puffs provider")
     cache.mkdir(parents=True, exist_ok=True)
-    original = base.acquire(cache)
+    original = base.acquire(cache, base.SOURCE_SHA256)
     output.mkdir(mode=0o700)
     source = output / "source"
-    shutil.copytree(original, source)
     for name, expected in base.SOURCE_SHA256.items():
+        (source / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(original / name, source / name)
         if digest(source / name) != expected:
             raise RuntimeError("Copied native ReFUSE input differs: " + name)
     commands = []
@@ -294,7 +268,7 @@ def build_refuse_bridge(cache, output, timeout):
             raise RuntimeError("Isolated ReFUSE command failed; preserve its logs")
 
     for current in (base.PATCH, patch):
-        run(["/usr/bin/patch", "--batch", "--forward", "--fuzz=0", "-p1", "-i", str(current)])
+        run(["/usr/pkg/bin/gpatch", "--batch", "--forward", "--fuzz=0", "-p1", "-i", str(current)])
         if current == base.PATCH:
             for name, expected in base.PATCHED_SHA256.items():
                 if digest(source / name) != expected:
@@ -302,6 +276,13 @@ def build_refuse_bridge(cache, output, timeout):
     root = source / "lib/librefuse"
     if digest(root / "refuse.c") != REFUSE_SOURCE_SHA256:
         raise RuntimeError("Diagnostic ReFUSE output differs")
+    # The access patch changes the puffs dispatcher. Keep that provider local
+    # to this uninstalled diagnostic and leave the OS library untouched.
+    puffs = output / "libpuffs-lkl.so.2"
+    puffs_source = source / "lib/libpuffs"
+    run(["/usr/bin/cc", "-shared", "-O2", "-g", "-fPIC", "-D_KERNTYPES", "-D_REENTRANT",
+         "-I" + str(puffs_source), "-Wl,-soname," + puffs.name, "-o", str(puffs),
+         *(str(puffs_source / name) for name in base.LIBRARIES[0][2]), *base.LIBRARIES[0][3]])
     objects = output / "objects"
     objects.mkdir()
     compiled = []
@@ -313,16 +294,17 @@ def build_refuse_bridge(cache, output, timeout):
         compiled.append(str(target))
     library = output / "librefuse-lkl.so.2"
     run(["/usr/bin/cc", "-shared", "-Wl,-soname,librefuse-lkl.so.2", "-o", str(library),
-         *compiled, "-lpuffs", "-lpthread", "-lutil"])
+         *compiled, "-Xlinker", "-rpath", "-Xlinker", str(output), str(puffs), "-lpthread", "-lutil"])
     (output / "librefuse-lkl.so").symlink_to(library.name)
     probe = ("import ctypes;lib=ctypes.CDLL(" + repr(str(library)) + ");"
+             f"assert lib.puffs_access_abi_version()=={base.VERSIONS['puffs_access_abi_version']};"
              "fn=lib.refuse_lkl_bridge_version;fn.restype=ctypes.c_uint;assert fn()==2")
     run([sys.executable, "-c", probe])
     manifest = {"kind": "uninstalled-netbsd-lkl-refuse-diagnostic", "uid": os.getuid(),
                 "base_revision": base.REVISION, "base_patch_sha256": base.PATCH_SHA256,
                 "bridge_patch_sha256": REFUSE_PATCH_SHA256, "bridge_source_sha256": REFUSE_SOURCE_SHA256,
                 "library_path": str(library), "library_sha256": digest(library),
-                "puffs_provider_sha256": PUFFS_PROVIDER_SHA256, "commands": commands,
+                "puffs_provider_path": str(puffs), "puffs_provider_sha256": digest(puffs), "commands": commands,
                 "dependencies": subprocess.check_output(["/usr/bin/ldd", str(library)], text=True, env=environment),
                 "elf": subprocess.check_output(["/usr/bin/readelf", "-h", "-d", str(library)], text=True, env=environment)}
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
@@ -385,10 +367,10 @@ def main():
     output_group = parser.add_mutually_exclusive_group()
     output_group.add_argument("--refuse-output", type=Path, help="Build only the isolated diagnostic ReFUSE bridge; never install")
     output_group.add_argument("--observer-output", type=Path, help="Build only the read-only native inventory worker; never install")
-    parser.add_argument("--refuse-cache", type=Path, help="Pinned native source cache for --refuse-output")
+    parser.add_argument("--refuse-cache", type=Path, help="Native source cache for --refuse-output")
     args = parser.parse_args()
-    if platform.system() != "NetBSD" or platform.machine() not in ("amd64", "x86_64"):
-        parser.error("Run natively on NetBSD amd64")
+    if (platform.system(), platform.release(), platform.machine()) != ("NetBSD", NETBSD["release"], NETBSD["architecture"]):
+        parser.error(f"Run natively on NetBSD {NETBSD['release']} {NETBSD['architecture']}")
     if os.geteuid() == 0:
         parser.error("Build as an ordinary user; no installation is performed")
     if not 1 <= args.timeout <= 7200:
@@ -397,7 +379,7 @@ def main():
         parser.error("Use a new receipt path; existing diagnostics are retained")
     work = args.work_dir.resolve()
     work.mkdir(parents=True, exist_ok=True)
-    receipt = {"revision": REVISION, "source_sha256": SOURCE_SHA256,
+    receipt = {"revision": REVISION, "source_sha256": LKL["sha256"],
                "phase": "native-adapter-diagnostic" if args.adapted else "unmodified-baseline", "uid": os.getuid(),
                "uname": list(platform.uname()), "started": time.time(),
                "script_sha256": digest(__file__), "state": "preparing"}

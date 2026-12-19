@@ -2,35 +2,29 @@
 
 import os
 from pathlib import Path
-import runpy
 import subprocess
 import tarfile
 
-from lurker_lab.common.recipes import prerequisite_scripts
+from lurker_lab.common.dependencies import inputs as release_inputs
 from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import sha256_file
 from .script_test_tools import input_stage
 
 
-GNU_BC_NAME = 'bc-1.08.2'
-GNU_BC = {'url': f'https://ftp.gnu.org/gnu/bc/{GNU_BC_NAME}.tar.gz', 'bytes': 457557,
-          'sha256': 'ae470fec429775653e042015edc928d07c8c3b2fc59765172a330d3d87785f86'}
-
-
-def prepare(builder_path, work_path, make, cc):
+def prepare(source_root, work_path, make, cc):
     work = Path(work_path)
     work.mkdir(mode=0o700)
     cache = work / 'downloads'
-    builder = runpy.run_path(builder_path)
-    inputs = {'lkl.tar.gz': {'url': builder['SOURCE_URL'], 'sha256': builder['SOURCE_SHA256'], 'bytes': 250488013},
-              'glibc-2.42-elf.h': {'url': builder['ELF_HEADER_URL'], 'sha256': builder['ELF_HEADER_SHA256'], 'bytes': 195524}}
-    for name, record in inputs.items():
-        os.link(fetch_pinned(record, cache), work / name)
+    lkl = release_inputs('linux-filesystem', source_root)['lkl']
+    url = f"https://codeload.github.com/{lkl['repository']}/tar.gz/{lkl['revision']}"
+    os.link(fetch_pinned(lkl | {'url': url}, cache), work / 'lkl.tar.gz')
+    os.link(fetch_pinned(release_inputs('glibc-elf', source_root), cache), work / 'glibc-elf.h')
 
-    # Preserve the pinned release's generated files and their upstream times.
-    with tarfile.open(fetch_pinned(GNU_BC, cache), 'r:gz') as archive:
+    # Retain upstream timestamps so the bc build uses its generated files.
+    bc = release_inputs('openbsd-lkl', source_root)['bc']
+    with tarfile.open(fetch_pinned(bc, cache), 'r:gz') as archive:
         archive.extractall(work, filter='data')
-    source = work / GNU_BC_NAME
+    source = work / ('bc-' + bc['version'])
     build = work / 'bc-build'
     build.mkdir(mode=0o700)
     subprocess.run(['/bin/sh', str(source / 'configure'), f'CC={cc}'], cwd=build, check=True)
@@ -39,15 +33,14 @@ def prepare(builder_path, work_path, make, cc):
 
 def openbsd_script_inputs(case, inputs, environment):
     root = case.work / 'openbsd-source-inputs'
-    builder_path = prerequisite_scripts(inputs.source) / 'build-openbsd-lkl.py'
     child = ('import sys; sys.path.insert(0, sys.argv.pop(1)); '
              'from lurker_lab.build.openbsd_script_inputs import prepare; prepare(*sys.argv[1:])')
-    argv = [inputs.tools['python'], '-B', '-c', child, str(inputs.tools_archive), str(builder_path),
+    argv = [inputs.tools['python'], '-B', '-c', child, str(inputs.tools_archive), str(inputs.source),
             str(root), inputs.tools['make'], inputs.tools['cc']]
     input_stage(case, inputs, environment, 'openbsd-lkl-source-inputs', argv)
     paths = {'LURKER_OPENBSD_LKL_BC': root / 'bc-build/bc/bc',
              'LURKER_OPENBSD_LKL_ARCHIVE': root / 'lkl.tar.gz',
-             'LURKER_OPENBSD_LKL_ELF_HEADER': root / 'glibc-2.42-elf.h'}
+             'LURKER_OPENBSD_LKL_ELF_HEADER': root / 'glibc-elf.h'}
     try:
         observed = {name: {'path': str(path), 'sha256': sha256_file(path)} for name, path in paths.items()}
     except OSError as error:

@@ -16,10 +16,13 @@ class MacDistributionAuditControls(unittest.TestCase):
         self.assets = {name: hashlib.sha256(b'fixed source input').hexdigest() for name in ASSETS}
         self.request = {'commit': 'a' * 40, 'architecture': 'arm64', 'assets': self.assets}
         files = {'Contents/Resources/LICENSE.txt': {'sha256': self.assets['LICENSE'], 'bytes': 18, 'mode': 0o644}}
-        for name in ('lurker-veracrypt', 'gocryptfs', 'cryfs', 'lurker-cryptomator'):
+        for name in ('lurker-veracrypt', 'gocryptfs', 'cryfs', 'lurker-cryptomator',
+                     'lklfuse-macfuse', 'mkfs.xfs', 'mkntfs', 'ntfs2btrfs', 'fuse-exfat-macfuse'):
             files['Contents/Helpers/' + name] = {'native': {}, 'mode': 0o755}
         files['Contents/Resources/backends/cryptomator/runtime/bin/java'] = {'native': {}, 'mode': 0o755}
         for name in ('backend-provenance.json', 'gocryptfs-provenance.json', 'cryfs-provenance.json',
+                     'filesystems-provenance.json', 'backend-sources/filesystems/lkl.tar.gz',
+                     'backend-sources/filesystems/exfat.tar.gz', 'backend-licenses/filesystems/lkl/COPYING',
                      'backends/cryptomator/manifest.json', 'backends/cryptomator/lurker-cryptomator',
                      'backend-licenses/VeraCrypt-LICENSE.txt', 'backend-licenses/wxWidgets-LICENSE.txt',
                      'backend-licenses/gocryptfs/NOTICE', 'backend-licenses/cryfs/NOTICE', 'backend-licenses/cryptomator/NOTICE'):

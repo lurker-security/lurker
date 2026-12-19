@@ -8,7 +8,7 @@ import unittest
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.environment.profiles import load_profile
-from lurker_lab.environment.probes import jdk_tool, probe_capabilities, resolve_tool, tool_environment, tool_probe
+from lurker_lab.environment.probes import jdk_tool, ntfs_fallback, probe_capabilities, resolve_tool, tool_environment, tool_probe
 
 
 class ProbeTests(unittest.TestCase):
@@ -85,8 +85,21 @@ class ProbeTests(unittest.TestCase):
         identity = SimpleNamespace(system="DragonFly")
         with patch("lurker_lab.environment.probes.tool_probe", return_value={"observed": {}, "status": "ready"}) as probe:
             rows = probe_capabilities(self.host, identity, profile)
+            self.assertIn("tool.tcplay", [row.get("id") for row in rows])
+            self.assertNotIn("tcplay", [call.args[0] for call in probe.call_args_list])
             self.assertNotIn("fuse.device-access", [row.get("id") for row in rows])
             self.assertTrue({"jextract", "java", "maven"}.isdisjoint(call.args[0] for call in probe.call_args_list))
+
+    def test_missing_ntfs3_requires_a_trusted_ntfs_3g_fallback(self):
+        kernel = {"id": "kernel.module.ntfs3", "observed": {"error": "unavailable"}, "status": "blocked"}
+        with patch.object(Path, "is_file", return_value=False):
+            self.assertEqual(ntfs_fallback(kernel), kernel)
+        with patch.object(Path, "is_file", return_value=True), patch("os.access", return_value=True), \
+             patch("lurker_lab.environment.probes.trusted_path") as trusted:
+            row = ntfs_fallback(kernel)
+            trusted.assert_called_once_with(Path("/usr/bin/ntfs-3g"))
+            self.assertEqual(row["status"], "ready")
+            self.assertEqual(row["observed"]["ntfs3"], kernel["observed"])
 
     def test_linux_xkbcommon_does_not_hide_missing_x11_or_wayland_development_inputs(self):
         profile = {'manager': 'apt', 'rust': 'system', 'directory_engines': ['cryfs']}

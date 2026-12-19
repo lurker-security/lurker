@@ -11,7 +11,8 @@ from lurker_lab.build.source_check import source_clean
 from .stage import BuildStopped, RELEASE_SECONDS
 
 
-BUILD_JOBS = ('source-commit', 'source-tree', 'source-clean', 'veracrypt', 'folders', 'cryptomator', 'products', 'launcher', 'dmg')
+BUILD_JOBS = ('source-commit', 'source-tree', 'source-clean', 'veracrypt', 'folders', 'cryptomator',
+              'filesystems', 'products', 'launcher', 'dmg')
 AUDIT_JOBS = ('images-before', 'verify-image', 'attach', 'images-attached', 'volume-info', 'verify-mounted-signature',
               'signing-identity', 'images-before-detach', 'volume-before-detach', 'detach', 'images-after', 'verify-detached-copy')
 

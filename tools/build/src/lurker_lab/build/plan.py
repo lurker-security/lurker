@@ -12,12 +12,13 @@ import subprocess
 import tempfile
 import tomllib
 
+from lurker_lab.common.dependencies import DIRECTORY
 from lurker_lab.common.layout import prepare_layout
 from lurker_lab.common.capacity import allocation_capacity
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
-from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
+from lurker_lab.common.records import atomic_json, json_bytes, load_json, read_json, sha256_file
 from lurker_lab.common.source import bundle_source, package_tools, private_directory, worker_tools
 from lurker_lab.common.version import tools_identity
 from .verify import verify
@@ -68,6 +69,30 @@ def reuse_packages(previous, work, output, version):
     return origins
 
 
+PROFILES = "tools/environment/src/lurker_lab/environment/profiles"
+LOCKS = ("lurker/native/folder/cryfs/conan.lock", "lurker/native/folder/cryptomator/dependencies.lock.json",
+         "lurker/native/folder/cryptomator/linux-patches/manifest.json")
+
+
+def release_inputs(repo, commit, content):
+    """Take target requirements and release digests from the same Git tree."""
+    names = subprocess.check_output(["git", "-C", str(repo), "ls-tree", "-r", "--name-only",
+                                     commit, "--", DIRECTORY, PROFILES, *LOCKS]).decode().splitlines()
+    records = {name: content(name) for name in names}
+    digests = {name: hashlib.sha256(data).hexdigest() for name, data in records.items()}
+    go = load_json(records[f"{DIRECTORY}/folders.json"])["gocryptfs"]["go_minimum"]
+    java = load_json(records[f"{DIRECTORY}/setup.json"])["jdk"]["minimum"]
+    targets = {}
+    for host in HOST_IDS:
+        path = f"{PROFILES}/{host}.json"
+        if path in records:
+            profile = load_json(records[path])
+            targets[host] = {key: profile[key] for key in ("id", "release_pattern", "tool_search", "tools")
+                             if key in profile}
+            targets[host]["minimums"] = {"go": go, "java": java, **profile.get("package_minimums", {})}
+    return digests, targets
+
+
 DEFAULT_OUTPUT = object()
 
 
@@ -104,6 +129,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
         release = tomllib.loads(content("lurker/Cargo.toml").decode())["workspace"]["package"]["version"]
         if not isinstance(release, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", release):
             raise ValueError("invalid native package version")
+        dependencies, targets = release_inputs(repo, product["commit"], content)
         assets = {}
         if output is not None:
             names = sorted(set(MAC_ASSETS) | set(LINUX_ASSETS))
@@ -123,6 +149,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
                  "deadline": utc_text(now + limit), "product": product, "version": release,
                  "tools": tools | {"commit": version["commit"]}, "hosts": hosts, "assets": assets,
                  "lockfile_sha256": hashlib.sha256(content("lurker/Cargo.lock")).hexdigest(),
+                 "dependencies": dependencies, "targets": targets,
                  "controls": list(CONTROLS) if output is None else [],
                  "output": None if output is None else str(output.resolve())}
         if output is not None:

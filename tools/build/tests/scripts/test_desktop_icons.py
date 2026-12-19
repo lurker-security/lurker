@@ -1,4 +1,5 @@
 """Exercise the real pre-generated artwork without installing a renderer."""
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -11,6 +12,14 @@ class DesktopIcons(unittest.TestCase):
     def test_complete_icon_family(self):
         sizes = (16, 22, 24, 32, 48, 64, 96, 128, 256, 512, 1024)
         self.assertEqual(set(icons.verified_icons()), {icons.SOURCE, *(icons.png(n) for n in sizes)})
+
+    def test_renderer_version_records_generation_without_constraining_the_host(self):
+        manifest = json.loads(icons.read_file(icons.MANIFEST))
+        manifest["renderer"] = "rsvg-convert version 9.9"
+        icons.verified_icons(lambda path: json.dumps(manifest) if path == icons.MANIFEST else icons.read_file(path))
+        manifest["renderer"] = "other"
+        with self.assertRaisesRegex(ValueError, "renderer"):
+            icons.verified_icons(lambda path: json.dumps(manifest) if path == icons.MANIFEST else icons.read_file(path))
 
     def test_stale_source_manifest_or_export_is_rejected(self):
         for name, data in ((icons.SOURCE, b"other"), (icons.MANIFEST, b"{}"),

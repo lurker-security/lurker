@@ -12,7 +12,11 @@ from unittest.mock import patch
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.downloads import extract_sdk
 from lurker_lab.common.source import private_directory
-from lurker_lab.environment.go_sdk import prepare, suitable
+from lurker_lab.environment.go_sdk import GO_MINIMUM, prepare, suitable
+
+
+GO_VERSION = GO_MINIMUM + ".0" if GO_MINIMUM.count(".") == 1 else GO_MINIMUM
+COMPILER = f"go version go{GO_VERSION} linux/amd64"
 
 
 class GoTests(unittest.TestCase):
@@ -22,15 +26,15 @@ class GoTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             archive = root / "go.tar.gz"
-            binary = b"#!/bin/sh\nprintf 'go version go1.27.4 linux/amd64\\n'\n"
+            binary = f"#!/bin/sh\necho '{COMPILER}'\n".encode()
             with tarfile.open(archive, "w:gz") as output:
                 member = tarfile.TarInfo("go/bin/go")
                 member.size, member.mode = len(binary), 0o755
                 output.addfile(member, io.BytesIO(binary))
             parent = private_directory(root / "cache/sdks/go")
-            extract_sdk(archive, parent / "1.27.4")
+            extract_sdk(archive, parent / GO_VERSION)
             with patch("lurker_lab.environment.go_sdk.resolve_tool", return_value=None), \
-                 patch("lurker_lab.environment.go_sdk.go_input", return_value={"version": "1.27.4"}), \
+                 patch("lurker_lab.environment.go_sdk.go_input", return_value={"version": GO_VERSION}), \
                  patch("lurker_lab.environment.go_sdk.fetch_pinned", return_value=archive):
                 tools, changes, records = prepare(host, SimpleNamespace(uid=1401), {}, root / "cache", root, apply=True)
                 self.assertEqual(records[0]["status"], "ready")
@@ -38,9 +42,10 @@ class GoTests(unittest.TestCase):
                 self.assertEqual(Path(tools["go"]).read_bytes(), binary)
 
     def test_native_version_is_checked_against_builder_minimum(self):
-        self.assertTrue(suitable({"exit": 0, "version": "go version go1.27.4 linux/amd64"}))
+        self.assertTrue(suitable({"exit": 0, "version": COMPILER}))
+        self.assertFalse(suitable({"exit": 0, "version": f"go{GO_VERSION}rc1"}))
         self.assertFalse(suitable({"exit": 0, "version": "go version go1.24.9 linux/amd64"}))
-        self.assertFalse(suitable({"exit": 1, "version": "go version go1.27.4 linux/amd64"}))
+        self.assertFalse(suitable({"exit": 1, "version": COMPILER}))
 
     def test_configured_old_compiler_is_reported_without_replacement(self):
         host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts["debian"]
@@ -56,7 +61,7 @@ class GoTests(unittest.TestCase):
 
     def test_fedora_keeps_native_go_with_matching_rpm_notices(self):
         host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts["fedora"]
-        compiler = {"path": "/usr/bin/go", "exit": 0, "version": "go version go1.27.4 linux/amd64"}
+        compiler = {"path": "/usr/bin/go", "exit": 0, "version": COMPILER}
         root = {"exit": 0, "version": "/usr/lib/golang"}
         license_record = {"path": "/usr/share/licenses/golang/LICENSE", "sha256": "a" * 64}
         native = {"directory": "/usr/share/licenses/golang", "files": {"LICENSE": license_record}}
@@ -77,7 +82,7 @@ class GoTests(unittest.TestCase):
 
     def test_fedora_blocks_configured_native_go_with_unmatched_notices(self):
         host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts["fedora"]
-        compiler = {"path": "/usr/bin/go", "exit": 0, "version": "go version go1.27.4 linux/amd64"}
+        compiler = {"path": "/usr/bin/go", "exit": 0, "version": COMPILER}
         root = {"exit": 0, "version": "/usr/lib/golang"}
         host = replace(host, tools={"go": compiler["path"]})
         with (
@@ -102,12 +107,12 @@ class GoTests(unittest.TestCase):
             native = root / "native"
             (native / "bin").mkdir(parents=True)
             binary = (
-                b"#!/bin/sh\n"
-                b"case \"$1\" in\n"
-                b"  version) printf 'go version go1.27.4 linux/amd64\\n';;\n"
-                b"  env) cd \"$(dirname \"$0\")/..\" && pwd;;\n"
-                b"esac\n"
-            )
+                "#!/bin/sh\n"
+                "case \"$1\" in\n"
+                f"  version) echo '{COMPILER}';;\n"
+                "  env) cd \"$(dirname \"$0\")/..\" && pwd;;\n"
+                "esac\n"
+            ).encode()
             executable = native / "bin/go"
             executable.write_bytes(binary)
             executable.chmod(0o755)
@@ -119,15 +124,18 @@ class GoTests(unittest.TestCase):
                     output.addfile(member, io.BytesIO(data))
             with (
                 patch("lurker_lab.environment.go_sdk.resolve_tool", return_value=str(executable)),
-                patch("lurker_lab.environment.go_sdk.go_input", return_value={"version": "1.27.4"}) as resolve,
+                patch("lurker_lab.environment.go_sdk.go_input", return_value={"version": GO_VERSION}) as resolve,
                 patch("lurker_lab.environment.go_sdk.fetch_pinned", return_value=archive),
             ):
                 tools, changes, records = prepare(host, identity, {}, root/"cache", root, apply=True)
                 repeat_tools, repeat_changes, repeat_records = prepare(host, identity, {}, root/"cache", root, apply=True)
+                with patch("lurker_lab.environment.go_sdk.GO_MINIMUM", "99.0"):
+                    _, _, stale = prepare(host, identity, {}, root / "cache", root, apply=False)
+                    self.assertEqual(stale[0]["status"], "blocked")
                 resolve.assert_called_once_with(identity)
             self.assertEqual((len(changes), repeat_changes), (1, []))
             self.assertEqual((repeat_tools, repeat_records), (tools, records))
-            destination = root/"cache/sdks/go/1.27.4"
+            destination = root / "cache/sdks/go" / GO_VERSION
             self.assertEqual(tools["go"], str(destination/"bin/go"))
             self.assertEqual(records[1]["observed"]["runtime_license"],
                              {"path": str(destination/"LICENSE"), "sha256": hashlib.sha256(license_text).hexdigest()})
@@ -139,7 +147,7 @@ class GoTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as directory,
             patch("lurker_lab.environment.go_sdk.resolve_tool", return_value="/configured/go"),
             patch("lurker_lab.environment.go_sdk.observe", return_value={
-                "path": "/configured/go", "exit": 0, "version": "go version go1.27.4 linux/amd64"}) as probe,
+                "path": "/configured/go", "exit": 0, "version": COMPILER}) as probe,
             patch("lurker_lab.environment.go_sdk.go_input") as resolve,
         ):
             notice = Path(directory)/"LICENSE"

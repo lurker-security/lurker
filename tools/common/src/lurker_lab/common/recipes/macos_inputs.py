@@ -1,9 +1,10 @@
 """Bind native Mac packaging inputs without importing product build modules."""
 
-import ast
 from pathlib import Path, PurePosixPath
 
-from lurker_lab.common.recipes import checkout_scripts
+from lurker_lab.common.dependencies import inputs
+from lurker_lab.common.recipes import folders
+from lurker_lab.common.recipes.veracrypt import macos_sources
 from lurker_lab.common.recipes.desktop_assets import EXPORTS, MANIFEST, MASTER
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.records import load_json
@@ -14,51 +15,6 @@ from lurker_lab.common.validation import digest, evidence_path
 
 ASSETS = ('LICENSE', MASTER, MANIFEST, *EXPORTS.values(),
           'assets/macos/dmg-background.tiff', 'lurker/native/macos/cryptomator-launcher.c')
-MOUNT = {'runtime': 'fuse-t', 'transport': 'fskit', 'minimum_os': '26.0'}
-
-
-def constant(path, name):
-    """Read literals and named string interpolation; never evaluate product code."""
-    assignments = {}
-    for node in ast.parse(Path(path).read_text()).body:
-        if isinstance(node, ast.Assign):
-            for target in node.targets:
-                if isinstance(target, ast.Name):
-                    if target.id in assignments:
-                        raise ValueError('build constant has multiple assignments')
-                    assignments[target.id] = node.value
-
-    def read(node, visiting):
-        if isinstance(node, ast.Name):
-            if node.id in visiting or node.id not in assignments:
-                raise ValueError('build constant has an unresolved or circular name')
-            return read(assignments[node.id], visiting | {node.id})
-        if isinstance(node, ast.JoinedStr):
-            result = []
-            for part in node.values:
-                if isinstance(part, ast.Constant) and isinstance(part.value, str):
-                    result.append(part.value)
-                elif isinstance(part, ast.FormattedValue) and part.conversion == -1 and part.format_spec is None:
-                    value = read(part.value, visiting)
-                    if not isinstance(value, str):
-                        raise ValueError('build interpolation requires a literal string')
-                    result.append(value)
-                else:
-                    raise ValueError('build interpolation contains executable expressions')
-            return ''.join(result)
-        if isinstance(node, ast.Dict):
-            keys = [read(key, visiting) for key in node.keys]
-            if len(keys) != len(set(keys)):
-                raise ValueError('build constant has duplicate dictionary keys')
-            return dict(zip(keys, [read(value, visiting) for value in node.values]))
-        if isinstance(node, (ast.Tuple, ast.List)):
-            values = [read(value, visiting) for value in node.elts]
-            return tuple(values) if isinstance(node, ast.Tuple) else values
-        return ast.literal_eval(node)
-
-    if name not in assignments:
-        raise ValueError('required build constant is absent')
-    return read(assignments[name], {name})
 
 
 def metadata(root, name):
@@ -80,10 +36,12 @@ def verify_hashes(inventory, declared, *, resolve_links=False):
 
 def verify_veracrypt(source, root, architecture, inventory):
     manifest = metadata(root, 'provenance.json')
-    recipe = checkout_scripts(source) / 'packaging/macos_backend.py'
-    pins = {name: {'url': value[0], 'sha256': value[1]} for name, value in constant(recipe, 'SOURCES').items()}
-    patches = {name: sha256_file(Path(source) / 'lurker' / evidence_path(name)) for name in constant(recipe, 'VERACRYPT_PATCHES')}
-    if (manifest.get('veracrypt_revision') != constant(recipe, 'VC_REVISION') or manifest.get('source_archives') != pins
+    release = inputs('veracrypt', source)
+    patches = {name: sha256_file(Path(source) / 'lurker' / evidence_path(name))
+               for name in release['patch_series']['Darwin']}
+    if (manifest.get('veracrypt_revision') != release['veracrypt']['revision']
+            or manifest.get('source_archives') != macos_sources(release)
+            or any(release['patches'][name] != value for name, value in patches.items())
             or manifest.get('patches') != patches or manifest.get('architecture') != architecture
             or manifest.get('fuse_runtime', {}).get('implementation') != 'macfuse'
             or manifest.get('fuse_runtime', {}).get('library') != '/usr/local/lib/libfuse.2.dylib'
@@ -102,18 +60,13 @@ def verify_veracrypt(source, root, architecture, inventory):
 
 def verify_folder(source, root, backend, architecture, inventory):
     manifest = metadata(root, backend + '.json')
-    recipe = checkout_scripts(source) / 'backends/build-folder-backends.py'
-    url, revision, _ = constant(recipe, 'PINS')[backend]
-    patches = constant(recipe, 'PATCHES').get(backend, []) + constant(recipe, 'PLATFORM_PATCHES')['Darwin'].get(backend, [])
-    if backend == 'gocryptfs':
-        patches.append(constant(recipe, 'DARWIN_GO_FUSE_PATCH'))
-        if manifest.get('go_fuse_revision') != constant(recipe, 'DARWIN_GO_FUSE')[1] or manifest.get('external_libraries') != []:
-            raise ValueError('gocryptfs lacks its pinned native FSKit transport')
+    release = inputs('folders', source)
+    folders.verify_source(release, backend, 'Darwin', manifest, lambda name: (source / name).read_bytes())
+    if backend == 'gocryptfs' and manifest.get('external_libraries') != []:
+        raise ValueError('gocryptfs lacks its native FSKit transport')
     target = manifest.get('target')
     targets = ({'GOOS': 'darwin', 'GOARCH': {'arm64': 'arm64', 'x86_64': 'amd64'}[architecture]}, {'os': 'Darwin', 'machine': architecture})
-    if (manifest.get('source') != url or manifest.get('revision') != revision or target not in targets
-            or manifest.get('patches', {}) != {name: sha256_file(Path(source) / 'lurker' / evidence_path(name)) for name in patches}
-            or manifest.get('mount') != MOUNT):
+    if target not in targets or manifest.get('mount') != release['macos_mount']:
         raise ValueError('folder backend differs from its frozen native source, target or transport')
     private = manifest.get('private_libraries', {})
     if any(not name.startswith(backend + '-libs/') or PurePosixPath(name).suffix != '.dylib' for name in private):
@@ -134,10 +87,11 @@ def verify_folder(source, root, backend, architecture, inventory):
 
 def verify_cryptomator(source, root, architecture, inventory):
     manifest = metadata(root, 'manifest.json')
+    mount = inputs('folders', source)['macos_mount']
     source = Path(source) / 'lurker/native/folder/cryptomator'
     if (manifest.get('os') != 'Darwin' or manifest.get('architecture') != architecture
             or manifest.get('sources') != metadata(source, 'dependencies.lock.json')
-            or manifest.get('mount') != {'provider': 'org.cryptomator.frontend.fuse.mount.FuseTMountProvider', **MOUNT}
+            or manifest.get('mount') != {'provider': 'org.cryptomator.frontend.fuse.mount.FuseTMountProvider', **mount}
             or manifest.get('fenced_mountpoint_protocol') != 1):
         raise ValueError('Cryptomator differs from its reviewed native sources or FSKit profile')
     verify_hashes(inventory, manifest.get('files'), resolve_links=True)

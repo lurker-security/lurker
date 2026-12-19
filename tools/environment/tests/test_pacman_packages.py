@@ -7,9 +7,9 @@ from lurker_lab.environment.packages import package_adapter
 
 
 class PacmanTests(unittest.TestCase):
-    def test_exact_version_argument_and_native_identity(self):
+    def test_install_by_name_and_query_native_identity(self):
         adapter = package_adapter("pacman", "/usr/bin/sudo")
-        self.assertEqual(adapter.argument("boost", "1.92.0-2"), "boost=1.92.0-2")
+        self.assertEqual(adapter.argument("boost", "1.92.0-2"), "boost")
         with patch("lurker_lab.environment.pacman_packages.query", return_value=CompletedProcess([], 0, "boost 1.92.0-2\n", "")):
             self.assertEqual(installed("boost"), "1.92.0-2")
             with self.assertRaisesRegex(ValueError, "different package"):

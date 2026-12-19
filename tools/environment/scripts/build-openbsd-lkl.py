@@ -19,22 +19,22 @@ import tarfile
 import time
 import urllib.request
 
-REVISION = "d0f76a77e8c2ca68bd7d96190b8da09040eab072"
-SOURCE_SHA256 = "ef6e5b7cd66c023bc16193013fdacbc1285b9eb86df864b8c6cefe0ad4e0e168"
-SOURCE_URL = f"https://codeload.github.com/lkl/linux/tar.gz/{REVISION}"
 ROOT = Path(__file__).resolve().parents[3]
+DEPENDENCIES = ROOT / "tools/common/src/lurker_lab/common/dependencies"
+LKL = json.loads((DEPENDENCIES / "linux-filesystem.json").read_bytes())["lkl"]
+ELF_HEADER = json.loads((DEPENDENCIES / "glibc-elf.json").read_bytes())
+OPENBSD = json.loads((DEPENDENCIES / "openbsd-lkl.json").read_bytes())
+REVISION = LKL["revision"]
+SOURCE_SHA256 = LKL["sha256"]
+SOURCE_URL = f"https://codeload.github.com/{LKL['repository']}/tar.gz/{REVISION}"
 HOST_PATCH = "lurker/native/openbsd/lkl/host.patch"
-HOST_PATCH_SHA256 = "8d418903144152e49276e2b2b52071d31170bd7f0b29bdee926ed1bbbba63be6"
-ELF_HEADER_URL = "https://raw.githubusercontent.com/bminor/glibc/glibc-2.42/elf/elf.h"
-ELF_HEADER_SHA256 = "fd6e7f3e3c74ee9d64b9f92ce3cc31b34413ca2622a167320ea053ce9a68110f"
+HOST_PATCH_SHA256 = OPENBSD["patches"]["host.patch"]
+ELF_HEADER_URL = ELF_HEADER["url"]
+ELF_HEADER_SHA256 = ELF_HEADER["sha256"]
 PATCH_TARGETS = {"tools/lkl/Makefile.autoconf", "tools/lkl/Makefile",
                  "tools/lkl/lib/posix-host.c", "tools/lkl/include/lkl.h",
                  "arch/lkl/include/uapi/asm/host_ops.h", "arch/lkl/kernel/setup.c"}
-HELPER_SHA256 = {
-    'openbsd-timer.h': '909eee1a37cb065ccb1e9ed9958b9633d9226ec1411f6fd860d3eba0655c23a5',
-    'openbsd-memory.h': '78a87d48e189ec91f81f4e1ed8b996d26a23089c10b4435ea31ff5c8a4e2ddb5',
-    'byteswap.h': 'f9259837ff0538b2f0de392d38bfd45ec3dc7f506d8b4b5c22a9aa37a9b18af0',
-}
+HELPER_SHA256 = OPENBSD["helpers"]
 
 
 def digest(path):
@@ -213,7 +213,7 @@ def native_overlay(work):
     if target.is_symlink() or (target.exists() and digest(target) != digest(source)):
         raise RuntimeError("Changed native byteswap overlay; retained")
     if not target.exists(): shutil.copyfile(source, target)
-    header = work / "glibc-2.42-elf.h"
+    header = work / "glibc-elf.h"
     if header.is_symlink(): raise RuntimeError("ELF input cache cannot be a symlink")
     if not header.exists():
         temporary = header.with_suffix(".partial")

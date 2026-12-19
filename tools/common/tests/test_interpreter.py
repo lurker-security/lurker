@@ -18,6 +18,23 @@ class InterpreterTests(unittest.TestCase):
         tools["python"] = "/missing/interpreter"
         self.assertFalse(resolve(transport)["python"])
 
+    def test_versioned_native_interpreters_follow_installed_releases(self):
+        with tempfile.TemporaryDirectory() as home:
+            directory = Path(home, ".local/bin")
+            directory.mkdir(parents=True)
+            broken = directory / "python3"
+            broken.write_text("#!/bin/sh\nexit 1\n")
+            broken.chmod(0o700)
+            for name in ("python3.98", "python3.99", "python3.99-config"):
+                (directory / name).symlink_to(sys.executable)
+
+            def shell(script, args):
+                return subprocess.run(["/bin/sh", "-c", script, "probe", *args], check=True,
+                                      env={"HOME": home}, capture_output=True)
+
+            transport = SimpleNamespace(host=SimpleNamespace(tools={"uv": "/missing/uv"}), shell=shell)
+            self.assertEqual(resolve(transport)["python"], str(directory / "python3.99"))
+
     def test_requested_uv_version_is_offline_and_cannot_fall_back(self):
         def shell(script, args):
             return subprocess.run(["/bin/sh", "-c", script, "probe", *args], check=True, capture_output=True)

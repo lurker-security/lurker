@@ -11,6 +11,7 @@ from lurker_lab.common.recipes.component_proof import trusted_path
 
 
 MODULES = ("dm_crypt", "btrfs", "ext4", "xfs", "exfat", "fuse", "ufs", "ntfs3", "hammer2", "zfs", "apfs")
+EXPERIMENTAL = {"ufs", "hammer2", "apfs"}
 
 
 def matching_release(vermagic, release):
@@ -35,16 +36,22 @@ def module(name, release, modinfo):
     if name not in MODULES:
         raise ValueError("unrecognized native kernel module")
     observed = {"name": name, "modinfo": str(modinfo) if modinfo else None, "loaded": Path("/sys/module", name).is_dir()}
+    experimental = name in EXPERIMENTAL
     ready = False
     try:
         if modinfo is None:
             raise ValueError("administrator-controlled modinfo is unavailable")
         trusted_path(modinfo)
-        for field in ("filename", "vermagic", "srcversion"):
+        fields = ("filename", "vermagic", "srcversion") if experimental else ("filename",)
+        for field in fields:
             result = subprocess.run([str(modinfo), "-k", release, "-F", field, name], capture_output=True,
                                     text=True, timeout=30, check=True, env=dict(os.environ, LC_ALL="C"))
             observed[field] = result.stdout.strip()
-        if observed["filename"] == "(builtin)":
+        if not experimental:
+            # The distro owns module compatibility. Ask kmod for availability only.
+            path = Path(observed["filename"])
+            ready = observed["filename"] == "(builtin)" or (path.is_absolute() and path.is_file())
+        elif observed["filename"] == "(builtin)":
             # modinfo resolves this identity from the selected cohort's builtin inventory.
             inventory = Path("/lib/modules") / release / "modules.builtin"
             trusted_path(inventory)
@@ -60,11 +67,14 @@ def module(name, release, modinfo):
             ready = path.is_file() and path.resolve(strict=True).is_relative_to(cohort) and matching_release(observed["vermagic"], release)
             observed["sha256"] = sha256_file(path)
         source = Path("/sys/module") / name / "srcversion"
-        if source.exists():
+        if experimental and source.exists():
             observed["loaded_srcversion"] = source.read_text().strip()
             ready = ready and bool(observed["srcversion"]) and observed["loaded_srcversion"] == observed["srcversion"]
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         observed["error"] = str(error)
+    if not experimental:
+        return capability("kernel.module." + name, {"available": True}, observed, ready,
+                          "Provide the distribution's " + name + " driver for the running kernel.")
     return capability("kernel.module." + name, {"installed_cohort": release, "loaded_source_matches_when_exposed": True},
                       observed, ready, "Install the approved module for the running kernel and reconcile the loaded cohort.")
 
@@ -109,5 +119,5 @@ def probe(identity, journal, *, required=None):
             row["observed"]["boot_configuration"] = config
         records.append(row)
     atomic_json(Path(journal) / "linux-kernel.json", {"schema": 1, "release": identity.release, "capabilities": records,
-                                                   "scope": "Installed module cohort and exposed loaded-source identities; no filesystem write qualification."})
+                                                   "scope": "Native driver availability and experimental module identity."})
     return records

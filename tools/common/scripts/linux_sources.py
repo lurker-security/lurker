@@ -13,26 +13,24 @@ import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[3]
-SOURCES = {
-    "veracrypt": ("veracrypt/VeraCrypt", "7afc449f2bc69366e8b67b82ad66201325d318c3"),
-    "veracrypt-create": ("veracrypt/VeraCrypt", "7afc449f2bc69366e8b67b82ad66201325d318c3"),
-    "lkl": ("lkl/linux", "d0f76a77e8c2ca68bd7d96190b8da09040eab072"),
-}
+DEPENDENCIES = ROOT / "tools/common/src/lurker_lab/common/dependencies"
+FILESYSTEM = json.loads((DEPENDENCIES / "linux-filesystem.json").read_bytes())
+ARCHIVES = {"lkl": FILESYSTEM["lkl"]}
+PATCHES = FILESYSTEM["patches"].copy()
+# The standalone LKL source release only needs its own manifest.
+if (DEPENDENCIES / "veracrypt.json").is_file():
+    veracrypt = json.loads((DEPENDENCIES / "veracrypt.json").read_bytes())
+    ARCHIVES["veracrypt"] = ARCHIVES["veracrypt-create"] = veracrypt["veracrypt"]
+    PATCHES.update(veracrypt["patches"])
+SOURCES = {name: (archive["repository"], archive["revision"]) for name, archive in ARCHIVES.items()}
+SOURCE_ARCHIVE_SHA256 = {name: archive["sha256"] for name, archive in ARCHIVES.items()}
+LKL_STABLE_PATCH = FILESYSTEM["stable_patch"]
 
-# Checksums of GitHub codeload archives for the pinned commits, verified before
-# extraction and before accepting an existing archive cache. Mutable generated
-# build trees are not a substitute for these immutable source inputs.
-SOURCE_ARCHIVE_SHA256 = {
-    "veracrypt": "1bf27ae89671943fbd2ff0cc63e9c727951a774a5c6c3cb26e058bdea0ca39d1",
-    "veracrypt-create": "1bf27ae89671943fbd2ff0cc63e9c727951a774a5c6c3cb26e058bdea0ca39d1",
-    "lkl": "ef6e5b7cd66c023bc16193013fdacbc1285b9eb86df864b8c6cefe0ad4e0e168",
-}
 
-LKL_STABLE_PATCH = {
-    "version": "6.12.118",
-    "url": "https://cdn.kernel.org/pub/linux/kernel/v6.x/patch-6.12.118.xz",
-    "sha256": "422a33351c5ac482c3b4a1f3897b17f9dc5670eb6938eb9eadd9cef84b948ee5",
-}
+def verify_patch(path):
+    relative = path.relative_to(ROOT / "lurker").as_posix()
+    if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != PATCHES.get(relative):
+        raise RuntimeError(f"Patch changed since release selection: {relative}")
 
 
 def verify_archive(name, archive):
@@ -206,6 +204,7 @@ def unpack_lkl_stable_patch(cache, offline, destination):
 
 def prepare(name, cache, offline):
     patch = ROOT / "lurker/native/linux/userspace/patches" / f"{name}.patch"
+    verify_patch(patch)
     if name == "lkl":
         if not offline:
             cache.mkdir(parents=True, exist_ok=True)
@@ -218,10 +217,12 @@ def prepare(name, cache, offline):
 def prepare_source(name, cache, offline, patches):
     repository, revision = SOURCES[name]
     source = cache / (f"lkl-{LKL_STABLE_PATCH['version']}" if name == "lkl" else name)
-    archive = cache / f"{name}-{revision}.tar.gz"
+    # The opener and creator patch separate source trees from the same upstream release.
+    upstream = "veracrypt" if name == "veracrypt-create" else name
+    archive = cache / f"{upstream}-{revision}.tar.gz"
     if archive.exists():
         verify_archive(name, archive)
-    elif source.exists() and not (source / ".git").exists():
+    elif source.exists():
         raise RuntimeError(f"Missing pinned source archive {archive}. Restore the archive or remove generated sources and download again.")
     if not source.exists():
         if offline and not archive.exists():
@@ -234,18 +235,14 @@ def prepare_source(name, cache, offline, patches):
             try:
                 with urllib.request.urlopen(url, timeout=120) as response, temporary.open("wb") as out:
                     shutil.copyfileobj(response, out)
+                verify_archive(name, temporary)
                 temporary.replace(archive)
             finally:
                 temporary.unlink(missing_ok=True)
-        verify_archive(name, archive)
         with tarfile.open(archive) as tar:
             top = tar.getmembers()[0].name.split("/")[0]
             tar.extractall(cache, filter="data")
         (cache / top).rename(source)
-    if (source / ".git").exists():
-        actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
-        if actual != revision:
-            raise RuntimeError(f"{source} is {actual}; expected pinned revision {revision}.")
     patch = patches[-1]
     digest = hashlib.sha256(patch.read_bytes()).hexdigest()
     if name == "lkl":

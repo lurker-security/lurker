@@ -4,12 +4,12 @@ import os
 from pathlib import Path
 import subprocess
 
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.recipes.component_proof import trusted_path
+from lurker_lab.common.recipes.linux_experimental import source_record
 
 
-REVISION = "ee5c4a447da98220a11edb69a225d51379afc4fb"
-UFS2_SOURCE = {"version": REVISION, "url": "https://codeload.github.com/realchonk/fuse-ufs/tar.gz/" + REVISION,
-          "sha256": "b8b75a51a12f05090388f5aeff1f11b53f0482ab8299edfee7ccac40d4923243"}
+UFS2_SOURCE = source_record(inputs("linux-experimental")["fuse-ufs"]["source"])
 
 BINARY = "makefs-freebsd"
 SYSTEM_PATHS = ("/usr/bin", "/bin", "/usr/sbin", "/sbin", "/usr/local/bin", "/usr/local/sbin",

@@ -1,4 +1,4 @@
-//! Linux file containers served by private crypto and separately installed host filesystem processes.
+//! Linux file containers served by separate crypto and filesystem processes.
 //! No command in this module invokes sudo, pkexec, mount, loop, or device-mapper.
 mod luks;
 use crate::linux_source::staging;
@@ -544,6 +544,18 @@ mod split_helper_tests {
     }
 
     #[test]
+    fn filesystem_helper_follows_the_installed_prefix() {
+        for prefix in ["/usr/lib/lurker", "/opt/lurker"] {
+            let prefix = Path::new(prefix);
+            assert_eq!(
+                packaged_filesystem(&prefix.join("bin/lurker")),
+                Some(prefix.join("libexec/lurker/filesystems/lurker-fs"))
+            );
+        }
+        assert!(packaged_filesystem(Path::new("/tmp/target/debug/lurker")).is_none());
+    }
+
+    #[test]
     fn independent_overrides_and_legacy_layout_are_login_user_inputs() {
         let directory =
             std::env::temp_dir().join(format!("lurker-split-helpers-{}", std::process::id()));
@@ -728,8 +740,12 @@ fn filesystem_path(filesystem_override: Option<PathBuf>, legacy_directory: Optio
         // Explicit development overrides are accepted only in the login-user route.
         directory.join("lurker-fs")
     } else {
-        host_candidates.iter().filter_map(|path| crate::trusted_privileged_executable(path).ok())
-            .next().ok_or_else(|| AppError::new("Host filesystem helper is missing. Ask your administrator to install the protocol-5 lurker-fs prerequisite separately from Lurker."))?
+        let packaged = std::env::current_exe()
+            .ok()
+            .and_then(|exe| packaged_filesystem(&exe));
+        packaged.iter().chain(host_candidates)
+            .find_map(|path| crate::trusted_privileged_executable(path).ok())
+            .ok_or_else(|| AppError::new("Filesystem helper is missing. Install the Lurker package with protocol-5 lurker-fs."))?
     };
     if !executable(&filesystem) {
         return Err(AppError::new(
@@ -737,6 +753,14 @@ fn filesystem_path(filesystem_override: Option<PathBuf>, legacy_directory: Optio
         ));
     }
     Ok(filesystem)
+}
+
+fn packaged_filesystem(exe: &Path) -> Option<PathBuf> {
+    let bin = exe.parent()?;
+    if bin.file_name()? != "bin" {
+        return None;
+    }
+    Some(bin.parent()?.join("libexec/lurker/filesystems/lurker-fs"))
 }
 
 fn probe_helper(program: &Path, version: &str) -> AppResult<()> {

@@ -83,6 +83,24 @@ manifest. Portage can also create a native binary package through its
 flags on `x11-libs/libxkbcommon` because the desktop includes both display
 routes.
 
+## Optional HAMMER2 bundle
+
+For [experimental HAMMER2](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths),
+use the distribution's module and formatter where available. Otherwise,
+build as the login user with the running stable kernel's headers and Cargo.
+
+```sh
+out=/path/to/packages
+python3 tools/environment/scripts/build-linux-hammer2.py \
+  --cache "$HOME/.cache/lurker/downloads" --output "$out/hammer2"
+tar -czf "$out/linux-hammer2-$(uname -r).tgz" -C "$out" hammer2
+```
+
+The [builder](../../../tools/environment/scripts/build-linux-hammer2.py)
+checks the module against the running kernel and formats a disposable image.
+Ship the complete directory with its sources, notices and manifest.
+Use the bundle only on its recorded kernel and architecture.
+
 ## Desktop integration
 
 Every Linux package installs `io.lurker.desktop.desktop` under

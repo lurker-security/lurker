@@ -78,7 +78,7 @@ openssl_api! {
 struct Runtime {
     api: Api,
     _library: Library,
-    version: String,
+    openssl: Openssl,
 }
 
 // Retain the library while OpenSSL's own shutdown handlers can still run.
@@ -92,7 +92,7 @@ fn runtime(openssl: &Openssl) -> AppResult<&'static Api> {
             else {
                 continue;
             };
-            if let Some(runtime) = Runtime::load(&path, &openssl.version) {
+            if let Some(runtime) = Runtime::load(&path, openssl) {
                 let _ = RUNTIME.set(runtime);
                 break;
             }
@@ -100,7 +100,7 @@ fn runtime(openssl: &Openssl) -> AppResult<&'static Api> {
     }
     RUNTIME
         .get()
-        .filter(|runtime| runtime.version == openssl.version)
+        .filter(|runtime| &runtime.openssl == openssl)
         .map(|runtime| &runtime.api)
         .ok_or_else(|| {
             AppError::new(format!(
@@ -112,7 +112,7 @@ fn runtime(openssl: &Openssl) -> AppResult<&'static Api> {
 }
 
 impl Runtime {
-    fn load(path: &Path, expected_version: &str) -> Option<Self> {
+    fn load(path: &Path, openssl: &Openssl) -> Option<Self> {
         // `backend_path` has already resolved the absolute installation path
         // and checked its ownership for elevated callers.
         let library = unsafe { Library::new(path) }.ok()?;
@@ -125,14 +125,14 @@ impl Runtime {
             return None;
         }
         let version = openssl_version(unsafe { CStr::from_ptr(version) }.to_str().ok()?)?;
-        if version != expected_version {
+        if version != openssl.version {
             return None;
         }
         let api = Api::load(&library).ok()?;
         Some(Self {
             api,
             _library: library,
-            version,
+            openssl: openssl.clone(),
         })
     }
 }
