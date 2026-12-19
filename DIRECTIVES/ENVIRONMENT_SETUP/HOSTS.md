@@ -36,9 +36,9 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
     imports read-only. Enable the [shutdown service](native/freebsd/README.md)
     only for its assigned tests.
 - **NetBSD.** Install the X11 sets and pkgsrc tools. Check the [puffs, perfuse and ReFUSE capabilities](native/netbsd/README.md), permit user mounts and grant the intended group access to puffs. Do not replace base libraries to qualify stable support. Provide CGD, FFS with WAPBL, and the drivers for each selected filesystem. On the assigned N06 guest, install the [ZFS shutdown hook](native/netbsd/README.md#zfs-shutdown-hook-for-n06) to export the test pool before CGD teardown. Preserve existing shutdown hooks.
-  On 11.1, Apply supplies missing X11 headers, Xvfb and fonts, prepares `/tmp/.X11-unix` and raises `kern.sbmax` to at least 4194304 for libperfuse. Run Apply after a reboot if the temporary X11 directory disappeared.
+  Apply prepares [X11](native/netbsd/README.md#desktop-test-prerequisites) and raises `kern.sbmax` to at least 4194304 for libperfuse.
 - **OpenBSD.** Install the matching X sets, sudo, package tools and FUSE. Setup installs the native `uv` package for the CryFS build. Verify bioctl, vnconfig and softraid, administrator-owned CryFS and its helper. Assign two distinct scratch members for RAID1C. Package removal tests use native `procmap` to find mapped files, including files with no open descriptor. Setup preserves `/etc/sysctl.conf` and sets `kern.allowkmem=1` for startup. Setup reports a blocked capability until this value is active. Assign the VM with `allow_reboot=true`, use the managed reboot command, then verify setup. Do not lower the securelevel. See https://man.openbsd.org/procmap and https://man.openbsd.org/sysctl.conf and https://man.openbsd.org/securelevel.
-  Apply supplies a missing `Xvfb` from the pinned OpenBSD 8.0 amd64 `xserv80` set and prepares the private display socket directory. It preserves an existing executable.
+  Apply takes a missing `Xvfb` from the X server set for the target release and architecture. It prepares the private display socket directory.
   Install `pcsc-lite` for the VeraCrypt package build. The base system supplies FUSE and its pkg-config data.
   Install `gpatch`. Setup selects `/usr/local/bin/gpatch` as `patch` in the lab workspace for source tests.
   Install `gcc`, `binutils`, `gsed` and `coreutils` for the OpenBSD LKL tool check. It compiles one object with `egcc` and reads the object format with GNU `objdump`.
@@ -51,8 +51,8 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   Check `dmsetup` and HAMMER2 tools. The stable profile omits writable FUSE and
   directory engines. Revisit those capabilities through the
   [filesystem catalog](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
-  If pkg lacks age or direnv, Apply builds the pinned tools with native Go
-  and its public checksum database in the login user's SDK cache.
+  If pkg lacks age or direnv, Apply builds the selected source with native
+  Go and its public checksum database in the login user's SDK cache.
   Supply SQLite for the selected Python. For example, Python 3.14 uses `py314-sqlite3`. Setup reuses a working binding. Install `patch` from the native repository. Setup gives its GNU executable the command name `patch` in the lab workspace for source tests and native builds.
   Setup checks `/dev/mapper/control` and the `crypt` and `linear` device-mapper targets. Apply loads the stock `dm`, `dm_target_crypt`, and `dm_target_linear` modules if they are necessary. Verify checks the current boot. If the targets are missing after a reboot, apply setup again before the LUKS1 and VeraCrypt tests.
   For login-user Xvfb tests, provide `/tmp/.X11-unix` as a directory owned by root and wheel, with mode `01777`.
@@ -63,10 +63,9 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   Use the Homebrew `gpatch` formula for GNU patch. Setup selects `/opt/homebrew/bin/gpatch` for native builds and source tests.
   Set up the Homebrew `libomp` formula for the CryFS build. Its CMake configuration checks `/opt/homebrew/opt/libomp/lib/libomp.dylib` on arm64.
 
-On stock NetBSD 11.1 amd64, setup uses the base `/usr/sbin/pkg_add` if pkgin is absent.
-It selects this repository for the initial pkgin installation:
-https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/amd64/11.0/All
-The native package supplies its repository configuration.
+On NetBSD, use `/usr/sbin/pkg_add` to bootstrap a missing pkgin from the
+official pkgsrc repository for the target OS and architecture. Use the
+repository configuration supplied by pkgin.
 Setup then runs `pkgin -y update` before installing Git, Python, and the other initial tools.
 Setup installs the pkgsrc `patch` package and selects `/usr/pkg/bin/gpatch` as `patch` for build and source tests.
 Keep the native HTTPS and package verification policy. Preserve an unresolved bootstrap and its lock.
@@ -81,8 +80,8 @@ On Rustup hosts, Doctor, Setup and Build use the workspace toolchain if one is i
 Otherwise, they reuse the SSH login's installed toolchain from `RUSTUP_HOME` or `~/.rustup`.
 Cargo caches stay in the workspace. If Rustup returns an empty active toolchain name,
 Doctor reports the missing selection and continues checking other prerequisites.
-After package installation, OpenBSD selects the native `eopenssl` alias or the
-available `eopenssl40` or `eopenssl35` program. An explicit site path takes priority.
+On OpenBSD, select the native `eopenssl` alias or a versioned executable
+that supports the requested operation. An explicit site path takes priority.
 Record the selected program and matching libcrypto in the setup receipt.
 Test each optional tool's actual operation. A matching executable name or version string alone is insufficient.
 
@@ -104,7 +103,7 @@ Apply checks the macOS SDK and clang first. If the command line tools are
 absent, Apply requests installation and stops for console approval. Complete
 the installation on the Mac. [Resume the operation](TOOL.md#continue-an-interrupted-operation).
 
-Apply installs missing Homebrew with the pinned official installer. It checks
+Apply installs missing Homebrew with the official installer. It checks
 the installer size and SHA-256, runs it as the login user in noninteractive
 mode and verifies the prefix and version. It reuses a working installation.
 If the installation is incomplete or broken, repair it before resuming.

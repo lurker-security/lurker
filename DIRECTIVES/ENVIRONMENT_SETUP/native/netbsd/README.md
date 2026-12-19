@@ -55,11 +55,10 @@ The installer uses `sudo -n`. It creates `/etc/rc.d/lurker_qa_zfs` with owner `r
 
 ## Desktop test prerequisites
 
-Install the native `xbase` set for X11 clients and xauth. On NetBSD 11.1
-amd64, Apply fills in missing X headers, Fontconfig configuration and Xvfb
-from the pinned `xcomp`, `xetc` and `xserver` release sets. Extraction keeps
+Use X11 sets for the target NetBSD release and architecture. Install `xbase`
+for X11 clients and xauth. Apply fills in missing headers, Fontconfig
+configuration and Xvfb from `xcomp`, `xetc` and `xserver`, preserving
 existing files. The package profile supplies DejaVu fonts and xdotool.
-See https://ftp.netbsd.org/pub/NetBSD/NetBSD-11.1/amd64/INSTALL.html
 
 Apply creates the root-owned `/tmp/.X11-unix` directory with mode `1777`.
 Run Apply again after a reboot that clears `/tmp`. Doctor checks both the

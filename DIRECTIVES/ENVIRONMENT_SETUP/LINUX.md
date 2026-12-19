@@ -39,15 +39,14 @@ checks `dm_crypt`, `btrfs`, `ext4`, `xfs`, `exfat`, `fuse` and `ntfs3`.
 
 ## Distribution packages and host tools
 
-For openSUSE Leap 16.1 keep the installed `zlib-ng-compat-devel` provider.
+On openSUSE Leap, keep the installed `zlib-ng-compat-devel` provider.
 It supplies the zlib headers and pkg-config data.
 
 For Leap release builds, keep the runtime license from the selected Go RPM.
 The RPM can put its license in `/usr/share/doc/packages/go/<version>`.
 The release command checks the RPM owner of the compiler and the license.
-Install `java-25-openjdk-jmods` for Cryptomator. The JDK development package
-installs the compiler and the linker. The JMOD package supplies the modules
-that the linker puts in the private Java runtime.
+For Cryptomator, install the JMOD package matching the selected OpenJDK
+so `jlink` can build the private Java runtime.
 
 For Gentoo bootstrap, resolve the native repository path with `portageq get_repo_path / gentoo`.
 If its profiles are absent, run `emerge-webrsync` before installing the initial packages.
@@ -56,8 +55,8 @@ Preserve the original bootstrap job and lock after an unresolved or failed actio
 Before package selection, setup creates the scoped file `/etc/portage/package.use/zz-lurker-lab`.
 It enables X for libglvnd, X and Wayland for Mesa and libxkbcommon, Vulkan for
 the matching Mesa binary and HarfBuzz for FreeType. Xorg uses `xvfb -elogind`
-to preserve the existing PAM login configuration. Setup builds the pinned
-`wtype` tool if missing.
+to preserve the existing PAM login configuration. Setup builds `wtype`
+from the selected source if missing.
 Keep unrelated configuration files. A conflicting managed file, unsafe path, or
 file-form `package.use` requires reconciliation before setup can continue.
 The native administrator checks the current machine lock before publication.
@@ -72,9 +71,8 @@ selected compiler and license digests.
 
 For a Gentoo Cryptomator package, use a JDK 25 or later that can create the
 required runtime image. Setup runs `jlink` and checks the modules in this image.
-If the native JDK fails this check, setup installs a verified Eclipse Temurin
-JDK 25 in the login user's cache. Setup records the archive digest and the
-linker result. An explicit `java` executable in the host inventory stays
+If the native JDK fails, setup caches the verified Eclipse Temurin JDK
+selected by the profile. Record the archive digest and linker result. An explicit `java` executable in the host inventory stays
 selected. If this executable fails the check, select a JDK that can create
 the image, or remove the selection and run setup again.
 

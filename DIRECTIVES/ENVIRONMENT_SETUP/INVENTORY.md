@@ -53,7 +53,7 @@ The coordinator uses `environment/`, `build/`, `packages/` and `test/`. It can a
 | `source_root` | `source/` | Build hosts only. The mother reads the existing repository supplied with `--repo`. |
 
 Setup Apply creates `source/development/` when absent and preserves an
-existing clone. Prerequisites that need pinned code use
+existing clone. Prerequisites built from the selected checkout use
 `source/setup-inputs/COMMIT/`. Each new Build freezes the requested commit
 in its own `source/build-…/` checkout. After successful release collection
 the worker removes that checkout following identity checks. Package QA uses
@@ -154,10 +154,13 @@ Verify the native machine identity after login. Two aliases for one machine inva
 
 ## Setup recipes
 
-Use the [Setup profiles](../../tools/environment/src/lurker_lab/environment/profiles/) for the eleven targets.
-Include the supported OS releases, package names, versions, repository snapshots, source digests, tool paths, and capability probes.
-Include native compilers, Rust, Python, backend toolchains, packaging tools, and test dependencies.
-Include the FUSE, formatter, display, and driver prerequisites for that profile.
+Each [target profile](../../tools/environment/src/lurker_lab/environment/profiles/)
+selects the stable OS release or rolling distribution, architecture, packages
+and tool paths. Include compilers, SDKs, packaging tools, test dependencies,
+FUSE, formatters, display tools, drivers and their capability checks.
+Specify a package minimum only for a known requirement. Use native package
+version comparisons. For direct downloads, take the source and checksum
+from the [dependency files](../SPECS/DEVELOPMENT.md#dependency-versions).
 Record the Setup revision, profile digest and resolved installation inputs.
 
 1. Start with SSH, a POSIX shell, the native package manager, and passwordless sudo.
@@ -172,5 +175,5 @@ Record the Setup revision, profile digest and resolved installation inputs.
 10. Record each change and its owner. Repeat setup to verify that it makes no further changes.
 
 Keep build tools in the login account. Use verified administrator-owned programs for elevated operations.
-An unavailable pinned package, unapproved Mac extension, or required reboot on the Mac blocks the affected setup capabilities.
+A missing dependency, unapproved Mac extension or pending Mac reboot blocks only the affected capabilities.
 Report the failed probe. Continue independent cases.

@@ -50,24 +50,10 @@ method, filesystem or OS to a later phase.
 
 ## Upstream test machines
 
-Build and QA use the same [stable targets](../SPECS/DEVELOPMENT.md#release-targets).
-
-| Host ID | Upstream reference system | Architecture |
-| --- | --- | --- |
-| `archlinux` | Arch Linux, rolling release | x86_64 |
-| `debian` | Debian 13 | x86_64 |
-| `ubuntu` | Ubuntu 26.10 | x86_64 |
-| `fedora` | Fedora 45 | x86_64 |
-| `opensuse` | openSUSE Leap 16.1 | x86_64 |
-| `gentoo` | Gentoo, VERSION_ID 2.18 | x86_64 |
-| `freebsd` | FreeBSD 15.1 | amd64 |
-| `netbsd` | NetBSD 11.1 | amd64 |
-| `openbsd` | OpenBSD 8.0 | amd64 |
-| `dragonflybsd` | DragonFly BSD 6.4.2 | x86_64 |
-| `macos` | Physical Mac with Apple silicon | arm64 |
-
+Build and QA use the same [eleven targets](../ENVIRONMENT_SETUP/INVENTORY.md#target-profiles).
+Use the [OS release and architecture](../ENVIRONMENT_SETUP/INVENTORY.md#setup-recipes)
+selected for each package, including [reused builds](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
 Record the actual OS release or rolling snapshot, architecture and kernel.
-Check compatibility against the selected package, including [reused builds](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
 After reboot, verify the expected machine and kernel.
 
 ## Check readiness without changing the host configuration

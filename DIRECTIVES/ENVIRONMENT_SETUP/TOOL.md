@@ -73,15 +73,11 @@ missing bootstrap tools. Correct invalid explicit paths in the site file.
 
 The worker checks the native package inventory. It accepts a working alternative
 for supported standalone tools, including Go, a complete JDK, Maven and uv.
-Library, header and driver checks remain separate. A package row with
-`installed` requires presence. A numeric minimum applies only where specified.
-The tool checks executable versions and functions separately. For example,
-gocryptfs needs Go 1.26 or later. Cryptomator needs a JDK 25 or later with
-`javac` and `jlink`. NetBSD builds need Bash 5 or later.
-
-Apply requests missing packages and packages below a specified minimum.
-The administrator handles system updates. A previous Setup receipt
-does not pin the host's packages.
+Library, header and driver checks remain separate. A package marked
+`installed` requires presence. Apply requests missing packages and those
+below the [profile minimum](INVENTORY.md#setup-recipes). Check capabilities
+as well. Cryptomator needs both `javac` and `jlink`.
+The administrator handles system updates.
 
 The native manager can resolve dependencies. On Arch, setup uses the current
 catalog and stops if the plan would change installed packages. Update the
@@ -95,8 +91,8 @@ runtime capabilities and prints the resulting checklist. Run Doctor again
 at any time to check the current state.
 
 Use `lurker-env verify` to compare the
-host with a previous Apply receipt. This additional comparison checks the
-recorded package versions and toolchains. It does not install prerequisites.
+host with a previous Apply receipt. Report package and toolchain changes.
+Accept compatible updates. Verify installs nothing.
 
 `apply` and `verify` print `setup_operation=OPERATION_ID` before dispatch.
 The coordinator writes results to `output_root/environment/OPERATION_ID/` with the
