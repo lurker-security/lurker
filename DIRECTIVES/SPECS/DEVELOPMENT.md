@@ -20,11 +20,11 @@ pins out of scripts, tests, `DIRECTIVES/` and `docs/`.
 
 - **OS-managed packages** — The [target profiles](../ENVIRONMENT_SETUP/INVENTORY.md#setup-recipes)
   identify the supported OS release and packages. Let the native package
-  manager select stable updates. Set a minimum only when a feature needs it.
+  manager select stable updates. Specify a minimum (`>=`) only when needed.
 - **Bundled components** — Select sources once per release. Record each
   exact upstream version or revision, checksum and applicable patches in
-  the shared source manifest or an existing dependency lockfile. Refresh
-  these inputs for newer stable releases.
+  the dependency manifest or an existing lockfile. Refresh these inputs
+  for newer stable releases.
 
 ## Release updates
 

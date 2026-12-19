@@ -68,7 +68,7 @@ Use the [target profile](../ENVIRONMENT_SETUP/INVENTORY.md#setup-recipes)
 for native dependencies. Declare the runtime dependencies in the package.
 
 Read [bundled inputs](../SPECS/DEVELOPMENT.md#dependency-versions) from
-the shared source manifest at the selected product commit. Reuse existing
+the dependency manifest at the selected product commit. Reuse existing
 lockfiles such as `lurker/Cargo.lock` and Cryptomator's `dependencies.lock.json`
 without duplicating their entries. Verify source and patch checksums before
 building or reusing cached components. Build bundled engines from source.
@@ -203,7 +203,7 @@ twice offline and compare the HTML bytes.
 ### Inputs and resource ownership
 
 - Resolve the source revision once. Freeze the commit, tree, bundle,
-  source manifest and lockfile digests, tool version, controls, packaging inputs and
+  dependency manifest and lockfile digests, tool version, controls, packaging inputs and
   target list. Permit a local commit. Exclude uncommitted edits. Reject
   invalid global input or a nonempty destination before dispatch. In
   `build/plan.py`, isolate missing platform assets to the targets that use

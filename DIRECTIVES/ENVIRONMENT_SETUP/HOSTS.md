@@ -44,7 +44,11 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   Install `gcc`, `binutils`, `gsed` and `coreutils` for the OpenBSD LKL tool check. It compiles one object with `egcc` and reads the object format with GNU `objdump`.
   Select native readers by default. Evaluate packaged APFS and XFS readers separately for experimental read-only import.
   Setup installs `ntfs_3g` and `exfat-fuse` for writable NTFS and exFAT. These packages supply `mkntfs`, `ntfs-3g`, `mkexfatfs`, and `mount.exfat-fuse`.
-  Check the build account's per-process data limit with `ulimit -Hd`. On OpenBSD 8.0 the default 1536 MiB limit can exhaust memory while compiling the desktop app. The stock `build` class provides 2560 MiB. For a dedicated build login using the default class, run `sudo /usr/sbin/usermod -L build "$(id -un)"` in that account. Reconnect over SSH and check `id -c` and `ulimit -Hd` (2621440 KiB) before Apply. Setup records both limits in bytes and leaves login classes under administrator control.
+  Check the build account's data limit with `ulimit -Hd`. If the default
+  class leaves too little memory to compile the desktop app, an administrator
+  can switch a dedicated build login with `sudo /usr/sbin/usermod -L build "$(id -un)"`
+  from that account. Reconnect and check `id -c` and `ulimit -Hd` before Apply.
+  Setup records the limits and leaves login classes under administrator control.
 - **DragonFly BSD.** Use the stable [reference system](../TEST_SUITES/SCOPE.md).
   Install repository Rust and Python. LUKS1 and VeraCrypt use the stock
   device mapper with native `cryptsetup` and `tcplay` respectively.
@@ -53,7 +57,7 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   [filesystem catalog](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
   If pkg lacks age or direnv, Apply builds the selected source with native
   Go and its public checksum database in the login user's SDK cache.
-  Supply SQLite for the selected Python. For example, Python 3.14 uses `py314-sqlite3`. Setup reuses a working binding. Install `patch` from the native repository. Setup gives its GNU executable the command name `patch` in the lab workspace for source tests and native builds.
+  Use the SQLite binding for the selected Python. Setup reuses a working binding. Install `patch` from the native repository. Setup gives its GNU executable the command name `patch` in the lab workspace for source tests and native builds.
   Setup checks `/dev/mapper/control` and the `crypt` and `linear` device-mapper targets. Apply loads the stock `dm`, `dm_target_crypt`, and `dm_target_linear` modules if they are necessary. Verify checks the current boot. If the targets are missing after a reboot, apply setup again before the LUKS1 and VeraCrypt tests.
   For login-user Xvfb tests, provide `/tmp/.X11-unix` as a directory owned by root and wheel, with mode `01777`.
   Setup creates this standard directory or corrects its ownership and mode. Preserve its contents. Reject a symlink or another file type.
@@ -108,8 +112,8 @@ the installer size and SHA-256, runs it as the login user in noninteractive
 mode and verifies the prefix and version. It reuses a working installation.
 If the installation is incomplete or broken, repair it before resuming.
 
-Apply reads the local formula versions and requests only missing requirements
-through Homebrew as the login user. It checks Git, Python, uv, rustup, Rust,
+Apply uses Homebrew as the login user for missing tools and those below
+the profile minimum. It checks Git, Python, uv, rustup, Rust,
 GNU make, pkg-config, Go, CMake, the JDK and Maven. Homebrew can install
 dependencies of the requested formulae.
 

@@ -76,7 +76,9 @@ for supported standalone tools, including Go, a complete JDK, Maven and uv.
 Library, header and driver checks remain separate. A package marked
 `installed` requires presence. Apply requests missing packages and those
 below the [profile minimum](INVENTORY.md#setup-recipes). Check capabilities
-as well. Cryptomator needs both `javac` and `jlink`.
+as well. Check Go against the selected gocryptfs module's minimum,
+Bash against the NetBSD profile and the Cryptomator JDK for both `javac`
+and `jlink`.
 The administrator handles system updates.
 
 The native manager can resolve dependencies. On Arch, setup uses the current

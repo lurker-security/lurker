@@ -158,9 +158,8 @@ Each [target profile](../../tools/environment/src/lurker_lab/environment/profile
 selects the stable OS release or rolling distribution, architecture, packages
 and tool paths. Include compilers, SDKs, packaging tools, test dependencies,
 FUSE, formatters, display tools, drivers and their capability checks.
-Specify a package minimum only for a known requirement. Use native package
-version comparisons. For direct downloads, take the source and checksum
-from the [dependency files](../SPECS/DEVELOPMENT.md#dependency-versions).
+Use native comparisons for package minimums. Take direct download sources
+and checksums from the [dependency manifest](../SPECS/DEVELOPMENT.md#dependency-versions).
 Record the Setup revision, profile digest and resolved installation inputs.
 
 1. Start with SSH, a POSIX shell, the native package manager, and passwordless sudo.
