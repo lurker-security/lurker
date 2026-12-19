@@ -59,7 +59,7 @@ pub(super) fn credential(password: &str, keyfile: Option<&Path>) -> AppResult<Ze
     Ok(bytes)
 }
 
-pub(super) fn format(file: &File, path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]) -> AppResult<()> {
+pub(super) fn format(file: &File, path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]) -> AppResult<u64> {
     require_login_user()?;
     let len = mib
         .checked_mul(1024 * 1024)
@@ -107,17 +107,31 @@ pub(super) fn format(file: &File, path: &Path, mib: u64, create: &CreateCommand,
         .stderr(Stdio::null())
         .output()
         .map_err(|e| AppError::io("Read freshly formatted LUKS profile", e))?;
-    let matches = if luks1 {
-        luks1_profile_matches(&output.stdout, create.cipher, len)
+    let sector_size = if luks1 {
+        luks1_profile_matches(&output.stdout, create.cipher, len).then_some(512)
     } else {
-        profile_matches(&output.stdout, create.cipher)
+        verified_sector_size(&output.stdout, create.cipher)
     };
-    if !output.status.success() || !matches {
-        return Err(AppError::new(
-            "The recorded LUKS profile differs from the requested costs or geometry.",
-        ));
+    crate::linux_source::verify_path_identity(file, path)?;
+    sector_size.filter(|_| output.status.success()).ok_or_else(|| AppError::new(
+        "The recorded LUKS profile differs from the requested costs or geometry.",
+    ))
+}
+
+// A regular FUSE file does not advertise the logical sector size that
+// dm-crypt will expose when the same vault is opened in privileged mode.
+pub(super) fn formatter_options(fs: crate::CreateFilesystem, sector_size: u64) -> &'static [&'static str] {
+    use crate::CreateFilesystem::*;
+    if sector_size != 4096 {
+        return &[];
     }
-    crate::linux_source::verify_path_identity(file, path)
+    match fs {
+        Ext4 => &["-b", "4096"],
+        Xfs => &["-s", "size=4096"],
+        Fat32 => &["-S", "4096"],
+        Exfat | Ntfs => &["-s", "4096"],
+        _ => &[],
+    }
 }
 
 // Validate the stock formatter's report for a fresh image only. The worker
@@ -148,10 +162,8 @@ fn luks1_profile_matches(data: &[u8], cipher: crate::CreateCipher, len: u64) -> 
         && (1..8).all(|i| field(&format!("Key Slot {i}")) == Some("DISABLED"))
 }
 
-fn profile_matches(data: &[u8], cipher: crate::CreateCipher) -> bool {
-    let Ok(doc) = serde_json::from_slice::<serde_json::Value>(data) else {
-        return false;
-    };
+fn verified_sector_size(data: &[u8], cipher: crate::CreateCipher) -> Option<u64> {
+    let doc = serde_json::from_slice::<serde_json::Value>(data).ok()?;
     let slot = &doc["keyslots"]["0"];
     let kdf = &slot["kdf"];
     let segment = &doc["segments"]["0"];
@@ -162,7 +174,8 @@ fn profile_matches(data: &[u8], cipher: crate::CreateCipher) -> bool {
             .and_then(|p| p[1].to_str())
     };
     let number = |name: &str| arg(name).and_then(|v| v.parse::<u64>().ok());
-    doc["keyslots"].as_object().is_some_and(|m| m.len() == 1)
+    let sector = segment["sector_size"].as_u64()?;
+    let valid = doc["keyslots"].as_object().is_some_and(|m| m.len() == 1)
         && doc["segments"].as_object().is_some_and(|m| m.len() == 1)
         && slot["key_size"] == 64
         && kdf["cpus"].as_u64().is_some_and(|n| (1..=4).contains(&n))
@@ -171,9 +184,9 @@ fn profile_matches(data: &[u8], cipher: crate::CreateCipher) -> bool {
         && kdf["memory"].as_u64() == number("--pbkdf-memory")
         && number("--pbkdf-parallel").is_none_or(|n| kdf["cpus"] == n)
         && segment["encryption"].as_str() == arg("-c")
-        && segment["sector_size"].as_u64().is_some_and(|n| {
-            matches!(n, 512 | 4096) && number("--sector-size").is_none_or(|s| n == s)
-        })
+        && matches!(sector, 512 | 4096)
+        && number("--sector-size").is_none_or(|s| sector == s);
+    valid.then_some(sector)
 }
 
 pub(super) fn open(
@@ -485,9 +498,11 @@ mod tests {
     fn reduced_memory_and_wrong_geometry_are_refused() {
         let mut doc = serde_json::json!({"keyslots":{"0":{"key_size":64,"kdf":{"type":"argon2id","time":4,"memory":1048576,"cpus":4}}},"segments":{"0":{"encryption":"twofish-xts-plain64","sector_size":4096}}});
         let valid = |v: &serde_json::Value| {
-            profile_matches(v.to_string().as_bytes(), crate::CreateCipher::Twofish)
+            verified_sector_size(v.to_string().as_bytes(), crate::CreateCipher::Twofish).is_some()
         };
         assert!(valid(&doc));
+        assert_eq!(formatter_options(crate::CreateFilesystem::Ext4, 4096), ["-b", "4096"]);
+        assert!(formatter_options(crate::CreateFilesystem::Ext4, 512).is_empty());
         doc["segments"]["0"]["sector_size"] = 512.into();
         assert!(!valid(&doc));
         doc["segments"]["0"]["sector_size"] = 4096.into();

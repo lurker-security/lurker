@@ -1669,6 +1669,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
     let mut clean = true;
     let result = (|| {
         let mut credential = None;
+        let mut sector_size = 512;
         let formatted = if veracrypt {
             output.msg2("Creating VeraCrypt container without elevation");
             let mut args =
@@ -1684,7 +1685,10 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             output.msg2("Initializing a private LUKS file without elevation");
             let file = crate::workflow::write_random_file(&output, &temporary, size)?;
             let bytes = luks::credential(&secret, c.keyfile.as_deref())?;
-            luks::format(&file, &temporary, size, &c, &bytes)?;
+            sector_size = luks::format(&file, &temporary, size, &c, &bytes)?;
+            if sector_size == 4096 && filesystem == crate::CreateFilesystem::Fat32 && size < 280 {
+                return Err(AppError::new("FAT32 on a 4 KiB LUKS2 volume requires at least 280 MiB."));
+            }
             credential = Some(bytes);
             Some(file)
         };
@@ -1710,6 +1714,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             checked(
                 Command::new(&formatter)
                     .args(&args)
+                    .args(luks::formatter_options(filesystem, sector_size))
                     .arg(session.provider.raw(&dir))
                     .current_dir(&dir),
                 None,
